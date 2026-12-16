@@ -56,17 +56,37 @@ class Caves:
         self.halls.append(dict(name=name, at=[x, y, z], r=[rx, ry, rz], floor=floor, water=water, land=land))
         return self
 
-    def bell(self, x, y, z, r=4.6):
+    def bell(self, x, y, z, r, water):
         """A dome of air over a tunnel, open to the water below."""
         box, (X, Y, Z), o, sh = self._box((x - r - 4, y - r - 4, z - r - 4), (x + r + 4, y + r + 4, z + r + 4))
         d = np.sqrt((X - x) ** 2 + ((Y - y) * 1.1) ** 2 + (Z - z) ** 2) - r + field3(sh, o, 5.0, 8) * 0.6
         self._add(box, d)
-        self.bells.append(dict(at=[x, y, z], r=r, water=round(y + 0.4, 2)))
+        self.bells.append(dict(at=[x, y, z], r=r, water=water, **{"pass": (x, water - 4.2, z)}))
 
-    def tunnel(self, points, r=2.7, flat=False, out=False):
+    def tunnel(self, points, r=2.7, flat=False, out=False, hidden=False):
         """Runs through points. `flat` gives it a floor to walk on. `out` carries it
         on in the same direction until it breaks through into open water."""
-        p = np.array(points, float)
+        # Level off under every bell, or the roof of a sloping tunnel would rise
+        # past the water line on one side.
+        tops = {tuple(np.round(b["pass"], 2)) for b in self.bells}
+        full = []
+        for i, q in enumerate(points):
+            q = np.array(q, float)
+            if tuple(np.round(q, 2)) in tops:
+                for other, where in ((i - 1, "before"), (i + 1, "after")):
+                    if not 0 <= other < len(points):
+                        continue
+                    way = np.array(points[other], float) - q
+                    way[1] = 0
+                    far = np.linalg.norm(way)
+                    side = q + way / far * min(8.5, far * 0.5) - [0, 0.7, 0]
+                    if where == "before":
+                        full += [side, q]
+                    else:
+                        full.append(side)
+            else:
+                full.append(q)
+        p = np.array(full)
         if out:
             step = p[-1] - p[-2]
             step[1] = 0
@@ -81,7 +101,8 @@ class Caves:
                 raise SystemExit(f"a tunnel never gets out near {p[-1]}")
             p[-1] = at
             self.mouths.append(at)
-        self.runs.append(p)
+        if not hidden:
+            self.runs.append(p)
         for a, b in zip(p[:-1], p[1:]):
             lo, hi = np.minimum(a, b) - r - 4, np.maximum(a, b) + r + 4
             box, (X, Y, Z), o, sh = self._box(lo, hi)
@@ -108,6 +129,34 @@ class Caves:
         """Which ground points have a cave breaking through them."""
         H = self.height(X, Z)
         return (self.at(np.stack([X.ravel(), H.ravel(), Z.ravel()], 1)) < -0.15).reshape(X.shape), H
+
+    def leaks(self):
+        """Every bit of open space you can float to from a room's air has to be
+        inside that room. Otherwise there'd be a tunnel that looks dry and isn't."""
+        ys = LOW[1] + np.arange(SIZE[1]) * VOX
+        out = []
+        for r in self.halls + self.bells:
+            if r.get("land"):
+                continue
+            at, size = np.array(r["at"]), np.broadcast_to(np.array(r["r"], float), 3)
+            start = tuple(np.round((at + [0, 0.5, 0] - LOW) / VOX).astype(int))
+            seen, todo, far = {start}, [start], None
+            while todo:
+                q = todo.pop()
+                p = LOW + np.array(q) * VOX
+                d = (p - at) / (size + [2.5, 4, 2.5] if "name" in r else size + 1)
+                if np.hypot(d[0], d[2]) >= 1 or abs(d[1]) >= 1:
+                    far = p
+                    break
+                for k in range(3):
+                    for s in (1, -1):
+                        n = list(q); n[k] += s; n = tuple(n)
+                        if n not in seen and self.v[n] < -0.1 and ys[n[1]] > r["water"] + 0.15:
+                            seen.add(n)
+                            todo.append(n)
+            if far is not None:
+                out.append(f"{r.get('name', 'bell at')} {np.round(at).tolist()} leaks at {np.round(far, 1).tolist()}")
+        return out
 
     def reachable(self):
         """Flood from every mouth: which halls and bells can you swim or walk to?"""

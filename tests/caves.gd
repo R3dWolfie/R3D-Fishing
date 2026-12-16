@@ -11,6 +11,7 @@ func _ready() -> void:
 	world.lurker.set_physics_process(false)
 	await _rock()
 	await _hollow()
+	_water_adds_up()
 	await _build_inside()
 	await _dig_from_cave()
 	await _dig_from_top()
@@ -199,6 +200,21 @@ func reverse(points: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
+func _under(points: PackedVector3Array, bell: Dictionary) -> int:
+	for i in points.size():
+		if Vector2(points[i].x - bell.at.x, points[i].z - bell.at.z).length() < 0.5:
+			return i
+	return 0
+
+
+func until_bell(points: PackedVector3Array, bell: Dictionary) -> PackedVector3Array:
+	return points.slice(0, _under(points, bell) + 1)
+
+
+func after_bell(points: PackedVector3Array, bell: Dictionary) -> PackedVector3Array:
+	return points.slice(_under(points, bell) + 1)
+
+
 func swim_path(points: PackedVector3Array, sprint := false) -> bool:
 	press("sprint", sprint)
 	for p in points:
@@ -226,6 +242,26 @@ func breathe_at(room: Dictionary) -> bool:
 	return ok
 
 
+## No dry-looking tunnels: from any room's air, whatever you can see that's open
+## and above the water line has to really be dry.
+func _water_adds_up() -> void:
+	var wrong := 0
+	for room: Dictionary in world.caves.halls + world.caves.bells:
+		if room.get("land", false):
+			continue
+		for i in 160:
+			var dir := Vector3(randf_range(-1, 1), randf_range(-0.15, 0.5), randf_range(-1, 1)).normalized()
+			var at: Vector3 = room.at + Vector3(0, 0.6, 0)
+			for step in 40:
+				at += dir * 0.5
+				if world.caves.value(at) > -0.2 or at.y < room.water + 0.2:
+					break
+				if b.is_wet(at):
+					wrong += 1
+					break
+	check(wrong == 0, "air and water agree in every cave (%d rays hit hidden water)" % wrong)
+
+
 func _swim_through() -> void:
 	# Out of the first hall by its pool, up in the Bell Room, out into the trench.
 	Save.tank_level = 1
@@ -243,7 +279,7 @@ func _swim_through() -> void:
 	await wait(0.5)
 	check(me().is_on_floor() and not me().swimming and not me().under, "stood on its floor, breathing (%v)" % me().global_position)
 	me().oxygen = Save.tank_seconds()
-	ok = await swim_path(world.caves.runs[3])
+	ok = await swim_path(world.caves.runs[2])
 	ok = ok and await swim_to(Vector3(24, -42, -98), 2.5, 12.0)
 	check(ok and not world.caves.is_inside(me().eye()), "out into the trench at %.0f m" % me().depth)
 
@@ -255,16 +291,17 @@ func _long_dark() -> void:
 	var runs := world.caves.runs
 	var bells := world.caves.bells
 	var n := runs.size()
+	# Runs of the long way down: trench, west, east, boiler, north, down, last.
 	var legs: Array = [
-		["First Breath", [reverse(runs[n - 10]), runs[n - 9]], hall("First Breath")],
-		["the next bell", [runs[n - 4].slice(0, 3)], bells[4]],
-		["Halfway Down", [runs[n - 4].slice(3), runs[n - 3]], hall("Halfway Down")],
-		["the third bell", [runs[n - 2].slice(0, 2)], bells[5]],
-		["the fourth bell", [runs[n - 2].slice(2, 4)], bells[6]],
-		["the Last Lamp", [runs[n - 2].slice(4)], hall("The Last Lamp")],
-		["the last bell", [runs[n - 1].slice(0, 2)], bells[7]],
+		["First Breath", [reverse(runs[n - 7])], hall("First Breath")],
+		["the next bell", [until_bell(runs[n - 3], bells[4])], bells[4]],
+		["Halfway Down", [after_bell(runs[n - 3], bells[4])], hall("Halfway Down")],
+		["the third bell", [until_bell(runs[n - 2], bells[5])], bells[5]],
+		["the fourth bell", [until_bell(after_bell(runs[n - 2], bells[5]), bells[6])], bells[6]],
+		["the Last Lamp", [after_bell(runs[n - 2], bells[6])], hall("The Last Lamp")],
+		["the last bell", [until_bell(runs[n - 1], bells[7])], bells[7]],
 	]
-	me().teleport(reverse(runs[n - 10])[0])
+	me().teleport(reverse(runs[n - 7])[0])
 	me().oxygen = Save.tank_seconds()
 	var ok := true
 	for leg: Array in legs:
@@ -280,9 +317,9 @@ func _long_dark() -> void:
 		print("  to %s: used %.0f of %.0f, %.0f m down" % [leg[0], had - left, had, me().depth])
 		if not ok:
 			break
-	check(ok, "air all the way down the Long Dark")
+	check(ok, "air all the way to the bottom")
 	if ok:
-		ok = await swim_path(runs[n - 1].slice(2))
+		ok = await swim_path(after_bell(runs[n - 1], bells[7]))
 		ok = ok and await swim_to(world.goal._nodes[3].position, 3.0, 20.0)
 		check(ok and world.goal.lens_near(me().eye()) == 3, "and the last lens is in reach, air left %.0f" % me().oxygen)
 

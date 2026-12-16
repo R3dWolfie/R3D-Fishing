@@ -103,7 +103,7 @@ H = np.where(R < 34, H + 8.5 * smooth(24, 9, hill), H)
 lane = smooth(-14, -22, Z) * (1 - smooth(3, 8, np.abs(X))) * (Z > -42)
 H = mix(H, np.minimum(H, 0.7), lane)
 
-# Lurker's Trench, straight off the end of the pier.
+# Lantern Trench, straight off the end of the pier.
 e = np.hypot(X / 95, (Z + 105) / 42) + mid * 0.07 + fine * 0.03
 t = 1 - smooth(0.55, 1.08, e)
 t = t + np.sin(t * 4 * np.pi) * 0.045
@@ -165,7 +165,7 @@ img = np.clip(img * (1 + np.clip((gx + gz) * 0.12, -0.3, 0.3))[..., None], 0, 25
 im = Image.fromarray(img).resize((1203, 1203), Image.NEAREST)
 d = ImageDraw.Draw(im)
 font = ImageFont.truetype(str(ROOT / "assets/fonts/Jersey15.ttf"), 30)
-for name, x, z in [("Home", 0, 4), ("Lurker's Trench", 0, -105), ("Kelp Shelf", 10, 175), ("Coral Steps", 215, -10), ("Lighthouse", -285, -35), ("Ferry Flats", -165, -250), ("Smoker Field", 245, -285), ("The Well", 10, -395)]:
+for name, x, z in [("Home", 0, 4), ("Lantern Trench", 0, -105), ("Kelp Shelf", 10, 175), ("Coral Steps", 215, -10), ("Lighthouse", -285, -35), ("Ferry Flats", -165, -250), ("Smoker Field", 245, -285), ("The Well", 10, -395)]:
     d.text(((x + HALF) / (2 * HALF) * 1203, (z + HALF) / (2 * HALF) * 1203), name, font=font, fill="white", stroke_width=3, stroke_fill="#0d2b45", anchor="mm")
 im.save(ROOT / "docs" / "map.png")
 im.save(ROOT / "assets" / "map" / "chart.png")

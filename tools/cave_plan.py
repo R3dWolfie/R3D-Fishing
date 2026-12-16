@@ -8,92 +8,86 @@ SYSTEMS = [
     ("Smuggler's Hollow", (255, 190, 90)),
     ("Under the Light", (255, 120, 110)),
     ("The Sieve", (255, 140, 210)),
-    ("The Long Dark", (130, 210, 255)),
+    ("The Long Way Down", (130, 210, 255)),
 ]
 
 
 def plan(ground):
     g = lambda x, z: float(ground(np.array([float(x)]), np.array([float(z)]))[0])
     c = Caves(ground)
-    c.system = []
 
     def under(x, z, ry, cover=4.0):
         """Middle height of a hall that keeps `cover` metres of rock over it."""
         return g(x, z) - cover - ry
 
+    def room(name, x, y, z, rx, ry, rz):
+        """A hall with trapped air: floor just above its water line."""
+        c.hall(name, x, y, z, rx, ry, rz, floor=y - 1.7, water=round(y - 2.3, 2))
+        return round(y - 2.3, 2)
+
+    def pool(water, x, z):
+        """A round pool in a hall's floor. Tunnels join it well below the water
+        line, so the air can't get out and the water can't get in."""
+        c.tunnel([(x, water + 0.4, z), (x, water - 4.4, z)], 2.5, hidden=True)
+        return (x, water - 4.4, z)
+
+    def bell(x, water, z, r=4.6):
+        """A dome of air over a tunnel. Returns where the tunnel should pass."""
+        c.bell(x, water + 0.2, z, r, water)
+        return (x, water - 4.2, z)
+
+    ends = []
+
     # 1. Home: walk in from the hillside, dive out into the trench.
-    c.system.append(0)
     c.tunnel([(4, 4.4, -19), (6, 3.6, -11), (8, 3.4, -2)], 2.9, flat=True)
     c.mouths.append(np.array([4, 4.4, -19.0]))
     c.hall("Smuggler's Hollow", 9, 3.2, 9, 12.5, 5.6, 11.5, floor=1.0, water=0.0, land=True)
-    c.tunnel([(16, 0.5, 14), (18.5, -5, 14), (19, -11, 6), (17, -16, -5)])
-    y = -15.0
-    c.hall("The Bell Room", 15, y, -15, 11, 6.5, 9.5, floor=y - 1.6, water=y - 2.2)
-    c.tunnel([(17, -16, -8), (15, -18.5, -12)], 2.6)
-    c.tunnel([(18, y - 3, -20), (21, -23, -30), (24, -28, -44), (26, -33, -58), (27, -38, -76)], out=True)
-    n1 = len(c.runs)
+    w = room("The Bell Room", 15, -15.0, -15, 11, 6.5, 9.5)
+    c.tunnel([(16, 0.5, 14), (19, -6, 13.5), (24, -14, 6), (23, -21, -2), pool(w, 18, -9.5)])
+    c.tunnel([pool(w, 17, -20), (20, -24, -30), (24, -28, -44), (26, -33, -58), (27, -38, -76)], out=True)
+    ends.append(len(c.runs))
 
     # 2. Lighthouse Isle: a beach cave, a hall under the hill, a way to the ferry.
     c.tunnel([(-238, 3.0, -24), (-250, 3.2, -28), (-262, 3.0, -33)], 2.9, flat=True)
     c.mouths.append(np.array([-238, 3.0, -24.0]))
     c.hall("Keeper's Cellar", -273, 2.8, -38, 12.5, 5.2, 11, floor=0.9, water=0.0, land=True)
-    c.tunnel([(-268, 0.4, -46), (-262, -8, -54), (-250, -22, -68)])
     x, z = -240, -84
-    y = under(x, z, 6, 5)
-    c.hall("Lamp Oil Hall", x, y, z, 11, 6, 10, floor=y - 1.6, water=y - 2.2)
-    c.tunnel([(-250, -22, -68), (-246, y - 3, -78)])
-    x2, z2 = -214, -140
-    y2 = under(x2, z2, 4.5, 6)
-    c.tunnel([(-236, y - 3, -90), (-226, (y + y2) / 2 - 2, -114), (x2, y2 - 2, z2), (-200, g(-200, -175) - 9, -175), (-186, g(-186, -202) - 5, -202), (-180, g(-180, -214) + 1, -214)], out=True)
-    c.bell(x2, y2, z2)
-    n2 = len(c.runs)
+    w = room("Lamp Oil Hall", x, under(x, z, 6, 5), z, 11, 6, 10)
+    c.tunnel([(-268, 0.4, -46), (-262, -8, -54), (-252, -19, -62), (-247, w - 5, -70), pool(w, -243, -79)])
+    w2 = round(under(-214, -140, 4.6, 6), 2)
+    c.tunnel([pool(w, -237, -89), (-227, (w + w2) / 2 - 6, -114), bell(-214, w2, -140), (-200, g(-200, -175) - 9, -175), (-186, g(-186, -202) - 5, -202), (-180, g(-180, -214) + 1, -214)], out=True)
+    ends.append(len(c.runs))
 
     # 3. Coral Steps: short swim-throughs full of holes.
-    y = under(196, -20, 5.5, 4)
-    c.hall("The Sieve", 196, y, -20, 11, 5.5, 10, floor=y - 1.2, water=y - 1.8)
-    for end in [(158, -42), (166, 14), (236, -44), (228, 22)]:
-        h = g(*end)
-        ux, uz = end[0] - 196, end[1] + 20
-        c.tunnel([(196 + ux * 0.15, y - 2.6, -20 + uz * 0.15), (196 + ux * 0.6, min(y - 3, g(196 + ux * 0.6, -20 + uz * 0.6) - 5.5), -20 + uz * 0.6), (end[0], h + 0.5, end[1])], 2.5, out=True)
-    n3 = len(c.runs)
+    w = room("The Sieve", 196, under(196, -20, 5.5, 4), -20, 11, 5.5, 10)
+    hub = [pool(w, 191, -24), pool(w, 192, -15), pool(w, 201, -24), pool(w, 201, -16)]
+    for start, end in zip(hub, [(158, -42), (166, 14), (236, -44), (228, 22)]):
+        mid = ((start[0] + end[0]) / 2, (start[2] + end[1]) / 2)
+        c.tunnel([start, (mid[0], min(w - 5, g(*mid) - 6), mid[1]), (end[0], g(*end) + 0.5, end[1])], 2.5, out=True)
+    ends.append(len(c.runs))
 
-    # 4. The Long Dark: from the trench all the way north, with air to carry you.
-    c.tunnel([(-8, -60, -164), (-8, -54, -146), (-6, -52, -128)], 3.2, out=True)
-    y = under(-8, -184, 7, 6)
-    c.hall("First Breath", -8, y, -184, 14, 7, 13, floor=y - 1.8, water=y - 2.4)
-    c.tunnel([(-8, -60, -164), (-8, y - 3.4, -175)], 3.0)
-    first = y
+    # 4. The long way down: from the trench all the way north, with air to carry you.
+    first = room("First Breath", -8, under(-8, -184, 7, 6), -184, 14, 7, 13)
+    c.tunnel([pool(first, -8, -176), (-8, first - 5, -164), (-8, -55, -146), (-6, -52, -128)], 3.0, out=True)
     # West, to the ferry.
-    yw = under(-72, -214, 4.5, 6)
-    c.tunnel([(-16, first - 3.2, -188), (-44, (first + yw) / 2 - 3, -204), (-72, yw - 2, -214), (-104, g(-104, -232) - 8, -232), (-128, g(-128, -240) - 4, -240), (-138, g(-138, -242) + 1, -242)], out=True)
-    c.bell(-72, yw, -214)
+    ww = round(under(-72, -214, 4.6, 6), 2)
+    c.tunnel([pool(first, -16, -187), (-44, (first + ww) / 2 - 6, -204), bell(-72, ww, -214), (-104, g(-104, -232) - 9, -232), (-128, g(-128, -240) - 5, -240), (-138, g(-138, -242) + 1, -242)], out=True)
     # East, to the smokers.
-    ye = under(62, -214, 4.5, 6)
-    c.tunnel([(0, first - 3.2, -188), (30, (first + ye) / 2 - 3, -200), (62, ye - 2, -214), (98, g(98, -232) - 9, -232)])
-    c.bell(62, ye, -214)
+    we = round(under(62, -214, 4.6, 6), 2)
     x, z = 124, -244
-    y = under(x, z, 6.5, 6)
-    c.hall("The Boiler", x, y, z, 13, 6.5, 12, floor=y - 1.7, water=y - 2.3)
-    c.tunnel([(98, g(98, -232) - 9, -232), (115, y - 3.2, -240)])
-    yb = -101
-    c.tunnel([(130, y - 3.2, -250), (150, -88, -262), (170, -96, -272), (190, yb, -280), (206, g(206, -284) + 1.5, -284)], out=True)
-    c.bell(162, -90, -268, 4.2)
+    boil = room("The Boiler", x, under(x, z, 6.5, 6), z, 13, 6.5, 12)
+    c.tunnel([pool(first, 0, -187), (30, (first + we) / 2 - 6, -200), bell(62, we, -214), (98, min(g(98, -232) - 9, boil - 5), -232), pool(boil, 117, -241)])
+    c.tunnel([pool(boil, 130, -250), (150, -90, -262), bell(162, -90.5, -268, 4.2), (190, -101, -280), (206, g(206, -284) + 1.5, -284)], out=True)
     # North, down beside the Well.
-    yn = under(2, -238, 4.5, 6)
-    c.tunnel([(-6, first - 3.2, -194), (0, (first + yn) / 2 - 3, -216), (2, yn - 2, -238), (-10, g(-10, -270) - 9, -270)])
-    c.bell(2, yn, -238)
+    wn = round(under(2, -238, 4.6, 6), 2)
     x, z = -22, -292
-    y = under(x, z, 7, 7)
-    c.hall("Halfway Down", x, y, z, 13, 7, 12, floor=y - 1.8, water=y - 2.4)
-    c.tunnel([(-10, g(-10, -270) - 9, -270), (-18, y - 3.4, -284)])
-    half = y
-    c.tunnel([(-30, half - 3.2, -297), (-52, -110, -312), (-74, -118, -330), (-88, -128, -352), (-92, -140, -374), (-86, -152, -394)])
-    c.bell(-58, -110, -318, 4.4)
-    c.bell(-90, -129.5, -358, 4.4)
+    half = room("Halfway Down", x, under(x, z, 7, 7), z, 13, 7, 12)
+    c.tunnel([pool(first, -7, -193), (0, (first + wn) / 2 - 6, -216), bell(2, wn, -238), (-8, min(g(-10, -270) - 9, half - 5), -270), pool(half, -18, -285)])
+    c.tunnel([pool(half, -29, -297), (-44, -100, -306), bell(-58, -110, -318, 4.4), (-74, -120, -332), bell(-90, -129.5, -358, 4.4), (-93, -146, -376), (-88, -159, -388), pool(-154.4, -85, -394)])
     c.hall("The Last Lamp", -84, -152, -398, 12, 7, 11, floor=-153.8, water=-154.4)
-    c.tunnel([(-80, -155.5, -402), (-74, -164, -400), (-62, -173, -398), (-50, -180, -397), (-36, -183, -396)], out=True)
-    c.bell(-66, -168, -399, 4.2)
-    c.ends = [n1, n2, n3, len(c.runs)]
+    c.tunnel([pool(-154.4, -78, -402), (-75, -172, -401.5), bell(-62, -168, -399, 4.2), (-50, -180, -397), (-36, -183, -396)], out=True)
+    ends.append(len(c.runs))
+    c.ends = ends
     return c
 
 
@@ -177,6 +171,9 @@ def things(c):
 
 def report(c, ground):
     print("caves: %d blocks, %d triangles, %d field blocks" % c.stats, c.counts)
+    leaks = c.leaks()
+    if leaks:
+        raise SystemExit("air and water don't add up: " + "; ".join(leaks))
     lost = [n for n, ok in c.reachable() if not ok]
     if lost:
         raise SystemExit(f"cut off from the outside: {lost}")
@@ -212,7 +209,7 @@ def picture(c, ground, map_image, root):
     for m in c.mouths:
         x, z = at(m[0], m[2])
         d.polygon([(x, z - 11), (x + 10, z + 8), (x - 10, z + 8)], fill="#ffcf5c", outline="#0d2b45")
-    for name, x, z, color in [("Smuggler's Hollow", 70, 26, 0), ("Under the Light", -285, 22, 1), ("The Sieve", 200, 12, 2), ("The Long Dark", 58, -176, 3)]:
+    for name, x, z, color in [("Smuggler's Hollow", 70, 26, 0), ("Under the Light", -285, 22, 1), ("The Sieve", 200, 12, 2), ("The Long Way Down", 74, -176, 3)]:
         d.text(at(x, z), name, font=font(26), fill=SYSTEMS[color][1], stroke_width=3, stroke_fill="#0d2b45", anchor="mm")
     d.polygon([(40, 1140), (50, 1159), (30, 1159)], fill="#ffcf5c", outline="#0d2b45")
     d.text((62, 1150), "way in", font=font(24), fill="white", anchor="lm")

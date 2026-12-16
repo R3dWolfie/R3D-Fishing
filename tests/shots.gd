@@ -116,9 +116,9 @@ func _caves() -> void:
 	await view("cave_dug_farm", Vector3(-1.0, 1.35, 9.9), Vector3(-6.5, 1.6, 8.6), 0.2, "can")
 	await view("cave_mouth_out", Vector3(8, 1.4, -2), Vector3(4, 3.2, -20), 0.2)
 	me().lamp = true
-	var h := _hall("The Bell Room")
+	var h: Dictionary = _hall("The Bell Room")
 	await view("cave_bell_room", Vector3(h.at.x - 6, h.floor + 0.1, h.at.z + 4), Vector3(h.at.x + 4, h.floor + 0.6, h.at.z - 4), 0.2, "pick")
-	var t := world.caves.runs[world.caves.runs.size() - 2]
+	var t: PackedVector3Array = world.caves.runs[world.caves.runs.size() - 2]
 	await view("cave_tunnel", t[1] - Vector3(0, 1.2, 0), t[2], 0.2)
 	h = _hall("First Breath")
 	await view("cave_first_breath", Vector3(h.at.x - 8, h.floor + 0.1, h.at.z + 6), Vector3(h.at.x + 3, h.floor + 1.5, h.at.z - 4), 0.2, "pick")
