@@ -1,0 +1,354 @@
+class_name Player
+extends CharacterBody3D
+## One player. The owner moves it; everyone else sees a smoothed copy.
+
+signal surfaced(haul: int)
+signal blacked_out(reason: String)
+
+enum Line { NONE, OUT, BITE, FIGHT }
+
+const EYE := 1.35
+const WALK := 4.6
+const RUN := 7.2
+const SWIM := 3.5
+const SWIM_FAST := 5.2
+const JUMP := 6.2
+const GRAVITY := 16.0
+const FLOAT_AT := 1.0        # feet this far under the surface when floating
+const EDGE := 150.0          # past this, a current pushes back
+
+var id := 1
+var local := false
+var world: World
+
+# Shared with everyone
+var yaw := 0.0
+var pitch := 0.0
+var swimming := false
+var lamp := false
+var glow_bait := false
+var line := Line.NONE
+var bobber := Vector3.ZERO
+var hook := Vector3.ZERO
+var tension := 0.0
+
+# Owner only
+var oxygen := 40.0
+var haul := 0
+var under := false           # eyes below the surface
+var depth := 0.0             # metres from surface to eyes
+var climbing := false
+var frozen := false
+var shake := 0.0
+var kick := Vector2.ZERO
+var camera: Camera3D
+var angler: Angler
+var view_rod: RodModel
+
+var net_position := Vector3.ZERO
+var last_heard := 0
+var _critter: Critter
+var _rod: RodModel
+var _lamp := SpotLight3D.new()
+var _name_tag: Label3D
+var _line_mesh := ImmediateMesh.new()
+var _line_node := MeshInstance3D.new()
+var _float := MeshInstance3D.new()
+var _hook_node := MeshInstance3D.new()
+var _hook_glow := OmniLight3D.new()
+var _stride := 0.0
+var _bob := 0.0
+
+
+func setup(peer: int, is_local: bool, in_world: World) -> void:
+	id = peer
+	local = is_local
+	world = in_world
+	name = "Player%d" % peer
+
+
+func _ready() -> void:
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.5
+	var col := CollisionShape3D.new()
+	col.shape = capsule
+	col.position.y = 0.75
+	add_child(col)
+	collision_layer = 2 if local else 0
+	collision_mask = 1
+	floor_max_angle = deg_to_rad(55)
+	floor_snap_length = 0.3
+
+	_lamp.spot_range = 34.0
+	_lamp.spot_angle = 32.0
+	_lamp.light_energy = 11.0
+	_lamp.spot_attenuation = 0.7
+	_lamp.light_color = Color("fff1cf")
+	_lamp.light_volumetric_fog_energy = 0.7
+	_lamp.visible = false
+
+	if local:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		camera = Camera3D.new()
+		camera.top_level = true
+		camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		camera.fov = 78.0
+		camera.near = 0.05
+		camera.far = 900.0
+		add_child(camera)
+		camera.add_child(_lamp)
+		_lamp.position = Vector3(0.25, -0.2, 0)
+		_lamp.light_cull_mask = ~RodModel.HELD_LAYER
+		view_rod = RodModel.new()
+		view_rod.held = true
+		view_rod.position = Vector3(0.4, -0.4, -0.42)
+		view_rod.rotation_degrees = Vector3(24, 7, 0)
+		camera.add_child(view_rod)
+		angler = Angler.new()
+		angler.player = self
+		add_child(angler)
+		oxygen = Save.tank_seconds()
+	else:
+		_critter = Critter.new()
+		_critter.fur = Critter.COLORS[int(Net.roster.get(id, {}).get("color", 0)) % Critter.COLORS.size()]
+		add_child(_critter)
+		_rod = RodModel.new()
+		_rod.rotation_degrees.x = 40
+		_critter.hand.add_child(_rod)
+		_critter.head.add_child(_lamp)
+		_lamp.position = Vector3(0, 0.4, -0.3)
+		_name_tag = Label3D.new()
+		_name_tag.text = Net.name_of(id)
+		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_name_tag.position.y = 2.0
+		_name_tag.font_size = 56
+		_name_tag.outline_size = 16
+		_name_tag.pixel_size = 0.006
+		add_child(_name_tag)
+	_make_line()
+
+
+func _make_line() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("f4fbff")
+	_line_node.mesh = _line_mesh
+	_line_node.material_override = mat
+	_line_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bob := MeshKit.new()
+	bob.blob(Vector3.ZERO, Vector3(0.16, 0.16, 0.16), Color("ff4b3e"), 4, 7, 0.0, null, Color("ffffff"))
+	bob.rod(Vector3(0, 0.12, 0), Vector3(0, 0.34, 0), 0.025, 0.025, 4, Color("2a2233"))
+	_float.mesh = bob.commit()
+	var lure := MeshKit.new()
+	lure.blob(Vector3.ZERO, Vector3(0.07, 0.1, 0.07), Color("d97b6c"), 4, 5)
+	_hook_node.mesh = lure.commit()
+	_hook_glow.light_color = Color("ffc34d")
+	_hook_glow.omni_range = 5.0
+	_hook_glow.light_energy = 1.6
+	_hook_node.add_child(_hook_glow)
+	for n: MeshInstance3D in [_float, _hook_node]:
+		n.material_override = Scenery.material()
+	for n: Node3D in [_line_node, _float, _hook_node]:
+		n.top_level = true
+		n.visible = false
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(n)
+
+
+func rod_tip() -> Vector3:
+	return (view_rod if local else _rod).tip.global_position
+
+
+func eye() -> Vector3:
+	return global_position + Vector3(0, EYE, 0)
+
+
+func look_basis() -> Basis:
+	return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+
+
+func teleport(to: Vector3) -> void:
+	global_position = to
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not local or Controls.menu_open or event is not InputEventMouseMotion:
+		return
+	var k := 0.0006 + 0.0038 * Save.sensitivity
+	yaw = wrapf(yaw - event.relative.x * k, -PI, PI)
+	pitch = clampf(pitch - event.relative.y * k, -1.5, 1.5)
+
+
+func _physics_process(delta: float) -> void:
+	if not local:
+		return
+	var surface := Ocean.height(global_position.x, global_position.z)
+	var sunk := surface - global_position.y
+	var was := swimming
+	swimming = sunk > (0.9 if swimming else 1.1)
+	if swimming and not was:
+		if velocity.y < -3.0:
+			Sfx.play("splash", -4.0)
+		angler.cancel()
+	var move := Vector2.ZERO if frozen else Controls.move_vector()
+	climbing = not frozen and _climb(move)
+	if climbing:
+		pass
+	elif swimming:
+		_swim(move, sunk, delta)
+	else:
+		_walk(move, delta)
+	var out := Vector2(global_position.x, global_position.z)
+	if out.length() > EDGE:
+		var back := -out.normalized() * (out.length() - EDGE) * 1.2
+		velocity += Vector3(back.x, 0, back.y) * delta * 6.0
+	move_and_slide()
+	if Controls.tapped("lamp") and not frozen:
+		lamp = not lamp
+		Sfx.play("click", -6.0)
+	_breathe(delta)
+
+
+func _climb(move: Vector2) -> bool:
+	for ladder: Array in Scenery.LADDERS:
+		var at: Vector2 = ladder[0]
+		var near := Vector2(global_position.x, global_position.z).distance_to(at) < 1.2
+		if not near or global_position.y > Scenery.DECK + 0.1 or global_position.y < -3.5:
+			continue
+		if move.y < -0.1 or Controls.held("up"):
+			var inward: Vector3 = ladder[1]
+			velocity = Vector3(0, 3.4, 0) + inward * (3.0 if global_position.y > Scenery.DECK - 0.1 else 0.3)
+			return true
+	return false
+
+
+func near_ladder() -> bool:
+	for ladder: Array in Scenery.LADDERS:
+		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.6 and global_position.y < Scenery.DECK - 0.3:
+			return true
+	return false
+
+
+func _swim(move: Vector2, sunk: float, delta: float) -> void:
+	var wish := look_basis() * Vector3(move.x, 0, move.y)
+	if not frozen:
+		wish.y += float(Controls.held("up")) - float(Controls.held("down"))
+	wish = wish.limit_length(1.0)
+	var fast := not frozen and Controls.held("sprint")
+	velocity = velocity.lerp(wish * (SWIM_FAST if fast else SWIM), 1.0 - exp(-3.5 * delta))
+	if sunk < FLOAT_AT + 0.6:
+		# Near the top: drift up to floating height, never leap out.
+		if wish.y > -0.2:
+			velocity.y = lerpf(velocity.y, (sunk - FLOAT_AT) * 3.0, 1.0 - exp(-8.0 * delta))
+
+
+func _walk(move: Vector2, delta: float) -> void:
+	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if Controls.held("sprint") else WALK)
+	var grip := 12.0 if is_on_floor() else 3.0
+	var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish, 1.0 - exp(-grip * delta))
+	velocity.x = flat.x
+	velocity.z = flat.z
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif Controls.tapped("up") and not frozen:
+		velocity.y = JUMP
+	if is_on_floor() and flat.length() > 1.0:
+		_stride += flat.length() * delta
+		if _stride > 2.1:
+			_stride = 0.0
+			Sfx.play("step", -14.0, randf_range(0.85, 1.15))
+
+
+func _breathe(delta: float) -> void:
+	var at := eye()
+	depth = Ocean.height(at.x, at.z) - at.y
+	var now_under := depth > 0.0
+	if now_under != under:
+		under = now_under
+		Sfx.play("plop" if under else "gasp", -6.0)
+		if not under:
+			surfaced.emit(haul)
+			haul = 0
+	var full := Save.tank_seconds()
+	if under and not frozen:
+		var rate := 1.0 + depth / 20.0
+		if Controls.held("sprint") and velocity.length() > 2.0:
+			rate *= 1.4
+		oxygen = maxf(0.0, oxygen - rate * delta)
+		if oxygen <= 0.0:
+			black_out("You ran out of air")
+	elif not under:
+		oxygen = minf(full, oxygen + delta * maxf(25.0, full * 0.5))
+
+
+func black_out(reason: String) -> void:
+	if frozen:
+		return
+	frozen = true
+	haul = 0
+	angler.cancel()
+	blacked_out.emit(reason)
+
+
+func _process(delta: float) -> void:
+	if local:
+		_camera(delta)
+		view_rod.visible = not swimming
+		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
+	else:
+		var before := global_position
+		global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
+		if global_position.distance_to(net_position) > 12.0:
+			global_position = net_position
+		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-14.0 * delta))
+		_critter.swimming = swimming
+		_critter.pace = lerpf(_critter.pace, (global_position - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
+		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if swimming else 0.0)
+		_rod.visible = not swimming
+		_rod.bend = tension if line == Line.FIGHT else 0.05
+	_lamp.visible = lamp
+	_draw_line()
+
+
+func _camera(delta: float) -> void:
+	var base := get_global_transform_interpolated().origin + Vector3(0, EYE, 0)
+	if is_on_floor() and not swimming:
+		_bob += Vector2(velocity.x, velocity.z).length() * delta * 1.6
+		base.y += sin(_bob) * 0.035
+	shake = move_toward(shake, 0.0, delta * 1.5)
+	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
+	var s := shake * shake * 0.06
+	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
+	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x + randf_range(-s, s)) * Basis(Vector3.BACK, kick.y + randf_range(-s, s))
+
+
+func _draw_line() -> void:
+	var out := line != Line.NONE
+	_line_node.visible = out
+	_float.visible = out and line != Line.FIGHT
+	_hook_node.visible = out
+	_line_mesh.clear_surfaces()
+	if not out:
+		return
+	_hook_node.global_position = hook
+	_hook_glow.visible = glow_bait
+	var dunk := 0.0
+	if line == Line.BITE:
+		dunk = 0.35 + 0.12 * sin(Time.get_ticks_msec() * 0.03)
+	_float.global_position = bobber - Vector3(0, dunk, 0)
+	var tip := rod_tip()
+	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	if line == Line.FIGHT:
+		var wobble := Vector3.ONE * tension * 0.03
+		for i in 9:
+			_line_mesh.surface_add_vertex(tip.lerp(hook, i / 8.0) + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * wobble * sin(PI * i / 8.0))
+	else:
+		var sag := clampf(tip.distance_to(bobber) * 0.12, 0.0, 1.6)
+		for i in 13:
+			var t := i / 12.0
+			_line_mesh.surface_add_vertex(tip.lerp(_float.global_position, t) - Vector3(0, sin(PI * t) * sag, 0))
+		_line_mesh.surface_add_vertex(hook)
+	_line_mesh.surface_end()

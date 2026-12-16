@@ -1,0 +1,88 @@
+extends Bot
+## Two copies of the game talking to each other:
+##   ... res://tests/coop.tscn -- --role=host --save=a.json
+##   ... res://tests/coop.tscn -- --role=guest --save=b.json
+
+const PORT := 24599
+var role := ""
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--role="):
+			role = arg.trim_prefix("--role=")
+	await start()
+	Save.player_name = role.capitalize()
+	Save.color = 1 if role == "host" else 2
+	if role == "host":
+		await _host()
+	else:
+		await _guest()
+	finish()
+
+
+func _host() -> void:
+	check(Net.host(PORT) == "", "host opens the port")
+	check(await until(func() -> bool: return world.players.size() == 2, 20.0), "guest shows up")
+	var guest: Player = world.players.values().filter(func(p: Player) -> bool: return not p.local)[0]
+	check(Net.name_of(guest.id) == "Guest", "guest's name arrives: %s" % Net.name_of(guest.id))
+	var heard: Array[String] = []
+	world.shoal.someone_caught.connect(func(who: String, s: int, _w: float) -> void: heard.append("%s %s" % [who, FishDB.get_species(s).name]))
+	check(await until(func() -> bool: return guest.line == Player.Line.OUT and guest.hook.y < -2.0, 20.0), "host sees the guest's line in the water")
+	check(await until(func() -> bool: return heard.size() > 0, 90.0), "host hears about the catch: %s" % [heard])
+	check(await until(func() -> bool: return guest.swimming and guest.global_position.y < -8.0, 40.0), "host sees the guest dive")
+	check(await until(func() -> bool: return world.beds._left.max() > 0.0, 60.0), "guest's bait is gone on the host too")
+	world.lurker._calm = 0.0
+	check(await until(func() -> bool: return world.lurker.mode == Lurker.Mode.CHARGE, 40.0), "it goes for the guest")
+	check(await until(func() -> bool: return world.players.size() == 1, 60.0), "guest leaves cleanly")
+
+
+func _guest() -> void:
+	await wait(1.0)
+	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(await until(func() -> bool: return Net.active and world.players.size() == 2, 15.0), "guest is in, with the host")
+	if not Net.active:
+		return
+	await wait(1.0)
+	check(world.shoal.views.size() > 60 and world.shoal.fish.is_empty(), "guest sees %d fish and runs none" % world.shoal.views.size())
+	var before := {}
+	for id: int in world.shoal.views:
+		before[id] = world.shoal.views[id].position
+	await wait(2.0)
+	var moved := 0
+	for id: int in before:
+		if world.shoal.views.has(id) and world.shoal.views[id].position.distance_to(before[id]) > 0.2:
+			moved += 1
+	check(moved > 50, "they swim: %d moved" % moved)
+	check(me().is_on_floor(), "guest stands on the pier")
+	me().teleport(Vector3(0.6, Scenery.DECK + 0.1, -59))
+	await wait(0.5)
+	var caught := false
+	for i in 3:
+		await cast_to(0.9, 5.0)
+		var r := await fish_once(60.0)
+		print("guest fishing: ", r)
+		if r == "caught":
+			caught = true
+			break
+	check(caught and Save.bag.size() == 1, "guest catches a fish and keeps it")
+	var spot := world.beds.nearest_to(Vector3(0, -15, -65))
+	me().teleport(Vector3(3.5, -1.0, -62))
+	me().oxygen = 40.0
+	await swim_to(world.beds.spots[spot] + Vector3(0, 0.8, 0), 2.0)
+	await wait(0.2)
+	await tap("interact")
+	check(await until(func() -> bool: return me().haul == 1, 3.0), "guest picks up bait")
+	check(not world.beds._plants[spot].visible, "and the plant is gone")
+	Save.tank_level = 2
+	me().oxygen = 140.0
+	me().teleport(world.lurker.net_head + Vector3(0, 6, 8))
+	check(await until(func() -> bool: return me().frozen, 60.0), "guest gets bitten")
+	check(await until(func() -> bool: return not me().frozen and me().is_on_floor(), 15.0), "and wakes up on the pier")
+	Net.leave()
+	await wait(0.5)
+	check(world.players.is_empty() and world.shoal.views.is_empty() and not Net.active, "leaving clears the world")
+	# Leaving and starting again has to work without a restart.
+	Net.play_solo()
+	await wait(1.0)
+	check(me() != null and world.shoal.views.size() > 60 and me().is_on_floor(), "can start again right after")
