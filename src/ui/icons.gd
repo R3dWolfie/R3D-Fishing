@@ -16,7 +16,7 @@ func _draw(id: String) -> SubViewport:
 	var turn := Vector3(0.45, 0.6, 0)
 	if id.begins_with("piece:"):
 		var kind := id.trim_prefix("piece:")
-		mesh = Pieces.pod(0) if kind == "pod" else (Pieces.roof(0) if kind == "roof" else Pieces.plain(kind))
+		mesh = Pieces.sample(kind)
 	else:
 		mesh = Items.mesh_of(id)
 		if id.begins_with("fish:"):

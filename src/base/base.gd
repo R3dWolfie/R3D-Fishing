@@ -12,6 +12,7 @@ signal nodded_off(asleep: int, needed: int)
 
 const MAX_LEG := 9.0
 const MAX_POD_LEG := 11.0
+const MAX_CUT := 1.4             # ground this far above a floor gets dug away for it
 const DOORSTEP := 0.8            # rock cleared in front of an opening
 const DUG_STONE := 4              # rock you get out of every room
 const FLOOR_REACH := 2            # what one more cell out costs: floors are heavy,
@@ -26,6 +27,8 @@ const NEARBY := 14.0              # chests this close count when building and cr
 const CHEST_SLOTS := 24
 const QUEUE := 20
 const BARREL := 16
+const POWER_REACH := 18.0
+const POWER_LOAD := 5             # machines per wind turbine
 const TRAP_ROOM := 4
 const TRAP_EVERY := Vector2(70, 130)
 const WET_FOR := 240.0
@@ -52,6 +55,8 @@ var world: World
 var pieces := {}                  # id -> Piece
 var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volume, 2 +x edge, 3 +z edge
 var strength := {}                # slot -> cells away from solid support
+var unpowered := {}               # machines that need a wind turbine and have none
+var cleared := {}                 # cells where a floor is set into the ground
 var sleepers := {}                # host: peer -> bed
 var _next_id := 1
 var _tick_left := 0.0
@@ -60,6 +65,7 @@ var _pool: ShaderMaterial
 var _dry_map: ImageTexture
 var _dug_map: ImageTexture
 var _door_map: ImageTexture
+var _floor_map: ImageTexture
 var _glass: StandardMaterial3D
 
 
@@ -104,6 +110,11 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 		1: return key(c, 3)
 		2: return key(c + Vector3i(-1, 0, 0), 2)
 	return key(c + Vector3i(0, 0, -1), 3)
+
+
+## What a piece costs here. Nothing, if the world says so.
+static func price(kind: String, level: int) -> Dictionary:
+	return {} if Rules.on("free_building") else Pieces.cost_of(kind, level)
 
 
 static func slot_key(kind: String, c: Vector3i, dir: int) -> Vector4i:
@@ -160,7 +171,7 @@ func _still_water(p: Vector3) -> float:
 ## In a dug room, or in the last bit of rock cleared in front of its opening.
 func in_dug(p: Vector3) -> bool:
 	var c := Pieces.cell_of(p)
-	if is_dug(c):
+	if is_dug(c) or cleared.has(c):
 		return true
 	var at := Pieces.center(c)
 	for d in 4:
@@ -315,7 +326,7 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 			if is_room(c):
 				if kind == "floor":
 					return "This room has its own floor"
-			elif ground > at.y + 0.1 and not is_dug(c - up):
+			elif _ground_max(at, 1.45) > at.y + MAX_CUT and not is_dug(c - up):
 				return "The ground is in the way"
 			elif wet:
 				return "Only pods work under water"
@@ -390,8 +401,44 @@ static func _edge_mid(k: Vector4i) -> Vector3:
 	return at + (Vector3(1.5, 0, 0) if k.w == 2 else Vector3(0, 0, 1.5))
 
 
+static func is_store(kind: String) -> bool:
+	return Pieces.LIST[kind].get("store", false)
+
+
+static func is_machine(kind: String) -> bool:
+	return Pieces.LIST[kind].get("station", false) and kind != "workbench"
+
+
+static func top_of(p: Piece) -> float:
+	return p.pos.y + Pieces.LIST[p.kind].size.y * 0.97
+
+
+## Is this spot on top of that piece of furniture?
+func _holds(p: Piece, at: Vector3) -> bool:
+	var info: Dictionary = Pieces.LIST[p.kind]
+	if info.slot != "free" or info.get("small", false) or info.get("flat", false) or absf(top_of(p) - at.y) > 0.25:
+		return false
+	var d := (at - p.pos).rotated(Vector3.UP, -p.yaw)
+	return absf(d.x) < info.size.x * 0.5 and absf(d.z) < info.size.z * 0.5
+
+
+## The furniture under a small thing, if it stands on some.
+func table_at(at: Vector3) -> Piece:
+	for p: Piece in pieces.values():
+		if _holds(p, at):
+			return p
+	return null
+
+
 func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 	var info: Dictionary = Pieces.LIST[kind]
+	if info.get("small", false):
+		var table := table_at(pos)
+		if table != null:
+			for p: Piece in pieces.values():
+				if Pieces.LIST[p.kind].get("small", false) and p.pos.distance_to(pos) < 0.28:
+					return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
+			return ""
 	var wet := is_wet(pos + Vector3(0, 0.6, 0))
 	if info.get("dry", false) and wet:
 		return "Has to stay dry"
@@ -417,6 +464,11 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 			return "Hangs over the edge"
 	for p: Piece in pieces.values():
 		if Pieces.LIST[p.kind].slot != "free" or absf(p.pos.y - pos.y) > 1.5:
+			continue
+		# Rugs go under things; small things stand on them.
+		if Pieces.LIST[p.kind].get("flat", false) != info.get("flat", false):
+			continue
+		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
 		if _overlap(pos, yaw, half, p.pos, p.yaw, Pieces.LIST[p.kind].size * 0.5):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
@@ -445,8 +497,9 @@ func _surface_under(p: Vector3) -> float:
 	var c := Pieces.cell_of(p + Vector3(0, 0.35, 0))
 	if is_room(c):
 		return Pieces.level_y(c.y)
-	var ground := world.ground_at(p + Vector3(0, 0.6, 0))
-	return maxf(ground, Pieces.level_y(c.y)) if slots.has(key(c, 0)) else ground
+	if slots.has(key(c, 0)):
+		return Pieces.level_y(c.y)
+	return world.ground_at(p + Vector3(0, 0.6, 0))
 
 
 func _floor_here(p: Vector3, y: float) -> bool:
@@ -472,7 +525,7 @@ func why_keep(id: int) -> String:
 	var p: Piece = pieces.get(id)
 	if p == null:
 		return "It's already gone"
-	if p.kind == "chest" and not p.data.get("items", {}).is_empty():
+	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
 		return "Empty it first"
 	if not p.data.get("out", {}).is_empty() or not p.data.get("queue", []).is_empty():
 		return "Empty it first"
@@ -481,6 +534,10 @@ func why_keep(id: int) -> String:
 	if p.kind == "tank" and p.data.get("species", -1) >= 0:
 		return "Take the fish out first"
 	if Pieces.LIST[p.kind].slot == "free":
+		if not Pieces.LIST[p.kind].get("small", false):
+			for f: Piece in pieces.values():
+				if Pieces.LIST[f.kind].get("small", false) and f.id != id and _holds(p, f.pos):
+					return "The %s is standing on it" % Pieces.LIST[f.kind].name.to_lower()
 		return ""
 	var k := slot_key(p.kind, p.cell, p.dir)
 	if k.w <= 1 and (k.w == 0 or is_room(p.cell)):
@@ -554,15 +611,29 @@ func _update_holes() -> void:
 	if world.ocean.mat == null or world.caves.mat == null:
 		return
 	const SIDE := 336
+	var floors := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
+	floors.fill(Color(-999, 0, 0))
+	cleared.clear()
 	var dry := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
 	var doors := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
 	var dug := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBAF)
 	dug.fill(Color(1e6, -1e6, 1e6, -1e6))
 	var columns := {}
 	for p: Piece in pieces.values():
-		if not p.kind in ["pod", "dug"]:
+		if not p.kind in ["pod", "dug", "floor", "hatch"]:
 			continue
 		var spot := Vector2i(p.cell.x + 168, p.cell.z + 168)
+		if p.kind in ["floor", "hatch"]:
+			if is_room(p.cell):
+				continue
+			var y := Pieces.level_y(p.cell.y)
+			var at := Pieces.center(p.cell)
+			if absf(world.terrain.height(at.x, at.z) - y) < 2.5:
+				floors.set_pixelv(spot, Color(y, 0, 0))
+			if not world.caves.is_inside(at + Vector3(0, 1, 0)) and _ground_max(at, 1.48) > y - 0.14:
+				cleared[p.cell] = true
+				columns.get_or_add(spot, []).append(p.cell.y)
+			continue
 		if p.cell.y == -1:
 			dry.set_pixelv(spot, Color.WHITE)
 		if p.kind == "dug":
@@ -586,21 +657,24 @@ func _update_holes() -> void:
 			runs[0][1] = runs[1][1]
 			runs.remove_at(1)
 		var c := Color(1e6, -1e6, 1e6, -1e6)
-		c.r = Pieces.level_y(runs[0][0]) - 0.02
+		c.r = Pieces.level_y(runs[0][0]) - 0.14
 		c.g = Pieces.level_y(runs[0][1]) + 0.02
 		if runs.size() > 1:
-			c.b = Pieces.level_y(runs[1][0]) - 0.02
+			c.b = Pieces.level_y(runs[1][0]) - 0.14
 			c.a = Pieces.level_y(runs[1][1]) + 0.02
 		dug.set_pixelv(spot, c)
 	if _dug_map == null:
 		_dry_map = ImageTexture.create_from_image(dry)
 		_dug_map = ImageTexture.create_from_image(dug)
 		_door_map = ImageTexture.create_from_image(doors)
+		_floor_map = ImageTexture.create_from_image(floors)
 	else:
 		_dry_map.update(dry)
 		_dug_map.update(dug)
 		_door_map.update(doors)
+		_floor_map.update(floors)
 	world.ocean.mat.set_shader_parameter("dry", _dry_map)
+	world.scenery.plants.set_shader_parameter("floors", _floor_map)
 	for m: ShaderMaterial in [world.terrain.mat, world.caves.mat]:
 		m.set_shader_parameter("dug", _dug_map)
 		m.set_shader_parameter("doors", _door_map)
@@ -609,7 +683,7 @@ func _update_holes() -> void:
 # ------------------------------------------------------------------ chests as shared stock
 
 func chests_near(at: Vector3) -> Array:
-	return pieces.values().filter(func(p: Piece) -> bool: return p.kind == "chest" and p.pos.distance_to(at) < NEARBY)
+	return pieces.values().filter(func(p: Piece) -> bool: return is_store(p.kind) and p.pos.distance_to(at) < NEARBY)
 
 
 func stock_near(at: Vector3) -> Dictionary:
@@ -668,7 +742,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	if kind == "dug" and not Save.room_for({"stone": DUG_STONE}):
 		return "Your pack is full"
 	var level := c.y if Pieces.LIST[kind].slot != "free" else 0
-	var pay := split_cost(Pieces.cost_of(kind, level), world.me.global_position)
+	var pay := split_cost(price(kind, level), world.me.global_position)
 	if pay.is_empty():
 		return "Not enough materials"
 	Save.take(pay[0])
@@ -683,7 +757,7 @@ func take_down(id: int) -> String:
 	var p: Piece = pieces[id]
 	if p.kind == "dug" and is_dug(Pieces.cell_of(world.me.global_position)) and Pieces.cell_of(world.me.global_position) == p.cell:
 		return "You're standing in it"
-	if not Save.room_for(Pieces.cost_of(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)):
+	if not Save.room_for(price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)):
 		return "Your pack is full"
 	_request_remove.rpc_id(1, id)
 	return ""
@@ -757,8 +831,10 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	var data := {}
 	match kind:
-		"chest": data = {"items": {}}
-		"lamp": data = {"on": true}
+		"chest", "parts_shelf": data = {"items": {}}
+		"lamp", "moon_lamp", "candle", "work_light": data = {"on": true}
+		"sign": data = {"text": ""}
+		"figurine": data = {"species": 0}
 		"barrel": data = {"water": 4}
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
 		"tank": data = {"species": -1}
@@ -779,7 +855,7 @@ func _request_remove(id: int) -> void:
 		_refund.rpc_id(peer, {}, why)
 		return
 	var p: Piece = pieces[id]
-	var cost := Pieces.cost_of(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
+	var cost := price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
 	_remove.rpc(id)
 	_give.rpc_id(peer, cost)
 
@@ -840,7 +916,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			var after: Dictionary = d.get("items", {}).duplicate()
 			for item: String in with.paid:
 				after[item] = int(after.get(item, 0)) + int(with.paid[item])
-			if p.kind != "chest" or Save.slots_used(after) > CHEST_SLOTS:
+			if not is_store(p.kind) or Save.slots_used(after) > CHEST_SLOTS:
 				_refund.rpc_id(peer, with.paid, "The chest is full")
 				return
 			d["items"] = after
@@ -901,6 +977,24 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				_give_fish.rpc_id(peer, d.species, d.weight)
 			d["species"] = int(with.species)
 			d["weight"] = float(with.weight)
+		"paint":
+			var color := int(with.get("color", -1))
+			if color < 0:
+				d.erase("paint")
+			else:
+				d["paint"] = clampi(color, 0, Items.FLOWERS.size() - 1)
+		"write":
+			d["text"] = str(with.get("text", "")).strip_edges().left(60)
+		"flower":
+			var id_in: String = with.get("flower", "")
+			if d.get("flower", "") in Items.FLOWERS:
+				_give.rpc_id(peer, {d.flower: 1})
+			if id_in in Items.FLOWERS:
+				d["flower"] = id_in
+			else:
+				d.erase("flower")
+		"fish":
+			d["species"] = posmod(int(with.get("species", 0)), FishDB.LIST.size())
 		"sleep":
 			d["who"] = Net.name_of(peer)
 			if with.get("nap", false):
@@ -945,6 +1039,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _run(seconds: float, tell_all: bool) -> void:
+	seconds *= Rules.much("growth")
 	for p: Piece in pieces.values():
 		if _advance(p, seconds) or (tell_all and not p.data.is_empty()):
 			_tell(p)
@@ -953,8 +1048,10 @@ func _run(seconds: float, tell_all: bool) -> void:
 ## Moves one piece forward in time. Returns true if others need to hear about it.
 func _advance(p: Piece, seconds: float) -> bool:
 	var d := p.data
-	match p.kind:
-		"sawbench", "kiln", "campfire":
+	if is_machine(p.kind) and unpowered.has(p.id):
+		return false
+	match "machine" if is_machine(p.kind) else p.kind:
+		"machine":
 			var list: Array = d.get("queue", [])
 			var done := false
 			while not list.is_empty() and seconds > 0.0:
@@ -1010,6 +1107,23 @@ func is_dark(at: Vector3) -> bool:
 	return true
 
 
+## Which machines are in reach of a wind turbine that still has room for them.
+func _measure_power() -> void:
+	unpowered.clear()
+	var turbines := pieces.values().filter(func(p: Piece) -> bool: return p.kind == "turbine")
+	var machines := pieces.values().filter(func(p: Piece) -> bool: return Pieces.LIST[p.kind].get("power", false))
+	machines.sort_custom(func(a: Piece, c: Piece) -> bool: return a.id < c.id)
+	var load := {}
+	for m: Piece in machines:
+		var found := false
+		for t: Piece in turbines:
+			if not found and load.get(t.id, 0) < POWER_LOAD and t.pos.distance_to(m.pos) < POWER_REACH:
+				load[t.id] = load.get(t.id, 0) + 1
+				found = true
+		if not found:
+			unpowered[m.id] = true
+
+
 static func stage_of(grown: float) -> int:
 	return 3 if grown >= 1.0 else int(grown * 3.0)
 
@@ -1049,6 +1163,7 @@ func _set_data(id: int, data: Dictionary) -> void:
 func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float, data: Dictionary, loud: bool) -> void:
 	_put(id, kind, c, dir, pos, yaw, data)
 	_measure()
+	_measure_power()
 	_model(pieces[id])
 	_refresh_around(pieces[id])
 	if loud:
@@ -1087,6 +1202,7 @@ func _remove(id: int) -> void:
 		slots.erase(slot_key(p.kind, p.cell, p.dir))
 		_measure()
 		_refresh_around(p)
+	_measure_power()
 	piece_changed.emit(id)
 
 
@@ -1149,6 +1265,7 @@ func load_state(list: Array) -> void:
 		if Pieces.LIST.has(e[1]):
 			_put(e[0], e[1], e[2], e[3], e[4], e[5], e[6])
 	_measure()
+	_measure_power()
 	for p: Piece in pieces.values():
 		_model(p)
 	_update_holes()
@@ -1214,6 +1331,7 @@ func _model(p: Piece) -> void:
 			_mesh(root, Pieces.plain("floor"))
 			_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
 			_legs(p, root, MAX_LEG)
+			_banks(p, root, body)
 		"hatch":
 			var metal := is_pod(p.cell)
 			var m := _mesh(root, Pieces.plain("hatch_metal" if metal else "hatch"))
@@ -1224,6 +1342,8 @@ func _model(p: Piece) -> void:
 				_block(body, Vector3(0, -0.08, s * (Pieces.HOLE + rim * 0.5)), Vector3(Pieces.HOLE * 2, 0.16, rim))
 			if not is_room(p.cell) and not is_room(p.cell - up):
 				_legs(p, root, MAX_LEG)
+			if not is_room(p.cell):
+				_banks(p, root, body)
 			if is_room(p.cell) and not is_room(p.cell - up):
 				var level := _still_water(Pieces.center(p.cell) - Vector3(0, 0.6, 0))
 				if level > Pieces.level_y(p.cell.y) - 0.5:
@@ -1253,6 +1373,13 @@ func _model(p: Piece) -> void:
 		"rail":
 			_mesh(root, Pieces.plain("rail"))
 			_block(body, Vector3(0, 0.5, 0), Vector3(3, 1.0, 0.14))
+		"fence":
+			_mesh(root, Pieces.plain("fence"))
+			_block(body, Vector3(0, 0.45, 0), Vector3(3, 0.9, 0.12))
+		"arch":
+			_mesh(root, Pieces.plain("arch"))
+			for x: float in [-1.2, 1.2]:
+				_block(body, Vector3(x, 1.1, 0), Vector3(0.2, 2.2, 0.5))
 		"stairs":
 			var turn := Pieces.dir_basis(p.dir)
 			var on_floor := slots.has(key(p.cell, 0))
@@ -1328,11 +1455,22 @@ func _model(p: Piece) -> void:
 				root.add_child(light)
 		_:
 			_mesh(root, Pieces.plain(p.kind))
-			if p.kind != "lamp" and p.kind != "stool":
-				var size: Vector3 = info.size
-				_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94)
-			else:
-				_block(body, Vector3(0, info.size.y * 0.5, 0), Vector3(0.3, info.size.y, 0.3))
+			var size: Vector3 = info.size
+			match p.kind:
+				"lamp", "stool", "turbine", "work_light":
+					_block(body, Vector3(0, size.y * 0.5, 0), Vector3(0.34, size.y, 0.34))
+				"bunting":
+					for x: float in [-1.4, 1.4]:
+						_block(body, Vector3(x, 1.1, 0), Vector3(0.12, 2.2, 0.12))
+				"rug":
+					_block(body, Vector3(0, 0.015, 0), Vector3(2.4, 0.03, 1.6))
+				"flower_bed":
+					_block(body, Vector3(0, 0.1, 0), Vector3(2.7, 0.2, 1.4))
+				"chair", "rocking_chair", "bench":
+					_block(body, Vector3(0, info.seat * 0.5, 0), Vector3(size.x, info.seat, 0.55))
+					_block(body, Vector3(0, 0.8, 0.3), Vector3(size.x, 0.7, 0.1))
+				_:
+					_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94 + Vector3(0, size.y * 0.06, 0))
 			_furnish(p, root)
 	add_child(root)
 	_dress(p)
@@ -1359,6 +1497,32 @@ func _legs(p: Piece, root: Node3D, longest: float) -> void:
 				leg.scale = Vector3(1, minf(tall, longest + 5.0), 1)
 
 
+## Where a floor is set into a slope: low stone walls that hold the earth back.
+func _banks(p: Piece, root: Node3D, body: StaticBody3D) -> void:
+	var at := Pieces.center(p.cell)
+	if world.caves.is_inside(at + Vector3(0, 1, 0)):
+		return
+	var kit := MeshKit.new()
+	for d in 4:
+		if slots.has(key(p.cell + Pieces.DIRS[d], 0)) or is_room(p.cell + Pieces.DIRS[d]):
+			continue
+		var turn := Pieces.dir_basis(d)
+		var last := -1.0
+		for i in 7:
+			var x := -1.5 + i * 0.5
+			var out := turn * Vector3(x, 0, -1.5)
+			var tall := minf(world.terrain.height(at.x + out.x, at.z + out.z) - at.y, MAX_CUT + 0.4)
+			if i > 0 and maxf(tall, last) > 0.0:
+				var a := maxf(last, -0.1) + 0.1
+				var b := maxf(tall, -0.1) + 0.1
+				var top := maxf(a, b)
+				kit.box(turn * Vector3(x - 0.25, top * 0.5 - 0.12, -1.47), Vector3(0.5, top + 0.1, 0.16), [Color("a39a8e"), Color("958b80"), Color("b0a698")][(i + d) % 3], turn)
+				_block(body, turn * Vector3(x - 0.25, top * 0.5 - 0.12, -1.47), Vector3(0.5, top + 0.1, 0.16), turn)
+			last = tall
+	if not kit.verts.is_empty():
+		_mesh(root, kit.commit())
+
+
 func _glow(root: Node3D, at: Vector3, color: Color, reach: float, energy: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.light_color = color
@@ -1375,6 +1539,46 @@ func _glow(root: Node3D, at: Vector3, color: Color, reach: float, energy: float)
 ## Extra parts that change while the piece is in use.
 func _furnish(p: Piece, root: Node3D) -> void:
 	match p.kind:
+		"turbine":
+			p.parts["spin"] = _mesh(root, Pieces.plain("turbine_blades"))
+			p.parts["spin"].position = Vector3(0, 4.25, -0.4)
+		"winder":
+			p.parts["spin"] = _mesh(root, Pieces.plain("spool"))
+			p.parts["spin"].position = Vector3(0.42, 0.98, 0)
+		"lathe":
+			p.parts["work"] = _mesh(root, Pieces.plain("lathe_work"))
+			p.parts["work"].position = Vector3(0, 1.02, 0)
+		"printer":
+			p.parts["bed"] = _mesh(root, Pieces.plain("printer_bed"))
+			p.parts["bed"].position = Vector3(0, 0.78, 0.04)
+			p.parts["arm"] = _mesh(root, Pieces.plain("printer_arm"))
+			p.parts["head"] = _mesh(root, Pieces.plain("printer_head"))
+			p.parts["print"] = _mesh(p.parts.bed, Pieces.plain("tugboat"))
+			p.parts["light"] = _glow(root, Vector3(0, 1.4, 0.3), Color("ffd9ec"), 3.5, 0.8)
+		"cnc":
+			p.parts["work"] = _mesh(root, Pieces.plain("cnc_work"))
+			p.parts["gantry"] = _mesh(root, Pieces.plain("cnc_gantry"))
+			p.parts["gantry"].position.y = 0.86
+			p.parts["spindle"] = _mesh(p.parts.gantry, Pieces.plain("cnc_spindle"))
+			p.parts["spindle"].position.y = 0.42
+		"moon_lamp":
+			p.parts["light"] = _glow(root, Vector3(0, 0.5, 0), Color("fff0c8"), 7.5, 1.3)
+		"candle":
+			p.parts["light"] = _glow(root, Vector3(0, 0.6, 0), Color("ffc46b"), 5.0, 1.0)
+		"work_light":
+			p.parts["light"] = _glow(root, Vector3(0, 2.0, 0.5), Color("fff6dc"), 13.0, 2.4)
+		"sign":
+			var words := Label3D.new()
+			words.position = Vector3(0, 1.05, 0.068)
+			words.pixel_size = 0.0042
+			words.font_size = 48
+			words.outline_size = 0
+			words.modulate = Color("4a2f1c")
+			words.width = 330
+			words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			words.double_sided = false
+			root.add_child(words)
+			p.parts["words"] = words
 		"campfire":
 			p.parts["fire"] = _mesh(root, Pieces.plain("flame"))
 			p.parts["fire"].position.y = 0.12
@@ -1408,22 +1612,61 @@ func _dress(p: Piece) -> void:
 	var d := p.data
 	var was: Dictionary = p.parts.get("was", {})
 	p.parts["was"] = d.duplicate()
+	_paint(p)
+	if is_machine(p.kind):
+		p.parts["busy"] = not d.get("queue", []).is_empty()
 	match p.kind:
+		"lathe", "cnc":
+			p.parts.work.visible = p.parts.busy
+		"printer":
+			var job: String = Items.RECIPES[d.queue[0]].gives if p.parts.busy else ""
+			p.parts.print.visible = p.parts.busy
+			if job:
+				var mesh := Items.mesh_of(job)
+				var box := mesh.get_aabb()
+				var size := minf(0.46 / maxf(box.size.x, box.size.z), 0.5 / box.size.y)
+				p.parts.print.mesh = mesh
+				p.parts.print.scale = Vector3.ONE * size
+				p.parts.print.position = Vector3(-box.get_center().x * size, 0.03 - box.position.y * size, -box.get_center().z * size)
+				p.parts["low"] = box.position.y
+				p.parts["high"] = box.end.y
+				p.parts["size"] = size
+		"moon_lamp", "candle", "work_light":
+			p.parts.light.visible = d.get("on", true)
+		"pot", "vase":
+			if p.parts.has("plants"):
+				p.parts.plants.queue_free()
+				p.parts.erase("plants")
+			if d.get("flower", "") in Items.FLOWERS:
+				var kit := MeshKit.new()
+				for i in (3 if p.kind == "pot" else 4):
+					var a := i * 2.2
+					var out := Vector3(cos(a), 0, sin(a)) * (0.07 if p.kind == "pot" else 0.025)
+					Plants.flower(kit, d.flower, out + Vector3(0, 0.26 if p.kind == "pot" else 0.3, 0), 1.0 + 0.1 * (i % 2), a)
+				p.parts["plants"] = _mesh(p.node, kit.commit())
+		"figurine":
+			if p.parts.has("fish"):
+				p.parts.fish.queue_free()
+			var fish := _mesh(p.node, FishMesh.get_mesh(clampi(int(d.get("species", 0)), 0, FishDB.LIST.size() - 1)))
+			fish.scale = Vector3.ONE * 0.42
+			fish.position = Vector3(0, 0.33, 0)
+			fish.rotation.y = PI / 2
+			p.parts["fish"] = fish
+		"sign":
+			p.parts.words.text = d.get("text", "")
 		"door":
 			var leaf: Node3D = p.parts.leaf
 			var open: bool = d.get("open", false)
 			if was.get("open", open) != open:
 				Sfx.play_at("door", p.node.global_position, 0.0, 1.0 if open else 0.85)
 			leaf.create_tween().tween_property(leaf, "rotation:y", 1.75 if open else 0.0, 0.25)
-		"campfire", "kiln", "sawbench":
-			p.parts["busy"] = not d.get("queue", []).is_empty()
-			if p.kind != "sawbench":
-				# A campfire always smoulders; a kiln is only lit while it works.
-				var lit: bool = p.parts.busy or p.kind == "campfire"
-				p.parts.fire.visible = lit
-				p.parts.fire.scale = Vector3.ONE * (1.0 if p.parts.busy else 0.45)
-				p.parts.light.visible = lit
-				p.parts.light.light_energy = 2.2 if p.parts.busy else 0.9
+		"campfire", "kiln":
+			# A campfire always smoulders; a kiln is only lit while it works.
+			var lit: bool = p.parts.busy or p.kind == "campfire"
+			p.parts.fire.visible = lit
+			p.parts.fire.scale = Vector3.ONE * (1.0 if p.parts.busy else 0.45)
+			p.parts.light.visible = lit
+			p.parts.light.light_energy = 2.2 if p.parts.busy else 0.9
 		"lamp":
 			p.parts.glow.visible = d.get("on", true)
 			p.parts.light.visible = d.get("on", true)
@@ -1462,15 +1705,69 @@ func _dress(p: Piece) -> void:
 				p.parts["fish"] = f
 
 
+## Flower paint over the whole piece.
+func _paint(p: Piece) -> void:
+	var color := Color(1, 1, 1, 0)
+	if p.data.has("paint"):
+		color = Items.LIST[Items.FLOWERS[clampi(int(p.data.paint), 0, Items.FLOWERS.size() - 1)]].flower
+		color.a = 0.88
+	for mi: MeshInstance3D in p.node.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override == _wood:
+			mi.set_instance_shader_parameter("paint", color)
+
+
+func _hum(p: Piece, delta: float, sound: String, every: float) -> void:
+	p.parts["hum"] = p.parts.get("hum", 0.0) - delta
+	if p.parts.hum <= 0.0:
+		p.parts.hum = every
+		Sfx.play_at(sound, p.pos + Vector3(0, 1, 0), -9.0, randf_range(0.96, 1.04), 22.0)
+
+
+## The head draws back and forth while the thing grows on the bed, layer by layer.
+func _print(p: Piece, working: bool, t: float, delta: float) -> void:
+	var done := 0.0
+	if p.parts.busy:
+		var queue: Array = p.data.queue
+		done = clampf(1.0 - p.data.get("left", 0.0) / Items.RECIPES[queue[0]].seconds, 0.0, 1.0)
+		p.parts.print.set_instance_shader_parameter("cut", lerpf(p.parts.low, p.parts.high, done) + 0.001)
+	var up: float = 0.84 + (done * (p.parts.high - p.parts.low) * p.parts.size if p.parts.busy else 0.55)
+	var x := sin(t * 5.0) * 0.16 if working else 0.0
+	p.parts.bed.position.z = 0.04 + (sin(t * 3.1) * 0.09 if working else 0.0)
+	p.parts.arm.position = Vector3(0, up + 0.14, 0)
+	p.parts.head.position = Vector3(x, up + 0.14, 0.04)
+	if working:
+		_hum(p, delta, "print", 1.2)
+
+
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	for p: Piece in pieces.values():
+		var working: bool = p.parts.get("busy", false) and not unpowered.has(p.id)
 		match p.kind:
+			"turbine":
+				p.parts.spin.rotation.z += delta * (2.2 + 0.8 * sin(t * 0.3 + p.id))
+			"winder":
+				if working:
+					p.parts.spin.rotation.z += delta * 2.5
+					_hum(p, delta, "spin", 2.0)
+			"lathe":
+				if working:
+					p.parts.work.rotation.x += delta * 22.0
+					_hum(p, delta, "spin", 1.5)
+			"cnc":
+				if working:
+					p.parts.gantry.position.x = sin(t * 1.1 + p.id) * 0.5
+					p.parts.spindle.position.z = sin(t * 2.7) * 0.3
+					_hum(p, delta, "router", 1.8)
+				else:
+					p.parts.gantry.position.x = lerpf(p.parts.gantry.position.x, -0.85, delta * 2.0)
+			"printer":
+				_print(p, working, t, delta)
 			"campfire", "kiln":
 				if p.parts.fire.visible:
 					p.parts.fire.scale.y = (1.0 if p.parts.busy else 0.45) * (0.9 + 0.2 * sin(t * 11.0 + p.id))
 			"sawbench":
-				if p.parts.busy:
+				if working:
 					p.parts.blade.rotation.z -= delta * 14.0
 					p.parts["whirr"] = p.parts.get("whirr", 0.0) - delta
 					if p.parts.whirr <= 0.0:
@@ -1481,5 +1778,5 @@ func _process(delta: float) -> void:
 					p.parts.fish.position.x = sin(t * 0.7 + p.id) * 0.25
 					p.parts.fish.rotation.y = PI / 2 + (0.0 if cos(t * 0.7 + p.id) < 0.0 else PI)
 		# Count down between messages from the host, so bars move smoothly.
-		if p.data.get("left", 0.0) > 0.0 and not multiplayer.is_server():
+		if p.data.get("left", 0.0) > 0.0 and not multiplayer.is_server() and not unpowered.has(p.id):
 			p.data.left = maxf(0.0, p.data.left - delta)

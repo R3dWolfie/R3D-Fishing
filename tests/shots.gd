@@ -58,16 +58,18 @@ func _ready() -> void:
 		world.goal._apply([true, true, true, true], true)
 		await view("lit", Vector3(-30, 3, -30), Vector3(-289, 20, -30), 0.82)
 		world.goal._apply([true, false, false, false], false)
+	await _workshop()
 	await _caves()
 	# Screens
 	me().teleport(Vector3(7.5, 1.4, -44))
 	Clock.now = Clock.DAY * 0.2
-	for plan: Array in [["ui_pack", "pack", ""], ["ui_bench", "workbench", "workbench"], ["ui_kiln", "station", "kiln"], ["ui_chest", "chest", "chest"], ["ui_build", "build", ""], ["ui_planter", "planter", "planter"], ["ui_shop", "shop", ""], ["ui_goal", "goal", ""], ["ui_map", "map", ""], ["ui_log", "log", ""]]:
+	for plan: Array in [["ui_pack", "pack", ""], ["ui_bench", "workbench", "workbench"], ["ui_kiln", "station", "kiln"], ["ui_chest", "chest", "chest"], ["ui_build", "build", ""], ["ui_planter", "planter", "planter"], ["ui_shop", "shop", ""], ["ui_goal", "goal", ""], ["ui_map", "map", ""], ["ui_paint", "paint", ""], ["ui_printer", "station", "printer"], ["ui_build_shop", "build", ""], ["ui_log", "log", ""]]:
 		if wanted(plan[0]):
 			var id := 0
 			for p: Base.Piece in b.pieces.values():
 				if p.kind == plan[2]:
 					id = p.id
+			main.hud.panels.tab = "Workshop" if plan[0] == "ui_build_shop" else "Structure"
 			main.hud.panels.open(plan[1], id)
 			await wait(0.5)
 			await snap(plan[0])
@@ -101,6 +103,70 @@ func _cave_base() -> void:
 	stand("planter", Vector3(-6.0, 1.3, 9.75), 0.0, {"crop": "potato", "grown": 0.8, "water": 100.0})
 	stand("planter", Vector3(-3.0, 1.3, 12.75), 0.0, {"crop": "glowcap", "grown": 1.0})
 	stand("chest", Vector3(-3.0, 1.3, 5.25), 0.0, {"items": {}})
+
+
+## A workshop and a garden on a deck of their own, west of the pier.
+func _workshop() -> void:
+	if not only.is_empty() and not Array(only).any(func(n: String) -> bool: return n.begins_with("shop") or n == "ui_printer"):
+		return
+	for x in range(-7, -1):
+		for z in range(-17, -12):
+			add("floor", Vector3i(x, 0, z))
+	for x in range(-7, -3):
+		add("wall" if x % 2 else "window", Vector3i(x, 0, -17), 3)
+		for z in [-17, -16]:
+			add("roof", Vector3i(x, 1, z))
+	for z in [-17, -16]:
+		add("window", Vector3i(-7, 0, z), 2)
+		add("wall", Vector3i(-4, 0, z), 0)
+	for x in range(-7, -1):
+		add("fence", Vector3i(x, 0, -13), 1)
+	add("arch", Vector3i(-2, 0, -15), 0)
+	stand("printer", Vector3(-19.5, 1.3, -51.5), 0.0, {"queue": [recipe("printer", "tugboat")], "left": 4.5})
+	stand("winder", Vector3(-21.5, 1.3, -49.5), PI / 2, {"queue": [recipe("winder", "filament")], "left": 5.0})
+	stand("cnc", Vector3(-16.75, 1.3, -51.25), 0.0, {"queue": [recipe("cnc", "chair")], "left": 5.0})
+	stand("lathe", Vector3(-12.5, 1.3, -51.75), 0.0, {"queue": [recipe("lathe", "candle")], "left": 5.0})
+	stand("parts_shelf", Vector3(-14.5, 1.3, -52.0), 0.0, {"items": {}})
+	stand("solder_bench", Vector3(-11.0, 1.3, -48.75), -PI / 2)
+	stand("sewing", Vector3(-19.0, 1.3, -47.5), PI)
+	stand("work_light", Vector3(-21.75, 1.3, -52.0), 0.6, {"on": true})
+	stand("turbine", Vector3(-7.0, 1.3, -51.5))
+	for at: Array in [["flower_bed", Vector3(-18.5, 1.3, -38.75)], ["flower_bed", Vector3(-14.5, 1.3, -38.75)], ["bench", Vector3(-16.5, 1.3, -41.0)], ["rug", Vector3(-10.0, 1.3, -41.5)], ["table", Vector3(-10.0, 1.3, -41.5)], ["rocking_chair", Vector3(-12.0, 1.3, -41.5)], ["sign", Vector3(-7.0, 1.3, -45.75)], ["bunting", Vector3(-10.5, 1.3, -44.25)]]:
+		stand(at[0], at[1], PI if at[0] in ["flower_bed"] else (PI / 2 if at[0] == "rocking_chair" else 0.0), {"text": "Red's workshop"} if at[0] == "sign" else {})
+	stand("pot", Vector3(-9.6, 2.08, -41.4), 0.0, {"flower": "tulip"})
+	stand("moon_lamp", Vector3(-10.4, 2.08, -41.6), 0.0, {"on": true})
+	stand("figurine", Vector3(-10.0, 2.08, -41.2), 0.0, {"species": 2})
+	stand("plush", Vector3(-9.9, 2.08, -41.8), 0.4)
+	for p: Base.Piece in b.pieces.values():
+		if p.kind == "bench":
+			p.data["paint"] = 4
+		elif p.kind == "wall" and p.cell.x < 0:
+			p.data["paint"] = 2
+		elif p.kind == "table":
+			p.data["paint"] = 0
+		else:
+			continue
+		b._dress(p)
+	await wait(0.3)
+	await view("shop_inside", Vector3(-15.5, 1.35, -47.2), Vector3(-16.6, 1.9, -52.0), 0.2, "brush")
+	await view("shop_printer", Vector3(-19.2, 1.0, -49.9), Vector3(-19.5, 2.1, -51.7), 0.2, "pick")
+	await view("shop_garden", Vector3(-6.2, 1.5, -37.9), Vector3(-13.5, 1.9, -42.5), 0.62, "brush")
+	await view("shop_out", Vector3(-25, 4.5, -36), Vector3(-13, 2.0, -47), 0.2)
+	await view("shop_meadow", Vector3(14, world.terrain.height(14, -8) + 0.1, -8), Vector3(2, 7, 4), 0.2)
+	world.lurker.head = Vector3(4, -27, -82)
+	world.lurker.net_head = world.lurker.head
+	world.lurker.heading = Vector3(-0.8, 0.05, 0.6).normalized()
+	world.lurker.mode = Lurker.Mode.VISIT
+	world.lurker._timer = 99.0
+	world.lurker.set_physics_process(false)
+	await view("shop_friend", Vector3(0, -28.5, -75.5), Vector3(2.4, -27.2, -80.5), 0.2, "pick", 1.6)
+
+
+func recipe(at: String, gives: String) -> int:
+	for i in Items.RECIPES.size():
+		if Items.RECIPES[i].at == at and Items.RECIPES[i].gives == gives:
+			return i
+	return 0
 
 
 func _caves() -> void:

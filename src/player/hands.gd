@@ -9,6 +9,7 @@ const ARM := 3.8
 var player: Player
 var prompt := ""
 var builder := Builder.new()
+var paint := "daisy"              # flower on the brush, "" washes paint off
 var _cooldown := 0.0
 var _pending := -1               # node waiting for the swing to land
 var _pending_left := 0.0
@@ -44,12 +45,20 @@ func _physics_process(delta: float) -> void:
 			_pending = -1
 	if player.frozen or Controls.menu_open:
 		return
+	if player.sitting:
+		prompt = "E  Stand up"
+		if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
+			player.stand_up()
+		return
 	if player.asleep:
 		prompt = "E  Get up"
 		if Controls.tapped("interact"):
 			get_up()
 		return
 	var piece := aimed_piece()
+	if player.held == "brush":
+		_brush(piece)
+		return
 	if piece != null and _use_piece(piece):
 		return
 	if player.held == "hammer":
@@ -66,6 +75,25 @@ func _physics_process(delta: float) -> void:
 		_cooldown = 0.5
 		player.swing()
 		Sfx.play("cast", -14.0, 1.3)
+
+
+func _brush(piece: Base.Piece) -> void:
+	if Controls.tapped("pick_piece"):
+		wants_panel.emit("paint", 0)
+		return
+	prompt = "LMB  Paint with %s (%d)    RMB  Colours" % [Items.name_of(paint).to_lower(), Save.count(paint)] if paint else "LMB  Wash off    RMB  Colours"
+	if piece == null or not Controls.held("reel") or _cooldown > 0.0:
+		return
+	var color := Items.FLOWERS.find(paint)
+	if piece.data.get("paint", -1) == color:
+		return
+	_cooldown = 0.35
+	if paint and not Save.take({paint: 1}):
+		_say("Out of %s" % Items.name_of(paint).to_lower())
+		return
+	player.swing()
+	Sfx.play("brush", -8.0, randf_range(0.9, 1.1))
+	player.world.base.ask(piece.id, "paint", {"color": color})
 
 
 func get_up() -> void:
@@ -123,15 +151,40 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  Put out" if d.get("on", true) else "E  Light"
 			if go:
 				base.ask(p.id, "toggle")
-		"chest", "workbench":
+		"chest", "parts_shelf", "workbench":
 			prompt = "E  %s" % Pieces.LIST[p.kind].name
 			if go:
-				wants_panel.emit(p.kind, p.id)
-		"campfire", "kiln", "sawbench":
+				wants_panel.emit("workbench" if p.kind == "workbench" else "chest", p.id)
+		"moon_lamp", "candle", "work_light":
+			prompt = "E  Put out" if d.get("on", true) else "E  Light"
+			if go:
+				base.ask(p.id, "toggle")
+		"pot", "vase":
+			prompt = "E  Flowers"
+			if go:
+				wants_panel.emit("vase", p.id)
+		"sign":
+			prompt = "E  Write"
+			if go:
+				wants_panel.emit("sign", p.id)
+		"figurine":
+			prompt = "E  %s" % FishDB.LIST[int(d.get("species", 0))].name
+			if go:
+				_next_fish(p)
+		"plush":
+			prompt = "E  Hug"
+			if go:
+				Sfx.play("squeak", -4.0, randf_range(0.95, 1.1))
+				_say("Soft")
+		"chair", "rocking_chair", "bench", "stool":
+			prompt = "E  Sit"
+			if go:
+				player.sit(p)
+		"campfire", "kiln", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing":
 			var ready := 0
 			for n: int in d.get("out", {}).values():
 				ready += n
-			prompt = "E  %s" % Pieces.LIST[p.kind].name + (", %d ready" % ready if ready else "")
+			prompt = "E  %s" % Pieces.LIST[p.kind].name + (", %d ready" % ready if ready else (", no power" if base.unpowered.has(p.id) else ""))
 			if go:
 				wants_panel.emit("station", p.id)
 		"planter":
@@ -182,6 +235,17 @@ func _use_piece(p: Base.Piece) -> bool:
 		_:
 			return false
 	return player.held != "hammer" or go
+
+
+## Figurines can be of any fish you've caught.
+func _next_fish(p: Base.Piece) -> void:
+	var now := int(p.data.get("species", 0))
+	for step in range(1, FishDB.LIST.size() + 1):
+		var kind := (now + step) % FishDB.LIST.size()
+		if Save.log_book.has(str(kind)):
+			player.world.base.ask(p.id, "fish", {"species": kind})
+			return
+	_say("Catch a fish first")
 
 
 func _use_planter(p: Base.Piece, go: bool) -> void:

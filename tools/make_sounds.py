@@ -71,6 +71,46 @@ save("pickup", notes([659.3, 880.0], 0.05, 0.18), 0.4)
 x = t(0.9); save("pour", band(noise(len(x)), 700, 5200) * np.sin(np.pi * x / 0.9) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * x)), 0.5)
 x = t(1.5); save("saw", (np.tanh(2 * np.sin(2 * np.pi * np.cumsum(330 + 60 * np.sin(np.pi * x / 1.5)) / SR)) * 0.35 + band(noise(len(x)), 1200, 7000) * 0.8) * np.sin(np.pi * x / 1.5) ** 0.6, 0.6)
 
+x = t(2.0); save("spin", (np.tanh(1.5 * np.sin(2 * np.pi * 96 * x)) * 0.5 + band(noise(len(x)), 250, 1600) * 0.5) * np.sin(np.pi * x / 2.0) ** 0.5, 0.35)
+x = t(1.8); save("router", (np.sin(2 * np.pi * np.cumsum(410 + 25 * np.sin(2 * np.pi * 1.7 * x)) / SR) * 0.4 + band(noise(len(x)), 900, 5000) * 0.6) * np.sin(np.pi * x / 1.8) ** 0.5, 0.35)
+g = np.zeros(int(SR * 1.2)); u = t(1.2)
+for i, f in enumerate([392, 523, 440, 587, 494, 659]):      # steppers sing
+    b = t(0.19); n0 = int(i * 0.2 * SR); g[n0:n0 + len(b)] += np.tanh(2.5 * np.sin(2 * np.pi * f * b)) * np.sin(np.pi * b / 0.19) ** 0.4
+save("print", band(g, 200, 3500), 0.22)
+x = t(0.35); save("brush", band(noise(len(x)), 500, 3200) * np.sin(np.pi * x / 0.35) ** 1.5, 0.35)
+x = t(0.28); save("squeak", sweep(x, 900, 1700) * np.sin(np.pi * x / 0.28) ** 1.4 + 0.3 * sweep(x, 1800, 3300) * np.sin(np.pi * x / 0.28) ** 2, 0.35)
+x = t(5.0); f = 150 + 70 * np.sin(2 * np.pi * x / 5.0 * 1.5) ** 2 + 4 * np.sin(2 * np.pi * 5 * x); p = 2 * np.pi * np.cumsum(f) / SR
+g = (np.sin(p) + 0.35 * np.sin(2 * p) + 0.12 * np.sin(3 * p)) * np.sin(np.pi * x / 5.0) ** 1.2
+for d, k in ((0.31, 0.4), (0.67, 0.22)): g = g + k * np.roll(g, int(d * SR))
+save("song", g, 0.6)
+
+
+def tune(name, chords, scale, density, seed, bright):
+    """Slow pads with a kalimba wandering over them. Loops cleanly."""
+    r2 = np.random.default_rng(seed)
+    bar = 6.0; n = int(SR * bar * len(chords)); y = np.zeros(n)
+    def add(at, s):
+        i = (int(at * SR) + np.arange(len(s))) % n
+        np.add.at(y, i, s)
+    for c, chord in enumerate(chords):
+        b = t(bar * 1.5); shape = np.sin(np.pi * b / (bar * 1.5)) ** 1.5
+        for f in chord:
+            add(c * bar, 0.09 * shape * (np.sin(2 * np.pi * f * b) + 0.5 * np.sin(2 * np.pi * f * 1.004 * b) + 0.18 * np.sin(4 * np.pi * f * b)))
+    beats = int(len(chords) * bar / 0.75); last = len(scale) // 2
+    for i in range(beats):
+        if r2.random() > density: continue
+        last = int(np.clip(last + r2.integers(-2, 3), 0, len(scale) - 1)); f = scale[last]
+        b = t(2.2); pluck = (np.sin(2 * np.pi * f * b) + bright * np.sin(2 * np.pi * f * 3.01 * b) * np.exp(-b / 0.08)) * np.minimum(1, b / 0.004) * np.exp(-b / 0.55)
+        v = 0.16 * r2.uniform(0.6, 1.0)
+        for d, k in ((0, 1), (0.375, 0.35), (0.75, 0.15)): add(i * 0.75 + d, v * k * pluck)
+    save(name, y, 0.5, fade=False)
+
+
+C = lambda *m: [440 * 2 ** ((k - 69) / 12) for k in m]
+tune("calm_day", [C(48, 55, 64, 71), C(45, 52, 60, 67), C(41, 53, 57, 64), C(43, 55, 59, 62), C(48, 55, 64, 71), C(40, 52, 59, 67), C(41, 53, 60, 64), C(43, 50, 59, 65)], C(60, 62, 64, 67, 69, 72, 74, 76, 79), 0.55, 5, 0.3)
+tune("calm_night", [C(45, 52, 60, 64), C(41, 48, 57, 64), C(48, 55, 60, 64), C(43, 50, 59, 62), C(45, 52, 59, 67), C(41, 53, 60, 67)], C(57, 60, 62, 64, 67, 69, 72), 0.3, 8, 0.15)
+tune("calm_deep", [C(38, 45, 57, 60), C(36, 43, 55, 62), C(34, 46, 53, 60), C(36, 48, 55, 59)], C(57, 60, 62, 65, 67, 69), 0.22, 12, 0.08)
+
 # Loops: band() works on the whole circle, so the ends already meet.
 n = SR * 8; x = np.arange(n) / SR
 swell = 0.45 + 0.35 * np.sin(2 * np.pi * x / 4) + 0.2 * np.sin(2 * np.pi * x * 3 / 8 + 1)

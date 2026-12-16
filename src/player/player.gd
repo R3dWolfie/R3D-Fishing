@@ -34,6 +34,8 @@ var tension := 0.0
 var held := "rod"            # which hotbar tool
 var swinging := false
 var asleep := false
+var sitting := false
+var lure := false            # fishing with the printed one
 
 # Owner only
 var oxygen := 40.0
@@ -208,9 +210,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not local:
 		return
-	if asleep:
+	if asleep or sitting:
 		velocity = Vector3.ZERO
 		_breathe(delta)
+		_get_hungry(delta)
 		return
 	var surface := world.base.water_level(global_position)
 	var sunk := surface - global_position.y
@@ -236,6 +239,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and not swimming and not climbing:
 		_step_up(delta)
 	move_and_slide()
+	lure = Save.tools.has("lure")
 	_choose_tool()
 	_get_hungry(delta)
 	if Controls.tapped("lamp") and not frozen:
@@ -374,9 +378,12 @@ func _breathe(delta: float) -> void:
 		var rate := 1.0 + depth / (34.0 if Save.tools.has("rebreather") else 20.0)
 		if can_rush() and velocity.length() > 2.0:
 			rate *= 1.4
-		oxygen = maxf(0.0, oxygen - rate * delta)
+		if world.lurker.gives_air(at):
+			oxygen = minf(full, oxygen + delta * 4.0)
+		else:
+			oxygen = maxf(0.0, oxygen - rate * delta / Rules.much("air"))
 		if oxygen <= 0.0:
-			black_out("You ran out of air")
+			black_out("You ran out of air" if Rules.on("scary") else "You dozed off. Someone carried you home")
 	elif not under:
 		oxygen = minf(full, oxygen + delta * maxf(25.0, full * 0.5))
 
@@ -403,13 +410,28 @@ func hold(slot: String) -> bool:
 	return true
 
 
+func sit(p: Base.Piece) -> void:
+	sitting = true
+	angler.cancel()
+	teleport(p.pos + Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, 0) + Basis(Vector3.UP, p.yaw) * Vector3(0, 0, 0.02))
+	yaw = p.yaw
+	pitch = 0.0
+
+
+func stand_up() -> void:
+	sitting = false
+	teleport(global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0.36, -0.65))
+
+
 func swing() -> void:
 	_swing = 1.0
 	swinging = true
 
 
 func _get_hungry(delta: float) -> void:
-	var rate := 100.0 / 1500.0
+	var rate := 100.0 / 1500.0 * Rules.much("hunger")
+	if rate <= 0.0:
+		Save.food = maxf(Save.food, 60.0)
 	if Save.buffs.has("full"):
 		rate *= 0.5
 	if can_rush() and velocity.length() > 2.0:
@@ -425,6 +447,7 @@ func black_out(reason: String) -> void:
 	if frozen:
 		return
 	asleep = false
+	sitting = false
 	frozen = true
 	haul = 0
 	angler.cancel()
@@ -448,6 +471,7 @@ func _process(delta: float) -> void:
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if swimming else 0.0)
 		_rod.visible = not swimming and held == "rod"
 		_critter.asleep = asleep
+		_critter.sitting = sitting
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 	_lamp.visible = lamp
@@ -456,7 +480,7 @@ func _process(delta: float) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = held != "rod" and not asleep and not (swimming and held in ["axe", "can"])
+	mi.visible = held != "rod" and not asleep and not (swimming and held in ["axe", "can", "brush"])
 	if _shown_tool != held and held != "rod":
 		_shown_tool = held
 		var id := held

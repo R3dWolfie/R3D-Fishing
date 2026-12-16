@@ -272,13 +272,13 @@ func _fight(delta: float) -> void:
 	away = (away + away.cross(Vector3.UP) * sin(_clock * 0.9 + _drift) * 0.8 + Vector3.DOWN * 0.55).normalized()
 	var pull := 0.0
 	if followed and reeling:
-		player.hook += to_me.normalized() * (7.4 - strength * 0.7) * delta
+		player.hook += to_me.normalized() * (7.4 - strength * 0.7) * (1.15 if Save.tools.has("turned_rod") else 1.0) * delta
 		pull = 0.13 + 0.05 * strength
 	elif surging:
 		player.hook += away * float(s.speed) * (1.5 + strength * 0.4) * (0.3 if reeling else 1.0) * delta
 		pull = 0.42 + 0.3 * strength if reeling else -0.18
 	elif reeling:
-		player.hook += to_me.normalized() * (5.6 - strength * 0.7) * delta
+		player.hook += to_me.normalized() * (5.6 - strength * 0.7) * (1.33 if Save.tools.has("turned_rod") else 1.0) * delta
 		player.tension = move_toward(player.tension, 0.22 + 0.12 * strength, 0.4 * delta)
 	else:
 		player.hook += away * float(s.speed) * 0.25 * delta

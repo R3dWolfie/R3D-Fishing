@@ -14,6 +14,12 @@ const KINDS := {
 	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.2, "tall": 0.3, "range": 75.0},
 	"crystal": {"name": "Crystal", "tool": "pick", "hp": 5, "gives": {"crystal": 2}, "again": 900.0, "reach": 3.2, "tall": 0.5, "range": 90.0},
 	"glowcap": {"name": "Glowcaps", "tool": "", "hp": 1, "gives": {"glowcap": 2}, "again": 300.0, "reach": 3.0, "tall": 0.2, "range": 80.0},
+	"daisy": {"name": "Daisies", "tool": "", "hp": 1, "gives": {"daisy": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
+	"poppy": {"name": "Poppies", "tool": "", "hp": 1, "gives": {"poppy": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
+	"tulip": {"name": "Tulips", "tool": "", "hp": 1, "gives": {"tulip": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
+	"sunflower": {"name": "Sunflowers", "tool": "", "hp": 1, "gives": {"sunflower": 2}, "again": 300.0, "reach": 3.0, "tall": 0.5, "range": 110.0},
+	"bluebell": {"name": "Bluebells", "tool": "", "hp": 1, "gives": {"bluebell": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
+	"lavender": {"name": "Lavender", "tool": "", "hp": 1, "gives": {"lavender": 2}, "again": 300.0, "reach": 3.0, "tall": 0.3, "range": 90.0},
 	"driftwood": {"name": "Driftwood", "tool": "", "hp": 1, "gives": {"wood": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 80.0},
 	"pebble": {"name": "Stones", "tool": "", "hp": 1, "gives": {"stone": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 60.0},
 	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},
@@ -52,7 +58,7 @@ func _ready() -> void:
 		node.transform = Transform3D(Basis(Vector3.UP, n[3]).scaled(Vector3.ONE * float(n[4])), at)
 		var mi := MeshInstance3D.new()
 		mi.mesh = meshes[kind]
-		mi.material_override = swaying if kind == "kelp" else paint
+		mi.material_override = swaying if kind == "kelp" else (world.scenery.plants if kind in Items.FLOWERS else paint)
 		mi.visibility_range_end = KINDS[kind].range
 		node.add_child(mi)
 		if kind == "crystal":
@@ -126,7 +132,7 @@ func _physics_process(delta: float) -> void:
 ## Host: let time pass for everything that is growing back.
 func skip(seconds: float) -> void:
 	for i: int in away.keys():
-		away[i] -= seconds
+		away[i] -= seconds * Rules.much("growth")
 		if away[i] <= 0.0:
 			if world.base.covers(spots[i], 1.6):
 				away[i] = 60.0              # someone built here
@@ -266,6 +272,8 @@ func chips(at: Vector3, color: Color, n := 6) -> void:
 
 
 static func _mesh(kind: String) -> ArrayMesh:
+	if kind in Items.FLOWERS:
+		return Plants.clump(kind)
 	var k := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
@@ -306,8 +314,8 @@ static func _mesh(kind: String) -> ArrayMesh:
 				var a := i * 0.95
 				var lean := Vector3(cos(a), 0, sin(a)) * (0.14 + 0.05 * (i % 3)) * minf(i, 1.0)
 				var tall := 1.0 - 0.1 * i + 0.15 * (i % 2)
-				k.rod(lean * 0.6, lean * 2.0 + Vector3(0, tall * 0.7, 0), 0.13, 0.12, 5, MeshKit.glow(Color("7fcbff"), 0.55))
-				k.rod(lean * 2.0 + Vector3(0, tall * 0.7, 0), lean * 2.4 + Vector3(0, tall, 0), 0.12, 0.0, 5, MeshKit.glow(Color("c8f0ff"), 0.7))
+				k.rod(lean * 0.6, lean * 2.0 + Vector3(0, tall * 0.7, 0), 0.13, 0.12, 5, MeshKit.glow(Color("6fb6e8"), 0.16))
+				k.rod(lean * 2.0 + Vector3(0, tall * 0.7, 0), lean * 2.4 + Vector3(0, tall, 0), 0.12, 0.0, 5, MeshKit.glow(Color("9fd8f5"), 0.28))
 		"glowcap":
 			for i in 5:
 				var a := i * 1.4

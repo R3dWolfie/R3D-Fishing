@@ -19,16 +19,18 @@ var _look_left := 0.0
 var _ghost := Node3D.new()
 var _ghost_mesh := MeshInstance3D.new()
 var _ghost_kind := ""
-var _mat := StandardMaterial3D.new()
+var _mat := ShaderMaterial.new()
+var _front := ShaderMaterial.new()
 
 
 func _ready() -> void:
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.no_depth_test = false
+	_front.shader = preload("res://shaders/ghost_depth.gdshader")
+	_mat.shader = preload("res://shaders/ghost.gdshader")
+	_mat.render_priority = 1
+	_front.next_pass = _mat
 	_ghost.top_level = true
 	_ghost.visible = false
-	_ghost_mesh.material_override = _mat
+	_ghost_mesh.material_override = _front
 	_ghost_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.add_child(_ghost_mesh)
 	add_child(_ghost)
@@ -154,6 +156,12 @@ func _aim_free() -> void:
 			at = down.position
 	_pos = Vector3(snappedf(at.x, 0.25), at.y, snappedf(at.z, 0.25))
 	_pos.y = player.world.base._surface_under(Vector3(_pos.x, at.y, _pos.z))
+	if Pieces.LIST[kind].get("small", false):
+		_pos.x = snappedf(at.x, 0.1)
+		_pos.z = snappedf(at.z, 0.1)
+		var table := player.world.base.table_at(Vector3(_pos.x, at.y, _pos.z))
+		if table != null:
+			_pos.y = Base.top_of(table)
 	_yaw = snappedf(player.yaw + PI, PI / 4) + _turns * PI / 4
 	var base := player.world.base
 	why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
@@ -172,9 +180,9 @@ func _aim_free() -> void:
 func _draw() -> void:
 	if _ghost_kind != kind:
 		_ghost_kind = kind
-		_ghost_mesh.mesh = Pieces.pod(0) if kind == "pod" else (Pieces.roof(0) if kind == "roof" else Pieces.plain(kind))
+		_ghost_mesh.mesh = Pieces.sample(kind)
 	_ghost.visible = true
-	_mat.albedo_color = Color(0.45, 1.0, 0.85, 0.5) if why.is_empty() else Color(1.0, 0.35, 0.3, 0.4)
+	_mat.set_shader_parameter("tone", Color(0.45, 1.0, 0.85) if why.is_empty() else Color(1.0, 0.4, 0.35))
 	_ghost_mesh.basis = Basis.IDENTITY
 	match Pieces.LIST[kind].slot:
 		"free":

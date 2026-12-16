@@ -10,7 +10,7 @@ const ZONES := [
 	["The Well", 10, -395, 80, 68],
 	["Smoker Field", 245, -285, 120, 100],
 	["Ferry Flats", -165, -250, 115, 85],
-	["Lurker's Trench", 0, -105, 92, 40],
+	["Lantern Trench", 0, -105, 92, 40],
 	["Lighthouse Isle", -285, -35, 85, 85],
 	["Home Island", 0, 0, 58, 58],
 	["Coral Steps", 215, -15, 120, 160],

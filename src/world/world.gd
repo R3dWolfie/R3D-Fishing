@@ -25,6 +25,7 @@ var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
 var goal := Goal.new()
+var wildlife := Wildlife.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -40,13 +41,13 @@ var _drip_left := 3.0
 
 
 func _ready() -> void:
-	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal]]:
+	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal], ["Wildlife", wildlife]]:
 		pair[1].name = pair[0]
 	scenery.terrain = terrain
 	caves.terrain = terrain
-	for n: Node in [harvest, base, beds, shoal, lurker, goal]:
+	for n: Node in [harvest, base, beds, shoal, lurker, goal, wildlife]:
 		n.set("world", self)
-	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal]:
+	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife]:
 		add_child(n)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
@@ -70,6 +71,7 @@ func _ready() -> void:
 
 func _on_started() -> void:
 	hosting = multiplayer.is_server()
+	Clock.DAY = Rules.much("day_minutes") * 60.0
 	zone = ""
 	base.reset()
 	harvest.reset()
@@ -156,7 +158,8 @@ func load_world() -> void:
 
 ## Solid ground here? (Says nothing about buildings.)
 func is_rock(p: Vector3) -> bool:
-	return p.y < terrain.height(p.x, p.z) and not caves.is_open(p) and not base.is_dug(Pieces.cell_of(p))
+	var c := Pieces.cell_of(p)
+	return p.y < terrain.height(p.x, p.z) and not caves.is_open(p) and not base.is_dug(c) and not base.cleared.has(c)
 
 
 ## Height of the ground right under a point: the sea floor, or the cave floor if
@@ -247,6 +250,7 @@ func _process(delta: float) -> void:
 		_cover = lerpf(_cover, cover_at(at), 1.0 - exp(-3.0 * delta))
 		mood.apply(at, dry, _cover, base.is_pod(Pieces.cell_of(at)))
 		_drip(delta, at)
+		Sfx.music("calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -276,7 +280,7 @@ func _process(delta: float) -> void:
 	if _send_left <= 0.0:
 		_send_left = SEND_EVERY
 		if multiplayer.get_peers().size() > 0:
-			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | Items.HOTBAR.find(me.held) << 8
+			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | Items.HOTBAR.find(me.held) << 8
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension)
 
 
@@ -293,6 +297,8 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	p.glow_bait = flags & 4
 	p.swinging = flags & 8
 	p.asleep = flags & 16
+	p.sitting = flags & 32
+	p.lure = flags & 64
 	p.held = Items.HOTBAR[clampi(flags >> 8, 0, Items.HOTBAR.size() - 1)]
 	p.line = clampi(line, 0, 3) as Player.Line
 	p.bobber = bobber

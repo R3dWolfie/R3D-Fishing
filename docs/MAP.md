@@ -8,7 +8,7 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 |---|---|---|---|---|
 | Home Island | middle | 0 to 12 m | Start, shop, pier, palms, first copper | done |
 | Kelp Shelf | south | 5 to 18 m | Safe shallows, fibre, sand, room for sea farms | done, could use its own fish |
-| Lurker's Trench | off the pier | to 60 m | Glow bait, small wreck, the creature | done |
+| Lantern Trench | off the pier | to 60 m | Glow bait, small wreck, the creature | done |
 | Coral Steps | east | 8 to 35 m | Most of the copper. **Lens 1** | done, could use its own fish |
 | Lighthouse Isle | west | land | Pines (twice the wood), the goal | done |
 | Ferry Flats | north west | 58 m | Ship scrap for plating and flippers. **Lens 2** | wreck and scrap are in, no danger yet |

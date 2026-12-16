@@ -17,6 +17,30 @@ const LIST := {
 	"scrap": {"name": "Ship scrap"},
 	"crystal": {"name": "Crystal"},
 	"glowcap": {"name": "Glowcap", "food": 7, "crop": "glowcap"},
+	"gear": {"name": "Gear"},
+	"circuit": {"name": "Circuit board"},
+	"filament": {"name": "Filament", "about": "Plastic made from plants, for the 3D printer"},
+	"daisy": {"name": "Daisy", "crop": "daisy", "flower": Color("fbf6ea")},
+	"poppy": {"name": "Poppy", "crop": "poppy", "flower": Color("e2483a")},
+	"tulip": {"name": "Tulip", "crop": "tulip", "flower": Color("f58fb0")},
+	"sunflower": {"name": "Sunflower", "crop": "sunflower", "flower": Color("f7c23a")},
+	"bluebell": {"name": "Bluebell", "crop": "bluebell", "flower": Color("5f8fe0")},
+	"lavender": {"name": "Lavender", "crop": "lavender", "flower": Color("a07fd8")},
+	"pot": {"name": "Flower pot", "place": "pot"},
+	"vase": {"name": "Vase", "place": "vase"},
+	"moon_lamp": {"name": "Moon lamp", "place": "moon_lamp"},
+	"tugboat": {"name": "Little tugboat", "place": "tugboat"},
+	"figurine": {"name": "Fish figurine", "place": "figurine", "about": "Of any fish you've caught"},
+	"chair": {"name": "Carved chair", "place": "chair"},
+	"bench": {"name": "Garden bench", "place": "bench"},
+	"bookshelf": {"name": "Bookshelf", "place": "bookshelf"},
+	"sign": {"name": "Carved sign", "place": "sign", "about": "Write anything on it"},
+	"fence": {"name": "Picket fence", "place": "fence"},
+	"candle": {"name": "Candlestick", "place": "candle"},
+	"rocking_chair": {"name": "Rocking chair", "place": "rocking_chair"},
+	"rug": {"name": "Rug", "place": "rug"},
+	"bunting": {"name": "Bunting", "place": "bunting"},
+	"plush": {"name": "Plush otter", "place": "plush"},
 	"coconut": {"name": "Coconut", "food": 10},
 	"potato": {"name": "Potato", "food": 6},
 	"tomato": {"name": "Tomato", "food": 9},
@@ -49,9 +73,12 @@ const TOOLS := {
 	"copper_pick": {"name": "Copper pickaxe", "hits": 2, "better": "pick"},
 	"big_pack": {"name": "Big pack", "worn": true, "about": "8 more slots"},
 	"flippers": {"name": "Flippers", "worn": true, "about": "Swim faster"},
+	"lure": {"name": "Printed lure", "worn": true, "about": "Fish find your hook much sooner"},
+	"turned_rod": {"name": "Turned rod", "worn": true, "about": "Reels a third faster"},
+	"brush": {"name": "Paint brush"},
 	"rebreather": {"name": "Rebreather", "worn": true, "about": "Air lasts much longer in deep water"},
 }
-const HOTBAR := ["rod", "axe", "pick", "hammer", "can"]
+const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush"]
 
 ## at: where it's made. Costs starting with "fish:" take a fish from your catch.
 ## Stations with `seconds` work through a queue on their own.
@@ -62,6 +89,8 @@ const RECIPES := [
 	{"at": "hand", "gives": "rope", "cost": {"fibre": 3}},
 	{"at": "workbench", "gives": "plank", "cost": {"wood": 1}},
 	{"at": "workbench", "gives": "can", "cost": {"plank": 4, "rope": 1}},
+	{"at": "workbench", "gives": "brush", "cost": {"plank": 1, "fibre": 3}},
+	{"at": "workbench", "gives": "gear", "cost": {"copper": 1}},
 	{"at": "workbench", "gives": "big_pack", "cost": {"rope": 5, "fibre": 10}},
 	{"at": "workbench", "gives": "copper_axe", "cost": {"plank": 2, "copper": 3, "rope": 1}},
 	{"at": "workbench", "gives": "copper_pick", "cost": {"plank": 2, "copper": 4, "rope": 1}},
@@ -70,6 +99,27 @@ const RECIPES := [
 	{"at": "sawbench", "gives": "plank", "count": 3, "cost": {"wood": 1}, "seconds": 5.0},
 	{"at": "kiln", "gives": "copper", "cost": {"copper_ore": 2, "wood": 1}, "seconds": 9.0},
 	{"at": "kiln", "gives": "glass", "cost": {"sand": 2, "wood": 1}, "seconds": 7.0},
+	{"at": "solder_bench", "gives": "circuit", "cost": {"copper": 1, "glass": 1}, "seconds": 8.0},
+	{"at": "winder", "gives": "filament", "cost": {"fibre": 4}, "seconds": 7.0},
+	{"at": "printer", "gives": "pot", "cost": {"filament": 1}, "seconds": 12.0},
+	{"at": "printer", "gives": "vase", "cost": {"filament": 1}, "seconds": 12.0},
+	{"at": "printer", "gives": "tugboat", "cost": {"filament": 1}, "seconds": 16.0},
+	{"at": "printer", "gives": "figurine", "cost": {"filament": 2}, "seconds": 20.0},
+	{"at": "printer", "gives": "moon_lamp", "cost": {"filament": 2, "crystal": 1}, "seconds": 24.0},
+	{"at": "printer", "gives": "gear", "count": 2, "cost": {"filament": 1}, "seconds": 10.0},
+	{"at": "printer", "gives": "lure", "cost": {"filament": 3, "copper": 1}, "seconds": 24.0},
+	{"at": "cnc", "gives": "gear", "count": 3, "cost": {"copper": 1}, "seconds": 8.0},
+	{"at": "cnc", "gives": "fence", "count": 2, "cost": {"plank": 2}, "seconds": 8.0},
+	{"at": "cnc", "gives": "sign", "cost": {"plank": 2}, "seconds": 10.0},
+	{"at": "cnc", "gives": "chair", "cost": {"plank": 3}, "seconds": 12.0},
+	{"at": "cnc", "gives": "bench", "cost": {"plank": 5}, "seconds": 14.0},
+	{"at": "cnc", "gives": "bookshelf", "cost": {"plank": 7}, "seconds": 18.0},
+	{"at": "lathe", "gives": "candle", "cost": {"plank": 1, "fibre": 1}, "seconds": 8.0},
+	{"at": "lathe", "gives": "rocking_chair", "cost": {"plank": 6}, "seconds": 18.0},
+	{"at": "lathe", "gives": "turned_rod", "cost": {"plank": 4, "copper": 2, "gear": 2}, "seconds": 24.0},
+	{"at": "sewing", "gives": "rug", "cost": {"fibre": 8}, "seconds": 12.0},
+	{"at": "sewing", "gives": "bunting", "cost": {"fibre": 4, "rope": 1}, "seconds": 10.0},
+	{"at": "sewing", "gives": "plush", "cost": {"fibre": 10}, "seconds": 16.0},
 	{"at": "campfire", "gives": "grilled_fish", "cost": {"fish:any": 1}, "seconds": 6.0},
 	{"at": "campfire", "gives": "baked_potato", "cost": {"potato": 1}, "seconds": 5.0},
 	{"at": "campfire", "gives": "glowcap_skewer", "cost": {"glowcap": 2}, "seconds": 5.0},
@@ -86,6 +136,12 @@ const CROPS := {
 	"tomato": {"name": "Tomatoes", "seconds": 340.0, "gives": {"tomato": 6, "seed_tomato": 1}},
 	"flax": {"name": "Flax", "seconds": 220.0, "gives": {"fibre": 8, "seed_flax": 1}},
 	"pumpkin": {"name": "Pumpkins", "seconds": 520.0, "gives": {"pumpkin": 4, "seed_pumpkin": 1}},
+	"daisy": {"name": "Daisies", "seconds": 150.0, "gives": {"daisy": 4}},
+	"poppy": {"name": "Poppies", "seconds": 150.0, "gives": {"poppy": 4}},
+	"tulip": {"name": "Tulips", "seconds": 170.0, "gives": {"tulip": 4}},
+	"sunflower": {"name": "Sunflowers", "seconds": 200.0, "gives": {"sunflower": 4}},
+	"bluebell": {"name": "Bluebells", "seconds": 170.0, "gives": {"bluebell": 4}},
+	"lavender": {"name": "Lavender", "seconds": 190.0, "gives": {"lavender": 4}},
 	"glow": {"name": "Glow bait", "seconds": 420.0, "gives": {"glow_bait": 3}, "wet": true},
 	"glowcap": {"name": "Glowcaps", "seconds": 240.0, "gives": {"glowcap": 5}, "dark": true},
 }
@@ -104,6 +160,17 @@ static func name_of(id: String) -> String:
 	if id == "glow_bait":
 		return "Glow bait"
 	return TOOLS[id].name if TOOLS.has(id) else LIST[id].name
+
+
+## Flowers double as paint. In the order they're stored in saves.
+const FLOWERS := ["daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender"]
+
+
+## The crop a pack item grows into, and back.
+static func seed_of(crop: String) -> String:
+	if crop == "glow":
+		return "glow_bait"
+	return crop if LIST.has(crop) and LIST[crop].get("crop", "") == crop else "seed_" + crop
 
 
 static func recipes_at(station: String) -> Array:
@@ -131,7 +198,13 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if LIST.has(id) and LIST[id].has("place"):
+		return Pieces.sample(LIST[id].place)
 	var k := MeshKit.new()
+	if id in FLOWERS:
+		for i in 3:
+			Plants.flower(k, id, Vector3(-0.16 + i * 0.16, -0.46, 0.05 * (i % 2)), 1.5 + 0.2 * (i % 2), i * 1.3)
+		return k.commit()
 	var bark := Color("9a7350")
 	var wood := Color("c4986a")
 	var grey := Color("8f9098")
@@ -174,6 +247,37 @@ static func _build(id: String) -> ArrayMesh:
 			k.box(Vector3(-0.1, 0, 0), Vector3(0.6, 0.08, 0.5), Color("7c6f74"), Basis(Vector3.BACK, 0.5))
 			k.box(Vector3(0.15, -0.05, 0.1), Vector3(0.5, 0.07, 0.4), Color("a5624a"), Basis(Vector3.BACK, -0.6))
 			k.rod(Vector3(-0.3, -0.25, 0.2), Vector3(0.4, 0.2, 0.25), 0.05, 0.05, 6, Color("8d98a8"))
+		"gear":
+			k.rod(Vector3(0, 0, -0.08), Vector3(0, 0, 0.08), 0.3, 0.3, 10, Color("e0a060"))
+			for i in 8:
+				var a := i * TAU / 8.0
+				k.box(Vector3(cos(a), sin(a), 0) * 0.35, Vector3(0.16, 0.13, 0.16), Color("d08a4a"), Basis(Vector3.BACK, a))
+			k.rod(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.1, 0.1, 8, Color("5b4636"))
+		"circuit":
+			k.box(Vector3.ZERO, Vector3(0.8, 0.07, 0.6), Color("2f8f6a"))
+			for i in 5:
+				k.box(Vector3(-0.28 + 0.14 * i, 0.06, -0.15 + 0.1 * (i % 3)), Vector3(0.1, 0.07, 0.12), Color("2a2233") if i % 2 else Color("d8dde2"))
+			for i in 4:
+				k.box(Vector3(0, 0.04, -0.22 + 0.14 * i), Vector3(0.7, 0.015, 0.02), Color("ffcf5c"))
+		"filament":
+			for z: float in [-0.14, 0.14]:
+				k.rod(Vector3(0, 0, z - 0.02), Vector3(0, 0, z + 0.02), 0.42, 0.42, 12, Color("3a4152"))
+			k.rod(Vector3(0, 0, -0.12), Vector3(0, 0, 0.12), 0.34, 0.34, 12, Color("f58fb0"))
+			k.rod(Vector3(0, 0, -0.17), Vector3(0, 0, 0.17), 0.12, 0.12, 8, Color("f3ead8"))
+		"lure":
+			k.blob(Vector3.ZERO, Vector3(0.34, 0.14, 0.12), Color("f58fb0"), 5, 7, 0.0, null, Color("fff0b8"))
+			k.fin(Vector3(0.3, 0, 0), Vector3(0.52, 0.16, 0), Vector3(0.52, -0.16, 0), Color("f7c23a"))
+			k.box(Vector3(-0.2, 0.05, 0.1), Vector3.ONE * 0.06, Color("17121f"))
+			k.rod(Vector3(0.0, -0.12, 0), Vector3(0.02, -0.34, 0), 0.02, 0.02, 4, Color("8d98a8"))
+			k.rod(Vector3(0.02, -0.34, 0), Vector3(0.14, -0.26, 0), 0.02, 0.005, 4, Color("8d98a8"))
+		"turned_rod":
+			k.rod(Vector3(-0.38, -0.42, 0), Vector3(-0.2, -0.2, 0), 0.07, 0.05, 8, Color("8a4f33"))
+			k.rod(Vector3(-0.2, -0.2, 0), Vector3(0.4, 0.44, 0), 0.04, 0.012, 6, Color("c98a55"))
+			k.blob(Vector3(-0.2, -0.26, 0.06), Vector3(0.12, 0.12, 0.08), Color("e0a060"), 4, 8)
+		"brush":
+			k.rod(Vector3(0, -0.48, 0), Vector3(0, 0.12, 0), 0.05, 0.035, 6, Color("c98a55"))
+			k.rod(Vector3(0, 0.12, 0), Vector3(0, 0.22, 0), 0.06, 0.06, 6, Color("8d98a8"))
+			k.rod(Vector3(0, 0.22, 0), Vector3(0, 0.46, 0), 0.08, 0.02, 6, Color("f58fb0"))
 		"crystal":
 			for i in 4:
 				var a := i * 1.6

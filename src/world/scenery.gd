@@ -19,11 +19,13 @@ var light_door := Vector3.ZERO
 var beam := Node3D.new()           # the lighthouse light, once it burns again
 var _rng := RandomNumberGenerator.new()
 var _paint: ShaderMaterial
+var plants := ShaderMaterial.new()      # grass and flowers: stays out of houses
 
 
 func _ready() -> void:
 	_rng.seed = 77
 	_paint = material()
+	plants.shader = preload("res://shaders/plant.gdshader")
 	_pier()
 	_shop()
 	_lighthouse()
@@ -203,8 +205,15 @@ func _rocks() -> void:
 		var b := Vector3(cos(a), 0, sin(a)) * 0.12
 		grass.fin(b + Vector3(0.04, 0, 0), b * 2.2 + Vector3(0, 0.45, 0), b - Vector3(0.04, 0, 0), Color("6ba843").lightened(0.05 * i))
 	var blades := grass.commit()
-	_scatter(blades, "Home Island", 700, 1.6, 9.0, 0.7, Vector2(0.6, 1.2), _paint, 0.0)
-	_scatter(blades, "Lighthouse Isle", 800, 1.6, 14.0, 0.8, Vector2(0.6, 1.3), _paint, 0.0)
+	_scatter(blades, "Home Island", 900, 1.6, 14.0, 0.8, Vector2(0.6, 1.2), plants, 0.0)
+	_scatter(blades, "Lighthouse Isle", 900, 1.6, 17.0, 0.8, Vector2(0.6, 1.3), plants, 0.0)
+	for i in Items.FLOWERS.size():
+		# Wild ones are only to look at; the big clumps you can pick are in Harvest.
+		var bloom := MeshKit.new()
+		Plants.flower(bloom, Items.FLOWERS[i], Vector3.ZERO, 1.0, i)
+		var one := bloom.commit()
+		_scatter(one, "Home Island", 130 if i < 3 else 70, 1.6, 14.0, 0.8, Vector2(0.7, 1.2), plants, 0.0, 0.85)
+		_scatter(one, "Lighthouse Isle", 110, 1.6, 17.0, 0.9, Vector2(0.7, 1.3), plants, 0.0, 0.85)
 	for kind in 3:
 		var kit := MeshKit.new()
 		kit.blob(Vector3.ZERO, Vector3(1.2, 0.8 + kind * 0.35, 1.0), Color("7d7a80").darkened(kind * 0.1), 4, 6, 0.2, _rng)
@@ -214,7 +223,7 @@ func _rocks() -> void:
 		_scatter(mesh, "Home Island", 26, -14.0, -1.5, 1.2, Vector2(0.4, 1.3), _paint)
 		_scatter(mesh, "Kelp Shelf", 60, -20.0, -2.0, 1.2, Vector2(0.4, 1.6), _paint)
 		_scatter(mesh, "Coral Steps", 60, -40.0, -4.0, 3.0, Vector2(0.5, 1.8), _paint)
-		_scatter(mesh, "Lurker's Trench", 50, -64.0, -14.0, 3.0, Vector2(0.8, 3.0), dark, 0.25)
+		_scatter(mesh, "Lantern Trench", 50, -64.0, -14.0, 3.0, Vector2(0.8, 3.0), dark, 0.25)
 		_scatter(mesh, "Ferry Flats", 45, -70.0, -40.0, 2.0, Vector2(0.6, 2.2), dark, 0.25)
 		_scatter(mesh, "Smoker Field", 60, -120.0, -60.0, 3.0, Vector2(0.8, 3.5), dark, 0.25)
 		_scatter(mesh, "The Well", 50, -200.0, -70.0, 4.0, Vector2(1.0, 4.0), dark, 0.25)
@@ -263,7 +272,7 @@ func _sea_plants() -> void:
 			plant.blob(tip, Vector3.ONE * (0.12 + 0.05 * (i % 2)), MeshKit.glow(c, 0.85), 4, 5)
 		var mesh := plant.commit()
 		var mat := material(0.02)
-		for plan: Array in [["Lurker's Trench", 80, 9], ["Ferry Flats", 60, 6], ["Smoker Field", 70, 6], ["The Well", 110, 10], ["", 160, 0]]:
+		for plan: Array in [["Lantern Trench", 80, 9], ["Ferry Flats", 60, 6], ["Smoker Field", 70, 6], ["The Well", 110, 10], ["", 160, 0]]:
 			var spots := _scatter(mesh, plan[0], plan[1], -200.0, -24.0, 4.0, Vector2(0.7, 2.0), mat, 0.05)
 			for i in mini(spots.size(), plan[2]):
 				_deep_light(spots[i] + Vector3(0, 1.8, 0), c, 9.0, 1.2)

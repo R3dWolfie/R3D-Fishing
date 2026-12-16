@@ -220,7 +220,7 @@ func _lure(p: Player) -> void:
 	for f: Fish in fish.values():
 		if f.peer == p.id:
 			return
-	_waits[p.id] = _waits.get(p.id, 0.0) + 0.5
+	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5)
 	# The longer the hook hangs there, the further away fish notice it.
 	var reach: float = 5.0 + _waits[p.id] * 2.2
 	var caved := world.caves.is_inside(p.hook)

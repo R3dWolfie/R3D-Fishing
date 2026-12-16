@@ -14,6 +14,7 @@ var player_name := ""
 var color := 0
 var sensitivity := 0.5
 var volume := 0.8
+var music := 0.6
 var last_address := ""
 var money := 0
 var line_level := 0
@@ -228,7 +229,7 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "sensitivity", "volume", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls"]
+const FIELDS := ["player_name", "color", "sensitivity", "volume", "music", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls"]
 
 
 func store(tell := true) -> void:

@@ -139,6 +139,9 @@ func _air() -> void:
 
 
 func _lurker() -> void:
+	await _friend()
+	Rules.now.scary = true
+	world.lurker._dress()
 	Save.food = 100.0
 	var l := world.lurker
 	# Steals a fish that is slow to come up.
@@ -211,3 +214,18 @@ func _lurker() -> void:
 		await until(func() -> bool: return not me().frozen, 15.0)
 	print("swimming away at the roar: escaped %d of 12" % escaped)
 	check(escaped >= 6, "you can get away if you go at once")
+
+
+func _friend() -> void:
+	## By default it comes to say hello, and its bubbles are air.
+	var l := world.lurker
+	l.reset()
+	l._calm = 0.0
+	me().teleport(Vector3(0, -40, -100))
+	me().oxygen = 20.0
+	l.head = Vector3(14, -44, -100)
+	check(await until(func() -> bool: return l.mode == Lurker.Mode.VISIT, 5.0), "the big one comes over to visit")
+	await wait(12.0)
+	check(not me().frozen and me().oxygen > 12.0, "and you can breathe next to it (air %.0f)" % me().oxygen)
+	l._leave(0.0)
+	await wait(0.5)

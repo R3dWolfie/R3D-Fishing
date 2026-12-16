@@ -31,18 +31,45 @@ const LIST := {
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
 	"kiln": {"name": "Kiln", "tab": "Work", "slot": "free", "cost": {"stone": 12}, "size": Vector3(1.4, 1.9, 1.4), "station": true, "dry": true, "about": "Melts copper and glass"},
 	"sawbench": {"name": "Saw bench", "tab": "Work", "slot": "free", "cost": {"plank": 6, "stone": 4, "copper": 2}, "size": Vector3(2.0, 1.0, 1.0), "station": true, "dry": true, "about": "Three planks from every log"},
-	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "about": "Building and crafting nearby uses what's inside"},
+	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "store": true, "about": "Building and crafting nearby uses what's inside"},
 	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Set it on the sea floor. Deeper gets better fish"},
-	"planter": {"name": "Planter", "tab": "Farm", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Grows food on land and glow bait under water"},
-	"barrel": {"name": "Rain barrel", "tab": "Farm", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Fresh water for the watering can"},
+	"planter": {"name": "Planter", "tab": "Garden", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Grows food on land and glow bait under water"},
+	"barrel": {"name": "Rain barrel", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Fresh water for the watering can"},
 	"bed": {"name": "Bed", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 8}, "size": Vector3(1.2, 0.8, 2.2), "dry": true, "about": "Sleep through the night. You wake up here from now on"},
 	"lamp": {"name": "Lamp", "tab": "Home", "slot": "free", "cost": {"wood": 1, "fibre": 1}, "size": Vector3(0.4, 1.6, 0.4)},
 	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
 	"table": {"name": "Table", "tab": "Home", "slot": "free", "cost": {"plank": 3}, "size": Vector3(1.5, 0.8, 1.0)},
-	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5)},
+	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5), "seat": 0.48},
+	"turbine": {"name": "Wind turbine", "tab": "Workshop", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Power for up to 5 machines within 18 m"},
+	"solder_bench": {"name": "Electronics bench", "tab": "Workshop", "slot": "free", "cost": {"plank": 5, "copper": 2, "glass": 1}, "size": Vector3(1.7, 1.4, 0.75), "station": true, "dry": true, "about": "Circuit boards for the bigger machines"},
+	"winder": {"name": "Filament winder", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 2, "gear": 2}, "size": Vector3(1.3, 1.4, 0.7), "station": true, "power": true, "dry": true, "about": "Turns plant fibre into filament for the printer"},
+	"printer": {"name": "3D printer", "tab": "Workshop", "slot": "free", "cost": {"copper": 3, "gear": 3, "circuit": 2, "glass": 1}, "size": Vector3(1.1, 1.9, 0.8), "station": true, "power": true, "dry": true, "about": "Pots, vases, lamps, figurines of your fish"},
+	"cnc": {"name": "CNC router", "tab": "Workshop", "slot": "free", "cost": {"plank": 6, "copper": 4, "gear": 4, "circuit": 2}, "size": Vector3(2.1, 1.5, 1.5), "station": true, "power": true, "dry": true, "about": "Carves furniture, signs and fences. Cuts gears"},
+	"lathe": {"name": "Lathe", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 3, "gear": 2}, "size": Vector3(1.9, 1.3, 0.7), "station": true, "power": true, "dry": true, "about": "Candlesticks, a rocking chair, a better rod"},
+	"sewing": {"name": "Sewing table", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 1, "gear": 1}, "size": Vector3(1.4, 1.3, 0.7), "station": true, "dry": true, "about": "Rugs, bunting and soft things"},
+	"parts_shelf": {"name": "Parts shelf", "tab": "Workshop", "slot": "free", "cost": {"plank": 8}, "size": Vector3(1.6, 1.9, 0.5), "store": true, "about": "A chest in little coloured drawers"},
+	"tool_wall": {"name": "Tool wall", "tab": "Workshop", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.9, 2.0, 0.2), "dry": true},
+	"work_light": {"name": "Work light", "tab": "Workshop", "slot": "free", "cost": {"copper": 2, "glass": 1}, "size": Vector3(0.8, 2.1, 0.8)},
+	"flower_bed": {"name": "Flower bed", "tab": "Garden", "slot": "free", "cost": {"stone": 4, "daisy": 1, "poppy": 1, "tulip": 1}, "size": Vector3(2.7, 0.6, 1.4), "dry": true},
+	"arch": {"name": "Flower arch", "tab": "Garden", "slot": "edge", "cost": {"plank": 4, "tulip": 2, "daisy": 2}},
+	"pot": {"name": "Flower pot", "slot": "free", "cost": {"pot": 1}, "size": Vector3(0.4, 0.6, 0.4), "small": true},
+	"vase": {"name": "Vase", "slot": "free", "cost": {"vase": 1}, "size": Vector3(0.3, 0.6, 0.3), "small": true},
+	"moon_lamp": {"name": "Moon lamp", "slot": "free", "cost": {"moon_lamp": 1}, "size": Vector3(0.5, 0.7, 0.5), "small": true},
+	"tugboat": {"name": "Little tugboat", "slot": "free", "cost": {"tugboat": 1}, "size": Vector3(0.3, 0.4, 0.5), "small": true},
+	"figurine": {"name": "Fish figurine", "slot": "free", "cost": {"figurine": 1}, "size": Vector3(0.4, 0.5, 0.4), "small": true},
+	"candle": {"name": "Candlestick", "slot": "free", "cost": {"candle": 1}, "size": Vector3(0.26, 0.5, 0.26), "small": true},
+	"plush": {"name": "Plush otter", "slot": "free", "cost": {"plush": 1}, "size": Vector3(0.36, 0.5, 0.4), "small": true},
+	"chair": {"name": "Carved chair", "slot": "free", "cost": {"chair": 1}, "size": Vector3(0.6, 1.2, 0.6), "seat": 0.46},
+	"rocking_chair": {"name": "Rocking chair", "slot": "free", "cost": {"rocking_chair": 1}, "size": Vector3(0.7, 1.3, 1.1), "seat": 0.58},
+	"bench": {"name": "Garden bench", "slot": "free", "cost": {"bench": 1}, "size": Vector3(1.8, 1.0, 0.8), "seat": 0.46},
+	"bookshelf": {"name": "Bookshelf", "slot": "free", "cost": {"bookshelf": 1}, "size": Vector3(1.3, 1.9, 0.4)},
+	"sign": {"name": "Carved sign", "slot": "free", "cost": {"sign": 1}, "size": Vector3(1.6, 1.4, 0.2)},
+	"rug": {"name": "Rug", "slot": "free", "cost": {"rug": 1}, "size": Vector3(2.4, 0.04, 1.6), "flat": true},
+	"bunting": {"name": "Bunting", "slot": "free", "cost": {"bunting": 1}, "size": Vector3(2.9, 2.3, 0.1)},
+	"fence": {"name": "Picket fence", "slot": "edge", "cost": {"fence": 1}},
 	"tank": {"name": "Fish tank", "tab": "Home", "slot": "free", "cost": {"glass": 3, "copper": 1}, "size": Vector3(1.5, 1.3, 0.8), "dry": true, "about": "Show off your best catch"},
 }
-const TABS := ["Structure", "Work", "Farm", "Home"]
+const TABS := ["Structure", "Work", "Workshop", "Garden", "Home"]
 
 const WOOD := Color("b98a5c")
 const PALE := Color("d9b483")
@@ -86,11 +113,22 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 	return _cache[key]
 
 
+## A piece on its own, for icons and for the one you're about to place.
+static func sample(kind: String) -> ArrayMesh:
+	match kind:
+		"pod": return pod(0)
+		"roof": return roof(0)
+		"dug": return _cached("dug_sample", func(k: MeshKit) -> void: _build_dug(k, 2 | 16, 1))
+	return plain(kind)
+
+
 static func plain(kind: String) -> ArrayMesh:
 	return _cached(kind, func(k: MeshKit) -> void: _build(k, kind))
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if Workshop.build(k, kind):
+		return
 	match kind:
 		"floor":
 			for i in 6:
@@ -330,22 +368,22 @@ static func pod(mask: int) -> ArrayMesh:
 	return _cached("pod%d" % mask, func(k: MeshKit) -> void:
 		for d in 4:
 			if not (mask >> (6 + d) & 1):
-				k.box((Vector3(DIRS[d]) + Vector3(DIRS[(d + 1) % 4])) * 1.42 + Vector3(0, 1.25, 0), Vector3(0.2, 2.5, 0.2), COPPER)
+				k.box((Vector3(DIRS[d]) + Vector3(DIRS[(d + 1) % 4])) * 1.42 + Vector3(0, 1.17, 0), Vector3(0.2, 2.34, 0.2), COPPER)
 		for d in 4:
 			var turn := dir_basis(d)
 			if not (mask >> d & 1):
 				k.box(turn * Vector3(0, 0.08, -1.42), Vector3(2.8, 0.2, 0.18), COPPER.darkened(0.1), turn)
-			k.box(turn * Vector3(0, 2.4, -1.42), Vector3(2.8, 0.2, 0.18), COPPER.darkened(0.1), turn)
+			k.box(turn * Vector3(0, 2.25, -1.42), Vector3(2.8, 0.18, 0.18), COPPER.darkened(0.1), turn)
 			if not (mask >> d & 1):
-				k.box(turn * Vector3(0, 1.25, -1.44), Vector3(0.1, 2.2, 0.1), COPPER, turn)
+				k.box(turn * Vector3(0, 1.15, -1.44), Vector3(0.1, 2.1, 0.1), COPPER, turn)
 		if not (mask & 32):
 			k.box(Vector3(0, -0.06, 0), Vector3(3.0, 0.14, 3.0), Color("74808f"))
 			for i in 5:
 				k.box(Vector3(0, 0.02, -1.1 + i * 0.55), Vector3(2.6, 0.04, 0.46), PALE if i % 2 else WOOD)
 		if not (mask & 16):
-			k.box(Vector3(0, 2.42, 0), Vector3(2.8, 0.1, 0.14), COPPER)
-			k.box(Vector3(0, 2.42, 0), Vector3(0.14, 0.1, 2.8), COPPER)
-			k.blob(Vector3(0, 2.32, 0), Vector3(0.18, 0.1, 0.18), MeshKit.glow(Color("ffdf9a"), 0.9), 4, 8))
+			k.box(Vector3(0, 2.28, 0), Vector3(2.8, 0.1, 0.14), COPPER)
+			k.box(Vector3(0, 2.28, 0), Vector3(0.14, 0.1, 2.8), COPPER)
+			k.blob(Vector3(0, 2.18, 0), Vector3(0.18, 0.1, 0.18), MeshKit.glow(Color("ffdf9a"), 0.9), 4, 8))
 
 
 ## A room in the rock. Same bits as a pod; `look` varies the walls.
@@ -361,8 +399,8 @@ static func _build_dug(k: MeshKit, mask: int, look: int) -> void:
 		var turn := dir_basis(d)
 		if not (mask >> (6 + d) & 1):
 			var corner := (Vector3(DIRS[d]) + Vector3(DIRS[(d + 1) % 4])) * 1.36
-			k.box(corner + Vector3(0, 1.25, 0), Vector3(0.24, 2.5, 0.24), DARK)
-		k.box(turn * Vector3(0, 2.36, -1.38), Vector3(2.8, 0.2, 0.22), DARK.lightened(0.06), turn)
+			k.box(corner + Vector3(0, 1.18, 0), Vector3(0.24, 2.36, 0.24), DARK)
+		k.box(turn * Vector3(0, 2.26, -1.38), Vector3(2.8, 0.2, 0.22), DARK.lightened(0.06), turn)
 		if mask >> d & 1:
 			continue
 		# Hewn on the inside, flat on the outside.
@@ -383,9 +421,9 @@ static func _build_dug(k: MeshKit, mask: int, look: int) -> void:
 			for z in 3:
 				k.box(Vector3(x - 1.0, 0.0, z - 1.0), Vector3(0.94, rng.randf_range(0.03, 0.07), 0.94), [Color("a39382"), Color("968777"), Color("ad9d8b")][rng.randi() % 3])
 	if not (mask & 16):
-		k.box(Vector3(0, 2.49, 0), Vector3(3.0, 0.1, 3.0), Color("75675f"))
+		k.box(Vector3(0, 2.42, 0), Vector3(3.0, 0.12, 3.0), Color("75675f"))
 		for x: float in [-0.75, 0.75]:
-			k.box(Vector3(x, 2.36, 0), Vector3(0.18, 0.16, 2.9), DARK.lightened(0.06))
+			k.box(Vector3(x, 2.28, 0), Vector3(0.18, 0.16, 2.9), DARK.lightened(0.06))
 
 
 static func crop(kind: String, stage: int) -> ArrayMesh:
@@ -397,6 +435,13 @@ static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
 	for i in 4:
 		var at := Vector3(-0.6 + i * 0.4, 0.42, 0.14 if i % 2 else -0.14)
 		match kind:
+			"daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender":
+				if stage < 2:
+					for j in 3:
+						k.fin(at, at + Vector3(cos(j * 2.1 + i), 1.2, sin(j * 2.1 + i)) * 0.2 * size, at + Vector3(0.03, 0, 0.03), Color("5f9c48"))
+				else:
+					for j in (2 if stage == 2 else 4):
+						Plants.flower(k, kind, at + Vector3(cos(j * 1.7 + i) * 0.11, 0, sin(j * 1.7 + i) * 0.13), size * 1.15, j * 1.5 + i)
 			"potato", "tomato":
 				var tall := (0.45 if kind == "potato" else 0.85) * size
 				if kind == "tomato" and stage > 0:

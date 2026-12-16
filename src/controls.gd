@@ -6,7 +6,7 @@ const KEYS := {
 	"up": [KEY_SPACE], "down": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT],
 	"interact": [KEY_E], "lamp": [KEY_F], "bait": [KEY_B], "log": [KEY_TAB],
 	"menu": [KEY_ESCAPE], "fullscreen": [KEY_F11],
-	"slot1": [KEY_1], "slot2": [KEY_2], "slot3": [KEY_3], "slot4": [KEY_4], "slot5": [KEY_5],
+	"slot1": [KEY_1], "slot2": [KEY_2], "slot3": [KEY_3], "slot4": [KEY_4], "slot5": [KEY_5], "slot6": [KEY_6],
 	"map": [KEY_M], "last_tool": [KEY_Q], "take_down": [KEY_X], "turn": [KEY_R],
 }
 

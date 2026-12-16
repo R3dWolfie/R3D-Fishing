@@ -47,7 +47,7 @@ static func get_species(i: int) -> Dictionary:
 
 static func value_of(i: int, weight: float) -> int:
 	var s: Dictionary = LIST[i]
-	return roundi(remap(weight, s.weight.x, s.weight.y, s.value.x, s.value.y))
+	return roundi(remap(weight, s.weight.x, s.weight.y, s.value.x, s.value.y) * Rules.much("prices"))
 
 
 static func scale_of(i: int, weight: float) -> float:

@@ -1,8 +1,10 @@
 class_name Panels
 extends Control
 ## The windows: pack, crafting, stations, chests, planting, building, shop, log.
+## They all share one frame, so nothing jumps around when you switch.
 
-const WIDE := 400
+const SIZE := Vector2(900, 600)      # every window, always
+const PACK_WIDE := 374
 
 var world: World
 var icons: Icons
@@ -21,7 +23,7 @@ func _ready() -> void:
 	visible = false
 	Save.changed.connect(func() -> void: _stale = true)
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if which == id or kind in ["workbench", "pack", "build", "station"]:
+		if (which == id and kind != "sign") or kind in ["workbench", "pack", "build", "station"]:
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind:
 			close())
@@ -47,7 +49,8 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
-	if event.is_action_pressed("menu") or event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or (kind == "build" and event.is_action_pressed("pick_piece")):
+	var typing := get_viewport().gui_get_focus_owner() is LineEdit
+	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or (kind == "build" and event.is_action_pressed("pick_piece"))):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -79,6 +82,9 @@ func _show() -> void:
 		"shop": _shop()
 		"log": _log()
 		"goal": _goal()
+		"paint": _colors()
+		"vase": _vase()
+		"sign": _sign()
 		"map": _map()
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
@@ -86,19 +92,37 @@ func _show() -> void:
 
 # Pieces of windows
 
-func _title(col: VBoxContainer, text: String, right := "") -> void:
+## The frame: a title, a line of help at the bottom and an X. Returns the middle.
+func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
+	var col := UiKit.card(self, int(SIZE.x))
+	col.custom_minimum_size = SIZE - Vector2(44, 44)
 	var top := UiKit.row(col)
-	var l := UiKit.label(text, 34, UiKit.INK, false)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(l)
+	if tabs.is_empty():
+		var l := UiKit.label(text, 34, UiKit.INK, false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(l)
+	for t: String in tabs:
+		var b := UiKit.button(t, UiKit.SEA if t == text else Color("8a6a5c"))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			tab = t
+			_show())
+		top.add_child(b)
 	if right:
 		top.add_child(UiKit.label(right, 28, UiKit.SEA.darkened(0.3), false))
-
-
-func _close_button(col: VBoxContainer) -> void:
-	var done := UiKit.button("Close", Color("8a6a5c"))
-	done.pressed.connect(close)
-	col.add_child(done)
+	var x := UiKit.button("X", Color("8a6a5c"))
+	x.custom_minimum_size = Vector2(46, 46)
+	x.pressed.connect(close)
+	top.add_child(x)
+	var middle := VBoxContainer.new()
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 10)
+	col.add_child(middle)
+	_info = UiKit.label(" ", 20, UiKit.INK.lightened(0.1), false)
+	_info.custom_minimum_size = Vector2(SIZE.x - 44, 26)
+	_info.clip_text = true
+	col.add_child(_info)
+	return middle
 
 
 func _tell(text: String) -> void:
@@ -114,9 +138,10 @@ func _try(result: String) -> void:
 		Sfx.play("pickup", -8.0)
 
 
-func _list(col: VBoxContainer, height: int) -> VBoxContainer:
+func _list(col: Control) -> VBoxContainer:
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size.y = height
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(_scroll)
 	var list := VBoxContainer.new()
@@ -131,6 +156,10 @@ static func describe(item: String) -> String:
 	var info: Dictionary = Items.TOOLS.get(item, Items.LIST.get(item, {}))
 	if info.has("food"):
 		text += ". Click to eat"
+	if info.has("place"):
+		text += ". Click to place it"
+	if info.has("flower"):
+		text += ". Plant it, put it in a vase, or paint with it"
 	if info.has("about"):
 		text += ". " + info.about
 	return text
@@ -156,7 +185,7 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		l.offset_right = -4
-		l.offset_bottom = 2
+		l.offset_bottom = 0
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
 	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
@@ -182,7 +211,7 @@ func _grid(col: VBoxContainer, items: Dictionary, room: int, act: Callable) -> v
 		grid.add_child(_slot("", 0, Callable()))
 
 
-func _costs(parent: Control, cost: Dictionary) -> bool:
+func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 	## Little pictures with have/need. Returns whether we can afford it.
 	var stock := world.base.stock_near(world.me.global_position)
 	var enough := true
@@ -190,48 +219,45 @@ func _costs(parent: Control, cost: Dictionary) -> bool:
 		var have: int = Save.count(item) + stock.get(item, 0)
 		var ok: bool = have >= cost[item]
 		enough = enough and ok
-		parent.add_child(icons.rect(item, 30))
-		parent.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 18, UiKit.SEA.darkened(0.35) if ok else UiKit.CORAL.darkened(0.15), false))
+		# Kept together, so a long list wraps between items and never inside one.
+		var pair := UiKit.row(parent, 2)
+		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(icons.rect(item, size_px))
+		pair.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 17, UiKit.SEA.darkened(0.35) if ok else UiKit.CORAL.darkened(0.15), false))
 	return enough
 
 
 ## Two columns: the pack on the left, something else on the right.
-func _pack_and(right_title: String, fill: Callable) -> void:
-	var card := UiKit.card(self, 0)
-	var both := UiKit.row(card, 26)
+func _pack_and(title: String, fill: Callable) -> void:
+	var middle := _window(title, "Pack %d/%d" % [Save.slots_used(Save.pack), Save.slots()])
+	var both := UiKit.row(middle, 24)
+	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = PACK_WIDE
 	left.add_theme_constant_override("separation", 10)
 	both.add_child(left)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = WIDE
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
 	both.add_child(right)
-	_title(left, "Pack", "%d/%d" % [Save.slots_used(Save.pack), Save.slots()])
-	_grid(left, Save.pack, Save.slots(), _on_pack_click)
+	var keep := _scroll
+	var bag := _list(left)
+	_scroll = keep
+	_grid(bag, Save.pack, Save.slots(), _on_pack_click)
 	if kind == "pack":
-		var worn := UiKit.row(left, 6)
+		var worn := HFlowContainer.new()
+		worn.add_theme_constant_override("h_separation", 5)
+		left.add_child(worn)
 		for t: String in Save.tools:
-			worn.add_child(_slot(t, 1, func() -> void: pass, 44.0))
-	_title(right, right_title)
+			worn.add_child(_slot(t, 1, func() -> void: pass, 42.0))
 	fill.call(right)
-	_info = UiKit.label(" ", 20, UiKit.INK.lightened(0.1), false)
-	_info.custom_minimum_size.x = 340 + 26 + WIDE
-	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(_info)
-	var foot := UiKit.row(card)
 	if kind == "pack":
-		var log_button := UiKit.button("Fish log")
-		log_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		log_button.pressed.connect(open.bind("log"))
-		foot.add_child(log_button)
-		var light := UiKit.button("Lighthouse %d/4" % world.goal.count())
-		light.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		light.pressed.connect(open.bind("goal"))
-		foot.add_child(light)
-	var done := UiKit.button("Close", Color("8a6a5c"))
-	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	done.pressed.connect(close)
-	foot.add_child(done)
+		var foot := UiKit.row(right)
+		for more: Array in [["Fish log", "log"], ["Map", "map"], ["Lighthouse %d/4" % world.goal.count(), "goal"]]:
+			var b := UiKit.button(more[0])
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(open.bind(more[1]))
+			foot.add_child(b)
 
 
 func _on_pack_click(item: String, n: int) -> void:
@@ -239,6 +265,12 @@ func _on_pack_click(item: String, n: int) -> void:
 		if Save.take({item: n}):
 			world.base.ask(id, "put", {"paid": {item: n}})
 			Sfx.play("pickup", -10.0, 0.8)
+	elif Items.LIST[item].has("place"):
+		if world.me.hold("hammer"):
+			world.me.hands.builder.choose(Items.LIST[item].place)
+			close()
+		else:
+			_tell("You need a hammer to place it")
 	elif Items.LIST[item].has("food"):
 		if Save.food > 97.0 and not Items.LIST[item].has("buff"):
 			_tell("You're full")
@@ -249,7 +281,7 @@ func _on_pack_click(item: String, n: int) -> void:
 # Windows
 
 func _recipes(col: VBoxContainer, station: String) -> void:
-	var list := _list(col, 400)
+	var list := _list(col)
 	for i in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[i]
 		if r.at != station and not (station == "workbench" and r.at == "hand"):
@@ -272,7 +304,10 @@ func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable
 	row.add_child(words)
 	var n: int = r.get("count", 1)
 	words.add_child(UiKit.label(Items.name_of(r.gives) + (" x%d" % n if n > 1 else ""), 21, UiKit.INK, false))
-	var costs := UiKit.row(words, 4)
+	var costs := HFlowContainer.new()
+	costs.add_theme_constant_override("h_separation", 4)
+	costs.add_theme_constant_override("v_separation", 0)
+	words.add_child(costs)
 	var ok := _costs(costs, r.cost)
 	if many:
 		var five := UiKit.button("x5")
@@ -290,11 +325,13 @@ func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable
 func _station(col: VBoxContainer) -> void:
 	var p: Base.Piece = world.base.pieces[id]
 	var d := p.data
-	var list := _list(col, 270)
+	var list := _list(col)
 	for i in Items.RECIPES.size():
 		if Items.RECIPES[i].at == p.kind:
 			_recipe_row(list, Items.RECIPES[i], "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), true)
 	var queue: Array = d.get("queue", [])
+	if world.base.unpowered.has(id):
+		col.add_child(UiKit.label("No power. Build a wind turbine close by", 21, UiKit.CORAL.darkened(0.15), false))
 	col.add_child(UiKit.label("Nothing running" if queue.is_empty() else "Making %s, %d to go" % [Items.name_of(Items.RECIPES[queue[0]].gives).to_lower(), queue.size()], 21, UiKit.INK, false))
 	_bar = ProgressBar.new()
 	_bar.max_value = 1.0
@@ -305,8 +342,12 @@ func _station(col: VBoxContainer) -> void:
 	col.add_child(_bar)
 	var out: Dictionary = d.get("out", {})
 	var row := UiKit.row(col, 6)
+	row.custom_minimum_size.y = 64
+	var shown := 0
 	for item: String in out:
-		row.add_child(_slot(item, out[item], _collect.bind({item: out[item]})))
+		shown += 1
+		if shown <= 4:
+			row.add_child(_slot(item, out[item], _collect.bind({item: out[item]})))
 	if not out.is_empty():
 		var all := UiKit.button("Take all", UiKit.CORAL)
 		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -328,7 +369,7 @@ func _collect(items: Dictionary) -> void:
 
 func _chest(col: VBoxContainer) -> void:
 	var items: Dictionary = world.base.pieces[id].data.get("items", {})
-	_grid(col, items, Base.CHEST_SLOTS, func(item: String, n: int) -> void:
+	_grid(_list(col), items, Base.CHEST_SLOTS, func(item: String, n: int) -> void:
 		if Save.room_for({item: n}):
 			world.base.ask(id, "get", {"items": {item: n}})
 		else:
@@ -354,8 +395,7 @@ func _chest(col: VBoxContainer) -> void:
 
 
 func _planter() -> void:
-	var col := UiKit.card(self, 440)
-	_title(col, "Plant")
+	var col := _list(_window("Plant"))
 	var p: Base.Piece = world.base.pieces[id]
 	var wet := world.base.is_wet(p.pos + Vector3(0, 0.6, 0))
 	var dark := world.base.is_dark(p.pos)
@@ -364,8 +404,10 @@ func _planter() -> void:
 		var c: Dictionary = Items.CROPS[crop]
 		if c.get("wet", false) != wet or (not wet and c.get("dark", false) != dark):
 			continue
-		var seed_item: String = {"glow": "glow_bait", "glowcap": "glowcap"}.get(crop, "seed_" + crop)
+		var seed_item := Items.seed_of(crop)
 		var n := Save.count(seed_item)
+		if n == 0 and c.name in ["Daisies", "Poppies", "Tulips", "Sunflowers", "Bluebells", "Lavender"]:
+			continue
 		var row := UiKit.row(col, 10)
 		row.add_child(icons.rect(seed_item, 46))
 		var l := UiKit.label("%s\n%d left, %d min" % [c.name, n, ceili(c.seconds / 60.0)], 20, UiKit.INK, false)
@@ -382,33 +424,24 @@ func _planter() -> void:
 		row.add_child(b)
 		any = any or n > 0
 	if not any:
-		col.add_child(UiKit.label("Dive for glow bait first" if wet else ("It's too dark here for anything but glowcaps. A crystal lamp fixes that" if dark else "The shop sells seeds, and some grow wild in the grass"), 20, UiKit.INK.lightened(0.15), false))
-	_close_button(col)
+		_tell("Dive for glow bait first" if wet else ("It's too dark here for anything but glowcaps. A crystal lamp fixes that" if dark else "The shop sells seeds, and some grow wild in the grass"))
 
 
 func _build() -> void:
-	var col := UiKit.card(self, 780)
-	var tabs := UiKit.row(col, 8)
-	for t: String in Pieces.TABS:
-		var b := UiKit.button(t, UiKit.SEA if t == tab else Color("8a6a5c"))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void:
-			tab = t
-			_show())
-		tabs.add_child(b)
+	var middle := _window(tab, "", Pieces.TABS)
+	_info.text = "Pieces snap to the grid. Taking one down gives everything back"
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
-	grid.custom_minimum_size.y = 312
-	col.add_child(grid)
+	_list(middle).add_child(grid)
 	for piece: String in Pieces.LIST:
 		var info: Dictionary = Pieces.LIST[piece]
-		if info.tab != tab:
+		if info.get("tab", "") != tab:
 			continue
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(252, 96)
-		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		b.custom_minimum_size = Vector2(271, 104)
+		b.clip_contents = true
 		b.add_theme_stylebox_override("normal", UiKit.box(Color("ece0bd"), Color("c9b78c")))
 		b.add_theme_stylebox_override("hover", UiKit.box(Color("fff6dc"), UiKit.GOLD))
 		b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
@@ -419,29 +452,30 @@ func _build() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
 		b.add_child(row)
-		row.add_child(icons.rect("piece:" + piece, 76))
+		row.add_child(icons.rect("piece:" + piece, 72))
 		var words := VBoxContainer.new()
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_constant_override("separation", 0)
 		row.add_child(words)
 		words.add_child(UiKit.label(info.name, 22, UiKit.INK, false))
-		var costs := UiKit.row(words, 3)
+		var costs := HFlowContainer.new()
+		costs.add_theme_constant_override("h_separation", 6)
+		costs.add_theme_constant_override("v_separation", 0)
 		costs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_costs(costs, info.cost)
+		words.add_child(costs)
+		_costs(costs, info.cost, 24.0)
 		b.mouse_entered.connect(func() -> void: _info.text = info.get("about", info.name))
 		b.pressed.connect(func() -> void:
 			world.me.hands.builder.choose(piece)
 			Sfx.play("click", -6.0)
 			close())
 		grid.add_child(b)
-	_info = UiKit.label("Pieces snap to the grid. Taking one down gives everything back", 20, UiKit.INK.lightened(0.1), false)
-	col.add_child(_info)
-	_close_button(col)
 
 
 func _shop() -> void:
-	var col := UiKit.card(self, 560)
-	_title(col, "Shop", "$%d" % Save.money)
+	var col := _window("Shop", "$%d" % Save.money)
 	var sell := UiKit.button("Sell %d fish for $%d" % [Save.bag.size(), Save.bag_value()] if Save.bag.size() else "No fish to sell", UiKit.CORAL)
 	sell.disabled = Save.bag.is_empty()
 	sell.pressed.connect(func() -> void:
@@ -469,7 +503,6 @@ func _shop() -> void:
 			if Save.buy_seeds(item):
 				Sfx.play("coin", -6.0))
 		row.add_child(b)
-	_close_button(col)
 
 
 func _upgrade(col: VBoxContainer, what: String, unit: String, sizes: Array, costs: Array, level: int, buy: Callable) -> void:
@@ -491,8 +524,7 @@ func _upgrade(col: VBoxContainer, what: String, unit: String, sizes: Array, cost
 
 
 func _log() -> void:
-	var col := UiKit.card(self, 640)
-	_title(col, "Fish log")
+	var col := _list(_window("Fish log"))
 	for i in FishDB.LIST.size():
 		var s := FishDB.get_species(i)
 		var seen: Dictionary = Save.log_book.get(str(i), {})
@@ -508,17 +540,24 @@ func _log() -> void:
 		if seen:
 			where += "\n%d caught, best %s" % [seen.count, Hud.kilos(seen.best)]
 		r.add_child(UiKit.label(where, 18, UiKit.INK.lightened(0.15), false))
-	_close_button(col)
 
 
 func _map() -> void:
-	var col := UiKit.card(self, 620)
+	var row := UiKit.row(_window("Map", world.zone), 20)
 	var chart := TextureRect.new()
 	chart.texture = preload("res://assets/map/chart.png")
-	chart.custom_minimum_size = Vector2(600, 600)
+	chart.custom_minimum_size = Vector2(450, 450)
 	chart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	chart.draw.connect(_draw_marks.bind(chart))
-	col.add_child(chart)
+	row.add_child(chart)
+	var side := VBoxContainer.new()
+	row.add_child(side)
+	for id_: int in Net.roster:
+		var who := UiKit.label(Net.name_of(id_), 22, Critter.COLORS[int(Net.roster[id_].get("color", 0)) % Critter.COLORS.size()].darkened(0.35), false)
+		side.add_child(who)
+	side.add_child(UiKit.label("Caves found %d/%d" % [Save.halls.size(), world.caves.halls.size()], 22, UiKit.INK, false))
+	for h: String in Save.halls:
+		side.add_child(UiKit.label(h, 18, UiKit.INK.lightened(0.15), false))
 
 
 func _draw_marks(chart: TextureRect) -> void:
@@ -546,12 +585,11 @@ func _draw_marks(chart: TextureRect) -> void:
 
 func _goal() -> void:
 	var g := world.goal
-	var col := UiKit.card(self, 560)
-	_title(col, "Lighthouse", "%d/4" % g.count())
+	var col := _window("Lighthouse", "%d/4" % g.count())
 	if g.burning:
 		col.add_child(UiKit.label("The light is burning. Ships can find the bay again.", 22, UiKit.INK, false))
 	else:
-		var why := UiKit.label("The lamp went dark when its lens broke. Four pieces went down with the ships that couldn't see the rocks.", 20, UiKit.INK, false)
+		var why := UiKit.label("Its lens broke in a storm, and four pieces rolled off into the sea. Bring them back and the light will shine again.", 20, UiKit.INK, false)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(why)
 		for i in 4:
@@ -564,4 +602,63 @@ func _goal() -> void:
 			g.request_light.rpc_id(1)
 			close())
 		col.add_child(b)
-	_close_button(col)
+
+
+## Flowers to paint with, or to put in a pot.
+func _flower_grid(col: VBoxContainer, pick: Callable) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	col.add_child(grid)
+	for f: String in Items.FLOWERS:
+		var b := UiKit.button("%s  %d" % [Items.name_of(f), Save.count(f)], Items.LIST[f].flower.darkened(0.12))
+		b.custom_minimum_size = Vector2(270, 76)
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(state, UiKit.INK)
+		b.disabled = Save.count(f) == 0
+		b.pressed.connect(pick.bind(f))
+		grid.add_child(b)
+
+
+func _colors() -> void:
+	var col := _window("Paint")
+	_tell("Every piece you paint uses up one flower")
+	_flower_grid(col, func(f: String) -> void:
+		world.me.hands.paint = f
+		close())
+	var clean := UiKit.button("Wash paint off")
+	clean.pressed.connect(func() -> void:
+		world.me.hands.paint = ""
+		close())
+	col.add_child(clean)
+
+
+func _vase() -> void:
+	var col := _window("Flowers")
+	_flower_grid(col, func(f: String) -> void:
+		if Save.take({f: 1}):
+			world.base.ask(id, "flower", {"flower": f, "paid": {f: 1}})
+			Sfx.play("pickup", -6.0)
+			close())
+	var out := UiKit.button("Take the flowers out")
+	out.pressed.connect(func() -> void:
+		world.base.ask(id, "flower", {"flower": ""})
+		close())
+	col.add_child(out)
+
+
+func _sign() -> void:
+	var col := _window("Carved sign")
+	var field := UiKit.field(world.base.pieces[id].data.get("text", ""), "Write something")
+	field.max_length = 60
+	col.add_child(field)
+	var done := UiKit.button("Carve it")
+	var go := func() -> void:
+		world.base.ask(id, "write", {"text": field.text})
+		Sfx.play("build", -6.0)
+		close()
+	done.pressed.connect(go)
+	field.text_submitted.connect(func(_t: String) -> void: go.call())
+	col.add_child(done)
+	field.grab_focus.call_deferred()

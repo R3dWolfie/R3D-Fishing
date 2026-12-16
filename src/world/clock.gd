@@ -2,11 +2,11 @@ class_name Clock
 extends Node
 ## World time, run by the host. One day is DAY seconds; 0 is sunrise.
 
-const DAY := 840.0
+static var DAY := 840.0           # set from the rules when a world opens
 const NIGHT_AT := 0.68            # share of the day that is light
 const MORNING := 0.04
 
-static var now := DAY * 0.08
+static var now := 67.0
 signal new_day(day: int)
 
 var _send_left := 0.0

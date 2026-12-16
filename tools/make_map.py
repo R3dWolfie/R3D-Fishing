@@ -242,6 +242,13 @@ scatter("bait", 6, (0, -72, 26, 16), -25, -11, 4.0, 5.5)
 scatter("bait", 10, (0, -95, 60, 50), -43, -25, 4.0, 6.0)
 scatter("bait", 14, TRENCH, -64, -43, 2.5, 6.0)
 beds, nodes = [n[1:3] for n in nodes[baits:]], nodes[:baits]
+# Added later, so it has to stay at the end.
+FIELDS = [("daisy", 12, 12), ("poppy", 9, 9), ("tulip", 8, 8), ("bluebell", 6, 12), ("lavender", 5, 12), ("sunflower", 5, 8)]
+for kind, home, isle in FIELDS:
+    scatter(kind, home, HOME, 1.7, 14, 0.8, 1.6, (1.0, 1.5))
+    scatter(kind, isle, ISLE, 1.7, 17, 0.9, 1.8, (1.0, 1.6))
+for islet, kind in zip(ISLETS, ["tulip", "daisy", "lavender", "poppy", "bluebell", "sunflower"]):
+    scatter(kind, 4, islet, 0.9, 5, 0.8, 1.2, (1.0, 1.4))
 (out / "places.json").write_text("{\"nodes\": [\n" + ",\n".join(json.dumps(n) for n in nodes) + "\n],\n\"bait\": " + json.dumps(beds) + "}\n")
 from collections import Counter
 cave_plan.report(caves, ground)

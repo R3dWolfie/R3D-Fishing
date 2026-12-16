@@ -81,11 +81,12 @@ func _ready() -> void:
 
 	Save.changed.connect(_refresh)
 	world.shoal.caught.connect(_on_caught)
-	world.shoal.stolen_from_me.connect(func() -> void: note("Something took it", 3.5))
-	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish", 3.0))
+	world.shoal.stolen_from_me.connect(func() -> void: note("Something took it" if Rules.on("scary") else "Your big friend took the fish, and left you a present", 4.5))
+	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish" if Rules.on("scary") else "Your big friend is after that fish too. Race you!", 3.5))
 	world.shoal.someone_caught.connect(func(who: String, s: int, w: float) -> void:
 		feed("%s caught a %s, %s" % [who, FishDB.get_species(s).name, kilos(w)]))
-	world.shoal.someone_robbed.connect(func(who: String) -> void: feed("Something ate %s's fish" % who, UiKit.CORAL))
+	world.shoal.someone_robbed.connect(func(who: String) -> void: feed("%s's fish went to the big one" % who))
+	world.lurker.met.connect(func() -> void: note("It just wants company. Stay close, its bubbles are air", 6.0))
 	world.beds.taken_by_me.connect(func() -> void:
 		world.me.haul += 1
 		Sfx.play("coin", -8.0, 0.7))
@@ -152,7 +153,7 @@ func begin() -> void:
 	if world.goal.count() == 0 and Clock.day() == 1:
 		await get_tree().create_timer(14.0).timeout
 		if is_instance_valid(here) and world.me == here:
-			note("The lighthouse in the west has gone dark. It's the red mark up top", 8.0)
+			note("The lighthouse in the west is out. Maybe you can fix it? Follow the red mark", 8.0)
 
 
 func finish() -> void:
@@ -286,11 +287,13 @@ func _process(delta: float) -> void:
 	var names := ["Morning", "Noon", "Afternoon", "Evening", "Night"]
 	_when.text = "Day %d, %s" % [Clock.day(), names[4 if part > Clock.NIGHT_AT else mini(3, int(part / Clock.NIGHT_AT * 4.0))].to_lower()]
 	var me := world.me
-	var near := 1.0 - clampf((world.lurker.net_head.distance_to(me.global_position) - 8.0) / 22.0, 0.0, 1.0) if me.under else 0.0
+	var near := 1.0 - clampf((world.lurker.net_head.distance_to(me.global_position) - 8.0) / 22.0, 0.0, 1.0) if me.under and Rules.on("scary") else 0.0
 	var air := 1.0 - clampf(me.oxygen / (Save.tank_seconds() * 0.3), 0.0, 1.0) if me.under else 0.0
 	var fear := maxf(near, air)
-	if me.angler.followed:
+	if me.angler.followed and Rules.on("scary"):
 		fear = 1.0
+	if not Rules.on("scary"):
+		fear *= 0.4
 	Sfx.ambience(me.depth, fear, delta)
 
 

@@ -5,7 +5,7 @@ extends Node3D
 const SURFACE_FOG := Color("bfe3ee")
 const SHALLOW_FOG := Color("2f9aa6")
 const MID_FOG := Color("0d4a6b")
-const DEEP_FOG := Color("030a18")
+const DEEP_FOG := Color("06182f")
 const NIGHT_TOP := Color("0b1636")
 const NIGHT_LOW := Color("26365e")
 
@@ -88,7 +88,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> voi
 	RenderingServer.global_shader_parameter_set("daylight", light)
 	sun.light_energy = 0.9 * light
 	env.ambient_light_color = Color("7fc6d8").lerp(Color("3a5c9a"), smoothstep(0.0, 35.0, depth))
-	env.ambient_light_energy = 0.07 + 0.85 * light + night_eyes
+	env.ambient_light_energy = 0.13 + 0.85 * light + night_eyes
 	var fog := SHALLOW_FOG.lerp(MID_FOG, smoothstep(0.0, 16.0, depth)).lerp(DEEP_FOG, smoothstep(14.0, 42.0, depth))
 	env.fog_light_color = DEEP_FOG.lerp(fog, lerpf(0.3, 1.0, day))
 	env.fog_density = lerpf(0.024, 0.042, smoothstep(0.0, 45.0, depth)) * (1.0 - 0.45 * minf(night_eyes * 2.0, 1.0))
@@ -105,9 +105,9 @@ func _go_under_rock(cover: float, air: bool) -> void:
 	if cover <= 0.0:
 		return
 	sun.light_energy *= 1.0 - cover
-	env.ambient_light_color = env.ambient_light_color.lerp(Color("7a86b8"), cover)
-	env.ambient_light_energy = lerpf(env.ambient_light_energy, 0.13 + night_eyes, cover)
-	env.fog_light_color = env.fog_light_color.lerp(Color("0a0e1a") if air else Color("04101c"), cover)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color("b7a6c4"), cover)
+	env.ambient_light_energy = lerpf(env.ambient_light_energy, 0.34 + night_eyes, cover)
+	env.fog_light_color = env.fog_light_color.lerp(Color("1c1a2c") if air else Color("0a2236"), cover)
 	if air:
 		env.fog_density = lerpf(env.fog_density, 0.012, cover)
 		env.volumetric_fog_enabled = false

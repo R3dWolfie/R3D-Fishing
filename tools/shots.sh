@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p "$1"; out=$(realpath "$1"); rm -f "$out"/save*
-VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json WAYLAND_DISPLAY= nice -n 19 taskset -c 16-19 \
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json WAYLAND_DISPLAY= timeout 500 nice -n 19 taskset -c 16-19 \
 	xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --display-driver x11 --audio-driver Dummy \
 	--resolution 1280x720 --fixed-fps 20 res://tests/shots.tscn -- --out="$out" --save="$out/save.json" ${2:+--only=$2} 2>&1 \
 	| grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) ' | awk '!seen[$0]++'
