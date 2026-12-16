@@ -19,6 +19,27 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.rod(Vector3(0, 0.1, 0), Vector3(0, 4.2, 0), 0.12, 0.07, 7, CREAM)
 			k.rod(Vector3(0, 4.25, 0.32), Vector3(0, 4.25, -0.3), 0.15, 0.11, 8, copper)
 			k.fin(Vector3(0, 4.3, 0.3), Vector3(0, 4.72, 0.75), Vector3(0, 4.2, 0.75), Color("e2604f"))
+		"sunfurnace":
+			k.rod(Vector3.ZERO, Vector3(0, 0.6, 0), 0.5, 0.42, 9, Pieces.STONE)
+			k.rod(Vector3(0, 0.6, 0), Vector3(0, 0.78, 0), 0.3, 0.36, 9, Color("a9806a"))
+			k.rod(Vector3(0, 0.74, 0), Vector3(0, 0.79, 0), 0.29, 0.29, 9, Color("5a3a30"))
+			for s: float in [-1.0, 1.0]:
+				k.rod(Vector3(0.72 * s, 0, 0.1), Vector3(0.78 * s, 2.0, -0.1), 0.06, 0.05, 6, copper)
+		"sun_lens":
+			for i in 16:
+				var a := TAU * i / 16.0
+				var b := TAU * (i + 1) / 16.0
+				k.rod(Vector3(cos(a) * 0.74, sin(a) * 0.74, 0), Vector3(cos(b) * 0.74, sin(b) * 0.74, 0), 0.055, 0.055, 5, copper)
+		"sun_glass":
+			k.blob(Vector3.ZERO, Vector3(0.72, 0.72, 0.12), Color("dff6ff"), 7, 14)
+		"sun_beam":
+			k.rod(Vector3(0, 0, 0), Vector3(0, -1, 0), 0.5, 0.04, 10, Color(1.0, 0.93, 0.6, 0.5), false)
+		"trophy":
+			k.box(Vector3(0, 1.62, -0.02), Vector3(1.24, 0.82, 0.07), dark)
+			k.box(Vector3(0, 1.62, 0.02), Vector3(1.08, 0.66, 0.05), pale)
+			k.box(Vector3(0, 1.36, 0.05), Vector3(0.82, 0.14, 0.03), Color("e2b84a"))
+			for x: float in [-0.5, 0.5]:
+				k.blob(Vector3(x, 1.92, 0.05), Vector3.ONE * 0.035, Color("e2b84a"), 3, 6)
 		"turbine_blades":
 			k.blob(Vector3.ZERO, Vector3(0.14, 0.14, 0.16), Color("e2604f"), 4, 7)
 			for i in 3:

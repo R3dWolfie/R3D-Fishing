@@ -69,6 +69,20 @@ func leave(reason := "") -> void:
 	ended.emit(reason)
 
 
+## Tell everyone how our rod looks now.
+func show_look() -> void:
+	if active:
+		_look.rpc_id(1, Save.look())
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _look(look: Dictionary) -> void:
+	var id := sender()
+	if multiplayer.is_server() and roster.has(id):
+		roster[id]["look"] = {"charms": Array(look.get("charms", [])).slice(0, 3), "paint": Array(look.get("paint", [])).slice(0, 2)}
+		_set_roster.rpc(roster)
+
+
 func name_of(id: int) -> String:
 	return roster.get(id, {}).get("name", "Someone")
 

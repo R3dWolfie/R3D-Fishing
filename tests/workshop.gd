@@ -13,7 +13,10 @@ func _ready() -> void:
 	await _power()
 	await _make()
 	await _decorate()
+	await _cute()
+	await _castle()
 	await _menus()
+	await _again()
 	finish()
 
 
@@ -92,7 +95,7 @@ func _make() -> void:
 	var bad := PackedStringArray()
 	for i in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[i]
-		if not r.has("seconds") or r.at in ["kiln", "sawbench", "campfire"]:
+		if not r.has("seconds") or r.at in ["kiln", "sawbench", "campfire", "sunfurnace"]:
 			continue
 		var at: Array = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == r.at)
 		stock(r.cost)
@@ -185,7 +188,7 @@ func _menus() -> void:
 	var ids := {}
 	for p: Base.Piece in b.pieces.values():
 		ids[p.kind] = p.id
-	var shows: Array = [["pack", 0], ["build", 0], ["shop", 0], ["log", 0], ["goal", 0], ["map", 0], ["paint", 0], ["workbench", 0], ["station", ids.printer], ["station", ids.cnc], ["vase", ids.pot], ["sign", ids.sign], ["planter", ids.planter]]
+	var shows: Array = [["pack", 0], ["build", 0], ["shop", 0], ["log", 0], ["goal", 0], ["map", 0], ["paint", 0], ["workbench", 0], ["station", ids.printer], ["station", ids.cnc], ["vase", ids.pot], ["sign", ids.sign], ["planter", ids.planter], ["aquarium", ids.aquarium], ["rod", 0], ["sand", 0], ["station", ids.sunfurnace]]
 	for t: String in Pieces.TABS:
 		shows.append(["build", 0, t])
 	for show: Array in shows:
@@ -205,3 +208,118 @@ func _menus() -> void:
 		await wait(0.05)
 	check(sizes.size() == 1, "every window is the same size: %s" % [sizes.keys() if sizes.size() == 1 else sizes])
 	check(spill.is_empty(), "and nothing spills out of its box %s" % spill)
+
+
+func _cute() -> void:
+	stock({"plank": 60, "copper": 12, "glass": 20, "sand": 12, "charm_star": 1, "charm_otter": 1, "poppy": 3})
+	me().teleport(Vector3(4.5, 1.4, -54.0))
+	Clock.now = Clock.DAY * 0.3
+	var furnace := await stand("sunfurnace", Vector3(3.0, 1.3, -53.0))
+	b.queue_up(furnace.id, recipe("sunfurnace", "glass"), 3)
+	await wait(8.6)
+	check(furnace.data.get("out", {}).get("glass", 0) == 1, "sunlight melts sand into glass")
+	Clock.now = Clock.DAY * 0.8
+	await wait(9.0)
+	check(furnace.data.out.glass == 1 and b.idle(furnace).contains("sun"), "not at night: %s" % b.idle(furnace))
+	Clock.now = Clock.DAY * 0.3
+	var tank := await stand("aquarium", Vector3(6.0, 1.3, -57.0))
+	if tank == null:
+		tank = await stand("aquarium", Vector3(6.0, 1.3, -54.75))
+	Save.bag = [{"species": 1, "weight": 1.2, "value": 12}, {"species": 0, "weight": 0.2, "value": 5}]
+	b.ask(tank.id, "shape", {"shape": 3, "w": 2.6, "h": 1.4, "plants": [0, 1, 3, 5, 99], "decor": [0, 1], "sand": 2})
+	await wait(0.1)
+	check(int(tank.data.shape) == 3 and is_equal_approx(tank.data.w, 2.6) and tank.data.plants.size() == 5 and int(tank.data.plants[4]) < Cute.PLANTS.size(), "half-moon aquarium, 2.6 m wide, planted")
+	b.ask(tank.id, "shape", {"w": 999.0})
+	await wait(0.1)
+	check(tank.data.w <= Cute.MAX_SIZE.x, "and it can't swallow the house (%.1f m)" % tank.data.w)
+	b.ask(tank.id, "fish_in", {"species": 1, "weight": 1.2})
+	b.ask(tank.id, "fish_in", {"species": 0, "weight": 0.2})
+	await wait(0.2)
+	check(tank.data.fish.size() == 2 and tank.parts.swimmers.size() == 2, "two fish moved in")
+	check(b.why_keep(tank.id).contains("fish"), "so it stays put")
+	var had := Save.bag.size()
+	b.ask(tank.id, "fish_out", {"n": 0})
+	await wait(0.2)
+	check(tank.data.fish.size() == 1 and Save.bag.size() == had + 1, "and you can take one back")
+	for shape in Cute.SHAPES.size():
+		b.ask(tank.id, "shape", {"shape": shape, "w": 1.6})
+		await wait(0.05)
+		check(tank.parts.glass.mesh.get_surface_count() == 1, "%s aquarium builds" % Cute.SHAPES[shape]) if tank.parts.glass.mesh.get_surface_count() != 1 else null
+	var board := await stand("trophy", Vector3(9.0, 1.3, -55.5))
+	b.ask(board.id, "show", {"species": 2, "weight": 6.4})
+	await wait(0.1)
+	check(board.parts.words.text.contains("Grumpfish") and board.parts.words.text.contains(Save.player_name), "trophy board reads '%s'" % board.parts.words.text)
+	Save.charms = ["charm_star", "charm_otter"]
+	Save.rod_paint = ["poppy", ""]
+	me()._dress_rod()
+	me().hold("rod")
+	await wait(0.4)
+	check(me().view_rod._charms.size() == 2, "charms hang off the rod")
+
+
+func _castle() -> void:
+	# With the real bucket, on the real beach.
+	Save.tools.append("bucket")
+	var spot := Vector3(-18, 0, -27)
+	for a in 60:
+		var p := Vector3(cos(a * 0.21) * 33.0, 0, sin(a * 0.21) * 33.0)
+		p.y = world.terrain.height(p.x, p.z)
+		if p.y > 0.6 and p.y < 1.3 and world.terrain.slope(p.x, p.z) < 0.25 and not world.terrain.is_cut(p.x, p.z) and not world.harvest.covers(p, 3.0) and absf(p.x) > 6.0:
+			spot = p
+			break
+	me().teleport(spot + Vector3(0, 0.4, 1.8))
+	me().hold("bucket")
+	await wait(0.6)
+	face(spot)
+	await wait(0.1)
+	await tap("reel")
+	await wait(0.3)
+	var found: Array = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "castle")
+	check(found.size() == 1, "started a sand castle (%s)" % me().hands.prompt)
+	if found.is_empty():
+		return
+	var castle: Base.Piece = found[0]
+	me().hands.sand = 1
+	for i in 3:
+		face(castle.pos + Vector3(0, Cute.BIT * (castle.data.bits.size()) - 0.03, 0))
+		await wait(0.3)
+		await tap("reel")
+		await wait(0.2)
+	check(castle.data.bits.has(Vector3i(0, 1, 0)), "stacked a tower on it: %s" % [castle.data.bits.keys()])
+	var n: int = castle.data.bits.size()
+	b.ask(castle.id, "mold", {"at": Vector3i(5, 6, 5), "shape": 0})
+	await wait(0.1)
+	check(castle.data.bits.size() == n, "sand doesn't float")
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			if absi(x) == 3 or absi(z) == 3:
+				b.ask(castle.id, "mold", {"at": Vector3i(x, 0, z), "shape": 3 if (x + z) % 2 else 0})
+	await wait(0.3)
+	check(castle.data.bits.size() == n + 24, "a wall all the way round, %d shapes" % castle.data.bits.size())
+	b.ask(castle.id, "scoop", {"at": Vector3i(3, 0, 3)})
+	await wait(0.1)
+	check(castle.data.bits.size() == n + 23, "scooped one away")
+
+
+func _again() -> void:
+	var before := b.pieces.size()
+	var bits: int = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "castle")[0].data.bits.size()
+	Net.leave()
+	await wait(0.3)
+	Net.play_solo()
+	await wait(0.5)
+	var castle: Array = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "castle")
+	check(b.pieces.size() == before and castle[0].data.bits.size() == bits, "all of it survives a restart")
+	# Red's own world, as it was the last time it was saved.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--old-world="):
+			Net.leave()
+			await wait(0.2)
+			DirAccess.copy_absolute(arg.trim_prefix("--old-world="), World.world_path(3))
+			Save.world_slot = 3
+			Net.play_solo()
+			await wait(0.5)
+			var kinds := {}
+			for p: Base.Piece in b.pieces.values():
+				kinds[p.kind] = kinds.get(p.kind, 0) + 1
+			check(not b.pieces.is_empty() and b.strength.size() == b.slots.size(), "Red's world opens: %s, day %d" % [kinds, Clock.day()])

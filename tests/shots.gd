@@ -63,7 +63,7 @@ func _ready() -> void:
 	# Screens
 	me().teleport(Vector3(7.5, 1.4, -44))
 	Clock.now = Clock.DAY * 0.2
-	for plan: Array in [["ui_pack", "pack", ""], ["ui_bench", "workbench", "workbench"], ["ui_kiln", "station", "kiln"], ["ui_chest", "chest", "chest"], ["ui_build", "build", ""], ["ui_planter", "planter", "planter"], ["ui_shop", "shop", ""], ["ui_goal", "goal", ""], ["ui_map", "map", ""], ["ui_paint", "paint", ""], ["ui_printer", "station", "printer"], ["ui_build_shop", "build", ""], ["ui_log", "log", ""]]:
+	for plan: Array in [["ui_pack", "pack", ""], ["ui_bench", "workbench", "workbench"], ["ui_kiln", "station", "kiln"], ["ui_chest", "chest", "chest"], ["ui_build", "build", ""], ["ui_planter", "planter", "planter"], ["ui_shop", "shop", ""], ["ui_goal", "goal", ""], ["ui_map", "map", ""], ["ui_paint", "paint", ""], ["ui_aquarium", "aquarium", "aquarium"], ["ui_rod", "rod", ""], ["ui_sand", "sand", ""], ["ui_printer", "station", "printer"], ["ui_build_shop", "build", ""], ["ui_log", "log", ""]]:
 		if wanted(plan[0]):
 			var id := 0
 			for p: Base.Piece in b.pieces.values():
@@ -107,7 +107,7 @@ func _cave_base() -> void:
 
 ## A workshop and a garden on a deck of their own, west of the pier.
 func _workshop() -> void:
-	if not only.is_empty() and not Array(only).any(func(n: String) -> bool: return n.begins_with("shop") or n == "ui_printer"):
+	if not only.is_empty() and not Array(only).any(func(n: String) -> bool: return n.begins_with("shop") or n in ["ui_printer", "ui_aquarium"]):
 		return
 	for x in range(-7, -1):
 		for z in range(-17, -12):
@@ -137,6 +137,42 @@ func _workshop() -> void:
 	stand("moon_lamp", Vector3(-10.4, 2.08, -41.6), 0.0, {"on": true})
 	stand("figurine", Vector3(-10.0, 2.08, -41.2), 0.0, {"species": 2})
 	stand("plush", Vector3(-9.9, 2.08, -41.8), 0.4)
+	stand("aquarium", Vector3(-19.5, 1.3, -44.0), PI / 2, {"shape": 3, "w": 3.2, "h": 1.3, "d": 1.2, "sand": 1, "plants": [0, 1, 2, 3, 4, 0, 5, 1], "decor": [0, 1, 3, 6], "fish": [{"species": 0, "weight": 0.4}, {"species": 0, "weight": 0.3}, {"species": 1, "weight": 1.4}, {"species": 1, "weight": 2.0}, {"species": 3, "weight": 6.0}]})
+	stand("aquarium", Vector3(-14.5, 1.3, -44.5), 0.0, {"shape": 4, "w": 0.9, "h": 0.8, "d": 0.9, "sand": 2, "plants": [0, 5], "decor": [5], "fish": [{"species": 1, "weight": 0.8}]})
+	stand("sunfurnace", Vector3(-5.5, 1.3, -41.5), 0.0, {"queue": [recipe("sunfurnace", "glass")], "left": 5.0})
+	stand("trophy", Vector3(-13.5, 1.3, -49.7), 0.0, {"species": 2, "weight": 6.4, "who": "Red"})
+	var bits := {}
+	for x in range(-4, 5):
+		for z in range(-4, 5):
+			if absi(x) == 4 and absi(z) == 4:
+				for y in 4:
+					bits[Vector3i(x, y, z)] = 1
+				bits[Vector3i(x, 4, z)] = 2
+			elif absi(x) == 4 or absi(z) == 4:
+				bits[Vector3i(x, 0, z)] = 5 if (x == 0 and z == 4) else 0
+				bits[Vector3i(x, 1, z)] = 3
+			elif absi(x) <= 1 and absi(z) <= 1:
+				for y in 3:
+					bits[Vector3i(x, y, z)] = 8 if y == 1 and (x == 0) != (z == 0) else 0
+				bits[Vector3i(x, 3, z)] = 3 if (x != 0 or z != 0) else 1
+	bits[Vector3i(0, 4, 0)] = 1
+	bits[Vector3i(0, 5, 0)] = 2
+	bits[Vector3i(-1, 4, -1)] = 11
+	bits[Vector3i(1, 4, 1)] = 11
+	bits[Vector3i(2, 0, 3)] = 9
+	bits[Vector3i(-2, 0, 3)] = 10
+	bits[Vector3i(0, 0, 3)] = 4 + 64
+	var beach := Vector3.ZERO
+	for a in 200:
+		var p := Vector3(cos(a * 0.11) * 32.5, 0, sin(a * 0.11) * 32.5)
+		p.y = world.terrain.height(p.x, p.z)
+		if p.y > 0.7 and p.y < 1.2 and world.terrain.slope(p.x, p.z) < 0.22 and p.x > 8.0 and not world.harvest.covers(p, 3.5):
+			beach = p
+			break
+	stand("castle", beach, 0.5, {"bits": bits})
+	Save.charms = ["charm_star", "charm_otter", "charm_berry"]
+	Save.rod_paint = ["tulip", "daisy"]
+	me()._dress_rod()
 	for p: Base.Piece in b.pieces.values():
 		if p.kind == "bench":
 			p.data["paint"] = 4
@@ -150,6 +186,9 @@ func _workshop() -> void:
 	await wait(0.3)
 	await view("shop_inside", Vector3(-15.5, 1.35, -47.2), Vector3(-16.6, 1.9, -52.0), 0.2, "brush")
 	await view("shop_printer", Vector3(-19.2, 1.0, -49.9), Vector3(-19.5, 2.1, -51.7), 0.2, "pick")
+	await view("shop_aquarium", Vector3(-16.4, 1.35, -43.3), Vector3(-19.8, 2.2, -44.2), 0.2, "pick")
+	await view("shop_castle", beach - Vector3(beach.x, 0, beach.z).normalized() * 3.2 + Vector3(0, 0.5, 0), beach + Vector3(0, 0.6, 0), 0.25, "axe")
+	await view("shop_rod", Vector3(-5.2, 1.35, -44.5), Vector3(-5.5, 1.7, -41.0), 0.25, "rod", 1.0)
 	await view("shop_garden", Vector3(-6.2, 1.5, -37.9), Vector3(-13.5, 1.9, -42.5), 0.62, "brush")
 	await view("shop_out", Vector3(-25, 4.5, -36), Vector3(-13, 2.0, -47), 0.2)
 	await view("shop_meadow", Vector3(14, world.terrain.height(14, -8) + 0.1, -8), Vector3(2, 7, 4), 0.2)
@@ -249,9 +288,9 @@ func showcase() -> void:
 	stand("tank", Vector3(8.25, 3.8, -42.75), 0.0, {"species": 2, "weight": 5.0})
 	stand("lamp", Vector3(2.0, 1.3, -45.75), 0.0, {"on": true})
 	stand("lamp", Vector3(12.75, 1.3, -54.5), 0.0, {"on": true})
-	stand("campfire", Vector3(5.0, 1.3, -47.5), 0.0, {"queue": [13, 13], "left": 4.0})
-	stand("kiln", Vector3(12.0, 1.3, -47.0), -PI / 2, {"queue": [11, 11, 12], "left": 5.0, "out": {"copper": 3}})
-	stand("sawbench", Vector3(9.0, 1.3, -47.0), 0.0, {"queue": [10, 10], "left": 3.0})
+	stand("campfire", Vector3(5.0, 1.3, -47.5), 0.0, {"queue": [recipe("campfire", "grilled_fish")], "left": 4.0})
+	stand("kiln", Vector3(12.0, 1.3, -47.0), -PI / 2, {"queue": [recipe("kiln", "copper"), recipe("kiln", "copper")], "left": 5.0, "out": {"copper": 3}})
+	stand("sawbench", Vector3(9.0, 1.3, -47.0), 0.0, {"queue": [recipe("sawbench", "plank"), recipe("sawbench", "plank")], "left": 3.0})
 	stand("planter", Vector3(3.0, 1.3, -54.0), 0.0, {"crop": "tomato", "grown": 1.0, "water": 100.0})
 	stand("planter", Vector3(5.5, 1.3, -54.0), 0.0, {"crop": "pumpkin", "grown": 1.0, "water": 100.0})
 	stand("planter", Vector3(3.0, 1.3, -52.25), 0.0, {"crop": "potato", "grown": 0.5, "water": 0.0})

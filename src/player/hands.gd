@@ -10,6 +10,12 @@ var player: Player
 var prompt := ""
 var builder := Builder.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
+var sand := 0                    # which shape the bucket makes
+var _sand_turn := 0
+var _sand_at := Vector3i.ZERO
+var _sand_on := 0                # castle we're adding to, 0 for a new one
+var _sand_pos := Vector3.ZERO
+var _sand_ghost := MeshInstance3D.new()
 var _cooldown := 0.0
 var _pending := -1               # node waiting for the swing to land
 var _pending_left := 0.0
@@ -18,6 +24,17 @@ var _pending_left := 0.0
 func _ready() -> void:
 	builder.player = player
 	add_child(builder)
+	var front := ShaderMaterial.new()
+	front.shader = preload("res://shaders/ghost_depth.gdshader")
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/ghost.gdshader")
+	skin.set_shader_parameter("tone", Color(1.0, 0.95, 0.75))
+	skin.render_priority = 1
+	front.next_pass = skin
+	_sand_ghost.material_override = front
+	_sand_ghost.top_level = true
+	_sand_ghost.visible = false
+	add_child(_sand_ghost)
 
 
 func _say(text: String) -> void:
@@ -35,6 +52,7 @@ func aimed_piece() -> Base.Piece:
 
 func _physics_process(delta: float) -> void:
 	prompt = ""
+	_sand_ghost.visible = false
 	_cooldown -= delta
 	if _pending >= 0:
 		_pending_left -= delta
@@ -56,6 +74,9 @@ func _physics_process(delta: float) -> void:
 			get_up()
 		return
 	var piece := aimed_piece()
+	if player.held == "bucket" and not player.swimming:
+		_sand()
+		return
 	if player.held == "brush":
 		_brush(piece)
 		return
@@ -75,6 +96,75 @@ func _physics_process(delta: float) -> void:
 		_cooldown = 0.5
 		player.swing()
 		Sfx.play("cast", -14.0, 1.3)
+
+
+## Sand castles: click to add a shape, wheel to pick another, X to scoop.
+func _sand() -> void:
+	var base := player.world.base
+	if Controls.tapped("pick_piece"):
+		wants_panel.emit("sand", 0)
+		return
+	if Controls.tapped("line_down"):
+		sand = posmod(sand + 1, Cute.BITS.size())
+	elif Controls.tapped("line_up"):
+		sand = posmod(sand - 1, Cute.BITS.size())
+	elif Controls.tapped("turn"):
+		_sand_turn += 1
+	var eye := player.eye()
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * 5.0, player.collision_mask))
+	prompt = "LMB  %s    Wheel  Shape    R  Turn    X  Scoop" % Cute.BITS[sand]
+	if hit.is_empty():
+		return
+	var near: Base.Piece = null
+	if hit.collider.has_meta("piece"):
+		var p: Base.Piece = base.pieces.get(hit.collider.get_meta("piece"))
+		if p != null and p.kind == "castle":
+			near = p
+	var inside := near != null
+	if near == null and hit.normal.y > 0.6:
+		# Ground right beside a castle belongs to it, so things line up.
+		for p: Base.Piece in base.pieces.values():
+			if p.kind == "castle" and absf(p.pos.y - hit.position.y) < 0.35 and p.pos.distance_to(hit.position) < Cute.WIDE * Cute.BIT:
+				near = p
+	if near != null:
+		var local: Vector3 = (hit.position - near.pos).rotated(Vector3.UP, -near.yaw)
+		var normal: Vector3 = hit.normal.rotated(Vector3.UP, -near.yaw)
+		var own := _sand_cell(local - normal * 0.08)
+		_sand_at = _sand_cell(local + normal * 0.08) if inside else Vector3i(roundi(local.x / Cute.BIT), 0, roundi(local.z / Cute.BIT))
+		_sand_on = near.id
+		if inside and Controls.tapped("take_down"):
+			base.ask(near.id, "scoop", {"at": own})
+			Sfx.play("brush", -6.0, 0.7)
+			return
+		_sand_ghost.global_transform = Transform3D(Basis(Vector3.UP, near.yaw), near.pos) * Transform3D(Basis(Vector3.UP, _facing() * PI / 2), Vector3(_sand_at) * Cute.BIT)
+	else:
+		if hit.normal.y < 0.6:
+			return
+		_sand_on = 0
+		_sand_pos = hit.position
+		_sand_ghost.global_transform = Transform3D(Basis(Vector3.UP, snappedf(player.yaw, PI / 4)) * Basis(Vector3.UP, _facing() * PI / 2), _sand_pos)
+	_sand_ghost.mesh = Cute.bit_sample(sand)
+	_sand_ghost.visible = true
+	if not Controls.held("reel") or _cooldown > 0.0:
+		return
+	_cooldown = 0.28
+	if _sand_on == 0:
+		var why := base.build("castle", Vector3i.ZERO, 0, _sand_pos, snappedf(player.yaw, PI / 4))
+		if why:
+			_say(why)
+			return
+	else:
+		base.ask(_sand_on, "mold", {"at": _sand_at, "shape": sand, "turn": _facing()})
+	player.swing()
+	Sfx.play("brush", -4.0, randf_range(0.75, 0.95))
+
+
+func _facing() -> int:
+	return posmod(_sand_turn, 4)
+
+
+func _sand_cell(p: Vector3) -> Vector3i:
+	return Vector3i(roundi(p.x / Cute.BIT), floori(p.y / Cute.BIT), roundi(p.z / Cute.BIT))
 
 
 func _brush(piece: Base.Piece) -> void:
@@ -180,11 +270,11 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  Sit"
 			if go:
 				player.sit(p)
-		"campfire", "kiln", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing":
+		"campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing":
 			var ready := 0
 			for n: int in d.get("out", {}).values():
 				ready += n
-			prompt = "E  %s" % Pieces.LIST[p.kind].name + (", %d ready" % ready if ready else (", no power" if base.unpowered.has(p.id) else ""))
+			prompt = "E  %s" % Pieces.LIST[p.kind].name + (", %d ready" % ready if ready else (", " + base.idle(p).get_slice(".", 0).to_lower() if base.idle(p) else ""))
 			if go:
 				wants_panel.emit("station", p.id)
 		"planter":
@@ -213,14 +303,18 @@ func _use_piece(p: Base.Piece) -> bool:
 					player.bed_id = p.id
 					player.teleport(p.pos + Vector3(0, 0.5, 0))
 				base.ask(p.id, "sleep", {"nap": nap})
-		"tank":
+		"aquarium":
+			prompt = "E  Aquarium, %d of %d fish" % [d.get("fish", []).size(), Cute.room_for_fish(d)]
+			if go:
+				wants_panel.emit("aquarium", p.id)
+		"tank", "trophy":
 			var kind: int = d.get("species", -1)
 			if kind >= 0:
 				prompt = "E  Take %s, %s" % [FishDB.LIST[kind].name, Hud.kilos(d.weight)]
 				if go:
 					base.ask(p.id, "show", {"species": -1, "weight": 0.0})
 			elif Save.bag.is_empty():
-				prompt = "Fish tank"
+				prompt = "%s: catch a fish first" % Pieces.LIST[p.kind].name
 			else:
 				prompt = "E  Show your best fish"
 				if go:

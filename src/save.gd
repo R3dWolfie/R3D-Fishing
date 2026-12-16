@@ -27,6 +27,8 @@ var tools: Array = ["rod"]
 var food := 85.0          # 0..100
 var buffs := {}           # buff -> seconds left
 var world_slot := 1
+var charms: Array = []    # hanging from the rod, up to three
+var rod_paint: Array = ["", ""]   # flowers the rod is painted with
 var halls: Array = []     # caves we've set foot in, for the map
 var _dirty := false
 var _flush_left := 0.0
@@ -158,6 +160,11 @@ func buy_seeds(id: String) -> bool:
 	return true
 
 
+## How this player's rod looks, for everyone else to see.
+func look() -> Dictionary:
+	return {"charms": charms.duplicate(), "paint": rod_paint.duplicate()}
+
+
 ## For things that change often: tells the screen now, writes the file soon.
 func touch() -> void:
 	changed.emit()
@@ -229,7 +236,7 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "sensitivity", "volume", "music", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls"]
+const FIELDS := ["player_name", "color", "sensitivity", "volume", "music", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls", "charms", "rod_paint"]
 
 
 func store(tell := true) -> void:

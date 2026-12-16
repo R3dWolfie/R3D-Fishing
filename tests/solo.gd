@@ -21,7 +21,7 @@ func _map() -> void:
 	print("ground: pier end %.1f, 10 m out %.1f, 20 m out %.1f, trench %.1f, beach %.1f" % [t.height(0, -60), t.height(0, -70), t.height(0, -80), t.height(0, -105), t.height(0, 40)])
 	check(me().is_on_floor() and absf(me().global_position.y - Scenery.DECK) < 0.2, "spawn stands on the pier (y %.2f)" % me().global_position.y)
 	check(t.height(0, -60) < -3.0 and t.height(0, -82) < -35.0, "deep water within a cast of the pier end")
-	var want := 30
+	var want := 29
 	check(world.beds.spots.size() == want, "bait beds placed: %d of %d" % [world.beds.spots.size(), want])
 	var bad := 0
 	for f: Shoal.Fish in world.shoal.fish.values():

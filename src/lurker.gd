@@ -76,8 +76,8 @@ func _mesh(kit: MeshKit, mat: Material, parent: Node3D) -> void:
 
 
 func _build_kind_head(part: Node3D, mat: Material) -> void:
-	var skin := Color("bfe3dc")
-	var belly := Color("fbf3df")
+	var skin := MeshKit.glow(Color("bfe9df"), 0.07)
+	var belly := MeshKit.glow(Color("fff6e2"), 0.08)
 	var kit := MeshKit.new()
 	kit.loft([[-1.75, 0.4, 0.55, 0.0], [-1.35, 0.72, 0.92, 0.08], [-0.6, 0.95, 1.08, 0.15], [0.6, 0.9, 0.88, 0.08]], 10, skin, belly)
 	kit.blob(Vector3(0, -0.12, -1.6), Vector3(0.62, 0.34, 0.42), belly, 5, 8)
@@ -122,7 +122,7 @@ func _build_head(part: Node3D, mat: Material) -> void:
 	_mesh(low, mat, _jaw)
 	_eye_light.light_color = Color("ff7a55")
 	_eye_light.omni_range = 12.0
-	_eye_light.position = Vector3(0, 0.6, -2.4)
+	_eye_light.position = Vector3(0, 1.2, -3.2)
 	part.add_child(_eye_light)
 
 

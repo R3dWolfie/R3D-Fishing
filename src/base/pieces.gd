@@ -30,6 +30,7 @@ const LIST := {
 	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
 	"kiln": {"name": "Kiln", "tab": "Work", "slot": "free", "cost": {"stone": 12}, "size": Vector3(1.4, 1.9, 1.4), "station": true, "dry": true, "about": "Melts copper and glass"},
+	"sunfurnace": {"name": "Sun furnace", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 3, "glass": 3}, "size": Vector3(1.6, 2.6, 1.6), "station": true, "dry": true, "sun": true, "about": "Melts sand and ore with nothing but sunlight. Needs open sky"},
 	"sawbench": {"name": "Saw bench", "tab": "Work", "slot": "free", "cost": {"plank": 6, "stone": 4, "copper": 2}, "size": Vector3(2.0, 1.0, 1.0), "station": true, "dry": true, "about": "Three planks from every log"},
 	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "store": true, "about": "Building and crafting nearby uses what's inside"},
 	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Set it on the sea floor. Deeper gets better fish"},
@@ -67,6 +68,9 @@ const LIST := {
 	"rug": {"name": "Rug", "slot": "free", "cost": {"rug": 1}, "size": Vector3(2.4, 0.04, 1.6), "flat": true},
 	"bunting": {"name": "Bunting", "slot": "free", "cost": {"bunting": 1}, "size": Vector3(2.9, 2.3, 0.1)},
 	"fence": {"name": "Picket fence", "slot": "edge", "cost": {"fence": 1}},
+	"aquarium": {"name": "Aquarium", "tab": "Home", "slot": "free", "cost": {"glass": 5, "copper": 1, "sand": 2}, "size": Vector3(1.9, 1.5, 0.9), "dry": true, "about": "Any size and shape you like, with plants and little castles"},
+	"trophy": {"name": "Trophy board", "tab": "Home", "slot": "free", "cost": {"plank": 2}, "size": Vector3(1.3, 2.1, 0.2), "dry": true, "about": "For the fish you're proudest of, with your name on it"},
+	"castle": {"name": "Sand castle", "slot": "free", "cost": {}, "size": Vector3(0.3, 0.3, 0.3)},
 	"tank": {"name": "Fish tank", "tab": "Home", "slot": "free", "cost": {"glass": 3, "copper": 1}, "size": Vector3(1.5, 1.3, 0.8), "dry": true, "about": "Show off your best catch"},
 }
 const TABS := ["Structure", "Work", "Workshop", "Garden", "Home"]
@@ -118,6 +122,13 @@ static func sample(kind: String) -> ArrayMesh:
 	match kind:
 		"pod": return pod(0)
 		"roof": return roof(0)
+		"aquarium": return _cached("aquarium_sample", func(k: MeshKit) -> void:
+			var d := Cute.fresh_tank()
+			var a := Cute.tank_solid(d).surface_get_arrays(0)
+			k.verts = a[Mesh.ARRAY_VERTEX]
+			k.norms = a[Mesh.ARRAY_NORMAL]
+			k.cols = a[Mesh.ARRAY_COLOR])
+		"castle": return Cute.castle({Vector3i.ZERO: 0})
 		"dug": return _cached("dug_sample", func(k: MeshKit) -> void: _build_dug(k, 2 | 16, 1))
 	return plain(kind)
 

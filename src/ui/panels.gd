@@ -85,6 +85,9 @@ func _show() -> void:
 		"paint": _colors()
 		"vase": _vase()
 		"sign": _sign()
+		"aquarium": _aquarium()
+		"rod": _rod()
+		"sand": _sand_shapes()
 		"map": _map()
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
@@ -158,6 +161,8 @@ static func describe(item: String) -> String:
 		text += ". Click to eat"
 	if info.has("place"):
 		text += ". Click to place it"
+	if info.has("charm"):
+		text += ". Hang it on your rod, under Your rod"
 	if info.has("flower"):
 		text += ". Plant it, put it in a vase, or paint with it"
 	if info.has("about"):
@@ -253,7 +258,7 @@ func _pack_and(title: String, fill: Callable) -> void:
 	fill.call(right)
 	if kind == "pack":
 		var foot := UiKit.row(right)
-		for more: Array in [["Fish log", "log"], ["Map", "map"], ["Lighthouse %d/4" % world.goal.count(), "goal"]]:
+		for more: Array in [["Fish", "log"], ["Map", "map"], ["Your rod", "rod"], ["Light %d/4" % world.goal.count(), "goal"]]:
 			var b := UiKit.button(more[0])
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(open.bind(more[1]))
@@ -330,8 +335,8 @@ func _station(col: VBoxContainer) -> void:
 		if Items.RECIPES[i].at == p.kind:
 			_recipe_row(list, Items.RECIPES[i], "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), true)
 	var queue: Array = d.get("queue", [])
-	if world.base.unpowered.has(id):
-		col.add_child(UiKit.label("No power. Build a wind turbine close by", 21, UiKit.CORAL.darkened(0.15), false))
+	if world.base.idle(p):
+		col.add_child(UiKit.label(world.base.idle(p), 21, UiKit.CORAL.darkened(0.15), false))
 	col.add_child(UiKit.label("Nothing running" if queue.is_empty() else "Making %s, %d to go" % [Items.name_of(Items.RECIPES[queue[0]].gives).to_lower(), queue.size()], 21, UiKit.INK, false))
 	_bar = ProgressBar.new()
 	_bar.max_value = 1.0
@@ -662,3 +667,160 @@ func _sign() -> void:
 	field.text_submitted.connect(func(_t: String) -> void: go.call())
 	col.add_child(done)
 	field.grab_focus.call_deferred()
+
+
+func _choices(col: Control, names: Array, now: int, pick: Callable, colors: Array = []) -> void:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	col.add_child(row)
+	for i in names.size():
+		var b := UiKit.button(names[i], UiKit.SEA if i == now else Color("a08a78"))
+		b.custom_minimum_size = Vector2(40 if colors else 0, 38)
+		b.add_theme_font_size_override("font_size", 21)
+		if colors:
+			for state: String in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(state, UiKit.box(colors[i], UiKit.GOLD if i == now else UiKit.INK))
+			for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(state, UiKit.INK)
+		b.pressed.connect(pick.bind(i))
+		row.add_child(b)
+
+
+func _aquarium() -> void:
+	var p: Base.Piece = world.base.pieces[id]
+	var d := p.data
+	var both := UiKit.row(_window("Aquarium", "%d of %d fish" % [d.fish.size(), Cute.room_for_fish(d)]), 24)
+	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := _list(both)
+	var keep := _scroll
+	keep.custom_minimum_size.x = 430
+	var change := func(with: Dictionary) -> void: world.base.ask(id, "shape", with)
+	left.add_child(UiKit.label("Shape", 20, UiKit.INK, false))
+	_choices(left, Cute.SHAPES, int(d.shape), func(i: int) -> void: change.call({"shape": i}))
+	for side: Array in [["Width", "w", Cute.MIN_SIZE.x, Cute.MAX_SIZE.x], ["Height", "h", Cute.MIN_SIZE.y, Cute.MAX_SIZE.y], ["Depth", "d", Cute.MIN_SIZE.z, Cute.MAX_SIZE.z]]:
+		var row := UiKit.row(left, 10)
+		var l := UiKit.label("%s %.1f m" % [side[0], d[side[1]]], 20, UiKit.INK, false)
+		l.custom_minimum_size.x = 130
+		row.add_child(l)
+		var s := UiKit.slider(0.0)
+		s.min_value = side[2]
+		s.max_value = side[3]
+		s.step = 0.1
+		s.value = d[side[1]]
+		s.value_changed.connect(func(v: float) -> void: l.text = "%s %.1f m" % [side[0], v])
+		s.drag_ended.connect(func(_c: bool) -> void: change.call({side[1]: s.value}))
+		row.add_child(s)
+	left.add_child(UiKit.label("Sand", 20, UiKit.INK, false))
+	_choices(left, ["", "", "", "", ""], int(d.sand), func(i: int) -> void: change.call({"sand": i}), Cute.SAND)
+	for list: Array in [["Plants", "plants", Cute.PLANTS], ["Decorations", "decor", Cute.DECOR]]:
+		var head := UiKit.row(left, 8)
+		var l := UiKit.label("%s  %d" % [list[0], d[list[1]].size()], 20, UiKit.INK, false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(l)
+		var less := UiKit.button("Take one out", Color("a08a78"))
+		less.custom_minimum_size.y = 34
+		less.add_theme_font_size_override("font_size", 19)
+		less.disabled = d[list[1]].is_empty()
+		less.pressed.connect(func() -> void: change.call({list[1]: d[list[1]].slice(0, -1)}))
+		head.add_child(less)
+		_choices(left, list[2], -1, func(i: int) -> void: change.call({list[1]: d[list[1]] + [i]}))
+	var right := _list(both)
+	_scroll = keep
+	right.add_child(UiKit.label("Swimming here", 20, UiKit.INK, false))
+	for i in d.fish.size():
+		_fish_row(right, d.fish[i], "Take", func() -> void: world.base.ask(id, "fish_out", {"n": i}))
+	if d.fish.is_empty():
+		right.add_child(UiKit.label("Nobody yet", 18, UiKit.INK.lightened(0.2), false))
+	right.add_child(UiKit.label("In your bag", 20, UiKit.INK, false))
+	for i in Save.bag.size():
+		_fish_row(right, Save.bag[i], "Add", func() -> void:
+			var f: Dictionary = Save.bag[i]
+			Save.bag.remove_at(i)
+			Save.touch()
+			world.base.ask(id, "fish_in", {"species": int(f.species), "weight": float(f.weight)}))
+
+
+func _fish_row(list: Control, f: Dictionary, verb: String, act: Callable) -> void:
+	var row := UiKit.row(list, 8)
+	row.add_child(icons.rect("fish:%d" % int(f.species), 42))
+	var l := UiKit.label("%s, %s" % [FishDB.LIST[int(f.species)].name, Hud.kilos(f.weight)], 19, UiKit.INK, false)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var b := UiKit.button(verb)
+	b.custom_minimum_size = Vector2(80, 36)
+	b.pressed.connect(act)
+	row.add_child(b)
+
+
+func _rod() -> void:
+	var col := _window("Your rod")
+	_tell("Friends see your rod just the way you made it")
+	col.add_child(UiKit.label("Charms, up to three", 22, UiKit.INK, false))
+	var on := UiKit.row(col, 8)
+	for i in 3:
+		if i < Save.charms.size():
+			on.add_child(_slot(Save.charms[i], 1, func() -> void:
+				Save.give({Save.charms[i]: 1})
+				Save.charms.remove_at(i)
+				_redress()))
+		else:
+			on.add_child(_slot("", 0, Callable()))
+	var have := HFlowContainer.new()
+	have.add_theme_constant_override("h_separation", 6)
+	col.add_child(have)
+	var any := false
+	for item: String in Items.LIST:
+		if Items.LIST[item].has("charm") and Save.count(item) > 0:
+			any = true
+			have.add_child(_slot(item, Save.count(item), func() -> void:
+				if Save.charms.size() >= 3:
+					_tell("Take one off first")
+				elif Save.take({item: 1}):
+					Save.charms.append(item)
+					_redress()))
+	if not any:
+		col.add_child(UiKit.label("Make a shell charm by hand from sand and fibre. The 3D printer and the sewing table make more", 19, UiKit.INK.lightened(0.15), false))
+	for half in 2:
+		col.add_child(UiKit.label(["First colour", "Second colour"][half] + ", one flower each", 22, UiKit.INK, false))
+		var names := ["Plain"]
+		var colors := [Color("e2604f") if half == 0 else Color("f3ead8")]
+		for f: String in Items.FLOWERS:
+			names.append("%d" % Save.count(f))
+			colors.append(Items.LIST[f].flower)
+		_choices(col, names, Items.FLOWERS.find(Save.rod_paint[half]) + 1, func(i: int) -> void:
+			var f: String = "" if i == 0 else Items.FLOWERS[i - 1]
+			if f == Save.rod_paint[half]:
+				return
+			if f and not Save.take({f: 1}):
+				_tell("You have no %s" % Items.name_of(f).to_lower())
+				return
+			Save.rod_paint[half] = f
+			_redress(), colors)
+
+
+func _redress() -> void:
+	Save.touch()
+	Net.show_look()
+	world.me._dress_rod()
+	Sfx.play("pickup", -8.0)
+
+
+func _sand_shapes() -> void:
+	var col := _window("Sand shapes")
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	col.add_child(grid)
+	for i in Cute.BITS.size():
+		var b := UiKit.button(Cute.BITS[i], UiKit.SEA if i == world.me.hands.sand else Color("c9a468"))
+		b.custom_minimum_size = Vector2(202, 108)
+		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var pic := icons.rect("bit:%d" % i, 84)
+		pic.position = Vector2(8, 12)
+		b.add_child(pic)
+		b.pressed.connect(func() -> void:
+			world.me.hands.sand = i
+			close())
+		grid.add_child(b)

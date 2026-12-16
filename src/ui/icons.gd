@@ -17,6 +17,8 @@ func _draw(id: String) -> SubViewport:
 	if id.begins_with("piece:"):
 		var kind := id.trim_prefix("piece:")
 		mesh = Pieces.sample(kind)
+	elif id.begins_with("bit:"):
+		mesh = Cute.bit_sample(id.trim_prefix("bit:").to_int())
 	else:
 		mesh = Items.mesh_of(id)
 		if id.begins_with("fish:"):

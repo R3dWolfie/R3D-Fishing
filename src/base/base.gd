@@ -62,6 +62,9 @@ var _next_id := 1
 var _tick_left := 0.0
 var _wood: ShaderMaterial
 var _pool: ShaderMaterial
+var _swim: ShaderMaterial
+var _tank_glass: StandardMaterial3D
+var _stained := {}
 var _dry_map: ImageTexture
 var _dug_map: ImageTexture
 var _door_map: ImageTexture
@@ -78,6 +81,10 @@ func _ready() -> void:
 	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_glass.roughness = 0.1
 	_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tank_glass = _glass.duplicate()
+	_tank_glass.albedo_color = Color(0.5, 0.88, 0.98, 0.2)
+	_swim = ShaderMaterial.new()
+	_swim.shader = preload("res://shaders/fish.gdshader")
 	_clear_slots()
 
 
@@ -409,8 +416,42 @@ static func is_machine(kind: String) -> bool:
 	return Pieces.LIST[kind].get("station", false) and kind != "workbench"
 
 
+## Why a machine isn't running, or "".
+func idle(p: Piece) -> String:
+	if unpowered.has(p.id):
+		return "No power. Build a wind turbine close by"
+	if Pieces.LIST[p.kind].get("sun", false):
+		if not under_sky(p.pos):
+			return "Needs open sky over it"
+		if Clock.sun() < 0.06:
+			return "Waiting for the sun"
+	return ""
+
+
+func under_sky(at: Vector3) -> bool:
+	if world.cover_at(at + Vector3(0, 1.0, 0)) > 0.2:
+		return false
+	var c := Pieces.cell_of(at + Vector3(0, 0.2, 0))
+	for l in range(1, 6):
+		if slots.has(Vector4i(c.x, c.y + l, c.z, 0)) or slots.has(Vector4i(c.x, c.y + l, c.z, 1)):
+			return false
+	return true
+
+
+## Footprint and height. Most pieces have one size; aquariums and castles don't.
+static func size_of(kind: String, d: Dictionary) -> Vector3:
+	if kind == "aquarium" and d.has("w"):
+		return Vector3(d.w + 0.1, Cute.STAND + d.h, d.d + 0.1)
+	if kind == "castle" and d.has("bits") and not d.bits.is_empty():
+		var far := Vector3i.ONE
+		for c: Vector3i in d.bits:
+			far = far.max(Vector3i(absi(c.x) * 2 + 1, c.y + 1, absi(c.z) * 2 + 1))
+		return Vector3(far) * Cute.BIT
+	return Pieces.LIST[kind].size
+
+
 static func top_of(p: Piece) -> float:
-	return p.pos.y + Pieces.LIST[p.kind].size.y * 0.97
+	return p.pos.y + size_of(p.kind, p.data).y * 0.97
 
 
 ## Is this spot on top of that piece of furniture?
@@ -419,7 +460,8 @@ func _holds(p: Piece, at: Vector3) -> bool:
 	if info.slot != "free" or info.get("small", false) or info.get("flat", false) or absf(top_of(p) - at.y) > 0.25:
 		return false
 	var d := (at - p.pos).rotated(Vector3.UP, -p.yaw)
-	return absf(d.x) < info.size.x * 0.5 and absf(d.z) < info.size.z * 0.5
+	var size := size_of(p.kind, p.data)
+	return absf(d.x) < size.x * 0.5 and absf(d.z) < size.z * 0.5
 
 
 ## The furniture under a small thing, if it stands on some.
@@ -430,8 +472,10 @@ func table_at(at: Vector3) -> Piece:
 	return null
 
 
-func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
+func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO, me_id := 0) -> String:
 	var info: Dictionary = Pieces.LIST[kind]
+	if size == Vector3.ZERO:
+		size = info.size
 	if info.get("small", false):
 		var table := table_at(pos)
 		if table != null:
@@ -440,6 +484,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 					return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
 			return ""
 	var wet := is_wet(pos + Vector3(0, 0.6, 0))
+	if kind == "castle":
+		return "Too wet for sand castles" if is_wet(pos + Vector3(0, 0.1, 0)) else ""
 	if info.get("dry", false) and wet:
 		return "Has to stay dry"
 	if info.get("wet", false) and (not wet or not is_wet(pos + Vector3(0, 2.0, 0))):
@@ -448,7 +494,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 		return "Leave some room here"
 	if absf(pos.y - _surface_under(pos)) > 0.35:
 		return "Needs a flat place to stand"
-	var half: Vector3 = info.size * 0.5
+	var half := size * 0.5
 	var turn := Basis(Vector3.UP, yaw)
 	var c := Pieces.cell_of(pos + Vector3(0, 0.2, 0))
 	for corner: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
@@ -463,14 +509,14 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 		if not _floor_here(p, pos.y):
 			return "Hangs over the edge"
 	for p: Piece in pieces.values():
-		if Pieces.LIST[p.kind].slot != "free" or absf(p.pos.y - pos.y) > 1.5:
+		if p.id == me_id or Pieces.LIST[p.kind].slot != "free" or absf(p.pos.y - pos.y) > 1.5:
 			continue
 		# Rugs go under things; small things stand on them.
 		if Pieces.LIST[p.kind].get("flat", false) != info.get("flat", false):
 			continue
 		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
-		if _overlap(pos, yaw, half, p.pos, p.yaw, Pieces.LIST[p.kind].size * 0.5):
+		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
 	if kind_in(key(c, 1)) == "stairs":
 		return "The stairs are in the way"
@@ -531,7 +577,9 @@ func why_keep(id: int) -> String:
 		return "Empty it first"
 	if p.kind == "trap" and not p.data.get("fish", []).is_empty():
 		return "Empty it first"
-	if p.kind == "tank" and p.data.get("species", -1) >= 0:
+	if p.kind == "aquarium" and not p.data.get("fish", []).is_empty():
+		return "Take the fish out first"
+	if p.kind in ["tank", "trophy"] and p.data.get("species", -1) >= 0:
 		return "Take the fish out first"
 	if Pieces.LIST[p.kind].slot == "free":
 		if not Pieces.LIST[p.kind].get("small", false):
@@ -837,7 +885,9 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"figurine": data = {"species": 0}
 		"barrel": data = {"water": 4}
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
-		"tank": data = {"species": -1}
+		"tank", "trophy": data = {"species": -1}
+		"aquarium": data = Cute.fresh_tank()
+		"castle": data = {"bits": {Vector3i.ZERO: 0}}
 	var id := _next_id
 	_next_id += 1
 	_add.rpc(id, kind, c, dir, pos, yaw, data, true)
@@ -977,6 +1027,58 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				_give_fish.rpc_id(peer, d.species, d.weight)
 			d["species"] = int(with.species)
 			d["weight"] = float(with.weight)
+			d["who"] = Net.name_of(peer)
+		"shape":
+			if p.kind != "aquarium":
+				return
+			var now := d.duplicate(true)
+			now.shape = clampi(int(with.get("shape", d.shape)), 0, Cute.SHAPES.size() - 1)
+			now.sand = clampi(int(with.get("sand", d.sand)), 0, Cute.SAND.size() - 1)
+			now.w = clampf(float(with.get("w", d.w)), Cute.MIN_SIZE.x, Cute.MAX_SIZE.x)
+			now.h = clampf(float(with.get("h", d.h)), Cute.MIN_SIZE.y, Cute.MAX_SIZE.y)
+			now.d = clampf(float(with.get("d", d.d)), Cute.MIN_SIZE.z, Cute.MAX_SIZE.z)
+			for list: Array in [["plants", Cute.PLANTS.size()], ["decor", Cute.DECOR.size()]]:
+				if with.get(list[0]) is Array:
+					now[list[0]] = with[list[0]].slice(0, 24).map(func(v: Variant) -> int: return clampi(int(v), 0, list[1] - 1))
+			if now.w != d.w or now.h != d.h or now.d != d.d:
+				var why := _why_not_free("aquarium", p.pos, p.yaw, size_of("aquarium", now), p.id)
+				if why:
+					_refund.rpc_id(peer, {}, why)
+					_tell(p)
+					return
+			if now.fish.size() > Cute.room_for_fish(now):
+				_refund.rpc_id(peer, {}, "Too small for all those fish")
+				_tell(p)
+				return
+			p.data = now
+		"fish_in":
+			if p.kind != "aquarium" or d.fish.size() >= Cute.room_for_fish(d):
+				_give_fish.rpc_id(peer, int(with.species), float(with.weight))
+				_refund.rpc_id(peer, {}, "No more room in here")
+				return
+			d.fish.append({"species": clampi(int(with.species), 0, FishDB.LIST.size() - 1), "weight": float(with.weight)})
+		"fish_out":
+			var n := int(with.get("n", -1))
+			if p.kind != "aquarium" or n < 0 or n >= d.fish.size():
+				return
+			var f: Dictionary = d.fish[n]
+			d.fish.remove_at(n)
+			_give_fish.rpc_id(peer, f.species, f.weight)
+		"mold", "scoop":
+			if p.kind != "castle" or not with.get("at") is Vector3i:
+				return
+			var c: Vector3i = with.at
+			if what == "scoop":
+				d.bits.erase(c)
+				if d.bits.is_empty():
+					_remove.rpc(id)
+					return
+			else:
+				var why := why_not_sand(d.bits, c)
+				if why:
+					_refund.rpc_id(peer, {}, why)
+					return
+				d.bits[c] = clampi(int(with.get("shape", 0)), 0, Cute.BITS.size() - 1) + posmod(int(with.get("turn", 0)), 4) * 32
 		"paint":
 			var color := int(with.get("color", -1))
 			if color < 0:
@@ -1048,7 +1150,7 @@ func _run(seconds: float, tell_all: bool) -> void:
 ## Moves one piece forward in time. Returns true if others need to hear about it.
 func _advance(p: Piece, seconds: float) -> bool:
 	var d := p.data
-	if is_machine(p.kind) and unpowered.has(p.id):
+	if is_machine(p.kind) and not d.get("queue", []).is_empty() and idle(p):
 		return false
 	match "machine" if is_machine(p.kind) else p.kind:
 		"machine":
@@ -1122,6 +1224,22 @@ func _measure_power() -> void:
 				found = true
 		if not found:
 			unpowered[m.id] = true
+
+
+## Sand needs something under it or beside it.
+static func why_not_sand(bits: Dictionary, c: Vector3i) -> String:
+	if bits.has(c):
+		return "There's sand there already"
+	if bits.size() >= Cute.MOST_BITS:
+		return "That's a big enough castle"
+	if absi(c.x) > Cute.WIDE or absi(c.z) > Cute.WIDE or c.y < 0 or c.y >= Cute.TALL:
+		return "Too far. Start another castle"
+	if c.y == 0 or bits.has(c - Vector3i(0, 1, 0)):
+		return ""
+	for d in Pieces.DIRS:
+		if bits.has(c + d):
+			return ""
+	return "It would fall down"
 
 
 static func stage_of(grown: float) -> int:
@@ -1454,9 +1572,17 @@ func _model(p: Piece) -> void:
 				light.distance_fade_length = 15.0
 				root.add_child(light)
 		_:
-			_mesh(root, Pieces.plain(p.kind))
-			var size: Vector3 = info.size
+			if not p.kind in ["aquarium", "castle"]:
+				_mesh(root, Pieces.plain(p.kind))
+			p.parts["body"] = body
+			var size := size_of(p.kind, p.data)
 			match p.kind:
+				"castle":
+					pass
+				"trophy", "tool_wall":
+					_block(body, Vector3(0, 1.55, 0), Vector3(size.x, 1.0, 0.14))
+				"sunfurnace":
+					_block(body, Vector3(0, 0.4, 0), Vector3(1.0, 0.8, 1.0))
 				"lamp", "stool", "turbine", "work_light":
 					_block(body, Vector3(0, size.y * 0.5, 0), Vector3(0.34, size.y, 0.34))
 				"bunting":
@@ -1539,6 +1665,33 @@ func _glow(root: Node3D, at: Vector3, color: Color, reach: float, energy: float)
 ## Extra parts that change while the piece is in use.
 func _furnish(p: Piece, root: Node3D) -> void:
 	match p.kind:
+		"sunfurnace":
+			var tilt := Node3D.new()
+			tilt.position = Vector3(0, 1.95, -0.1)
+			root.add_child(tilt)
+			_mesh(tilt, Pieces.plain("sun_lens"))
+			_mesh(tilt, Pieces.plain("sun_glass"), _glass)
+			p.parts["tilt"] = tilt
+			var shine := StandardMaterial3D.new()
+			shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			shine.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			shine.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			shine.cull_mode = BaseMaterial3D.CULL_DISABLED
+			shine.vertex_color_use_as_albedo = true
+			p.parts["beam"] = _mesh(root, Pieces.plain("sun_beam"), shine)
+			p.parts["beam"].position = Vector3(0, 1.95, -0.1)
+			p.parts["beam"].scale.y = 1.2
+			p.parts["light"] = _glow(root, Vector3(0, 1.0, 0.2), Color("ffd98a"), 4.0, 1.4)
+		"trophy":
+			var words := Label3D.new()
+			words.position = Vector3(0, 1.36, 0.07)
+			words.pixel_size = 0.0026
+			words.font_size = 40
+			words.outline_size = 0
+			words.modulate = Color("5b3a12")
+			words.double_sided = false
+			root.add_child(words)
+			p.parts["words"] = words
 		"turbine":
 			p.parts["spin"] = _mesh(root, Pieces.plain("turbine_blades"))
 			p.parts["spin"].position = Vector3(0, 4.25, -0.4)
@@ -1554,7 +1707,7 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["arm"] = _mesh(root, Pieces.plain("printer_arm"))
 			p.parts["head"] = _mesh(root, Pieces.plain("printer_head"))
 			p.parts["print"] = _mesh(p.parts.bed, Pieces.plain("tugboat"))
-			p.parts["light"] = _glow(root, Vector3(0, 1.4, 0.3), Color("ffd9ec"), 3.5, 0.8)
+			p.parts["light"] = _glow(root, Vector3(0, 1.1, 0.8), Color("ffd9ec"), 2.6, 0.35)
 		"cnc":
 			p.parts["work"] = _mesh(root, Pieces.plain("cnc_work"))
 			p.parts["gantry"] = _mesh(root, Pieces.plain("cnc_gantry"))
@@ -1616,6 +1769,51 @@ func _dress(p: Piece) -> void:
 	if is_machine(p.kind):
 		p.parts["busy"] = not d.get("queue", []).is_empty()
 	match p.kind:
+		"aquarium":
+			if d.get("w") == null:
+				d.merge(Cute.fresh_tank())
+			var shape := [d.shape, d.w, d.h, d.d, d.sand, d.plants, d.decor]
+			if p.parts.get("shape") != shape:
+				p.parts["shape"] = shape.duplicate(true)
+				for old: String in ["solid", "glass", "water"]:
+					if p.parts.has(old):
+						p.parts[old].queue_free()
+				p.parts["solid"] = _mesh(p.node, Cute.tank_solid(d))
+				p.parts["glass"] = _mesh(p.node, Cute.tank_glass(d), _tank_glass)
+				p.parts["glass"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				p.parts["water"] = _glow(p.node, Vector3(0, Cute.STAND + d.h * 0.8, 0), Color("bfeaff"), maxf(d.w, 1.2) + 1.2, 0.7)
+				for c in p.parts.body.get_children():
+					c.queue_free()
+				_block(p.parts.body, Vector3(0, (Cute.STAND + d.h) * 0.5, 0), Vector3(d.w, Cute.STAND + d.h, d.d))
+				_paint(p)
+			for f: Node3D in p.parts.get("swimmers", []):
+				f.queue_free()
+			p.parts["swimmers"] = []
+			for f: Dictionary in d.fish:
+				var s := FishDB.get_species(int(f.species))
+				var mi := _mesh(p.node, FishMesh.get_mesh(int(f.species)), _swim)
+				mi.scale = Vector3.ONE * minf(float(s.length) * FishDB.scale_of(int(f.species), f.weight), minf(d.w * 0.42, d.h * 0.8))
+				p.parts.swimmers.append(mi)
+		"castle":
+			if p.parts.has("sand"):
+				p.parts.sand.queue_free()
+			p.parts["sand"] = _mesh(p.node, Cute.castle(d.bits))
+			for c in p.parts.body.get_children():
+				c.queue_free()
+			for c: Vector3i in d.bits:
+				_block(p.parts.body, (Vector3(c) + Vector3(0, 0.5, 0)) * Cute.BIT, Vector3.ONE * Cute.BIT)
+		"trophy":
+			if p.parts.has("fish"):
+				p.parts.fish.queue_free()
+				p.parts.erase("fish")
+			p.parts.words.text = "Catch something great"
+			if d.get("species", -1) >= 0:
+				var f := _mesh(p.node, FishMesh.get_mesh(int(d.species)))
+				f.scale = Vector3.ONE * (0.85 if int(d.species) not in [3, 5] else 1.02)
+				f.position = Vector3(0, 1.7, 0.16)
+				f.rotation.y = PI / 2
+				p.parts["fish"] = f
+				p.parts.words.text = "%s, %s   %s" % [FishDB.LIST[int(d.species)].name, Hud.kilos(d.weight), d.get("who", "")]
 		"lathe", "cnc":
 			p.parts.work.visible = p.parts.busy
 		"printer":
@@ -1705,6 +1903,20 @@ func _dress(p: Piece) -> void:
 				p.parts["fish"] = f
 
 
+## Painted windows become coloured glass.
+func _stained_glass(color: Color) -> StandardMaterial3D:
+	if color.a == 0.0:
+		return _glass
+	if not _stained.has(color):
+		var m: StandardMaterial3D = _glass.duplicate()
+		m.albedo_color = Color(color.r, color.g, color.b, 0.5)
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = 0.18
+		_stained[color] = m
+	return _stained[color]
+
+
 ## Flower paint over the whole piece.
 func _paint(p: Piece) -> void:
 	var color := Color(1, 1, 1, 0)
@@ -1714,6 +1926,8 @@ func _paint(p: Piece) -> void:
 	for mi: MeshInstance3D in p.node.find_children("*", "MeshInstance3D", true, false):
 		if mi.material_override == _wood:
 			mi.set_instance_shader_parameter("paint", color)
+		elif p.kind == "window":
+			mi.material_override = _stained_glass(color)
 
 
 func _hum(p: Piece, delta: float, sound: String, every: float) -> void:
@@ -1742,8 +1956,28 @@ func _print(p: Piece, working: bool, t: float, delta: float) -> void:
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	for p: Piece in pieces.values():
-		var working: bool = p.parts.get("busy", false) and not unpowered.has(p.id)
+		var working: bool = p.parts.get("busy", false) and idle(p).is_empty()
 		match p.kind:
+			"sunfurnace":
+				p.parts.beam.visible = working
+				p.parts.light.visible = working
+				p.parts.tilt.rotation = Vector3(-PI / 2 + 0.25, 0, 0)
+				if working:
+					p.parts.beam.scale.x = 1.0 + 0.06 * sin(t * 7.0)
+			"aquarium":
+				var d := p.data
+				for i in p.parts.get("swimmers", []).size():
+					var f: MeshInstance3D = p.parts.swimmers[i]
+					var s: float = t * (0.35 + 0.07 * (i % 4)) + i * 1.9
+					var long: float = f.scale.x * 0.5
+					var wx := maxf(0.02, d.w * 0.5 * 0.8 - long)
+					var wz := maxf(0.02, d.d * 0.5 * 0.62)
+					var at := Vector3(sin(s) * wx, Cute.STAND + d.h * (0.3 + 0.5 * fposmod(i * 0.37, 1.0)) + sin(s * 1.7) * 0.05, cos(s * 0.83) * wz - (d.d * 0.1 if int(d.shape) == 3 else 0.0))
+					var way := at - f.position
+					f.position = at
+					if Vector2(way.x, way.z).length() > 0.0004:
+						f.basis = Basis(Vector3.UP, lerp_angle(f.rotation.y, atan2(-way.x, -way.z), minf(1.0, delta * 5.0))).scaled(f.scale)
+					f.set_instance_shader_parameter("swim_phase", t * 6.0 + i)
 			"turbine":
 				p.parts.spin.rotation.z += delta * (2.2 + 0.8 * sin(t * 0.3 + p.id))
 			"winder":

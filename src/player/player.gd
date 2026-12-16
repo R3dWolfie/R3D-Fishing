@@ -94,7 +94,8 @@ func _ready() -> void:
 	floor_snap_length = 0.3
 
 	_lamp.spot_range = 34.0
-	_lamp.spot_angle = 32.0
+	_lamp.spot_angle = 44.0             # wider than it looks: the engine clips the very edge,
+	_lamp.spot_angle_attenuation = 2.6   # so it has to have faded out by then
 	_lamp.light_energy = 11.0
 	_lamp.spot_attenuation = 0.7
 	_lamp.light_color = Color("fff1cf")
@@ -152,6 +153,12 @@ func _ready() -> void:
 		_name_tag.pixel_size = 0.006
 		add_child(_name_tag)
 	_make_line()
+	Net.roster_changed.connect(_dress_rod)
+	_dress_rod.call_deferred()
+
+
+func _dress_rod() -> void:
+	(view_rod if local else _rod).dress(Save.look() if local else Net.roster.get(id, {}).get("look", {}))
 
 
 func _make_line() -> void:
@@ -480,7 +487,7 @@ func _process(delta: float) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = held != "rod" and not asleep and not (swimming and held in ["axe", "can", "brush"])
+	mi.visible = held != "rod" and not asleep and not (swimming and held in ["axe", "can", "brush", "bucket"])
 	if _shown_tool != held and held != "rod":
 		_shown_tool = held
 		var id := held
