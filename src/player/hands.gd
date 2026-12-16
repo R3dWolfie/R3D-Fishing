@@ -327,7 +327,15 @@ func _use_piece(p: Base.Piece) -> bool:
 					Save.touch()
 					base.ask(p.id, "show", {"species": int(f.species), "weight": float(f.weight)})
 		_:
-			return false
+			# Pieces from mods say what they are instead of being known by name.
+			var info: Dictionary = Pieces.LIST[p.kind]
+			if not (Base.is_machine(p.kind) or Base.is_store(p.kind) or info.has("seat")):
+				return false
+			prompt = "E  %s" % ("Sit" if info.has("seat") else info.name)
+			if go and info.has("seat"):
+				player.sit(p)
+			elif go:
+				wants_panel.emit("chest" if Base.is_store(p.kind) else "station", p.id)
 	return player.held != "hammer" or go
 
 

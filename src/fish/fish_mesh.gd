@@ -34,7 +34,9 @@ static func _build(species: int) -> ArrayMesh:
 	var belly: Color = s.belly
 	var fin: Color = s.fin
 	var kit := MeshKit.new()
-	match species:
+	if s.has("model"):
+		return ModModel.build(s.model)
+	match int(s.get("body", species)):
 		0:  # Puddle Sprat: plain, slim, silver
 			kit.loft([[-0.5, 0.02, 0.02, 0], [-0.36, 0.1, 0.06, 0], [-0.1, 0.14, 0.08, 0], [0.18, 0.09, 0.05, 0], [0.36, 0.035, 0.02, 0]], 6, top, belly)
 			_tail(kit, 0.33, 0.14, 0.17, fin)

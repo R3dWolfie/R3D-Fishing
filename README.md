@@ -6,10 +6,11 @@ Co-op fishing on top, diving underneath. One ocean: every fish you can hook is r
 
     godot --path ~/Projects/fishing-game
 
-One player picks **Host co-op**, the others type the host's address and **Join** (UDP port 24565, up to 4 players).
-Each player keeps their own money, upgrades and fish log in `~/.local/share/godot/app_userdata/Fishing Game/save.json`.
+**Play with friends** opens your world to others; **Servers** lists servers you can join. Port 9894, UDP and TCP.
+Running a server of your own: `docs/SERVERS.md`. Making mods: `docs/MODS.md`.
 
-On a fresh copy of this folder, run `godot --headless --path . --import` once first.
+Saves are in `~/.local/share/godot/app_userdata/Fishing Game/`.
+After pulling new files, run `godot --headless --path . --import` once before playing.
 
 ## Controls
 
@@ -19,9 +20,12 @@ On a fresh copy of this folder, run `godot --headless --path . --import` once fi
 | Mouse wheel | Rod: how deep the hook hangs. Hammer: turn the piece |
 | Right mouse | Hammer: pick a piece |
 | X | Hammer: take a piece down (gives everything back) |
-| 1 to 5, Q | Rod, axe, pickaxe, hammer, watering can. Q is the last one |
+| 1 to 7, Q | Rod, axe, pickaxe, hammer, watering can, paint brush, bucket. Q is the last one |
 | E | Pick up, open, use |
 | Tab | Pack, hand crafting, fish log, the goal |
+| M | Map |
+| T or Enter | Chat, `/help` for commands |
+| V | Hold to talk to people nearby |
 | B | Glow bait on or off |
 | F | Lamp |
 | Space / Ctrl | Jump, climb, swim up / swim down |
@@ -63,7 +67,11 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
 
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh solo             # fishing, diving, the creature
+    tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
+    tools/test.sh caves            # caves and building underground
     tools/coop_test.sh             # two copies over the network
+    tools/server_test.py           # a real server with several players, bans, voice, mods
+    tools/mods_test.sh             # mod lists, including ones that misbehave
     tools/shots.sh /tmp/shots      # pictures of set scenes, on a hidden display
     tools/check.sh                 # script errors only
 

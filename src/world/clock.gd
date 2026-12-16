@@ -56,6 +56,12 @@ func sleep() -> float:
 	return skipped
 
 
+## Host: move to another time of this day, or to the next one if that's past.
+func jump(to: float) -> void:
+	var at := (floorf(now / DAY) + to) * DAY
+	_set_now.rpc(at if at > now else at + DAY)
+
+
 func send_to(peer: int) -> void:
 	_set_now.rpc_id(peer, now)
 

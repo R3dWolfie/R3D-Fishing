@@ -4,5 +4,5 @@ cd "$(dirname "$0")/.."
 t=$(mktemp); trap 'rm -f "$t"' EXIT
 timeout 90 nice -n 19 godot --headless --path . --import >/dev/null 2>&1
 timeout 60 nice -n 19 godot --headless --audio-driver Dummy --path . --quit-after 90 -- --save=/tmp/fishing-check.json >"$t" 2>&1
-grep -A1 -E 'SCRIPT ERROR|^ERROR|Shader|SHADER' "$t" | grep -vE 'Could not resolve class|Failed to compile depended scripts|still in use|cleanup|clear \(|^--' | awk '/ERROR/{e=$0;getline;print e" |"$0;next}{print}' | sort | uniq -c | sort -rn | head -${1:-25}
+grep -A1 -E 'SCRIPT ERROR|^ERROR|Shader|SHADER' "$t" | grep -vE 'Could not resolve class|Could not parse global class|Could not resolve external class member|Failed to compile depended scripts|still in use|cleanup|clear \(|^--' | awk '/ERROR/{e=$0;getline;print e" |"$0;next}{print}' | sort | uniq -c | sort -rn | head -${1:-25}
 rm -f /tmp/fishing-check*

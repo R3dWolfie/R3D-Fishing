@@ -25,7 +25,7 @@ func kinds(kind: String) -> Array:
 
 
 func _host() -> void:
-	check(Net.host(PORT) == "", "host opens the port")
+	check(Net.host({"port": PORT}) == "", "host opens the port")
 	world.lurker.set_physics_process(false)
 	Save.pack = {"plank": 60, "wood": 20, "stone": 40}
 	# Something to find when the guest arrives late.

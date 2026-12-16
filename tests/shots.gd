@@ -18,6 +18,24 @@ func _ready() -> void:
 	if wanted("menu"):
 		await wait(0.5)
 		await snap("menu")
+	if wanted("menu_servers"):
+		var menu: Menu = main.menu
+		Save.servers = [{"address": "fish.example.com:9894", "name": "Akira's Cove"}, {"address": "192.168.1.20", "name": "Red's Bay"}, {"address": "old.example.com", "name": "Old place"}]
+		menu._lan = []
+		menu._cards = {"lan": true, "fish.example.com:9894": {"name": "Akira's Cove", "message": "Cozy building, be kind", "players": 7, "max": 40, "locked": false, "version": Net.VERSION, "day": 63, "ping": 41, "mods": ["Strawberry Bay", "Party Server"]}, "192.168.1.20": {"name": "Red's Bay", "message": "Friends only", "players": 2, "max": 8, "locked": true, "version": Net.VERSION, "day": 12, "ping": 3, "mods": []}, "old.example.com": {"error": "No answer"}}
+		menu._servers()
+		await wait(0.3)
+		await snap("menu_servers")
+		Mods.found = {"strawberry_bay": Mods.read("res://examples/mods/strawberry_bay"), "party_server": Mods.read("res://examples/mods/party_server")}
+		Save.mods_on = ["strawberry_bay"]
+		menu._mods()
+		await wait(0.3)
+		await snap("menu_mods")
+		Save.mods_on = []
+		menu._host()
+		await wait(0.3)
+		await snap("menu_host")
+		menu._title()
 	Save.log_book = {"0": {"count": 4, "best": 0.31}, "1": {"count": 2, "best": 1.4}, "3": {"count": 1, "best": 6.2}}
 	Save.money = 64
 	Save.tools = ["rod", "axe", "pick", "hammer", "can", "big_pack"]
@@ -58,6 +76,19 @@ func _ready() -> void:
 		world.goal._apply([true, true, true, true], true)
 		await view("lit", Vector3(-30, 3, -30), Vector3(-289, 20, -30), 0.82)
 		world.goal._apply([true, false, false, false], false)
+	if wanted("chat"):
+		for line: Array in [[0, "", "Akira came by"], [99, "Akira", "omg the otter charm"], [1, "Red", "wait till you see the aquarium"], [99, "Akira", "can i put the grumpfish in it"], [0, "", "Akira landed a huge Butterbelly!"]]:
+			Net.roster[99] = {"name": "Akira", "color": 4, "look": {"charms": ["charm_heart"], "paint": ["lavender", "daisy"]}}
+			Chat.heard.emit(line[0], line[1], line[2])
+		world._sync_players()
+		var friend: Player = world.players[99]
+		friend.net_position = Vector3(-0.6, 1.3, -49.5)
+		friend.global_position = friend.net_position
+		friend.yaw = PI * 0.9
+		friend.speak("can i put the grumpfish in it")
+		await view("chat", Vector3(0.4, 1.35, -46.8), Vector3(-0.5, 2.3, -49.5), 0.25)
+		Net.roster.erase(99)
+		world._sync_players()
 	await _workshop()
 	await _caves()
 	# Screens
@@ -166,7 +197,7 @@ func _workshop() -> void:
 	for a in 200:
 		var p := Vector3(cos(a * 0.11) * 32.5, 0, sin(a * 0.11) * 32.5)
 		p.y = world.terrain.height(p.x, p.z)
-		if p.y > 0.7 and p.y < 1.2 and world.terrain.slope(p.x, p.z) < 0.22 and p.x > 8.0 and not world.harvest.covers(p, 3.5):
+		if p.y > 0.7 and p.y < 1.2 and world.terrain.slope(p.x, p.z) < 0.4 and absf(p.x) > 7.0 and not world.terrain.is_cut(p.x, p.z) and not world.harvest.covers(p, 2.0):
 			beach = p
 			break
 	stand("castle", beach, 0.5, {"bits": bits})

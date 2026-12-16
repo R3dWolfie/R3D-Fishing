@@ -1,21 +1,32 @@
 class_name Menu
 extends CanvasLayer
-## Title screen and pause screen.
+## Title screen, servers, hosting, mods and the pause screen.
+## Every page has the same frame, so nothing jumps when you move around.
 
+const SIZE := Vector2(900, 600)
+const KEYS := [["LMB", "Use what you hold"], ["Wheel", "Hook depth, turn piece"], ["1 to 7", "Tools"], ["Q", "Last tool"], ["E", "Use, pick up"], ["Tab", "Pack, crafting"], ["M", "Map"], ["RMB", "Pick a piece"], ["X", "Take down"], ["B", "Glow bait"], ["F", "Lamp"], ["T", "Chat"], ["V", "Talk"], ["Space", "Jump, swim up"], ["Ctrl", "Swim down"], ["F11", "Fullscreen"]]
+
+var shop := ModShop.new()
 var _root := Control.new()
-var _col: VBoxContainer
+var _page := ""
 var _status := ""
 var _joining := false
+var _cards := {}                 # address -> what the server said
+var _lan: Array = []
+var _lists := {}                 # mod list address -> what it said
+var _host_with := {"max_players": 4, "password": "", "scary": false}
+var _tab := "Installed"
 
 
 func _ready() -> void:
 	layer = 20
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
+	add_child(shop)
 	Net.started.connect(_on_started)
 	Net.ended.connect(_on_ended)
 	Net.roster_changed.connect(func() -> void:
-		if _root.visible and Net.active:
+		if _root.visible and Net.active and _page == "pause":
 			_pause())
 	_title()
 
@@ -27,9 +38,13 @@ func _on_started() -> void:
 
 
 func _on_ended(reason: String) -> void:
+	var trying := _joining
 	_joining = false
 	_status = reason
-	_title()
+	if trying:
+		_servers()
+	else:
+		_title()
 
 
 func close() -> void:
@@ -42,7 +57,11 @@ func open_pause() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("menu") or not Net.active:
+	if not event.is_action_pressed("menu"):
+		return
+	if not Net.active:
+		if _page != "title":
+			_title()
 		return
 	if _root.visible:
 		close()
@@ -52,111 +71,454 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _fresh(width: int) -> void:
+## The frame. `back` is where the button in the corner goes.
+func _frame(page: String, text: String, back: Callable = Callable()) -> VBoxContainer:
 	UiKit.clear(_root)
+	_page = page
 	_root.visible = true
 	Controls.set_menu_open(true)
-	_col = UiKit.card(_root, width)
+	var col := UiKit.card(_root, int(SIZE.x))
+	col.custom_minimum_size = SIZE - Vector2(44, 44)
+	var top := UiKit.row(col)
+	var l := UiKit.label(text, 40, UiKit.INK, false)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(l)
+	if back.is_valid():
+		var b := UiKit.button("Back", Color("8a6a5c"))
+		b.custom_minimum_size.x = 110
+		b.pressed.connect(back)
+		top.add_child(b)
+	var middle := VBoxContainer.new()
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 10)
+	col.add_child(middle)
+	var foot := UiKit.label(_status, 20, UiKit.CORAL.darkened(0.2), false)
+	foot.custom_minimum_size = Vector2(SIZE.x - 44, 26)
+	foot.clip_text = true
+	col.add_child(foot)
+	return middle
+
+
+func _scroll(parent: Control) -> VBoxContainer:
+	var s := ScrollContainer.new()
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(s)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	s.add_child(list)
+	return list
+
+
+func _wide(text: String, act: Callable, color := UiKit.SEA) -> Button:
+	var b := UiKit.button(text, color)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(act)
+	return b
 
 
 func _title() -> void:
-	_fresh(440)
-	var heading := UiKit.label("Fishing Game", 52, UiKit.INK, false)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_col.add_child(heading)
-
-	var who := UiKit.row(_col)
+	var both := UiKit.row(_frame("title", "Fishing Game"), 30)
+	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 410
+	left.add_theme_constant_override("separation", 12)
+	both.add_child(left)
+	var who := UiKit.row(left)
 	var field := UiKit.field(Save.player_name, "Name")
 	field.max_length = 16
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	field.text_changed.connect(func(t: String) -> void: Save.player_name = t.strip_edges())
+	field.text_changed.connect(func(t: String) -> void:
+		Save.player_name = t.strip_edges()
+		Save.touch())
 	who.add_child(field)
 	var swatch := UiKit.button("", Critter.COLORS[Save.color % Critter.COLORS.size()])
 	swatch.custom_minimum_size = Vector2(46, 46)
-	swatch.tooltip_text = "Fur colour"
 	swatch.pressed.connect(func() -> void:
 		Save.color = (Save.color + 1) % Critter.COLORS.size()
 		Save.store()
 		_title())
 	who.add_child(swatch)
-
 	var known := World.peek(Save.world_slot)
-	var slot := UiKit.button("World %d, %s" % [Save.world_slot, "day %d" % known.day if known else "new"], Color("d08a4a"))
-	slot.pressed.connect(func() -> void:
+	left.add_child(_wide("World %d, %s" % [Save.world_slot, "day %d" % known.day if known else "new"], func() -> void:
 		Save.world_slot = Save.world_slot % 3 + 1
 		Save.store()
-		_title())
-	_col.add_child(slot)
-	var solo := UiKit.button("Play solo")
-	solo.pressed.connect(func() -> void:
+		_title(), Color("d08a4a")))
+	left.add_child(_wide("Play", func() -> void:
 		Save.store()
-		Net.play_solo())
-	_col.add_child(solo)
-	var host := UiKit.button("Host co-op")
-	host.pressed.connect(func() -> void:
-		Save.store()
-		_status = Net.host()
-		if _status:
-			_title())
-	_col.add_child(host)
+		Net.play_solo()))
+	left.add_child(_wide("Play with friends", _host))
+	left.add_child(_wide("Servers", _servers))
+	left.add_child(_wide("Mods", _mods))
+	left.add_child(_wide("Quit", func() -> void: get_tree().quit(), Color("8a6a5c")))
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	both.add_child(right)
+	_keys(right, 1)
 
-	var line := UiKit.row(_col)
-	var address := UiKit.field(Save.last_address, "Host's IP")
+
+func _keys(parent: Control, pairs: int) -> void:
+	var keys := GridContainer.new()
+	keys.columns = pairs * 2
+	keys.add_theme_constant_override("h_separation", 18)
+	keys.add_theme_constant_override("v_separation", 0)
+	parent.add_child(keys)
+	for pair: Array in KEYS:
+		keys.add_child(UiKit.label(pair[0], 19, UiKit.SEA.darkened(0.3), false))
+		keys.add_child(UiKit.label(pair[1], 19, UiKit.INK, false))
+
+
+# Playing with friends
+
+func _host() -> void:
+	var col := _frame("host", "Play with friends", _title)
+	var known := World.peek(Save.world_slot)
+	col.add_child(UiKit.label("Opens your World %d (%s) to people you give the address to." % [Save.world_slot, "day %d" % known.day if known else "new"], 21, UiKit.INK, false))
+	var row := UiKit.row(col)
+	var many := UiKit.label("Up to %d players" % _host_with.max_players, 22, UiKit.INK, false)
+	many.custom_minimum_size.x = 210
+	row.add_child(many)
+	var slide := UiKit.slider(0)
+	slide.min_value = 2
+	slide.max_value = 32
+	slide.step = 1
+	slide.value = _host_with.max_players
+	slide.value_changed.connect(func(v: float) -> void:
+		_host_with.max_players = int(v)
+		many.text = "Up to %d players" % int(v))
+	row.add_child(slide)
+	var pass_row := UiKit.row(col)
+	var pl := UiKit.label("Password", 22, UiKit.INK, false)
+	pl.custom_minimum_size.x = 210
+	pass_row.add_child(pl)
+	var secret := UiKit.field(_host_with.password, "None")
+	secret.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	secret.text_changed.connect(func(t: String) -> void: _host_with.password = t)
+	pass_row.add_child(secret)
+	col.add_child(_wide("Creature in the deep: %s" % ("scary" if _host_with.scary else "friendly"), func() -> void:
+		_host_with.scary = not _host_with.scary
+		_host(), Color("d08a4a")))
+	col.add_child(_wide("Open it", func() -> void:
+		Save.store()
+		_status = Net.host({"max_players": _host_with.max_players, "password": _host_with.password, "rules": {"scary": _host_with.scary}})
+		if _status:
+			_host()))
+	var note := UiKit.label("Friends on your network or VPN can join right away. For anyone else, port %d has to be open on your router, both UDP and TCP." % Net.PORT, 19, UiKit.INK.lightened(0.15), false)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(note)
+
+
+# Servers
+
+func _servers() -> void:
+	var col := _frame("servers", "Servers", _title)
+	var add := UiKit.row(col)
+	var address := UiKit.field(Save.last_address, "Address, like 192.168.1.5 or fish.example.com:9894")
 	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(address)
-	var join := UiKit.button("Joining" if _joining else "Join")
-	join.custom_minimum_size.x = 110
-	join.disabled = _joining
+	add.add_child(address)
 	var go := func() -> void:
 		Save.last_address = address.text.strip_edges()
-		Save.store()
-		_status = Net.join(address.text)
-		_joining = _status.is_empty()
-		_title()
-	join.pressed.connect(go)
+		_try(Save.last_address)
 	address.text_submitted.connect(func(_t: String) -> void: go.call())
-	line.add_child(join)
+	var join := UiKit.button("Joining" if _joining else "Join")
+	join.custom_minimum_size.x = 100
+	join.disabled = _joining
+	join.pressed.connect(go)
+	add.add_child(join)
+	var keep := UiKit.button("Remember")
+	keep.pressed.connect(func() -> void:
+		var at := address.text.strip_edges()
+		if at and not Save.servers.any(func(s: Dictionary) -> bool: return s.address == at):
+			Save.servers.append({"address": at, "name": at})
+			Save.store()
+		_servers())
+	add.add_child(keep)
+	var again := UiKit.button("Refresh")
+	again.pressed.connect(func() -> void:
+		_cards.clear()
+		_servers())
+	add.add_child(again)
+	var list := _scroll(col)
+	for s: Dictionary in _lan:
+		_server_row(list, s, false)
+	for s: Dictionary in Save.servers:
+		if not _lan.any(func(l: Dictionary) -> bool: return l.address == s.address):
+			_server_row(list, s, true)
+	if list.get_child_count() == 0:
+		list.add_child(UiKit.label("No servers yet. Ones on your network show up by themselves", 21, UiKit.INK.lightened(0.15), false))
+	if not _cards.has("lan"):
+		_cards["lan"] = true
+		_lan = await Net.status.look_around()
+		if _page == "servers" and not _lan.is_empty():
+			_servers()
 
-	if _status:
-		_col.add_child(UiKit.label(_status, 20, UiKit.CORAL.darkened(0.2), false))
-	var quit := UiKit.button("Quit", Color("8a6a5c"))
-	quit.pressed.connect(func() -> void: get_tree().quit())
-	_col.add_child(quit)
 
+func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color("c9b78c"), 10))
+	list.add_child(panel)
+	var row := UiKit.row(panel, 12)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	var title := UiKit.label(s.name, 24, UiKit.INK, false)
+	title.clip_text = true
+	words.add_child(title)
+	var about := UiKit.label("Asking", 18, UiKit.INK.lightened(0.15), false)
+	about.clip_text = true
+	words.add_child(about)
+	var count := UiKit.label("", 20, UiKit.SEA.darkened(0.35), false)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count.custom_minimum_size.x = 120
+	row.add_child(count)
+	var join := UiKit.button("Join")
+	join.custom_minimum_size.x = 90
+	join.disabled = _joining
+	join.pressed.connect(func() -> void: _try(s.address))
+	row.add_child(join)
+	if saved:
+		var x := UiKit.button("X", Color("a08a78"))
+		x.custom_minimum_size.x = 44
+		x.pressed.connect(func() -> void:
+			Save.servers.erase(s)
+			Save.store()
+			_servers())
+		row.add_child(x)
+	if not _cards.has(s.address):
+		_cards[s.address] = await Net.status.look_at(s.address)
+		if not is_instance_valid(title):
+			return
+	var card: Dictionary = _cards[s.address]
+	if card.has("error"):
+		about.text = "%s, %s" % [s.address, card.error.to_lower()]
+		return
+	title.text = card.name
+	if saved and s.name != card.name:
+		s.name = card.name
+		Save.store(false)
+	about.text = ("Other version of the game. " if card.version != Net.VERSION else "") + (card.message if card.message else s.address) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
+	count.text = "%d/%d%s\n%d ms, day %d" % [card.players, card.max, ", locked" if card.locked else "", card.ping, card.day]
+
+
+func _try(address: String) -> void:
+	var card: Dictionary = _cards.get(address, {})
+	if card.get("locked", false):
+		_ask_password(address)
+		return
+	_connect(address, "")
+
+
+func _ask_password(address: String) -> void:
+	var col := _frame("password", "Password", _servers)
+	col.add_child(UiKit.label(_cards.get(address, {}).get("name", address), 24, UiKit.INK, false))
+	var field := UiKit.field("", "Password")
+	field.secret = true
+	col.add_child(field)
+	field.text_submitted.connect(func(t: String) -> void: _connect(address, t))
+	col.add_child(_wide("Join", func() -> void: _connect(address, field.text)))
+	field.grab_focus.call_deferred()
+
+
+func _connect(address: String, secret: String) -> void:
+	Save.store()
+	_status = Net.join(address, secret)
+	_joining = _status.is_empty()
+	if _joining:
+		_status = "Joining %s" % address
+	_servers()
+
+
+# Mods
+
+func _mods() -> void:
+	var col := _frame("mods", "Mods", _title)
+	var tabs := UiKit.row(col)
+	for t: String in ["Installed", "Browse"]:
+		tabs.add_child(_wide(t, func() -> void:
+			_tab = t
+			_status = ""
+			_mods(), UiKit.SEA if t == _tab else Color("8a6a5c")))
+	if _tab == "Installed":
+		_installed(col)
+	else:
+		_browse(col)
+
+
+func _mod_row(list: Control, m: Dictionary, note: String) -> HBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color("c9b78c"), 10))
+	list.add_child(panel)
+	var row := UiKit.row(panel, 10)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(UiKit.label("%s  %s" % [m.name, m.version] + ("  by %s" % m.author if m.author else ""), 22, UiKit.INK, false))
+	var about := UiKit.label(m.about + ("  " + note if note else ""), 18, UiKit.INK.lightened(0.15), false)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = 420
+	words.add_child(about)
+	return row
+
+
+func _installed(col: Control) -> void:
+	var list := _scroll(col)
+	for id: String in Mods.found:
+		var m: Dictionary = Mods.found[id]
+		var on := Save.mods_on.has(id)
+		var code := "Runs code when you host." if m.server_code else ""
+		var row := _mod_row(list, m, code)
+		if m.client_code:
+			var may := Save.mod_scripts.has(id)
+			var allow := UiKit.button("Code: allowed" if may else "Allow code", UiKit.SEA if may else UiKit.CORAL)
+			allow.pressed.connect(func() -> void:
+				if may:
+					Save.mod_scripts.erase(id)
+					_status = ""
+				else:
+					Save.mod_scripts.append(id)
+					_status = "%s can now do anything a program can on this computer. Only allow mods you trust" % m.name
+				Save.store()
+				_mods())
+			row.add_child(allow)
+		var toggle := UiKit.button("On" if on else "Off", UiKit.SEA if on else Color("a08a78"))
+		toggle.custom_minimum_size.x = 80
+		toggle.pressed.connect(func() -> void:
+			if on:
+				Save.mods_on.erase(id)
+			else:
+				Save.mods_on.append(id)
+				if m.server_code:
+					_status = "%s runs its own code when you host. Only use mods you trust" % m.name
+			Save.store()
+			_mods())
+		row.add_child(toggle)
+		var bin := UiKit.button("X", Color("a08a78"))
+		bin.pressed.connect(func() -> void:
+			if bin.text == "X":
+				bin.text = "Sure?"
+				return
+			ModShop.remove(id)
+			_mods())
+		row.add_child(bin)
+	if Mods.found.is_empty():
+		list.add_child(UiKit.label("No mods yet. Browse for some, or drop a folder in the mods folder", 21, UiKit.INK.lightened(0.15), false))
+	var foot := UiKit.row(col)
+	foot.add_child(_wide("Open mods folder", func() -> void: OS.shell_open(ProjectSettings.globalize_path(Mods.folder))))
+	foot.add_child(_wide("Look again", func() -> void:
+		Mods.scan()
+		_mods()))
+
+
+func _browse(col: Control) -> void:
+	var add := UiKit.row(col)
+	var field := UiKit.field("", "Address of a mod list")
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add.add_child(field)
+	var go := func() -> void:
+		var at := field.text.strip_edges()
+		if at and not Save.mod_sources.has(at):
+			Save.mod_sources.append(at)
+			Save.store()
+		_mods()
+	field.text_submitted.connect(func(_t: String) -> void: go.call())
+	var b := UiKit.button("Add list")
+	b.pressed.connect(go)
+	add.add_child(b)
+	var list := _scroll(col)
+	for source: String in Save.mod_sources:
+		var got: Dictionary = _lists.get(source, {})
+		var head := UiKit.row(list)
+		var l := UiKit.label("%s%s" % [got.get("name", source), ": " + got.error.to_lower() if got.has("error") else ("" if got else ", asking")], 20, UiKit.SEA.darkened(0.35), false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		head.add_child(l)
+		var x := UiKit.button("X", Color("a08a78"))
+		x.custom_minimum_size = Vector2(40, 34)
+		x.pressed.connect(func() -> void:
+			Save.mod_sources.erase(source)
+			_lists.erase(source)
+			Save.store()
+			_mods())
+		head.add_child(x)
+		for m: Dictionary in got.get("mods", []):
+			var have: Dictionary = Mods.found.get(m.id, {})
+			var row := _mod_row(list, m, "Has code." if m.scripts else "")
+			var get_it := UiKit.button("Installed" if have.get("version", "") == m.version else ("Update" if have else "Get"))
+			get_it.custom_minimum_size.x = 110
+			get_it.disabled = have.get("version", "") == m.version
+			get_it.pressed.connect(func() -> void:
+				get_it.disabled = true
+				get_it.text = "Getting"
+				var why := await shop.fetch(m)
+				_status = why if why else "%s is installed. Switch it on under Installed" % m.name
+				if _page == "mods":
+					_mods())
+			row.add_child(get_it)
+		if got.is_empty():
+			_ask_list(source)
+	if Save.mod_sources.is_empty():
+		var note := UiKit.label("Mods come from lists. Anyone can make one: put your mods in a folder, run tools/pack_mods.py and upload what it makes.", 20, UiKit.INK.lightened(0.15), false)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(note)
+
+
+func _ask_list(source: String) -> void:
+	_lists[source] = await shop.browse(source)
+	if _page == "mods" and _tab == "Browse":
+		_mods()
+
+
+# Pause
 
 func _pause() -> void:
-	_fresh(620)
-	if Net.roster.size() > 1 or multiplayer.multiplayer_peer is ENetMultiplayerPeer:
-		var names: Array[String] = []
-		for id: int in Net.roster:
-			names.append(Net.name_of(id))
-		_col.add_child(UiKit.label(", ".join(names), 22, UiKit.INK, false))
-		if multiplayer.is_server():
-			_col.add_child(UiKit.label("Friends join: " + " or ".join(_addresses()), 22, UiKit.SEA.darkened(0.3), false))
-	var back := UiKit.button("Back to it")
-	back.pressed.connect(close)
-	_col.add_child(back)
-	for item: Array in [["Mouse", "sensitivity"], ["Volume", "volume"], ["Music", "music"]]:
-		var r := UiKit.row(_col)
-		var l := UiKit.label(item[0], 22, UiKit.INK, false)
-		l.custom_minimum_size.x = 100
+	var both := UiKit.row(_frame("pause", str(Net.rule("name")) if Net.roster.size() > 1 and Net.rule("name") else "Paused"), 30)
+	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 420
+	left.add_theme_constant_override("separation", 10)
+	both.add_child(left)
+	left.add_child(_wide("Back to it", close))
+	for item: Array in [["Mouse", "sensitivity", 1.0], ["Volume", "volume", 1.0], ["Music", "music", 1.0], ["Voices", "voice_volume", 2.0]]:
+		var r := UiKit.row(left)
+		var l := UiKit.label(item[0], 21, UiKit.INK, false)
+		l.custom_minimum_size.x = 90
 		r.add_child(l)
-		var s := UiKit.slider(Save.get(item[1]))
+		var s := UiKit.slider(0.0)
+		s.max_value = item[2]
+		s.value = Save.get(item[1])
 		s.value_changed.connect(func(v: float) -> void:
 			Save.set(item[1], v)
 			Sfx.set_volume(Save.volume))
 		s.drag_ended.connect(func(_c: bool) -> void: Save.store())
 		r.add_child(s)
-	var keys := GridContainer.new()
-	keys.columns = 4
-	keys.add_theme_constant_override("h_separation", 18)
-	_col.add_child(keys)
-	for pair: Array in [["LMB", "Use what you hold"], ["Wheel", "Hook depth, turn piece"], ["1 to 7", "Tools"], ["Q", "Last tool"], ["E", "Use, pick up"], ["Tab", "Pack, crafting"], ["M", "Map"], ["RMB", "Pick a piece"], ["X", "Take down"], ["B", "Glow bait"], ["F", "Lamp"], ["Space", "Jump, swim up"], ["Ctrl", "Swim down"], ["F11", "Fullscreen"]]:
-		keys.add_child(UiKit.label(pair[0], 20, UiKit.SEA.darkened(0.3), false))
-		keys.add_child(UiKit.label(pair[1], 20, UiKit.INK, false))
-	var leave := UiKit.button("Leave", Color("8a6a5c"))
-	leave.pressed.connect(func() -> void: Net.leave())
-	_col.add_child(leave)
+	left.add_child(_wide("Microphone: %s" % ["off", "hold V to talk", "always on"][Save.voice_mode], func() -> void:
+		Save.voice_mode = (Save.voice_mode + 1) % 3
+		Save.store()
+		_pause(), Color("d08a4a")))
+	var devices := AudioServer.get_input_device_list()
+	if devices.size() > 1 and Save.voice_mode > 0:
+		left.add_child(_wide("Uses: %s" % AudioServer.input_device.left(34), func() -> void:
+			AudioServer.input_device = devices[(devices.find(AudioServer.input_device) + 1) % devices.size()]
+			Voice.close_mic()
+			_pause(), Color("a08a78")))
+	left.add_child(_wide("Leave", func() -> void: Net.leave(), Color("8a6a5c")))
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	both.add_child(right)
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		var names: Array = Net.roster.keys().map(func(id: int) -> String: return Net.name_of(id))
+		var who := UiKit.label("%d of %d here: %s" % [names.size(), int(Net.rule("max_players")), ", ".join(names)], 20, UiKit.INK, false)
+		who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(who)
+		if multiplayer.is_server():
+			var at := UiKit.label("Friends join: " + " or ".join(_addresses()), 20, UiKit.SEA.darkened(0.3), false)
+			at.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			right.add_child(at)
+	_keys(right, 1)
 
 
 func _addresses() -> PackedStringArray:

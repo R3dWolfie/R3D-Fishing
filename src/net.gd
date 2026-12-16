@@ -1,24 +1,53 @@
 extends Node
-## Starting, joining and leaving a session, and the list of who is in it.
-## The host runs the fish and the thing in the trench; players move themselves.
+## Starting, joining and leaving a session, and who is in it.
+## The host runs the world; players move themselves. A host can be one of the
+## players or a server with nobody sitting at it (see server.gd).
 
 signal started
 signal ended(reason: String)
 signal roster_changed
+signal joined(id: int, who: String)
+signal left(id: int, who: String)
 
-const PORT := 24565
-const MAX_PLAYERS := 4
-const VERSION := 2
+const PORT := 9894
+const VERSION := 3
+const MOST_PLAYERS := 250
+const HELLO_SECONDS := 10.0
+
+## How the host runs things. Servers read all of this from their own file.
+const SETTINGS := {
+	"name": "", "message": "", "port": PORT, "max_players": 4, "password": "",
+	"keep_packs": "player",      # "server": everyone has a separate pack here
+	"chat": true, "voice": true, "voice_distance": 32.0,
+	"mods": [], "rules": {}, "admins": [], "admin_password": "",
+}
 
 var active := false
-var roster := {}    # peer id -> {name, color}
+var dedicated := false
+var roster := {}                 # peer id -> {name, color, look}
+var settings := SETTINGS.duplicate(true)
+var scripts: Array = []          # running server.gd mods
+var client_scripts: Array = []
+var people := {}                 # host: peer -> {token, address}
+var banned := {}                 # host: token or address -> name
+var status := ServerStatus.new()
+var profile_folder := ""         # host: where packs are kept, if the server keeps them
+var password := ""               # what we'll say when joining
+var remote_settings := {}        # what the host told us
+var _world: World
+var _waiting := {}               # host: peer -> seconds since they connected
+var _profile_left := 0.0
+var _profile_due := false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(status)
+	multiplayer.peer_connected.connect(_on_peer)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func() -> void: leave("Could not reach that host"))
-	multiplayer.server_disconnected.connect(func() -> void: leave("The host left"))
+	multiplayer.connection_failed.connect(func() -> void: leave("Could not reach that server"))
+	multiplayer.server_disconnected.connect(func() -> void: leave("The server closed"))
 
 
 func my_id() -> int:
@@ -30,90 +59,220 @@ func sender() -> int:
 	return id if id != 0 else my_id()
 
 
-func play_solo() -> void:
-	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	_begin_as_host()
-
-
-func host(port := PORT) -> String:
-	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, MAX_PLAYERS - 1)
-	if err != OK:
-		return "Could not open port %d" % port
-	multiplayer.multiplayer_peer = peer
-	_begin_as_host()
-	return ""
-
-
-func join(address: String) -> String:
-	var ip := address.strip_edges()
-	var port := PORT
-	if ip.count(":") == 1:
-		port = ip.get_slice(":", 1).to_int()
-		ip = ip.get_slice(":", 0)
-	if ip.is_empty():
-		ip = "127.0.0.1"
-	var peer := ENetMultiplayerPeer.new()
-	if peer.create_client(ip, port) != OK:
-		return "That address doesn't work"
-	multiplayer.multiplayer_peer = peer
-	return ""
-
-
-func leave(reason := "") -> void:
-	if multiplayer.multiplayer_peer != null:
-		multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	active = false
-	roster.clear()
-	ended.emit(reason)
-
-
-## Tell everyone how our rod looks now.
-func show_look() -> void:
-	if active:
-		_look.rpc_id(1, Save.look())
-
-
-@rpc("any_peer", "reliable", "call_local")
-func _look(look: Dictionary) -> void:
-	var id := sender()
-	if multiplayer.is_server() and roster.has(id):
-		roster[id]["look"] = {"charms": Array(look.get("charms", [])).slice(0, 3), "paint": Array(look.get("paint", [])).slice(0, 2)}
-		_set_roster.rpc(roster)
-
-
 func name_of(id: int) -> String:
 	return roster.get(id, {}).get("name", "Someone")
 
 
+func rule(key: String) -> Variant:
+	return settings.get(key) if multiplayer.is_server() else remote_settings.get(key, SETTINGS.get(key))
+
+
+# Hosting
+
+func play_solo() -> void:
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	settings = SETTINGS.duplicate(true)
+	settings.mods = Save.mods_on.duplicate()
+	_begin_as_host()
+
+
+## `with` is any part of SETTINGS. Returns what went wrong, or "".
+func host(with: Dictionary = {}) -> String:
+	settings = SETTINGS.duplicate(true)
+	settings.name = "%s's world" % Save.player_name
+	settings.mods = Save.mods_on.duplicate()
+	settings.merge(with, true)
+	settings.max_players = clampi(int(settings.max_players), 1, MOST_PLAYERS)
+	var peer := ENetMultiplayerPeer.new()
+	# One more than we want, so a full server can say so instead of going quiet.
+	if peer.create_server(int(settings.port), settings.max_players + 1) != OK:
+		return "Could not open port %d. Is another server using it?" % settings.port
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	multiplayer.multiplayer_peer = peer
+	_begin_as_host()
+	status.open(int(settings.port))
+	return ""
+
+
 func _begin_as_host() -> void:
-	roster = {1: {"name": Save.player_name, "color": Save.color}}
+	Rules.apply(settings.rules if settings.rules is Dictionary else {})
+	var mods := Mods.chosen(settings.mods if settings.mods is Array else [])
+	for mod: Dictionary in mods:
+		var r: Dictionary = Rules.now.duplicate()
+		r.merge(mod.rules, true)
+		Rules.apply(r)
+	if settings.rules is Dictionary and not settings.rules.is_empty():
+		var r: Dictionary = Rules.now.duplicate()
+		r.merge(settings.rules, true)      # the server's own word is final
+		Rules.apply(r)
+	Mods.use(mods)
+	roster = {} if dedicated else {1: {"name": Save.player_name, "color": Save.color, "look": Save.look()}}
+	people.clear()
+	_waiting.clear()
 	active = true
 	started.emit()
 	roster_changed.emit()
+	scripts = Mods.start_code("server", self, _world)
+	if not dedicated:
+		client_scripts = Mods.start_code("client", self, _world)
+	ask_mods("on_start")
+
+
+func set_world(world: World) -> void:
+	_world = world
+
+
+# Joining
+
+func join(address: String, with_password := "") -> String:
+	var parts := split_address(address)
+	password = with_password
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(parts[0], parts[1]) != OK:
+		return "That address doesn't work"
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	multiplayer.multiplayer_peer = peer
+	return ""
+
+
+static func split_address(address: String) -> Array:
+	var ip := address.strip_edges()
+	var port := PORT
+	if ip.count(":") == 1:
+		port = clampi(ip.get_slice(":", 1).to_int(), 1, 65535)
+		ip = ip.get_slice(":", 0)
+	return [ip if ip else "127.0.0.1", port]
+
+
+func leave(reason := "") -> void:
+	var was := active
+	if active:
+		if Save.guest and not multiplayer.is_server() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+			_profile.rpc_id(1, Save.profile())
+			for i in 3:
+				multiplayer.poll()
+		ask_mods("on_stop")
+	for s: Node in scripts + client_scripts:
+		s.queue_free()
+	scripts = []
+	client_scripts = []
+	status.close()
+	active = false
+	roster.clear()
+	ended.emit(reason)
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	Save.come_home()
+	if was:
+		Rules.reset()
+		Mods.use([])
+	remote_settings = {}
 
 
 func _on_connected() -> void:
-	_hello.rpc_id(1, VERSION, Save.player_name, Save.color)
+	_hello.rpc_id(1, {"version": VERSION, "name": Save.player_name, "color": Save.color, "look": Save.look(), "token": Save.token, "password": password.sha256_text()})
 
 
-func _on_peer_left(id: int) -> void:
-	if active and multiplayer.is_server() and roster.erase(id):
-		_set_roster.rpc(roster)
+# The host's door
+
+func _on_peer(id: int) -> void:
+	if multiplayer.is_server():
+		_waiting[id] = 0.0
+
+
+func _process(delta: float) -> void:
+	if not active:
+		return
+	if multiplayer.is_server():
+		for id: int in _waiting.keys():
+			_waiting[id] += delta
+			if _waiting[id] > HELLO_SECONDS:
+				_waiting.erase(id)
+				_drop(id)
+		ask_mods("on_tick", [delta])
+	if _profile_due:
+		_profile_left -= delta
+		if _profile_left <= 0.0:
+			_profile_due = false
+			_profile.rpc_id(1, Save.profile())
+
+
+func _address(id: int) -> String:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var conn := peer.get_peer(id) if peer != null else null
+	return conn.get_remote_address() if conn != null else ""
+
+
+func _drop(id: int) -> void:
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer and multiplayer.get_peers().has(id):
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+
+func _turn_away(id: int, why: String) -> void:
+	_refuse.rpc_id(id, why)
+	_waiting.erase(id)
+	get_tree().create_timer(0.6).timeout.connect(_drop.bind(id))
 
 
 @rpc("any_peer", "reliable")
-func _hello(version: int, who: String, color: int) -> void:
+func _hello(card: Dictionary) -> void:
 	if not multiplayer.is_server() or not active:
 		return
 	var id := sender()
-	if version != VERSION:
-		_refuse.rpc_id(id, "The host has a different version of the game")
+	if roster.has(id):
 		return
-	var clean := who.strip_edges().left(16)
-	roster[id] = {"name": clean if clean else "Angler", "color": color}
+	if card.get("version", 0) != VERSION:
+		_turn_away(id, "The server has a different version of the game")
+		return
+	var token := str(card.get("token", "")).left(64).sha256_text()
+	var address := _address(id)
+	if banned.has(token) or banned.has(address):
+		_turn_away(id, "You're banned from this server")
+		return
+	if settings.password and card.get("password", "") != str(settings.password).sha256_text():
+		_turn_away(id, "Wrong password" if password_given(card) else "This server has a password")
+		return
+	if roster.size() >= settings.max_players:
+		_turn_away(id, "The server is full, %d of %d" % [roster.size(), settings.max_players])
+		return
+	for other: int in people:
+		if people[other].token == token:
+			_turn_away(id, "You're already on this server")
+			return
+	var who := str(card.get("name", "")).strip_edges().replace("\n", " ").left(16)
+	if who.is_empty():
+		who = "Angler"
+	var taken := roster.values().map(func(p: Dictionary) -> String: return p.name)
+	var plain := who
+	var n := 2
+	while taken.has(who):
+		who = "%s %d" % [plain.left(13), n]
+		n += 1
+	_waiting.erase(id)
+	people[id] = {"token": token, "address": address}
+	var kept: Variant = _read_profile(token) if settings.keep_packs == "server" else null
+	_welcome.rpc_id(id, {"rules": Rules.now, "mods": Mods.for_guests(), "profile": kept, "keep": settings.keep_packs == "server",
+		"settings": {"name": settings.name, "message": settings.message, "max_players": settings.max_players, "chat": settings.chat, "voice": settings.voice, "voice_distance": settings.voice_distance}})
+	roster[id] = {"name": who, "color": clampi(int(card.get("color", 0)), 0, 99), "look": _tidy_look(card.get("look", {}))}
 	_set_roster.rpc(roster)
+	joined.emit(id, who)
+	ask_mods("on_join", [id, who])
+
+
+func password_given(card: Dictionary) -> bool:
+	return card.get("password", "") != "".sha256_text()
+
+
+func _on_peer_left(id: int) -> void:
+	_waiting.erase(id)
+	people.erase(id)
+	if active and multiplayer.is_server() and roster.has(id):
+		var who := name_of(id)
+		roster.erase(id)
+		_set_roster.rpc(roster)
+		left.emit(id, who)
+		ask_mods("on_leave", [id, who])
 
 
 @rpc("authority", "reliable")
@@ -121,10 +280,122 @@ func _refuse(reason: String) -> void:
 	leave.call_deferred(reason)
 
 
+@rpc("authority", "reliable")
+func _welcome(what: Dictionary) -> void:
+	remote_settings = what.get("settings", {})
+	Rules.apply(what.get("rules", {}))
+	Mods.use(Mods.from_host(what.get("mods", [])))
+	if what.get("keep", false):
+		Save.lend(what.profile if what.get("profile") is Dictionary else {})
+
+
 @rpc("authority", "reliable", "call_local")
 func _set_roster(value: Dictionary) -> void:
+	if not multiplayer.is_server() and not active and not value.has(my_id()):
+		return                  # someone else's news, we're still at the door
 	roster = value
 	if not active:
 		active = true
 		started.emit()
 	roster_changed.emit()
+
+
+# How our rod looks
+
+func show_look() -> void:
+	if active:
+		_look.rpc_id(1, Save.look())
+
+
+static func _tidy_look(look: Variant) -> Dictionary:
+	if look is not Dictionary:
+		return {"charms": [], "paint": ["", ""]}
+	return {"charms": Array(look.get("charms", [])).slice(0, 3), "paint": Array(look.get("paint", ["", ""])).slice(0, 2)}
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _look(look: Dictionary) -> void:
+	var id := sender()
+	if multiplayer.is_server() and roster.has(id):
+		roster[id]["look"] = _tidy_look(look)
+		_set_roster.rpc(roster)
+
+
+# Packs kept by the server
+
+## Called when something in a lent pack changed. Sent at most every other second.
+func keep_profile() -> void:
+	if active and not multiplayer.is_server() and not _profile_due:
+		_profile_due = true
+		_profile_left = 2.0
+
+
+@rpc("any_peer", "reliable")
+func _profile(data: Dictionary) -> void:
+	if not multiplayer.is_server() or settings.keep_packs != "server" or not people.has(sender()) or profile_folder.is_empty():
+		return
+	var words := JSON.stringify(data)
+	if words.length() > 400_000:
+		return
+	var path := profile_folder.path_join(people[sender()].token + ".json")
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f != null:
+		f.store_string(words)
+		f.close()
+		DirAccess.rename_absolute(path + ".tmp", path)
+
+
+func _read_profile(token: String) -> Variant:
+	var path := profile_folder.path_join(token + ".json")
+	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+
+
+# Running the place
+
+func is_admin(id: int) -> bool:
+	if id == 1:
+		return true
+	# By key, never by name: anyone can call themselves anything.
+	return people.has(id) and Array(settings.admins).has(people[id].token)
+
+
+func find(who: String) -> int:
+	for id: int in roster:
+		if roster[id].name.to_lower() == who.to_lower() or str(id) == who:
+			return id
+	return 0
+
+
+func kick(id: int, why := "You were kicked") -> void:
+	if roster.has(id) and id != 1:
+		_turn_away(id, why)
+
+
+func ban(id: int) -> void:
+	if people.has(id):
+		banned[people[id].token] = name_of(id)
+		kick(id, "You're banned from this server")
+
+
+func set_rule(key: String, value: Variant) -> void:
+	if not multiplayer.is_server() or not Rules.DEFAULTS.has(key):
+		return
+	var r: Dictionary = Rules.now.duplicate()
+	r[key] = value
+	_rules.rpc(r)
+
+
+@rpc("authority", "reliable", "call_local")
+func _rules(value: Dictionary) -> void:
+	Rules.apply(value)
+	if _world != null:
+		_world.on_rules()
+
+
+## Asks every server mod. Stops at the first answer that isn't empty.
+func ask_mods(what: String, with: Array = []) -> Variant:
+	for s: ModScript in scripts + client_scripts:
+		var answer: Variant = s.callv(what, with)
+		if answer is bool and answer or answer is String and answer:
+			return answer
+	return null

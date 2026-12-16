@@ -1,0 +1,7 @@
+{
+	"id": "party_server",
+	"name": "Party Server",
+	"version": "1.0",
+	"author": "Fishing Game",
+	"about": "Greets people, gives newcomers a starter kit, keeps a catch leaderboard and adds /top and /home. Shows what server.gd can do."
+}

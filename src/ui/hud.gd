@@ -17,6 +17,9 @@ var _blood := 0.0
 var _card: PanelContainer
 var _card_left := 0.0
 var panels := Panels.new()
+var chat := ChatBox.new()
+var _talk: Label
+var _talkers: Array = []
 var icons := Icons.new()
 var _hotbar := HBoxContainer.new()
 var _hotbar_state := ""
@@ -72,6 +75,23 @@ func _ready() -> void:
 	panels.world = world
 	panels.icons = icons
 	_root.add_child(panels)
+	chat.world = world
+	_root.add_child(chat)
+	Voice.speaking.connect(func(id: int, on: bool) -> void:
+		_talkers.erase(id)
+		if on:
+			_talkers.append(id)
+		_talk.text = ", ".join(_talkers.map(func(t: int) -> String: return Net.name_of(t)))
+		_talk.visible = not _talkers.is_empty())
+	_talk = UiKit.label("", 21, Color("9dffcf"))
+	_talk.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_talk.offset_left = -420
+	_talk.offset_right = -24
+	_talk.offset_top = -132
+	_talk.offset_bottom = -104
+	_talk.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_talk.visible = false
+	_root.add_child(_talk)
 
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.color = Color(0.01, 0.02, 0.06, 0.0)

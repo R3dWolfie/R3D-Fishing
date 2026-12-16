@@ -30,6 +30,16 @@ var world_slot := 1
 var charms: Array = []    # hanging from the rod, up to three
 var rod_paint: Array = ["", ""]   # flowers the rod is painted with
 var halls: Array = []     # caves we've set foot in, for the map
+var servers: Array = []          # [{name, address}]
+var mod_sources: Array = []      # addresses of mod lists
+var mods_on: Array = []
+var mod_scripts: Array = []      # mods allowed to run their own code here
+var voice_mode := 1              # 0 off, 1 hold V, 2 always
+var voice_volume := 1.0
+var token := ""                  # proves to a server that we're the same player as last time
+var strangers := {}              # pack items from mods that aren't loaded right now
+var guest := false               # playing with a pack the server keeps
+var _home := {}
 var _dirty := false
 var _flush_left := 0.0
 
@@ -43,6 +53,9 @@ func _ready() -> void:
 		player_name = OS.get_environment("USER").left(16).capitalize()
 	if player_name.is_empty():
 		player_name = "Angler"
+	if token.length() < 32:
+		token = Crypto.new().generate_random_bytes(24).hex_encode()
+		store(false)
 
 
 func line_length() -> float:
@@ -236,16 +249,47 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "sensitivity", "volume", "music", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls", "charms", "rod_paint"]
+const FIELDS := ["player_name", "color", "sensitivity", "volume", "music", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "voice_mode", "voice_volume", "token", "strangers"]
+## What a server may keep for us. The rest is about this computer.
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
+
+
+func profile() -> Dictionary:
+	var out := {"fish_ids": FishDB.ids()}
+	for f: String in PROFILE:
+		out[f] = get(f)
+	return out.duplicate(true)
+
+
+## Play with a pack that lives on the server. Ours waits at home.
+func lend(given: Dictionary) -> void:
+	_home = profile()
+	guest = true
+	var fresh: Node = get_script().new()
+	for f: String in PROFILE:
+		set(f, fresh.get(f))
+	fresh.free()
+	_take_in(given)
+	changed.emit()
+
+
+func come_home() -> void:
+	if guest:
+		guest = false
+		_take_in(_home)
+		_home = {}
+		changed.emit()
 
 
 func store(tell := true) -> void:
 	_dirty = false
 	if tell:
 		changed.emit()
-	var data := {}
+	if guest:
+		Net.keep_profile()
+	var data := {"fish_ids": _home.get("fish_ids", FishDB.ids())}
 	for f: String in FIELDS:
-		data[f] = get(f)
+		data[f] = _home[f] if guest and _home.has(f) else get(f)
 	var tmp := path + ".tmp"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
@@ -265,16 +309,47 @@ func load_file() -> void:
 		DirAccess.copy_absolute(path, path + ".broken")
 		return
 	for f: String in FIELDS:
+		if data.has(f) and f not in PROFILE:
+			set(f, type_convert(data[f], typeof(get(f))))
+	world_slot = clampi(world_slot, 1, 3)
+	_take_in(data)
+
+
+## Reads the parts of a save that are about the player, whoever kept it.
+func _take_in(data: Dictionary) -> void:
+	for f: String in PROFILE:
 		if data.has(f):
 			set(f, type_convert(data[f], typeof(get(f))))
 	line_level = clampi(line_level, 0, LINES.size() - 1)
 	tank_level = clampi(tank_level, 0, TANKS.size() - 1)
-	world_slot = clampi(world_slot, 1, 3)
+	tools = tools.filter(func(t: Variant) -> bool: return t is String)
 	if not tools.has("rod"):
 		tools.push_front("rod")
-	# JSON only knows decimals, and older versions may have had other items.
+	# Fish are numbered, and mods can change the numbers.
+	var was: Array = data.get("fish_ids", FishDB.ids().slice(0, 7))
+	var bagged: Array = []
+	for f: Variant in bag:
+		if f is Dictionary and f.has("species"):
+			f.species = FishDB.renumber(was, int(f.species))
+			if f.species >= 0 and f.species < FishDB.LIST.size():
+				bagged.append(f)
+	bag = bagged
+	var book := {}
+	for key: String in log_book:
+		var n := FishDB.renumber(was, key.to_int())
+		if n >= 0:
+			book[str(n)] = log_book[key]
+	log_book = book
+	# JSON only knows decimals. Things from mods that are switched off wait aside.
+	for id: String in strangers.keys():
+		if Items.LIST.has(id):
+			pack[id] = int(pack.get(id, 0)) + int(strangers[id])
+			strangers.erase(id)
 	for id: String in pack.keys():
-		if Items.LIST.has(id) and int(pack[id]) > 0:
+		if int(pack[id]) <= 0:
+			pack.erase(id)
+		elif Items.LIST.has(id):
 			pack[id] = int(pack[id])
 		else:
+			strangers[id] = int(pack[id])
 			pack.erase(id)

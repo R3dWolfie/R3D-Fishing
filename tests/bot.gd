@@ -119,7 +119,9 @@ func swim_to(to: Vector3, close := 1.5, seconds := 60.0) -> bool:
 
 func start() -> void:
 	main = load("res://main.tscn").instantiate()
-	add_child(main)
+	main.name = "Main"          # where it sits in the real game, so servers find it
+	get_tree().root.add_child.call_deferred(main)
+	await main.ready
 	world = main.world
 	await get_tree().process_frame
 

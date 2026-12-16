@@ -10,9 +10,12 @@ config/icon="res://icon.svg"
 [autoload]
 
 Controls="*res://src/controls.gd"
+Mods="*res://src/mods.gd"
 Save="*res://src/save.gd"
 Sfx="*res://src/sfx.gd"
 Net="*res://src/net.gd"
+Chat="*res://src/chat.gd"
+Voice="*res://src/voice.gd"
 
 [display]
 
@@ -51,3 +54,7 @@ daylight={
 "type": "float",
 "value": 1.0
 }
+
+[audio]
+
+driver/enable_input=true

@@ -485,6 +485,7 @@ func request_land(id: int) -> void:
 	_take(f)
 	_caught.rpc_id(peer, id, f.species, f.weight)
 	_tell_catch.rpc(peer, f.species, f.weight)
+	Net.ask_mods("on_catch", [peer, f.species, f.weight])
 
 
 @rpc("any_peer", "reliable", "call_local")

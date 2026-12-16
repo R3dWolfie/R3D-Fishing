@@ -22,7 +22,7 @@ func _ready() -> void:
 
 
 func _host() -> void:
-	check(Net.host(PORT) == "", "host opens the port")
+	check(Net.host({"port": PORT, "rules": {"scary": true}}) == "", "host opens the port")
 	check(await until(func() -> bool: return world.players.size() == 2, 20.0), "guest shows up")
 	var guest: Player = world.players.values().filter(func(p: Player) -> bool: return not p.local)[0]
 	check(Net.name_of(guest.id) == "Guest", "guest's name arrives: %s" % Net.name_of(guest.id))

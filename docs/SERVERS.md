@@ -1,0 +1,40 @@
+# Running a server
+
+    tools/server.sh ~/fishing-servers/cove
+
+One folder is one server. A new folder fills itself in; then edit `server.json` in it and start again.
+Want three servers? Use three folders and give each its own port.
+
+| In the folder | What it is |
+|---|---|
+| `server.json` | name, message, port, max players, password, rules, which mods |
+| `mods/` | this server's mods, one folder each |
+| `world.sav` | the world |
+| `players/` | everyone's pack, filed under a key only their game knows |
+| `admins.json`, `bans.json` | keys of admins and banned players |
+
+**Port:** 9894, UDP for the game and TCP for the server list. Open both on the router for people outside your network.
+
+## server.json
+
+- `max_players`: 1 to 250. Tested with a handful, so go up step by step.
+- `password`: empty means anyone can join. `admin_password`: type `/login thepassword` in chat to become admin. Leave it empty to switch that off.
+- `keep_packs`: `"server"` gives everyone a separate pack here, `"player"` lets them bring their own.
+- `pause_when_empty`: time stands still while nobody is on.
+- `mods`: `["*"]` for everything in `mods/`, or a list of ids.
+- `rules`: `scary`, `hunger`, `air`, `growth`, `day_minutes`, `prices`, `free_building`.
+
+## Commands
+
+In the console without a slash, in chat with one: `help`, `list`, `say`, `kick`, `ban`, `unban`, `rule growth 5`, `time 8`, `give Red plank 20`, `tp Red Akira`, `admin Akira`, `save`, and `stop` (console only).
+
+Ctrl+C, `stop`, or stopping the service all save first. As a systemd user service:
+
+    [Service]
+    ExecStart=%h/Projects/fishing-game/tools/server.sh %h/fishing-servers/cove
+    KillMode=mixed
+    TimeoutStopSec=30
+
+## Good to know
+
+Players' own computers decide where they stand and what's in their pack. That keeps it smooth and is fine among friends, but on a server open to strangers somebody could cheat themselves items. The world, fish, building rules and commands are checked by the server.

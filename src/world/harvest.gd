@@ -199,6 +199,7 @@ func request_hit(i: int, strength: int) -> void:
 	if kinds[i] == "tuft" and randf() < 0.3:
 		items[["seed_potato", "seed_flax"].pick_random()] = 1
 	_give.rpc_id(p.id, items)
+	Net.ask_mods("on_harvest", [p.id, kinds[i]])
 
 
 # Host to everyone

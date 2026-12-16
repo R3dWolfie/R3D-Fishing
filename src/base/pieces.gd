@@ -16,7 +16,7 @@ const HOLE := 0.72               # half-width of the hole in a hatch
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(-1, 0, 0), Vector3i(0, 0, -1)]
 
 ## size is the footprint of free pieces: width, height, depth.
-const LIST := {
+static var LIST := {
 	"floor": {"name": "Floor", "tab": "Structure", "slot": "plane", "cost": {"plank": 3}},
 	"wall": {"name": "Wall", "tab": "Structure", "slot": "edge", "cost": {"plank": 3}},
 	"window": {"name": "Window", "tab": "Structure", "slot": "edge", "cost": {"plank": 2, "glass": 1}},
@@ -138,6 +138,9 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if LIST.has(kind) and LIST[kind].has("model"):
+		ModModel.add(k, LIST[kind].model)
+		return
 	if Workshop.build(k, kind):
 		return
 	match kind:

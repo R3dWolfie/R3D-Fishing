@@ -4,7 +4,7 @@ class_name Items
 const STACK := 20
 
 ## name, what it's for. `food` is how much hunger it fills, `buff` what it gives.
-const LIST := {
+static var LIST := {
 	"wood": {"name": "Wood"},
 	"plank": {"name": "Plank"},
 	"stone": {"name": "Stone"},
@@ -71,7 +71,7 @@ const BUFF_SECONDS := 420.0
 const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs"}
 
 ## Tools are owned once and never break.
-const TOOLS := {
+static var TOOLS := {
 	"rod": {"name": "Rod"},
 	"axe": {"name": "Stone axe", "hits": 1},
 	"pick": {"name": "Stone pickaxe", "hits": 1},
@@ -91,7 +91,7 @@ const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket"]
 
 ## at: where it's made. Costs starting with "fish:" take a fish from your catch.
 ## Stations with `seconds` work through a queue on their own.
-const RECIPES := [
+static var RECIPES := [
 	{"at": "hand", "gives": "hammer", "cost": {"wood": 2, "stone": 2}},
 	{"at": "hand", "gives": "axe", "cost": {"wood": 2, "stone": 3, "fibre": 2}},
 	{"at": "hand", "gives": "pick", "cost": {"wood": 2, "stone": 4, "fibre": 2}},
@@ -151,7 +151,7 @@ const RECIPES := [
 ]
 
 ## seconds to ripen when watered (dry plants grow at a third of that speed).
-const CROPS := {
+static var CROPS := {
 	"potato": {"name": "Potatoes", "seconds": 260.0, "gives": {"potato": 5, "seed_potato": 1}},
 	"tomato": {"name": "Tomatoes", "seconds": 340.0, "gives": {"tomato": 6, "seed_tomato": 1}},
 	"flax": {"name": "Flax", "seconds": 220.0, "gives": {"fibre": 8, "seed_flax": 1}},
@@ -166,7 +166,7 @@ const CROPS := {
 	"glowcap": {"name": "Glowcaps", "seconds": 240.0, "gives": {"glowcap": 5}, "dark": true},
 }
 
-const SEED_PRICES := {"seed_potato": 8, "seed_flax": 10, "seed_tomato": 16, "seed_pumpkin": 40}
+static var SEED_PRICES := {"seed_potato": 8, "seed_flax": 10, "seed_tomato": 16, "seed_pumpkin": 40}
 
 
 static func is_gear(id: String) -> bool:
@@ -190,7 +190,10 @@ const FLOWERS := ["daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender"
 static func seed_of(crop: String) -> String:
 	if crop == "glow":
 		return "glow_bait"
-	return crop if LIST.has(crop) and LIST[crop].get("crop", "") == crop else "seed_" + crop
+	for id: String in LIST:
+		if LIST[id].get("crop", "") == crop:
+			return id
+	return ""
 
 
 static func recipes_at(station: String) -> Array:
@@ -218,6 +221,8 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if LIST.has(id) and LIST[id].has("model"):
+		return ModModel.build(LIST[id].model)
 	if LIST.has(id) and LIST[id].has("place"):
 		return Pieces.sample(LIST[id].place)
 	var k := MeshKit.new()

@@ -53,6 +53,7 @@ class Piece:
 
 var world: World
 var pieces := {}                  # id -> Piece
+var strangers: Array = []         # saved pieces from mods that aren't loaded
 var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volume, 2 +x edge, 3 +z edge
 var strength := {}                # slot -> cells away from solid support
 var unpowered := {}               # machines that need a wind turbine and have none
@@ -99,6 +100,7 @@ func reset() -> void:
 	for p: Piece in pieces.values():
 		p.node.queue_free()
 	pieces.clear()
+	strangers.clear()
 	sleepers.clear()
 	_next_id = 1
 	_clear_slots()
@@ -872,6 +874,9 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	dir = posmod(dir, 4)
 	var why := why_not(kind, c, dir, pos, yaw)
+	if why.is_empty():
+		var word: Variant = Net.ask_mods("on_build", [peer, kind, pos if Pieces.LIST[kind].slot == "free" else Pieces.center(c)])
+		why = word if word is String else ""
 	if why.is_empty() and not _pull(from, p.global_position):
 		why = "Someone else just used those materials"
 	if why:
@@ -888,6 +893,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
 		"castle": data = {"bits": {Vector3i.ZERO: 0}}
+	if is_store(kind) and data.is_empty():
+		data = {"items": {}}
 	var id := _next_id
 	_next_id += 1
 	_add.rpc(id, kind, c, dir, pos, yaw, data, true)
@@ -901,6 +908,9 @@ func _request_remove(id: int) -> void:
 		return
 	var peer := Net.sender()
 	var why := why_keep(id)
+	if why.is_empty():
+		var word: Variant = Net.ask_mods("on_take_down", [peer, pieces[id].kind])
+		why = word if word is String else ""
 	if why:
 		_refund.rpc_id(peer, {}, why)
 		return
@@ -1369,7 +1379,7 @@ func save_state() -> Array:
 	var out: Array = []
 	for p: Piece in pieces.values():
 		out.append([p.id, p.kind, p.cell, p.dir, p.pos, p.yaw, p.data])
-	return out
+	return out + strangers
 
 
 @rpc("authority", "reliable")
@@ -1382,6 +1392,9 @@ func load_state(list: Array) -> void:
 	for e: Array in list:
 		if Pieces.LIST.has(e[1]):
 			_put(e[0], e[1], e[2], e[3], e[4], e[5], e[6])
+		else:
+			strangers.append(e)
+			_next_id = maxi(_next_id, int(e[0]) + 1)
 	_measure()
 	_measure_power()
 	for p: Piece in pieces.values():
@@ -1664,6 +1677,9 @@ func _glow(root: Node3D, at: Vector3, color: Color, reach: float, energy: float)
 
 ## Extra parts that change while the piece is in use.
 func _furnish(p: Piece, root: Node3D) -> void:
+	var bulb: Dictionary = Pieces.LIST[p.kind].get("light", {})
+	if not bulb.is_empty():
+		_glow(root, Vector3(0, bulb.height, 0), Color.from_string(bulb.color, Color("ffcf87")), bulb.reach, bulb.energy)
 	match p.kind:
 		"sunfurnace":
 			var tilt := Node3D.new()
@@ -1877,7 +1893,7 @@ func _dress(p: Piece) -> void:
 				p.parts.plants.queue_free()
 				p.parts.erase("plants")
 			if d.has("crop"):
-				var plants := _mesh(p.node, Pieces.crop(d.crop, stage_of(d.grown)))
+				var plants := _mesh(p.node, Pieces.crop(Items.CROPS[d.crop].get("looks", d.crop), stage_of(d.grown)))
 				p.parts["plants"] = plants
 				if d.grown >= 1.0 and was.get("grown", 1.0) < 1.0:
 					plants.scale = Vector3(1, 0.7, 1)

@@ -32,6 +32,7 @@ var menu_camera := Camera3D.new()
 var hosting := false
 var zone := ""
 var _send_left := 0.0
+var save_every := SAVE_EVERY
 var _save_left := SAVE_EVERY
 var _zone_left := 0.0
 var _pack_left := 15.0
@@ -85,6 +86,29 @@ func _on_started() -> void:
 	_sync_players()
 	if not hosting:
 		_ask_for_world.rpc_id(1)
+	if not clock.new_day.is_connected(_tell_day):
+		clock.new_day.connect(_tell_day)
+
+
+## The host changed how things work, now or when we joined.
+func on_rules() -> void:
+	var part := Clock.now / Clock.DAY
+	Clock.DAY = Rules.much("day_minutes") * 60.0
+	Clock.now = part * Clock.DAY
+	lurker._dress()
+
+
+## Host: put a player somewhere else.
+func send_to(peer: int, at: Vector3) -> void:
+	_move.rpc_id(peer, at)
+
+
+@rpc("authority", "reliable", "call_local")
+func _move(at: Vector3) -> void:
+	if me != null and at.is_finite():
+		me.sitting = false
+		me.asleep = false
+		me.teleport(at)
 
 
 func _on_ended(_reason: String) -> void:
@@ -112,7 +136,12 @@ func _exit_tree() -> void:
 
 # Saving: the host keeps the world, every player keeps their own pack.
 
+static var custom_path := ""      # a server says where its world lives
+
+
 static func world_path(slot: int) -> String:
+	if custom_path:
+		return custom_path
 	return "%s_world%d.sav" % [Save.path.get_basename(), slot]
 
 
@@ -131,7 +160,7 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "now": Clock.now, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state()})
+	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state()})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -147,6 +176,7 @@ func load_world() -> void:
 		var data: Variant = f.get_var()
 		if data is Dictionary and data.get("version", 0) == SAVE_VERSION:
 			Clock.now = data.now
+			_renumber(data.pieces, data.get("fish_ids", FishDB.ids().slice(0, 7)))
 			base.load_state(data.pieces)
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
@@ -195,6 +225,22 @@ func _drip(delta: float, at: Vector3) -> void:
 			Sfx.play_at("drip", at + Vector3(randf_range(-7, 7), 1.0, randf_range(-7, 7)), -2.0, randf_range(0.8, 1.2), 30.0)
 
 
+## Fish in tanks and traps, when mods have changed the numbers.
+func _renumber(what: Variant, was: Array) -> void:
+	if was == FishDB.ids():
+		return
+	if what is Array:
+		for v: Variant in what:
+			_renumber(v, was)
+	elif what is Dictionary:
+		for key: Variant in what:
+			if key is String and key == "species":
+				var n := FishDB.renumber(was, int(what[key]))
+				what[key] = n if n >= 0 else (-1 if int(what[key]) < 0 else 0)
+			else:
+				_renumber(what[key], was)
+
+
 func _sync_players() -> void:
 	for id: int in players.keys():
 		if not Net.roster.has(id):
@@ -213,6 +259,11 @@ func _sync_players() -> void:
 			me = p
 			p.camera.make_current()
 			p.blacked_out.connect(_on_black_out)
+
+
+func _tell_day(day: int) -> void:
+	if multiplayer.is_server():
+		Net.ask_mods("on_day", [day])
 
 
 func _spawn_point(id: int) -> Vector3:
@@ -256,7 +307,7 @@ func _process(delta: float) -> void:
 	if hosting:
 		_save_left -= delta
 		if _save_left <= 0.0:
-			_save_left = SAVE_EVERY
+			_save_left = save_every
 			save_world()
 	if me == null:
 		return
