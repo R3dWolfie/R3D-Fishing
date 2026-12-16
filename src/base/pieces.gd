@@ -26,6 +26,7 @@ const LIST := {
 	"roof": {"name": "Roof", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}},
 	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
 	"pod": {"name": "Pod", "tab": "Structure", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water. Pods side by side open up to each other"},
+	"dug": {"name": "Dug room", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}, "about": "Cut into solid rock with a pickaxe. Opens by itself into caves, pods, other rooms and open air"},
 	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
 	"kiln": {"name": "Kiln", "tab": "Work", "slot": "free", "cost": {"stone": 12}, "size": Vector3(1.4, 1.9, 1.4), "station": true, "dry": true, "about": "Melts copper and glass"},
@@ -36,6 +37,7 @@ const LIST := {
 	"barrel": {"name": "Rain barrel", "tab": "Farm", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Fresh water for the watering can"},
 	"bed": {"name": "Bed", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 8}, "size": Vector3(1.2, 0.8, 2.2), "dry": true, "about": "Sleep through the night. You wake up here from now on"},
 	"lamp": {"name": "Lamp", "tab": "Home", "slot": "free", "cost": {"wood": 1, "fibre": 1}, "size": Vector3(0.4, 1.6, 0.4)},
+	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
 	"table": {"name": "Table", "tab": "Home", "slot": "free", "cost": {"plank": 3}, "size": Vector3(1.5, 0.8, 1.0)},
 	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5)},
 	"tank": {"name": "Fish tank", "tab": "Home", "slot": "free", "cost": {"glass": 3, "copper": 1}, "size": Vector3(1.5, 1.3, 0.8), "dry": true, "about": "Show off your best catch"},
@@ -166,6 +168,16 @@ static func _build(k: MeshKit, kind: String) -> void:
 			k.rod(Vector3(0.35, 0.98, 0.15), Vector3(0.7, 0.98, -0.1), 0.03, 0.03, 5, WOOD)
 			k.box(Vector3(0.72, 0.99, -0.12), Vector3(0.2, 0.1, 0.1), STONE, Basis(Vector3.UP, 0.6))
 			k.box(Vector3(0.1, 0.43, 0), Vector3(0.4, 0.16, 0.3), PALE.darkened(0.1))
+		"mine_door":
+			k.box(Vector3(0, -0.07, -1.92), Vector3(3.0, 0.14, 0.86), Color("968777"))
+			for x: float in [-1.3, 1.3]:
+				k.box(Vector3(x, 1.12, -1.95), Vector3(0.28, 2.24, 0.3), DARK)
+				k.box(Vector3(x * 0.84, 2.0, -1.95), Vector3(0.14, 0.7, 0.2), DARK.lightened(0.1), Basis(Vector3.BACK, 0.8 * signf(x)))
+			k.box(Vector3(0, 2.34, -1.95), Vector3(3.1, 0.3, 0.36), DARK.lightened(0.06))
+			# Rough rock between the frame and the room, so no gaps show.
+			for x: float in [-1.5, 1.5]:
+				k.box(Vector3(x, 1.2, -1.75), Vector3(0.16, 2.5, 0.62), Color("7f6f64"))
+			k.box(Vector3(0, 2.5, -1.75), Vector3(3.1, 0.14, 0.62), Color("75675f"))
 		"campfire":
 			for i in 8:
 				var a := i * TAU / 8.0
@@ -251,6 +263,14 @@ static func _build(k: MeshKit, kind: String) -> void:
 			k.box(Vector3(0, 1.62, 0), Vector3(0.34, 0.07, 0.34), DARK)
 		"lamp_glow":
 			k.box(Vector3(0, 1.42, 0), Vector3(0.2, 0.28, 0.2), MeshKit.glow(Color("ffcf7a"), 1.0))
+		"crystal_lamp":
+			k.rod(Vector3.ZERO, Vector3(0, 0.3, 0), 0.24, 0.16, 7, STONE)
+			k.rod(Vector3(0, 0.3, 0), Vector3(0, 0.38, 0), 0.19, 0.19, 7, COPPER)
+			for i in 4:
+				var a := i * 1.6
+				var lean := Vector3(cos(a), 0, sin(a)) * 0.16 * minf(i, 1.0)
+				k.rod(Vector3(0, 0.34, 0) + lean * 0.5, Vector3(0, 0.8 - 0.1 * i, 0) + lean, 0.1, 0.09, 5, MeshKit.glow(Color("8fd8ff"), 0.9))
+				k.rod(Vector3(0, 0.8 - 0.1 * i, 0) + lean, Vector3(0, 1.1 - 0.13 * i, 0) + lean * 1.2, 0.09, 0.0, 5, MeshKit.glow(Color("c8f0ff"), 0.9))
 		"table":
 			k.box(Vector3(0, 0.74, 0), Vector3(1.5, 0.1, 1.0), PALE)
 			for x: float in [-0.62, 0.62]:
@@ -328,6 +348,46 @@ static func pod(mask: int) -> ArrayMesh:
 			k.blob(Vector3(0, 2.32, 0), Vector3(0.18, 0.1, 0.18), MeshKit.glow(Color("ffdf9a"), 0.9), 4, 8))
 
 
+## A room in the rock. Same bits as a pod; `look` varies the walls.
+static func dug(mask: int, look: int) -> ArrayMesh:
+	return _cached("dug%d_%d" % [mask, look], func(k: MeshKit) -> void: _build_dug(k, mask, look))
+
+
+static func _build_dug(k: MeshKit, mask: int, look: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90 + look
+	var rock := [Color("8c7a6c"), Color("7f6f64"), Color("988678"), Color("75675f")]
+	for d in 4:
+		var turn := dir_basis(d)
+		if not (mask >> (6 + d) & 1):
+			var corner := (Vector3(DIRS[d]) + Vector3(DIRS[(d + 1) % 4])) * 1.36
+			k.box(corner + Vector3(0, 1.25, 0), Vector3(0.24, 2.5, 0.24), DARK)
+		k.box(turn * Vector3(0, 2.36, -1.38), Vector3(2.8, 0.2, 0.22), DARK.lightened(0.06), turn)
+		if mask >> d & 1:
+			continue
+		# Hewn on the inside, flat on the outside.
+		var grid: Array = []
+		for y in 5:
+			var row: Array[Vector3] = []
+			for x in 7:
+				var edge := x == 0 or x == 6
+				row.append(turn * Vector3(-1.5 + x * 0.5, y * 0.625, -1.48 + (0.0 if edge else rng.randf_range(0.02, 0.24))))
+			grid.append(row)
+		for y in 4:
+			for x in 6:
+				k.quad_out(grid[y][x], grid[y][x + 1], grid[y + 1][x + 1], grid[y + 1][x], rock[rng.randi() % 4], turn * Vector3(0, 1.25, -9))
+		k.quad_out(turn * Vector3(-1.5, 0, -1.5), turn * Vector3(1.5, 0, -1.5), turn * Vector3(1.5, 2.5, -1.5), turn * Vector3(-1.5, 2.5, -1.5), rock[1], Vector3(0, 1.25, 0))
+	if not (mask & 32):
+		k.box(Vector3(0, -0.07, 0), Vector3(3.0, 0.12, 3.0), Color("8a7a6c"))
+		for x in 3:
+			for z in 3:
+				k.box(Vector3(x - 1.0, 0.0, z - 1.0), Vector3(0.94, rng.randf_range(0.03, 0.07), 0.94), [Color("a39382"), Color("968777"), Color("ad9d8b")][rng.randi() % 3])
+	if not (mask & 16):
+		k.box(Vector3(0, 2.49, 0), Vector3(3.0, 0.1, 3.0), Color("75675f"))
+		for x: float in [-0.75, 0.75]:
+			k.box(Vector3(x, 2.36, 0), Vector3(0.18, 0.16, 2.9), DARK.lightened(0.06))
+
+
 static func crop(kind: String, stage: int) -> ArrayMesh:
 	return _cached("crop_%s%d" % [kind, stage], func(k: MeshKit) -> void: _build_crop(k, kind, stage))
 
@@ -366,6 +426,12 @@ static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
 					k.fin(foot + Vector3(0.02, 0, 0), top, foot - Vector3(0.02, 0, 0), Color("9dbf6a"))
 					if stage >= 2:
 						k.box(top, Vector3.ONE * 0.07, Color("6f9be0") if stage == 2 else Color("d8c27a"))
+			"glowcap":
+				for j in 3:
+					var foot := at + Vector3(cos(j * 2.1 + i), 0, sin(j * 2.1 + i)) * 0.11
+					var tall := (0.2 + 0.1 * j) * size
+					k.rod(foot, foot + Vector3(0, tall, 0), 0.025, 0.02, 4, Color("cfe0d8"))
+					k.rod(foot + Vector3(0, tall, 0), foot + Vector3(0, tall + 0.08, 0), 0.11 * size, 0.02, 7, MeshKit.glow(Color("5fe0b0"), 0.2 + 0.5 * size))
 			"glow":
 				k.rod(at, at + Vector3(0, 0.45 * size, 0), 0.04, 0.03, 4, Color("6b5a3a"))
 				k.blob(at + Vector3(0, 0.5 * size, 0), Vector3(0.13, 0.16, 0.13) * size, MeshKit.glow(Color("ffb52e"), 0.25 + 0.75 * size), 4, 6)

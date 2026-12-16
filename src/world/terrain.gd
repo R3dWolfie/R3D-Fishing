@@ -8,7 +8,9 @@ const CELL := 2.5
 const N := 401
 const TILE := 25                  # cells along one tile
 
+var mat: ShaderMaterial
 var _grid := PackedFloat32Array()
+var _cut := PackedByteArray()     # 255 at ground points a cave has opened
 
 
 func _init() -> void:
@@ -17,6 +19,10 @@ func _init() -> void:
 	_grid.resize(N * N)
 	for i in N * N:
 		_grid[i] = raw.decode_s16(i * 2) * 0.01
+	_cut.resize(N * N)
+	var caves: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/caves.json"))
+	for i: float in caves.cut:
+		_cut[int(i)] = 255
 
 
 ## Exact ground height, on the same triangles you see and stand on.
@@ -36,14 +42,23 @@ func height(x: float, z: float) -> float:
 	return d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
 
 
+## Is the ground open here, where a cave comes out?
+func is_cut(x: float, z: float) -> bool:
+	var i := clampi(int((x + HALF) / CELL), 0, N - 2)
+	var j := clampi(int((z + HALF) / CELL), 0, N - 2)
+	return _cut[j * N + i] or _cut[j * N + i + 1] or _cut[(j + 1) * N + i] or _cut[(j + 1) * N + i + 1]
+
+
 func slope(x: float, z: float) -> float:
 	return Vector2(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)).length() / 3.0
 
 
 func _ready() -> void:
-	var mat := ShaderMaterial.new()
+	collision_layer = World.ROCK
+	mat = ShaderMaterial.new()
 	mat.shader = preload("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("heights", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, _grid.to_byte_array())))
+	mat.set_shader_parameter("cut", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_R8, _cut)))
 	var tint := FileAccess.get_file_as_bytes("res://assets/map/tint.bin")
 	mat.set_shader_parameter("tint", ImageTexture.create_from_image(Image.create_from_data(101, 101, false, Image.FORMAT_RGB8, tint)))
 	var tile := _tile_mesh()
@@ -58,7 +73,8 @@ func _ready() -> void:
 					var h := _grid[(tj * TILE + j) * N + ti * TILE + i]
 					low = minf(low, h)
 					high = maxf(high, h)
-					part.append(h / CELL)
+					# NAN leaves a hole in the ground for the cave to come through.
+					part.append(NAN if _cut[(tj * TILE + j) * N + ti * TILE + i] else h / CELL)
 			var mi := MeshInstance3D.new()
 			mi.mesh = tile
 			mi.material_override = mat

@@ -12,13 +12,16 @@ signal nodded_off(asleep: int, needed: int)
 
 const MAX_LEG := 9.0
 const MAX_POD_LEG := 11.0
+const DOORSTEP := 0.8            # rock cleared in front of an opening
+const DUG_STONE := 4              # rock you get out of every room
 const FLOOR_REACH := 2            # what one more cell out costs: floors are heavy,
 const POD_REACH := 1              # water carries pods,
 const FLOOR_LIMIT := 6            # and these are as far as each can go
 const POD_LIMIT := 12
 const MAX_PIECES := 2000
 const TOP_LEVEL := 6
-const LOW_LEVEL := -18
+const LOW_LEVEL := -18           # pods
+const DEEPEST := -80
 const NEARBY := 14.0              # chests this close count when building and crafting
 const CHEST_SLOTS := 24
 const QUEUE := 20
@@ -53,11 +56,17 @@ var sleepers := {}                # host: peer -> bed
 var _next_id := 1
 var _tick_left := 0.0
 var _wood: ShaderMaterial
+var _pool: ShaderMaterial
+var _dry_map: ImageTexture
+var _dug_map: ImageTexture
+var _door_map: ImageTexture
 var _glass: StandardMaterial3D
 
 
 func _ready() -> void:
 	_wood = Scenery.material()
+	_pool = ShaderMaterial.new()
+	_pool.shader = preload("res://shaders/pool.gdshader")
 	_glass = StandardMaterial3D.new()
 	_glass.albedo_color = Color(0.75, 0.95, 1.0, 0.16)
 	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -119,6 +128,55 @@ func is_pod(c: Vector3i) -> bool:
 	return kind_in(key(c, 1)) == "pod"
 
 
+func is_dug(c: Vector3i) -> bool:
+	return kind_in(key(c, 1)) == "dug"
+
+
+## A closed, dry room: a pod in the water or a room in the rock.
+func is_room(c: Vector3i) -> bool:
+	return kind_in(key(c, 1)) in ["pod", "dug"]
+
+
+## What's just past one side of a cell: "rock", "wet" or "open".
+func beyond(c: Vector3i, dir: int) -> String:
+	var at := Pieces.center(c) + Vector3(Pieces.DIRS[dir]) * 2.1
+	var wet := false
+	for up: float in [0.8, 1.6]:
+		var p := at + Vector3(0, up, 0)
+		if world.is_rock(p):
+			return "rock"
+		wet = wet or p.y < _still_water(p)
+	return "wet" if wet else "open"
+
+
+## Like water_level, but without waves, so everyone agrees on it.
+func _still_water(p: Vector3) -> float:
+	if is_room(Pieces.cell_of(p)):
+		return DRY
+	var line := world.caves.air_line(p)
+	return 0.35 if is_nan(line) else line
+
+
+## In a dug room, or in the last bit of rock cleared in front of its opening.
+func in_dug(p: Vector3) -> bool:
+	var c := Pieces.cell_of(p)
+	if is_dug(c):
+		return true
+	var at := Pieces.center(c)
+	for d in 4:
+		var way := Vector3(Pieces.DIRS[d])
+		if (p - at).dot(way) > 1.5 - DOORSTEP and is_dug(c + Pieces.DIRS[d]) and side_open(c + Pieces.DIRS[d], (d + 2) % 4):
+			return true
+	return false
+
+
+## Can you walk through this side of a room?
+func side_open(c: Vector3i, dir: int) -> bool:
+	if is_room(c + Pieces.DIRS[dir]):
+		return true
+	return is_dug(c) and beyond(c, dir) == "open"
+
+
 ## Slots this one touches: [slot, cost]. Reaching sideways costs, up and down is free.
 func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 	var c := Vector3i(k.x, k.y, k.z)
@@ -140,7 +198,7 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 				if below != null and below.kind == "stairs" and Pieces.DIRS[below.dir] == -Pieces.DIRS[d]:
 					out.append([key(side - up, 1), 0])
 			out.append([key(c, 1), 0])
-			if is_pod(c - up):
+			if is_room(c - up):
 				out.append([key(c - up, 1), 0])
 		1:
 			if kind == "stairs":
@@ -156,10 +214,11 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 				out.append([key(c, 0), 0])
 				out.append([key(c + up, 0), 0])
 				for d in 4:
-					if is_pod(c + Pieces.DIRS[d]):
+					out.append([edge_key(c, d), 0])
+					if is_room(c + Pieces.DIRS[d]):
 						out.append([key(c + Pieces.DIRS[d], 1), POD_REACH])
 				for v: Vector3i in [up, -up]:
-					if is_pod(c + v):
+					if is_room(c + v):
 						out.append([key(c + v, 1), 0])
 		_:
 			var other := c + (Vector3i(1, 0, 0) if k.w == 2 else Vector3i(0, 0, 1))
@@ -168,6 +227,8 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 				out.append([key(side + up, 0), 0])
 				if kind_in(key(side + up, 1)) == "roof":
 					out.append([key(side + up, 1), 0])
+				if is_room(side):
+					out.append([key(side, 1), 0])
 			out.append([key(c + up, k.w), 0])
 			out.append([key(c - up, k.w), 0])
 	return out
@@ -182,8 +243,10 @@ func _grounded(k: Vector4i, kind: String) -> bool:
 		return true
 	if k.w > 1 or kind == "roof":
 		return false
+	if kind == "dug":
+		return true
 	var at := Pieces.center(Vector3i(k.x, k.y, k.z))
-	var drop := at.y - world.terrain.height(at.x, at.z)
+	var drop := at.y - world.ground_at(at + Vector3(0, 0.6, 0))
 	if kind == "stairs":
 		return drop < 1.2
 	return drop <= (MAX_POD_LEG if kind == "pod" else MAX_LEG)
@@ -214,9 +277,16 @@ func _measure(without := Vector4i(0, 999, 0, 0)) -> Dictionary:
 	return hops
 
 
+## The highest ground under a cell. In caves one corner may poke into the wall.
 func _ground_max(at: Vector3, r: float) -> float:
-	var t := world.terrain
-	return maxf(t.height(at.x, at.z), maxf(maxf(t.height(at.x - r, at.z - r), t.height(at.x + r, at.z - r)), maxf(t.height(at.x - r, at.z + r), t.height(at.x + r, at.z + r))))
+	var mid := world.ground_at(at + Vector3(0, 1.0, 0))
+	var corners: Array[float] = []
+	for x: float in [-r, r]:
+		for z: float in [-r, r]:
+			corners.append(world.ground_at(at + Vector3(x, 1.0, z)))
+	corners.sort()
+	var caved := world.caves.is_inside(at + Vector3(0, 1.0, 0))
+	return maxf(mid, corners[2 if caved else 3])
 
 
 ## Why a piece can't go here, or "" if it can.
@@ -228,8 +298,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return _why_not_free(kind, pos, yaw)
 	if c.y > TOP_LEVEL:
 		return "Too high"
-	if c.y < LOW_LEVEL:
-		return "Too deep for glass"
+	if c.y < (LOW_LEVEL if kind == "pod" else DEEPEST):
+		return "Too deep for glass" if kind == "pod" else "Too deep"
 	var k := slot_key(kind, c, dir)
 	if slots.has(k):
 		return "Something is already there"
@@ -239,39 +309,47 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Leave some room here"
 	var ground := _ground_max(at, 1.2)
 	var up := Vector3i(0, 1, 0)
+	var wet := is_wet(at + Vector3(0, 1.2, 0)) or is_wet(at + Vector3(0, 0.2, 0))
 	match info.slot:
 		"plane":
-			if c.y < 0 and not (kind == "hatch" and is_pod(c)):
-				return "Only pods work under water"
-			if is_pod(c) and kind == "floor":
-				return "Pods have their own floor"
-			if ground > at.y + 0.1:
+			if is_room(c):
+				if kind == "floor":
+					return "This room has its own floor"
+			elif ground > at.y + 0.1 and not is_dug(c - up):
 				return "The ground is in the way"
+			elif wet:
+				return "Only pods work under water"
 			if kind_in(key(c - up, 1)) == "stairs":
 				return "The stairs come up here"
 			if world.harvest.covers(at, 1.9):
 				return "Something is growing here"
 		"volume":
+			if kind == "dug":
+				return _why_not_dug(c)
 			if kind == "pod":
-				if c.y >= 0:
+				if not is_wet(at + Vector3(0, 0.4, 0)):
 					return "Pods go under water"
 				if ground > at.y + 0.5:
 					return "The ground is in the way"
 				if kind_in(key(c, 0)) == "floor":
 					return "Something is already there"
-			elif c.y < 0 and kind == "roof":
-				return "Roofs go on land"
+			elif wet and (kind == "roof" or c.y < -1):
+				return "Only pods work under water"
 			elif kind == "stairs":
-				if c.y < -1:
-					return "Stairs go on land"
 				if slots.has(key(c + up, 0)):
 					return "No headroom for stairs"
 				if ground > at.y + 2.0:
 					return "The ground is in the way"
 		"edge":
-			if c.y < 0:
+			var a := Vector3i(k.x, k.y, k.z)
+			var b := a + (Vector3i(1, 0, 0) if k.w == 2 else Vector3i(0, 0, 1))
+			var mid := _edge_mid(k)
+			if is_room(a) or is_room(b):
+				if not side_open(a if is_room(a) else b, (0 if k.w == 2 else 1) if is_room(a) else (2 if k.w == 2 else 3)):
+					return "There's solid wall here already"
+			elif is_wet(mid + Vector3(0, 1.0, 0)):
 				return "Only pods work under water"
-			if _ground_max(_edge_mid(k), 0.3) > at.y + 1.2:
+			elif _ground_max(mid, 0.3) > at.y + 1.2:
 				return "The ground is in the way"
 	if _grounded(k, kind):
 		return ""
@@ -284,6 +362,27 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if reached:
 		return "Too far from its support"
 	return {"plane": "Too high off the ground", "volume": "Needs something to hold it up", "edge": "Walls stand on floors"}[info.slot]
+
+
+## A room can be cut where there's rock to cut, next to a place you can dig from.
+func _why_not_dug(c: Vector3i) -> String:
+	var at := Pieces.center(c)
+	if slots.has(key(c, 0)) and kind_in(key(c, 0)) != "hatch":
+		return "Something is already there"
+	var rock := 0
+	for x: float in [-1.0, 0.0, 1.0]:
+		for z: float in [-1.0, 0.0, 1.0]:
+			for y: float in [0.4, 1.4]:
+				rock += int(world.is_rock(at + Vector3(x, y, z)))
+	if rock < 6:
+		return "Nothing to dig here"
+	var up := Vector3i(0, 1, 0)
+	if is_room(c + up) or is_room(c - up) or has_hatch(c + up):
+		return ""
+	for d in 4:
+		if is_room(c + Pieces.DIRS[d]) or beyond(c, d) == "open":
+			return ""
+	return "Dig from a hatch, a room, a cave or a hillside"
 
 
 static func _edge_mid(k: Vector4i) -> Vector3:
@@ -312,7 +411,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 			continue
 		for dir in 4:
 			if (Pieces.DIRS[dir].x != 0 and Pieces.DIRS[dir].x == d.x) or (Pieces.DIRS[dir].z != 0 and Pieces.DIRS[dir].z == d.z):
-				if slots.has(edge_key(c, dir)) or is_pod(c) and not is_pod(c + Pieces.DIRS[dir]):
+				if slots.has(edge_key(c, dir)) or is_room(c) and not side_open(c, dir):
 					return "A wall is in the way"
 		if not _floor_here(p, pos.y):
 			return "Hangs over the edge"
@@ -343,11 +442,11 @@ static func _overlap(a: Vector3, ya: float, ha: Vector3, b: Vector3, yb: float, 
 
 ## Height of the floor or ground right under a point.
 func _surface_under(p: Vector3) -> float:
-	var ground := world.terrain.height(p.x, p.z)
 	var c := Pieces.cell_of(p + Vector3(0, 0.35, 0))
-	if slots.has(key(c, 0)) or is_pod(c):
-		return maxf(ground, Pieces.level_y(c.y))
-	return ground
+	if is_room(c):
+		return Pieces.level_y(c.y)
+	var ground := world.ground_at(p + Vector3(0, 0.6, 0))
+	return maxf(ground, Pieces.level_y(c.y)) if slots.has(key(c, 0)) else ground
 
 
 func _floor_here(p: Vector3, y: float) -> bool:
@@ -384,13 +483,13 @@ func why_keep(id: int) -> String:
 	if Pieces.LIST[p.kind].slot == "free":
 		return ""
 	var k := slot_key(p.kind, p.cell, p.dir)
-	if k.w <= 1 and (k.w == 0 or p.kind == "pod"):
+	if k.w <= 1 and (k.w == 0 or is_room(p.cell)):
 		for f: Piece in pieces.values():
 			if Pieces.LIST[f.kind].slot == "free":
 				var c := Pieces.cell_of(f.pos + Vector3(0, 0.2, 0))
 				if c == p.cell and absf(f.pos.y - Pieces.level_y(c.y)) < 0.2:
 					return "The %s is standing on it" % Pieces.LIST[f.kind].name.to_lower()
-	if p.kind == "pod" and kind_in(key(p.cell, 0)) == "hatch" and p.cell.y < 0:
+	if is_room(p.cell) and k.w == 1 and has_hatch(p.cell):
 		return "Take out the hatch first"
 	var left := _measure(k)
 	for other: Vector4i in slots:
@@ -409,11 +508,12 @@ func has_hatch(c: Vector3i) -> bool:
 ## open pod hatch it stops just below the floor: that's the moon pool.
 func water_level(p: Vector3) -> float:
 	var c := Pieces.cell_of(p)
-	if is_pod(c):
+	if is_room(c):
 		return DRY
-	var sea := Ocean.height(p.x, p.z)
+	var line := world.caves.air_line(p)
+	var sea := Ocean.height(p.x, p.z) if is_nan(line) else line
 	var up := c + Vector3i(0, 1, 0)
-	if is_pod(up) and has_hatch(up):
+	if is_room(up) and has_hatch(up):
 		return minf(sea, Pieces.level_y(up.y) - 0.25)
 	return sea
 
@@ -426,7 +526,7 @@ func is_wet(p: Vector3) -> bool:
 func pool_at(p: Vector3) -> Variant:
 	var c := Pieces.cell_of(p)
 	for k: Vector3i in [c, c + Vector3i(0, 1, 0)]:
-		if has_hatch(k) and is_pod(k):
+		if has_hatch(k) and is_room(k):
 			var at := Pieces.center(k)
 			if absf(p.x - at.x) < Pieces.HOLE and absf(p.z - at.z) < Pieces.HOLE:
 				return at - Vector3(0, 0.25, 0)
@@ -449,18 +549,61 @@ func ladders_near(p: Vector3) -> Array:
 	return out
 
 
-## Tells the water shader where not to draw the sea.
+## Tells the shaders where not to draw the sea, the ground and the cave rock.
 func _update_holes() -> void:
-	var holes := PackedVector4Array()
-	for p: Piece in pieces.values():
-		if p.kind == "pod" and p.cell.y == -1 and holes.size() < 48:
-			var at := Pieces.center(p.cell)
-			holes.append(Vector4(at.x - 1.46, at.z - 1.46, at.x + 1.46, at.z + 1.46))
-	if world.ocean.mat == null:
+	if world.ocean.mat == null or world.caves.mat == null:
 		return
-	world.ocean.mat.set_shader_parameter("hole_count", holes.size())
-	holes.resize(48)
-	world.ocean.mat.set_shader_parameter("holes", holes)
+	const SIDE := 336
+	var dry := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
+	var doors := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
+	var dug := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBAF)
+	dug.fill(Color(1e6, -1e6, 1e6, -1e6))
+	var columns := {}
+	for p: Piece in pieces.values():
+		if not p.kind in ["pod", "dug"]:
+			continue
+		var spot := Vector2i(p.cell.x + 168, p.cell.z + 168)
+		if p.cell.y == -1:
+			dry.set_pixelv(spot, Color.WHITE)
+		if p.kind == "dug":
+			columns.get_or_add(spot, []).append(p.cell.y)
+			var bits := roundi(doors.get_pixelv(spot).r * 255.0)
+			for d in 4:
+				if side_open(p.cell, d):
+					bits |= 1 << d
+			doors.set_pixelv(spot, Color(bits / 255.0, 0, 0))
+	for spot: Vector2i in columns:
+		var levels: Array = columns[spot]
+		levels.sort()
+		# Stretches of rooms on top of each other. The texture has space for two.
+		var runs: Array = []
+		for l: int in levels:
+			if not runs.is_empty() and runs[-1][1] == l:
+				runs[-1][1] = l + 1
+			else:
+				runs.append([l, l + 1])
+		while runs.size() > 2:
+			runs[0][1] = runs[1][1]
+			runs.remove_at(1)
+		var c := Color(1e6, -1e6, 1e6, -1e6)
+		c.r = Pieces.level_y(runs[0][0]) - 0.02
+		c.g = Pieces.level_y(runs[0][1]) + 0.02
+		if runs.size() > 1:
+			c.b = Pieces.level_y(runs[1][0]) - 0.02
+			c.a = Pieces.level_y(runs[1][1]) + 0.02
+		dug.set_pixelv(spot, c)
+	if _dug_map == null:
+		_dry_map = ImageTexture.create_from_image(dry)
+		_dug_map = ImageTexture.create_from_image(dug)
+		_door_map = ImageTexture.create_from_image(doors)
+	else:
+		_dry_map.update(dry)
+		_dug_map.update(dug)
+		_door_map.update(doors)
+	world.ocean.mat.set_shader_parameter("dry", _dry_map)
+	for m: ShaderMaterial in [world.terrain.mat, world.caves.mat]:
+		m.set_shader_parameter("dug", _dug_map)
+		m.set_shader_parameter("doors", _door_map)
 
 
 # ------------------------------------------------------------------ chests as shared stock
@@ -520,6 +663,10 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why:
 		return why
+	if kind == "dug" and Save.tool_for("pick").is_empty():
+		return "Digging takes a pickaxe"
+	if kind == "dug" and not Save.room_for({"stone": DUG_STONE}):
+		return "Your pack is full"
 	var level := c.y if Pieces.LIST[kind].slot != "free" else 0
 	var pay := split_cost(Pieces.cost_of(kind, level), world.me.global_position)
 	if pay.is_empty():
@@ -534,6 +681,8 @@ func take_down(id: int) -> String:
 	if why:
 		return why
 	var p: Piece = pieces[id]
+	if p.kind == "dug" and is_dug(Pieces.cell_of(world.me.global_position)) and Pieces.cell_of(world.me.global_position) == p.cell:
+		return "You're standing in it"
 	if not Save.room_for(Pieces.cost_of(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)):
 		return "Your pack is full"
 	_request_remove.rpc_id(1, id)
@@ -616,6 +765,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var id := _next_id
 	_next_id += 1
 	_add.rpc(id, kind, c, dir, pos, yaw, data, true)
+	if kind == "dug":
+		_give.rpc_id(peer, {"stone": DUG_STONE})
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -708,6 +859,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			var wet := is_wet(p.pos + Vector3(0, 0.6, 0))
 			if d.has("crop") or not Items.CROPS.has(crop) or Items.CROPS[crop].get("wet", false) != wet:
 				_refund.rpc_id(peer, with.paid, "That won't grow here")
+				return
+			if not wet and Items.CROPS[crop].get("dark", false) != is_dark(p.pos):
+				_refund.rpc_id(peer, with.paid, "Too bright for glowcaps" if not is_dark(p.pos) else "Too dark. Put a crystal lamp close by")
 				return
 			d["crop"] = crop
 			d["grown"] = 0.0
@@ -838,7 +992,7 @@ func _advance(p: Piece, seconds: float) -> bool:
 			while d.next <= 0.0:
 				d.next += randf_range(TRAP_EVERY.x, TRAP_EVERY.y)
 				if d.fish.size() < TRAP_ROOM:
-					var f := _trap_catch(-p.pos.y)
+					var f := _trap_catch(p.pos)
 					if not f.is_empty():
 						d.fish.append(f)
 						any = true
@@ -846,15 +1000,27 @@ func _advance(p: Piece, seconds: float) -> bool:
 	return false
 
 
+## Underground with no crystal lamp around: only glowcaps grow.
+func is_dark(at: Vector3) -> bool:
+	if world.cover_at(at + Vector3(0, 0.8, 0)) < 0.5:
+		return false
+	for p: Piece in pieces.values():
+		if p.kind == "crystal_lamp" and p.pos.distance_to(at) < 7.0:
+			return false
+	return true
+
+
 static func stage_of(grown: float) -> int:
 	return 3 if grown >= 1.0 else int(grown * 3.0)
 
 
-func _trap_catch(depth: float) -> Dictionary:
+func _trap_catch(at: Vector3) -> Dictionary:
+	var depth := -at.y
+	var caved := world.caves.is_inside(at + Vector3(0, 0.5, 0))
 	var able: Array[int] = []
 	for i in FishDB.LIST.size():
 		var s := FishDB.get_species(i)
-		if not s.glow and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
+		if not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
 			able.append(i)
 	if able.is_empty():
 		return {}
@@ -999,7 +1165,7 @@ func _refresh_around(p: Piece) -> void:
 				var c := p.cell + Vector3i(dx, dl, dz)
 				for s in 2:
 					var n := piece_in(key(c, s))
-					if n != null and n != p and n.kind in ["floor", "hatch", "roof", "pod", "stairs"]:
+					if n != null and n != p and n.kind in ["floor", "hatch", "roof", "pod", "dug", "stairs"]:
 						_model(n)
 	_update_holes()
 
@@ -1049,15 +1215,23 @@ func _model(p: Piece) -> void:
 			_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
 			_legs(p, root, MAX_LEG)
 		"hatch":
-			var metal := p.cell.y < 0
+			var metal := is_pod(p.cell)
 			var m := _mesh(root, Pieces.plain("hatch_metal" if metal else "hatch"))
 			m.basis = Pieces.dir_basis(p.dir)
 			var rim := 1.5 - Pieces.HOLE
 			for s: float in [-1.0, 1.0]:
 				_block(body, Vector3(s * (Pieces.HOLE + rim * 0.5), -0.08, 0), Vector3(rim, 0.16, 3))
 				_block(body, Vector3(0, -0.08, s * (Pieces.HOLE + rim * 0.5)), Vector3(Pieces.HOLE * 2, 0.16, rim))
-			if not metal and not is_pod(p.cell - up):
+			if not is_room(p.cell) and not is_room(p.cell - up):
 				_legs(p, root, MAX_LEG)
+			if is_room(p.cell) and not is_room(p.cell - up):
+				var level := _still_water(Pieces.center(p.cell) - Vector3(0, 0.6, 0))
+				if level > Pieces.level_y(p.cell.y) - 0.5:
+					var quad := PlaneMesh.new()
+					quad.size = Vector2.ONE * Pieces.HOLE * 2.0
+					var pool := _mesh(root, quad, _pool)
+					pool.position.y = -0.25
+					pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"wall", "window":
 			_mesh(root, Pieces.plain(p.kind))
 			_block(body, Vector3(0, 1.25, 0), Vector3(3, 2.5, 0.16))
@@ -1104,35 +1278,45 @@ func _model(p: Piece) -> void:
 			var col := CollisionShape3D.new()
 			col.shape = shape
 			body.add_child(col)
-		"pod":
+		"pod", "dug":
+			var glass := p.kind == "pod"
 			var mask := 0
 			for d in 4:
 				var turn := Pieces.dir_basis(d)
-				if is_pod(p.cell + Pieces.DIRS[d]):
+				if side_open(p.cell, d):
 					mask |= 1 << d
+					if not glass and not is_room(p.cell + Pieces.DIRS[d]):
+						# A way out: a timber frame and a doorstep across the cleared rock.
+						_mesh(root, Pieces.plain("mine_door")).basis = turn
+						_block(body, turn * Vector3(0, -0.08, -1.5 - DOORSTEP * 0.5), Vector3(3, 0.16, DOORSTEP), turn)
 				else:
-					_mesh(root, Pieces.plain("pane"), _glass).transform = Transform3D(turn, turn * Vector3(0, 0, -1.44))
+					if glass:
+						_mesh(root, Pieces.plain("pane"), _glass).transform = Transform3D(turn, turn * Vector3(0, 0, -1.44))
 					_block(body, turn * Vector3(0, 1.25, -1.46), Vector3(3, 2.5, 0.12), turn)
 			for d in 4:
 				var one := Pieces.DIRS[d]
 				var two := Pieces.DIRS[(d + 1) % 4]
-				if is_pod(p.cell + one) and is_pod(p.cell + two) and is_pod(p.cell + one + two):
+				if is_room(p.cell + one) and is_room(p.cell + two) and is_room(p.cell + one + two):
 					mask |= 64 << d
 				else:
 					_block(body, (Vector3(one) + Vector3(two)) * 1.42 + Vector3(0, 1.25, 0), Vector3(0.2, 2.5, 0.2))
-			if is_pod(p.cell + up) or slots.has(key(p.cell + up, 0)):
+			if is_room(p.cell + up) or slots.has(key(p.cell + up, 0)):
 				mask |= 16
 			else:
-				var lid := _mesh(root, Pieces.plain("pane"), _glass)
-				lid.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1.04, 1, 1.28)), Vector3(0, 2.46, -1.6))
+				if glass:
+					var lid := _mesh(root, Pieces.plain("pane"), _glass)
+					lid.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1.04, 1, 1.28)), Vector3(0, 2.46, -1.6))
 				_block(body, Vector3(0, 2.46, 0), Vector3(3, 0.1, 3))
 			if has_hatch(p.cell):
 				mask |= 32
 			else:
 				_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
-			_mesh(root, Pieces.pod(mask))
-			_legs(p, root, MAX_POD_LEG)
-			if not (mask & 16):
+			if not glass:
+				_mesh(root, Pieces.dug(mask, posmod(p.cell.x * 7 + p.cell.y * 3 + p.cell.z * 5, 5)))
+			else:
+				_mesh(root, Pieces.pod(mask))
+				_legs(p, root, MAX_POD_LEG)
+			if glass and not (mask & 16):
 				var light := OmniLight3D.new()
 				light.light_color = Color("ffdf9a")
 				light.omni_range = 5.5
@@ -1163,11 +1347,11 @@ func _legs(p: Piece, root: Node3D, longest: float) -> void:
 		if slots.has(edge_key(below, d)):
 			return
 	var at := Pieces.center(p.cell)
-	if at.y - world.terrain.height(at.x, at.z) > longest:
+	if at.y - world.ground_at(at + Vector3(0, 0.6, 0)) > longest:
 		return
 	for x: float in [-1.36, 1.36]:
 		for z: float in [-1.36, 1.36]:
-			var ground := world.terrain.height(at.x + x, at.z + z)
+			var ground := world.ground_at(Vector3(at.x + x, at.y + 0.3, at.z + z))
 			var tall := at.y - ground + 0.3
 			if tall > 0.35:
 				var leg := _mesh(root, Pieces.plain("post"))
@@ -1205,6 +1389,8 @@ func _furnish(p: Piece, root: Node3D) -> void:
 		"lamp":
 			p.parts["glow"] = _mesh(root, Pieces.plain("lamp_glow"))
 			p.parts["light"] = _glow(root, Vector3(0, 1.5, 0), Color("ffcf87"), 11.0, 1.8)
+		"crystal_lamp":
+			_glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
 		"planter":
 			p.parts["soil"] = _mesh(root, Pieces.plain("soil_dry"))
 		"barrel":

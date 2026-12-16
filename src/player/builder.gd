@@ -143,13 +143,13 @@ func _aim_free() -> void:
 	var eye := player.eye()
 	var look := player.look_basis() * Vector3.FORWARD
 	var space := player.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, player.collision_mask))
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
 	if hit.is_empty() or hit.normal.y < 0.6:
 		# Looking past the floor or at a wall: drop straight down from there.
 		if not hit.is_empty():
 			at += hit.normal * 0.6
-		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 5, 0), 1))
+		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 5, 0), player.collision_mask))
 		if not down.is_empty():
 			at = down.position
 	_pos = Vector3(snappedf(at.x, 0.25), at.y, snappedf(at.z, 0.25))

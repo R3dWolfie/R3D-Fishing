@@ -25,7 +25,7 @@ func _say(text: String) -> void:
 
 func aimed_piece() -> Base.Piece:
 	var eye := player.eye()
-	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * ARM, 1)
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * ARM, player.collision_mask)
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or not hit.collider.has_meta("piece"):
 		return null

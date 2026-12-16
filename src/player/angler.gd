@@ -34,6 +34,11 @@ var _clock := 0.0
 var _click := 0.0
 var _asked_to_land := false
 var _hook_drop := 0.0
+var _bottom := 0.0
+var _bottom_for := INF
+var _caved := false
+var _entry := Vector3.ZERO
+var _was := Vector3.ZERO
 var pool: Variant = null      # middle of the moon pool we're fishing through, if any
 
 
@@ -124,12 +129,12 @@ func _fly(delta: float) -> void:
 	player.bobber += _speed * delta
 	player.hook = player.bobber
 	var b := player.bobber
-	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, b, 1))
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, b, player.collision_mask))
 	if not hit.is_empty() and player.world.base.pool_at(hit.position) == null:
 		_reset()
-		message.emit("It hit something" if player.world.base.is_pod(Pieces.cell_of(player.global_position)) else "That's land")
+		message.emit("It hit something" if player.world.sheltered(player.eye()) else "That's land")
 		return
-	var ground := player.world.terrain.height(b.x, b.z)
+	var ground := player.world.ground_at(b + Vector3(0, 0.4, 0))
 	if b.y < ground:
 		_reset()
 		message.emit("That's land")
@@ -148,9 +153,12 @@ func _fly(delta: float) -> void:
 
 func _wait(delta: float) -> void:
 	var b := player.bobber
-	b.y = pool.y if pool != null else Ocean.height(b.x, b.z)
+	b.y = _surface(b)
 	player.bobber = b
-	var room := maxf(0.5, b.y - player.world.terrain.height(b.x, b.z) - 0.5)
+	if _bottom_for != b.x + b.z:
+		_bottom_for = b.x + b.z
+		_bottom = player.world.ground_at(b - Vector3(0, 0.5, 0))
+	var room := maxf(0.5, b.y - _bottom - 0.5)
 	_hook_drop = move_toward(_hook_drop, minf(set_depth, room), delta * (7.0 if set_depth > _hook_drop else 10.0))
 	player.hook = Vector3(b.x, minf(b.y, 0.0) - _hook_drop, b.z)
 	if _bite_left > 0.0:
@@ -167,6 +175,14 @@ func _wait(delta: float) -> void:
 			_reset()
 	elif player.global_position.distance_to(b) > 45.0:
 		_reset()
+
+
+## The water the float sits on: the sea, a cave pool or a moon pool.
+func _surface(at: Vector3) -> float:
+	if pool != null:
+		return pool.y
+	var line := player.world.caves.air_line(at)
+	return Ocean.height(at.x, at.z) if is_nan(line) else line
 
 
 func nibble() -> void:
@@ -191,6 +207,9 @@ func bite(id: int, kind: int, kilos: float) -> void:
 
 func _begin_fight() -> void:
 	state = State.FIGHT
+	_entry = player.bobber
+	_was = player.hook
+	_caved = player.world.caves.is_inside(player.hook) and pool == null
 	player.line = Player.Line.FIGHT
 	player.tension = 0.3
 	_bite_left = 0.0
@@ -210,6 +229,9 @@ func surfacing_point() -> Vector3:
 		return pool
 	var ahead := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
 	var p := player.global_position + ahead * 2.6
+	if player.world.cover_at(player.bobber) > 0.0 or _caved:
+		# Indoors: bring it to where the float went in, there's rock all around.
+		return _entry - Vector3(0, 0.3, 0)
 	p.y = Ocean.height(p.x, p.z) - 0.3
 	return p
 
@@ -277,8 +299,16 @@ func _fight(delta: float) -> void:
 	if followed:
 		player.shake = maxf(player.shake, 0.35 + 0.2 * sin(_clock * 9.0))
 
-	var ground := player.world.terrain.height(player.hook.x, player.hook.z) + 0.4
-	player.hook.y = clampf(player.hook.y, ground, maxf(ground, (pool.y if pool != null else Ocean.height(player.hook.x, player.hook.z) - 0.3)))
+	var top: float = pool.y if pool != null else _surface(player.hook) - 0.3
+	if _caved:
+		# The fish can't swim through walls.
+		if player.world.caves.value(player.hook) > -0.3:
+			player.hook = _was
+		player.hook.y = minf(player.hook.y, top)
+	else:
+		var ground := player.world.terrain.height(player.hook.x, player.hook.z) + 0.4
+		player.hook.y = clampf(player.hook.y, ground, maxf(ground, top))
+	_was = player.hook
 
 	if player.tension >= 1.0:
 		Sfx.play("snap")

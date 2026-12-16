@@ -76,6 +76,15 @@ func clear() -> void:
 ## A place to live. With `around` it's near a player but out of sight.
 func _home_for(species: int, around := Vector3.INF) -> Vector3:
 	var band: Vector2 = FishDB.get_species(species).depth
+	if FishDB.get_species(species).get("cave", false):
+		var spots := world.caves.fish_spots
+		if around == Vector3.INF:
+			return spots[rng.randi() % spots.size()]
+		for attempt in 12:
+			var p := spots[rng.randi() % spots.size()]
+			if p.distance_to(around) < 95.0 and p.distance_to(around) > 12.0:
+				return p
+		return Vector3.INF
 	for attempt in 60 if around != Vector3.INF else 0:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(38.0, 75.0)
@@ -179,6 +188,8 @@ func _follow_players() -> void:
 
 
 func _wander(home: Vector3, species: int) -> Vector3:
+	if FishDB.get_species(species).get("cave", false):
+		return home + Vector3(rng.randf_range(-4, 4), rng.randf_range(-1, 1), rng.randf_range(-4, 4))
 	var band: Vector2 = FishDB.get_species(species).depth
 	var p := home + Vector3(rng.randf_range(-13, 13), 0, rng.randf_range(-13, 13))
 	var ground := -world.terrain.height(p.x, p.z)
@@ -189,15 +200,17 @@ func _wander(home: Vector3, species: int) -> Vector3:
 
 
 ## Can this fish be caught on this hook?
-func wants(species: int, hook_depth: float, glow: bool) -> bool:
+func wants(species: int, hook_depth: float, glow: bool, caved := false) -> bool:
 	var s := FishDB.get_species(species)
+	if s.get("cave", false) != caved:
+		return false
 	if s.glow and not glow:
 		return false
 	return hook_depth > s.depth.x - 1.0 and hook_depth < s.depth.y + 1.5
 
 
 func _lure(p: Player) -> void:
-	if p.line == Player.Line.NONE or p.hook.y > Ocean.height(p.hook.x, p.hook.z) - 0.5:
+	if p.line == Player.Line.NONE or p.hook.y > world.base.water_level(p.hook) - 0.5:
 		_waits.erase(p.id)
 		return
 	var sinking := absf(p.hook.y - _hook_was.get(p.id, 0.0)) > 0.4
@@ -210,13 +223,14 @@ func _lure(p: Player) -> void:
 	_waits[p.id] = _waits.get(p.id, 0.0) + 0.5
 	# The longer the hook hangs there, the further away fish notice it.
 	var reach: float = 5.0 + _waits[p.id] * 2.2
+	var caved := world.caves.is_inside(p.hook)
 	var best: Fish = null
 	var best_score := INF
 	for f: Fish in fish.values():
-		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait):
+		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait, caved):
 			continue
 		var d := f.pos.distance_to(p.hook)
-		if d > reach:
+		if d > reach or (caved and not _clear(f.pos, p.hook)):
 			continue
 		var score := d - (40.0 if FishDB.get_species(f.species).glow else 0.0) + rng.randf_range(0, 8)
 		if score < best_score:
@@ -227,6 +241,15 @@ func _lure(p: Player) -> void:
 		best.peer = p.id
 		best.timer = 14.0
 		_waits[p.id] = 0.0
+
+
+## Open water all the way between two points in a cave?
+func _clear(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(a.distance_to(b) / 1.2)
+	for i in n:
+		if world.caves.value(a.lerp(b, i / float(n))) > -0.3:
+			return false
+	return true
 
 
 func _flee(f: Fish, from: Vector3) -> void:
@@ -307,6 +330,15 @@ func _step(f: Fish, delta: float) -> void:
 	var to := f.goal - f.pos
 	var want := to.normalized() * speed * clampf(to.length(), 0.15, 1.0)
 	f.vel = f.vel.lerp(want, 1.0 - exp(-2.5 * delta))
+	if s.get("cave", false):
+		var next := f.pos + f.vel * delta
+		if world.caves.value(next) < -0.45 and world.base.is_wet(next + Vector3(0, 0.4, 0)):
+			f.pos = next
+		else:
+			f.vel = Vector3.ZERO
+			f.goal = f.home
+			f.goal_left = 3.0
+		return
 	f.pos += f.vel * delta
 	var ground := world.terrain.height(f.pos.x, f.pos.z) + 0.6
 	if f.pos.y < ground:

@@ -1,6 +1,7 @@
 class_name UiKit
 ## Shared look for every panel and label.
 
+const FONT := preload("res://assets/fonts/Jersey15.ttf")
 const INK := Color("0d2b45")
 const PAPER := Color("f6ecd2")
 const FOAM := Color("e8fbff")

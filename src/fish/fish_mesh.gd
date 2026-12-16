@@ -94,4 +94,13 @@ static func _build(species: int) -> ArrayMesh:
 					kit.box(Vector3(0.072 * side, 0.0, -0.28 + i * 0.09), Vector3(0.025, 0.028, 0.028), MeshKit.glow(Color("bfe6ff"), 1.0))
 			_side_fins(kit, Vector3(0.07, -0.04, -0.2), 0.11, fin)
 			_eyes(kit, Vector3(0.055, 0.03, -0.39), 0.045, Color("fff3b0"))
+		6:  # Blind Loach: pale, no eyes, long whiskers
+			kit.loft([[-0.5, 0.05, 0.07, -0.02], [-0.38, 0.1, 0.11, 0], [-0.1, 0.11, 0.09, 0], [0.18, 0.08, 0.05, 0], [0.36, 0.04, 0.025, 0]], 7, top, belly)
+			_tail(kit, 0.33, 0.13, 0.17, fin)
+			for side: float in [-1.0, 1.0]:
+				for i in 2:
+					kit.fin(Vector3(0.05 * side, -0.03, -0.47), Vector3(0.22 * side, -0.1 - 0.06 * i, -0.62 + 0.14 * i), Vector3(0.06 * side, -0.05, -0.45), fin)
+				kit.box(Vector3(0.1 * side, 0.03, -0.36), Vector3(0.02, 0.03, 0.04), top.darkened(0.12))
+			kit.fin(Vector3(0, 0.1, -0.1), Vector3(0, 0.19, 0.1), Vector3(0, 0.08, 0.22), fin)
+			_side_fins(kit, Vector3(0.09, -0.03, -0.22), 0.16, fin)
 	return kit.commit()

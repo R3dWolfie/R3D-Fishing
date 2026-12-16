@@ -152,6 +152,8 @@ func _spot(zone: Array, low: float, high: float, max_slope: float) -> Vector3:
 			continue
 		if absf(x) < 4.0 and z < -14.0 and z > -66.0:
 			continue
+		if terrain.is_cut(x, z) or terrain.is_cut(x + 2.0, z) or terrain.is_cut(x - 2.0, z) or terrain.is_cut(x, z + 2.0) or terrain.is_cut(x, z - 2.0):
+			continue
 		if Vector2(x - SHOP.x, z - SHOP.z).length() < 6.0 or Vector2(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z).length() < 8.0:
 			continue
 		return Vector3(x, y, z)
@@ -168,7 +170,7 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 			# Grow next to one that's already there.
 			var by := spots[_rng.randi() % spots.size()] + Vector3(_rng.randfn(), 0, _rng.randfn()) * 2.6
 			by.y = terrain.height(by.x, by.z)
-			if by.y > low and by.y < high and absf(by.x) > 4.0:
+			if by.y > low and by.y < high and absf(by.x) > 4.0 and not terrain.is_cut(by.x, by.z):
 				p = by
 		if p == Vector3.INF:
 			continue

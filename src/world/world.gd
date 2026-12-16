@@ -10,8 +10,11 @@ signal zone_entered(zone: String)
 const SEND_EVERY := 0.05
 const SAVE_EVERY := 20.0
 const SAVE_VERSION := 1
+const ROCK := 8                   # physics layer of the ground and the caves
+const SOLID := 1 | ROCK
 
 var terrain := Terrain.new()
+var caves := Caves.new()
 var ocean := Ocean.new()
 var scenery := Scenery.new()
 var mood := Mood.new()
@@ -32,15 +35,18 @@ var _save_left := SAVE_EVERY
 var _zone_left := 0.0
 var _pack_left := 15.0
 var _menu_t := 0.0
+var _cover := 0.0
+var _drip_left := 3.0
 
 
 func _ready() -> void:
-	for pair: Array in [["Terrain", terrain], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal]]:
+	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal]]:
 		pair[1].name = pair[0]
 	scenery.terrain = terrain
+	caves.terrain = terrain
 	for n: Node in [harvest, base, beds, shoal, lurker, goal]:
 		n.set("world", self)
-	for n: Node in [terrain, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal]:
+	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal]:
 		add_child(n)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
@@ -146,6 +152,46 @@ func load_world() -> void:
 		push_warning("%s can't be read" % p)
 
 
+# The ground, with caves and dug rooms taken into account
+
+## Solid ground here? (Says nothing about buildings.)
+func is_rock(p: Vector3) -> bool:
+	return p.y < terrain.height(p.x, p.z) and not caves.is_open(p) and not base.is_dug(Pieces.cell_of(p))
+
+
+## Height of the ground right under a point: the sea floor, or the cave floor if
+## the point is in a cave. For a point inside rock it's the top of that rock.
+func ground_at(p: Vector3) -> float:
+	var top := terrain.height(p.x, p.z)
+	if p.y < top:
+		return caves.floor_under(p) if caves.is_open(p) else top
+	if terrain.is_cut(p.x, p.z):
+		var lip := Vector3(p.x, top - 0.1, p.z)
+		if caves.is_open(lip):
+			return caves.floor_under(lip)
+	return top
+
+
+## How much rock is overhead: 0 outside, 1 well underground.
+func cover_at(p: Vector3) -> float:
+	if base.is_dug(Pieces.cell_of(p)):
+		return clampf((terrain.height(p.x, p.z) - p.y + 0.6) / 3.0, 0.0, 1.0)
+	return caves.cover(p)
+
+
+## Somewhere the thing in the trench can't follow.
+func sheltered(p: Vector3) -> bool:
+	return caves.is_inside(p) or base.is_room(Pieces.cell_of(p))
+
+
+func _drip(delta: float, at: Vector3) -> void:
+	_drip_left -= delta
+	if _drip_left <= 0.0:
+		_drip_left = randf_range(1.2, 5.0)
+		if _cover > 0.6 and not base.is_wet(at):
+			Sfx.play_at("drip", at + Vector3(randf_range(-7, 7), 1.0, randf_range(-7, 7)), -2.0, randf_range(0.8, 1.2), 30.0)
+
+
 func _sync_players() -> void:
 	for id: int in players.keys():
 		if not Net.roster.has(id):
@@ -196,7 +242,11 @@ func _process(delta: float) -> void:
 		menu_camera.look_at(Vector3(-4, 2.5, -30))
 	mood.night_eyes = 0.35 if me != null and Save.buffs.has("eyes") else 0.0
 	if cam != null:
-		mood.apply(cam.global_position)
+		var at := cam.global_position
+		var dry := not base.is_wet(at)
+		_cover = lerpf(_cover, cover_at(at), 1.0 - exp(-3.0 * delta))
+		mood.apply(at, dry, _cover, base.is_pod(Pieces.cell_of(at)))
+		_drip(delta, at)
 	if not Net.active:
 		return
 	if hosting:
@@ -213,7 +263,12 @@ func _process(delta: float) -> void:
 	_zone_left -= delta
 	if _zone_left <= 0.0:
 		_zone_left = 1.0
-		var now := SeaMap.zone_at(me.global_position.x, me.global_position.z)
+		var now := caves.hall_at(me.eye())
+		if now.is_empty():
+			now = zone if cover_at(me.eye()) > 0.3 else SeaMap.zone_at(me.global_position.x, me.global_position.z)
+		elif not Save.halls.has(now):
+			Save.halls.append(now)
+			Save.touch()
 		if now != zone:
 			zone = now
 			zone_entered.emit(zone)

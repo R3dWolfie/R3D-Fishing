@@ -25,7 +25,7 @@ func _map() -> void:
 	check(world.beds.spots.size() == want, "bait beds placed: %d of %d" % [world.beds.spots.size(), want])
 	var bad := 0
 	for f: Shoal.Fish in world.shoal.fish.values():
-		if f.pos.y > -0.5 or f.pos.y < t.height(f.pos.x, f.pos.z) - 1.0:
+		if f.species != 6 and (f.pos.y > -0.5 or f.pos.y < t.height(f.pos.x, f.pos.z) - 1.0):
 			bad += 1
 	check(bad == 0, "fish in water: %d of %d misplaced" % [bad, world.shoal.fish.size()])
 	var shop := world.scenery.shop_spot

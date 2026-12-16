@@ -44,7 +44,9 @@ func _ready() -> void:
 	apply(Vector3(0, 5, 0))
 
 
-func apply(camera_at: Vector3) -> void:
+## `dry` means the camera is in air, `cover` is how much rock is overhead, `glass`
+## means we're in a pod and looking out into the water.
+func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> void:
 	depth = Ocean.height(camera_at.x, camera_at.z) - camera_at.y
 	var s := Clock.sun()
 	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
@@ -75,6 +77,12 @@ func apply(camera_at: Vector3) -> void:
 		env.fog_density = 0.0016
 		env.fog_sky_affect = 0.0
 		env.volumetric_fog_enabled = false
+		_go_under_rock(cover, true)
+		return
+	if dry and not glass:
+		# Air, below the level of the sea: a cave or a dug room.
+		RenderingServer.global_shader_parameter_set("daylight", 0.0)
+		_go_under_rock(1.0, true)
 		return
 	var light := exp(-depth * 0.06) * lerpf(0.22, 1.0, day)
 	RenderingServer.global_shader_parameter_set("daylight", light)
@@ -89,6 +97,20 @@ func apply(camera_at: Vector3) -> void:
 	env.volumetric_fog_enabled = depth > 8.0
 	env.volumetric_fog_density = 0.02 * smoothstep(8.0, 25.0, depth)
 	env.volumetric_fog_albedo = Color("8fb8d8")
+	_go_under_rock(cover, false)
+
+
+## Takes the daylight away with the amount of rock overhead.
+func _go_under_rock(cover: float, air: bool) -> void:
+	if cover <= 0.0:
+		return
+	sun.light_energy *= 1.0 - cover
+	env.ambient_light_color = env.ambient_light_color.lerp(Color("7a86b8"), cover)
+	env.ambient_light_energy = lerpf(env.ambient_light_energy, 0.13 + night_eyes, cover)
+	env.fog_light_color = env.fog_light_color.lerp(Color("0a0e1a") if air else Color("04101c"), cover)
+	if air:
+		env.fog_density = lerpf(env.fog_density, 0.012, cover)
+		env.volumetric_fog_enabled = false
 
 
 func _make_stars() -> void:

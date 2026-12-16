@@ -303,6 +303,9 @@ func _prompts() -> void:
 	if Controls.tapped("log"):
 		panels.open("pack")
 		return
+	if Controls.tapped("map"):
+		panels.open("map")
+		return
 	_prompt.text = me.hands.prompt
 	if me.held == "hammer":
 		var b := me.hands.builder

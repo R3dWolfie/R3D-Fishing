@@ -8,9 +8,8 @@ uniform vec4 shallow : source_color = vec4(0.36, 0.78, 0.76, 1.0);
 uniform vec4 deep : source_color = vec4(0.04, 0.22, 0.38, 1.0);
 uniform vec4 foam : source_color = vec4(0.93, 1.0, 0.98, 1.0);
 varying vec3 world;
-// Dry rooms that cross the surface: no water is drawn inside them.
-uniform int hole_count = 0;
-uniform vec4 holes[48];
+// Rooms that cross the surface: no sea is drawn inside them. One spot per 3 m cell.
+uniform sampler2D dry : filter_nearest, repeat_disable;
 
 float wave(vec2 p) {
 	return (0.16 * sin(p.x * 0.23 + wave_time * 0.9)
@@ -26,9 +25,7 @@ void vertex() {
 }
 
 void fragment() {
-	for (int i = 0; i < hole_count; i++) {
-		if (world.x > holes[i].x && world.z > holes[i].y && world.x < holes[i].z && world.z < holes[i].w) { discard; }
-	}
+	if (texelFetch(dry, clamp(ivec2(floor(world.xz / 3.0 + 0.5)) + 168, ivec2(0), ivec2(335)), 0).r > 0.5) { discard; }
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) { n = -n; }
 	NORMAL = n;

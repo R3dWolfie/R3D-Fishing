@@ -87,7 +87,7 @@ func _ready() -> void:
 	col.position.y = 0.75
 	add_child(col)
 	collision_layer = 2 if local else 0
-	collision_mask = 1
+	collision_mask = World.SOLID
 	floor_max_angle = deg_to_rad(55)
 	floor_snap_length = 0.3
 
@@ -232,6 +232,7 @@ func _physics_process(delta: float) -> void:
 	if out.length() > SeaMap.EDGE:
 		var back := -out.normalized() * (out.length() - SeaMap.EDGE) * 1.2
 		velocity += Vector3(back.x, 0, back.y) * delta * 6.0
+	_mind_the_rock()
 	if is_on_floor() and not swimming and not climbing:
 		_step_up(delta)
 	move_and_slide()
@@ -241,6 +242,18 @@ func _physics_process(delta: float) -> void:
 		lamp = not lamp
 		Sfx.play("click", -6.0)
 	_breathe(delta)
+
+
+## Dug rooms sit inside solid ground, so in one of those the ground itself is
+## switched off and the room's own walls do the work.
+func _mind_the_rock() -> void:
+	var dug := world.base.in_dug(global_position + Vector3(0, 0.1, 0))
+	if not dug and not (collision_mask & World.ROCK):
+		# Just stepped out: don't end up with our feet in the ground.
+		var floor_y := world.ground_at(global_position + Vector3(0, 0.9, 0))
+		if floor_y > global_position.y and floor_y < global_position.y + 1.0:
+			global_position.y = floor_y + 0.02
+	collision_mask = 1 if dug else World.SOLID
 
 
 ## Lifts us onto low edges: stairs from the side, pod sills, boat seats.
@@ -358,7 +371,7 @@ func _breathe(delta: float) -> void:
 			haul = 0
 	var full := Save.tank_seconds()
 	if under and not frozen:
-		var rate := 1.0 + depth / 20.0
+		var rate := 1.0 + depth / (34.0 if Save.tools.has("rebreather") else 20.0)
 		if can_rush() and velocity.length() > 2.0:
 			rate *= 1.4
 		oxygen = maxf(0.0, oxygen - rate * delta)

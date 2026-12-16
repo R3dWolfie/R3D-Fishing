@@ -119,7 +119,7 @@ func reset() -> void:
 
 ## Host: a fish was just hooked. Maybe it noticed.
 func on_fish_hooked(_peer: int, id: int, depth: float) -> void:
-	if depth < FISH_MIN_DEPTH or mode != Mode.PATROL:
+	if depth < FISH_MIN_DEPTH or mode != Mode.PATROL or world.caves.is_inside(world.shoal.fish[id].pos):
 		return
 	if randf() > _odds:
 		_odds += 0.25
@@ -200,7 +200,7 @@ func _stalk(delta: float) -> void:
 func _look_for_divers() -> void:
 	for p: Player in world.players.values():
 		var depth := -p.global_position.y
-		if p.swimming and depth > shallowest() and head.distance_to(p.global_position) < (SIGHT_LIT if p.lamp else SIGHT):
+		if p.swimming and not world.sheltered(p.eye()) and depth > shallowest() and head.distance_to(p.global_position) < (SIGHT_LIT if p.lamp else SIGHT):
 			_target_peer = p.id
 			mode = Mode.WARN
 			_timer = 1.8
@@ -215,7 +215,7 @@ func shallowest() -> float:
 
 func _hunt(delta: float) -> void:
 	var p: Player = world.players.get(_target_peer)
-	if p == null or not p.swimming or p.global_position.y > -shallowest() + 8.0:
+	if p == null or not p.swimming or world.sheltered(p.eye()) or p.global_position.y > -shallowest() + 8.0:
 		_leave(10.0)
 		return
 	var at := p.eye()

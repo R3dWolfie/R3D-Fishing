@@ -47,7 +47,7 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
-	if event.is_action_pressed("menu") or event.is_action_pressed("interact") or event.is_action_pressed("log") or (kind == "build" and event.is_action_pressed("pick_piece")):
+	if event.is_action_pressed("menu") or event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or (kind == "build" and event.is_action_pressed("pick_piece")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -79,6 +79,7 @@ func _show() -> void:
 		"shop": _shop()
 		"log": _log()
 		"goal": _goal()
+		"map": _map()
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
 
@@ -357,12 +358,13 @@ func _planter() -> void:
 	_title(col, "Plant")
 	var p: Base.Piece = world.base.pieces[id]
 	var wet := world.base.is_wet(p.pos + Vector3(0, 0.6, 0))
+	var dark := world.base.is_dark(p.pos)
 	var any := false
 	for crop: String in Items.CROPS:
 		var c: Dictionary = Items.CROPS[crop]
-		if c.get("wet", false) != wet:
+		if c.get("wet", false) != wet or (not wet and c.get("dark", false) != dark):
 			continue
-		var seed_item := "glow_bait" if crop == "glow" else "seed_" + crop
+		var seed_item: String = {"glow": "glow_bait", "glowcap": "glowcap"}.get(crop, "seed_" + crop)
 		var n := Save.count(seed_item)
 		var row := UiKit.row(col, 10)
 		row.add_child(icons.rect(seed_item, 46))
@@ -380,7 +382,7 @@ func _planter() -> void:
 		row.add_child(b)
 		any = any or n > 0
 	if not any:
-		col.add_child(UiKit.label("Dive for glow bait first" if wet else "The shop sells seeds, and some grow wild in the grass", 20, UiKit.INK.lightened(0.15), false))
+		col.add_child(UiKit.label("Dive for glow bait first" if wet else ("It's too dark here for anything but glowcaps. A crystal lamp fixes that" if dark else "The shop sells seeds, and some grow wild in the grass"), 20, UiKit.INK.lightened(0.15), false))
 	_close_button(col)
 
 
@@ -507,6 +509,39 @@ func _log() -> void:
 			where += "\n%d caught, best %s" % [seen.count, Hud.kilos(seen.best)]
 		r.add_child(UiKit.label(where, 18, UiKit.INK.lightened(0.15), false))
 	_close_button(col)
+
+
+func _map() -> void:
+	var col := UiKit.card(self, 620)
+	var chart := TextureRect.new()
+	chart.texture = preload("res://assets/map/chart.png")
+	chart.custom_minimum_size = Vector2(600, 600)
+	chart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	chart.draw.connect(_draw_marks.bind(chart))
+	col.add_child(chart)
+
+
+func _draw_marks(chart: TextureRect) -> void:
+	var font := UiKit.FONT
+	var spot := func(p: Vector3) -> Vector2: return Vector2(p.x + 500.0, p.z + 500.0) / 1000.0 * chart.size
+	for h: Dictionary in world.caves.halls:
+		if Save.halls.has(h.name):
+			var at: Vector2 = spot.call(h.at)
+			chart.draw_circle(at, 7.0, UiKit.INK)
+			chart.draw_circle(at, 4.5, Color("ffe9b0"))
+			chart.draw_string_outline(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
+			chart.draw_string(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
+	for p: Base.Piece in world.base.pieces.values():
+		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
+			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)
+	for id: int in world.players:
+		var p: Player = world.players[id]
+		var at: Vector2 = spot.call(p.global_position)
+		var ahead := Vector2(-sin(p.yaw), -cos(p.yaw))
+		var side := ahead.orthogonal()
+		var color: Color = UiKit.CORAL if p.local else Critter.COLORS[int(Net.roster.get(id, {}).get("color", 0)) % Critter.COLORS.size()]
+		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 14.0, at - ahead * 8.0 + side * 9.0, at - ahead * 8.0 - side * 9.0]), UiKit.INK)
+		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 9.0, at - ahead * 5.0 + side * 5.5, at - ahead * 5.0 - side * 5.5]), color)
 
 
 func _goal() -> void:

@@ -68,7 +68,7 @@ func _ground() -> void:
 	for i in 400:
 		var x := randf_range(-480, 480)
 		var z := randf_range(-480, 480)
-		var ray := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -260, z), 1)
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -260, z), World.SOLID)
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty():
 			missed += 1

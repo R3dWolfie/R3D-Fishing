@@ -65,6 +65,7 @@ for s0 in (0.0, 0.13):
     b = t(0.18); n0 = int(s0 * SR); g[n0:n0 + len(b)] += (0.8 * sweep(b, 420, 210) + 0.5 * np.sin(2 * np.pi * 1500 * b) * np.exp(-b / 0.01)) * env(b, 0.001, 0.04) + band(noise(len(b)), 400, 3000) * env(b, 0.001, 0.02)
 save("build", g, 0.85)
 x = t(0.5); save("door", np.sign(np.sin(2 * np.pi * np.cumsum(95 + 70 * np.sin(2 * np.pi * 1.6 * x)) / SR)) * band(noise(len(x)), 300, 2400) * np.sin(np.pi * x / 0.5) * 0.5 + np.roll(sweep(x, 190, 80) * env(x, 0.001, 0.04), int(0.38 * SR)), 0.6)
+x = t(0.5); save("drip", sweep(x, 700, 1500) * env(x, 0.002, 0.03) + 0.35 * np.roll(sweep(x, 700, 1500) * env(x, 0.002, 0.03), int(0.13 * SR)) + 0.15 * np.roll(sweep(x, 700, 1500) * env(x, 0.002, 0.03), int(0.27 * SR)), 0.35)
 x = t(0.5); save("eat", band(noise(len(x)), 500, 3600) * (np.exp(-(x % 0.16) / 0.03)), 0.6)
 save("pickup", notes([659.3, 880.0], 0.05, 0.18), 0.4)
 x = t(0.9); save("pour", band(noise(len(x)), 700, 5200) * np.sin(np.pi * x / 0.9) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * x)), 0.5)

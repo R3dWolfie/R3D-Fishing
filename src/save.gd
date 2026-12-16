@@ -26,6 +26,7 @@ var tools: Array = ["rod"]
 var food := 85.0          # 0..100
 var buffs := {}           # buff -> seconds left
 var world_slot := 1
+var halls: Array = []     # caves we've set foot in, for the map
 var _dirty := false
 var _flush_left := 0.0
 
@@ -227,7 +228,7 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "sensitivity", "volume", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot"]
+const FIELDS := ["player_name", "color", "sensitivity", "volume", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls"]
 
 
 func store(tell := true) -> void:

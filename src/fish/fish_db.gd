@@ -1,6 +1,6 @@
 class_name FishDB
-## The six fish. `depth` is metres below the surface.
-## `glow` fish only take glow bait, which is found by diving.
+## The fish. `depth` is metres below the surface.
+## `glow` fish only take glow bait, which is found by diving. `cave` fish live in caves.
 
 const LIST := [
 	{
@@ -32,6 +32,11 @@ const LIST := [
 		"name": "Moonjaw", "depth": Vector2(44, 60), "count": 5, "school": false, "glow": true,
 		"weight": Vector2(25.0, 80.0), "value": Vector2(240, 420), "speed": 3.2, "strength": 2.1,
 		"length": 2.8, "top": Color("8fa3bd"), "belly": Color("dfe9f5"), "fin": Color("5a6f96"),
+	},
+	{
+		"name": "Blind Loach", "depth": Vector2(0, 220), "count": 16, "school": false, "glow": false, "cave": true,
+		"weight": Vector2(1.0, 6.0), "value": Vector2(55, 120), "speed": 1.9, "strength": 1.1,
+		"length": 1.1, "top": Color("e3b7b4"), "belly": Color("f6e3dd"), "fin": Color("d88f95"),
 	},
 ]
 

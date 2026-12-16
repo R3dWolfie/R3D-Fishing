@@ -58,10 +58,11 @@ func _ready() -> void:
 		world.goal._apply([true, true, true, true], true)
 		await view("lit", Vector3(-30, 3, -30), Vector3(-289, 20, -30), 0.82)
 		world.goal._apply([true, false, false, false], false)
+	await _caves()
 	# Screens
 	me().teleport(Vector3(7.5, 1.4, -44))
 	Clock.now = Clock.DAY * 0.2
-	for plan: Array in [["ui_pack", "pack", ""], ["ui_bench", "workbench", "workbench"], ["ui_kiln", "station", "kiln"], ["ui_chest", "chest", "chest"], ["ui_build", "build", ""], ["ui_planter", "planter", "planter"], ["ui_shop", "shop", ""], ["ui_goal", "goal", ""], ["ui_log", "log", ""]]:
+	for plan: Array in [["ui_pack", "pack", ""], ["ui_bench", "workbench", "workbench"], ["ui_kiln", "station", "kiln"], ["ui_chest", "chest", "chest"], ["ui_build", "build", ""], ["ui_planter", "planter", "planter"], ["ui_shop", "shop", ""], ["ui_goal", "goal", ""], ["ui_map", "map", ""], ["ui_log", "log", ""]]:
 		if wanted(plan[0]):
 			var id := 0
 			for p: Base.Piece in b.pieces.values():
@@ -72,6 +73,59 @@ func _ready() -> void:
 			await snap(plan[0])
 			main.hud.panels.close()
 	finish()
+
+
+func _hall(title: String) -> Dictionary:
+	for h: Dictionary in world.caves.halls:
+		if h.name == title:
+			return h
+	return {}
+
+
+## A small base in the first cave: a floor, a farm and rooms cut into the rock.
+func _cave_base() -> void:
+	for x in [2, 3, 4]:
+		for z in [1, 2, 3]:
+			if b.why_not("floor", Vector3i(x, 0, z), 0) == "":
+				add("floor", Vector3i(x, 0, z))
+	for n in 3:
+		add("dug", Vector3i(0 - n, 0, 3))
+	add("dug", Vector3i(-1, 0, 4))
+	add("dug", Vector3i(-1, 0, 2))
+	stand("campfire", Vector3(9.0, 1.3, 6.0))
+	stand("workbench", Vector3(7.0, 1.3, 8.5), PI / 2)
+	stand("lamp", Vector3(5.25, 1.3, 5.0), 0.0, {"on": true})
+	stand("lamp", Vector3(12.5, 1.3, 9.5), 0.0, {"on": true})
+	stand("crystal_lamp", Vector3(-3.0, 1.3, 9.0))
+	stand("planter", Vector3(-6.0, 1.3, 8.25), 0.0, {"crop": "tomato", "grown": 1.0, "water": 100.0})
+	stand("planter", Vector3(-6.0, 1.3, 9.75), 0.0, {"crop": "potato", "grown": 0.8, "water": 100.0})
+	stand("planter", Vector3(-3.0, 1.3, 12.75), 0.0, {"crop": "glowcap", "grown": 1.0})
+	stand("chest", Vector3(-3.0, 1.3, 5.25), 0.0, {"items": {}})
+
+
+func _caves() -> void:
+	if not only.is_empty() and not Array(only).any(func(n: String) -> bool: return n.begins_with("cave")):
+		return
+	_cave_base()
+	await wait(0.3)
+	await view("cave_mouth", Vector3(1.5, 2.2, -29), Vector3(4.6, 3.4, -18), 0.2)
+	await view("cave_hollow", Vector3(8.3, 1.4, -1.5), Vector3(9, 2.2, 12), 0.2, "axe")
+	me().lamp = true
+	await view("cave_dug_door", Vector3(6.2, 1.35, 7.2), Vector3(0, 2.2, 9.2), 0.2, "pick")
+	me().lamp = false
+	await view("cave_dug_farm", Vector3(-1.0, 1.35, 9.9), Vector3(-6.5, 1.6, 8.6), 0.2, "can")
+	await view("cave_mouth_out", Vector3(8, 1.4, -2), Vector3(4, 3.2, -20), 0.2)
+	me().lamp = true
+	var h := _hall("The Bell Room")
+	await view("cave_bell_room", Vector3(h.at.x - 6, h.floor + 0.1, h.at.z + 4), Vector3(h.at.x + 4, h.floor + 0.6, h.at.z - 4), 0.2, "pick")
+	var t := world.caves.runs[world.caves.runs.size() - 2]
+	await view("cave_tunnel", t[1] - Vector3(0, 1.2, 0), t[2], 0.2)
+	h = _hall("First Breath")
+	await view("cave_first_breath", Vector3(h.at.x - 8, h.floor + 0.1, h.at.z + 6), Vector3(h.at.x + 3, h.floor + 1.5, h.at.z - 4), 0.2, "pick")
+	h = _hall("The Last Lamp")
+	await view("cave_last_lamp", Vector3(h.at.x - 6, h.floor + 0.1, h.at.z + 5), Vector3(h.at.x + 4, h.floor + 1.2, h.at.z - 3), 0.2, "pick")
+	me().lamp = false
+	Save.halls = ["Smuggler's Hollow", "The Bell Room", "First Breath", "Halfway Down"]
 
 
 func add(kind: String, c: Vector3i, dir := 0) -> void:

@@ -12,6 +12,8 @@ const KINDS := {
 	"boulder": {"name": "Boulder", "tool": "pick", "hp": 5, "gives": {"stone": 6}, "again": 600.0, "reach": 3.0, "tall": 0.5, "range": 130.0},
 	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 3}, "again": 600.0, "reach": 3.2, "tall": 0.4, "range": 75.0},
 	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.2, "tall": 0.3, "range": 75.0},
+	"crystal": {"name": "Crystal", "tool": "pick", "hp": 5, "gives": {"crystal": 2}, "again": 900.0, "reach": 3.2, "tall": 0.5, "range": 90.0},
+	"glowcap": {"name": "Glowcaps", "tool": "", "hp": 1, "gives": {"glowcap": 2}, "again": 300.0, "reach": 3.0, "tall": 0.2, "range": 80.0},
 	"driftwood": {"name": "Driftwood", "tool": "", "hp": 1, "gives": {"wood": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 80.0},
 	"pebble": {"name": "Stones", "tool": "", "hp": 1, "gives": {"stone": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 60.0},
 	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},
@@ -38,7 +40,8 @@ func _ready() -> void:
 		var kind: String = n[0]
 		if not meshes.has(kind):
 			meshes[kind] = _mesh(kind)
-		var at := Vector3(n[1], world.terrain.height(n[1], n[2]), n[2])
+		# Things in caves come with their own height.
+		var at := Vector3(n[1], n[5] if n.size() > 5 else world.terrain.height(n[1], n[2]), n[2])
 		var i := spots.size()
 		kinds.append(kind)
 		spots.append(at)
@@ -52,6 +55,16 @@ func _ready() -> void:
 		mi.material_override = swaying if kind == "kelp" else paint
 		mi.visibility_range_end = KINDS[kind].range
 		node.add_child(mi)
+		if kind == "crystal":
+			var light := OmniLight3D.new()
+			light.light_color = Color("9fdcff")
+			light.omni_range = 8.0
+			light.light_energy = 1.3
+			light.position.y = 0.9
+			light.distance_fade_enabled = true
+			light.distance_fade_begin = 34.0
+			light.distance_fade_length = 10.0
+			node.add_child(light)
 		if kind in ["palm", "pine", "boulder"]:
 			var body := StaticBody3D.new()
 			var col := CollisionShape3D.new()
@@ -287,6 +300,21 @@ static func _mesh(kind: String) -> ArrayMesh:
 			for i in 7:
 				var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.2, 1), rng.randf_range(-1, 1)).normalized()
 				k.box(Vector3(0, 0.3, 0) + d * Vector3(0.78, 0.6, 0.7), Vector3.ONE * rng.randf_range(0.18, 0.3), MeshKit.glow(Color("f09a58"), 0.18), Basis(d.cross(Vector3.UP).normalized(), 0.8))
+		"crystal":
+			k.blob(Vector3(0, 0.0, 0), Vector3(0.6, 0.25, 0.55), Color("5d6876"), 4, 6, 0.12, rng)
+			for i in 7:
+				var a := i * 0.95
+				var lean := Vector3(cos(a), 0, sin(a)) * (0.14 + 0.05 * (i % 3)) * minf(i, 1.0)
+				var tall := 1.0 - 0.1 * i + 0.15 * (i % 2)
+				k.rod(lean * 0.6, lean * 2.0 + Vector3(0, tall * 0.7, 0), 0.13, 0.12, 5, MeshKit.glow(Color("7fcbff"), 0.55))
+				k.rod(lean * 2.0 + Vector3(0, tall * 0.7, 0), lean * 2.4 + Vector3(0, tall, 0), 0.12, 0.0, 5, MeshKit.glow(Color("c8f0ff"), 0.7))
+		"glowcap":
+			for i in 5:
+				var a := i * 1.4
+				var p := Vector3(cos(a), 0, sin(a)) * (0.08 + 0.07 * i)
+				var tall := 0.2 + 0.12 * (i % 3)
+				k.rod(p, p + Vector3(0, tall, 0), 0.045, 0.035, 5, Color("cfe0d8"))
+				k.rod(p + Vector3(0, tall - 0.02, 0), p + Vector3(0, tall + 0.14, 0), 0.2, 0.04, 8, MeshKit.glow(Color("62f0bc"), 0.7))
 		"scrap":
 			k.box(Vector3(0, 0.2, 0), Vector3(1.3, 0.1, 0.9), Color("7c6f74"), Basis(Vector3.BACK, 0.35))
 			k.box(Vector3(0.4, 0.25, 0.3), Vector3(0.9, 0.08, 0.7), Color("a5624a"), Basis(Vector3(1, 0, 1).normalized(), -0.7))
@@ -325,6 +353,6 @@ func covers(at: Vector3, r: float) -> bool:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for i: int in _near.get(c + Vector2i(dx, dz), []):
-				if _there[i] == 1 and kinds[i] in ["palm", "pine", "boulder", "copper", "scrap"] and Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
+				if _there[i] == 1 and kinds[i] in ["palm", "pine", "boulder", "copper", "scrap", "crystal"] and Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
 					return true
 	return false
