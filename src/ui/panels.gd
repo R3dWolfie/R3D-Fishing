@@ -1,0 +1,532 @@
+class_name Panels
+extends Control
+## The windows: pack, crafting, stations, chests, planting, building, shop, log.
+
+const WIDE := 400
+
+var world: World
+var icons: Icons
+var kind := ""                   # which window is open, "" for none
+var id := 0                      # the piece it belongs to
+var tab := "Structure"
+var _info: Label
+var _bar: ProgressBar
+var _scroll: ScrollContainer
+var _stale := false
+var _opened_at := 0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	Save.changed.connect(func() -> void: _stale = true)
+	world.base.piece_changed.connect(func(which: int) -> void:
+		if which == id or kind in ["workbench", "pack", "build", "station"]:
+			_stale = true
+		if which == id and not world.base.pieces.has(id) and kind:
+			close())
+
+
+func open(what: String, piece := 0) -> void:
+	kind = what
+	id = piece
+	_opened_at = Time.get_ticks_msec()
+	_show()
+
+
+func close() -> void:
+	if kind.is_empty():
+		return
+	kind = ""
+	visible = false
+	_scroll = null
+	UiKit.clear(self)
+	Controls.set_menu_open(false)
+
+
+func _input(event: InputEvent) -> void:
+	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
+		return
+	if event.is_action_pressed("menu") or event.is_action_pressed("interact") or event.is_action_pressed("log") or (kind == "build" and event.is_action_pressed("pick_piece")):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if _stale and kind:
+		_stale = false
+		_show()
+	if kind == "station" and _bar != null and world.base.pieces.has(id):
+		var d: Dictionary = world.base.pieces[id].data
+		var q: Array = d.get("queue", [])
+		_bar.value = 0.0 if q.is_empty() else 1.0 - d.get("left", 0.0) / Items.RECIPES[q[0]].seconds
+
+
+func _show() -> void:
+	var at := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
+	_scroll = null
+	_bar = null
+	UiKit.clear(self)
+	visible = true
+	Controls.set_menu_open(true)
+	match kind:
+		"pack": _pack_and("Make by hand", func(col: VBoxContainer) -> void: _recipes(col, "hand"))
+		"workbench": _pack_and("Workbench", func(col: VBoxContainer) -> void: _recipes(col, "workbench"))
+		"station": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name, _station)
+		"chest": _pack_and("Chest", _chest)
+		"planter": _planter()
+		"build": _build()
+		"shop": _shop()
+		"log": _log()
+		"goal": _goal()
+	if is_instance_valid(_scroll) and at > 0:
+		_scroll.set_deferred("scroll_vertical", at)
+
+
+# Pieces of windows
+
+func _title(col: VBoxContainer, text: String, right := "") -> void:
+	var top := UiKit.row(col)
+	var l := UiKit.label(text, 34, UiKit.INK, false)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(l)
+	if right:
+		top.add_child(UiKit.label(right, 28, UiKit.SEA.darkened(0.3), false))
+
+
+func _close_button(col: VBoxContainer) -> void:
+	var done := UiKit.button("Close", Color("8a6a5c"))
+	done.pressed.connect(close)
+	col.add_child(done)
+
+
+func _tell(text: String) -> void:
+	if text and is_instance_valid(_info):
+		_info.text = text
+
+
+func _try(result: String) -> void:
+	if result:
+		Sfx.play("tick", -4.0, 0.6)
+		_tell(result)
+	else:
+		Sfx.play("pickup", -8.0)
+
+
+func _list(col: VBoxContainer, height: int) -> VBoxContainer:
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size.y = height
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	_scroll.add_child(list)
+	return list
+
+
+static func describe(item: String) -> String:
+	var text := Items.name_of(item)
+	var info: Dictionary = Items.TOOLS.get(item, Items.LIST.get(item, {}))
+	if info.has("food"):
+		text += ". Click to eat"
+	if info.has("about"):
+		text += ". " + info.about
+	return text
+
+
+func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(size_px, size_px)
+	b.add_theme_stylebox_override("normal", UiKit.box(Color("e6d8b4"), Color("c9b78c")))
+	b.add_theme_stylebox_override("hover", UiKit.box(Color("fff6dc"), UiKit.GOLD))
+	b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("disabled", UiKit.box(Color("ddd0ac"), Color("cfc096")))
+	if item.is_empty():
+		b.disabled = true
+		return b
+	var pic := icons.rect(item, size_px - 12.0)
+	pic.position = Vector2(6, 4)
+	b.add_child(pic)
+	if n > 1:
+		var l := UiKit.label(str(n), 18, UiKit.FOAM)
+		l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		l.offset_right = -4
+		l.offset_bottom = 2
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
+	b.pressed.connect(act)
+	return b
+
+
+func _grid(col: VBoxContainer, items: Dictionary, room: int, act: Callable) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 5
+	for side: String in ["h_separation", "v_separation"]:
+		grid.add_theme_constant_override(side, 6)
+	col.add_child(grid)
+	var used := 0
+	for item: String in Items.LIST:
+		var n: int = items.get(item, 0)
+		while n > 0:
+			var here := mini(n, Items.STACK)
+			grid.add_child(_slot(item, here, act.bind(item, here)))
+			n -= here
+			used += 1
+	for i in range(used, room):
+		grid.add_child(_slot("", 0, Callable()))
+
+
+func _costs(parent: Control, cost: Dictionary) -> bool:
+	## Little pictures with have/need. Returns whether we can afford it.
+	var stock := world.base.stock_near(world.me.global_position)
+	var enough := true
+	for item: String in cost:
+		var have: int = Save.count(item) + stock.get(item, 0)
+		var ok: bool = have >= cost[item]
+		enough = enough and ok
+		parent.add_child(icons.rect(item, 30))
+		parent.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 18, UiKit.SEA.darkened(0.35) if ok else UiKit.CORAL.darkened(0.15), false))
+	return enough
+
+
+## Two columns: the pack on the left, something else on the right.
+func _pack_and(right_title: String, fill: Callable) -> void:
+	var card := UiKit.card(self, 0)
+	var both := UiKit.row(card, 26)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 10)
+	both.add_child(left)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = WIDE
+	right.add_theme_constant_override("separation", 10)
+	both.add_child(right)
+	_title(left, "Pack", "%d/%d" % [Save.slots_used(Save.pack), Save.slots()])
+	_grid(left, Save.pack, Save.slots(), _on_pack_click)
+	if kind == "pack":
+		var worn := UiKit.row(left, 6)
+		for t: String in Save.tools:
+			worn.add_child(_slot(t, 1, func() -> void: pass, 44.0))
+	_title(right, right_title)
+	fill.call(right)
+	_info = UiKit.label(" ", 20, UiKit.INK.lightened(0.1), false)
+	_info.custom_minimum_size.x = 340 + 26 + WIDE
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(_info)
+	var foot := UiKit.row(card)
+	if kind == "pack":
+		var log_button := UiKit.button("Fish log")
+		log_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		log_button.pressed.connect(open.bind("log"))
+		foot.add_child(log_button)
+		var light := UiKit.button("Lighthouse %d/4" % world.goal.count())
+		light.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		light.pressed.connect(open.bind("goal"))
+		foot.add_child(light)
+	var done := UiKit.button("Close", Color("8a6a5c"))
+	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	done.pressed.connect(close)
+	foot.add_child(done)
+
+
+func _on_pack_click(item: String, n: int) -> void:
+	if kind == "chest":
+		if Save.take({item: n}):
+			world.base.ask(id, "put", {"paid": {item: n}})
+			Sfx.play("pickup", -10.0, 0.8)
+	elif Items.LIST[item].has("food"):
+		if Save.food > 97.0 and not Items.LIST[item].has("buff"):
+			_tell("You're full")
+		elif Save.eat(item):
+			Sfx.play("eat", -4.0)
+
+
+# Windows
+
+func _recipes(col: VBoxContainer, station: String) -> void:
+	var list := _list(col, 400)
+	for i in Items.RECIPES.size():
+		var r: Dictionary = Items.RECIPES[i]
+		if r.at != station and not (station == "workbench" and r.at == "hand"):
+			continue
+		if Items.is_gear(r.gives) and Save.tools.has(r.gives):
+			continue
+		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times)), not Items.is_gear(r.gives))
+
+
+func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color.TRANSPARENT, 6))
+	panel.mouse_entered.connect(func() -> void: _tell(describe(r.gives)))
+	list.add_child(panel)
+	var row := UiKit.row(panel, 8)
+	row.add_child(icons.rect(r.gives, 48))
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	var n: int = r.get("count", 1)
+	words.add_child(UiKit.label(Items.name_of(r.gives) + (" x%d" % n if n > 1 else ""), 21, UiKit.INK, false))
+	var costs := UiKit.row(words, 4)
+	var ok := _costs(costs, r.cost)
+	if many:
+		var five := UiKit.button("x5")
+		five.custom_minimum_size = Vector2(46, 40)
+		five.disabled = not ok
+		five.pressed.connect(func() -> void: act.call(5))
+		row.add_child(five)
+	var one := UiKit.button(verb)
+	one.custom_minimum_size = Vector2(76, 40)
+	one.disabled = not ok
+	one.pressed.connect(func() -> void: act.call(1))
+	row.add_child(one)
+
+
+func _station(col: VBoxContainer) -> void:
+	var p: Base.Piece = world.base.pieces[id]
+	var d := p.data
+	var list := _list(col, 270)
+	for i in Items.RECIPES.size():
+		if Items.RECIPES[i].at == p.kind:
+			_recipe_row(list, Items.RECIPES[i], "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), true)
+	var queue: Array = d.get("queue", [])
+	col.add_child(UiKit.label("Nothing running" if queue.is_empty() else "Making %s, %d to go" % [Items.name_of(Items.RECIPES[queue[0]].gives).to_lower(), queue.size()], 21, UiKit.INK, false))
+	_bar = ProgressBar.new()
+	_bar.max_value = 1.0
+	_bar.show_percentage = false
+	_bar.custom_minimum_size.y = 16
+	_bar.add_theme_stylebox_override("background", UiKit.box(Color("cfc096"), Color.TRANSPARENT, 0))
+	_bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.SEA, Color.TRANSPARENT, 0))
+	col.add_child(_bar)
+	var out: Dictionary = d.get("out", {})
+	var row := UiKit.row(col, 6)
+	for item: String in out:
+		row.add_child(_slot(item, out[item], _collect.bind({item: out[item]})))
+	if not out.is_empty():
+		var all := UiKit.button("Take all", UiKit.CORAL)
+		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		all.pressed.connect(_collect.bind(out.duplicate()))
+		row.add_child(all)
+
+
+func _collect(items: Dictionary) -> void:
+	var fits := {}
+	for item: String in items:
+		fits[item] = items[item]
+		if not Save.room_for(fits):
+			fits.erase(item)
+	if fits.is_empty():
+		_try("Your pack is full")
+	else:
+		world.base.ask(id, "collect", {"items": fits})
+
+
+func _chest(col: VBoxContainer) -> void:
+	var items: Dictionary = world.base.pieces[id].data.get("items", {})
+	_grid(col, items, Base.CHEST_SLOTS, func(item: String, n: int) -> void:
+		if Save.room_for({item: n}):
+			world.base.ask(id, "get", {"items": {item: n}})
+		else:
+			_try("Your pack is full"))
+	var all := UiKit.button("Put in everything but food")
+	all.pressed.connect(func() -> void:
+		var put := {}
+		for item: String in Save.pack:
+			if not Items.LIST[item].has("food"):
+				put[item] = Save.pack[item]
+		# Leave out what won't fit, rather than having the chest refuse it all.
+		var after := items.duplicate()
+		for item: String in put.keys():
+			after[item] = after.get(item, 0) + put[item]
+			if Save.slots_used(after) > Base.CHEST_SLOTS:
+				after[item] -= put[item]
+				put.erase(item)
+		if put.is_empty():
+			_try("Nothing to put in")
+		elif Save.take(put):
+			world.base.ask(id, "put", {"paid": put}))
+	col.add_child(all)
+
+
+func _planter() -> void:
+	var col := UiKit.card(self, 440)
+	_title(col, "Plant")
+	var p: Base.Piece = world.base.pieces[id]
+	var wet := world.base.is_wet(p.pos + Vector3(0, 0.6, 0))
+	var any := false
+	for crop: String in Items.CROPS:
+		var c: Dictionary = Items.CROPS[crop]
+		if c.get("wet", false) != wet:
+			continue
+		var seed_item := "glow_bait" if crop == "glow" else "seed_" + crop
+		var n := Save.count(seed_item)
+		var row := UiKit.row(col, 10)
+		row.add_child(icons.rect(seed_item, 46))
+		var l := UiKit.label("%s\n%d left, %d min" % [c.name, n, ceili(c.seconds / 60.0)], 20, UiKit.INK, false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var b := UiKit.button("Plant")
+		b.custom_minimum_size.x = 110
+		b.disabled = n == 0
+		b.pressed.connect(func() -> void:
+			if Save.take({seed_item: 1}):
+				world.base.ask(id, "plant", {"crop": crop, "paid": {seed_item: 1}})
+				Sfx.play("step", -2.0, 0.8)
+				close())
+		row.add_child(b)
+		any = any or n > 0
+	if not any:
+		col.add_child(UiKit.label("Dive for glow bait first" if wet else "The shop sells seeds, and some grow wild in the grass", 20, UiKit.INK.lightened(0.15), false))
+	_close_button(col)
+
+
+func _build() -> void:
+	var col := UiKit.card(self, 780)
+	var tabs := UiKit.row(col, 8)
+	for t: String in Pieces.TABS:
+		var b := UiKit.button(t, UiKit.SEA if t == tab else Color("8a6a5c"))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			tab = t
+			_show())
+		tabs.add_child(b)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.custom_minimum_size.y = 312
+	col.add_child(grid)
+	for piece: String in Pieces.LIST:
+		var info: Dictionary = Pieces.LIST[piece]
+		if info.tab != tab:
+			continue
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(252, 96)
+		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_stylebox_override("normal", UiKit.box(Color("ece0bd"), Color("c9b78c")))
+		b.add_theme_stylebox_override("hover", UiKit.box(Color("fff6dc"), UiKit.GOLD))
+		b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		b.add_child(row)
+		row.add_child(icons.rect("piece:" + piece, 76))
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(words)
+		words.add_child(UiKit.label(info.name, 22, UiKit.INK, false))
+		var costs := UiKit.row(words, 3)
+		costs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_costs(costs, info.cost)
+		b.mouse_entered.connect(func() -> void: _info.text = info.get("about", info.name))
+		b.pressed.connect(func() -> void:
+			world.me.hands.builder.choose(piece)
+			Sfx.play("click", -6.0)
+			close())
+		grid.add_child(b)
+	_info = UiKit.label("Pieces snap to the grid. Taking one down gives everything back", 20, UiKit.INK.lightened(0.1), false)
+	col.add_child(_info)
+	_close_button(col)
+
+
+func _shop() -> void:
+	var col := UiKit.card(self, 560)
+	_title(col, "Shop", "$%d" % Save.money)
+	var sell := UiKit.button("Sell %d fish for $%d" % [Save.bag.size(), Save.bag_value()] if Save.bag.size() else "No fish to sell", UiKit.CORAL)
+	sell.disabled = Save.bag.is_empty()
+	sell.pressed.connect(func() -> void:
+		Save.sell_all()
+		Sfx.play("coin"))
+	col.add_child(sell)
+	_upgrade(col, "Line", "%d m", Save.LINES, Save.LINE_COSTS, Save.line_level, Save.buy_line)
+	_upgrade(col, "Air tank", "%d s", Save.TANKS, Save.TANK_COSTS, Save.tank_level, Save.buy_tank)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	col.add_child(grid)
+	for item: String in Items.SEED_PRICES:
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(row)
+		row.add_child(icons.rect(item, 44))
+		var l := UiKit.label("%s\n%d in pack" % [Items.name_of(item), Save.count(item)], 18, UiKit.INK, false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var b := UiKit.button("$%d" % Items.SEED_PRICES[item])
+		b.custom_minimum_size.x = 76
+		b.disabled = Save.money < Items.SEED_PRICES[item]
+		b.pressed.connect(func() -> void:
+			if Save.buy_seeds(item):
+				Sfx.play("coin", -6.0))
+		row.add_child(b)
+	_close_button(col)
+
+
+func _upgrade(col: VBoxContainer, what: String, unit: String, sizes: Array, costs: Array, level: int, buy: Callable) -> void:
+	var r := UiKit.row(col)
+	var text := "%s  %s" % [what, unit % sizes[level]]
+	var more := level + 1 < sizes.size()
+	if more:
+		text += " to %s" % (unit % sizes[level + 1])
+	var l := UiKit.label(text, 24, UiKit.INK, false)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(l)
+	var b := UiKit.button("$%d" % costs[level + 1] if more else "Best one")
+	b.custom_minimum_size.x = 130
+	b.disabled = not more or Save.money < costs[level + 1]
+	b.pressed.connect(func() -> void:
+		if buy.call():
+			Sfx.play("jingle", -8.0))
+	r.add_child(b)
+
+
+func _log() -> void:
+	var col := UiKit.card(self, 640)
+	_title(col, "Fish log")
+	for i in FishDB.LIST.size():
+		var s := FishDB.get_species(i)
+		var seen: Dictionary = Save.log_book.get(str(i), {})
+		var r := UiKit.row(col)
+		r.add_child(Hud.portrait(i, Vector2(110, 56), false, not seen.is_empty()))
+		var l := UiKit.label(s.name if seen else "???", 26, UiKit.INK, false)
+		l.custom_minimum_size.x = 180
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.add_child(l)
+		var where := "%d to %d m" % [s.depth.x, s.depth.y]
+		if s.glow:
+			where += ", glow bait"
+		if seen:
+			where += "\n%d caught, best %s" % [seen.count, Hud.kilos(seen.best)]
+		r.add_child(UiKit.label(where, 18, UiKit.INK.lightened(0.15), false))
+	_close_button(col)
+
+
+func _goal() -> void:
+	var g := world.goal
+	var col := UiKit.card(self, 560)
+	_title(col, "Lighthouse", "%d/4" % g.count())
+	if g.burning:
+		col.add_child(UiKit.label("The light is burning. Ships can find the bay again.", 22, UiKit.INK, false))
+	else:
+		var why := UiKit.label("The lamp went dark when its lens broke. Four pieces went down with the ships that couldn't see the rocks.", 20, UiKit.INK, false)
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(why)
+		for i in 4:
+			var at: Vector2 = SeaMap.LENS[i].at
+			var text: String = "Found" if g.have[i] else "%s. About %d m down" % [SeaMap.LENS[i].hint, roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10]
+			col.add_child(UiKit.label("%d.  %s" % [i + 1, text], 21, UiKit.SEA.darkened(0.35) if g.have[i] else UiKit.INK, false))
+		var b := UiKit.button("Light the lamp", UiKit.CORAL)
+		b.disabled = g.count() < 4
+		b.pressed.connect(func() -> void:
+			g.request_light.rpc_id(1)
+			close())
+		col.add_child(b)
+	_close_button(col)

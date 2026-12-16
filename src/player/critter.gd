@@ -9,6 +9,7 @@ var head := Node3D.new()
 var hand := Node3D.new()
 var pace := 0.0          # how fast the legs go
 var swimming := false
+var asleep := false
 var _body := Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _tail: MeshInstance3D
@@ -71,7 +72,7 @@ func _mesh(kit: MeshKit, mat: Material, parent: Node) -> MeshInstance3D:
 
 func _process(delta: float) -> void:
 	_t += delta * (4.0 + pace * 2.2)
-	var lean := -1.15 if swimming else 0.0
+	var lean := -1.15 if swimming else (1.5 if asleep else 0.0)
 	_body.rotation.x = lerp_angle(_body.rotation.x, lean, 1.0 - exp(-8.0 * delta))
 	_body.position.y = lerpf(_body.position.y, 0.55 if swimming else absf(sin(_t)) * 0.06 * minf(pace, 4.0) / 4.0, 1.0 - exp(-12.0 * delta))
 	var swing := 0.5 if swimming else 0.75 * clampf(pace / 4.0, 0.0, 1.0)

@@ -21,9 +21,7 @@ func _map() -> void:
 	print("ground: pier end %.1f, 10 m out %.1f, 20 m out %.1f, trench %.1f, beach %.1f" % [t.height(0, -60), t.height(0, -70), t.height(0, -80), t.height(0, -105), t.height(0, 40)])
 	check(me().is_on_floor() and absf(me().global_position.y - Scenery.DECK) < 0.2, "spawn stands on the pier (y %.2f)" % me().global_position.y)
 	check(t.height(0, -60) < -3.0 and t.height(0, -82) < -35.0, "deep water within a cast of the pier end")
-	var want := 0
-	for b: Array in BaitBeds.BANDS:
-		want += b[2]
+	var want := 30
 	check(world.beds.spots.size() == want, "bait beds placed: %d of %d" % [world.beds.spots.size(), want])
 	var bad := 0
 	for f: Shoal.Fish in world.shoal.fish.values():
@@ -71,13 +69,13 @@ func _shop() -> void:
 	me().teleport(world.scenery.shop_spot + Vector3(0, 1.0, 0))
 	await wait(0.6)
 	await tap("interact")
-	check(main.hud._panel_kind == "shop" and Controls.menu_open, "E opens the shop")
+	check(main.hud.panels.kind == "shop" and Controls.menu_open, "E opens the shop")
 	Save.sell_all()
 	check(Save.money == worth and Save.bag.is_empty() and worth > 0, "selling pays $%d" % worth)
 	Save.money = 100
 	check(Save.buy_line() and Save.money == 20 and Save.line_length() == 35.0, "line upgrade costs $80")
 	check(not Save.buy_tank() and Save.money == 20, "can't buy what you can't afford")
-	main.hud.close_panel()
+	main.hud.panels.close()
 	var copy := {"money": Save.money, "line": Save.line_level, "log": Save.log_book.size()}
 	Save.store()
 	Save.money = 0
@@ -88,6 +86,7 @@ func _shop() -> void:
 
 
 func _diving() -> void:
+	Save.food = 100.0
 	Save.glow_bait = 0
 	Save.tank_level = 0
 	world.lurker._calm = 999.0
@@ -128,6 +127,7 @@ func _diving() -> void:
 
 
 func _air() -> void:
+	Save.food = 100.0
 	me().teleport(Vector3(0, -30, -85))
 	me().oxygen = Save.tank_seconds()
 	me().haul = 2
@@ -139,6 +139,7 @@ func _air() -> void:
 
 
 func _lurker() -> void:
+	Save.food = 100.0
 	var l := world.lurker
 	# Steals a fish that is slow to come up.
 	Save.line_level = 2
@@ -194,6 +195,7 @@ func _lurker() -> void:
 	var escaped := 0
 	for i in 12:
 		var deep := i % 2 == 1
+		Save.food = 100.0
 		l._calm = 0.0
 		l.mode = Lurker.Mode.PATROL
 		me().oxygen = 140.0

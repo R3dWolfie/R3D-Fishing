@@ -1,0 +1,371 @@
+class_name Pieces
+## Everything you can build, and what it looks like.
+##
+## The grid is the same everywhere: cells are 3 m square, storeys 2.5 m tall, and
+## storey 0 is the height of the pier deck. Slots in a cell:
+##   plane   the floor of the cell          (floor, hatch)
+##   volume  the space above that floor     (stairs, roof, pod)
+##   edge    one side of the cell           (walls, windows, doors, rails)
+##   free    stands anywhere on a surface   (stations and furniture)
+
+const CELL := 3.0
+const LEVEL := 2.5
+const DATUM := 1.3
+const STAIR_RUN := 2.2            # leaves room to stand at the foot inside the cell
+const HOLE := 0.72               # half-width of the hole in a hatch
+const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(-1, 0, 0), Vector3i(0, 0, -1)]
+
+## size is the footprint of free pieces: width, height, depth.
+const LIST := {
+	"floor": {"name": "Floor", "tab": "Structure", "slot": "plane", "cost": {"plank": 3}},
+	"wall": {"name": "Wall", "tab": "Structure", "slot": "edge", "cost": {"plank": 3}},
+	"window": {"name": "Window", "tab": "Structure", "slot": "edge", "cost": {"plank": 2, "glass": 1}},
+	"door": {"name": "Door", "tab": "Structure", "slot": "edge", "cost": {"plank": 4}},
+	"rail": {"name": "Rail", "tab": "Structure", "slot": "edge", "cost": {"plank": 1}},
+	"stairs": {"name": "Stairs", "tab": "Structure", "slot": "volume", "cost": {"plank": 4}},
+	"roof": {"name": "Roof", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}},
+	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
+	"pod": {"name": "Pod", "tab": "Structure", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water. Pods side by side open up to each other"},
+	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
+	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
+	"kiln": {"name": "Kiln", "tab": "Work", "slot": "free", "cost": {"stone": 12}, "size": Vector3(1.4, 1.9, 1.4), "station": true, "dry": true, "about": "Melts copper and glass"},
+	"sawbench": {"name": "Saw bench", "tab": "Work", "slot": "free", "cost": {"plank": 6, "stone": 4, "copper": 2}, "size": Vector3(2.0, 1.0, 1.0), "station": true, "dry": true, "about": "Three planks from every log"},
+	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "about": "Building and crafting nearby uses what's inside"},
+	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Set it on the sea floor. Deeper gets better fish"},
+	"planter": {"name": "Planter", "tab": "Farm", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Grows food on land and glow bait under water"},
+	"barrel": {"name": "Rain barrel", "tab": "Farm", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Fresh water for the watering can"},
+	"bed": {"name": "Bed", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 8}, "size": Vector3(1.2, 0.8, 2.2), "dry": true, "about": "Sleep through the night. You wake up here from now on"},
+	"lamp": {"name": "Lamp", "tab": "Home", "slot": "free", "cost": {"wood": 1, "fibre": 1}, "size": Vector3(0.4, 1.6, 0.4)},
+	"table": {"name": "Table", "tab": "Home", "slot": "free", "cost": {"plank": 3}, "size": Vector3(1.5, 0.8, 1.0)},
+	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5)},
+	"tank": {"name": "Fish tank", "tab": "Home", "slot": "free", "cost": {"glass": 3, "copper": 1}, "size": Vector3(1.5, 1.3, 0.8), "dry": true, "about": "Show off your best catch"},
+}
+const TABS := ["Structure", "Work", "Farm", "Home"]
+
+const WOOD := Color("b98a5c")
+const PALE := Color("d9b483")
+const DARK := Color("7a5638")
+const COPPER := Color("d98850")
+const STONE := Color("8f9098")
+
+static var _cache := {}
+
+
+static func level_y(level: int) -> float:
+	return DATUM + level * LEVEL
+
+
+static func center(cell: Vector3i) -> Vector3:
+	return Vector3(cell.x * CELL, level_y(cell.y), cell.z * CELL)
+
+
+static func cell_of(p: Vector3) -> Vector3i:
+	return Vector3i(roundi(p.x / CELL), floori((p.y - DATUM) / LEVEL + 0.0001), roundi(p.z / CELL))
+
+
+static func dir_basis(dir: int) -> Basis:
+	## Turns -Z to face DIRS[dir].
+	return Basis(Vector3.UP, [-PI / 2, PI, PI / 2, 0.0][dir])
+
+
+## Below 10 m, pods need plating from the wreck.
+static func cost_of(kind: String, level: int) -> Dictionary:
+	var cost: Dictionary = LIST[kind].cost.duplicate()
+	if kind == "pod" and level < -4:
+		cost["scrap"] = 1 + (-5 - level) / 4
+	return cost
+
+
+static func _cached(key: String, build: Callable) -> ArrayMesh:
+	if not _cache.has(key):
+		var k := MeshKit.new()
+		build.call(k)
+		_cache[key] = k.commit()
+	return _cache[key]
+
+
+static func plain(kind: String) -> ArrayMesh:
+	return _cached(kind, func(k: MeshKit) -> void: _build(k, kind))
+
+
+static func _build(k: MeshKit, kind: String) -> void:
+	match kind:
+		"floor":
+			for i in 6:
+				k.box(Vector3(0, -0.06, -1.25 + i * 0.5), Vector3(3.0, 0.12, 0.5), [WOOD, PALE, WOOD.darkened(0.08)][i % 3])
+			for x: float in [-1.3, 1.3]:
+				k.box(Vector3(x, -0.2, 0), Vector3(0.16, 0.18, 3.0), DARK)
+		"hatch", "hatch_metal":
+			var metal := kind == "hatch_metal"
+			var rim := 1.5 - HOLE
+			var c := Color("74808f") if metal else WOOD
+			for s: float in [-1.0, 1.0]:
+				k.box(Vector3(s * (HOLE + rim * 0.5), -0.08, 0), Vector3(rim, 0.16, 3.0), c)
+				k.box(Vector3(0, -0.08, s * (HOLE + rim * 0.5)), Vector3(HOLE * 2, 0.16, rim), c.lightened(0.05))
+				k.box(Vector3(s * (HOLE + 0.05), 0.03, 0), Vector3(0.1, 0.08, HOLE * 2 + 0.2), COPPER if metal else PALE)
+				k.box(Vector3(0, 0.03, s * (HOLE + 0.05)), Vector3(HOLE * 2 + 0.2, 0.08, 0.1), COPPER if metal else PALE)
+			# The ladder hangs on the -Z side.
+			for x: float in [-0.26, 0.26]:
+				k.rod(Vector3(x, 0.0, -HOLE + 0.08), Vector3(x, -2.6, -HOLE + 0.08), 0.045, 0.045, 5, Color("e8e0cc"))
+			for i in 6:
+				k.rod(Vector3(-0.26, -0.25 - i * 0.42, -HOLE + 0.08), Vector3(0.26, -0.25 - i * 0.42, -HOLE + 0.08), 0.035, 0.035, 4, Color("e8e0cc"))
+		"wall":
+			_posts(k)
+			for i in 5:
+				k.box(Vector3(0, 0.25 + i * 0.5, 0), Vector3(2.8, 0.5, 0.12), [PALE, WOOD.lightened(0.1), PALE.darkened(0.05)][i % 3])
+		"window":
+			_posts(k)
+			k.box(Vector3(0, 0.45, 0), Vector3(2.8, 0.9, 0.12), PALE)
+			k.box(Vector3(0, 2.3, 0), Vector3(2.8, 0.4, 0.12), PALE)
+			for s: float in [-1.0, 1.0]:
+				k.box(Vector3(s * 1.1, 1.5, 0), Vector3(0.6, 1.2, 0.12), WOOD.lightened(0.1))
+			k.box(Vector3(0, 0.93, 0), Vector3(1.8, 0.08, 0.3), DARK)
+			k.box(Vector3(0, 1.5, 0), Vector3(0.07, 1.2, 0.08), DARK)
+			k.box(Vector3(0, 1.5, 0), Vector3(1.6, 0.07, 0.08), DARK)
+		"door":
+			_posts(k)
+			for s: float in [-1.0, 1.0]:
+				k.box(Vector3(s * 1.02, 1.1, 0), Vector3(0.76, 2.2, 0.12), PALE)
+				k.box(Vector3(s * 0.66, 1.1, 0), Vector3(0.08, 2.2, 0.2), DARK)
+			k.box(Vector3(0, 2.35, 0), Vector3(2.8, 0.3, 0.12), WOOD.lightened(0.1))
+		"door_leaf":
+			for i in 4:
+				k.box(Vector3(0.155 + i * 0.31, 1.08, 0), Vector3(0.29, 2.1, 0.08), Color("4fa3a5") if i % 2 else Color("458f94"))
+			for y: float in [0.5, 1.7]:
+				k.box(Vector3(0.62, y, 0), Vector3(1.2, 0.14, 0.12), Color("357c82"))
+			k.blob(Vector3(1.1, 1.05, 0.0), Vector3(0.06, 0.06, 0.12), Color("ffcf5c"), 4, 6)
+		"rail":
+			for x: float in [-1.42, 0.0, 1.42]:
+				k.box(Vector3(x, 0.5, 0), Vector3(0.12, 1.0, 0.12), DARK)
+			k.box(Vector3(0, 0.98, 0), Vector3(3.0, 0.1, 0.16), PALE)
+			k.box(Vector3(0, 0.55, 0), Vector3(3.0, 0.08, 0.08), WOOD)
+		"stairs", "stairs_long":
+			# Climbs toward -Z. The long kind carries on below the floor line to
+			# meet sloping ground.
+			var first := 0 if kind == "stairs" else -5
+			for i in range(first, 10):
+				var t := (i + 0.5) / 10.0
+				k.box(Vector3(0, t * LEVEL, STAIR_RUN - 1.5 - t * STAIR_RUN), Vector3(2.3, 0.1, 0.28), PALE if i % 2 else WOOD)
+			var from := first / 10.0
+			var mid := (from + 1.0) * 0.5
+			for x: float in [-1.18, 1.18]:
+				k.box(Vector3(x, mid * LEVEL - 0.08, STAIR_RUN - 1.5 - mid * STAIR_RUN), Vector3(0.1, 0.26, (1.0 - from) * Vector2(LEVEL, STAIR_RUN).length()), DARK, Basis(Vector3.RIGHT, atan2(LEVEL, STAIR_RUN)))
+		"post":
+			k.rod(Vector3.ZERO, Vector3(0, -1, 0), 0.13, 0.13, 6, DARK)
+		"pane":
+			k.box(Vector3(0, 1.25, 0), Vector3(2.7, 2.2, 0.05), Color("bfeef2"))
+		"window_pane":
+			k.box(Vector3(0, 1.5, 0), Vector3(1.6, 1.2, 0.04), Color("bfeef2"))
+		"workbench":
+			k.box(Vector3(0, 0.88, 0), Vector3(1.8, 0.12, 0.8), PALE)
+			for x: float in [-0.8, 0.8]:
+				k.box(Vector3(x, 0.42, 0), Vector3(0.12, 0.84, 0.7), DARK)
+			k.box(Vector3(0, 0.3, 0), Vector3(1.6, 0.08, 0.6), WOOD)
+			k.box(Vector3(-0.5, 1.0, 0.05), Vector3(0.5, 0.05, 0.16), STONE.lightened(0.1), Basis(Vector3.UP, 0.5))
+			k.box(Vector3(-0.78, 1.0, -0.1), Vector3(0.16, 0.07, 0.1), Color("e2604f"), Basis(Vector3.UP, 0.5))
+			k.rod(Vector3(0.35, 0.98, 0.15), Vector3(0.7, 0.98, -0.1), 0.03, 0.03, 5, WOOD)
+			k.box(Vector3(0.72, 0.99, -0.12), Vector3(0.2, 0.1, 0.1), STONE, Basis(Vector3.UP, 0.6))
+			k.box(Vector3(0.1, 0.43, 0), Vector3(0.4, 0.16, 0.3), PALE.darkened(0.1))
+		"campfire":
+			for i in 8:
+				var a := i * TAU / 8.0
+				k.blob(Vector3(cos(a) * 0.45, 0.07, sin(a) * 0.45), Vector3(0.16, 0.13, 0.14), STONE.darkened(0.1 * (i % 2)), 4, 5)
+			for i in 4:
+				var a := i * TAU / 4.0 + 0.4
+				k.rod(Vector3(cos(a) * 0.36, 0.08, sin(a) * 0.36), Vector3(0, 0.34, 0), 0.06, 0.05, 5, Color("6e4a30"))
+			for s: float in [-0.5, 0.5]:
+				k.rod(Vector3(s, 0, 0), Vector3(s, 0.85, 0), 0.03, 0.03, 4, DARK)
+			k.rod(Vector3(-0.55, 0.83, 0), Vector3(0.55, 0.83, 0), 0.025, 0.025, 4, DARK)
+		"flame":
+			for i in 5:
+				var a := i * TAU / 5.0
+				k.rod(Vector3(cos(a) * 0.1, 0.0, sin(a) * 0.1), Vector3(cos(a) * 0.05, 0.42 + 0.12 * (i % 2), sin(a) * 0.05), 0.11, 0.0, 5, MeshKit.glow(Color("ff9a3c") if i % 2 else Color("ffd25e"), 1.0))
+		"kiln":
+			k.rod(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.72, 0.66, 9, Color("a9806a"))
+			k.rod(Vector3(0, 0.9, 0), Vector3(0, 1.45, 0), 0.66, 0.3, 9, Color("b98d74"))
+			k.rod(Vector3(0, 1.4, 0), Vector3(0, 1.95, 0), 0.22, 0.2, 7, Color("8a6a5c"))
+			for i in 9:
+				var a := i * TAU / 9.0
+				k.box(Vector3(cos(a) * 0.7, 0.14, sin(a) * 0.7), Vector3(0.3, 0.28, 0.3), STONE.darkened(0.12 * (i % 2)), Basis(Vector3.UP, -a))
+			k.box(Vector3(0, 0.45, 0.62), Vector3(0.52, 0.5, 0.2), Color("3a2a2a"))
+		"sawbench":
+			k.box(Vector3(0, 0.8, 0), Vector3(2.0, 0.1, 1.0), PALE)
+			for x: float in [-0.85, 0.85]:
+				for z: float in [-0.4, 0.4]:
+					k.box(Vector3(x, 0.38, z), Vector3(0.12, 0.76, 0.12), DARK)
+			k.box(Vector3(0, 0.45, 0), Vector3(0.7, 0.4, 0.5), COPPER.darkened(0.15))
+			k.box(Vector3(0.62, 0.92, 0.32), Vector3(0.6, 0.12, 0.16), WOOD)
+		"blade":
+			k.rod(Vector3(0, 0, -0.02), Vector3(0, 0, 0.02), 0.36, 0.36, 12, Color("d5dce4"))
+			for i in 12:
+				var a := i * TAU / 12.0
+				k.fin(Vector3(cos(a) * 0.34, sin(a) * 0.34, 0), Vector3(cos(a + 0.2) * 0.46, sin(a + 0.2) * 0.46, 0), Vector3(cos(a + 0.35) * 0.34, sin(a + 0.35) * 0.34, 0), Color("b9c3cf"))
+		"chest":
+			k.box(Vector3(0, 0.28, 0), Vector3(1.1, 0.56, 0.7), WOOD)
+			k.box(Vector3(0, 0.66, 0), Vector3(1.14, 0.22, 0.74), PALE)
+			for x: float in [-0.42, 0.42]:
+				k.box(Vector3(x, 0.39, 0), Vector3(0.1, 0.8, 0.78), COPPER)
+			k.box(Vector3(0, 0.52, 0.38), Vector3(0.16, 0.2, 0.06), Color("ffcf5c"))
+		"trap":
+			for y: float in [0.06, 0.74]:
+				for s: float in [-0.55, 0.55]:
+					k.box(Vector3(s, y, 0), Vector3(0.08, 0.08, 1.2), DARK)
+					k.box(Vector3(0, y, s), Vector3(1.2, 0.08, 0.08), DARK)
+			for i in 5:
+				var p := -0.55 + i * 0.275
+				for s: float in [-0.55, 0.55]:
+					k.rod(Vector3(p, 0.06, s), Vector3(p, 0.74, s), 0.025, 0.025, 4, PALE)
+					k.rod(Vector3(s, 0.06, p), Vector3(s, 0.74, p), 0.025, 0.025, 4, PALE)
+				k.rod(Vector3(p, 0.74, -0.55), Vector3(p, 0.74, 0.55), 0.02, 0.02, 4, Color("d8c27a"))
+			k.rod(Vector3(0, 0.74, 0), Vector3(0, 2.4, 0), 0.02, 0.02, 4, Color("d8c27a"))
+			k.blob(Vector3(0, 2.5, 0), Vector3.ONE * 0.16, Color("ff4b3e"), 4, 7, 0.0, null, Color("ffffff"))
+		"planter":
+			k.box(Vector3(0, 0.2, 0), Vector3(1.8, 0.4, 1.0), WOOD)
+			for s: float in [-0.46, 0.46]:
+				k.box(Vector3(0, 0.38, s), Vector3(1.86, 0.12, 0.1), PALE)
+			for s: float in [-0.88, 0.88]:
+				k.box(Vector3(s, 0.38, 0), Vector3(0.1, 0.12, 1.0), PALE)
+		"soil_dry", "soil_wet":
+			k.box(Vector3(0, 0.4, 0), Vector3(1.66, 0.06, 0.84), Color("a98460") if kind == "soil_dry" else Color("5e4230"))
+		"barrel":
+			k.rod(Vector3(0, 0, 0), Vector3(0, 0.5, 0), 0.36, 0.44, 9, WOOD)
+			k.rod(Vector3(0, 0.5, 0), Vector3(0, 1.0, 0), 0.44, 0.37, 9, WOOD.lightened(0.06))
+			for y: float in [0.22, 0.78]:
+				k.rod(Vector3(0, y - 0.04, 0), Vector3(0, y + 0.04, 0), 0.435, 0.435, 9, COPPER.darkened(0.2))
+		"water_disc":
+			k.rod(Vector3(0, 0, 0), Vector3(0, 0.02, 0), 0.33, 0.33, 9, MeshKit.glow(Color("7fd3e6"), 0.1))
+		"bed":
+			k.box(Vector3(0, 0.2, 0), Vector3(1.2, 0.2, 2.2), DARK)
+			k.box(Vector3(0, 0.38, 0.02), Vector3(1.08, 0.2, 2.04), Color("f3ead8"))
+			k.box(Vector3(0, 0.46, 0.35), Vector3(1.14, 0.14, 1.4), Color("e2604f"))
+			k.box(Vector3(0, 0.47, -0.36), Vector3(1.14, 0.13, 0.12), Color("f7e9c8"))
+			k.box(Vector3(0, 0.54, -0.76), Vector3(0.7, 0.16, 0.4), Color.WHITE)
+			k.box(Vector3(0, 0.55, -1.08), Vector3(1.2, 0.9, 0.1), WOOD)
+		"lamp":
+			k.rod(Vector3.ZERO, Vector3(0, 1.25, 0), 0.06, 0.045, 6, DARK)
+			k.box(Vector3(0, 0.04, 0), Vector3(0.34, 0.08, 0.34), STONE)
+			for x: float in [-0.14, 0.14]:
+				for z: float in [-0.14, 0.14]:
+					k.box(Vector3(x, 1.42, z), Vector3(0.04, 0.36, 0.04), DARK)
+			k.box(Vector3(0, 1.25, 0), Vector3(0.32, 0.05, 0.32), DARK)
+			k.box(Vector3(0, 1.62, 0), Vector3(0.34, 0.07, 0.34), DARK)
+		"lamp_glow":
+			k.box(Vector3(0, 1.42, 0), Vector3(0.2, 0.28, 0.2), MeshKit.glow(Color("ffcf7a"), 1.0))
+		"table":
+			k.box(Vector3(0, 0.74, 0), Vector3(1.5, 0.1, 1.0), PALE)
+			for x: float in [-0.62, 0.62]:
+				for z: float in [-0.38, 0.38]:
+					k.box(Vector3(x, 0.35, z), Vector3(0.1, 0.7, 0.1), DARK)
+		"stool":
+			k.rod(Vector3(0, 0.4, 0), Vector3(0, 0.48, 0), 0.25, 0.25, 8, PALE)
+			for i in 3:
+				var a := i * TAU / 3.0
+				k.rod(Vector3(cos(a) * 0.14, 0.42, sin(a) * 0.14), Vector3(cos(a) * 0.22, 0, sin(a) * 0.22), 0.035, 0.03, 5, DARK)
+		"tank":
+			k.box(Vector3(0, 0.22, 0), Vector3(1.5, 0.44, 0.8), WOOD)
+			k.box(Vector3(0, 1.26, 0), Vector3(1.5, 0.06, 0.8), COPPER)
+			for x: float in [-0.72, 0.72]:
+				for z: float in [-0.37, 0.37]:
+					k.box(Vector3(x, 0.84, z), Vector3(0.06, 0.8, 0.06), COPPER)
+			k.box(Vector3(0, 0.47, 0), Vector3(1.4, 0.06, 0.7), Color("f0dca8"))
+			k.blob(Vector3(-0.45, 0.55, 0.1), Vector3(0.14, 0.12, 0.12), Color("ef7d8e"), 4, 6)
+		"tank_water":
+			k.box(Vector3(0, 0.84, 0), Vector3(1.4, 0.74, 0.7), Color("8fe0ea"))
+
+
+static func _posts(k: MeshKit) -> void:
+	for x: float in [-1.5, 1.5]:
+		k.box(Vector3(x, 1.25, 0), Vector3(0.2, 2.5, 0.2), DARK)
+
+
+## A roof finds its own shape: it slopes down at open sides and runs level into
+## the next roof. `mask` has a bit for each neighbour: 4 sides, then 4 corners.
+static func roof(mask: int) -> ArrayMesh:
+	return _cached("roof%d" % mask, func(k: MeshKit) -> void:
+		var rise := 1.05
+		var top := Vector3(0, rise, 0)
+		var ring: Array[Vector3] = []
+		for d in 4:
+			var v := Vector3(DIRS[d])
+			var w := Vector3(DIRS[(d + 1) % 4])
+			var side := mask >> d & 1
+			var corner := mask >> (4 + d) & 1
+			var full := side and (mask >> ((d + 1) % 4) & 1) and corner
+			var reach := 1.5 if side else 1.72
+			ring.append(v * reach + Vector3(0, rise if side else -0.12, 0))
+			var cx := 1.5 if side else 1.72
+			var cz := 1.5 if mask >> ((d + 1) % 4) & 1 else 1.72
+			ring.append(v * cx + w * cz + Vector3(0, rise if full else -0.12, 0))
+		var tile := [Color("d0584a"), Color("c24e42")]
+		for i in 8:
+			k.tri_out(top, ring[i], ring[(i + 1) % 8], tile[(i / 2) % 2], Vector3(0, -2, 0))
+			k.tri_out(top - Vector3(0, 0.1, 0), ring[i] - Vector3(0, 0.1, 0), ring[(i + 1) % 8] - Vector3(0, 0.1, 0), DARK.lightened(0.1), Vector3(0, 6, 0))
+			k.fin(ring[i], ring[(i + 1) % 8], ring[(i + 1) % 8] - Vector3(0, 0.1, 0), DARK)
+			k.fin(ring[i], ring[(i + 1) % 8] - Vector3(0, 0.1, 0), ring[i] - Vector3(0, 0.1, 0), DARK))
+
+
+## The solid part of a pod. Bits 0-3: open to that side. 4: no ceiling. 5: no floor.
+## Bits 6-9: pods all around the corner between side n and the next, so no post.
+static func pod(mask: int) -> ArrayMesh:
+	return _cached("pod%d" % mask, func(k: MeshKit) -> void:
+		for d in 4:
+			if not (mask >> (6 + d) & 1):
+				k.box((Vector3(DIRS[d]) + Vector3(DIRS[(d + 1) % 4])) * 1.42 + Vector3(0, 1.25, 0), Vector3(0.2, 2.5, 0.2), COPPER)
+		for d in 4:
+			var turn := dir_basis(d)
+			if not (mask >> d & 1):
+				k.box(turn * Vector3(0, 0.08, -1.42), Vector3(2.8, 0.2, 0.18), COPPER.darkened(0.1), turn)
+			k.box(turn * Vector3(0, 2.4, -1.42), Vector3(2.8, 0.2, 0.18), COPPER.darkened(0.1), turn)
+			if not (mask >> d & 1):
+				k.box(turn * Vector3(0, 1.25, -1.44), Vector3(0.1, 2.2, 0.1), COPPER, turn)
+		if not (mask & 32):
+			k.box(Vector3(0, -0.06, 0), Vector3(3.0, 0.14, 3.0), Color("74808f"))
+			for i in 5:
+				k.box(Vector3(0, 0.02, -1.1 + i * 0.55), Vector3(2.6, 0.04, 0.46), PALE if i % 2 else WOOD)
+		if not (mask & 16):
+			k.box(Vector3(0, 2.42, 0), Vector3(2.8, 0.1, 0.14), COPPER)
+			k.box(Vector3(0, 2.42, 0), Vector3(0.14, 0.1, 2.8), COPPER)
+			k.blob(Vector3(0, 2.32, 0), Vector3(0.18, 0.1, 0.18), MeshKit.glow(Color("ffdf9a"), 0.9), 4, 8))
+
+
+static func crop(kind: String, stage: int) -> ArrayMesh:
+	return _cached("crop_%s%d" % [kind, stage], func(k: MeshKit) -> void: _build_crop(k, kind, stage))
+
+
+static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
+	var size: float = [0.22, 0.5, 0.8, 1.0][stage]
+	for i in 4:
+		var at := Vector3(-0.6 + i * 0.4, 0.42, 0.14 if i % 2 else -0.14)
+		match kind:
+			"potato", "tomato":
+				var tall := (0.45 if kind == "potato" else 0.85) * size
+				if kind == "tomato" and stage > 0:
+					k.rod(at, at + Vector3(0, 0.95, 0), 0.02, 0.02, 4, DARK)
+				for j in 6:
+					var a := j * 1.1 + i
+					var up := at + Vector3(0, tall * (0.3 + 0.12 * j), 0)
+					k.fin(up, up + Vector3(cos(a), 0.5, sin(a)) * 0.26 * size, up + Vector3(cos(a + 0.6), 0.1, sin(a + 0.6)) * 0.2 * size, Color("5c9e48").lightened(0.05 * j))
+				if stage == 3:
+					for j in 3:
+						var a := j * 2.1 + i
+						if kind == "tomato":
+							k.blob(at + Vector3(cos(a) * 0.12, 0.35 + j * 0.2, sin(a) * 0.12), Vector3.ONE * 0.08, Color("e2483a"), 4, 6)
+						else:
+							k.blob(at + Vector3(cos(a) * 0.14, 0.02, sin(a) * 0.14), Vector3(0.1, 0.07, 0.08), Color("c99a5e"), 4, 6)
+			"pumpkin":
+				for j in 4:
+					var a := j * 1.6 + i
+					k.fin(at, at + Vector3(cos(a) * 0.3, 0.16, sin(a) * 0.3) * size, at + Vector3(cos(a + 0.7) * 0.24, 0.08, sin(a + 0.7) * 0.24) * size, Color("5f8d3a"))
+				if stage >= 2 and i % 2 == 0:
+					k.blob(at + Vector3(0.12, 0.1, 0), Vector3(0.2, 0.16, 0.2) * (0.5 if stage == 2 else 1.0), Color("a9b04a") if stage == 2 else Color("ee8a2c"), 5, 7)
+			"flax":
+				for j in 5:
+					var a := j * 1.3 + i
+					var foot := at + Vector3(cos(a), 0, sin(a)) * 0.08
+					var top := foot + Vector3(cos(a) * 0.06, 0.85 * size, sin(a) * 0.06)
+					k.fin(foot + Vector3(0.02, 0, 0), top, foot - Vector3(0.02, 0, 0), Color("9dbf6a"))
+					if stage >= 2:
+						k.box(top, Vector3.ONE * 0.07, Color("6f9be0") if stage == 2 else Color("d8c27a"))
+			"glow":
+				k.rod(at, at + Vector3(0, 0.45 * size, 0), 0.04, 0.03, 4, Color("6b5a3a"))
+				k.blob(at + Vector3(0, 0.5 * size, 0), Vector3(0.13, 0.16, 0.13) * size, MeshKit.glow(Color("ffb52e"), 0.25 + 0.75 * size), 4, 6)

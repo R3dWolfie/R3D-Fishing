@@ -1,0 +1,330 @@
+class_name Harvest
+extends Node3D
+## Trees, rocks, ore and everything else you gather. Places come from the baked
+## map; the host decides what is still standing.
+
+signal got(items: Dictionary)          # this player
+
+## tool "" means picked up by hand. `again` is seconds until it grows back.
+const KINDS := {
+	"palm": {"name": "Palm", "tool": "axe", "hp": 5, "gives": {"wood": 4, "coconut": 1}, "again": 600.0, "reach": 2.8, "tall": 1.2, "range": 260.0},
+	"pine": {"name": "Pine", "tool": "axe", "hp": 8, "gives": {"wood": 8}, "again": 700.0, "reach": 2.8, "tall": 1.2, "range": 420.0},
+	"boulder": {"name": "Boulder", "tool": "pick", "hp": 5, "gives": {"stone": 6}, "again": 600.0, "reach": 3.0, "tall": 0.5, "range": 130.0},
+	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 3}, "again": 600.0, "reach": 3.2, "tall": 0.4, "range": 75.0},
+	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.2, "tall": 0.3, "range": 75.0},
+	"driftwood": {"name": "Driftwood", "tool": "", "hp": 1, "gives": {"wood": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 80.0},
+	"pebble": {"name": "Stones", "tool": "", "hp": 1, "gives": {"stone": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 60.0},
+	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},
+	"kelp": {"name": "Kelp", "tool": "", "hp": 1, "gives": {"fibre": 3}, "again": 240.0, "reach": 3.4, "tall": 1.6, "range": 70.0},
+	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
+}
+
+var world: World
+var kinds := PackedStringArray()
+var spots := PackedVector3Array()
+var away := {}                         # host: index -> seconds until it's back
+var _nodes: Array[Node3D] = []
+var _there := PackedByteArray()
+var _hp := {}                          # host: index -> hits left
+var _near := {}                        # Vector2i of 8 m squares -> indices
+
+
+func _ready() -> void:
+	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/places.json"))
+	var meshes := {}
+	var paint := Scenery.material()
+	var swaying := Scenery.material(0.012)
+	for n: Array in places.nodes:
+		var kind: String = n[0]
+		if not meshes.has(kind):
+			meshes[kind] = _mesh(kind)
+		var at := Vector3(n[1], world.terrain.height(n[1], n[2]), n[2])
+		var i := spots.size()
+		kinds.append(kind)
+		spots.append(at)
+		_there.append(1)
+		var cell := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
+		_near.get_or_add(cell, []).append(i)
+		var node := Node3D.new()
+		node.transform = Transform3D(Basis(Vector3.UP, n[3]).scaled(Vector3.ONE * float(n[4])), at)
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[kind]
+		mi.material_override = swaying if kind == "kelp" else paint
+		mi.visibility_range_end = KINDS[kind].range
+		node.add_child(mi)
+		if kind in ["palm", "pine", "boulder"]:
+			var body := StaticBody3D.new()
+			var col := CollisionShape3D.new()
+			if kind == "boulder":
+				var ball := SphereShape3D.new()
+				ball.radius = 0.95
+				col.shape = ball
+			else:
+				var trunk := CylinderShape3D.new()
+				trunk.radius = 0.3
+				trunk.height = 4.0
+				col.shape = trunk
+				col.position.y = 1.8
+			body.add_child(col)
+			node.add_child(body)
+		add_child(node)
+		_nodes.append(node)
+
+
+func is_there(i: int) -> bool:
+	return _there[i] == 1
+
+
+func middle(i: int) -> Vector3:
+	return spots[i] + Vector3(0, KINDS[kinds[i]].tall, 0)
+
+
+## What the player is looking at and can reach, or -1.
+func aimed(eye: Vector3, look: Vector3) -> int:
+	var best := -1
+	var best_score := INF
+	var c := Vector2i(floori(eye.x / 8.0), floori(eye.z / 8.0))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i: int in _near.get(c + Vector2i(dx, dz), []):
+				if _there[i] == 0:
+					continue
+				var to := middle(i) - eye
+				var d := to.length()
+				if kinds[i] == "kelp":          # tall: any height along it counts
+					to.y = clampf(eye.y, spots[i].y, spots[i].y + 5.0) - eye.y
+					d = to.length()
+				if d > KINDS[kinds[i]].reach:
+					continue
+				var angle := look.angle_to(to) if d > 0.3 else 0.0
+				var score := angle + d * 0.12
+				if angle < 0.75 and score < best_score:
+					best = i
+					best_score = score
+	return best
+
+
+func _physics_process(delta: float) -> void:
+	if not Net.active or not multiplayer.is_server():
+		return
+	skip(delta)
+
+
+## Host: let time pass for everything that is growing back.
+func skip(seconds: float) -> void:
+	for i: int in away.keys():
+		away[i] -= seconds
+		if away[i] <= 0.0:
+			if world.base.covers(spots[i], 1.6):
+				away[i] = 60.0              # someone built here
+				continue
+			away.erase(i)
+			_hp.erase(i)
+			_set_there.rpc(i, true)
+
+
+func reset() -> void:
+	away.clear()
+	_hp.clear()
+	for i in _nodes.size():
+		_show(i, true)
+
+
+func load_state(state: Dictionary) -> void:
+	for key: String in state:
+		var i := key.to_int()
+		if i < _nodes.size():
+			away[i] = float(state[key])
+			_show(i, false)
+
+
+func save_state() -> Dictionary:
+	var out := {}
+	for i: int in away:
+		out[str(i)] = snappedf(away[i], 0.1)
+	return out
+
+
+func send_to(peer: int) -> void:
+	_set_gone.rpc_id(peer, PackedInt32Array(away.keys()))
+
+
+func _show(i: int, on: bool) -> void:
+	_there[i] = 1 if on else 0
+	var node := _nodes[i]
+	node.visible = on
+	node.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	for c in node.get_children():
+		if c is StaticBody3D:
+			c.collision_layer = 1 if on else 0
+
+
+# Players to host
+
+@rpc("any_peer", "reliable", "call_local")
+func request_hit(i: int, strength: int) -> void:
+	if not multiplayer.is_server() or i < 0 or i >= spots.size() or _there[i] == 0:
+		return
+	var p: Player = world.players.get(Net.sender())
+	if p == null or p.global_position.distance_to(spots[i]) > 9.0:
+		return
+	var kind: Dictionary = KINDS[kinds[i]]
+	_hp[i] = _hp.get(i, kind.hp) - clampi(strength, 1, 3)
+	if _hp[i] > 0:
+		_struck.rpc(i)
+		return
+	_hp.erase(i)
+	away[i] = kind.again * randf_range(0.85, 1.15)
+	_set_there.rpc(i, false)
+	var items: Dictionary = kind.gives.duplicate()
+	if kinds[i] == "tuft" and randf() < 0.3:
+		items[["seed_potato", "seed_flax"].pick_random()] = 1
+	_give.rpc_id(p.id, items)
+
+
+# Host to everyone
+
+@rpc("authority", "reliable", "call_local")
+func _struck(i: int) -> void:
+	var wood: bool = KINDS[kinds[i]].tool == "axe"
+	Sfx.play_at("chop" if wood else "clink", middle(i), 2.0, randf_range(0.9, 1.1), 50.0)
+	chips(middle(i), Color("c4986a") if wood else Color("a9a3b0"))
+	var node := _nodes[i]
+	var rest := node.rotation
+	var t := node.create_tween()
+	t.tween_property(node, "rotation", rest + Vector3(0.03, 0, 0.03), 0.05)
+	t.tween_property(node, "rotation", rest, 0.15)
+
+
+@rpc("authority", "reliable", "call_local")
+func _set_there(i: int, on: bool) -> void:
+	if on:
+		_show(i, true)
+		return
+	if kinds[i] in ["palm", "pine"] and _there[i] == 1:
+		_topple(i)
+	elif KINDS[kinds[i]].tool == "pick":
+		chips(middle(i), Color("a9a3b0"), 14)
+		Sfx.play_at("crumble", middle(i), 2.0, 1.0, 50.0)
+	_show(i, false)
+
+
+@rpc("authority", "reliable")
+func _set_gone(list: PackedInt32Array) -> void:
+	for i in list:
+		_show(i, false)
+
+
+@rpc("authority", "reliable", "call_local")
+func _give(items: Dictionary) -> void:
+	got.emit(items)
+
+
+func _topple(i: int) -> void:
+	## A copy falls over while the real one is already gone.
+	var copy := MeshInstance3D.new()
+	copy.mesh = (_nodes[i].get_child(0) as MeshInstance3D).mesh
+	copy.material_override = (_nodes[i].get_child(0) as MeshInstance3D).material_override
+	copy.transform = _nodes[i].transform
+	add_child(copy)
+	Sfx.play_at("treefall", middle(i), 4.0, 1.0, 70.0)
+	var t := copy.create_tween()
+	t.tween_property(copy, "rotation:x", copy.rotation.x + 1.5, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(copy, "scale", Vector3.ONE * 0.01, 0.4).set_delay(0.4)
+	t.tween_callback(copy.queue_free)
+
+
+func chips(at: Vector3, color: Color, n := 6) -> void:
+	for c in n:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE * randf_range(0.05, 0.12)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color.darkened(randf() * 0.25)
+		box.material = mat
+		mi.mesh = box
+		mi.position = at
+		add_child(mi)
+		var out := Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * 0.9
+		var t := mi.create_tween()
+		t.tween_property(mi, "position", at + out, 0.25).set_ease(Tween.EASE_OUT)
+		t.tween_property(mi, "position", at + out * 1.5 - Vector3(0, 1.6, 0), 0.35)
+		t.tween_callback(mi.queue_free)
+
+
+static func _mesh(kind: String) -> ArrayMesh:
+	var k := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind)
+	match kind:
+		"palm":
+			var p := Vector3.ZERO
+			for i in 6:
+				var q := p + Vector3(0.45 * (0.3 + i * 0.16), 0.85, 0)
+				k.rod(p, q, 0.24 - i * 0.02, 0.22 - i * 0.02, 6, Color("9a7350").lightened(0.06 * (i % 2)))
+				p = q
+			for i in 8:
+				var a := TAU * i / 8.0
+				var out := Vector3(cos(a), 0, sin(a))
+				var side := out.cross(Vector3.UP) * 0.42
+				var mid := p + out * 1.2 + Vector3(0, 0.45, 0)
+				var tip := p + out * 2.5 - Vector3(0, 0.55, 0)
+				var green := Color("5c9e48").lerp(Color("7bbd55"), rng.randf())
+				k.fin(p, mid + side, mid - side, green)
+				k.fin(mid + side, tip, mid - side, green.darkened(0.08))
+			for i in 3:
+				k.blob(p + Vector3(cos(i * 2.1) * 0.25, -0.2, sin(i * 2.1) * 0.25), Vector3.ONE * 0.18, Color("6e4a30"), 4, 5)
+		"pine":
+			k.rod(Vector3.ZERO, Vector3(0, 2.2, 0), 0.32, 0.22, 7, Color("6f4f3a"))
+			for i in 4:
+				var y := 1.5 + i * 1.35
+				k.rod(Vector3(0, y, 0), Vector3(0, y + 2.1, 0), 1.75 - i * 0.36, 0.04, 8, Color("3f7a52").lerp(Color("5c9c63"), i / 4.0))
+		"boulder":
+			k.blob(Vector3(0, 0.45, 0), Vector3(1.15, 0.95, 1.0), Color("8b8990"), 4, 6, 0.16, rng)
+			k.blob(Vector3(0.8, 0.15, 0.5), Vector3(0.5, 0.45, 0.45), Color("7d7a80"), 4, 5, 0.1, rng)
+		"copper":
+			k.blob(Vector3(0, 0.3, 0), Vector3(0.85, 0.65, 0.75), Color("5d6876"), 4, 6, 0.14, rng)
+			for i in 7:
+				var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.2, 1), rng.randf_range(-1, 1)).normalized()
+				k.box(Vector3(0, 0.3, 0) + d * Vector3(0.78, 0.6, 0.7), Vector3.ONE * rng.randf_range(0.18, 0.3), MeshKit.glow(Color("f09a58"), 0.18), Basis(d.cross(Vector3.UP).normalized(), 0.8))
+		"scrap":
+			k.box(Vector3(0, 0.2, 0), Vector3(1.3, 0.1, 0.9), Color("7c6f74"), Basis(Vector3.BACK, 0.35))
+			k.box(Vector3(0.4, 0.25, 0.3), Vector3(0.9, 0.08, 0.7), Color("a5624a"), Basis(Vector3(1, 0, 1).normalized(), -0.7))
+			k.rod(Vector3(-0.5, -0.1, 0.2), Vector3(0.1, 1.0, -0.1), 0.08, 0.08, 6, Color("8d98a8"))
+		"driftwood":
+			k.rod(Vector3(-0.6, 0.08, 0), Vector3(0.55, 0.12, 0.1), 0.12, 0.08, 6, Color("b7a68c"))
+			k.rod(Vector3(0.0, 0.12, 0.05), Vector3(0.3, 0.38, -0.2), 0.05, 0.02, 5, Color("a6957b"))
+		"pebble":
+			for p: Vector3 in [Vector3(0, 0.08, 0), Vector3(0.28, 0.06, 0.12), Vector3(-0.1, 0.05, 0.26)]:
+				k.blob(p, Vector3(0.2, 0.14, 0.17) * (1.2 - p.x), Color("93949c").darkened(absf(p.x) * 0.4), 4, 6)
+		"tuft":
+			for i in 11:
+				var a := i * 2.4
+				var b := Vector3(cos(a), 0, sin(a)) * 0.05 * sqrt(i)
+				k.fin(b + Vector3(0.05, 0, 0), b * 3.0 + Vector3(0, 0.5 + 0.2 * (i % 3), 0), b - Vector3(0.05, 0, 0), Color("a9c95a").lerp(Color("d9cf74"), rng.randf()))
+		"kelp":
+			for strand in 4:
+				var base := Vector3(cos(strand * 1.7), 0, sin(strand * 1.7)) * 0.4
+				var tall := 5 + strand * 2
+				for i in tall:
+					var a := base + Vector3(0, i * 0.6, 0)
+					var w := 0.13 * (1.0 - 0.6 * i / tall)
+					k.fin(a + Vector3(w, 0, 0), a + Vector3(0, 0.6, 0), a - Vector3(w, 0, 0), Color("4c8a3f"))
+					var turn := i * 1.9 + strand
+					var leaf := Vector3(cos(turn), 0.35, sin(turn)) * 0.75
+					k.fin(a, a + leaf + Vector3(0, 0.2, 0), a + leaf * 0.5 - Vector3(0, 0.14, 0), Color("7cb04a") if i % 2 else Color("629c42"))
+		"sandpile":
+			k.rod(Vector3(0, -0.1, 0), Vector3(0, 0.3, 0), 0.85, 0.12, 8, Color("fbeec4"))
+			k.rod(Vector3(0.6, -0.1, 0.3), Vector3(0.6, 0.15, 0.3), 0.45, 0.08, 7, Color("f3dfa8"))
+	return k.commit()
+
+
+## Is a standing tree or rock within `r` of this spot?
+func covers(at: Vector3, r: float) -> bool:
+	var c := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i: int in _near.get(c + Vector2i(dx, dz), []):
+				if _there[i] == 1 and kinds[i] in ["palm", "pine", "boulder", "copper", "scrap"] and Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
+					return true
+	return false

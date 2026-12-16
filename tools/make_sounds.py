@@ -51,6 +51,25 @@ p = 2 * np.pi * np.cumsum(f) / SR
 r = np.tanh(3 * (np.sin(p) + 0.6 * np.sin(2.02 * p) + 0.4 * np.sin(3.01 * p))) + 0.9 * band(noise(len(x)), 70, 700) * (0.5 + 0.5 * np.sin(2 * np.pi * 23 * x))
 save("roar", r * np.sin(np.pi * np.minimum(1, x / 3.4) ** 0.6) ** 1.3, 0.95)
 
+x = t(0.22); save("chop", band(noise(len(x)), 250, 2200) * env(x, 0.001, 0.035) + 0.9 * sweep(x, 330, 140) * env(x, 0.001, 0.05), 0.85)
+x = t(0.3); save("clink", (np.sin(2 * np.pi * 2350 * x) + 0.6 * np.sin(2 * np.pi * 3720 * x)) * np.exp(-x / 0.05) + band(noise(len(x)), 600, 5000) * np.exp(-x / 0.02), 0.6)
+x = t(0.7); g = band(noise(len(x)), 150, 2600) * np.exp(-x / 0.16)
+for s0 in (0.07, 0.14, 0.2, 0.29, 0.38):
+    n0 = int(s0 * SR); b = t(0.06); g[n0:n0 + len(b)] += band(noise(len(b)), 200, 1800) * np.exp(-b / 0.018) * rng.uniform(0.5, 1.0)
+save("crumble", g, 0.8)
+x = t(1.7); g = band(noise(len(x)), 180, 1500) * np.clip((x - 0.15) / 1.0, 0, 1) ** 2 * (x < 1.2) * 0.35 + np.sign(np.sin(2 * np.pi * np.cumsum(38 + 20 * x) / SR)) * band(noise(len(x)), 200, 1800) * (x < 1.0) * 0.5
+n0 = int(1.15 * SR); b = t(0.5); g[n0:n0 + len(b)] += 1.3 * sweep(b, 120, 40) * env(b, 0.002, 0.12) + band(noise(len(b)), 200, 3000) * env(b, 0.002, 0.14)
+save("treefall", g, 0.9)
+g = np.zeros(int(SR * 0.36))
+for s0 in (0.0, 0.13):
+    b = t(0.18); n0 = int(s0 * SR); g[n0:n0 + len(b)] += (0.8 * sweep(b, 420, 210) + 0.5 * np.sin(2 * np.pi * 1500 * b) * np.exp(-b / 0.01)) * env(b, 0.001, 0.04) + band(noise(len(b)), 400, 3000) * env(b, 0.001, 0.02)
+save("build", g, 0.85)
+x = t(0.5); save("door", np.sign(np.sin(2 * np.pi * np.cumsum(95 + 70 * np.sin(2 * np.pi * 1.6 * x)) / SR)) * band(noise(len(x)), 300, 2400) * np.sin(np.pi * x / 0.5) * 0.5 + np.roll(sweep(x, 190, 80) * env(x, 0.001, 0.04), int(0.38 * SR)), 0.6)
+x = t(0.5); save("eat", band(noise(len(x)), 500, 3600) * (np.exp(-(x % 0.16) / 0.03)), 0.6)
+save("pickup", notes([659.3, 880.0], 0.05, 0.18), 0.4)
+x = t(0.9); save("pour", band(noise(len(x)), 700, 5200) * np.sin(np.pi * x / 0.9) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * x)), 0.5)
+x = t(1.5); save("saw", (np.tanh(2 * np.sin(2 * np.pi * np.cumsum(330 + 60 * np.sin(np.pi * x / 1.5)) / SR)) * 0.35 + band(noise(len(x)), 1200, 7000) * 0.8) * np.sin(np.pi * x / 1.5) ** 0.6, 0.6)
+
 # Loops: band() works on the whole circle, so the ends already meet.
 n = SR * 8; x = np.arange(n) / SR
 swell = 0.45 + 0.35 * np.sin(2 * np.pi * x / 4) + 0.2 * np.sin(2 * np.pi * x * 3 / 8 + 1)

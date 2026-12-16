@@ -1,10 +1,13 @@
 #!/bin/sh
-# Host and guest as two separate copies of the game.
+# Host and guest as two separate copies of the game, for both co-op tests.
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-run() { timeout 300 nice -n 19 godot --headless --audio-driver Dummy --path . res://tests/coop.tscn -- --role=$1 --save="$tmp/$1.json" >"$tmp/$1.log" 2>&1; }
-run host & host=$!
-run guest; guest=$?
-wait $host; host=$?
-for who in host guest; do echo "== $who"; grep -E '^(PASS|FAIL|RESULT|guest)|ERROR' "$tmp/$who.log" | grep -v 'still in use'; done
-[ $host = 0 ] && [ $guest = 0 ]
+bad=0
+for name in coop coop_base; do
+	run() { timeout 300 nice -n 19 taskset -c $2 godot --headless --audio-driver Dummy --path . res://tests/$name.tscn -- --role=$1 --save="$tmp/$1-$name.json" >"$tmp/$1.log" 2>&1; }
+	run host 16,17 & host=$!
+	run guest 18,19 || bad=1
+	wait $host || bad=1
+	for who in host guest; do echo "== $name, $who"; grep -E '^(PASS|FAIL|RESULT|guest| )|ERROR' "$tmp/$who.log" | grep -vE 'still in use|leaked'; done
+done
+exit $bad

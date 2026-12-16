@@ -44,6 +44,7 @@ var _hook_was := {}              # peer -> hook depth at the last look
 var _next_id := 1
 var _snap_left := 0.0
 var _lure_left := 0.0
+var _follow_left := 1.0
 var _respawns: Array = []        # [{species, school, left}]
 
 
@@ -72,10 +73,19 @@ func clear() -> void:
 	_next_id = 1
 
 
-func _home_for(species: int) -> Vector3:
+## A place to live. With `around` it's near a player but out of sight.
+func _home_for(species: int, around := Vector3.INF) -> Vector3:
 	var band: Vector2 = FishDB.get_species(species).depth
+	for attempt in 60 if around != Vector3.INF else 0:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(38.0, 75.0)
+		var p := Vector2(around.x + cos(a) * r, around.z + sin(a) * r)
+		var ground := -world.terrain.height(p.x, p.y)
+		if ground > band.x + 2.0:
+			return Vector3(p.x, -rng.randf_range(band.x, minf(band.y, ground - 1.0)), p.y)
+	if around != Vector3.INF:
+		return Vector3.INF
 	for attempt in 200:
-		# Mostly in reach of the pier, some further out to find by swimming.
 		var near := rng.randf() < 0.65
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * (32.0 if near else 125.0)
@@ -123,10 +133,49 @@ func _physics_process(delta: float) -> void:
 		if r.left <= 0.0:
 			_respawns.erase(r)
 			_add_fish(r.species, r.school)
+	_follow_left -= delta
+	if _follow_left <= 0.0:
+		_follow_left = 1.0
+		_follow_players()
 	_snap_left -= delta
 	if _snap_left <= 0.0:
 		_snap_left = SNAPSHOT_EVERY
 		_send_snapshot()
+
+
+## Fish nobody is near move house to where somebody is.
+func _follow_players() -> void:
+	var people: Array = world.players.values()
+	if people.is_empty():
+		return
+	var moved := 0
+	for f: Fish in fish.values():
+		if f.mode != Mode.SWIM or f.school >= 0:
+			continue
+		var near := INF
+		for p: Player in people:
+			near = minf(near, Vector2(p.global_position.x - f.pos.x, p.global_position.z - f.pos.z).length())
+		if near > 135.0:
+			var home := _home_for(f.species, people.pick_random().global_position)
+			if home != Vector3.INF:
+				f.home = home
+				f.pos = home
+				f.goal = home
+				moved += 1
+				if moved >= 6:
+					break
+	for s: Dictionary in _schools:
+		var near := INF
+		for p: Player in people:
+			near = minf(near, Vector2(p.global_position.x - s.home.x, p.global_position.z - s.home.z).length())
+		if near > 135.0:
+			var home := _home_for(0, people.pick_random().global_position)
+			if home != Vector3.INF:
+				s.home = home
+				s.goal = home
+				for f: Fish in fish.values():
+					if f.school >= 0 and _schools[f.school] == s and f.mode == Mode.SWIM:
+						f.pos = home + f.offset
 
 
 func _wander(home: Vector3, species: int) -> Vector3:

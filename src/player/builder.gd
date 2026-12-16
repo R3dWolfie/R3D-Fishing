@@ -1,0 +1,188 @@
+class_name Builder
+extends Node
+## Build mode. Looks at every free slot around you and offers the one closest to
+## where you're looking, so pieces always land on the grid.
+
+const REACH := 8.5
+const NUDGES: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2), Vector2(2, 1), Vector2(-2, 1), Vector2(1, 2), Vector2(1, -2), Vector2(2, -1), Vector2(-2, -1), Vector2(-1, 2), Vector2(-1, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2), Vector2(-2, -2), Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]
+
+var player: Player
+var kind := ""                   # what we're placing, "" for nothing
+var why := ""                    # why it can't go here
+var target := 0                  # piece we're pointing at, for taking down
+var _turns := 0
+var _cell := Vector3i.ZERO
+var _dir := 0
+var _pos := Vector3.ZERO
+var _yaw := 0.0
+var _look_left := 0.0
+var _ghost := Node3D.new()
+var _ghost_mesh := MeshInstance3D.new()
+var _ghost_kind := ""
+var _mat := StandardMaterial3D.new()
+
+
+func _ready() -> void:
+	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat.no_depth_test = false
+	_ghost.top_level = true
+	_ghost.visible = false
+	_ghost_mesh.material_override = _mat
+	_ghost_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.add_child(_ghost_mesh)
+	add_child(_ghost)
+
+
+func choose(piece: String) -> void:
+	kind = piece
+	_turns = 0
+	_look_left = 0.0
+
+
+func _process(_delta: float) -> void:
+	if player.held != "hammer" or player.frozen or player.asleep or kind.is_empty():
+		_ghost.visible = false
+
+
+## Called every physics tick while the hammer is out.
+func run(aimed: Base.Piece) -> void:
+	var base := player.world.base
+	target = aimed.id if aimed != null else 0
+	if Controls.tapped("pick_piece"):
+		player.hands.wants_panel.emit("build", 0)
+		return
+	if Controls.tapped("take_down"):
+		if target == 0:
+			player.hands._say("Look at the piece you want gone")
+		else:
+			var no := base.take_down(target)
+			if no:
+				player.hands._say(no)
+			else:
+				player.swing()
+		return
+	if kind.is_empty():
+		return
+	if Controls.tapped("line_down") or Controls.tapped("turn"):
+		_turns += 1
+		_look_left = 0.0
+	elif Controls.tapped("line_up"):
+		_turns -= 1
+		_look_left = 0.0
+	_look_left -= get_physics_process_delta_time()
+	if _look_left <= 0.0:
+		_look_left = 0.06
+		if Pieces.LIST[kind].slot == "free":
+			_aim_free()
+		else:
+			_aim_slot()
+	_draw()
+	if Controls.tapped("reel"):
+		player.swing()
+		if why.is_empty():
+			why = base.build(kind, _cell, _dir, _pos, _yaw)
+		if why:
+			player.hands._say(why)
+			Sfx.play("tick", -4.0, 0.6)
+		_look_left = 0.0
+
+
+func _facing() -> int:
+	## The grid direction we're looking in.
+	var f := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
+	if absf(f.x) > absf(f.z):
+		return 0 if f.x > 0.0 else 2
+	return 1 if f.z > 0.0 else 3
+
+
+func _aim_slot() -> void:
+	var base := player.world.base
+	var slot: String = Pieces.LIST[kind].slot
+	var eye := player.eye()
+	var look := player.look_basis() * Vector3.FORWARD
+	var here := Pieces.cell_of(eye)
+	var options: Array = []
+	for dl in range(-2, 3):
+		for dx in range(-3, 4):
+			for dz in range(-3, 4):
+				var c := here + Vector3i(dx, dl, dz)
+				var mid := Pieces.center(c)
+				for d: int in ([0, 1] if slot == "edge" else [posmod(_facing() + _turns, 4)]):
+					var k := Base.slot_key(kind, c, d)
+					if base.slots.has(k):
+						continue
+					var at := mid
+					if slot == "edge":
+						at = Base._edge_mid(k) + Vector3(0, 1.0, 0)
+					elif slot == "volume":
+						at.y += 1.0
+					var to := at - eye
+					var far := to.length()
+					if far > REACH:
+						continue
+					var angle := look.angle_to(to) if far > 0.2 else 0.0
+					if angle < 0.7:
+						options.append([angle + far * 0.03, c, d])
+	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	why = "Nowhere to put it"
+	for i in mini(options.size(), 26):
+		var no := base.why_not(kind, options[i][1], options[i][2])
+		if i == 0:
+			why = no
+			_cell = options[0][1]
+			_dir = options[0][2]
+		if no.is_empty():
+			why = ""
+			_cell = options[i][1]
+			_dir = options[i][2]
+			return
+
+
+func _aim_free() -> void:
+	var eye := player.eye()
+	var look := player.look_basis() * Vector3.FORWARD
+	var space := player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, 1))
+	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
+	if hit.is_empty() or hit.normal.y < 0.6:
+		# Looking past the floor or at a wall: drop straight down from there.
+		if not hit.is_empty():
+			at += hit.normal * 0.6
+		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 5, 0), 1))
+		if not down.is_empty():
+			at = down.position
+	_pos = Vector3(snappedf(at.x, 0.25), at.y, snappedf(at.z, 0.25))
+	_pos.y = player.world.base._surface_under(Vector3(_pos.x, at.y, _pos.z))
+	_yaw = snappedf(player.yaw + PI, PI / 4) + _turns * PI / 4
+	var base := player.world.base
+	why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+	if why.is_empty():
+		return
+	# Nudge it clear of walls and neighbours before giving up.
+	for step: Vector2 in NUDGES:
+		var p := _pos + Vector3(step.x, 0, step.y) * 0.25
+		p.y = base._surface_under(p)
+		if absf(p.y - _pos.y) < 0.3 and base.why_not(kind, Vector3i.ZERO, 0, p, _yaw).is_empty():
+			_pos = p
+			why = ""
+			return
+
+
+func _draw() -> void:
+	if _ghost_kind != kind:
+		_ghost_kind = kind
+		_ghost_mesh.mesh = Pieces.pod(0) if kind == "pod" else (Pieces.roof(0) if kind == "roof" else Pieces.plain(kind))
+	_ghost.visible = true
+	_mat.albedo_color = Color(0.45, 1.0, 0.85, 0.5) if why.is_empty() else Color(1.0, 0.35, 0.3, 0.4)
+	_ghost_mesh.basis = Basis.IDENTITY
+	match Pieces.LIST[kind].slot:
+		"free":
+			_ghost.global_transform = Transform3D(Basis(Vector3.UP, _yaw), _pos)
+		"edge":
+			var k := Base.slot_key(kind, _cell, _dir)
+			_ghost.global_transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), Base._edge_mid(k))
+		_:
+			_ghost.global_transform = Transform3D(Basis.IDENTITY, Pieces.center(_cell))
+			if kind in ["stairs", "hatch"]:
+				_ghost_mesh.basis = Pieces.dir_basis(_dir)

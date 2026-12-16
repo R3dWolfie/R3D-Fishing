@@ -1,7 +1,7 @@
 extends Node
 ## Plays the sounds in assets/sounds by name.
 
-const NAMES := ["bite", "cast", "chomp", "click", "coin", "creak", "gasp", "jingle", "plop", "reel", "roar", "snap", "splash", "step", "tick"]
+const NAMES := ["build", "chop", "clink", "crumble", "door", "eat", "pickup", "pour", "saw", "treefall", "bite", "cast", "chomp", "click", "coin", "creak", "gasp", "jingle", "plop", "reel", "roar", "snap", "splash", "step", "tick"]
 
 var _streams := {}
 var _flat: Array[AudioStreamPlayer] = []

@@ -6,6 +6,8 @@ const KEYS := {
 	"up": [KEY_SPACE], "down": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT],
 	"interact": [KEY_E], "lamp": [KEY_F], "bait": [KEY_B], "log": [KEY_TAB],
 	"menu": [KEY_ESCAPE], "fullscreen": [KEY_F11],
+	"slot1": [KEY_1], "slot2": [KEY_2], "slot3": [KEY_3], "slot4": [KEY_4], "slot5": [KEY_5],
+	"last_tool": [KEY_Q], "take_down": [KEY_X], "turn": [KEY_R],
 }
 
 var menu_open := true
@@ -18,7 +20,7 @@ func _enter_tree() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
-	for pair: Array in [["reel", MOUSE_BUTTON_LEFT], ["line_down", MOUSE_BUTTON_WHEEL_DOWN], ["line_up", MOUSE_BUTTON_WHEEL_UP]]:
+	for pair: Array in [["reel", MOUSE_BUTTON_LEFT], ["pick_piece", MOUSE_BUTTON_RIGHT], ["line_down", MOUSE_BUTTON_WHEEL_DOWN], ["line_up", MOUSE_BUTTON_WHEEL_UP]]:
 		InputMap.add_action(pair[0])
 		var ev := InputEventMouseButton.new()
 		ev.button_index = pair[1]

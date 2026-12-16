@@ -80,6 +80,13 @@ func _title() -> void:
 		_title())
 	who.add_child(swatch)
 
+	var known := World.peek(Save.world_slot)
+	var slot := UiKit.button("World %d, %s" % [Save.world_slot, "day %d" % known.day if known else "new"], Color("d08a4a"))
+	slot.pressed.connect(func() -> void:
+		Save.world_slot = Save.world_slot % 3 + 1
+		Save.store()
+		_title())
+	_col.add_child(slot)
 	var solo := UiKit.button("Play solo")
 	solo.pressed.connect(func() -> void:
 		Save.store()
@@ -118,7 +125,7 @@ func _title() -> void:
 
 
 func _pause() -> void:
-	_fresh(500)
+	_fresh(620)
 	if Net.roster.size() > 1 or multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		var names: Array[String] = []
 		for id: int in Net.roster:
@@ -144,7 +151,7 @@ func _pause() -> void:
 	keys.columns = 4
 	keys.add_theme_constant_override("h_separation", 18)
 	_col.add_child(keys)
-	for pair: Array in [["LMB", "Cast, hook, reel"], ["Wheel", "Hook depth"], ["B", "Glow bait"], ["E", "Use, pick up"], ["F", "Lamp"], ["Tab", "Fish log"], ["Space", "Jump, swim up"], ["Ctrl", "Swim down"], ["F11", "Fullscreen"]]:
+	for pair: Array in [["LMB", "Use what you hold"], ["Wheel", "Hook depth, turn piece"], ["1 to 5", "Tools"], ["Q", "Last tool"], ["E", "Use, pick up"], ["Tab", "Pack, crafting"], ["RMB", "Pick a piece"], ["X", "Take down"], ["B", "Glow bait"], ["F", "Lamp"], ["Space", "Jump, swim up"], ["Ctrl", "Swim down"], ["F11", "Fullscreen"]]:
 		keys.add_child(UiKit.label(pair[0], 20, UiKit.SEA.darkened(0.3), false))
 		keys.add_child(UiKit.label(pair[1], 20, UiKit.INK, false))
 	var leave := UiKit.button("Leave", Color("8a6a5c"))

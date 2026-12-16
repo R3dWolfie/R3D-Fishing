@@ -49,7 +49,7 @@ func box(center: Vector3, size: Vector3, col: Color, turn := Basis.IDENTITY) -> 
 		quad_out(p[f[0]], p[f[1]], p[f[2]], p[f[3]], col, center)
 
 
-func rod(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, col: Color) -> void:
+func rod(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, col: Color, capped := true) -> void:
 	var axis := (to - from).normalized()
 	var side := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()
 	var up := axis.cross(side)
@@ -60,8 +60,9 @@ func rod(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, col: Colo
 		var da := side * cos(a) + up * sin(a)
 		var db := side * cos(b) + up * sin(b)
 		quad_out(from + da * r0, from + db * r0, to + db * r1, to + da * r1, col, mid)
-		tri_out(from, from + da * r0, from + db * r0, col, mid)
-		tri_out(to, to + da * r1, to + db * r1, col, mid)
+		if capped:
+			tri_out(from, from + da * r0, from + db * r0, col, mid)
+			tri_out(to, to + da * r1, to + db * r1, col, mid)
 
 
 func blob(center: Vector3, radii: Vector3, col: Color, rings := 5, sides := 7, wobble := 0.0, rng: RandomNumberGenerator = null, under := Color(0, 0, 0, 0)) -> void:

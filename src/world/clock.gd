@@ -1,0 +1,65 @@
+class_name Clock
+extends Node
+## World time, run by the host. One day is DAY seconds; 0 is sunrise.
+
+const DAY := 840.0
+const NIGHT_AT := 0.68            # share of the day that is light
+const MORNING := 0.04
+
+static var now := DAY * 0.08
+signal new_day(day: int)
+
+var _send_left := 0.0
+
+
+static func day() -> int:
+	return int(now / DAY) + 1
+
+
+## 0 at sunrise, 1 at the next sunrise.
+static func part() -> float:
+	return fposmod(now / DAY, 1.0)
+
+
+static func is_night() -> bool:
+	return part() > NIGHT_AT
+
+
+## How high the sun is: 1 at noon, 0 at the horizon, -1 at midnight.
+static func sun() -> float:
+	var p := part()
+	if p < NIGHT_AT:
+		return sin(PI * p / NIGHT_AT)
+	return -sin(PI * (p - NIGHT_AT) / (1.0 - NIGHT_AT))
+
+
+func _process(delta: float) -> void:
+	if not Net.active:
+		return
+	var before := day()
+	now += delta
+	if multiplayer.is_server():
+		_send_left -= delta
+		if _send_left <= 0.0:
+			_send_left = 5.0
+			_set_now.rpc(now)
+	if day() != before:
+		new_day.emit(day())
+
+
+## Host: jump ahead to morning. Returns how many seconds were skipped.
+func sleep() -> float:
+	var to := (floorf(now / DAY) + 1.0 + MORNING) * DAY
+	var skipped := to - now
+	_set_now.rpc(to)
+	new_day.emit(day())
+	return skipped
+
+
+func send_to(peer: int) -> void:
+	_set_now.rpc_id(peer, now)
+
+
+@rpc("authority", "reliable", "call_local")
+func _set_now(value: float) -> void:
+	now = value

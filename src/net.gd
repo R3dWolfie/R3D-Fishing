@@ -8,7 +8,7 @@ signal roster_changed
 
 const PORT := 24565
 const MAX_PLAYERS := 4
-const VERSION := 1
+const VERSION := 2
 
 var active := false
 var roster := {}    # peer id -> {name, color}

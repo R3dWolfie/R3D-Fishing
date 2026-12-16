@@ -1,0 +1,254 @@
+class_name Items
+## Every item and every recipe.
+
+const STACK := 20
+
+## name, what it's for. `food` is how much hunger it fills, `buff` what it gives.
+const LIST := {
+	"wood": {"name": "Wood"},
+	"plank": {"name": "Plank"},
+	"stone": {"name": "Stone"},
+	"fibre": {"name": "Fibre"},
+	"rope": {"name": "Rope"},
+	"sand": {"name": "Sand"},
+	"glass": {"name": "Glass"},
+	"copper_ore": {"name": "Copper ore"},
+	"copper": {"name": "Copper"},
+	"scrap": {"name": "Ship scrap"},
+	"coconut": {"name": "Coconut", "food": 10},
+	"potato": {"name": "Potato", "food": 6},
+	"tomato": {"name": "Tomato", "food": 9},
+	"pumpkin": {"name": "Pumpkin", "food": 14},
+	"seed_potato": {"name": "Potato eyes", "crop": "potato"},
+	"seed_tomato": {"name": "Tomato seeds", "crop": "tomato"},
+	"seed_pumpkin": {"name": "Pumpkin seeds", "crop": "pumpkin"},
+	"seed_flax": {"name": "Flax seeds", "crop": "flax"},
+	"grilled_fish": {"name": "Grilled fish", "food": 30},
+	"baked_potato": {"name": "Baked potato", "food": 24},
+	"fish_stew": {"name": "Fish stew", "food": 55, "buff": "full", "about": "You stay full twice as long"},
+	"eel_noodles": {"name": "Eel noodles", "food": 45, "buff": "lungs", "about": "A third more air"},
+	"grump_chili": {"name": "Grump chili", "food": 45, "buff": "grip", "about": "The line takes more strain"},
+	"lantern_soup": {"name": "Lantern soup", "food": 60, "buff": "eyes", "about": "You see in the dark deep"},
+	"pumpkin_pie": {"name": "Pumpkin pie", "food": 50, "buff": "legs", "about": "Run and swim faster"},
+}
+
+const BUFF_SECONDS := 420.0
+const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs"}
+
+## Tools are owned once and never break.
+const TOOLS := {
+	"rod": {"name": "Rod"},
+	"axe": {"name": "Stone axe", "hits": 1},
+	"pick": {"name": "Stone pickaxe", "hits": 1},
+	"hammer": {"name": "Hammer"},
+	"can": {"name": "Watering can"},
+	"copper_axe": {"name": "Copper axe", "hits": 2, "better": "axe"},
+	"copper_pick": {"name": "Copper pickaxe", "hits": 2, "better": "pick"},
+	"big_pack": {"name": "Big pack", "worn": true, "about": "8 more slots"},
+	"flippers": {"name": "Flippers", "worn": true, "about": "Swim faster"},
+}
+const HOTBAR := ["rod", "axe", "pick", "hammer", "can"]
+
+## at: where it's made. Costs starting with "fish:" take a fish from your catch.
+## Stations with `seconds` work through a queue on their own.
+const RECIPES := [
+	{"at": "hand", "gives": "hammer", "cost": {"wood": 2, "stone": 2}},
+	{"at": "hand", "gives": "axe", "cost": {"wood": 2, "stone": 3, "fibre": 2}},
+	{"at": "hand", "gives": "pick", "cost": {"wood": 2, "stone": 4, "fibre": 2}},
+	{"at": "hand", "gives": "rope", "cost": {"fibre": 3}},
+	{"at": "workbench", "gives": "plank", "cost": {"wood": 1}},
+	{"at": "workbench", "gives": "can", "cost": {"plank": 4, "rope": 1}},
+	{"at": "workbench", "gives": "big_pack", "cost": {"rope": 5, "fibre": 10}},
+	{"at": "workbench", "gives": "copper_axe", "cost": {"plank": 2, "copper": 3, "rope": 1}},
+	{"at": "workbench", "gives": "copper_pick", "cost": {"plank": 2, "copper": 4, "rope": 1}},
+	{"at": "workbench", "gives": "flippers", "cost": {"rope": 3, "copper": 2, "scrap": 2}},
+	{"at": "sawbench", "gives": "plank", "count": 3, "cost": {"wood": 1}, "seconds": 5.0},
+	{"at": "kiln", "gives": "copper", "cost": {"copper_ore": 2, "wood": 1}, "seconds": 9.0},
+	{"at": "kiln", "gives": "glass", "cost": {"sand": 2, "wood": 1}, "seconds": 7.0},
+	{"at": "campfire", "gives": "grilled_fish", "cost": {"fish:any": 1}, "seconds": 6.0},
+	{"at": "campfire", "gives": "baked_potato", "cost": {"potato": 1}, "seconds": 5.0},
+	{"at": "campfire", "gives": "fish_stew", "cost": {"fish:any": 2, "potato": 2}, "seconds": 12.0},
+	{"at": "campfire", "gives": "eel_noodles", "cost": {"fish:3": 1, "tomato": 2}, "seconds": 12.0},
+	{"at": "campfire", "gives": "grump_chili", "cost": {"fish:2": 1, "tomato": 3}, "seconds": 12.0},
+	{"at": "campfire", "gives": "lantern_soup", "cost": {"fish:4": 1, "pumpkin": 1}, "seconds": 16.0},
+	{"at": "campfire", "gives": "pumpkin_pie", "cost": {"pumpkin": 2, "coconut": 1}, "seconds": 14.0},
+]
+
+## seconds to ripen when watered (dry plants grow at a third of that speed).
+const CROPS := {
+	"potato": {"name": "Potatoes", "seconds": 260.0, "gives": {"potato": 5, "seed_potato": 1}},
+	"tomato": {"name": "Tomatoes", "seconds": 340.0, "gives": {"tomato": 6, "seed_tomato": 1}},
+	"flax": {"name": "Flax", "seconds": 220.0, "gives": {"fibre": 8, "seed_flax": 1}},
+	"pumpkin": {"name": "Pumpkins", "seconds": 520.0, "gives": {"pumpkin": 4, "seed_pumpkin": 1}},
+	"glow": {"name": "Glow bait", "seconds": 420.0, "gives": {"glow_bait": 3}, "wet": true},
+}
+
+const SEED_PRICES := {"seed_potato": 8, "seed_flax": 10, "seed_tomato": 16, "seed_pumpkin": 40}
+
+
+static func is_gear(id: String) -> bool:
+	return TOOLS.has(id)
+
+
+static func name_of(id: String) -> String:
+	if id.begins_with("fish:"):
+		var kind := id.trim_prefix("fish:")
+		return "Any fish" if kind == "any" else str(FishDB.LIST[kind.to_int()].name)
+	if id == "glow_bait":
+		return "Glow bait"
+	return TOOLS[id].name if TOOLS.has(id) else LIST[id].name
+
+
+static func recipes_at(station: String) -> Array:
+	return RECIPES.filter(func(r: Dictionary) -> bool: return r.at == station)
+
+
+static func list_text(items: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for id: String in items:
+		parts.append("%d %s" % [items[id], name_of(id).to_lower()])
+	return ", ".join(parts)
+
+
+static var _icons := {}
+
+
+## A model of the item, about 1 unit across, for icons and for holding.
+static func mesh_of(id: String) -> Mesh:
+	if id.begins_with("fish:"):
+		var kind := id.trim_prefix("fish:")
+		return FishMesh.get_mesh(0 if kind == "any" else kind.to_int())
+	if not _icons.has(id):
+		_icons[id] = _build(id)
+	return _icons[id]
+
+
+static func _build(id: String) -> ArrayMesh:
+	var k := MeshKit.new()
+	var bark := Color("9a7350")
+	var wood := Color("c4986a")
+	var grey := Color("8f9098")
+	var copper := Color("e08a4f")
+	match id:
+		"wood":
+			for p: Vector3 in [Vector3(0, -0.16, 0.16), Vector3(0, -0.16, -0.16), Vector3(0, 0.12, 0)]:
+				k.rod(p - Vector3(0.42, 0, 0), p + Vector3(0.42, 0, 0), 0.16, 0.15, 7, bark)
+				k.rod(p + Vector3(0.421, 0, 0), p + Vector3(0.43, 0, 0), 0.12, 0.12, 7, Color("e8d3a8"))
+		"plank":
+			for i in 3:
+				k.box(Vector3(0, -0.14 + i * 0.13, 0.04 * i), Vector3(0.95, 0.1, 0.3), wood.lightened(0.06 * i), Basis(Vector3.UP, 0.12 * i))
+		"stone":
+			k.blob(Vector3(-0.12, -0.05, 0), Vector3(0.36, 0.27, 0.3), grey, 4, 6, 0.0)
+			k.blob(Vector3(0.28, -0.14, 0.12), Vector3(0.2, 0.17, 0.2), grey.darkened(0.12), 4, 5)
+		"fibre":
+			for i in 7:
+				var a := i * 0.9
+				k.fin(Vector3(cos(a) * 0.08, -0.4, sin(a) * 0.08), Vector3(cos(a) * 0.34, 0.42, sin(a) * 0.34), Vector3(cos(a + 0.5) * 0.12, -0.38, sin(a + 0.5) * 0.12), Color("8fbf55").lightened(0.04 * i))
+			k.rod(Vector3(0, -0.22, 0), Vector3(0, -0.12, 0), 0.15, 0.15, 6, Color("d8c27a"))
+		"rope":
+			for i in 14:
+				var a := TAU * i / 14.0
+				var b := TAU * (i + 1) / 14.0
+				for r: float in [0.36, 0.25]:
+					k.rod(Vector3(cos(a) * r, (0.36 - r), sin(a) * r), Vector3(cos(b) * r, (0.36 - r), sin(b) * r), 0.07, 0.07, 5, Color("d8c27a") if i % 2 else Color("c2a95e"))
+		"sand":
+			k.rod(Vector3(0, -0.28, 0), Vector3(0, 0.12, 0), 0.44, 0.06, 8, Color("f0dca8"))
+		"glass":
+			k.box(Vector3.ZERO, Vector3(0.7, 0.8, 0.07), Color("a9e4ea"), Basis(Vector3.UP, 0.4))
+			k.box(Vector3(0.08, 0.1, 0.05), Vector3(0.1, 0.5, 0.03), Color("f2ffff"), Basis(Vector3.UP, 0.4) * Basis(Vector3.BACK, -0.6))
+		"copper_ore":
+			k.blob(Vector3.ZERO, Vector3(0.4, 0.33, 0.36), grey.darkened(0.25), 4, 6)
+			for p: Vector3 in [Vector3(-0.2, 0.2, 0.2), Vector3(0.18, 0.06, 0.3), Vector3(0.1, 0.3, 0.02), Vector3(-0.3, -0.05, 0.15)]:
+				k.box(p, Vector3.ONE * 0.16, copper, Basis(Vector3.ONE.normalized(), 0.7))
+		"copper":
+			for p: Vector3 in [Vector3(-0.2, -0.12, 0), Vector3(0.22, -0.12, 0.04), Vector3(0, 0.1, 0.02)]:
+				k.box(p, Vector3(0.36, 0.18, 0.62), copper, Basis(Vector3.UP, p.x * 0.3))
+		"scrap":
+			k.box(Vector3(-0.1, 0, 0), Vector3(0.6, 0.08, 0.5), Color("7c6f74"), Basis(Vector3.BACK, 0.5))
+			k.box(Vector3(0.15, -0.05, 0.1), Vector3(0.5, 0.07, 0.4), Color("a5624a"), Basis(Vector3.BACK, -0.6))
+			k.rod(Vector3(-0.3, -0.25, 0.2), Vector3(0.4, 0.2, 0.25), 0.05, 0.05, 6, Color("8d98a8"))
+		"coconut":
+			k.blob(Vector3.ZERO, Vector3(0.36, 0.34, 0.36), Color("7a5233"), 5, 7)
+			for p: Vector3 in [Vector3(-0.1, 0.12, 0.31), Vector3(0.1, 0.12, 0.31), Vector3(0, -0.03, 0.34)]:
+				k.box(p, Vector3.ONE * 0.07, Color("3c2618"))
+		"potato":
+			k.blob(Vector3.ZERO, Vector3(0.42, 0.28, 0.3), Color("c99a5e"), 5, 7)
+			k.box(Vector3(0.1, 0.12, 0.25), Vector3.ONE * 0.05, Color("8a6238"))
+		"tomato":
+			k.blob(Vector3.ZERO, Vector3(0.36, 0.31, 0.36), Color("e2483a"), 5, 8)
+			for i in 5:
+				var a := i * TAU / 5.0
+				k.fin(Vector3(0, 0.3, 0), Vector3(cos(a) * 0.24, 0.32, sin(a) * 0.24), Vector3(cos(a + 0.5) * 0.08, 0.3, sin(a + 0.5) * 0.08), Color("5c9e48"))
+		"pumpkin":
+			for i in 6:
+				var a := i * TAU / 6.0
+				k.blob(Vector3(cos(a) * 0.17, 0, sin(a) * 0.17), Vector3(0.24, 0.31, 0.24), Color("ee8a2c") if i % 2 else Color("e07a20"), 5, 6)
+			k.rod(Vector3(0, 0.25, 0), Vector3(0.06, 0.46, 0), 0.06, 0.04, 5, Color("5f7d3a"))
+		"seed_potato", "seed_tomato", "seed_pumpkin", "seed_flax":
+			var c: Color = {"seed_potato": Color("c99a5e"), "seed_tomato": Color("e2483a"), "seed_pumpkin": Color("ee8a2c"), "seed_flax": Color("6f9be0")}[id]
+			k.box(Vector3(0, -0.05, 0), Vector3(0.56, 0.66, 0.14), Color("f3ead8"))
+			k.box(Vector3(0, 0.33, 0), Vector3(0.6, 0.12, 0.16), c.darkened(0.15))
+			k.blob(Vector3(0, -0.06, 0.07), Vector3(0.17, 0.17, 0.05), c, 4, 7)
+		"glow_bait":
+			k.blob(Vector3.ZERO, Vector3(0.28, 0.34, 0.28), MeshKit.glow(Color("ffb52e"), 0.5), 5, 7)
+			k.rod(Vector3(0, -0.45, 0), Vector3(0, -0.28, 0), 0.07, 0.05, 5, Color("6b5a3a"))
+		"grilled_fish":
+			k.box(Vector3(0, -0.2, 0), Vector3(0.95, 0.05, 0.6), Color("f3ead8"))
+			k.blob(Vector3(-0.05, -0.08, 0), Vector3(0.34, 0.12, 0.18), Color("c98243"), 4, 7)
+			k.fin(Vector3(0.24, -0.08, 0), Vector3(0.45, -0.08, 0.16), Vector3(0.45, -0.08, -0.16), Color("9c5d2c"))
+			for i in 3:
+				k.box(Vector3(-0.2 + i * 0.14, 0.03, 0), Vector3(0.04, 0.03, 0.26), Color("5e3518"))
+		"baked_potato":
+			k.box(Vector3(0, -0.2, 0), Vector3(0.95, 0.05, 0.6), Color("f3ead8"))
+			k.blob(Vector3(0, -0.05, 0), Vector3(0.34, 0.2, 0.24), Color("b5803f"), 5, 7)
+			k.box(Vector3(0, 0.13, 0), Vector3(0.4, 0.06, 0.12), Color("fff0b8"))
+		"fish_stew", "eel_noodles", "grump_chili", "lantern_soup":
+			var c: Color = {"fish_stew": Color("e0b870"), "eel_noodles": Color("cfe39a"), "grump_chili": Color("c9402f"), "lantern_soup": MeshKit.glow(Color("7dffcf"), 0.35)}[id]
+			k.rod(Vector3(0, -0.28, 0), Vector3(0, 0.06, 0), 0.24, 0.45, 9, Color("4fa3a5"))
+			k.rod(Vector3(0, 0.05, 0), Vector3(0, 0.08, 0), 0.4, 0.4, 9, c)
+			for i in 4:
+				k.box(Vector3(cos(i * 1.7) * 0.2, 0.11, sin(i * 1.7) * 0.2), Vector3(0.12, 0.07, 0.1), Color("f7e9c8") if i % 2 else c.darkened(0.25), Basis(Vector3.UP, i))
+		"pumpkin_pie":
+			k.rod(Vector3(0, -0.18, 0), Vector3(0, 0.0, 0), 0.36, 0.45, 10, Color("d9a05a"))
+			k.rod(Vector3(0, 0.0, 0), Vector3(0, 0.04, 0), 0.38, 0.36, 10, Color("e8892f"))
+			k.blob(Vector3(0, 0.07, 0), Vector3(0.12, 0.09, 0.12), Color("fff8ea"), 4, 6)
+		"axe", "copper_axe":
+			_handle(k)
+			var head := copper if id == "copper_axe" else grey
+			k.box(Vector3(0.0, 0.3, 0), Vector3(0.2, 0.2, 0.12), head)
+			k.box(Vector3(0.2, 0.3, 0), Vector3(0.22, 0.36, 0.06), head.lightened(0.15))
+		"pick", "copper_pick":
+			_handle(k)
+			var head := copper if id == "copper_pick" else grey
+			k.rod(Vector3(0, 0.34, 0), Vector3(0.42, 0.18, 0), 0.08, 0.015, 5, head)
+			k.rod(Vector3(0, 0.34, 0), Vector3(-0.42, 0.18, 0), 0.08, 0.015, 5, head)
+		"hammer":
+			_handle(k)
+			k.box(Vector3(0, 0.32, 0), Vector3(0.46, 0.2, 0.2), grey)
+			k.box(Vector3(0.24, 0.32, 0), Vector3(0.06, 0.24, 0.24), grey.lightened(0.15))
+		"can":
+			k.rod(Vector3(0, -0.3, 0), Vector3(0, 0.12, 0), 0.27, 0.24, 8, wood)
+			k.rod(Vector3(0, -0.2, 0), Vector3(0, -0.14, 0), 0.28, 0.28, 8, copper.darkened(0.2))
+			k.rod(Vector3(0.2, -0.15, 0), Vector3(0.52, 0.2, 0), 0.05, 0.04, 5, wood.darkened(0.15))
+			k.rod(Vector3(0.5, 0.18, 0), Vector3(0.58, 0.26, 0), 0.05, 0.11, 6, wood.darkened(0.2))
+			k.rod(Vector3(-0.2, 0.1, 0), Vector3(0, 0.4, 0), 0.035, 0.035, 5, Color("d8c27a"))
+			k.rod(Vector3(0.2, 0.1, 0), Vector3(0, 0.4, 0), 0.035, 0.035, 5, Color("d8c27a"))
+		"big_pack":
+			k.box(Vector3(0, -0.05, 0), Vector3(0.6, 0.7, 0.34), Color("c98a55"))
+			k.box(Vector3(0, 0.24, 0.02), Vector3(0.64, 0.2, 0.4), Color("a86c3d"))
+			k.box(Vector3(0, -0.15, 0.2), Vector3(0.36, 0.28, 0.1), Color("a86c3d"))
+		"flippers":
+			for s: float in [-0.22, 0.22]:
+				k.box(Vector3(s, 0.24, 0), Vector3(0.2, 0.3, 0.16), Color("2c3f63"))
+				k.fin(Vector3(s - 0.06, 0.1, 0.02), Vector3(s - 0.2, -0.45, 0.02), Vector3(s + 0.2, -0.45, 0.02), Color("3aa6a8"))
+				k.fin(Vector3(s - 0.06, 0.1, 0.02), Vector3(s + 0.2, -0.45, 0.02), Vector3(s + 0.06, 0.1, 0.02), Color("3aa6a8"))
+		"rod":
+			k.rod(Vector3(-0.35, -0.42, 0), Vector3(0.38, 0.42, 0), 0.04, 0.015, 5, Color("e2604f"))
+			k.blob(Vector3(-0.2, -0.3, 0.05), Vector3(0.1, 0.1, 0.07), Color("8d98a8"), 4, 7)
+			k.rod(Vector3(0.38, 0.42, 0), Vector3(0.38, -0.1, 0), 0.008, 0.008, 4, Color.WHITE)
+			k.blob(Vector3(0.38, -0.15, 0), Vector3.ONE * 0.08, Color("ff4b3e"), 4, 6)
+	return k.commit()
+
+
+static func _handle(k: MeshKit) -> void:
+	k.rod(Vector3(0, -0.48, 0), Vector3(0, 0.4, 0), 0.045, 0.04, 6, Color("a87a50"))

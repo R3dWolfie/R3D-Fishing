@@ -1,42 +1,40 @@
-extends Bot
-## Short real-GPU run: does it start, and how long do frames take?
+extends "res://tests/shots.gd"
+## Short run on the real graphics card, with a whole base standing: frame times
+## at the heaviest spots.
 
 
 func _ready() -> void:
-	var out := "/tmp"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+	var began := Time.get_ticks_msec()
 	await start()
+	b = world.base
+	print("loading took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 240
+	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	print("%s, %s, window %s, 3D scale %.3f" % [RenderingServer.get_video_adapter_name(), DisplayServer.get_name(), get_window().size, get_viewport().scaling_3d_scale])
+	print("%s, %s, window %s" % [RenderingServer.get_video_adapter_name(), DisplayServer.get_name(), get_window().size])
 	Net.play_solo()
 	world.lurker._calm = 999.0
-	for spot: Array in [["pier", Vector3(0, 1.4, -50), Vector3(0, 0, -90)], ["shallow", Vector3(1.5, -6, -64), Vector3(-6, -11, -78)], ["trench", Vector3(8, -48, -86), Vector3(26, -55, -102)]]:
-		me().teleport(spot[1])
+	showcase()
+	for spot: Array in [["base", Vector3(-9, 4.2, -62), Vector3(5, 2.6, -46), 0.12], ["pods", Vector3(-9.5, -3.2, -59.5), Vector3(0.5, -2.8, -51.0), 0.3], ["night", Vector3(-8, 3.2, -58), Vector3(6, 2.6, -44), 0.8], ["coral", Vector3(160, -9, -20), Vector3(200, -16, -25), 0.3], ["ferry", Vector3(-122, -47, -232), Vector3(-150, -52, -262), 0.3], ["pines", Vector3(-262, 4.5, -10), Vector3(-289, 12, -30), 0.4]]:
+		Clock.now = Clock.DAY * spot[3]
 		me().lamp = spot[1].y < -20.0
+		me().set_physics_process(false)
+		me().teleport(spot[1])
 		face(spot[2])
-		await wait(1.0)
+		await wait(0.7)
 		var gpu := 0.0
-		var began := Time.get_ticks_usec()
-		for i in 200:
+		var worst := 0
+		var t0 := Time.get_ticks_usec()
+		var last := t0
+		for i in 250:
 			await get_tree().process_frame
-			me().oxygen = 40.0
+			var now := Time.get_ticks_usec()
+			worst = maxi(worst, now - last)
+			last = now
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-		print("%s: %.0f fps (capped at 240), gpu %.2f ms" % [spot[0], 200.0e6 / (Time.get_ticks_usec() - began), gpu / 200.0])
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, spot[0]])
-	# The creature from the side, to check the body holds together.
-	var l := world.lurker
-	l.mode = Lurker.Mode.PATROL
-	for i in 240:
-		var side := l.heading.cross(Vector3.UP).normalized()
-		me().teleport(l.net_head - l.heading * 3.0 + side * 9.0 + Vector3(0, 1.5, 0))
-		me().oxygen = 40.0
-		face(l.net_head - l.heading * 4.0)
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/creature.png" % out)
+		print("%s: %.0f fps, worst frame %.1f ms, gpu %.2f ms, %d draws" % [spot[0], 250.0e6 / (last - t0), worst / 1000.0, gpu / 250.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		await snap("gpu_" + spot[0])
 	finish()

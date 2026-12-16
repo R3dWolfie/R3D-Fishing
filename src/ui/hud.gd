@@ -1,6 +1,6 @@
 class_name Hud
 extends CanvasLayer
-## Everything drawn over the game, plus the shop and the fish log.
+## Everything drawn over the game. The windows live in Panels.
 
 var world: World
 var _root := Control.new()
@@ -16,8 +16,14 @@ var _fade_text: Label
 var _blood := 0.0
 var _card: PanelContainer
 var _card_left := 0.0
-var _panel := Control.new()
-var _panel_kind := ""
+var panels := Panels.new()
+var icons := Icons.new()
+var _hotbar := HBoxContainer.new()
+var _hotbar_state := ""
+var _build_hint: Label
+var _when: Label
+var _pickups := {}              # item -> {n, label, left}
+var _pickup_box := VBoxContainer.new()
 
 
 func _ready() -> void:
@@ -48,9 +54,24 @@ func _ready() -> void:
 	_prompt = _centered(UiKit.label("", 26), 0.62)
 	_note = _centered(UiKit.label("", 30, UiKit.GOLD), 0.3)
 
-	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_panel.visible = false
-	_root.add_child(_panel)
+	_when = UiKit.label("", 20)
+	left.add_child(_when)
+	_hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hotbar.offset_bottom = -14
+	_hotbar.add_theme_constant_override("separation", 6)
+	_root.add_child(_hotbar)
+	_build_hint = _centered(UiKit.label("", 20), 0.83)
+	_pickup_box.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_pickup_box.offset_left = -260
+	_pickup_box.offset_right = -24
+	_pickup_box.alignment = BoxContainer.ALIGNMENT_END
+	_root.add_child(_pickup_box)
+	add_child(icons)
+	panels.world = world
+	panels.icons = icons
+	_root.add_child(panels)
 
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.color = Color(0.01, 0.02, 0.06, 0.0)
@@ -68,11 +89,31 @@ func _ready() -> void:
 	world.beds.taken_by_me.connect(func() -> void:
 		world.me.haul += 1
 		Sfx.play("coin", -8.0, 0.7))
+	world.harvest.got.connect(_on_got)
+	world.base.gave.connect(_on_got)
+	world.base.gave_fish.connect(func(species: int, weight: float) -> void:
+		Save.add_fish(species, weight)
+		Sfx.play("pickup", -6.0)
+		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
+	world.base.said.connect(func(t: String) -> void: note(t, 2.2))
+	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
+		if needed > 1 and asleep > 0:
+			note("%d of %d asleep" % [asleep, needed], 4.0))
+	world.base.woke_up.connect(func() -> void: note("Day %d" % Clock.day(), 3.0))
+	world.zone_entered.connect(func(zone: String) -> void:
+		if zone != "Open sea":
+			note(zone, 2.5))
+	world.goal.found.connect(func(_i: int, who: String) -> void:
+		Sfx.play("jingle", -2.0, 0.8)
+		note("%s found a lens piece, %d of 4" % [who, world.goal.count()], 5.0))
+	world.goal.lit.connect(func(_who: String) -> void:
+		Sfx.play("jingle", 0.0, 0.6)
+		note("The light is burning again", 9.0))
 	world.blacked_out.connect(func(reason: String) -> void:
-		close_panel()
+		panels.close()
 		_fade_text.text = reason
 		create_tween().tween_property(_fade, "color:a", 1.0, 0.8))
-	world.back_on_pier.connect(func() -> void:
+	world.back_up.connect(func() -> void:
 		_fade_text.text = ""
 		create_tween().tween_property(_fade, "color:a", 0.0, 1.0))
 
@@ -98,13 +139,24 @@ func begin() -> void:
 	UiKit.clear(_feed)
 	world.me.angler.message.connect(func(t: String) -> void: note(t, 1.8))
 	world.me.surfaced.connect(_on_surfaced)
+	world.me.hands.wants_panel.connect(panels.open)
+	_hotbar_state = ""
 	_refresh()
 	if Save.log_book.is_empty():
 		note("Hold left mouse to cast. Click when the float goes under", 7.0)
+	elif Save.tools.size() == 1:
+		note("Pick up driftwood and stones, then press Tab to make a hammer", 8.0)
+
+
+	var here := world.me
+	if world.goal.count() == 0 and Clock.day() == 1:
+		await get_tree().create_timer(14.0).timeout
+		if is_instance_valid(here) and world.me == here:
+			note("The lighthouse in the west has gone dark. It's the red mark up top", 8.0)
 
 
 func finish() -> void:
-	close_panel()
+	panels.close()
 	_root.visible = false
 
 
@@ -129,9 +181,8 @@ func feed(text: String, color := UiKit.FOAM) -> void:
 
 func _refresh() -> void:
 	_money.text = "$%d" % Save.money
+	_bag.visible = not Save.bag.is_empty()
 	_bag.text = "" if Save.bag.is_empty() else "%d fish, $%d" % [Save.bag.size(), Save.bag_value()]
-	if _panel_kind == "shop":
-		_shop()
 
 
 func _on_surfaced(haul: int) -> void:
@@ -173,7 +224,7 @@ func _show_card(species: int, weight: float, first: bool) -> void:
 
 
 ## A little 3D picture of a fish.
-func portrait(species: int, size: Vector2, spin := false, known := true) -> Control:
+static func portrait(species: int, size: Vector2, spin := false, known := true) -> Control:
 	var holder := SubViewportContainer.new()
 	holder.stretch = true
 	holder.stretch_shrink = 2
@@ -228,7 +279,12 @@ func _process(delta: float) -> void:
 			_card.queue_free()
 			_card = null
 	_prompts()
+	_tools()
+	_fade_pickups(delta)
 	_gauges.queue_redraw()
+	var part := Clock.part()
+	var names := ["Morning", "Noon", "Afternoon", "Evening", "Night"]
+	_when.text = "Day %d, %s" % [Clock.day(), names[4 if part > Clock.NIGHT_AT else mini(3, int(part / Clock.NIGHT_AT * 4.0))].to_lower()]
 	var me := world.me
 	var near := 1.0 - clampf((world.lurker.net_head.distance_to(me.global_position) - 8.0) / 22.0, 0.0, 1.0) if me.under else 0.0
 	var air := 1.0 - clampf(me.oxygen / (Save.tank_seconds() * 0.3), 0.0, 1.0) if me.under else 0.0
@@ -241,107 +297,78 @@ func _process(delta: float) -> void:
 func _prompts() -> void:
 	var me := world.me
 	_prompt.text = ""
-	if _panel_kind:
-		if Controls.menu_open and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("log")):
-			close_panel()
-		return
-	if Controls.menu_open or me.frozen:
+	_build_hint.text = ""
+	if panels.kind or Controls.menu_open or me.frozen:
 		return
 	if Controls.tapped("log"):
-		_log()
+		panels.open("pack")
 		return
-	var plant := world.beds.nearest_ready(me.eye())
-	if plant >= 0:
-		_prompt.text = "E  Take glow bait"
-		if Controls.tapped("interact"):
-			world.beds.request_take.rpc_id(1, plant)
-	elif not me.swimming and me.global_position.distance_to(world.scenery.shop_spot) < 3.2:
-		_prompt.text = "E  Shop"
-		if Controls.tapped("interact"):
-			_shop()
-	elif me.near_ladder() and not me.climbing:
-		_prompt.text = "W  Climb"
+	_prompt.text = me.hands.prompt
+	if me.held == "hammer":
+		var b := me.hands.builder
+		if b.kind.is_empty():
+			_build_hint.text = "Right click to pick a piece    X  Take down"
+		else:
+			var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
+			var stock := world.base.stock_near(me.global_position)
+			var parts := PackedStringArray()
+			var cost := Pieces.cost_of(b.kind, level)
+			for item: String in cost:
+				parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
+			_build_hint.text = "%s    %s\nLMB  Place    Wheel  Turn    RMB  Pieces    X  Take down" % [Pieces.LIST[b.kind].name, ", ".join(parts)]
+			if b.why and _prompt.text.is_empty():
+				_prompt.text = b.why
 
 
-func _input(event: InputEvent) -> void:
-	if _panel_kind and event.is_action_pressed("menu"):
-		close_panel()
-		get_viewport().set_input_as_handled()
-
-
-func close_panel() -> void:
-	if _panel_kind.is_empty():
+func _tools() -> void:
+	## Redraws the hotbar when something about it changed.
+	var now := world.me.held
+	for t: String in Items.HOTBAR:
+		now += Save.tool_for(t)
+	now += str(world.me.can_water)
+	if now == _hotbar_state:
 		return
-	_panel_kind = ""
-	_panel.visible = false
-	UiKit.clear(_panel)
-	Controls.set_menu_open(false)
+	_hotbar_state = now
+	UiKit.clear(_hotbar)
+	if Save.tools.size() < 2:
+		return
+	for i in Items.HOTBAR.size():
+		var slot: String = Items.HOTBAR[i]
+		var own := Save.tool_for(slot)
+		var box := PanelContainer.new()
+		box.custom_minimum_size = Vector2(58, 58)
+		var on := world.me.held == slot
+		box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.75 if on else 0.45), UiKit.GOLD if on else Color(UiKit.INK, 0.8), 4))
+		_hotbar.add_child(box)
+		if own.is_empty():
+			continue
+		box.add_child(icons.rect(own, 46))
+		var n := UiKit.label(str(i + 1) if slot != "can" else "5   %d" % world.me.can_water, 15)
+		n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		box.add_child(n)
 
 
-func _open_panel(kind: String, width: int) -> VBoxContainer:
-	UiKit.clear(_panel)
-	_panel_kind = kind
-	_panel.visible = true
-	Controls.set_menu_open(true)
-	return UiKit.card(_panel, width)
+func _on_got(items: Dictionary) -> void:
+	Save.give(items)
+	Sfx.play("pickup", -8.0, randf_range(0.95, 1.1))
+	for item: String in items:
+		var p: Dictionary = _pickups.get(item, {})
+		if p.is_empty() or not is_instance_valid(p.label):
+			var l := UiKit.label("", 24)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_pickup_box.add_child(l)
+			p = {"n": 0, "label": l, "left": 0.0}
+			_pickups[item] = p
+		p.n += int(items[item])
+		p.left = 2.6
+		p.label.text = "+%d %s" % [p.n, Items.name_of(item)]
 
 
-func _shop() -> void:
-	var col := _open_panel("shop", 540)
-	var top := UiKit.row(col)
-	var title := UiKit.label("Shop", 40, UiKit.INK, false)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	top.add_child(UiKit.label("$%d" % Save.money, 36, UiKit.SEA.darkened(0.3), false))
-	var sell := UiKit.button("Sell %d fish for $%d" % [Save.bag.size(), Save.bag_value()] if Save.bag.size() else "No fish to sell", UiKit.CORAL)
-	sell.disabled = Save.bag.is_empty()
-	sell.pressed.connect(func() -> void:
-		Save.sell_all()
-		Sfx.play("coin"))
-	col.add_child(sell)
-	_upgrade(col, "Line", "%d m", Save.LINES, Save.LINE_COSTS, Save.line_level, Save.buy_line)
-	_upgrade(col, "Air tank", "%d s", Save.TANKS, Save.TANK_COSTS, Save.tank_level, Save.buy_tank)
-	var done := UiKit.button("Close", Color("8a6a5c"))
-	done.pressed.connect(close_panel)
-	col.add_child(done)
-
-
-func _upgrade(col: VBoxContainer, what: String, unit: String, sizes: Array, costs: Array, level: int, buy: Callable) -> void:
-	var r := UiKit.row(col)
-	var text := "%s  %s" % [what, unit % sizes[level]]
-	var more := level + 1 < sizes.size()
-	if more:
-		text += " to %s" % (unit % sizes[level + 1])
-	var l := UiKit.label(text, 24, UiKit.INK, false)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_child(l)
-	var b := UiKit.button("$%d" % costs[level + 1] if more else "Best one")
-	b.custom_minimum_size.x = 130
-	b.disabled = not more or Save.money < costs[level + 1]
-	b.pressed.connect(func() -> void:
-		if buy.call():
-			Sfx.play("jingle", -8.0))
-	r.add_child(b)
-
-
-func _log() -> void:
-	var col := _open_panel("log", 640)
-	col.add_child(UiKit.label("Fish log", 40, UiKit.INK, false))
-	for i in FishDB.LIST.size():
-		var s := FishDB.get_species(i)
-		var seen: Dictionary = Save.log_book.get(str(i), {})
-		var r := UiKit.row(col)
-		r.add_child(portrait(i, Vector2(110, 56), false, not seen.is_empty()))
-		var l := UiKit.label(s.name if seen else "???", 26, UiKit.INK, false)
-		l.custom_minimum_size.x = 180
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		r.add_child(l)
-		var where := "%d to %d m" % [s.depth.x, s.depth.y]
-		if s.glow:
-			where += ", glow bait"
-		if seen:
-			where += "\n%d caught, best %s" % [seen.count, kilos(seen.best)]
-		r.add_child(UiKit.label(where, 18, UiKit.INK.lightened(0.15), false))
-	var done := UiKit.button("Close", Color("8a6a5c"))
-	done.pressed.connect(close_panel)
-	col.add_child(done)
+func _fade_pickups(delta: float) -> void:
+	for item: String in _pickups.keys():
+		var p: Dictionary = _pickups[item]
+		p.left -= delta
+		p.label.modulate.a = clampf(p.left * 2.0, 0.0, 1.0)
+		if p.left <= 0.0:
+			p.label.queue_free()
+			_pickups.erase(item)

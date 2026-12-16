@@ -2,8 +2,6 @@ class_name BaitBeds
 extends Node3D
 ## Glow bait growing on the sea floor. The deeper you go, the more there is.
 
-## Depth from, depth to, how many, how far to either side of the pier.
-const BANDS := [[-12.0, -24.0, 6, 24.0], [-24.0, -42.0, 10, 55.0], [-42.0, -63.0, 14, 75.0]]
 const REGROW := 100.0
 const REACH := 2.6
 
@@ -17,24 +15,9 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 404
-	for band: Array in BANDS:
-		var placed := 0
-		for attempt in 6000:
-			if placed >= band[2]:
-				break
-			var p := Vector3(rng.randf_range(-band[3], band[3]), 0, rng.randf_range(-145, -50))
-			p.y = world.terrain.height(p.x, p.z)
-			if p.y > band[0] or p.y < band[1] or world.terrain.slope(p.x, p.z) > 3.2:
-				continue
-			var crowded := false
-			for s in spots:
-				crowded = crowded or s.distance_to(p) < 6.0
-			if crowded:
-				continue
-			spots.append(p)
-			placed += 1
+	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/places.json"))
+	for b: Array in places.bait:
+		spots.append(Vector3(b[0], world.terrain.height(b[0], b[1]), b[1]))
 	var kit := MeshKit.new()
 	kit.rod(Vector3.ZERO, Vector3(0.05, 0.5, 0), 0.07, 0.04, 5, Color("6b5a3a"))
 	for i in 5:
@@ -75,11 +58,15 @@ func nearest_ready(to: Vector3) -> int:
 
 
 func _physics_process(delta: float) -> void:
-	if not Net.active or not multiplayer.is_server():
-		return
+	if Net.active and multiplayer.is_server():
+		skip(delta)
+
+
+## Host: let time pass for everything growing back.
+func skip(seconds: float) -> void:
 	for i in _left.size():
 		if _left[i] > 0.0:
-			_left[i] -= delta
+			_left[i] -= seconds
 			if _left[i] <= 0.0:
 				_left[i] = 0.0
 				_set_ready.rpc(i, true)

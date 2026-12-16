@@ -6,21 +6,24 @@ const SURFACE_FOG := Color("bfe3ee")
 const SHALLOW_FOG := Color("2f9aa6")
 const MID_FOG := Color("0d4a6b")
 const DEEP_FOG := Color("030a18")
+const NIGHT_TOP := Color("0b1636")
+const NIGHT_LOW := Color("26365e")
 
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
+var stars := MeshInstance3D.new()
 var depth := 0.0
+var night_eyes := 0.0            # extra light in the dark, from lantern soup
+var _sky := ProceduralSkyMaterial.new()
+var _star_mat: ShaderMaterial
 
 
 func _ready() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("5aa9d6")
-	sky_mat.sky_horizon_color = Color("ffe3bd")
-	sky_mat.ground_horizon_color = Color("ffe3bd")
-	sky_mat.ground_bottom_color = Color("3b8ba0")
-	sky_mat.sky_curve = 0.18
+	_sky.sky_curve = 0.18
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky.sky_material = _sky
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	_make_stars()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -35,8 +38,6 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	sun.rotation_degrees = Vector3(-42, 35, 0)
-	sun.light_color = Color("ffe9c7")
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
@@ -45,26 +46,60 @@ func _ready() -> void:
 
 func apply(camera_at: Vector3) -> void:
 	depth = Ocean.height(camera_at.x, camera_at.z) - camera_at.y
+	var s := Clock.sun()
+	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
+	var day := smoothstep(-0.12, 0.28, s)
+	var dusk := exp(-pow((s - 0.05) / 0.22, 2.0))
+	_sky.sky_top_color = NIGHT_TOP.lerp(Color("5aa9d6"), day)
+	_sky.sky_horizon_color = NIGHT_LOW.lerp(Color("ffe3bd"), day).lerp(Color("ff9a6b"), dusk * 0.75)
+	_sky.ground_horizon_color = _sky.sky_horizon_color
+	_sky.ground_bottom_color = Color("0a1a2c").lerp(Color("3b8ba0"), day)
+	stars.visible = day < 0.6
+	stars.position = camera_at
+	_star_mat.set_shader_parameter("glow_strength", 2.2 * (1.0 - day))
+	var p := Clock.part()
+	var swing := clampf(p / Clock.NIGHT_AT, 0.0, 1.0)
+	if day > 0.02 and s > -0.1:
+		sun.rotation_degrees = Vector3(-lerpf(12.0, 62.0, maxf(s, 0.0)), lerpf(80.0, -80.0, swing) - 45.0, 0)
+		sun.light_color = Color("ff9d66").lerp(Color("ffe9c7"), smoothstep(0.05, 0.5, s))
+	else:
+		sun.rotation_degrees = Vector3(-50, 120, 0)      # the moon
+		sun.light_color = Color("9db8ff")
+	var bright := lerpf(0.16, 1.0, day)
 	if depth <= 0.0:
-		RenderingServer.global_shader_parameter_set("daylight", 1.0)
-		sun.light_energy = 1.15
-		env.ambient_light_color = Color("a9c9e8")
-		env.ambient_light_energy = 0.75
-		env.fog_light_color = SURFACE_FOG
+		RenderingServer.global_shader_parameter_set("daylight", bright)
+		sun.light_energy = 1.15 * bright
+		env.ambient_light_color = Color("5a76b8").lerp(Color("a9c9e8"), day)
+		env.ambient_light_energy = lerpf(0.3, 0.75, day)
+		env.fog_light_color = NIGHT_LOW.lerp(SURFACE_FOG, day).lerp(Color("f0a58a"), dusk * 0.5)
 		env.fog_density = 0.0016
 		env.fog_sky_affect = 0.0
 		env.volumetric_fog_enabled = false
 		return
-	var light := exp(-depth * 0.06)
+	var light := exp(-depth * 0.06) * lerpf(0.22, 1.0, day)
 	RenderingServer.global_shader_parameter_set("daylight", light)
 	sun.light_energy = 0.9 * light
 	env.ambient_light_color = Color("7fc6d8").lerp(Color("3a5c9a"), smoothstep(0.0, 35.0, depth))
-	env.ambient_light_energy = 0.07 + 0.85 * light
+	env.ambient_light_energy = 0.07 + 0.85 * light + night_eyes
 	var fog := SHALLOW_FOG.lerp(MID_FOG, smoothstep(0.0, 16.0, depth)).lerp(DEEP_FOG, smoothstep(14.0, 42.0, depth))
-	env.fog_light_color = fog
-	env.fog_density = lerpf(0.024, 0.042, smoothstep(0.0, 45.0, depth))
+	env.fog_light_color = DEEP_FOG.lerp(fog, lerpf(0.3, 1.0, day))
+	env.fog_density = lerpf(0.024, 0.042, smoothstep(0.0, 45.0, depth)) * (1.0 - 0.45 * minf(night_eyes * 2.0, 1.0))
 	env.fog_sky_affect = 1.0
 	# Thin haze deep down, so lamps and glowing things get a halo.
 	env.volumetric_fog_enabled = depth > 8.0
 	env.volumetric_fog_density = 0.02 * smoothstep(8.0, 25.0, depth)
 	env.volumetric_fog_albedo = Color("8fb8d8")
+
+
+func _make_stars() -> void:
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for i in 260:
+		var d := Vector3(rng.randfn(), absf(rng.randfn()) + 0.08, rng.randfn()).normalized()
+		kit.box(d * 800.0, Vector3.ONE * rng.randf_range(2.0, 5.0), MeshKit.glow(Color("dfeaff"), 1.0))
+	_star_mat = Scenery.material()
+	stars.mesh = kit.commit()
+	stars.material_override = _star_mat
+	stars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stars)

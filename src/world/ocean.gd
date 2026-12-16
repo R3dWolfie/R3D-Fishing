@@ -4,17 +4,18 @@ extends Node3D
 
 static var clock := 0.0
 
+var mat: ShaderMaterial
+
 
 ## Surface height at a spot. Keep in step with shaders/water.gdshader.
 static func height(x: float, z: float) -> float:
-	var fade := 1.0 - smoothstep(170.0, 230.0, maxf(absf(x), absf(z)))
-	return fade * (0.16 * sin(x * 0.23 + clock * 0.9)
+	return (0.16 * sin(x * 0.23 + clock * 0.9)
 		+ 0.12 * sin(z * 0.31 - clock * 1.1 + x * 0.1)
 		+ 0.06 * sin((x + z) * 0.6 + clock * 1.7))
 
 
 func _ready() -> void:
-	var mat := ShaderMaterial.new()
+	mat = ShaderMaterial.new()
 	mat.shader = preload("res://shaders/water.gdshader")
 	var near := PlaneMesh.new()
 	near.size = Vector2(480, 480)
@@ -27,15 +28,19 @@ func _ready() -> void:
 		_add(far, mat, side[1])
 
 
-func _add(mesh: Mesh, mat: Material, at: Vector3) -> void:
+func _add(mesh: Mesh, with: Material, at: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = mat
+	mi.material_override = with
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 
 func _process(delta: float) -> void:
-	clock += delta
+	clock = Clock.now if Net.active else clock + delta      # shared time, so everyone sees the same waves
+	# The sheet follows the camera in whole grid steps, so the waves don't slide.
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		position = Vector3(snappedf(cam.global_position.x, 3.0), 0, snappedf(cam.global_position.z, 3.0))
 	RenderingServer.global_shader_parameter_set("wave_time", clock)

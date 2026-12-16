@@ -15,6 +15,7 @@ const FISH_GIVE_UP := 10.0       # fish reeled above this depth is safe
 const RISE_SPEED := 7.6          # a good angler can just about outrun this
 const LUNGE_SPEED := 10.0
 const DIVER_MIN_DEPTH := 24.0
+const DIVER_NIGHT_DEPTH := 14.0
 const SIGHT := 15.0
 const SIGHT_LIT := 27.0          # it sees lamps from much further
 const CHARGE_SPEED := 7.1        # faster than a swimmer, but it gets bored
@@ -199,7 +200,7 @@ func _stalk(delta: float) -> void:
 func _look_for_divers() -> void:
 	for p: Player in world.players.values():
 		var depth := -p.global_position.y
-		if p.swimming and depth > DIVER_MIN_DEPTH and head.distance_to(p.global_position) < (SIGHT_LIT if p.lamp else SIGHT):
+		if p.swimming and depth > shallowest() and head.distance_to(p.global_position) < (SIGHT_LIT if p.lamp else SIGHT):
 			_target_peer = p.id
 			mode = Mode.WARN
 			_timer = 1.8
@@ -207,9 +208,14 @@ func _look_for_divers() -> void:
 			return
 
 
+## It follows the dark: at night it hunts closer to the surface.
+func shallowest() -> float:
+	return DIVER_NIGHT_DEPTH if Clock.is_night() else DIVER_MIN_DEPTH
+
+
 func _hunt(delta: float) -> void:
 	var p: Player = world.players.get(_target_peer)
-	if p == null or not p.swimming or p.global_position.y > -DIVER_MIN_DEPTH + 8.0:
+	if p == null or not p.swimming or p.global_position.y > -shallowest() + 8.0:
 		_leave(10.0)
 		return
 	var at := p.eye()

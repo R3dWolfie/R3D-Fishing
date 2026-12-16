@@ -8,21 +8,27 @@ uniform vec4 shallow : source_color = vec4(0.36, 0.78, 0.76, 1.0);
 uniform vec4 deep : source_color = vec4(0.04, 0.22, 0.38, 1.0);
 uniform vec4 foam : source_color = vec4(0.93, 1.0, 0.98, 1.0);
 varying vec3 world;
+// Dry rooms that cross the surface: no water is drawn inside them.
+uniform int hole_count = 0;
+uniform vec4 holes[48];
 
 float wave(vec2 p) {
-	float fade = 1.0 - smoothstep(170.0, 230.0, max(abs(p.x), abs(p.y)));
-	return fade * (0.16 * sin(p.x * 0.23 + wave_time * 0.9)
+	return (0.16 * sin(p.x * 0.23 + wave_time * 0.9)
 		+ 0.12 * sin(p.y * 0.31 - wave_time * 1.1 + p.x * 0.1)
 		+ 0.06 * sin((p.x + p.y) * 0.6 + wave_time * 1.7));
 }
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world.y += wave(world.xz);
+	vec2 away = abs(world.xz - CAMERA_POSITION_WORLD.xz);
+	world.y += wave(world.xz) * (1.0 - smoothstep(170.0, 230.0, max(away.x, away.y)));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
 }
 
 void fragment() {
+	for (int i = 0; i < hole_count; i++) {
+		if (world.x > holes[i].x && world.z > holes[i].y && world.x < holes[i].z && world.z < holes[i].w) { discard; }
+	}
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) { n = -n; }
 	NORMAL = n;

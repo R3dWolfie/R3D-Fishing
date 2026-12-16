@@ -1,0 +1,1299 @@
+class_name Base
+extends Node3D
+## Everything players have built. The host owns the list, checks every request
+## and runs the machines; everyone else mirrors it.
+
+signal gave(items: Dictionary)                    # to this player
+signal gave_fish(species: int, weight: float)
+signal said(text: String)
+signal piece_changed(id: int)
+signal woke_up()
+signal nodded_off(asleep: int, needed: int)
+
+const MAX_LEG := 9.0
+const MAX_POD_LEG := 11.0
+const FLOOR_REACH := 2            # what one more cell out costs: floors are heavy,
+const POD_REACH := 1              # water carries pods,
+const FLOOR_LIMIT := 6            # and these are as far as each can go
+const POD_LIMIT := 12
+const MAX_PIECES := 2000
+const TOP_LEVEL := 6
+const LOW_LEVEL := -18
+const NEARBY := 14.0              # chests this close count when building and crafting
+const CHEST_SLOTS := 24
+const QUEUE := 20
+const BARREL := 16
+const TRAP_ROOM := 4
+const TRAP_EVERY := Vector2(70, 130)
+const WET_FOR := 240.0
+const PIER := -1                  # stands in for the pier in the slot table
+const DRY := -1000.0              # "water level" where there is no water
+
+
+class Piece:
+	var id := 0
+	var kind := ""
+	var cell := Vector3i.ZERO
+	var dir := 0
+	var pos := Vector3.ZERO       # free pieces only
+	var yaw := 0.0
+	var data := {}
+	var node: Node3D
+	var parts := {}               # moving or changing bits of the model
+
+	func at() -> Vector3:
+		return pos if Pieces.LIST[kind].slot == "free" else Pieces.center(cell)
+
+
+var world: World
+var pieces := {}                  # id -> Piece
+var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volume, 2 +x edge, 3 +z edge
+var strength := {}                # slot -> cells away from solid support
+var sleepers := {}                # host: peer -> bed
+var _next_id := 1
+var _tick_left := 0.0
+var _wood: ShaderMaterial
+var _glass: StandardMaterial3D
+
+
+func _ready() -> void:
+	_wood = Scenery.material()
+	_glass = StandardMaterial3D.new()
+	_glass.albedo_color = Color(0.75, 0.95, 1.0, 0.16)
+	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glass.roughness = 0.1
+	_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_clear_slots()
+
+
+func _clear_slots() -> void:
+	slots.clear()
+	for z in range(-20, -9):
+		slots[Vector4i(0, 0, z, 0)] = PIER
+	_measure()
+
+
+func reset() -> void:
+	for p: Piece in pieces.values():
+		p.node.queue_free()
+	pieces.clear()
+	sleepers.clear()
+	_next_id = 1
+	_clear_slots()
+	_update_holes()
+
+
+# ------------------------------------------------------------------ the grid
+
+static func key(c: Vector3i, slot: int) -> Vector4i:
+	return Vector4i(c.x, c.y, c.z, slot)
+
+
+static func edge_key(c: Vector3i, dir: int) -> Vector4i:
+	match dir:
+		0: return key(c, 2)
+		1: return key(c, 3)
+		2: return key(c + Vector3i(-1, 0, 0), 2)
+	return key(c + Vector3i(0, 0, -1), 3)
+
+
+static func slot_key(kind: String, c: Vector3i, dir: int) -> Vector4i:
+	match Pieces.LIST[kind].slot:
+		"plane": return key(c, 0)
+		"volume": return key(c, 1)
+	return edge_key(c, dir)
+
+
+func piece_in(k: Vector4i) -> Piece:
+	return pieces.get(slots.get(k, 0))
+
+
+func kind_in(k: Vector4i) -> String:
+	var id: int = slots.get(k, 0)
+	if id == PIER:
+		return "floor"
+	return pieces[id].kind if id > 0 else ""
+
+
+func is_pod(c: Vector3i) -> bool:
+	return kind_in(key(c, 1)) == "pod"
+
+
+## Slots this one touches: [slot, cost]. Reaching sideways costs, up and down is free.
+func _links(k: Vector4i, kind := "", dir := 0) -> Array:
+	var c := Vector3i(k.x, k.y, k.z)
+	var up := Vector3i(0, 1, 0)
+	var out: Array = []
+	if kind.is_empty():
+		kind = kind_in(k)
+		var p := piece_in(k)
+		dir = p.dir if p != null else 0
+	match k.w:
+		0:
+			for d in 4:
+				var side := c + Pieces.DIRS[d]
+				out.append([key(side, 0), FLOOR_REACH])
+				out.append([edge_key(c, d), 0])
+				out.append([edge_key(c - up, d), 0])
+				# Stairs that arrive at this floor from below.
+				var below := piece_in(key(side - up, 1))
+				if below != null and below.kind == "stairs" and Pieces.DIRS[below.dir] == -Pieces.DIRS[d]:
+					out.append([key(side - up, 1), 0])
+			out.append([key(c, 1), 0])
+			if is_pod(c - up):
+				out.append([key(c - up, 1), 0])
+		1:
+			if kind == "stairs":
+				out.append([key(c, 0), 0])
+				out.append([key(c + Pieces.DIRS[dir] + up, 0), 0])
+			elif kind == "roof":
+				out.append([key(c, 0), 0])
+				for d in 4:
+					out.append([edge_key(c - up, d), 0])
+					if kind_in(key(c + Pieces.DIRS[d], 1)) == "roof":
+						out.append([key(c + Pieces.DIRS[d], 1), FLOOR_REACH])
+			else:
+				out.append([key(c, 0), 0])
+				out.append([key(c + up, 0), 0])
+				for d in 4:
+					if is_pod(c + Pieces.DIRS[d]):
+						out.append([key(c + Pieces.DIRS[d], 1), POD_REACH])
+				for v: Vector3i in [up, -up]:
+					if is_pod(c + v):
+						out.append([key(c + v, 1), 0])
+		_:
+			var other := c + (Vector3i(1, 0, 0) if k.w == 2 else Vector3i(0, 0, 1))
+			for side: Vector3i in [c, other]:
+				out.append([key(side, 0), 0])
+				out.append([key(side + up, 0), 0])
+				if kind_in(key(side + up, 1)) == "roof":
+					out.append([key(side + up, 1), 0])
+			out.append([key(c + up, k.w), 0])
+			out.append([key(c - up, k.w), 0])
+	return out
+
+
+func _limit(k: Vector4i) -> int:
+	return POD_LIMIT if k.y < 0 else FLOOR_LIMIT
+
+
+func _grounded(k: Vector4i, kind: String) -> bool:
+	if slots.get(k, 0) == PIER:
+		return true
+	if k.w > 1 or kind == "roof":
+		return false
+	var at := Pieces.center(Vector3i(k.x, k.y, k.z))
+	var drop := at.y - world.terrain.height(at.x, at.z)
+	if kind == "stairs":
+		return drop < 1.2
+	return drop <= (MAX_POD_LEG if kind == "pod" else MAX_LEG)
+
+
+## Works out how far every piece is from solid ground.
+func _measure(without := Vector4i(0, 999, 0, 0)) -> Dictionary:
+	var hops := {}
+	var todo: Array = []
+	for k: Vector4i in slots:
+		if k != without and _grounded(k, kind_in(k)):
+			hops[k] = 0
+			todo.append(k)
+	var i := 0
+	while i < todo.size():
+		var k: Vector4i = todo[i]
+		i += 1
+		for link: Array in _links(k):
+			var n: Vector4i = link[0]
+			if n == without or not slots.has(n):
+				continue
+			var h: int = hops[k] + link[1]
+			if h <= _limit(n) and h < hops.get(n, 99):
+				hops[n] = h
+				todo.append(n)
+	if without.y == 999:
+		strength = hops
+	return hops
+
+
+func _ground_max(at: Vector3, r: float) -> float:
+	var t := world.terrain
+	return maxf(t.height(at.x, at.z), maxf(maxf(t.height(at.x - r, at.z - r), t.height(at.x + r, at.z - r)), maxf(t.height(at.x - r, at.z + r), t.height(at.x + r, at.z + r))))
+
+
+## Why a piece can't go here, or "" if it can.
+func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.0) -> String:
+	if pieces.size() >= MAX_PIECES:
+		return "This base is as big as it gets"
+	var info: Dictionary = Pieces.LIST[kind]
+	if info.slot == "free":
+		return _why_not_free(kind, pos, yaw)
+	if c.y > TOP_LEVEL:
+		return "Too high"
+	if c.y < LOW_LEVEL:
+		return "Too deep for glass"
+	var k := slot_key(kind, c, dir)
+	if slots.has(k):
+		return "Something is already there"
+	var at := Pieces.center(c)
+	var flat := Vector2(at.x, at.z)
+	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
+		return "Leave some room here"
+	var ground := _ground_max(at, 1.2)
+	var up := Vector3i(0, 1, 0)
+	match info.slot:
+		"plane":
+			if c.y < 0 and not (kind == "hatch" and is_pod(c)):
+				return "Only pods work under water"
+			if is_pod(c) and kind == "floor":
+				return "Pods have their own floor"
+			if ground > at.y + 0.1:
+				return "The ground is in the way"
+			if kind_in(key(c - up, 1)) == "stairs":
+				return "The stairs come up here"
+			if world.harvest.covers(at, 1.9):
+				return "Something is growing here"
+		"volume":
+			if kind == "pod":
+				if c.y >= 0:
+					return "Pods go under water"
+				if ground > at.y + 0.5:
+					return "The ground is in the way"
+				if kind_in(key(c, 0)) == "floor":
+					return "Something is already there"
+			elif c.y < 0 and kind == "roof":
+				return "Roofs go on land"
+			elif kind == "stairs":
+				if c.y < -1:
+					return "Stairs go on land"
+				if slots.has(key(c + up, 0)):
+					return "No headroom for stairs"
+				if ground > at.y + 2.0:
+					return "The ground is in the way"
+		"edge":
+			if c.y < 0:
+				return "Only pods work under water"
+			if _ground_max(_edge_mid(k), 0.3) > at.y + 1.2:
+				return "The ground is in the way"
+	if _grounded(k, kind):
+		return ""
+	var reached := false
+	for link: Array in _links(k, kind, dir):
+		if strength.has(link[0]):
+			reached = true
+			if strength[link[0]] + link[1] <= (POD_LIMIT if kind == "pod" or c.y < 0 else FLOOR_LIMIT):
+				return ""
+	if reached:
+		return "Too far from its support"
+	return {"plane": "Too high off the ground", "volume": "Needs something to hold it up", "edge": "Walls stand on floors"}[info.slot]
+
+
+static func _edge_mid(k: Vector4i) -> Vector3:
+	var at := Pieces.center(Vector3i(k.x, k.y, k.z))
+	return at + (Vector3(1.5, 0, 0) if k.w == 2 else Vector3(0, 0, 1.5))
+
+
+func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
+	var info: Dictionary = Pieces.LIST[kind]
+	var wet := is_wet(pos + Vector3(0, 0.6, 0))
+	if info.get("dry", false) and wet:
+		return "Has to stay dry"
+	if info.get("wet", false) and (not wet or not is_wet(pos + Vector3(0, 2.0, 0))):
+		return "Goes in deeper water"
+	if Vector2(pos.x, pos.z).distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 5.0:
+		return "Leave some room here"
+	if absf(pos.y - _surface_under(pos)) > 0.35:
+		return "Needs a flat place to stand"
+	var half: Vector3 = info.size * 0.5
+	var turn := Basis(Vector3.UP, yaw)
+	var c := Pieces.cell_of(pos + Vector3(0, 0.2, 0))
+	for corner: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+		var p := pos + turn * (corner * Vector3(half.x, 0, half.z) * 0.92)
+		var d := Pieces.cell_of(p + Vector3(0, 0.2, 0)) - c
+		if d == Vector3i.ZERO:
+			continue
+		for dir in 4:
+			if (Pieces.DIRS[dir].x != 0 and Pieces.DIRS[dir].x == d.x) or (Pieces.DIRS[dir].z != 0 and Pieces.DIRS[dir].z == d.z):
+				if slots.has(edge_key(c, dir)) or is_pod(c) and not is_pod(c + Pieces.DIRS[dir]):
+					return "A wall is in the way"
+		if not _floor_here(p, pos.y):
+			return "Hangs over the edge"
+	for p: Piece in pieces.values():
+		if Pieces.LIST[p.kind].slot != "free" or absf(p.pos.y - pos.y) > 1.5:
+			continue
+		if _overlap(pos, yaw, half, p.pos, p.yaw, Pieces.LIST[p.kind].size * 0.5):
+			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
+	if kind_in(key(c, 1)) == "stairs":
+		return "The stairs are in the way"
+	if world.harvest.covers(pos, maxf(half.x, half.z)):
+		return "Something is growing here"
+	return ""
+
+
+## Do two turned rectangles on the floor touch?
+static func _overlap(a: Vector3, ya: float, ha: Vector3, b: Vector3, yb: float, hb: Vector3) -> bool:
+	var axes: Array[Vector3] = [Basis(Vector3.UP, ya).x, Basis(Vector3.UP, ya).z, Basis(Vector3.UP, yb).x, Basis(Vector3.UP, yb).z]
+	var gap := b - a
+	gap.y = 0.0
+	for axis in axes:
+		var ra := absf(axes[0].dot(axis)) * ha.x + absf(axes[1].dot(axis)) * ha.z
+		var rb := absf(axes[2].dot(axis)) * hb.x + absf(axes[3].dot(axis)) * hb.z
+		if absf(gap.dot(axis)) >= (ra + rb) * 0.97:
+			return false
+	return true
+
+
+## Height of the floor or ground right under a point.
+func _surface_under(p: Vector3) -> float:
+	var ground := world.terrain.height(p.x, p.z)
+	var c := Pieces.cell_of(p + Vector3(0, 0.35, 0))
+	if slots.has(key(c, 0)) or is_pod(c):
+		return maxf(ground, Pieces.level_y(c.y))
+	return ground
+
+
+func _floor_here(p: Vector3, y: float) -> bool:
+	return absf(_surface_under(Vector3(p.x, y, p.z)) - y) < 0.5
+
+
+## Is there a building over this spot? Keeps trees from growing through floors.
+func covers(at: Vector3, r: float) -> bool:
+	for x: float in [-r, r]:
+		for z: float in [-r, r]:
+			var c := Pieces.cell_of(at + Vector3(x, 0, z))
+			for l in range(c.y - 1, c.y + 3):
+				if slots.has(Vector4i(c.x, l, c.z, 0)) or slots.has(Vector4i(c.x, l, c.z, 1)):
+					return true
+	for p: Piece in pieces.values():
+		if Pieces.LIST[p.kind].slot == "free" and p.pos.distance_to(at) < r + 0.6:
+			return true
+	return false
+
+
+## Why this can't be taken down, or "".
+func why_keep(id: int) -> String:
+	var p: Piece = pieces.get(id)
+	if p == null:
+		return "It's already gone"
+	if p.kind == "chest" and not p.data.get("items", {}).is_empty():
+		return "Empty it first"
+	if not p.data.get("out", {}).is_empty() or not p.data.get("queue", []).is_empty():
+		return "Empty it first"
+	if p.kind == "trap" and not p.data.get("fish", []).is_empty():
+		return "Empty it first"
+	if p.kind == "tank" and p.data.get("species", -1) >= 0:
+		return "Take the fish out first"
+	if Pieces.LIST[p.kind].slot == "free":
+		return ""
+	var k := slot_key(p.kind, p.cell, p.dir)
+	if k.w <= 1 and (k.w == 0 or p.kind == "pod"):
+		for f: Piece in pieces.values():
+			if Pieces.LIST[f.kind].slot == "free":
+				var c := Pieces.cell_of(f.pos + Vector3(0, 0.2, 0))
+				if c == p.cell and absf(f.pos.y - Pieces.level_y(c.y)) < 0.2:
+					return "The %s is standing on it" % Pieces.LIST[f.kind].name.to_lower()
+	if p.kind == "pod" and kind_in(key(p.cell, 0)) == "hatch" and p.cell.y < 0:
+		return "Take out the hatch first"
+	var left := _measure(k)
+	for other: Vector4i in slots:
+		if other != k and not left.has(other):
+			return "It holds something up"
+	return ""
+
+
+# ------------------------------------------------------------------ water and air
+
+func has_hatch(c: Vector3i) -> bool:
+	return kind_in(key(c, 0)) == "hatch"
+
+
+## How high the water stands at a point. Inside a pod there is none, and under an
+## open pod hatch it stops just below the floor: that's the moon pool.
+func water_level(p: Vector3) -> float:
+	var c := Pieces.cell_of(p)
+	if is_pod(c):
+		return DRY
+	var sea := Ocean.height(p.x, p.z)
+	var up := c + Vector3i(0, 1, 0)
+	if is_pod(up) and has_hatch(up):
+		return minf(sea, Pieces.level_y(up.y) - 0.25)
+	return sea
+
+
+func is_wet(p: Vector3) -> bool:
+	return p.y < water_level(p)
+
+
+## The middle of the hatch if this point is in or over an open pool.
+func pool_at(p: Vector3) -> Variant:
+	var c := Pieces.cell_of(p)
+	for k: Vector3i in [c, c + Vector3i(0, 1, 0)]:
+		if has_hatch(k) and is_pod(k):
+			var at := Pieces.center(k)
+			if absf(p.x - at.x) < Pieces.HOLE and absf(p.z - at.z) < Pieces.HOLE:
+				return at - Vector3(0, 0.25, 0)
+	return null
+
+
+## Ladders hanging from hatches near a point: [spot, top, inward].
+func ladders_near(p: Vector3) -> Array:
+	var out: Array = []
+	var c := Pieces.cell_of(p)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for dl in range(0, 2):
+				var k := c + Vector3i(dx, dl, dz)
+				var h := piece_in(key(k, 0))
+				if h != null and h.kind == "hatch":
+					var at := Pieces.center(k)
+					var inward := Vector3(Pieces.DIRS[h.dir])
+					out.append([Vector2(at.x + inward.x * 0.35, at.z + inward.z * 0.35), at.y, inward])
+	return out
+
+
+## Tells the water shader where not to draw the sea.
+func _update_holes() -> void:
+	var holes := PackedVector4Array()
+	for p: Piece in pieces.values():
+		if p.kind == "pod" and p.cell.y == -1 and holes.size() < 48:
+			var at := Pieces.center(p.cell)
+			holes.append(Vector4(at.x - 1.46, at.z - 1.46, at.x + 1.46, at.z + 1.46))
+	if world.ocean.mat == null:
+		return
+	world.ocean.mat.set_shader_parameter("hole_count", holes.size())
+	holes.resize(48)
+	world.ocean.mat.set_shader_parameter("holes", holes)
+
+
+# ------------------------------------------------------------------ chests as shared stock
+
+func chests_near(at: Vector3) -> Array:
+	return pieces.values().filter(func(p: Piece) -> bool: return p.kind == "chest" and p.pos.distance_to(at) < NEARBY)
+
+
+func stock_near(at: Vector3) -> Dictionary:
+	var out := {}
+	for p: Piece in chests_near(at):
+		for id: String in p.data.get("items", {}):
+			out[id] = out.get(id, 0) + p.data.items[id]
+	return out
+
+
+## Splits a cost into what comes from the pack and what from chests nearby.
+## Returns [] if there isn't enough.
+func split_cost(cost: Dictionary, at: Vector3) -> Array:
+	var stock := stock_near(at)
+	var mine := {}
+	var theirs := {}
+	for id: String in cost:
+		var have := mini(Save.count(id), cost[id])
+		if have > 0:
+			mine[id] = have
+		if have < cost[id]:
+			if stock.get(id, 0) < cost[id] - have:
+				return []
+			theirs[id] = cost[id] - have
+	return [mine, theirs]
+
+
+func _pull(want: Dictionary, at: Vector3) -> bool:
+	var stock := stock_near(at)
+	for id: String in want:
+		if not Items.LIST.has(id) or stock.get(id, 0) < int(want[id]):
+			return false
+	for id: String in want:
+		var left := int(want[id])
+		for p: Piece in chests_near(at):
+			var have: int = p.data.get("items", {}).get(id, 0)
+			var n := mini(have, left)
+			if n > 0:
+				p.data.items[id] = have - n
+				if have == n:
+					p.data.items.erase(id)
+				left -= n
+				_tell(p)
+	return true
+
+
+# ------------------------------------------------------------------ building (player side)
+
+## Pays and asks the host. Returns a reason if we already know it won't work.
+func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> String:
+	var why := why_not(kind, c, dir, pos, yaw)
+	if why:
+		return why
+	var level := c.y if Pieces.LIST[kind].slot != "free" else 0
+	var pay := split_cost(Pieces.cost_of(kind, level), world.me.global_position)
+	if pay.is_empty():
+		return "Not enough materials"
+	Save.take(pay[0])
+	_request_build.rpc_id(1, kind, c, dir, pos, yaw, pay[0], pay[1])
+	return ""
+
+
+func take_down(id: int) -> String:
+	var why := why_keep(id)
+	if why:
+		return why
+	var p: Piece = pieces[id]
+	if not Save.room_for(Pieces.cost_of(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)):
+		return "Your pack is full"
+	_request_remove.rpc_id(1, id)
+	return ""
+
+
+## Makes something by hand or at a bench, right now.
+func craft(recipe: int, times := 1) -> String:
+	var r: Dictionary = Items.RECIPES[recipe]
+	if Items.is_gear(r.gives) and Save.tools.has(r.gives):
+		return "You already have one"
+	var cost := {}
+	for id: String in r.cost:
+		cost[id] = r.cost[id] * times
+	var gives := {r.gives: r.get("count", 1) * times}
+	var pay := split_cost(cost, world.me.global_position)
+	if pay.is_empty():
+		return "Not enough materials"
+	if not Save.room_for(gives):
+		return "Your pack is full"
+	Save.take(pay[0])
+	if pay[1].is_empty():
+		gave.emit(gives)
+	else:
+		_request_craft.rpc_id(1, gives, pay[0], pay[1])
+	return ""
+
+
+## Puts work in a station's queue.
+func queue_up(id: int, recipe: int, times: int) -> String:
+	var p: Piece = pieces.get(id)
+	if p == null:
+		return "It's gone"
+	var room: int = QUEUE - p.data.get("queue", []).size()
+	times = mini(times, room)
+	if times <= 0:
+		return "It can't take any more"
+	var one: Dictionary = Items.RECIPES[recipe].cost
+	while times > 0:
+		var cost := {}
+		for item: String in one:
+			cost[item] = one[item] * times
+		var pay := split_cost(cost, world.me.global_position)
+		if not pay.is_empty():
+			Save.take(pay[0])
+			ask(id, "queue", {"recipe": recipe, "times": times, "paid": pay[0], "from": pay[1]})
+			return ""
+		times -= 1
+	return "Not enough materials"
+
+
+func ask(id: int, what: String, with := {}) -> void:
+	_request_use.rpc_id(1, id, what, with)
+
+
+# ------------------------------------------------------------------ requests, on the host
+
+@rpc("any_peer", "reliable", "call_local")
+func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float, paid: Dictionary, from: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := Net.sender()
+	var p: Player = world.players.get(peer)
+	if p == null or not Pieces.LIST.has(kind) or not pos.is_finite():
+		return
+	dir = posmod(dir, 4)
+	var why := why_not(kind, c, dir, pos, yaw)
+	if why.is_empty() and not _pull(from, p.global_position):
+		why = "Someone else just used those materials"
+	if why:
+		_refund.rpc_id(peer, paid, why)
+		return
+	var data := {}
+	match kind:
+		"chest": data = {"items": {}}
+		"lamp": data = {"on": true}
+		"barrel": data = {"water": 4}
+		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
+		"tank": data = {"species": -1}
+	var id := _next_id
+	_next_id += 1
+	_add.rpc(id, kind, c, dir, pos, yaw, data, true)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _request_remove(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := Net.sender()
+	var why := why_keep(id)
+	if why:
+		_refund.rpc_id(peer, {}, why)
+		return
+	var p: Piece = pieces[id]
+	var cost := Pieces.cost_of(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
+	_remove.rpc(id)
+	_give.rpc_id(peer, cost)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _request_craft(gives: Dictionary, paid: Dictionary, from: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := Net.sender()
+	var p: Player = world.players.get(peer)
+	if p == null or not _pull(from, p.global_position):
+		_refund.rpc_id(peer, paid, "Someone else just used those materials")
+		return
+	_give.rpc_id(peer, gives)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _request_use(id: int, what: String, with: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := Net.sender()
+	var who: Player = world.players.get(peer)
+	var p: Piece = pieces.get(id)
+	if p == null or who == null:
+		_refund.rpc_id(peer, with.get("paid", {}), "It's gone")
+		return
+	var d := p.data
+	match what:
+		"toggle":
+			var flag := "open" if p.kind == "door" else "on"
+			d[flag] = not d.get(flag, false)
+		"queue":
+			var r := int(with.recipe)
+			var times := int(with.times)
+			var list: Array = d.get_or_add("queue", [])
+			if r < 0 or r >= Items.RECIPES.size() or Items.RECIPES[r].at != p.kind or list.size() + times > QUEUE:
+				_refund.rpc_id(peer, with.paid, "It can't take any more")
+				return
+			if not _pull(with.from, who.global_position):
+				_refund.rpc_id(peer, with.paid, "Someone else just used those materials")
+				return
+			if list.is_empty():
+				d["left"] = Items.RECIPES[r].seconds
+			for i in times:
+				list.append(r)
+		"collect":
+			var out: Dictionary = d.get("out", {})
+			var got := {}
+			for item: String in with.items:
+				var n := mini(int(with.items[item]), int(out.get(item, 0)))
+				if n > 0:
+					got[item] = n
+					out[item] -= n
+					if out[item] <= 0:
+						out.erase(item)
+			_give.rpc_id(peer, got)
+		"put":
+			var after: Dictionary = d.get("items", {}).duplicate()
+			for item: String in with.paid:
+				after[item] = int(after.get(item, 0)) + int(with.paid[item])
+			if p.kind != "chest" or Save.slots_used(after) > CHEST_SLOTS:
+				_refund.rpc_id(peer, with.paid, "The chest is full")
+				return
+			d["items"] = after
+		"get":
+			var got := {}
+			for item: String in with.items:
+				var n := mini(int(with.items[item]), int(d.items.get(item, 0)))
+				if n > 0:
+					got[item] = n
+					d.items[item] -= n
+					if d.items[item] <= 0:
+						d.items.erase(item)
+			_give.rpc_id(peer, got)
+		"plant":
+			var crop: String = with.crop
+			var wet := is_wet(p.pos + Vector3(0, 0.6, 0))
+			if d.has("crop") or not Items.CROPS.has(crop) or Items.CROPS[crop].get("wet", false) != wet:
+				_refund.rpc_id(peer, with.paid, "That won't grow here")
+				return
+			d["crop"] = crop
+			d["grown"] = 0.0
+			d["fed"] = false
+			d["water"] = maxf(d.get("water", 0.0), 0.0)
+		"water":
+			d["water"] = WET_FOR
+		"feed":
+			if not d.has("crop") or d.get("fed", false):
+				_refund.rpc_id(peer, with.paid, "It has enough")
+				return
+			d["fed"] = true
+		"harvest":
+			if d.get("grown", 0.0) < 1.0:
+				return
+			var got: Dictionary = Items.CROPS[d.crop].gives.duplicate()
+			if d.get("fed", false):
+				for item: String in got:
+					if not item.begins_with("seed_"):
+						got[item] = ceili(got[item] * 1.6)
+			d.erase("crop")
+			d.erase("grown")
+			_give.rpc_id(peer, got)
+		"draw":
+			var n := mini(int(with.n), int(d.get("water", 0)))
+			if n <= 0:
+				_refund.rpc_id(peer, {}, "The barrel is empty")
+				return
+			d["water"] -= n
+			_fill_can.rpc_id(peer, n)
+		"empty":
+			for f: Dictionary in d.get("fish", []):
+				_give_fish.rpc_id(peer, f.species, f.weight)
+			d["fish"] = []
+		"show":
+			if d.get("species", -1) >= 0:
+				_give_fish.rpc_id(peer, d.species, d.weight)
+			d["species"] = int(with.species)
+			d["weight"] = float(with.weight)
+		"sleep":
+			d["who"] = Net.name_of(peer)
+			if with.get("nap", false):
+				sleepers[peer] = id
+				_check_sleep()
+			else:
+				_refund.rpc_id(peer, {}, "You wake up here from now on. Sleep when it's dark")
+		"get_up":
+			sleepers.erase(peer)
+			_nodded.rpc(sleepers.size(), world.players.size())
+			return
+	_tell(p)
+
+
+func _check_sleep() -> void:
+	for peer: int in sleepers.keys():
+		if not world.players.has(peer):
+			sleepers.erase(peer)
+	_nodded.rpc(sleepers.size(), world.players.size())
+	if sleepers.size() < world.players.size():
+		return
+	sleepers.clear()
+	if not Clock.is_night():
+		_wake.rpc()
+		return
+	var skipped := world.clock.sleep()
+	world.harvest.skip(skipped)
+	world.beds.skip(skipped)
+	_run(skipped, true)
+	_wake.rpc()
+
+
+# ------------------------------------------------------------------ machines and crops, on the host
+
+func _physics_process(delta: float) -> void:
+	if not Net.active or not multiplayer.is_server():
+		return
+	_tick_left -= delta
+	if _tick_left <= 0.0:
+		_tick_left += 0.5
+		_run(0.5, false)
+
+
+func _run(seconds: float, tell_all: bool) -> void:
+	for p: Piece in pieces.values():
+		if _advance(p, seconds) or (tell_all and not p.data.is_empty()):
+			_tell(p)
+
+
+## Moves one piece forward in time. Returns true if others need to hear about it.
+func _advance(p: Piece, seconds: float) -> bool:
+	var d := p.data
+	match p.kind:
+		"sawbench", "kiln", "campfire":
+			var list: Array = d.get("queue", [])
+			var done := false
+			while not list.is_empty() and seconds > 0.0:
+				var step := minf(seconds, d.left)
+				d.left -= step
+				seconds -= step
+				if d.left <= 0.001:
+					var r: Dictionary = Items.RECIPES[list.pop_front()]
+					var out: Dictionary = d.get_or_add("out", {})
+					out[r.gives] = int(out.get(r.gives, 0)) + r.get("count", 1)
+					d.left = Items.RECIPES[list[0]].seconds if not list.is_empty() else 0.0
+					done = true
+			return done
+		"planter":
+			if not d.has("crop") or d.grown >= 1.0:
+				return false
+			var crop: Dictionary = Items.CROPS[d.crop]
+			var stage := stage_of(d.grown)
+			var wet: float = seconds if crop.get("wet", false) else minf(seconds, d.get("water", 0.0))
+			var was_wet: bool = d.get("water", 0.0) > 0.0
+			d.grown = minf(1.0, d.grown + (wet + (seconds - wet) / 3.0) / crop.seconds)
+			d.water = maxf(0.0, d.get("water", 0.0) - seconds)
+			return stage_of(d.grown) != stage or was_wet != (d.water > 0.0)
+		"barrel":
+			d["drip"] = d.get("drip", 0.0) + seconds / 9.0
+			var n := int(d.drip)
+			if n > 0:
+				d.drip -= n
+				var before: int = d.get("water", 0)
+				d["water"] = mini(BARREL, before + n)
+				return d.water != before
+		"trap":
+			var any := false
+			d["next"] = d.get("next", 60.0) - seconds
+			while d.next <= 0.0:
+				d.next += randf_range(TRAP_EVERY.x, TRAP_EVERY.y)
+				if d.fish.size() < TRAP_ROOM:
+					var f := _trap_catch(-p.pos.y)
+					if not f.is_empty():
+						d.fish.append(f)
+						any = true
+			return any
+	return false
+
+
+static func stage_of(grown: float) -> int:
+	return 3 if grown >= 1.0 else int(grown * 3.0)
+
+
+func _trap_catch(depth: float) -> Dictionary:
+	var able: Array[int] = []
+	for i in FishDB.LIST.size():
+		var s := FishDB.get_species(i)
+		if not s.glow and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
+			able.append(i)
+	if able.is_empty():
+		return {}
+	var kind: int = able.pick_random()
+	var w: Vector2 = FishDB.get_species(kind).weight
+	return {"species": kind, "weight": snappedf(lerpf(w.x, w.y, randf() * 0.4), 0.01)}
+
+
+# ------------------------------------------------------------------ host to everyone
+
+func _tell(p: Piece) -> void:
+	_set_data.rpc(p.id, p.data.duplicate(true))
+
+
+@rpc("authority", "reliable", "call_local")
+func _set_data(id: int, data: Dictionary) -> void:
+	var p: Piece = pieces.get(id)
+	if p == null:
+		return
+	p.data = data
+	_dress(p)
+	piece_changed.emit(id)
+
+
+@rpc("authority", "reliable", "call_local")
+func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float, data: Dictionary, loud: bool) -> void:
+	_put(id, kind, c, dir, pos, yaw, data)
+	_measure()
+	_model(pieces[id])
+	_refresh_around(pieces[id])
+	if loud:
+		Sfx.play_at("build", pieces[id].at(), 2.0, randf_range(0.9, 1.1), 45.0)
+		var n: Node3D = pieces[id].node
+		n.scale = Vector3.ONE * 0.9
+		n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float, data: Dictionary) -> void:
+	var p := Piece.new()
+	p.id = id
+	p.kind = kind
+	p.cell = c
+	p.dir = dir
+	p.pos = pos
+	p.yaw = yaw
+	p.data = data
+	pieces[id] = p
+	_next_id = maxi(_next_id, id + 1)
+	if Pieces.LIST[kind].slot != "free":
+		slots[slot_key(kind, c, dir)] = id
+
+
+@rpc("authority", "reliable", "call_local")
+func _remove(id: int) -> void:
+	var p: Piece = pieces.get(id)
+	if p == null:
+		return
+	Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
+	world.harvest.chips(p.at() + Vector3(0, 0.6, 0), Pieces.PALE, 10)
+	if p.node != null:
+		p.node.queue_free()
+	pieces.erase(id)
+	if Pieces.LIST[p.kind].slot != "free":
+		slots.erase(slot_key(p.kind, p.cell, p.dir))
+		_measure()
+		_refresh_around(p)
+	piece_changed.emit(id)
+
+
+@rpc("authority", "reliable", "call_local")
+func _nodded(asleep: int, needed: int) -> void:
+	nodded_off.emit(asleep, needed)
+
+
+@rpc("authority", "reliable", "call_local")
+func _wake() -> void:
+	woke_up.emit()
+
+
+# Host to one player
+
+@rpc("authority", "reliable", "call_local")
+func _give(items: Dictionary) -> void:
+	if not items.is_empty():
+		gave.emit(items)
+
+
+@rpc("authority", "reliable", "call_local")
+func _give_fish(species: int, weight: float) -> void:
+	gave_fish.emit(species, weight)
+
+
+@rpc("authority", "reliable", "call_local")
+func _fill_can(n: int) -> void:
+	world.me.can_water = mini(world.me.can_water + n, Player.CAN_HOLDS)
+	Sfx.play("pour", -6.0)
+
+
+@rpc("authority", "reliable", "call_local")
+func _refund(items: Dictionary, why: String) -> void:
+	Save.give(items)
+	said.emit(why)
+
+
+func send_to(peer: int) -> void:
+	_load.rpc_id(peer, save_state())
+
+
+# ------------------------------------------------------------------ saving
+
+func save_state() -> Array:
+	var out: Array = []
+	for p: Piece in pieces.values():
+		out.append([p.id, p.kind, p.cell, p.dir, p.pos, p.yaw, p.data])
+	return out
+
+
+@rpc("authority", "reliable")
+func _load(list: Array) -> void:
+	load_state(list)
+
+
+func load_state(list: Array) -> void:
+	reset()
+	for e: Array in list:
+		if Pieces.LIST.has(e[1]):
+			_put(e[0], e[1], e[2], e[3], e[4], e[5], e[6])
+	_measure()
+	for p: Piece in pieces.values():
+		_model(p)
+	_update_holes()
+
+
+# ------------------------------------------------------------------ models
+
+func _refresh_around(p: Piece) -> void:
+	if Pieces.LIST[p.kind].slot == "free":
+		return
+	for dl in range(-1, 2):
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var c := p.cell + Vector3i(dx, dl, dz)
+				for s in 2:
+					var n := piece_in(key(c, s))
+					if n != null and n != p and n.kind in ["floor", "hatch", "roof", "pod", "stairs"]:
+						_model(n)
+	_update_holes()
+
+
+func _mesh(parent: Node3D, mesh: Mesh, mat: Material = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat if mat != null else _wood
+	mi.visibility_range_end = 260.0
+	parent.add_child(mi)
+	return mi
+
+
+func _block(body: StaticBody3D, center: Vector3, size: Vector3, turn := Basis.IDENTITY) -> CollisionShape3D:
+	var box := BoxShape3D.new()
+	box.size = size
+	var col := CollisionShape3D.new()
+	col.shape = box
+	col.transform = Transform3D(turn, center)
+	body.add_child(col)
+	return col
+
+
+## Builds the model and the solid parts of a piece.
+func _model(p: Piece) -> void:
+	if p.node != null:
+		p.node.queue_free()
+	p.parts = {}
+	var root := Node3D.new()
+	p.node = root
+	var body := StaticBody3D.new()
+	body.set_meta("piece", p.id)
+	root.add_child(body)
+	var info: Dictionary = Pieces.LIST[p.kind]
+	match info.slot:
+		"free":
+			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
+		"edge":
+			var k := slot_key(p.kind, p.cell, p.dir)
+			root.transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), _edge_mid(k))
+		_:
+			root.position = Pieces.center(p.cell)
+	var up := Vector3i(0, 1, 0)
+	match p.kind:
+		"floor":
+			_mesh(root, Pieces.plain("floor"))
+			_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
+			_legs(p, root, MAX_LEG)
+		"hatch":
+			var metal := p.cell.y < 0
+			var m := _mesh(root, Pieces.plain("hatch_metal" if metal else "hatch"))
+			m.basis = Pieces.dir_basis(p.dir)
+			var rim := 1.5 - Pieces.HOLE
+			for s: float in [-1.0, 1.0]:
+				_block(body, Vector3(s * (Pieces.HOLE + rim * 0.5), -0.08, 0), Vector3(rim, 0.16, 3))
+				_block(body, Vector3(0, -0.08, s * (Pieces.HOLE + rim * 0.5)), Vector3(Pieces.HOLE * 2, 0.16, rim))
+			if not metal and not is_pod(p.cell - up):
+				_legs(p, root, MAX_LEG)
+		"wall", "window":
+			_mesh(root, Pieces.plain(p.kind))
+			_block(body, Vector3(0, 1.25, 0), Vector3(3, 2.5, 0.16))
+			if p.kind == "window":
+				_mesh(root, Pieces.plain("window_pane"), _glass)
+		"door":
+			_mesh(root, Pieces.plain("door"))
+			for s: float in [-1.0, 1.0]:
+				_block(body, Vector3(s * 1.06, 1.1, 0), Vector3(0.88, 2.2, 0.16))
+			_block(body, Vector3(0, 2.35, 0), Vector3(3, 0.3, 0.16))
+			var hinge := StaticBody3D.new()
+			hinge.set_meta("piece", p.id)
+			hinge.position = Vector3(-0.62, 0, 0)
+			root.add_child(hinge)
+			_mesh(hinge, Pieces.plain("door_leaf"))
+			_block(hinge, Vector3(0.62, 1.08, 0), Vector3(1.24, 2.16, 0.1))
+			p.parts["leaf"] = hinge
+			hinge.rotation.y = 1.75 if p.data.get("open", false) else 0.0
+		"rail":
+			_mesh(root, Pieces.plain("rail"))
+			_block(body, Vector3(0, 0.5, 0), Vector3(3, 1.0, 0.14))
+		"stairs":
+			var turn := Pieces.dir_basis(p.dir)
+			var on_floor := slots.has(key(p.cell, 0))
+			_mesh(root, Pieces.plain("stairs" if on_floor else "stairs_long")).basis = turn
+			var slope := atan2(Pieces.LEVEL, Pieces.STAIR_RUN)
+			var from := 0.0 if on_floor else -0.5
+			var mid := (from + 1.0) * 0.5
+			var center := Vector3(0, mid * Pieces.LEVEL, Pieces.STAIR_RUN - 1.5 - mid * Pieces.STAIR_RUN)
+			_block(body, turn * (center - Vector3(0, 0.075, 0).rotated(Vector3.RIGHT, slope)), Vector3(2.4, 0.15, (1.0 - from) * Vector2(Pieces.LEVEL, Pieces.STAIR_RUN).length()), turn * Basis(Vector3.RIGHT, slope))
+		"roof":
+			var mask := 0
+			for d in 4:
+				var side := p.cell + Pieces.DIRS[d]
+				if kind_in(key(side, 1)) == "roof":
+					mask |= 1 << d
+				if kind_in(key(side + Pieces.DIRS[(d + 1) % 4], 1)) == "roof":
+					mask |= 16 << d
+			var mesh := Pieces.roof(mask)
+			_mesh(root, mesh)
+			var shape := ConcavePolygonShape3D.new()
+			shape.backface_collision = true
+			shape.set_faces(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+			var col := CollisionShape3D.new()
+			col.shape = shape
+			body.add_child(col)
+		"pod":
+			var mask := 0
+			for d in 4:
+				var turn := Pieces.dir_basis(d)
+				if is_pod(p.cell + Pieces.DIRS[d]):
+					mask |= 1 << d
+				else:
+					_mesh(root, Pieces.plain("pane"), _glass).transform = Transform3D(turn, turn * Vector3(0, 0, -1.44))
+					_block(body, turn * Vector3(0, 1.25, -1.46), Vector3(3, 2.5, 0.12), turn)
+			for d in 4:
+				var one := Pieces.DIRS[d]
+				var two := Pieces.DIRS[(d + 1) % 4]
+				if is_pod(p.cell + one) and is_pod(p.cell + two) and is_pod(p.cell + one + two):
+					mask |= 64 << d
+				else:
+					_block(body, (Vector3(one) + Vector3(two)) * 1.42 + Vector3(0, 1.25, 0), Vector3(0.2, 2.5, 0.2))
+			if is_pod(p.cell + up) or slots.has(key(p.cell + up, 0)):
+				mask |= 16
+			else:
+				var lid := _mesh(root, Pieces.plain("pane"), _glass)
+				lid.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1.04, 1, 1.28)), Vector3(0, 2.46, -1.6))
+				_block(body, Vector3(0, 2.46, 0), Vector3(3, 0.1, 3))
+			if has_hatch(p.cell):
+				mask |= 32
+			else:
+				_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
+			_mesh(root, Pieces.pod(mask))
+			_legs(p, root, MAX_POD_LEG)
+			if not (mask & 16):
+				var light := OmniLight3D.new()
+				light.light_color = Color("ffdf9a")
+				light.omni_range = 5.5
+				light.light_energy = 1.1
+				light.position = Vector3(0, 2.0, 0)
+				light.distance_fade_enabled = true
+				light.distance_fade_begin = 45.0
+				light.distance_fade_length = 15.0
+				root.add_child(light)
+		_:
+			_mesh(root, Pieces.plain(p.kind))
+			if p.kind != "lamp" and p.kind != "stool":
+				var size: Vector3 = info.size
+				_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94)
+			else:
+				_block(body, Vector3(0, info.size.y * 0.5, 0), Vector3(0.3, info.size.y, 0.3))
+			_furnish(p, root)
+	add_child(root)
+	_dress(p)
+
+
+## Legs down to the ground, unless something below already carries this piece.
+func _legs(p: Piece, root: Node3D, longest: float) -> void:
+	var below := p.cell - Vector3i(0, 1, 0)
+	if slots.has(key(below, 0)) or slots.has(key(below, 1)):
+		return
+	for d in 4:
+		if slots.has(edge_key(below, d)):
+			return
+	var at := Pieces.center(p.cell)
+	if at.y - world.terrain.height(at.x, at.z) > longest:
+		return
+	for x: float in [-1.36, 1.36]:
+		for z: float in [-1.36, 1.36]:
+			var ground := world.terrain.height(at.x + x, at.z + z)
+			var tall := at.y - ground + 0.3
+			if tall > 0.35:
+				var leg := _mesh(root, Pieces.plain("post"))
+				leg.position = Vector3(x, -0.1, z)
+				leg.scale = Vector3(1, minf(tall, longest + 5.0), 1)
+
+
+func _glow(root: Node3D, at: Vector3, color: Color, reach: float, energy: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.omni_range = reach
+	light.light_energy = energy
+	light.position = at
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 60.0
+	light.distance_fade_length = 20.0
+	root.add_child(light)
+	return light
+
+
+## Extra parts that change while the piece is in use.
+func _furnish(p: Piece, root: Node3D) -> void:
+	match p.kind:
+		"campfire":
+			p.parts["fire"] = _mesh(root, Pieces.plain("flame"))
+			p.parts["fire"].position.y = 0.12
+			p.parts["light"] = _glow(root, Vector3(0, 0.9, 0), Color("ffa650"), 9.0, 2.0)
+		"kiln":
+			p.parts["fire"] = _mesh(root, Pieces.plain("flame"))
+			p.parts["fire"].position = Vector3(0, 0.22, 0.66)
+			p.parts["light"] = _glow(root, Vector3(0, 0.6, 1.2), Color("ff8a3c"), 6.0, 2.0)
+		"sawbench":
+			p.parts["blade"] = _mesh(root, Pieces.plain("blade"))
+			p.parts["blade"].position = Vector3(0, 0.88, 0)
+		"lamp":
+			p.parts["glow"] = _mesh(root, Pieces.plain("lamp_glow"))
+			p.parts["light"] = _glow(root, Vector3(0, 1.5, 0), Color("ffcf87"), 11.0, 1.8)
+		"planter":
+			p.parts["soil"] = _mesh(root, Pieces.plain("soil_dry"))
+		"barrel":
+			p.parts["water"] = _mesh(root, Pieces.plain("water_disc"))
+		"tank":
+			var glass := _mesh(root, Pieces.plain("tank_water"), _glass)
+			glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"trap":
+			p.parts["fish"] = Node3D.new()
+			root.add_child(p.parts["fish"])
+
+
+## Brings the changing parts in line with the data.
+func _dress(p: Piece) -> void:
+	var d := p.data
+	var was: Dictionary = p.parts.get("was", {})
+	p.parts["was"] = d.duplicate()
+	match p.kind:
+		"door":
+			var leaf: Node3D = p.parts.leaf
+			var open: bool = d.get("open", false)
+			if was.get("open", open) != open:
+				Sfx.play_at("door", p.node.global_position, 0.0, 1.0 if open else 0.85)
+			leaf.create_tween().tween_property(leaf, "rotation:y", 1.75 if open else 0.0, 0.25)
+		"campfire", "kiln", "sawbench":
+			p.parts["busy"] = not d.get("queue", []).is_empty()
+			if p.kind != "sawbench":
+				# A campfire always smoulders; a kiln is only lit while it works.
+				var lit: bool = p.parts.busy or p.kind == "campfire"
+				p.parts.fire.visible = lit
+				p.parts.fire.scale = Vector3.ONE * (1.0 if p.parts.busy else 0.45)
+				p.parts.light.visible = lit
+				p.parts.light.light_energy = 2.2 if p.parts.busy else 0.9
+		"lamp":
+			p.parts.glow.visible = d.get("on", true)
+			p.parts.light.visible = d.get("on", true)
+		"barrel":
+			p.parts.water.position.y = 0.12 + 0.8 * d.get("water", 0) / float(BARREL)
+		"planter":
+			var under := is_wet(p.pos + Vector3(0, 0.6, 0))
+			p.parts.soil.mesh = Pieces.plain("soil_wet" if d.get("water", 0.0) > 0.0 or under else "soil_dry")
+			if p.parts.has("plants"):
+				p.parts.plants.queue_free()
+				p.parts.erase("plants")
+			if d.has("crop"):
+				var plants := _mesh(p.node, Pieces.crop(d.crop, stage_of(d.grown)))
+				p.parts["plants"] = plants
+				if d.grown >= 1.0 and was.get("grown", 1.0) < 1.0:
+					plants.scale = Vector3(1, 0.7, 1)
+					plants.create_tween().tween_property(plants, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		"trap":
+			var pen: Node3D = p.parts.fish
+			for c in pen.get_children():
+				c.queue_free()
+			for i in d.get("fish", []).size():
+				var f := _mesh(pen, FishMesh.get_mesh(d.fish[i].species))
+				f.scale = Vector3.ONE * 0.4
+				f.position = Vector3(-0.2 + 0.4 * (i % 2), 0.3 + 0.18 * (i / 2), -0.15 + 0.3 * (i % 2))
+				f.rotation.y = i * 1.4
+		"tank":
+			if p.parts.has("fish"):
+				p.parts.fish.queue_free()
+				p.parts.erase("fish")
+			if d.get("species", -1) >= 0:
+				var f := _mesh(p.node, FishMesh.get_mesh(d.species))
+				f.scale = Vector3.ONE * (0.75 if int(d.species) not in [3, 5] else 1.0)
+				f.position = Vector3(0, 0.88, 0)
+				f.rotation.y = PI / 2
+				p.parts["fish"] = f
+
+
+func _process(delta: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	for p: Piece in pieces.values():
+		match p.kind:
+			"campfire", "kiln":
+				if p.parts.fire.visible:
+					p.parts.fire.scale.y = (1.0 if p.parts.busy else 0.45) * (0.9 + 0.2 * sin(t * 11.0 + p.id))
+			"sawbench":
+				if p.parts.busy:
+					p.parts.blade.rotation.z -= delta * 14.0
+					p.parts["whirr"] = p.parts.get("whirr", 0.0) - delta
+					if p.parts.whirr <= 0.0:
+						p.parts.whirr = 1.6
+						Sfx.play_at("saw", p.pos + Vector3(0, 1, 0), -6.0, randf_range(0.95, 1.05), 28.0)
+			"tank":
+				if p.parts.has("fish"):
+					p.parts.fish.position.x = sin(t * 0.7 + p.id) * 0.25
+					p.parts.fish.rotation.y = PI / 2 + (0.0 if cos(t * 0.7 + p.id) < 0.0 else PI)
+		# Count down between messages from the host, so bars move smoothly.
+		if p.data.get("left", 0.0) > 0.0 and not multiplayer.is_server():
+			p.data.left = maxf(0.0, p.data.left - delta)

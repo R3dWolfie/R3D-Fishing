@@ -34,6 +34,7 @@ var _clock := 0.0
 var _click := 0.0
 var _asked_to_land := false
 var _hook_drop := 0.0
+var pool: Variant = null      # middle of the moon pool we're fishing through, if any
 
 
 func _shoal() -> Shoal:
@@ -53,6 +54,7 @@ func _reset() -> void:
 	surging = false
 	_bite_left = 0.0
 	_asked_to_land = false
+	pool = null
 	player.line = Player.Line.NONE
 	player.tension = 0.0
 	power = 0.0
@@ -64,7 +66,7 @@ func max_depth() -> float:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
-	if player.frozen:
+	if player.frozen or player.asleep or player.held != "rod":
 		return
 	if Controls.tapped("bait") and state == State.IDLE and not player.swimming:
 		if Save.glow_bait > 0 or want_glow:
@@ -106,7 +108,9 @@ func _charge(delta: float) -> void:
 		_reset()
 		return
 	var ahead := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
-	_speed = (ahead * 0.83 + Vector3.UP * 0.55) * lerpf(6.0, 19.5, power)
+	# Looking down drops the line short, for pools and for fishing off a ledge.
+	var short := clampf(remap(player.pitch, -0.45, -1.2, 1.0, 0.1), 0.1, 1.0)
+	_speed = (ahead * 0.83 + Vector3.UP * 0.55) * lerpf(6.0, 19.5, power) * short
 	player.bobber = player.rod_tip()
 	player.hook = player.bobber
 	player.line = Player.Line.OUT
@@ -116,16 +120,24 @@ func _charge(delta: float) -> void:
 
 func _fly(delta: float) -> void:
 	_speed.y -= FLY_GRAVITY * delta
+	var from := player.bobber
 	player.bobber += _speed * delta
 	player.hook = player.bobber
 	var b := player.bobber
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, b, 1))
+	if not hit.is_empty() and player.world.base.pool_at(hit.position) == null:
+		_reset()
+		message.emit("It hit something" if player.world.base.is_pod(Pieces.cell_of(player.global_position)) else "That's land")
+		return
 	var ground := player.world.terrain.height(b.x, b.z)
 	if b.y < ground:
 		_reset()
 		message.emit("That's land")
 		return
-	if b.y <= Ocean.height(b.x, b.z):
-		if -ground < 0.7:
+	var level := player.world.base.water_level(b)
+	if b.y <= level:
+		pool = player.world.base.pool_at(b)
+		if level - ground < 0.7:
 			_reset()
 			message.emit("Too shallow")
 			return
@@ -136,11 +148,11 @@ func _fly(delta: float) -> void:
 
 func _wait(delta: float) -> void:
 	var b := player.bobber
-	b.y = Ocean.height(b.x, b.z)
+	b.y = pool.y if pool != null else Ocean.height(b.x, b.z)
 	player.bobber = b
-	var room := maxf(0.5, -player.world.terrain.height(b.x, b.z) - 0.5)
+	var room := maxf(0.5, b.y - player.world.terrain.height(b.x, b.z) - 0.5)
 	_hook_drop = move_toward(_hook_drop, minf(set_depth, room), delta * (7.0 if set_depth > _hook_drop else 10.0))
-	player.hook = Vector3(b.x, -_hook_drop, b.z)
+	player.hook = Vector3(b.x, minf(b.y, 0.0) - _hook_drop, b.z)
 	if _bite_left > 0.0:
 		_bite_left -= delta
 		if _bite_left <= 0.0:
@@ -193,7 +205,9 @@ func _begin_fight() -> void:
 
 
 func surfacing_point() -> Vector3:
-	## Where a tired fish ends up: on the surface, under the rod tip.
+	## Where a tired fish ends up: on the surface under the rod tip, or in the pool.
+	if pool != null:
+		return pool
 	var ahead := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
 	var p := player.global_position + ahead * 2.6
 	p.y = Ocean.height(p.x, p.z) - 0.3
@@ -249,6 +263,8 @@ func _fight(delta: float) -> void:
 		pull = -0.5
 	if line_out > max_depth() + 28.0:
 		pull = maxf(pull, 0.35)     # no more line to give
+	if pull > 0.0 and Save.buffs.has("grip"):
+		pull *= 0.65
 	player.tension = clampf(player.tension + pull * delta, 0.05, 1.2)
 	player.bobber = player.hook
 
@@ -262,7 +278,7 @@ func _fight(delta: float) -> void:
 		player.shake = maxf(player.shake, 0.35 + 0.2 * sin(_clock * 9.0))
 
 	var ground := player.world.terrain.height(player.hook.x, player.hook.z) + 0.4
-	player.hook.y = clampf(player.hook.y, ground, maxf(ground, Ocean.height(player.hook.x, player.hook.z) - 0.3))
+	player.hook.y = clampf(player.hook.y, ground, maxf(ground, (pool.y if pool != null else Ocean.height(player.hook.x, player.hook.z) - 0.3)))
 
 	if player.tension >= 1.0:
 		Sfx.play("snap")

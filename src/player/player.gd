@@ -15,7 +15,7 @@ const SWIM_FAST := 5.2
 const JUMP := 6.2
 const GRAVITY := 16.0
 const FLOAT_AT := 1.0        # feet this far under the surface when floating
-const EDGE := 150.0          # past this, a current pushes back
+const CAN_HOLDS := 8
 
 var id := 1
 var local := false
@@ -31,6 +31,9 @@ var line := Line.NONE
 var bobber := Vector3.ZERO
 var hook := Vector3.ZERO
 var tension := 0.0
+var held := "rod"            # which hotbar tool
+var swinging := false
+var asleep := false
 
 # Owner only
 var oxygen := 40.0
@@ -44,6 +47,10 @@ var kick := Vector2.ZERO
 var camera: Camera3D
 var angler: Angler
 var view_rod: RodModel
+var hands: Hands
+var can_water := 0
+var bed_id := 0
+var last_held := "hammer"
 
 var net_position := Vector3.ZERO
 var last_heard := 0
@@ -56,6 +63,10 @@ var _line_node := MeshInstance3D.new()
 var _float := MeshInstance3D.new()
 var _hook_node := MeshInstance3D.new()
 var _hook_glow := OmniLight3D.new()
+var _view_tool := MeshInstance3D.new()
+var _tool := MeshInstance3D.new()
+var _shown_tool := ""
+var _swing := 0.0
 var _stride := 0.0
 var _bob := 0.0
 
@@ -105,6 +116,14 @@ func _ready() -> void:
 		view_rod.position = Vector3(0.4, -0.4, -0.42)
 		view_rod.rotation_degrees = Vector3(24, 7, 0)
 		camera.add_child(view_rod)
+		_view_tool.layers = RodModel.HELD_LAYER
+		_view_tool.material_override = Scenery.material()
+		_view_tool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_view_tool.scale = Vector3.ONE * 0.55
+		camera.add_child(_view_tool)
+		hands = Hands.new()
+		hands.player = self
+		add_child(hands)
 		angler = Angler.new()
 		angler.player = self
 		add_child(angler)
@@ -116,6 +135,10 @@ func _ready() -> void:
 		_rod = RodModel.new()
 		_rod.rotation_degrees.x = 40
 		_critter.hand.add_child(_rod)
+		_tool.material_override = Scenery.material()
+		_tool.scale = Vector3.ONE * 0.75
+		_tool.rotation_degrees = Vector3(-25, 90, 0)
+		_critter.hand.add_child(_tool)
 		_critter.head.add_child(_lamp)
 		_lamp.position = Vector3(0, 0.4, -0.3)
 		_name_tag = Label3D.new()
@@ -185,7 +208,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not local:
 		return
-	var surface := Ocean.height(global_position.x, global_position.z)
+	if asleep:
+		velocity = Vector3.ZERO
+		_breathe(delta)
+		return
+	var surface := world.base.water_level(global_position)
 	var sunk := surface - global_position.y
 	var was := swimming
 	swimming = sunk > (0.9 if swimming else 1.1)
@@ -202,34 +229,90 @@ func _physics_process(delta: float) -> void:
 	else:
 		_walk(move, delta)
 	var out := Vector2(global_position.x, global_position.z)
-	if out.length() > EDGE:
-		var back := -out.normalized() * (out.length() - EDGE) * 1.2
+	if out.length() > SeaMap.EDGE:
+		var back := -out.normalized() * (out.length() - SeaMap.EDGE) * 1.2
 		velocity += Vector3(back.x, 0, back.y) * delta * 6.0
+	if is_on_floor() and not swimming and not climbing:
+		_step_up(delta)
 	move_and_slide()
+	_choose_tool()
+	_get_hungry(delta)
 	if Controls.tapped("lamp") and not frozen:
 		lamp = not lamp
 		Sfx.play("click", -6.0)
 	_breathe(delta)
 
 
+## Lifts us onto low edges: stairs from the side, pod sills, boat seats.
+func _step_up(delta: float) -> void:
+	var go := Vector3(velocity.x, 0, velocity.z)
+	if go.length() < 0.5:
+		return
+	var ahead := go.normalized() * maxf(go.length() * delta, 0.2)
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, ahead, hit) or hit.get_normal().y > 0.4:
+		return
+	var lift := Vector3(0, 0.45, 0)
+	if test_move(global_transform, lift) or test_move(global_transform.translated(lift), ahead):
+		return
+	if test_move(global_transform.translated(lift + ahead), -lift, hit) and hit.get_normal().y > 0.55:
+		var rise := 0.45 - hit.get_travel().length()
+		if rise > 0.02:
+			global_position += Vector3(0, rise + 0.01, 0) + ahead * 0.3
+
+
 func _climb(move: Vector2) -> bool:
+	var standing := is_on_floor() and not swimming
 	for ladder: Array in Scenery.LADDERS:
 		var at: Vector2 = ladder[0]
 		var near := Vector2(global_position.x, global_position.z).distance_to(at) < 1.2
-		if not near or global_position.y > Scenery.DECK + 0.1 or global_position.y < -3.5:
+		if not near or global_position.y > Scenery.DECK + 0.1 or global_position.y < -3.5 or (standing and global_position.y > Scenery.DECK - 0.1):
+			continue
+		var inward: Vector3 = ladder[1]
+		if _stepped_off(at, inward, Scenery.DECK):
 			continue
 		if move.y < -0.1 or Controls.held("up"):
-			var inward: Vector3 = ladder[1]
 			velocity = Vector3(0, 3.4, 0) + inward * (3.0 if global_position.y > Scenery.DECK - 0.1 else 0.3)
 			return true
+	for ladder: Array in world.base.ladders_near(global_position):
+		var to: Vector2 = ladder[0] - Vector2(global_position.x, global_position.z)
+		var inward: Vector3 = ladder[2]
+		if to.length() > 0.95 or global_position.y > ladder[1] + 0.1 or global_position.y < ladder[1] - 3.4 or (standing and global_position.y > ladder[1] - 0.1):
+			continue
+		if _stepped_off(ladder[0], inward, ladder[1]):
+			continue
+		var facing := (Basis(Vector3.UP, yaw) * Vector3.FORWARD).dot(inward) > 0.2
+		if Controls.held("up") or (move.y < -0.1 and facing):
+			if global_position.y > ladder[1] - 0.1:
+				velocity = Vector3(0, 3.4, 0) + inward * 3.0
+			else:
+				velocity = Vector3(to.x * 5.0, 3.2, to.y * 5.0)
+			return true
 	return false
+
+
+## Past the top rung and over the edge: the ladder is done with us.
+func _stepped_off(at: Vector2, inward: Vector3, top: float) -> bool:
+	var past := (global_position.x - at.x) * inward.x + (global_position.z - at.y) * inward.z
+	return past > 0.45 and global_position.y > top - 0.4
 
 
 func near_ladder() -> bool:
 	for ladder: Array in Scenery.LADDERS:
 		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.6 and global_position.y < Scenery.DECK - 0.3:
 			return true
+	for ladder: Array in world.base.ladders_near(global_position):
+		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.1 and global_position.y < ladder[1] - 0.3 and global_position.y > ladder[1] - 3.4:
+			return true
 	return false
+
+
+func speed_up() -> float:
+	return 1.18 if Save.buffs.has("legs") else 1.0
+
+
+func can_rush() -> bool:
+	return Save.food > 0.0 and Controls.held("sprint")
 
 
 func _swim(move: Vector2, sunk: float, delta: float) -> void:
@@ -237,8 +320,9 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 	if not frozen:
 		wish.y += float(Controls.held("up")) - float(Controls.held("down"))
 	wish = wish.limit_length(1.0)
-	var fast := not frozen and Controls.held("sprint")
-	velocity = velocity.lerp(wish * (SWIM_FAST if fast else SWIM), 1.0 - exp(-3.5 * delta))
+	var fast := not frozen and can_rush()
+	var top := (SWIM_FAST if fast else SWIM) * speed_up() * (1.2 if Save.tools.has("flippers") else 1.0)
+	velocity = velocity.lerp(wish * top, 1.0 - exp(-3.5 * delta))
 	if sunk < FLOAT_AT + 0.6:
 		# Near the top: drift up to floating height, never leap out.
 		if wish.y > -0.2:
@@ -246,7 +330,7 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 
 
 func _walk(move: Vector2, delta: float) -> void:
-	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if Controls.held("sprint") else WALK)
+	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if can_rush() else WALK) * speed_up()
 	var grip := 12.0 if is_on_floor() else 3.0
 	var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish, 1.0 - exp(-grip * delta))
 	velocity.x = flat.x
@@ -265,7 +349,7 @@ func _walk(move: Vector2, delta: float) -> void:
 func _breathe(delta: float) -> void:
 	var at := eye()
 	depth = Ocean.height(at.x, at.z) - at.y
-	var now_under := depth > 0.0
+	var now_under := world.base.is_wet(at)
 	if now_under != under:
 		under = now_under
 		Sfx.play("plop" if under else "gasp", -6.0)
@@ -275,7 +359,7 @@ func _breathe(delta: float) -> void:
 	var full := Save.tank_seconds()
 	if under and not frozen:
 		var rate := 1.0 + depth / 20.0
-		if Controls.held("sprint") and velocity.length() > 2.0:
+		if can_rush() and velocity.length() > 2.0:
 			rate *= 1.4
 		oxygen = maxf(0.0, oxygen - rate * delta)
 		if oxygen <= 0.0:
@@ -284,9 +368,50 @@ func _breathe(delta: float) -> void:
 		oxygen = minf(full, oxygen + delta * maxf(25.0, full * 0.5))
 
 
+func _choose_tool() -> void:
+	if frozen:
+		return
+	for i in Items.HOTBAR.size():
+		if Controls.tapped("slot%d" % (i + 1)):
+			hold(Items.HOTBAR[i])
+	if Controls.tapped("last_tool"):
+		hold(last_held)
+
+
+## Takes a tool in hand. Says no if we don't own one.
+func hold(slot: String) -> bool:
+	if Save.tool_for(slot).is_empty():
+		return false
+	if held != slot:
+		last_held = held
+		held = slot
+		angler.cancel()
+		Sfx.play("click", -10.0)
+	return true
+
+
+func swing() -> void:
+	_swing = 1.0
+	swinging = true
+
+
+func _get_hungry(delta: float) -> void:
+	var rate := 100.0 / 1500.0
+	if Save.buffs.has("full"):
+		rate *= 0.5
+	if can_rush() and velocity.length() > 2.0:
+		rate *= 1.3
+	Save.food = maxf(0.0, Save.food - rate * delta)
+	for b: String in Save.buffs.keys():
+		Save.buffs[b] -= delta
+		if Save.buffs[b] <= 0.0:
+			Save.buffs.erase(b)
+
+
 func black_out(reason: String) -> void:
 	if frozen:
 		return
+	asleep = false
 	frozen = true
 	haul = 0
 	angler.cancel()
@@ -296,7 +421,8 @@ func black_out(reason: String) -> void:
 func _process(delta: float) -> void:
 	if local:
 		_camera(delta)
-		view_rod.visible = not swimming
+		view_rod.visible = not swimming and held == "rod" and not asleep
+		_show_tool(delta)
 		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
 	else:
 		var before := global_position
@@ -307,14 +433,43 @@ func _process(delta: float) -> void:
 		_critter.swimming = swimming
 		_critter.pace = lerpf(_critter.pace, (global_position - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if swimming else 0.0)
-		_rod.visible = not swimming
+		_rod.visible = not swimming and held == "rod"
+		_critter.asleep = asleep
+		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 	_lamp.visible = lamp
 	_draw_line()
 
 
+func _show_tool(delta: float) -> void:
+	var mi := _view_tool if local else _tool
+	mi.visible = held != "rod" and not asleep and not (swimming and held in ["axe", "can"])
+	if _shown_tool != held and held != "rod":
+		_shown_tool = held
+		var id := held
+		if local:
+			id = Save.tool_for(held)
+		mi.mesh = Items.mesh_of(id if id else held)
+	if swinging and not local and _swing <= 0.0:
+		_swing = 1.0
+	_swing = maxf(0.0, _swing - delta * 2.6)
+	if local:
+		swinging = _swing > 0.0
+	# Up a little, then down hard, then back.
+	var s := sin(pow(1.0 - _swing, 0.6) * PI) if _swing > 0.0 else 0.0
+	if local:
+		mi.position = Vector3(0.44 - s * 0.16, -0.34 + s * 0.05, -0.75 - s * 0.16)
+		mi.rotation_degrees = Vector3(-8 - s * 72, 78, 14 if held != "can" else 0)
+		mi.scale = Vector3.ONE * (0.34 if held == "can" else 0.55)
+		if held == "can":
+			mi.position = Vector3(0.42, -0.4, -0.8)
+			mi.rotation_degrees = Vector3(0, 100, s * 45.0)
+	else:
+		mi.rotation_degrees.x = -25 - s * 80
+
+
 func _camera(delta: float) -> void:
-	var base := get_global_transform_interpolated().origin + Vector3(0, EYE, 0)
+	var base := get_global_transform_interpolated().origin + Vector3(0, 0.55 if asleep else EYE, 0)
 	if is_on_floor() and not swimming:
 		_bob += Vector2(velocity.x, velocity.z).length() * delta * 1.6
 		base.y += sin(_bob) * 0.035
