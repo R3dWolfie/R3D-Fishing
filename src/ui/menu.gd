@@ -77,6 +77,7 @@ func _on_ended(reason: String) -> void:
 
 func close() -> void:
 	UiKit.clear(_root)           # so a page that was busy, like the microphone test, stops
+	_page = ""                   # and one still waiting for an answer doesn't come back
 	_root.visible = false
 	Controls.set_menu_open(false)
 
@@ -379,9 +380,10 @@ func _multiplayer(col: Control) -> void:
 	var go := func() -> void:
 		_remember_and_try(address.text.strip_edges())
 	address.text_submitted.connect(func(_t: String) -> void: go.call())
-	var join := UiKit.button("Joining" if _joining else "Join")
+	var busy := _joining or _looking_up
+	var join := UiKit.button("Joining" if busy else "Join")
 	join.custom_minimum_size.x = 100
-	join.disabled = _joining
+	join.disabled = busy
 	join.pressed.connect(go)
 	add.add_child(join)
 	var again := UiKit.button("Refresh", Color("a08a78"))
@@ -399,7 +401,7 @@ func _multiplayer(col: Control) -> void:
 	for s: Dictionary in _lan:
 		_server_row(list, s, false)
 	for s: Dictionary in Save.servers:
-		if not (_lan + _public).any(func(l: Dictionary) -> bool: return l.address == s.address):
+		if not (_lan + _public).any(func(l: Dictionary) -> bool: return Net.same_place(l.address, s.address) or Net.same_place(l.get("known_as", l.address), s.address)):
 			_server_row(list, s, true)
 	if list.get_child_count() == 0:
 		var none := UiKit.label("No servers yet. Ones on your network show up by themselves, others by their address", 20, UiKit.INK.lightened(0.15), false)
@@ -499,7 +501,7 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 	row.add_child(count)
 	var join := UiKit.button("Join")
 	join.custom_minimum_size.x = 90
-	join.disabled = _joining
+	join.disabled = _joining or _looking_up
 	join.pressed.connect(func() -> void: _try(s.address))
 	row.add_child(join)
 	if saved:
@@ -516,7 +518,7 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 			return
 	var card: Dictionary = _cards[s.address]
 	if card.has("error"):
-		about.text = card.error if hide else "%s, %s" % [s.address, card.error.to_lower()]
+		about.text = card.error if hide else "%s, %s" % [Net.plain(s.address), card.error.to_lower()]
 		return
 	title.text = card.name
 	if saved and s.name != card.name:
@@ -530,8 +532,8 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 		else:
 			join.disabled = true
 	else:
-		about.text = (card.message if card.message else ("" if hide else s.address)) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
-	count.text = "%d/%d%s\n%d ms, day %d" % [card.players, card.max, ", locked" if card.locked else "", card.ping, card.day]
+		about.text = (card.message if card.message else ("" if hide else Net.plain(s.address))) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
+	count.text = "%d/%d%s\n%sday %d" % [card.players, card.max, ", locked" if card.locked else "", "%d ms, " % card.ping if card.ping >= 0 else "", card.day]
 
 
 func _join_from_command(address: String) -> void:
@@ -555,16 +557,29 @@ func _remember_and_try(address: String, allow_switch := true) -> void:
 
 
 func _try(address: String, allow_switch := true) -> void:
-	if _joining or _looking_up:
+	if _joining or _looking_up or Net.active:
 		return
-	if not _cards.has(address):
-		var from := _page
+	address = _way_in(address)
+	if not _cards.has(address) or _cards[address].has("error"):
 		_looking_up = true
+		_status = "Looking for the server"
+		_servers()
 		_cards[address] = await Net.status.look_at(address)
+		if _cards[address].has("error") and _page == "play":
+			# Maybe it's in this very house.
+			if _public.is_empty():
+				_public = await Net.status.public_ones()
+			if _lan.is_empty() and not _public.is_empty():
+				_lan = await Net.status.look_around()
+			var near := _way_in(address)
+			if near != address:
+				address = near
+				_cards[address] = await Net.status.look_at(address)
 		_looking_up = false
-		if _page != from or Net.active:
+		_status = ""
+		if _page != "play" or Net.active:
 			return
-	var card: Dictionary = _cards[address]
+	var card: Dictionary = _cards.get(address, {})
 	if card.get("version", Net.VERSION) != Net.VERSION:
 		if allow_switch and _can_switch(address, card):
 			_switch_and_join(address, card.game_version)
@@ -576,6 +591,18 @@ func _try(address: String, allow_switch := true) -> void:
 		_ask_password(address)
 		return
 	_connect(address, "")
+
+
+## Most routers won't let you out and back in by your own front door, so a public server
+## in the same house is reached by its home address.
+func _way_in(address: String) -> String:
+	for open: Dictionary in _public:
+		if [open.address, open.get("known_as", ""), open.get("direct", "")].any(func(a: String) -> bool: return not a.is_empty() and Net.same_place(a, address)):
+			for near: Dictionary in _lan:
+				if near.name == open.name:
+					return near.address
+			return open.address
+	return address
 
 
 func _version_message(card: Dictionary) -> String:
@@ -630,7 +657,7 @@ func _connect(address: String, secret: String) -> void:
 	_status = Net.join(address, secret)
 	_joining = _status.is_empty()
 	if _joining:
-		_status = "Joining" if Settings.now.hide_addresses else "Joining %s" % address
+		_status = "Joining" if Settings.now.hide_addresses else "Joining %s" % Net.plain(address)
 	_servers()
 
 

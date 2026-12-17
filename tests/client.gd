@@ -170,8 +170,111 @@ func dora() -> void:
 
 
 func later() -> void:
-	check(await enter(), "in again after the server restarted")
-	await wait(1.0)
+	# Through the menu, whose search for servers nearby ends after we're already in.
+	var menu: Menu = main.menu
+	menu._connect(address, "fish")
+	check(await until(func() -> bool: return Net.active, 12.0), "in again after the server restarted")
+	await wait(2.5)
+	check(not menu._root.visible and not Controls.menu_open, "the menu stays away once you're in")
+	var before := me()
+	menu._try(address)
+	check(Net.join(address, "fish") != "" and me() == before, "joining twice does nothing")
+	await _shop()
+	Net.leave()
+	await wait(0.5)
+	# The public server in your own house: typing its name has to find the way in.
+	var here: Array = (await Net.status.look_around()).filter(func(s: Dictionary) -> bool: return Net.split_address(s.address)[1] == Net.split_address(address)[1])
+	check(not here.is_empty(), "the server is found nearby")
+	if not here.is_empty():
+		Net.status.public_list = ""
+		menu._public = [{"name": here[0].name, "address": "203.0.113.5"}]
+		menu._lan = here
+		check(menu._way_in("203.0.113.5:9894") == here[0].address and menu._way_in("203.0.113.6") == "203.0.113.6", "a public server at home is reached by its home address")
+		menu._try("203.0.113.5")
+		check(await until(func() -> bool: return menu._page == "password", 6.0), "and asks for the password like always")
+		menu._connect(here[0].address, "fish")
+		check(await until(func() -> bool: return Net.active, 12.0), "in by the home address")
+		await wait(1.0)
 	check(b.pieces.values().any(func(p: Base.Piece) -> bool: return p.kind == "picnic_table"), "the picnic table is still there")
 	Chat.say("/top")
 	check(await heard("Nobody caught") or await heard("Heaviest"), "mods still answer")
+
+
+## Through a website instead of a port.
+func webby() -> void:
+	var card: Dictionary = await Net.status.look_at(address)
+	check(card.get("name") == "Test Bay" and card.ping == -1, "the website tells about the server")
+	check(not await enter("guess") and ended.contains("Wrong"), "a wrong password is wrong here too: %s" % ended)
+	check(await enter(), "in through the website")
+	await wait(1.0)
+	check(b.pieces.values().any(func(p: Base.Piece) -> bool: return p.kind == "picnic_table"), "the whole world came along")
+	Chat.say("/top")
+	check(await heard("Nobody caught") or await heard("Heaviest"), "and the server hears us")
+	Save.give({"wood": 4})
+	await wait(2.5)
+	Net.leave()
+	await wait(0.5)
+	check(Net._door == null and Net.get_children().filter(func(n: Node) -> bool: return n is WebDoor).is_empty(), "the door closes behind us")
+
+
+func late_webby() -> void:
+	check(await enter(), "somebody else can come the same way")
+	await wait(0.5)
+	address = "ws://127.0.0.1:9/play"
+	Net.leave()
+	await wait(0.3)
+	check(not await enter() and ended.contains("reach"), "a door that isn't there: %s" % ended)
+
+
+## A look at a server that's really out there: --who=visitor --address=...
+func visitor() -> void:
+	var began := Time.get_ticks_msec()
+	check(await enter(""), "in, after %.1f s %s" % [(Time.get_ticks_msec() - began) / 1000.0, ended])
+	if not Net.active:
+		return
+	Engine.max_fps = 60
+	var heard_from := {}
+	for i in int(arg("seconds", "12")) * 10:
+		await wait(0.1)
+		for id: int in world.players:
+			if id != Net.my_id():
+				heard_from[id] = maxi(heard_from.get(id, 0), world.players[id].last_heard)
+	var peer := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
+	print("round trip %d ms, lost %.1f%%, %d pieces, day %d, with %s" % [peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), peer.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / 655.36, b.pieces.size(), Clock.day(), Net.roster.values().map(func(p: Dictionary) -> String: return p.name)])
+	check(Net.active and Save.guest, "still here at the end")
+	Net.leave()
+	await wait(1.0)
+
+
+## Sell a fish and buy seeds with E and real clicks, on a pack the server lends us.
+func _shop() -> void:
+	Save.bag.append({"species": 1, "weight": 0.6, "value": 31})
+	Save.touch()
+	me().teleport(world.scenery.shop_spot + Vector3.UP * 0.4)
+	await until(func() -> bool: return world.at_shop(me()) and me().hands.prompt.contains("Shop"), 5.0)
+	await tap("interact")
+	var panels: Panels = main.hud.panels
+	check(await until(func() -> bool: return panels.kind == "shop", 2.0), "E opens the shop on a server")
+	await _click(panels, "Sell 1 fish for $31")
+	check(Save.bag.is_empty() and Save.money >= 31, "the shop takes the fish, $%d" % Save.money)
+	var had: int = Save.money
+	await _click(panels, "$%d" % Items.SEED_PRICES.values()[0])
+	check(Save.money < had, "and sells seeds")
+	panels.close()
+
+
+func _click(panels: Panels, text: String) -> void:
+	var found: Array = panels.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == text)
+	if found.is_empty():
+		check(false, "there is a button that says %s" % text)
+		return
+	await wait(0.1)
+	var at: Vector2 = found[0].get_global_rect().get_center()
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		event.global_position = at
+		get_window().push_input(event, true)
+		await wait(0.07)

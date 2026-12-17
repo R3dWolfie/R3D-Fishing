@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A real server with several separate players on it."""
-import json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 29894
@@ -52,8 +52,8 @@ def ask(raw=b"fishing?"):
         return got
 
 
-def player(who, *extra):
-    return subprocess.Popen(["nice", "-n", "19", "godot", "--headless", "--audio-driver", "Dummy", "--path", str(ROOT), "res://tests/client.tscn", "--", f"--who={who}", f"--address=127.0.0.1:{PORT}", f"--meet={meet}", f"--save={tmp}/{who}.json", f"--mods={tmp}/{who}_mods", *extra], stdout=open(tmp / f"{who}.log", "w"), stderr=subprocess.STDOUT)
+def player(who, *extra, address=None):
+    return subprocess.Popen(["nice", "-n", "19", "godot", "--headless", "--audio-driver", "Dummy", "--path", str(ROOT), "res://tests/client.tscn", "--", f"--who={who}", f"--address={address or f'127.0.0.1:{PORT}'}", f"--meet={meet}", f"--save={tmp}/{who}.json", f"--mods={tmp}/{who}_mods", *extra], stdout=open(tmp / f"{who}.log", "w"), stderr=subprocess.STDOUT)
 
 
 def report(*names):
@@ -111,6 +111,19 @@ try:
     until(lambda: said("open on port"), 60)
     (meet / "x").touch()
     p = player("later"); p.wait(90); report("later")
+    # And through a website.
+    door = subprocess.Popen([sys.executable, str(ROOT / "tools/web_door.py"), str(PORT + 1), str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        door.stdout.readline()
+        card = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PORT + 1}/play", timeout=5).read())
+        check(card["name"] == "Test Bay", "the web door says who's there")
+        for who in ("webby", "late_webby"):
+            p = player(who, address=f"ws://127.0.0.1:{PORT + 1}/play"); p.wait(120); report(who)
+        check(until(lambda: json.loads(ask())["players"] == 0, 20), "and everyone is gone again")
+    finally:
+        door.terminate()
+        left = door.communicate(timeout=10)[0]
+        check("Traceback" not in left, f"the web door had no trouble {left[-400:]}")
     server.stdin.write("stop\n"); server.stdin.flush(); server.wait(20)
     errors = [l for l in log if "SCRIPT ERROR" in l]
     check(not errors, f"no script errors on the server {errors[:3]}")

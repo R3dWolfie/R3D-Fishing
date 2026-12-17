@@ -43,6 +43,10 @@ func _codec() -> void:
 func _garbage() -> void:
 	var list := ServerStatus.tidy_public({"servers": [{"name": "Public", "address": "203.0.113.5"}, {"name": "x".repeat(200), "address": "fish.example.com:9894"}, {"name": "evil", "address": "a b; rm"}, {"address": "203.0.113.6"}, 7, null]})
 	check(list.size() == 2 and list[0].address == "203.0.113.5" and list[1].name.length() == 40 and ServerStatus.tidy_public([1]).is_empty() and ServerStatus.tidy_public(null).is_empty(), "the public list only lets real addresses in")
+	check(Net.web_way("Fishing.r3dwolfie.com") == "wss://fishing.r3dwolfie.com/play" and Net.web_way("fish.example.com").is_empty() and Net.same_place("fishing.r3dwolfie.com:9894", "wss://fishing.r3dwolfie.com/play") and not Net.same_place("fish.example.com", "fishing.r3dwolfie.com"), "the website's name leads to the game")
+	check(Net.valid_join_address("wss://fish.example.com/play") and Net.valid_join_address("ws://127.0.0.1:3142/play") and not Net.valid_join_address("wss://fish.example.com/play?a=b c") and not Net.valid_join_address("wss://"), "web addresses are checked too")
+	var web_list := ServerStatus.tidy_public({"servers": [{"name": "Web", "address": "wss://fish.example.com/play", "direct": "203.0.113.9"}, {"name": "Odd", "address": "203.0.113.8", "direct": "a b"}]})
+	check(web_list.size() == 2 and web_list[0].direct == "203.0.113.9" and not web_list[1].has("direct"), "a public server can have two doors")
 	var near := ServerStatus.neighbours(["192.168.1.30", "fe80::1", "127.0.0.1", "100.66.1.2", "192.168.1.31", "10.0.0.7", "10.9.9.9"])
 	check(near.size() == 506 and near.has("192.168.1.40") and near.has("10.0.0.1") and not near.has("192.168.1.30") and not near.has("10.9.9.1"), "asks the neighbours on two home networks, nobody else")
 	var two: Array = []

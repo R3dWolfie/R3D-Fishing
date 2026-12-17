@@ -15,6 +15,17 @@ Want three servers? Use three folders and give each its own port.
 
 **Port:** 9894, UDP for the game and TCP for the server list. Open both on the router for people outside your network.
 
+### When the router lets nothing in
+
+People can also come in through a website. `tools/web_door.py 3142 9894` waits on 127.0.0.1 and passes players on to the server on the same computer. Put a tunnel or proxy that does HTTPS and web sockets in front of it, for example in a Cloudflare tunnel:
+
+    ingress:
+      - hostname: fish.example.com
+        path: ^/play$
+        service: http://127.0.0.1:3142
+
+Then the address to join is `wss://fish.example.com/play`. No open ports, and your home address stays yours. It's a little slower than a straight connection. To the server everybody who comes this way has the address 127.0.0.1.
+
 ## server.json
 
 - `max_players`: 1 to 250. Tested with a handful, so go up step by step.

@@ -82,16 +82,20 @@ func _process(delta: float) -> void:
 
 
 ## Looks at one server. Returns its card with "ping", or {"error": ...}.
-func look_at(address: String) -> Dictionary:
+func look_at(address: String, patience := 3500) -> Dictionary:
+	var web := Net.web_way(address)
+	if web:
+		return _card_of(await _fetch(WebDoor.card_page(web)), -1)
 	var parts := Net.split_address(address)
+	var host := await _number_of(parts[0])
 	var peer := StreamPeerTCP.new()
 	var began := Time.get_ticks_msec()
-	if peer.connect_to_host(parts[0], parts[1]) != OK:
+	if host.is_empty() or peer.connect_to_host(host, parts[1]) != OK:
 		return {"error": "That address doesn't work"}
 	var heard := ""
 	var asked := false
 	var ping := 0
-	while Time.get_ticks_msec() - began < 3500:
+	while Time.get_ticks_msec() - began < patience:
 		await get_tree().process_frame
 		peer.poll()
 		match peer.get_status():
@@ -108,7 +112,11 @@ func look_at(address: String) -> Dictionary:
 			StreamPeerTCP.STATUS_ERROR, StreamPeerTCP.STATUS_NONE:
 				break
 	peer.disconnect_from_host()
-	var data: Variant = JSON.parse_string(heard) if heard else null
+	return _card_of(JSON.parse_string(heard) if heard else null, ping)
+
+
+## What we take from a server's answer. `ping` is -1 when it says nothing about the game.
+static func _card_of(data: Variant, ping: int) -> Dictionary:
 	if data is not Dictionary or data.get("game") != "fishing":
 		return {"error": "No answer"}
 	var release: Variant = data.get("game_version")
@@ -117,26 +125,51 @@ func look_at(address: String) -> Dictionary:
 		"version": int(ModModel.num(data.get("version"), 0)), "day": int(ModModel.num(data.get("day"), 1)), "ping": ping, "names": Array(data.names).map(func(v: Variant) -> String: return Mods.text(v, "", 16)) if data.get("names") is Array else [], "mods": Array(data.mods).map(func(v: Variant) -> String: return Mods.text(v, "", 40)) if data.get("mods") is Array else []}
 
 
+## Looks up a name without holding up the game. "" if nobody has it.
+func _number_of(host: String) -> String:
+	if host.is_valid_ip_address():
+		return host
+	var question := IP.resolve_hostname_queue_item(host)
+	if question == IP.RESOLVER_INVALID_ID:
+		return ""
+	var until := Time.get_ticks_msec() + 4000
+	while IP.get_resolve_item_status(question) == IP.RESOLVER_STATUS_WAITING and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	var found := IP.get_resolve_item_address(question) if IP.get_resolve_item_status(question) == IP.RESOLVER_STATUS_DONE else ""
+	IP.erase_resolve_item(question)
+	return found
+
+
 static func valid_release(release: Variant) -> bool:
 	return release is String and release.length() <= 80 and RegEx.create_from_string(
 		"\\A(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\z").search(release) != null
 
 
-## Servers that are open to everyone, from a small list on the site. No list, no servers:
-## playing never waits for it.
-func public_ones() -> Array:
-	if Net.dedicated or Updates.relaunching:
-		return []
+## A small page of JSON from a site, or null.
+func _fetch(page: String) -> Variant:
 	var ask := HTTPRequest.new()
 	ask.timeout = 6.0
 	ask.body_size_limit = 16 * 1024
 	add_child(ask)
-	var out: Array = []
-	if ask.request(public_list) == OK:
+	var out: Variant = null
+	if ask.request(page) == OK:
 		var answer: Array = await ask.request_completed
 		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200:
-			out = tidy_public(JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()))
+			out = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8())
 	ask.queue_free()
+	return out
+
+
+## Servers that are open to everyone, from a small list on the site. No list, no servers:
+## playing never waits for it.
+func public_ones() -> Array:
+	if Net.dedicated or Updates.relaunching or public_list.is_empty():
+		return []
+	var out := tidy_public(await _fetch(public_list))
+	for s: Dictionary in out:
+		# Straight to the server is quicker than through a website, where that works.
+		if s.has("direct") and not (await look_at(s.direct, 1200)).has("error"):
+			s.address = s.direct
 	return out
 
 
@@ -145,7 +178,10 @@ static func tidy_public(raw: Variant) -> Array:
 	if raw is Dictionary and raw.get("servers") is Array:
 		for s: Variant in raw.servers.slice(0, 20):
 			if s is Dictionary and s.get("address") is String and s.get("name") is String and Net.valid_join_address(s.address):
-				out.append({"address": s.address, "name": s.name.strip_edges().left(40), "public": true})
+				var one := {"address": s.address, "known_as": s.address, "name": s.name.strip_edges().left(40), "public": true}
+				if s.get("direct") is String and Net.valid_join_address(s.direct) and not WebDoor.is_web(s.direct):
+					one["direct"] = s.direct
+				out.append(one)
 	return out
 
 

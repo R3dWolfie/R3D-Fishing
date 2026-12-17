@@ -11,6 +11,7 @@ signal left(id: int, who: String)
 
 const PORT := 9894
 const VERSION := 5
+const SITE := "fishing.r3dwolfie.com"      # its public server is joined through the website
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
 
@@ -35,6 +36,7 @@ var profile_folder := ""         # host: where packs are kept, if the server kee
 var password := ""               # what we'll say when joining
 var remote_settings := {}        # what the host told us
 var _world: World
+var _door: WebDoor               # when we came in through a website
 var _waiting := {}               # host: peer -> seconds since they connected
 var _profile_left := 0.0
 var _profile_due := false
@@ -128,14 +130,49 @@ func set_world(world: World) -> void:
 # Joining
 
 func join(address: String, with_password := "") -> String:
-	var parts := split_address(address)
+	if active or _door != null:
+		return "Leave this world first"
 	password = with_password
+	var web := web_way(address)
+	if web.is_empty():
+		var parts := split_address(address)
+		return _knock(parts[0], parts[1])
+	_door = WebDoor.new()
+	add_child(_door)
+	_go_through(_door, web)
+	return ""
+
+
+func _go_through(door: WebDoor, web: String) -> void:
+	var port := await door.open(web)
+	if door == _door and (port == 0 or _knock("127.0.0.1", port) != ""):
+		leave("Could not reach that server")
+
+
+func _knock(host: String, port: int) -> String:
 	var peer := ENetMultiplayerPeer.new()
-	if peer.create_client(parts[0], parts[1]) != OK:
+	if peer.create_client(host, port) != OK:
 		return "That address doesn't work"
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	multiplayer.multiplayer_peer = peer
 	return ""
+
+
+## The web socket behind an address, or "" for an ordinary one.
+static func web_way(address: String) -> String:
+	if WebDoor.is_web(address):
+		return address
+	return "wss://%s/play" % SITE if split_address(address)[0].to_lower().trim_suffix(".") == SITE else ""
+
+
+static func same_place(a: String, b: String) -> bool:
+	var web := web_way(a)
+	return web == web_way(b) if web else web_way(b).is_empty() and split_address(a) == split_address(b)
+
+
+## How an address looks to people.
+static func plain(address: String) -> String:
+	return address.trim_prefix("wss://").trim_prefix("ws://").trim_suffix("/play")
 
 
 static func split_address(address: String) -> Array:
@@ -155,6 +192,8 @@ static func split_address(address: String) -> Array:
 static func valid_join_address(address: String) -> bool:
 	if address.is_empty() or address.length() > 260:
 		return false
+	if WebDoor.is_web(address):
+		return RegEx.create_from_string("\\Awss?://[A-Za-z0-9](?:[A-Za-z0-9.-]{0,250}[A-Za-z0-9])?(?::[0-9]{1,5})?/[A-Za-z0-9._~/-]*\\z").search(address) != null
 	var host := address
 	var port := ""
 	var has_port := false
@@ -207,6 +246,9 @@ func leave(reason := "") -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if _door != null:
+		_door.queue_free()       # it takes the last words along
+		_door = null
 	Save.come_home()
 	if was:
 		Rules.reset()

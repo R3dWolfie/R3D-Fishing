@@ -484,7 +484,10 @@ func profile() -> Dictionary:
 
 ## Play with a pack that lives on the server. Ours waits at home.
 func lend(given: Dictionary) -> void:
-	_home = profile()
+	if not guest:                # a second pack from a server never replaces ours
+		store(false)
+		DirAccess.copy_absolute(path, path + ".home")        # and there's a copy, just in case
+		_home = profile()
 	guest = true
 	var fresh: Node = get_script().new()
 	for f: String in PROFILE:
