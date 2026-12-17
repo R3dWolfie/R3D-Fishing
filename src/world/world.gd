@@ -437,14 +437,14 @@ func _process(delta: float) -> void:
 		_visit_shop()
 		if multiplayer.get_peers().size() > 0:
 			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | Items.HOTBAR.find(me.held) << 8
-			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension)
+			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
 			var friend := me.companion
 			if friend != null:
 				_companion_motion.rpc(friend.global_position, friend.heading, friend.visual_bank(), friend.mounted)
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int, bobber: Vector3, hook: Vector3, tension: float) -> void:
+func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int, bobber: Vector3, hook: Vector3, tension: float, fishing_bait: int) -> void:
 	var p: Player = players.get(multiplayer.get_remote_sender_id())
 	if p == null or p.local or not at.is_finite() or not hook.is_finite() or not bobber.is_finite():
 		return
@@ -464,7 +464,8 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	p.line = clampi(line, 0, 3) as Player.Line
 	p.bobber = bobber
 	p.hook = hook
-	p.tension = tension
+	p.tension = clampf(tension, 0.0, 1.25)
+	p.fishing_bait = fishing_bait if fishing_bait > 0 and fishing_bait <= Baits.LIST.size() else 0
 	p.last_heard = Time.get_ticks_msec()
 
 

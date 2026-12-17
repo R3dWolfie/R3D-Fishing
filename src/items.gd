@@ -81,6 +81,8 @@ static var TOOLS := {
 	"can": {"name": "Watering can"},
 	"copper_axe": {"name": "Copper axe", "hits": 2, "better": "axe"},
 	"copper_pick": {"name": "Copper pickaxe", "hits": 2, "better": "pick"},
+	"crystal_axe": {"name": "Crystal axe", "hits": 3, "better": "axe"},
+	"crystal_pick": {"name": "Crystal pickaxe", "hits": 3, "better": "pick"},
 	"big_pack": {"name": "Big pack", "worn": true, "about": "8 more slots"},
 	"flippers": {"name": "Flippers", "worn": true, "about": "Swim faster"},
 	"lure": {"name": "Printed lure", "worn": true, "about": "Fish find your hook much sooner"},
@@ -151,6 +153,21 @@ static var RECIPES := [
 	{"at": "campfire", "gives": "lantern_soup", "cost": {"fish:4": 1, "pumpkin": 1}, "seconds": 16.0},
 	{"at": "campfire", "gives": "pumpkin_pie", "cost": {"pumpkin": 2, "coconut": 1}, "seconds": 14.0},
 ]
+
+static func _static_init() -> void:
+	for id: String in Baits.LIST:
+		var spec: Array = Baits.LIST[id]
+		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
+
+
+static func add_bait_recipes() -> void:
+	for id: String in Baits.LIST:
+		var spec: Array = Baits.LIST[id]
+		var recipe := {"at": spec[2], "gives": id, "cost": spec[3]}
+		if spec[2] != "workbench":
+			recipe["seconds"] = 12.0
+		RECIPES.append(recipe)
+
 
 ## seconds to ripen when watered (dry plants grow at a third of that speed).
 static var CROPS := {
@@ -223,6 +240,12 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if Baits.LIST.has(id):
+		return Baits.mesh(id)
+	if id.begins_with("gear:"):
+		return TackleLooks.gear_mesh(id.trim_prefix("gear:"))
+	if id in ["crystal_axe", "crystal_pick"]:
+		return TackleLooks.crystal_tool(id == "crystal_axe")
 	if LIST.has(id) and LIST[id].has("model"):
 		return ModModel.build(LIST[id].model)
 	if LIST.has(id) and LIST[id].has("place"):

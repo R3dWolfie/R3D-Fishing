@@ -41,7 +41,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | Key | Does |
 |---|---|
 | Left mouse | Use what you're holding: cast and reel, chop, dig, build, water |
-| Mouse wheel | Rod: how deep the hook hangs. Hammer: turn the piece |
+| Mouse wheel | Hook depth with the float out, drag during a fight, hotbar with the rod idle. Hammer: turn the piece |
 | Right mouse | Pick a rod or hammer piece |
 | X | Hammer: take a piece down (gives everything back) |
 | 1 to 7, Q | Rod, axe, pickaxe, hammer, watering can, paint brush, bucket. Q is the last one |
@@ -96,13 +96,13 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 ## Ideas
 
-Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. Line and air tank upgrades in the Ideas window belong to your own pack.
+Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
 ## Rods
 
-Right click with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements.
+Right click with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements. See [Fishing and gear](docs/FISHING.md) for fighting fish, landing nets and lures.
 
 ## Character
 

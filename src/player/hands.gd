@@ -94,6 +94,14 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			get_up()
 		return
+	if player.angler.state == Angler.State.FIGHT:
+		return
+	var scoop := player.world.shoal.net_target(player)
+	if scoop >= 0:
+		prompt = "E  Scoop the fish"
+		if Controls.tapped("interact"):
+			player.world.shoal.request_land.rpc_id(1, scoop, Save.gear_level("net"))
+		return
 	if _ship() or _sea_animals():
 		return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
@@ -465,17 +473,18 @@ func _use_piece(p: Base.Piece) -> bool:
 			var water: int = d.get("water", 0)
 			if Save.tool_for("can").is_empty():
 				prompt = "Rain barrel: needs a watering can"
-			elif player.can_water >= Player.CAN_HOLDS:
+			elif player.can_water >= int(Save.gear_value("can")):
 				prompt = "Your can is full"
 			else:
 				prompt = "E  Fill can (%d)" % water
 				if go:
-					base.ask(p.id, "draw", {"n": Player.CAN_HOLDS - player.can_water})
+					base.ask(p.id, "draw", {"n": int(Save.gear_value("can")) - player.can_water})
 		"trap":
 			var n: int = d.get("fish", []).size()
-			prompt = "E  Take %d fish" % n if n else "Nothing in the trap yet"
-			if go and n:
-				base.ask(p.id, "empty")
+			var room := mini(n, Save.fish_room())
+			prompt = "E  Take %d fish" % room if room else ("Your tackle box is full" if n else "Nothing in the trap yet")
+			if go and room:
+				base.ask(p.id, "empty", {"n": room})
 		"bed":
 			prompt = "E  Sleep" if Clock.is_night() else "E  Wake up here from now on"
 			if go:
@@ -578,9 +587,11 @@ func _place_things() -> void:
 	var w := player.world
 	var plant := w.beds.nearest_ready(player.eye())
 	if plant >= 0:
-		prompt = "E  Glow bait"
-		if Controls.tapped("interact"):
-			w.beds.request_take.rpc_id(1, plant)
+		var level := Save.gear_level("dive_bag")
+		var room := player.haul < GearSteps.value("dive_bag", level)
+		prompt = "E  Glow bait" if room else "Your foraging net is full"
+		if room and Controls.tapped("interact"):
+			w.beds.request_take.rpc_id(1, plant, level)
 		return
 	var lens := w.goal.lens_near(player.eye())
 	if lens >= 0:

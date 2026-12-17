@@ -24,7 +24,7 @@ func _ready() -> void:
 
 
 func _host() -> void:
-	check(Net.host({"port": PORT, "rules": {"scary": true}}) == "", "host opens the port")
+	check(Net.host({"port": coop_port(PORT), "rules": {"scary": true}}) == "", "host opens the port")
 	open_test_ideas()
 	await wait(0.25)
 	await _give_fish(0, "Kite")
@@ -51,7 +51,7 @@ func _host() -> void:
 
 func _guest() -> void:
 	await wait(2.5)
-	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "guest connects")
 	check(await until(func() -> bool: return Net.active and world.players.size() == 2, 15.0), "guest is in, with the host")
 	if not Net.active:
 		return

@@ -104,10 +104,15 @@ func _menus() -> void:
 		button.pressed.emit()
 	await _fits(panels, "ideas at the shop")
 	check(_button_with(panels, "$15") != null and panels._ideas_shop, "idea prices show at the shop")
-	var prices := []
-	for candidate: Button in panels.find_children("*", "Button", true, false):
-		prices.append(candidate.text)
-	check("$80" in prices and "$100" in prices, "line and air tank still show their own prices")
+	var gear := _plain_button(panels, "Gear")
+	check(gear != null, "the Ideas window has a Gear tab")
+	if gear != null:
+		gear.pressed.emit()
+		await wait(0.05)
+		check(_plain_button(panels, "$80") != null, "Tackle shows the first line price")
+		_plain_button(panels, "Diving").pressed.emit()
+		await wait(0.05)
+		check(_plain_button(panels, "$100") != null, "Diving shows the first tank price")
 	panels.close()
 	me().teleport(Scenery.SPAWN)
 
@@ -123,6 +128,13 @@ func _fits(panels: Panels, page: String) -> void:
 			elif inner.text.length() > 0 and inner.get_theme_font("font").get_string_size(inner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, inner.get_theme_font_size("font_size")).x > inner.size.x + 1:
 				spills.append(inner.text)
 	check(frame.size == Panels.SIZE and spills.is_empty(), "%s is %s with no spill %s" % [page, frame.size, spills])
+
+
+static func _plain_button(panels: Panels, title: String) -> Button:
+	for button: Button in panels.find_children("*", "Button", true, false):
+		if button.text == title:
+			return button
+	return null
 
 
 static func _button_with(panels: Panels, title: String) -> Button:

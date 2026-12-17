@@ -201,16 +201,13 @@ func _comfort() -> void:
 	for how in [0, 2]:
 		Settings.put("fishing", how)
 		a._reset()
-		a.state = Angler.State.FIGHT
 		a.species = 3
-		a.surging = true
-		a._phase_left = 9.0
-		a.fish = -1
+		a.weight = 7.0
 		me().bobber = Vector3(0, 0, -78)
 		me().hook = Vector3(0, -15, -78)
-		a._entry = me().bobber
-		me().line = Player.Line.FIGHT
-		me().tension = 0.2
+		a._begin_fight()
+		a.fight._set_move(FishFight.Move.RUN, 9.0)
+		a.fight.tension = 0.2
 		press("reel")
 		await wait(0.4)
 		press("reel", false)
@@ -219,12 +216,11 @@ func _comfort() -> void:
 	check(got[0] < got[2] * 0.6 and got[0] > 0.0, "relaxed fishing strains the line less (%.2f against %.2f)" % [got[0], got[2]])
 	Settings.put("fishing", 1)
 	Settings.put("reel_tap", true)
-	a.state = Angler.State.FIGHT
 	a.species = 0
-	a.surging = false
-	a._phase_left = 9.0
-	me().line = Player.Line.FIGHT
+	a.weight = 0.32
 	me().hook = Vector3(0, -6, -78)
+	a._begin_fight()
+	a.fight._set_move(FishFight.Move.REST, 9.0)
 	await tap("reel")
 	var at := me().hook.distance_to(a.surfacing_point())
 	await wait(0.6)
@@ -450,10 +446,11 @@ func _review() -> void:
 	check(Voice._mic == null and Voice._hold == 0.0 and Voice._left.is_empty(), "nothing said during the test goes out afterwards")
 	Net.roster.erase(99)
 	var a := me().angler
-	a._tapped_on = true
-	a.state = Angler.State.FIGHT
 	a.species = 0
+	a.weight = 0.3
 	a.fish = -1
+	a._begin_fight()
+	a._tapped_on = true
 	a._fight(0.01)
 	check(not a._tapped_on, "switching to tap to reel doesn't start by itself")
 	a._reset()

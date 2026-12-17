@@ -10,6 +10,7 @@ var _feed := VBoxContainer.new()
 var _prompt: Label
 var _note: Label
 var _note_left := 0.0
+var _cast_tip := false
 var _gauges := Gauges.new()
 var _fade := ColorRect.new()
 var _fade_text: Label
@@ -113,7 +114,7 @@ func _ready() -> void:
 		Sfx.play("jingle", -10.0, 1.3)
 		note("Landed in two halves, so now you have two of them", 4.0))
 	world.shoal.stolen_from_me.connect(func() -> void: note("Something took it" if Rules.on("scary") else "Your big friend took the fish, and left you a present", 4.5))
-	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish" if Rules.on("scary") else "Your big friend is after that fish too. Race you!", 3.5))
+	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish" if Rules.on("scary") else "Your big friend is after the fish too", 3.5))
 	world.shoal.someone_caught.connect(func(who: String, s: int, w: float) -> void:
 		feed("%s caught a %s, %s" % [who, FishDB.get_species(s).name, kilos(w)]))
 	world.shoal.someone_robbed.connect(func(who: String) -> void: feed("%s's fish went to the big one" % who))
@@ -179,6 +180,7 @@ func begin() -> void:
 		return
 	if Save.log_book.is_empty():
 		note("Hold %s to cast. Press it again when the float goes under" % Controls.key("reel"), 7.0)
+		_cast_tip = true
 	elif Save.tools.size() == 1:
 		note("Pick up driftwood and stones, then press %s to make a hammer" % Controls.key("log"), 8.0)
 
@@ -186,7 +188,7 @@ func begin() -> void:
 	var here := world.me
 	if world.goal.count() == 0 and Clock.day() == 1:
 		await get_tree().create_timer(14.0).timeout
-		if is_instance_valid(here) and world.me == here:
+		if is_instance_valid(here) and world.me == here and here.angler.state != Angler.State.FIGHT:
 			note("The lighthouse in the west is out. Maybe you can fix it? Follow the red mark", 8.0)
 
 
@@ -201,6 +203,7 @@ func words() -> Array:
 
 
 func note(text: String, seconds := 2.0) -> void:
+	_cast_tip = false
 	_note.text = text
 	_note_left = seconds
 
@@ -222,7 +225,7 @@ func feed(text: String, color := UiKit.FOAM) -> void:
 func _refresh() -> void:
 	_money.text = "$%d" % Save.money
 	_bag.visible = not Save.bag.is_empty()
-	_bag.text = "" if Save.bag.is_empty() else "%d fish, $%d" % [Save.bag.size(), Save.bag_value()]
+	_bag.text = "" if Save.bag.is_empty() else "%d/%d fish, $%d" % [Save.bag.size(), Save.gear_value("box"), Save.bag_value()]
 
 
 func _on_surfaced(haul: int) -> void:
@@ -233,9 +236,9 @@ func _on_surfaced(haul: int) -> void:
 
 
 func _on_caught(species: int, weight: float) -> void:
-	var first := Save.add_fish(species, weight)
+	var first := Save.add_fish(species, weight, world.shoal.clean_catch)
 	Sfx.play("jingle", -4.0, 1.12 if first else 1.0)
-	_show_card(species, weight, first)
+	_show_card(species, weight, first, int(Save.bag.back().value))
 
 
 func _on_trophy_won(id: String) -> void:
@@ -249,7 +252,7 @@ func _on_trophy_won(id: String) -> void:
 	Sfx.play("jingle", -2.0, 1.05)
 
 
-func _show_card(species: int, weight: float, first: bool) -> void:
+func _show_card(species: int, weight: float, first: bool, value := -1) -> void:
 	if _card != null:
 		_card.queue_free()
 	_card = PanelContainer.new()
@@ -260,9 +263,9 @@ func _show_card(species: int, weight: float, first: bool) -> void:
 	var title := UiKit.label(FishDB.get_species(species).name, 32, UiKit.INK, false)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var line := "%s   $%d" % [kilos(weight), FishDB.value_of(species, weight)]
+	var line := "%s   $%d" % [kilos(weight), value if value >= 0 else FishDB.value_of(species, weight)]
 	if first:
-		line += "   New!"
+		line += "   New"
 	var sub := UiKit.label(line, 22, UiKit.SEA.darkened(0.3), false)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
@@ -323,6 +326,9 @@ func _process(delta: float) -> void:
 	chat.visible = Settings.now.chat or chat.writing
 	if not _root.visible or world.me == null:
 		return
+	if _cast_tip and world.me.angler.state == Angler.State.FIGHT:
+		_note_left = 0.0
+		_cast_tip = false
 	_note_left -= delta
 	_note.modulate.a = clampf(_note_left * 2.0, 0.0, 1.0)
 	if _card != null:

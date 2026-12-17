@@ -5,12 +5,15 @@ extends Node
 var main: Node
 var world: World
 var fails := 0
-var react := 0.22            # seconds before it notices the fish is running
-var _surge_seen := 0.0
 
 
 func _init() -> void:
 	process_physics_priority = -10
+
+
+func coop_port(fallback: int) -> int:
+	var override := OS.get_environment("R3D_TEST_PORT")
+	return override.to_int() if override.is_valid_int() else fallback
 
 
 func me() -> Player:
@@ -53,7 +56,7 @@ func tap(action: String) -> void:
 
 
 func let_go() -> void:
-	for a: String in ["forward", "back", "left", "right", "up", "down", "sprint", "reel"]:
+	for a: String in ["forward", "back", "left", "right", "up", "down", "sprint", "reel", "pick_piece", "interact", "line_up", "line_down"]:
 		press(a, false)
 
 
@@ -86,13 +89,7 @@ func fish_once(wait_for := 60.0) -> String:
 	if await until(func() -> bool: return me().line == Player.Line.BITE, wait_for):
 		await wait(0.3)
 		await tap("reel")
-		_surge_seen = 0.0
-		while a.state == Angler.State.FIGHT and result[0] == "":
-			var dt := get_physics_process_delta_time()
-			_surge_seen = _surge_seen + dt if a.surging else 0.0
-			press("reel", _surge_seen < react and me().tension < 0.9)
-			await get_tree().physics_frame
-		press("reel", false)
+		await play_fish(func() -> bool: return result[0] == "")
 		await until(func() -> bool: return result[0] != "", 0.5)
 		if result[0] == "":
 			result[0] = "lost"
@@ -106,6 +103,45 @@ func fish_once(wait_for := 60.0) -> String:
 		await tap("reel")
 	await wait(0.2)
 	return result[0]
+
+
+func play_fish(still_on: Callable, scoop := true, limit := 195.0, tap_reel := false) -> void:
+	var a := me().angler
+	var press_reel := false
+	var tapped := false
+	var drag_wait := false
+	var scoop_wait := false
+	var left := limit
+	while a.state == Angler.State.FIGHT and still_on.call() and left > 0.0:
+		var fight := a.fight
+		var dt := get_physics_process_delta_time()
+		left -= dt
+		face(me().hook)
+		if fight.mode != 0 and fight.move < FishFight.Move.LAST_RUN:
+			var left_aim := Basis(Vector3.UP, me().yaw + 0.68) * Vector3.FORWARD
+			var right_aim := Basis(Vector3.UP, me().yaw - 0.68) * Vector3.FORWARD
+			me().yaw += 0.68 if fight.direction.dot(left_aim) < fight.direction.dot(right_aim) else -0.68
+		var jump := fight.move == FishFight.Move.JUMP and me().hook.y > -1.0
+		var drag := 1 if jump or me().tension > 0.78 else (3 if fight.power > 1.5 else 4)
+		press("line_down", not drag_wait and a.drag > drag and fight.mode != 0)
+		press("line_up", not drag_wait and a.drag < drag and fight.mode != 0)
+		drag_wait = not drag_wait
+		var up := fight.move == FishFight.Move.SULK or fight.move == FishFight.Move.DIVE and fposmod(fight.elapsed, 2.0) < 0.95
+		press("pick_piece", up and not jump and fight.mode != 0)
+		press_reel = fight.mode == 0 or not jump and not up and me().tension < 0.84
+		if tap_reel:
+			if Input.is_action_pressed("reel"):
+				press("reel", false)
+			elif press_reel != tapped and fight.move != FishFight.Move.NET:
+				press("reel")
+				tapped = press_reel
+		else:
+			press("reel", press_reel and (scoop or fight.mode != 0))
+		press("interact", scoop and a.can_scoop() and not scoop_wait)
+		scoop_wait = not scoop_wait
+		await get_tree().physics_frame
+	for key: String in ["reel", "interact", "pick_piece", "line_down", "line_up"]:
+		press(key, false)
 
 
 func swim_to(to: Vector3, close := 1.5, seconds := 60.0) -> bool:

@@ -1058,7 +1058,10 @@ static func _recipe_lock(item: String) -> String:
 
 
 func ask(id: int, what: String, with := {}) -> void:
-	_request_use.rpc_id(1, id, what, with)
+	if what == "empty" and not with.has("n"):
+		_request_use.rpc_id(1, id, what, {"n": Save.fish_room()})
+	else:
+		_request_use.rpc_id(1, id, what, with)
 
 
 # ------------------------------------------------------------------ requests, on the host
@@ -1290,19 +1293,26 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			d.erase("grown")
 			_give.rpc_id(peer, got)
 		"draw":
-			var n := mini(int(with.n), int(d.get("water", 0)))
+			var amount: Variant = with.get("n")
+			if p.kind != "barrel" or who.global_position.distance_to(p.pos) > 6.0 or amount is not int:
+				return
+			var n := mini(clampi(amount, 0, int(GearSteps.steps("can").back()[0])), int(d.get("water", 0)))
 			if n <= 0:
 				_refund.rpc_id(peer, {}, "The barrel is empty")
 				return
 			d["water"] -= n
 			_fill_can.rpc_id(peer, n)
 		"empty":
-			for f: Dictionary in d.get("fish", []):
-				if p.kind == "trap" and _tracks_character(peer):
+			var amount: Variant = with.get("n", 0)
+			if p.kind != "trap" or who.global_position.distance_to(p.pos) > 6.0 or amount is not int:
+				return
+			var stored: Array = d.get("fish", [])
+			for i in clampi(amount, 0, stored.size()):
+				var f: Dictionary = stored.pop_front()
+				if _tracks_character(peer):
 					_progress.trapped.rpc_id(peer, f.species, f.weight)
 				else:
 					_give_fish.rpc_id(peer, f.species, f.weight)
-			d["fish"] = []
 		"show":
 			if d.get("species", -1) >= 0:
 				_give_fish.rpc_id(peer, d.species, d.weight)
@@ -1746,7 +1756,7 @@ func _give_fish(species: int, weight: float) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _fill_can(n: int) -> void:
-	world.me.can_water = mini(world.me.can_water + n, Player.CAN_HOLDS)
+	world.me.can_water = mini(world.me.can_water + n, int(Save.gear_value("can")))
 	Sfx.play("pour", -6.0)
 
 
@@ -1785,7 +1795,7 @@ func send_to(peer: int) -> void:
 func save_state() -> Array:
 	var out: Array = []
 	for p: Piece in pieces.values():
-		out.append([p.id, p.kind, p.cell, p.dir, p.pos, p.yaw, p.data])
+		out.append([p.id, p.kind, p.cell, p.dir, p.pos, p.yaw, Baits.save_queue(p.data, Items.RECIPES)])
 	return out + strangers
 
 
@@ -1799,7 +1809,7 @@ func load_state(list: Array) -> void:
 	var has_sparks := multiplayer.is_server() or Power.available()
 	for e: Array in list:
 		if Pieces.LIST.has(e[1]) and Pieces.LIST[e[1]].slot != "cable" and (has_sparks or not e[1] in PowerLooks.NEW):
-			_put(e[0], e[1], e[2], e[3], e[4], e[5], e[6])
+			_put(e[0], e[1], e[2], e[3], e[4], e[5], Baits.load_queue(e[1], e[6], Items.RECIPES))
 		else:
 			strangers.append(e)
 			_next_id = maxi(_next_id, int(e[0]) + 1)

@@ -1,0 +1,403 @@
+extends Bot
+## Real casts and keys, then many more seeded fights through the same simulation.
+
+const PORT := 24764
+const PIER := Vector3(0, Scenery.DECK + 0.1, -59)
+const NAMES := ["Relaxed", "Normal", "Tricky"]
+const STOCK := [["sprat", 0.36, 4.0], ["grumpfish", 5.6, 18.0], ["echo", 60.0, 48.0]]
+
+var _observed := 0.0
+
+
+func _ready() -> void:
+	seed(401)
+	await start()
+	var role := ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--role="):
+			role = arg.trim_prefix("--role=")
+	if role == "host":
+		await _host()
+	elif role == "friend":
+		await _friend()
+	else:
+		Net.play_solo()
+		await wait(0.25)
+		world.lurker.mode = Lurker.Mode.LEAVE
+		world.lurker._timer = 9999.0
+		await _real_keys()
+		_trials()
+		_baits()
+		_make_lures()
+		_purchases()
+		await _pages()
+	finish()
+
+
+func _real_keys() -> void:
+	Save.line_level = 4
+	Save.gear.box = 1
+	Save.glow_bait = 20
+	world.shoal.clear()
+	me().teleport(PIER)
+	await wait(0.35)
+	var a := me().angler
+	a.set_depth = 4.0
+	await tap("line_down")
+	var idle_depth := a.set_depth
+	var afloat := await cast_to(0.9, 4.0)
+	await tap("line_down")
+	check(afloat and idle_depth == 4.0 and a.set_depth == 5.0, "the wheel sets depth with a float out and leaves it alone at idle")
+	a.cancel()
+	var caught_ids: Array[int] = []
+	world.shoal.caught.connect(func(kind: int, _weight: float) -> void: caught_ids.append(kind))
+	for mode in 3:
+		for plan: Array in STOCK:
+			var kind := FishDB.ids().find(plan[0])
+			Settings.now.fishing = mode
+			Settings.now.reel_tap = mode == 2 and kind == 2
+			me().angler.drag = FishFight.START_DRAG
+			var f := await _bite_for(kind, plan[1], plan[2])
+			if f == null:
+				check(false, "%s casts for %s" % [NAMES[mode], plan[0]])
+				continue
+			var depth := -me().hook.y
+			var now := Engine.get_physics_frames()
+			var before := caught_ids.size()
+			await tap("reel")
+			if mode == 0:
+				press("reel")
+				await until(func() -> bool: return me().angler.state != Angler.State.FIGHT, 155.0)
+				press("reel", false)
+			else:
+				await play_fish(func() -> bool: return caught_ids.size() == before, true, 155.0, Settings.now.reel_tap)
+			var seconds := (Engine.get_physics_frames() - now) / 60.0
+			var landed := caught_ids.size() == before + 1 and caught_ids[-1] == kind
+			check(landed, "%s lands %s with keys from %.0f m in %.1f s" % [NAMES[mode], plan[0], depth, seconds])
+			if landed and mode == 0 and kind == 0:
+				check(Save.bag[-1].value > FishDB.value_of(kind, plan[1]), "a clean first scoop adds a little value")
+			me().angler.cancel()
+	Settings.now.reel_tap = false
+	Settings.now.fishing = 1
+	me().angler.want_glow = false
+	await _miss_then_land()
+
+
+func _miss_then_land() -> void:
+	var f := await _bite_for(0, 0.25, 4.0)
+	if f == null:
+		check(false, "starts the second-pass test")
+		return
+	await tap("reel")
+	world.shoal.request_land.rpc_id(1, f.id)
+	check(world.shoal.fish.has(f.id), "host refuses a scoop before the landing pass")
+	press("reel")
+	var first := await until(func() -> bool: return me().angler.can_scoop(), 16.0)
+	var second := await until(func() -> bool:
+		var fight := me().angler.fight
+		return fight != null and fight.passes >= 2 and me().angler.can_scoop(), 9.0)
+	press("reel", false)
+	await tap("interact")
+	check(first and second and not world.shoal.fish.has(f.id), "a missed scoop brings the fish back for another pass")
+
+
+func _bite_for(kind: int, weight: float, depth: float) -> Shoal.Fish:
+	me().yaw = 0.0
+	me().pitch = -0.06
+	me().angler.want_glow = FishDB.get_species(kind).glow
+	if not await cast_to(0.94, depth):
+		return null
+	if not await until(func() -> bool:
+		return -me().hook.y > minf(depth - 0.2, me().bobber.y - world.ground_at(me().bobber) - 0.8), 12.0):
+		me().angler.cancel()
+		return null
+	var h := world.shoal
+	# Stage the bite at the actual hook to make the fights repeatable.
+	var f := Shoal.Fish.new()
+	f.id = h._next_id
+	h._next_id += 1
+	f.species = kind
+	f.weight = weight
+	f.pos = me().hook
+	f.mode = Shoal.Mode.BITE
+	f.timer = Shoal.BITE_GRACE
+	f.peer = me().id
+	h.fish[f.id] = f
+	h._spawn.rpc(f.id, kind, weight, f.pos)
+	h._bite.rpc_id(me().id, f.id, kind, weight)
+	return f
+
+
+func _trials() -> void:
+	var careful_total := 0
+	var careless_total := 0
+	for how in 3:
+		var careful := 0
+		var careless := 0
+		var seconds := 0.0
+		for n in 30:
+			var plan: Array = STOCK[n % STOCK.size()]
+			var kind := FishDB.ids().find(plan[0])
+			var range_of_weight: Vector2 = FishDB.get_species(kind).weight
+			var weight := lerpf(range_of_weight.x, range_of_weight.y, (n * 17 % 31) / 30.0)
+			careful += int(_trial(kind, weight, 91 + n, how, true, plan[2]))
+			seconds += _observed
+			careless += int(_trial(kind, weight, 91 + n, how, false, plan[2]))
+		careful_total += careful
+		careless_total += careless
+		print("%s over 30 per style: careful %d landed, %d lost, careless %d landed, %d lost (careful %.0f s on average)" %
+			[NAMES[how], careful, 30 - careful, careless, 30 - careless, seconds / 30.0])
+	check(careful_total >= 88 and careless_total < careful_total and careless_total >= 54, "careful play almost always lands fish, careless play loses some")
+
+
+func _trial(kind: int, weight: float, id: int, how: int, careful: bool, depth: float) -> bool:
+	var fight := FishFight.new()
+	fight.begin(kind, weight, id, Rods.LIST[Rods.FIRST], how)
+	var at := Vector3(2.0, -depth, -20.0)
+	var goal := Vector3(0, -0.28, 0)
+	var dt := 1.0 / 20.0
+	var saved_clock := Clock.now
+	while fight.elapsed < 165.0 and not fight.snapped:
+		Clock.now += dt
+		var jump := fight.move == FishFight.Move.JUMP and at.y > -1.2
+		var lift := careful and (fight.move == FishFight.Move.SULK or fight.move == FishFight.Move.DIVE and fposmod(fight.elapsed, 2.1) < 0.99)
+		if how != 0:
+			fight.drag = (1 if jump or fight.tension > 0.76 else (3 if fight.power > 1.5 else 4)) if careful else (6 if id % 6 == 2 else (5 if id % 4 == 0 else 3))
+		var aim := fight.direction if not careful else (fight.direction * Vector3(-1, 0, -1)).normalized()
+		var bottom := -depth - 4.0
+		var rock := 1.0 - smoothstep(0.6, 4.4, at.y - bottom)
+		at = fight.step(dt, at, goal, aim, bottom, -0.25, rock, not careful or not (jump or lift), lift, lift,
+			false, 91.0, true)
+		at.y = clampf(at.y, bottom, 2.2 if fight.move == FishFight.Move.JUMP else -0.25)
+		if fight.move == FishFight.Move.NET:
+			break
+	_observed = fight.elapsed
+	Clock.now = saved_clock
+	return fight.move == FishFight.Move.NET
+
+
+func _baits() -> void:
+	var before := world.shoal.fish
+	var clock := Clock.now
+	var p := me()
+	var recipes := true
+	var differences := true
+	for id: String in Baits.LIST:
+		var spec: Array = Baits.LIST[id]
+		recipes = recipes and Items.recipes_at(spec[2]).any(func(r: Dictionary) -> bool: return r.gives == id)
+		var kind := FishDB.ids().find(spec[5][0])
+		var band: Vector2 = spec[6]
+		var habitat: Vector2 = FishDB.get_species(kind).depth
+		var depth := (maxf(band.x, habitat.x) + minf(band.y, habitat.y)) * 0.5
+		# Bait trials use a fixed, open patch, with the cave fish tested via its eels.
+		p.teleport(PIER)
+		p.line = Player.Line.OUT
+		p.hook = Vector3(0, -depth, -96)
+		p.bobber = Vector3(0, 0, -96)
+		p.glow_bait = true
+		p.lure = false
+		p.rod_id = Rods.FIRST
+		Clock.now = Clock.DAY * (0.85 if spec[7] == "night" else 0.07)
+		var bare := _attraction(p, kind, 0)
+		var baited := _attraction(p, kind, Baits.code(id))
+		var off := true
+		if spec[7] != "any":
+			Clock.now = Clock.DAY * 0.41
+			off = is_equal_approx(_attraction(p, kind, Baits.code(id)), bare)
+		differences = differences and baited < bare and off
+		print("%s at %.0f m: %.1f s bare, %.1f s with lure%s" % [spec[0], depth, bare, baited, ", no bonus at noon" if spec[7] != "any" and off else ""])
+	check(recipes and differences, "all eight recipes draw their stated fish sooner, with both time gates")
+	p.fishing_bait = 0
+	p.glow_bait = false
+	p.line = Player.Line.NONE
+	world.shoal.fish = before
+	world.shoal._waits.clear()
+	world.shoal.rng.randomize()
+	Clock.now = clock
+
+
+func _attraction(p: Player, kind: int, bait: int) -> float:
+	var h := world.shoal
+	var total := 0.0
+	p.fishing_bait = bait
+	for run in 30:
+		var fish := Shoal.Fish.new()
+		fish.species = kind
+		fish.pos = p.hook + Vector3.RIGHT * (10.0 + (run % 6) * 0.75)
+		h.fish = {1: fish}
+		h._waits[p.id] = 0.0
+		h._hook_was[p.id] = p.hook.y
+		h.rng.seed = 1181 + run
+		for step in 49:
+			h._lure(p)
+			if fish.mode == Shoal.Mode.LURED or step == 48:
+				total += step * 0.5
+				break
+	return total / 30.0
+
+
+func _make_lures() -> void:
+	var base := world.base
+	var at := me().global_position + Vector3.RIGHT
+	var made := 0
+	var stations := {"lathe": 701, "printer": 702}
+	for station: String in stations:
+		base._add.rpc(stations[station], station, Pieces.cell_of(at), 0, at, 0.0, {}, false)
+		base.unpowered.erase(stations[station])
+	var queue_safe := true
+	for id: String in Baits.LIST:
+		var recipe := Items.RECIPES.find_custom(func(row: Dictionary) -> bool: return row.gives == id)
+		if recipe < 0:
+			continue
+		var r: Dictionary = Items.RECIPES[recipe]
+		Save.give(r.cost)
+		if r.at == "workbench":
+			if base.craft(recipe) == "" and Save.tools.has(id):
+				made += 1
+			continue
+		var machine: Base.Piece = base.pieces[stations[r.at]]
+		if base.queue_up(machine.id, recipe, 1) != "":
+			continue
+		var saved := Baits.save_queue(machine.data, Items.RECIPES)
+		var shifted := [{"at": "lathe", "gives": "candle"}] + Items.RECIPES
+		var restored := Baits.load_queue(machine.kind, saved, shifted)
+		queue_safe = queue_safe and saved.queue == [id] and restored.queue == [recipe + 1] and restored.left == saved.left
+		base.power.step(1.0, Clock.now)
+		base._advance(machine, r.seconds + 0.1)
+		base.ask(machine.id, "collect", {"items": {id: 1}})
+		made += int(Save.tools.has(id))
+	check(made == Baits.LIST.size() and queue_safe, "%d lures crafted, and machine jobs keep their lure if recipe numbers change" % made)
+	for station: int in stations.values():
+		base._remove.rpc(station)
+
+
+func _purchases() -> void:
+	var home := Save.profile()
+	var old_m := [15.0, 35.0, 65.0]
+	var old_s := [40.0, 80.0, 140.0]
+	var retained := true
+	var legacy: FileAccess
+	for line in 3:
+		for tank in 3:
+			legacy = FileAccess.open(Save.path + ".old", FileAccess.WRITE)
+			legacy.store_string(JSON.stringify({"line_level": line, "tank_level": tank, "tools": ["rod", "copper_axe", "flippers", "big_pack"],
+				"fish_ids": FishDB.ids(), "bag": [{"species": 0, "weight": 0.3, "value": 6}]}))
+			legacy.close()
+			var loaded: Node = Save.get_script().new()
+			loaded.path = Save.path + ".old"
+			loaded.load_file()
+			retained = retained and loaded.line_length() >= old_m[line] and loaded.tank_seconds() >= old_s[tank] and loaded.slots() >= 26
+			retained = retained and loaded.gear_value("axe") >= 2 and loaded.gear_value("fins") >= 120 and loaded.bag.size() == 1
+			loaded.free()
+	check(retained, "nine old line and tank combinations keep their depth, air, craft gear and fish")
+	Save.gear.clear()
+	Save.line_level = 0
+	Save.tank_level = 0
+	Save.tools = ["rod"]
+	Save.money = 0
+	var all := not Save.buy_gear("invented") and not Save.buy_gear("line")
+	var paid := 0
+	var expected := 0
+	for id: String in GearSteps.LIST:
+		var steps := GearSteps.steps(id)
+		expected += steps.size() - 1
+		for i in range(1, steps.size()):
+			var step: Array = steps[i]
+			var cost := GearSteps.parts(step)
+			Save.money = int(step[1])
+			Save.pack = {}
+			if not cost.is_empty():
+				all = not Save.buy_gear(id) and Save.money == int(step[1]) and all
+			Save.give(cost)
+			var bought := Save.buy_gear(id)
+			all = bought and Save.gear_level(id) == i and Save.money == 0 and Save.pack.is_empty() and all
+			paid += int(bought)
+		Save.money = 100000
+		all = not Save.buy_gear(id) and all
+	Save.tools.erase("prism_fry")
+	Save.pick_bait("prism_fry")
+	all = Save.fishing_bait.is_empty() and all
+	Save.give({"prism_fry": 1})
+	Save.pick_bait("prism_fry")
+	Save.store()
+	var latest: Node = Save.get_script().new()
+	latest.path = Save.path
+	latest.load_file()
+	check(all and paid == expected and latest.line_length() == 120.0 and latest.tank_seconds() == 315.0
+		and latest.gear == Save.gear and latest.fishing_bait == "prism_fry", "%d gear steps charge once, require parts, stop at the end and reload" % paid)
+	latest.free()
+	Save._take_in(home)
+
+
+func _pages() -> void:
+	var page: Panels = main.hud.panels
+	me().teleport(world.scenery.shop_spot + Vector3.UP * 0.15)
+	await wait(0.25)
+	page.open_idea()
+	page._ideas_tab = "Gear"
+	var fits := true
+	for group: String in GearSteps.GROUPS:
+		page.gear_group = group
+		page._show()
+		await wait(0.05)
+		fits = _fits(page) and fits
+	page.close()
+	page.open("rod")
+	page._rod_tab = "Bait"
+	page._show()
+	await wait(0.05)
+	check(fits and _fits(page), "all three gear groups and the bait page fit 900 by 600")
+	page.close()
+
+
+func _fits(page: Panels) -> bool:
+	var frame: Control = page.get_child(0).get_child(0)
+	if frame.size != Panels.SIZE:
+		print("frame size: ", frame.size)
+		return false
+	for label: Label in frame.find_children("*", "Label", true, false):
+		if not frame.get_global_rect().encloses(label.get_global_rect()) or label.get_visible_line_count() != label.get_line_count():
+			print("clipped label: ", label.text, " ", label.size)
+			return false
+	return true
+
+
+func _host() -> void:
+	check(Net.host({"port": coop_port(PORT)}) == "", "host started for friend scoop")
+	world.lurker._calm = 9999.0
+	world.shoal.clear()
+	me().teleport(PIER)
+	await until(func() -> bool: return world.players.size() == 2, 20.0)
+	if world.players.size() != 2:
+		check(false, "friend joins")
+		return
+	var f := await _bite_for(0, 0.35, 4.0)
+	if f == null:
+		check(false, "starts a shared fight")
+		return
+	Settings.now.fishing = 1
+	await tap("reel")
+	press("reel")
+	var landed := await until(func() -> bool: return Save.bag.size() == 1, 45.0)
+	press("reel", false)
+	check(landed and not world.shoal.fish.has(f.id), "friend scoops and only the angler keeps the fish")
+	await wait(0.55)
+
+
+func _friend() -> void:
+	await wait(1.0)
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "friend connects")
+	if not await until(func() -> bool: return Net.active and world.players.size() == 2, 16.0):
+		check(false, "friend enters the bay")
+		return
+	var host: Player = world.players[1]
+	var heard: Array[String] = []
+	world.shoal.someone_caught.connect(func(who: String, _kind: int, _weight: float) -> void: heard.append(who))
+	me().teleport(PIER + Vector3(0.65, 0, 0.3))
+	var ready_now := await until(func() -> bool:
+		face(host.hook)
+		return world.shoal.net_target(me()) >= 0, 30.0)
+	check(ready_now, "friend sees the landing pass and can reach it")
+	if ready_now:
+		await tap("interact")
+	check(await until(func() -> bool: return heard.size() == 1, 5.0) and Save.bag.is_empty(), "E scoops the host's fish without taking it")
