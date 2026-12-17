@@ -147,7 +147,7 @@ func _to_sea(peer: int) -> bool:
 		var from := _clear_way(to, out, neighbours.world.players[peer])
 		if from.is_finite():
 			visit = {"who": _someone(), "peer": peer, "phase": "rowing", "ship": ship.id, "beside": ship.global_position}
-			visit.plan = _row(from, to, -ship.global_basis.z)
+			visit.plan = _row(from, to, -ship.global_basis.z * 0.55 - out)      # turned towards you
 			return true
 	return false
 

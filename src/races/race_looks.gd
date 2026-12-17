@@ -229,7 +229,7 @@ static func notice(root: Node3D, lamps: Array[MeshInstance3D]) -> Label3D:
 			k.blob(Vector3(side * 0.64, 0.78, 0.19), Vector3(0.155, 0.10, 0.049), TEAL, 6, 10)
 			k.fin(Vector3(side * 0.73, 0.78, 0.22), Vector3(side * 0.91, 0.88, 0.20), Vector3(side * 0.89, 0.69, 0.21), TEAL))
 	mesh(root, panel)
-	var header := text(root, Vector3(0, 2.29, 0.25), 0.0064, Color("fff0cc"), 39)
+	var header := text(root, Vector3(0, 2.29, 0.25), 0.0064, Color("4b2d29"), 39)
 	header.text = "Fishing notice"
 	var bulb := _model("notice_lamp", func(k: MeshKit) -> void:
 		k.blob(Vector3.ZERO, Vector3(0.058, 0.073, 0.048), MeshKit.glow(SUN_LAMP, 0.6), 6, 10))

@@ -70,7 +70,7 @@ class Drawing:
 		var wide := font.get_string_size(verse, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 		var size := mini(23, floori(23.0 * 475.0 / maxf(1.0, wide)))
 		draw_string(font, Vector2(33, 322), verse, HORIZONTAL_ALIGNMENT_LEFT, 480, size, INK)
-		draw_string(font, Vector2(33, 345), mark, HORIZONTAL_ALIGNMENT_LEFT, 480, 17, Color("765b46"))
+		draw_string(font, Vector2(33, 345), mark, HORIZONTAL_ALIGNMENT_CENTER, 474, 17, Color("765b46"))
 
 	func _draw_fragment() -> void:
 		draw_string(UiKit.FONT, Vector2(38, 54), "Iona's chart   %d / 4" % (fragment + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, INK)
@@ -185,7 +185,7 @@ class Drawing:
 		title = sea.sites.name_at(index)
 		verse = sea.sites.clue(index)
 		roof = sea.world.caves.is_inside(at + Vector3.UP)
-		mark = "North up   ·   %d m across   ·   Your arrow moves with you" % roundi(width)
+		mark = "North is up, %d m across" % roundi(width)
 		chart_texture = _paint_map(center, width, WINDOW.size.y / WINDOW.size.x)
 		queue_redraw()
 

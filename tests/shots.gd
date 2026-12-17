@@ -835,6 +835,30 @@ func _acorn_shots() -> void:
 		await view("acorn_afoot", at + Vector3(3.5, 1.2, -2.6), at + Vector3.UP * 1.1, 0.28, "rod", 0.25)
 		for c in crew:
 			c.queue_free()
+	if wanted("acorn_visit") or wanted("acorn_visit_pier"):
+		var v := world.neighbours.visits
+		Clock.now = Clock.DAY * 0.3
+		me().teleport(at + Vector3(1.4, 0.6, 0.0))
+		yard.order(boat.id, "board")
+		me().set_physics_process(true)
+		await wait(0.4)
+		v.visit = {"who": "reed", "peer": 1, "phase": "beside", "ship": boat.id, "beside": boat.global_position, "thanked": {}, "turn": 1}
+		v._stay("beside", NeighbourPose.still(at + Vector3(BoatVisits.BESIDE, 0, 0.2), NeighbourPose.AFLOAT, 0, Vector3(-1, 0, -0.55)), ["Permission to float next to you."])
+		me().yaw = -PI * 0.5
+		me().pitch = -0.12
+		Controls.clean = false
+		await wait(1.2)
+		await snap("acorn_visit")
+		Controls.clean = true
+		yard.order(boat.id, "leave")
+		await wait(0.3)
+		v.visit.plan = NeighbourPose.still(Vector3(1.0, 1.3, -52.0), NeighbourPose.VISIT, 0, Vector3(-1, 0, 0.4))
+		v.visit.plan.moored = Vector3(2.4, 0, -54.0)
+		v.visit.phase = "ashore"
+		v._publish()
+		await view("acorn_visit_pier", Vector3(-1.1, 1.35, -49.2), Vector3(1.6, 1.4, -53.2), 0.3, "rod", 0.8)
+		v.reset()
+		Clock.now = Clock.DAY * 0.21
 	if wanted("acorn_stand") or wanted("acorn_stand_down"):
 		Controls.clean = false
 		me().teleport(at + Vector3(1.4, 0.6, 0.0))

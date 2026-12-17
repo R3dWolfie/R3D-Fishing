@@ -951,6 +951,9 @@ func hint(p: Base.Piece) -> String:
 	if grid == null or not _totals.has(grid.id):
 		return ""
 	var s: Vector4i = _totals[grid.id]
+	# An aquarium only has a lamp on the sparks.
+	if p.kind in ["tank", "aquarium"] and _meters.get(p.id, Vector4i.ZERO).y < 5:
+		return "No sparks for the lamp. The fish don't mind"
 	var bits := "Makes %s, uses %s sparks/s" % [_number(s.x), _number(s.y)]
 	if s.w > 0:
 		bits += ", jars %d%% full" % roundi(s.z * 100.0 / s.w)

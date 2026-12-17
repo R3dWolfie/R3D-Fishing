@@ -552,7 +552,7 @@ func _guest() -> void:
 		var paid := await until(func() -> bool: return Save.money > before, 9.0)
 		await wait(0.5)
 		check(paid and Save.contest_receipts.size() == 1 and Save.contest_receipts.values()[0][0] == 1,
-			"repeat prize delivery pays the guest once")
+			"repeat prize delivery pays the guest once (paid %s, %s)" % [paid, Save.contest_receipts])
 	if await until(func() -> bool: return _seen("rejoin"), 7.0):
 		me().teleport(BELL + Vector3(0.1, -1.25, 1))
 		await wait(0.65)
