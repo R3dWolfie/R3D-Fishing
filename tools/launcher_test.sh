@@ -286,7 +286,9 @@ func fast() -> void:
 	if not check(await probe_ok(version), "started the cached Newest game"):
 		return
 	var elapsed := Time.get_ticks_msec() - began
-	if not check(elapsed < 1000 and launcher.library.loading, "started in %d ms while the network was silent" % elapsed):
+	# The silent server would hold it up for many seconds. Starting the game itself takes
+	# about one, on the slow cores these tests run on.
+	if not check(elapsed < 3000 and launcher.library.loading, "started in %d ms while the network was silent" % elapsed):
 		return
 	if mode != "prefetch":
 		launcher.quit()
