@@ -41,7 +41,7 @@ const ANIMALS := {
 
 ## Everything about you that isn't a colour. The first one is what you start with.
 const SHAPES := {
-	"body": {"chubby": "Chubby", "slim": "Slim", "normal": "Medium", "rounder": "Extra chubby", "ball": "Ball"},
+	"body": {"chubby": "Chubby", "slim": "Slim", "normal": "Medium", "rounder": "Rounder", "ball": "Ball"},
 	"pattern": {"own": "Its own", "plain": "Plain", "belly": "Belly", "cheeks": "Snowy face", "socks": "Socks", "mask": "Mask", "points": "Dark tips", "patches": "Patches", "tabby": "Tabby", "tiger": "Tiger", "spots": "Spots", "blaze": "Blaze", "hood": "Hood", "heart": "Heart", "stars": "Stars"},
 	"ears": {"own": "Its own", "cat": "Cat", "fox": "Big fox", "wolf": "Pointed", "round": "Round", "mouse": "Mouse", "rabbit": "Rabbit", "lop": "Lop", "half": "One folded", "floppy": "Floppy", "fold": "Folded", "side": "Sideways", "small": "Tiny", "fins": "Fins", "human": "Human", "elf": "Elf", "none": "None"},
 	"tail": {"own": "Its own", "otter": "Otter", "cat": "Cat", "puppy": "Curly", "fox": "Fox", "wolf": "Bushy", "squirrel": "Squirrel", "bunny": "Pompom", "lion": "Lion", "ringed": "Ringed", "dragon": "Dragon", "none": "None"},

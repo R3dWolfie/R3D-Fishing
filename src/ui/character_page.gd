@@ -612,6 +612,9 @@ func _color(index: int) -> void:
 
 
 func _show_color(chosen: int) -> void:
+	if not _swatches.is_empty():
+		# Nothing to paint: keep the room, but don't show a row of grey squares.
+		_swatches[0].get_parent().modulate.a = 0.0 if chosen < 0 else 1.0
 	for i in _swatches.size():
 		var b := _swatches[i]
 		b.disabled = chosen < 0
