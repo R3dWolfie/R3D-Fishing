@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="R3D Fishing"
-config/version="0.7.0"
+config/version="0.8.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="R3D Fishing"
 run/flush_stdout_on_print.macos=true
