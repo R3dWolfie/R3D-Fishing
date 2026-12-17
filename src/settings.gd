@@ -91,6 +91,9 @@ var _cannot: Array = []          # kinds of v-sync this computer turned out not 
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Only for someone playing. A test or a server has no business in there.
+	if not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--save=") or a.begins_with("--server=")):
+		_move_in(OS.get_data_dir().path_join("godot/app_userdata/Fishing Game"), "user://")
 	for row: Dictionary in ROWS:
 		_rows[row.key] = row
 		now[row.key] = row.base
@@ -119,6 +122,30 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	if _left > 0.0:
 		_write()
+
+
+## The game used to have another name, and with it another folder. Copies what was
+## there, once, and leaves the old folder as it is.
+static func _move_in(from: String, to: String) -> void:
+	if FileAccess.file_exists(to.path_join("save.json")) or not FileAccess.file_exists(from.path_join("save.json")):
+		return
+	for d in ["mods", "photos", "servers"]:
+		_copy_all(from.path_join(d), to.path_join(d))
+	var files := Array(DirAccess.get_files_at(from))
+	files.erase("save.json")
+	files.append("save.json")      # last, so a copy that got interrupted starts over
+	for f: String in files:
+		DirAccess.copy_absolute(from.path_join(f), ProjectSettings.globalize_path(to.path_join(f)))
+
+
+static func _copy_all(from: String, to: String) -> void:
+	if not DirAccess.dir_exists_absolute(from):
+		return
+	DirAccess.make_dir_recursive_absolute(to)
+	for f in DirAccess.get_files_at(from):
+		DirAccess.copy_absolute(from.path_join(f), ProjectSettings.globalize_path(to.path_join(f)))
+	for d in DirAccess.get_directories_at(from):
+		_copy_all(from.path_join(d), to.path_join(d))
 
 
 func row(key: String) -> Dictionary:

@@ -124,7 +124,7 @@ func _wide(text: String, act: Callable, color := UiKit.SEA) -> Button:
 
 
 func _title() -> void:
-	var both := UiKit.row(_frame("title", "Fishing Game"), 30)
+	var both := UiKit.row(_frame("title", "R3D Fishing"), 30)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 410

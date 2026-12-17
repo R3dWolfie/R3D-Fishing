@@ -1,4 +1,4 @@
-# Fishing Game
+# R3D Fishing
 
 Co-op fishing on top, diving underneath. One ocean: every fish you can hook is really swimming down there.
 
@@ -9,7 +9,7 @@ Co-op fishing on top, diving underneath. One ocean: every fish you can hook is r
 **Play with friends** opens your world to others; **Servers** lists servers you can join. Port 9894, UDP and TCP.
 Running a server of your own: `docs/SERVERS.md`. Making mods: `docs/MODS.md`.
 
-Saves are in `~/.local/share/godot/app_userdata/Fishing Game/`.
+Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 After pulling new files, run `godot --headless --path . --import` once before playing.
 
 ## Controls

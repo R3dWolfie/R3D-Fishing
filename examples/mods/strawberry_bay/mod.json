@@ -2,7 +2,7 @@
 	"id": "strawberry_bay",
 	"name": "Strawberry Bay",
 	"version": "1.0",
-	"author": "Fishing Game",
+	"author": "R3D Fishing",
 	"about": "A berry to grow, a cake to bake, a pink fish to catch and a picnic table. An example that uses only data.",
 	"items": {
 		"strawberry": {"name": "Strawberry", "food": 8, "crop": "strawberry", "about": "Plant it or eat it",
