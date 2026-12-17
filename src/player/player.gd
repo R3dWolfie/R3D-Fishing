@@ -1030,7 +1030,7 @@ func in_hammock() -> bool:
 
 
 func sit(p: Base.Piece) -> void:
-	var homely := p.kind in Homely.SEAT_IN
+	var homely := p.kind in Homely.SEAT_IN or p.kind in RoomFurniture.SEAT_IN
 	if homely and not Homely.exit_at(self, p).is_finite():
 		angler.message.emit("Needs room to stand up")
 		return

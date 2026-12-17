@@ -1232,7 +1232,9 @@ static func _sound(chime: bool) -> AudioStreamWAV:
 
 
 static func seat_pose(p: Base.Piece, world: World) -> Vector3:
-	var spot := Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, SEAT_IN[p.kind])
+	var spot := Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, SEAT_IN.get(p.kind, RoomFurniture.SEAT_IN.get(p.kind, 0.0)))
+	if p.kind == "cushion_table":
+		spot.y = 0.0
 	if p.kind in ["porch_swing", "hammock"]:
 		var hammock := p.kind == "hammock"
 		var pivot := HAMMOCK_PIVOT if hammock else SWING_PIVOT
@@ -1251,7 +1253,7 @@ static func exit_at(who: Player, p: Base.Piece) -> Vector3:
 		_capsule.radius = 0.351
 		_capsule.height = 1.5
 	var space := who.get_world_3d().direct_space_state
-	var reach: float = SEAT_EXIT[p.kind]
+	var reach: float = SEAT_EXIT.get(p.kind, RoomFurniture.SEAT_EXIT.get(p.kind, 0.0))
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _capsule
 	query.collision_mask = who.collision_mask

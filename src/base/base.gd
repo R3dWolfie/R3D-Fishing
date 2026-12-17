@@ -99,6 +99,8 @@ var _homely_effects := {}
 var _homely_tick := 0.0
 var _use_serial := 0
 var _use_pending: Dictionary = {}
+var room_requests := RoomRequests.new()
+var room_surfaces := RoomSurfaces.new()
 
 
 func _ready() -> void:
@@ -108,8 +110,11 @@ func _ready() -> void:
 	add_child(power)
 	water.name = "Waterworks"
 	add_child(water)
+	room_surfaces.name = "RoomSurfaces"
+	add_child(room_surfaces)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
+		room_requests.forget(peer)
 		garden_last.erase(peer))
 	_wood = Scenery.material()
 	_pool = ShaderMaterial.new()
@@ -134,6 +139,7 @@ func _clear_slots() -> void:
 
 
 func reset() -> void:
+	room_surfaces.clear()
 	for p: Piece in pieces.values():
 		if p.node != null:
 			p.node.queue_free()
@@ -624,7 +630,8 @@ static func top_of(p: Piece) -> float:
 func _holds(p: Piece, at: Vector3) -> bool:
 	var info: Dictionary = Pieces.LIST[p.kind]
 	if info.has("top"):
-		return absf(top_of(p) - at.y) <= 0.25 and Homely.holds(p, at)
+		var holds := RoomFurniture.holds(p, at) if p.kind == "cushion_table" else Homely.holds(p, at)
+		return absf(top_of(p) - at.y) <= 0.25 and holds
 	if info.slot != "free" or info.get("small", false) or info.get("flat", false) or p.kind in Homely.NEW:
 		return false
 	if absf(top_of(p) - at.y) > 0.25:
@@ -643,6 +650,8 @@ func table_at(at: Vector3) -> Piece:
 
 
 func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO, me_id := 0) -> String:
+	if RoomFurniture.mounted(kind):
+		return RoomFurniture.placement(self, kind, pos, yaw)
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
@@ -769,6 +778,9 @@ func why_keep(id: int) -> String:
 				return "The %s is standing on it" % Pieces.LIST[f.kind].name.to_lower()
 	if info.slot == "free":
 		return ""
+	for f: Piece in pieces.values():
+		if f.data.get("mounted_on") == id:
+			return "Take down the %s first" % Pieces.LIST[f.kind].name.to_lower()
 	var k := slot_key(p.kind, p.cell, p.dir)
 	if k.w <= 1 and (k.w == 0 or is_room(p.cell)):
 		for f: Piece in pieces.values():
@@ -1017,6 +1029,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	var pay := split_cost(price(kind, level), world.me.global_position)
 	if pay.is_empty():
 		return "Not enough materials"
+	if kind in RoomFurniture.PIECES:
+		return room_requests.send(self, 0, "room_build", {"kind": kind, "pos": pos, "yaw": yaw, "from": pay[1]}, pay[0])
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
 	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind)):
@@ -1039,13 +1053,15 @@ func take_down(id: int) -> String:
 
 
 ## Makes something by hand or at a bench, right now.
-func craft(recipe: int, times := 1) -> String:
+func craft(recipe: int, times := 1, station := 0) -> String:
 	var r: Dictionary = Items.RECIPES[recipe]
 	var why := _recipe_lock(r.gives)
 	if why:
 		return why
 	if Items.is_gear(r.gives) and Save.tools.has(r.gives):
 		return "You already have one"
+	if r in RoomFinishes.RECIPES:
+		return room_requests.craft(self, r, times, station) if r.at == "workbench" else "Use the sewing machine"
 	var cost := {}
 	for id: String in r.cost:
 		cost[id] = r.cost[id] * times
@@ -1128,6 +1144,7 @@ func return_pending_uses() -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _use_answer(receipt: int, why: String, tell := true) -> void:
+	room_requests.answered(receipt)
 	var payment: Array = _use_pending.get(receipt, [])
 	_use_pending.erase(receipt)
 	if not why.is_empty() and not payment.is_empty():
@@ -1157,7 +1174,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	var peer := Net.sender()
 	var p: Player = world.players.get(peer)
-	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
+	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable" or kind in RoomFurniture.PIECES:
 		return
 	if not world.isles.island_build(peer, kind, c, pos, paid, from):
 		var level := c.y if Pieces.LIST[kind].slot != "free" else 0
@@ -1252,6 +1269,10 @@ func _request_remove(id: int) -> void:
 		return
 	var peer := Net.sender()
 	var p: Piece = pieces.get(id)
+	if p != null and (p.kind in RoomFurniture.PIECES or p.data.has("paper0") or p.data.has("paper1")):
+		if not Homely.near(world.players.get(peer), p, Builder.REACH) or power.limited(peer, "room remove", 0.12):
+			_refund.rpc_id(peer, {}, "Stand close to take it down")
+			return
 	if p != null and p.kind in Homely.NEW and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
@@ -1293,6 +1314,9 @@ func _refund_cost(p: Piece) -> Dictionary:
 	var cost: Dictionary = p.data.get("build_cost", Pieces.cost_of(p.kind, level)).duplicate()
 	if Power.is_port(p):
 		power.add_cable_refunds(p.id, cost)
+	for side in 2:
+		if RoomFinishes.on_face(p, side).x > 0:
+			cost["paper_roll"] = cost.get("paper_roll", 0) + 1
 	return cost
 
 
@@ -1302,6 +1326,8 @@ func _request_craft(gives: Dictionary, paid: Dictionary, from: Dictionary) -> vo
 		return
 	var peer := Net.sender()
 	for item: String in gives:
+		if item in RoomFinishes.ITEMS or item in RoomFinishes.TOOLS:
+			return
 		var why := _recipe_lock(item)
 		if why:
 			_refund.rpc_id(peer, paid, why)
@@ -1320,6 +1346,11 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if what in RoomRequests.ACTIONS:
+		room_requests.request(self, p, who, peer, what, with)
+		return
+	if p != null and p.kind in RoomFurniture.PIECES:
+		return
 	if what == "garden":
 		var serial: Variant = with.get("serial")
 		if serial is int and serial > 0:
@@ -1337,7 +1368,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			_chop_tree(p, peer, int(with.get("hits", 1)))
 		return
 	if p == null or who == null:
-		if what in ["toggle", "paint"]:
+		if what == "toggle":
 			return
 		_refund.rpc_id(peer, with.get("paid", {}), "It's gone")
 		return
@@ -1446,12 +1477,6 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 					return
 				d.bits[c] = Cute.clean_bit(int(with.get("shape", 0)))
 				_count_placement(peer, "castle")
-		"paint":
-			var color := int(with.get("color", -1))
-			if color < 0:
-				d.erase("paint")
-			else:
-				d["paint"] = clampi(color, 0, Items.FLOWERS.size() - 1)
 		"write":
 			d["text"] = sign_text(str(with.get("text", "")), 60)
 		"flower":
@@ -1523,6 +1548,8 @@ func _queue_job(peer: int, p: Piece, data: Dictionary, receipt: int) -> String:
 	var r: Dictionary = Items.RECIPES[index]
 	if r.at != p.kind or not is_machine(p.kind) or not r.has("seconds"):
 		return "That recipe is gone"
+	if r in RoomFinishes.RECIPES and not room_requests.claim(peer, receipt):
+		return "That job was already sent"
 	var queue: Array = p.data.get("queue", [])
 	if queue.size() + times > QUEUE:
 		return "It can't take any more"
@@ -1840,8 +1867,11 @@ func _set_data(id: int, data: Dictionary) -> void:
 		return
 	if p.data.get("power_links") != data.get("power_links"):
 		power.invalidate()
+	var paper_changed: bool = p.data.get("paper0") != data.get("paper0") or p.data.get("paper1") != data.get("paper1")
 	p.data = data
 	_dress(p)
+	if paper_changed:
+		room_surfaces.around(self, p)
 	piece_changed.emit(id)
 
 
@@ -1896,6 +1926,7 @@ func _remove(id: int) -> void:
 				break
 		return
 	power.forget_piece(p)
+	room_surfaces.forget(id)
 	_animated.erase(id)
 	_homely_effects.erase(id)
 	_making.forget(id)
@@ -2024,6 +2055,7 @@ func _refresh_around(p: Piece) -> void:
 					var n := piece_in(key(c, s))
 					if n != null and n != p and Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"]:
 						_model(n)
+	room_surfaces.around(self, p)
 	_update_holes()
 
 
@@ -2159,6 +2191,7 @@ func _model(p: Piece) -> void:
 		"stairs", "ramp":
 			var turn := Pieces.dir_basis(p.dir)
 			var on_floor := slots.has(key(p.cell, 0))
+			p.parts["paper_shape"] = 0 if on_floor else 1
 			var model := p.kind if on_floor else p.kind + "_long"
 			_mesh(root, Pieces.plain(model)).basis = turn
 			var slope := atan2(Pieces.LEVEL, Pieces.STAIR_RUN)
@@ -2174,6 +2207,7 @@ func _model(p: Piece) -> void:
 					mask |= 1 << d
 				if Pieces.role(kind_in(key(side + Pieces.DIRS[(d + 1) % 4], 1))) == "roof":
 					mask |= 16 << d
+			p.parts["paper_shape"] = mask
 			var mesh := Pieces.roof(mask)
 			if p.kind == "skylight":
 				Homely.furnish(self, p, root, body, mask)
@@ -2218,6 +2252,7 @@ func _model(p: Piece) -> void:
 				mask |= 32
 			else:
 				_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
+			p.parts["room_shell"] = mask
 			if not glass:
 				_mesh(root, Pieces.dug(mask, posmod(p.cell.x * 7 + p.cell.y * 3 + p.cell.z * 5, 5)))
 			else:
@@ -2234,6 +2269,11 @@ func _model(p: Piece) -> void:
 				light.distance_fade_length = 15.0
 				root.add_child(light)
 		_:
+			if p.kind in RoomFurniture.PIECES:
+				RoomFurniture.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
 			if p.kind in Homely.NEW:
 				Homely.furnish(self, p, root, body)
 				add_child(root)
@@ -2517,6 +2557,10 @@ func _dress(p: Piece) -> void:
 	var was: Dictionary = p.parts.get("was", {})
 	p.parts["was"] = d.duplicate()
 	_paint(p)
+	room_surfaces.dress(self, p)
+	if p.kind in RoomFurniture.PIECES:
+		RoomFurniture.dress(p, was)
+		return
 	if p.kind in Homely.NEW:
 		Homely.dress(self, p)
 		return
@@ -2666,9 +2710,15 @@ func _paint(p: Piece) -> void:
 	if p.data.has("paint"):
 		color = Items.LIST[Items.FLOWERS[clampi(int(p.data.paint), 0, Items.FLOWERS.size() - 1)]].flower
 		color.a = 0.88
+	var split := p.data.has("paint_trim") and RoomFinishes.has_trim(p.kind)
+	var trim := RoomPaint.trim_color(p) if split else Color.TRANSPARENT
+	if p.kind in RoomFurniture.PIECES:
+		RoomFurniture.paint(p, color, trim if split else color)
 	for mi: MeshInstance3D in p.node.find_children("*", "MeshInstance3D", true, false):
-		if mi.material_override == _wood:
+		if mi.material_override == _wood and not mi.get_meta("keep_color", false):
 			mi.set_instance_shader_parameter("paint", color)
+			if split:
+				RoomPaint.apply(mi, p.kind, trim)
 		elif p.kind == "window":
 			mi.material_override = _stained_glass(color)
 

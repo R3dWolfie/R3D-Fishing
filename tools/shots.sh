@@ -23,6 +23,20 @@ case "$2" in
 		exit 0
 		;;
 esac
+if [ "$2" = walls ] || [ "$2" = walls_bench ]; then
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	stage=walls_stage
+	if [ "$2" = walls_bench ]; then stage=walls_bench; fi
+	while [ "$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+		--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed \
+		"res://tests/$stage.tscn" -- --out="$out" --save="$tmp/stage.json" "${3:+--only=$3}" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+	cat "$tmp/log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$tmp/log"; then exit 1; fi
+	exit 0
+fi
 if [ "$2" = water ]; then
 	if [ -z "$3" ]; then
 		for group in pieces rain_outside rain_window rainbow; do

@@ -21,12 +21,15 @@ uniform vec4 tint : source_color = vec4(1.0);
 instance uniform bool wind_shelter = false;
 instance uniform float rope_slack = 0.2;
 instance uniform vec4 paint : source_color = vec4(1.0, 1.0, 1.0, 0.0);   // a is how much
+instance uniform vec4 paint_trim : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 instance uniform float cut = 1000.0;                                       // nothing above this: half-printed things
 varying float tall;
+varying flat float trim_region;
 varying vec3 where;
 
 void vertex() {
 	tall = VERTEX.y;
+	trim_region = deform == 0 && CUSTOM0.w == -11.0 ? CUSTOM0.x : 0.0;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	if (deform == CLOUD) {
 		vec2 slide = mod(root.xz + wind_clouds + 970.0, 1940.0) - 970.0 - root.xz;
@@ -99,7 +102,8 @@ void fragment() {
 	vec3 c = deform == LETTERS ? vec3(0.082, 0.029, 0.014) : pow(COLOR.rgb, vec3(2.2));
 	// Paint keeps the light and dark of the boards underneath.
 	float grain = dot(c, vec3(0.3, 0.59, 0.11));
-	c = mix(c, paint.rgb * clamp(0.45 + grain * 1.35, 0.0, 1.15), paint.a * step(0.99, COLOR.a));
+	vec4 coat = mix(paint, paint_trim, step(0.5, trim_region));
+	c = mix(c, coat.rgb * clamp(0.45 + grain * 1.35, 0.0, 1.15), coat.a * step(0.99, COLOR.a));
 	ALBEDO = c * tint.rgb;
 	ROUGHNESS = 1.0;
 	EMISSION = c * (1.0 - COLOR.a) * glow_strength * (1.0 + 3.0 * lit) + answer_light(where, c);

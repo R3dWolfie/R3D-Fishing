@@ -111,6 +111,8 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
+[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim and room furniture.
+
 ## Ideas
 
 Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
