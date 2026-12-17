@@ -135,7 +135,7 @@ static func _button_with(panels: Panels, title: String) -> Button:
 
 func _sprinkler() -> void:
 	b.set_physics_process(false)
-	me().teleport(Vector3(0, 1.4, -45))
+	me().teleport(Vector3(0, 1.4, -46.5))
 	stock({"plank": 25, "rope": 2, "gear": 1, "copper": 2})
 	var sprinkler := await stand("sprinkler", Vector3(0, 1.3, -48))
 	var planter := await stand("planter", Vector3(0, 1.3, -50))
@@ -146,20 +146,22 @@ func _sprinkler() -> void:
 	if sprinkler == null or planter == null or other == null or far == null or barrel == null:
 		return
 	check(Save.count("copper") == 0 and Save.count("gear") == 0, "the sprinkler uses its building materials")
-	planter.data.merge({"crop": "potato", "grown": 0.0, "water": 0.0})
+	for bed: Base.Piece in [planter, other, far]:
+		bed.data.plots[0] = Garden.plant("potato")
+		bed.data.moisture = 0.0
 	me().hands._use_planter(planter, false)
-	check(me().hands.prompt == "Dry. Make a watering can at the workbench", "a dry planter explains how to get a can")
+	check(me().hands.prompt.contains("thirsty"), "a dry planter describes the plant")
 	barrel.data.water = 0
 	b._run(0.5, false)
-	check(planter.data.water == 0.0, "an empty barrel can't water")
+	check(planter.data.moisture == 0.0, "an empty barrel can't water")
 	barrel.data.water = 3
 	var near := barrel.pos
 	barrel.pos = sprinkler.pos + Vector3(0, 0, -9.1)
 	b._run(0.5, false)
-	check(planter.data.water == 0.0, "a barrel beyond 9 m can't water")
+	check(planter.data.moisture == 0.0, "a barrel beyond 9 m can't water")
 	barrel.pos = near
 	b._run(0.5, false)
-	check(planter.data.water == Base.WET_FOR and other.data.water == Base.WET_FOR and far.data.get("water", 0.0) == 0.0 and barrel.data.water == 1, "sprinkler waters each planter within 4.5 m and uses one charge each")
+	check(absf(planter.data.moisture - Garden.AUTO_WATER) < 0.01 and absf(other.data.moisture - Garden.AUTO_WATER) < 0.01 and far.data.moisture < Garden.AUTO_LOW and barrel.data.water == 1, "sprinkler waters each planter within 4.5 m and uses one charge each (%.3f, %.3f, %.3f, %d)" % [planter.data.moisture, other.data.moisture, far.data.moisture, barrel.data.water])
 	b._run(0.5, false)
 	check(barrel.data.water == 1, "already watered planters use no more charges")
 

@@ -585,13 +585,9 @@ func _pump_ready(id: int) -> bool:
 			break
 	if water:
 		for p: Base.Piece in farm[1]:
-			if _dry_crop(p):
+			if Garden.wants_water(p):
 				return true
 	return false
-
-
-static func _dry_crop(p: Base.Piece) -> bool:
-	return p.data.has("crop") and p.data.grown < 1.0 and p.data.get("water", 0.0) <= 0.0 and not Items.CROPS[p.data.crop].get("wet", false)
 
 
 func _water(p: Base.Piece, seconds: float) -> void:
@@ -607,7 +603,7 @@ func _water(p: Base.Piece, seconds: float) -> void:
 		if b.data.get("water", 0) > 0:
 			barrels.append(b)
 	for planter: Base.Piece in farm[1]:
-		if _dry_crop(planter):
+		if Garden.wants_water(planter):
 			dry.append(planter)
 	base._sprinkle(p, barrels, dry)
 

@@ -84,6 +84,9 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 
 The Walnut idea opens the boathouse. Place it over water with the walkway facing a pier or floor, then build the ship at the dock. Use the movement keys to pedal and steer, Space and Ctrl to rise and dive, and F for the lantern. Use Ctrl to lower the cradle and back out. Ease into the boathouse bow first to dock again. The Round pool idea opens a cradle in a pod floor. Approach from below and rise into the opening. Use the dock to rename, paint, or upgrade the Walnut, open its basket, or ring for it when nobody is aboard.
 
+Plant and tend six places in each bed with a hoe, seeds, water and compost. [Farming](docs/FARMING.md) covers crop care, flower crosses and mod crops.
+Run `tools/test.sh garden` for farming and add `--coop` for two players.
+
 Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
 
 Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft.

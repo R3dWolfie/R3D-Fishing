@@ -241,7 +241,7 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state()})
+	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state()})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -260,6 +260,8 @@ func load_world() -> void:
 			# The length of a day may have been changed while the world was closed.
 			Clock.now = data.now / data.get("day_length", Clock.DAY) * Clock.DAY
 			_renumber(data.pieces, data.get("fish_ids", FishDB.ids().slice(0, 7)))
+			if not data.get("garden_recipes", false):
+				Garden.shift_old_recipes(data.pieces)
 			base.load_state(data.pieces)
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)

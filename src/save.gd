@@ -288,9 +288,9 @@ func can_wear(id: String) -> bool:
 	var piece: Dictionary = Wardrobe.CLOTHES.get(id, {})
 	if piece.is_empty():
 		return false
-	if piece.has("trophy"):
-		return trophies.has(piece.trophy)
-	return not piece.has("price") or owned.has(id)
+	if piece.has("trophy") and trophies.has(piece.trophy):
+		return true
+	return owned.has(id) if piece.has("price") else not piece.has("trophy")
 
 
 func _wearable_look(raw: Variant) -> Dictionary:

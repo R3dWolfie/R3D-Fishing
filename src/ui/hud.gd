@@ -364,7 +364,7 @@ func _prompts() -> void:
 	_prompt.text = Controls.say(me.hands.prompt)
 	if me.hands.power_hint:
 		_prompt.text += ("\n" if _prompt.text else "") + me.hands.power_hint
-	if me.held == "hammer" and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
+	if me.held == "hammer" and me.held_item.is_empty() and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
 		var b := me.hands.builder
 		if b.kind.is_empty():
 			_build_hint.text = Controls.say("RMB  Pick a piece    X  Take down") if Settings.now.build_help else ""
@@ -384,7 +384,8 @@ func _prompts() -> void:
 
 func _tools() -> void:
 	## Redraws the hotbar when something about it changed.
-	var now := world.me.held
+	var item := world.me.held_item
+	var now := world.me.held + "/" + item + str(Save.count(item))
 	for t: String in Items.HOTBAR:
 		now += Save.tool_for(t)
 	now += str(world.me.can_water)
@@ -392,14 +393,14 @@ func _tools() -> void:
 		return
 	_hotbar_state = now
 	UiKit.clear(_hotbar)
-	if Save.tools.size() < 2:
+	if Save.tools.size() < 2 and item.is_empty():
 		return
 	for i in Items.HOTBAR.size():
 		var slot: String = Items.HOTBAR[i]
 		var own := Save.tool_for(slot)
 		var box := PanelContainer.new()
 		box.custom_minimum_size = Vector2(58, 58)
-		var on := world.me.held == slot
+		var on := item.is_empty() and world.me.held == slot
 		box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.75 if on else 0.45), UiKit.GOLD if on else Color(UiKit.INK, 0.8), 4))
 		_hotbar.add_child(box)
 		if own.is_empty():
@@ -408,6 +409,16 @@ func _tools() -> void:
 		var n := UiKit.label(str(i + 1) if slot != "can" else "5   %d" % world.me.can_water, 15)
 		n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		box.add_child(n)
+
+	if not item.is_empty():
+		var held := PanelContainer.new()
+		held.custom_minimum_size = Vector2(58, 58)
+		held.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.75), UiKit.GOLD, 4))
+		_hotbar.add_child(held)
+		held.add_child(icons.rect(item, 46))
+		var n := UiKit.label(str(Save.count(item)), 15)
+		n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		held.add_child(n)
 
 
 func _on_got(items: Dictionary) -> void:

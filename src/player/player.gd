@@ -41,6 +41,7 @@ var rod_id := Rods.FIRST
 var lure := false            # fishing with the printed one
 
 # Owner only
+var held_item: String = ""
 var oxygen := 40.0
 var haul := 0
 var under := false           # eyes below the surface
@@ -774,11 +775,21 @@ func _choose_tool() -> void:
 func hold(slot: String) -> bool:
 	if Save.tool_for(slot).is_empty():
 		return false
+	held_item = ""
 	if held != slot:
 		last_held = held
 		held = slot
 		angler.cancel()
 		Sfx.play("click", -10.0)
+	return true
+
+
+func hold_item(id_: String) -> bool:
+	if not (Items.LIST.has(id_) or id_ == "glow_bait" or Garden.compostable(id_)) or Save.count(id_) <= 0:
+		return false
+	held_item = id_
+	angler.cancel()
+	Sfx.play("click", -10.0)
 	return true
 
 
@@ -853,7 +864,7 @@ func _process(delta: float) -> void:
 		_grip.position = _sway.offset.value.limit_length(0.14) * much
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_camera(delta)
-		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = held_item.is_empty() and not swimming and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)
@@ -920,13 +931,13 @@ func _stand(delta: float, ship: Ship) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = world.shipyard.aboard(id) == null and held != "rod" and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
-	if _shown_tool != held and held != "rod":
-		_shown_tool = held
-		var id := held
-		if local:
-			id = Save.tool_for(held)
-		mi.mesh = Items.mesh_of(id if id else held)
+	var item := held_item if local else ""
+	var shown := item if not item.is_empty() else held
+	mi.visible = world.shipyard.aboard(id) == null and shown != "rod" and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and shown in ["axe", "can", "brush", "bucket", "hoe"])
+	if _shown_tool != shown and shown != "rod":
+		_shown_tool = shown
+		var model := Save.tool_for(held) if local and item.is_empty() else shown
+		mi.mesh = Items.mesh_of(model if model else shown)
 	if swinging and not local and _swing <= 0.0:
 		_swing = 1.0
 	_swing = maxf(0.0, _swing - delta * 2.6)
@@ -936,9 +947,9 @@ func _show_tool(delta: float) -> void:
 	var s := sin(pow(1.0 - _swing, 0.6) * PI) if _swing > 0.0 else 0.0
 	if local:
 		mi.position = Vector3(0.44 - s * 0.16, -0.34 + s * 0.05, -0.75 - s * 0.16)
-		mi.rotation_degrees = Vector3(-8 - s * 72, 78, 14 if held != "can" else 0)
-		mi.scale = Vector3.ONE * (0.34 if held == "can" else 0.55)
-		if held == "can":
+		mi.rotation_degrees = Vector3(-8 - s * 72, 78, 14 if shown != "can" else 0)
+		mi.scale = Vector3.ONE * (0.34 if shown == "can" else 0.55)
+		if shown == "can":
 			mi.position = Vector3(0.42, -0.4, -0.8)
 			mi.rotation_degrees = Vector3(0, 100, s * 45.0)
 	else:

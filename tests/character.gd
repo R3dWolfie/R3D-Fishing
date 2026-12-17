@@ -149,15 +149,15 @@ func _solo() -> void:
 func _build_progress() -> void:
 	var base := world.base
 	var deck := Vector3(0, Scenery.DECK, -51)
+	me().teleport(deck + Vector3(0.0, 0.05, 1.5))
 	var planter_err := base.build("planter", Vector3i.ZERO, 0, deck, 0.0)
-	check(planter_err.is_empty(), "placed a planter through the builder")
-	if planter_err.is_empty():
+	check(planter_err.is_empty() and not base.pieces.is_empty(), "placed a planter through the builder")
+	if planter_err.is_empty() and not base.pieces.is_empty():
 		var planter: Base.Piece = base.pieces.values()[-1]
-		Save.give({"seed_tomato": 1})
-		Save.take({"seed_tomato": 1})
-		base.ask(planter.id, "plant", {"crop": "tomato", "paid": {"seed_tomato": 1}})
-		base.ask(planter.id, "plant", {"crop": "tomato", "paid": {}})
-		check(Save.tally.get("planted", 0) == 1, "only a successful crop counts")
+		Save.give({"seed_tomato": 2})
+		me().hands.garden.order(planter, 4, "plant", "seed_tomato")
+		me().hands.garden.order(planter, 4, "plant", "seed_tomato")
+		check(Save.tally.get("planted", 0) == 1 and Save.count("seed_tomato") == 1, "only a successful crop counts and uses a seed")
 	Save.give({"sapling_palm": 1})
 	for i in 60:
 		var at := Vector3(cos(i * 0.21) * 25.0, 0, sin(i * 0.21) * 25.0)

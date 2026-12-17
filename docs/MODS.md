@@ -53,7 +53,7 @@ Code in a mod can do anything a program can. Only use mods from people you trust
       "items":   {"cookie": {"name": "Cookie", "food": 20, "model": [...]}},
       "recipes": [{"at": "campfire", "gives": "cookie", "cost": {"pumpkin": 1}, "seconds": 8}],
       "pieces":  {"swing": {"name": "Swing", "tab": "Garden", "cost": {"plank": 4}, "size": [1.5, 2, 1], "seat": 0.5, "model": [...]}},
-      "crops":   {"melon": {"name": "Melons", "seconds": 300, "gives": {"melon": 3}, "looks": "pumpkin"}},
+      "crops":   {"melon": {"name": "Melons", "days": 0.45, "liking": "thirsty", "gives": {"melon": 3}, "looks": "pumpkin"}},
       "seeds":   {"melon": 25},
       "fish":    [{"id": "sunny", "name": "Sunny", "depth": [2, 12], "weight": [0.5, 2], "value": [10, 30], "body": 1, "colors": ["#f7c23a", "#fff0b8", "#ef7f32"]}],
       "rules":   {"growth": 2}
@@ -63,7 +63,7 @@ Code in a mod can do anything a program can. Only use mods from people you trust
 - Use the id of something that exists to change it. A new id adds it.
 - Recipe places: `hand`, `workbench`, `campfire`, `kiln`, `sunfurnace`, `sawbench`, `solder_bench`, `winder`, `printer`, `cnc`, `lathe`, `sewing`, or a piece of your own with `"station": true`.
 - Pieces can have `seat`, `store` (a chest), `station`, `power`, `sun`, `small` (fits on tables), `flat`, `dry`, `wet`, `light`.
-- An item with `"crop"` is a seed, with `"place"` it puts down that piece.
+- An item with `"crop"` is a seed, with `"place"` it puts down that piece. [Farming](FARMING.md#mod-crops) describes crop time and moisture.
 - Fish bodies: 0 sprat, 1 butterbelly, 2 grumpfish, 3 eel, 4 gob, 5 moonjaw, 6 loach. Or give it a `model`.
 
 Code mods can add an appliance or dock to the [spark grid](POWER.md#code-mods-and-docks).

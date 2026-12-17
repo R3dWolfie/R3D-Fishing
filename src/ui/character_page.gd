@@ -577,14 +577,14 @@ func _palette(paints: Array) -> void:
 	else:
 		_paint = "dye"
 	var grid := GridContainer.new()
-	grid.columns = 18
+	grid.columns = 20
 	grid.add_theme_constant_override("h_separation", 3)
 	grid.add_theme_constant_override("v_separation", 3)
 	_tray.add_child(grid)
 	for i in Wardrobe.COLORS.size():
 		var fill := Wardrobe.color(i)
 		var b := _button("", fill, 17, 0)
-		b.custom_minimum_size = Vector2(28, 23)
+		b.custom_minimum_size = Vector2(25, 23)
 		b.tooltip_text = Wardrobe.COLOR_NAMES[i]
 		b.accessibility_name = Wardrobe.COLOR_NAMES[i]
 		var frame := UiKit.box(fill, UiKit.INK, 0)

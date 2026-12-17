@@ -228,6 +228,10 @@ static func describe(item: String) -> String:
 		text += ". Hang it on your rod, under Your rod"
 	if info.has("flower"):
 		text += ". Plant it, put it in a vase, or paint with it"
+	if Garden.compostable(item) and info.has("food"):
+		text += ". Right click to hold for compost"
+	elif Garden.compostable(item) or info.has("crop") or item == "compost":
+		text += ". Click to hold"
 	if info.has("about"):
 		text += ". " + info.about
 	return text
@@ -258,6 +262,11 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		b.add_child(l)
 	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
 	b.pressed.connect(act)
+	if kind == "pack" and Items.LIST.get(item, {}).has("food") and Garden.compostable(item):
+		b.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+				_hold_garden_item(item)
+				b.accept_event())
 	return b
 
 
@@ -318,6 +327,13 @@ func _pack_and(title: String, fill: Callable) -> void:
 		left.add_child(worn)
 		for t: String in Save.tools:
 			worn.add_child(_slot(t, 1, func() -> void: pass, 42.0))
+		for fish: Dictionary in Save.bag:
+			var species := int(fish.species)
+			if Garden.fish_scrap(species):
+				var scraps := UiKit.button("Hold a small fish")
+				scraps.pressed.connect(_hold_garden_item.bind("fish:%d" % species))
+				left.add_child(scraps)
+				break
 		if not Save.companion.is_empty():
 			var friend := UiKit.button("Your %s" % Save.companion.kind)
 			friend.pressed.connect(open.bind("companion"))
@@ -341,11 +357,18 @@ func _on_pack_click(item: String, n: int) -> void:
 			close()
 		else:
 			_tell("You need a hammer to place it")
+	elif kind == "pack" and (item == "compost" or not Items.LIST[item].has("food") and (Garden.compostable(item) or not Garden.crop_of(item).is_empty())):
+		_hold_garden_item(item)
 	elif Items.LIST[item].has("food"):
 		if Save.food > 97.0 and not Items.LIST[item].has("buff"):
 			_tell("You're full")
 		elif Save.eat(item):
 			Sfx.play("eat", -4.0)
+
+
+func _hold_garden_item(item: String) -> void:
+	if world.me.hold_item(item):
+		close()
 
 
 # Windows
@@ -509,36 +532,44 @@ func _chest(col: VBoxContainer) -> void:
 
 
 func _planter() -> void:
-	var col := _list(_window("Plant"))
-	var p: Base.Piece = world.base.pieces[id]
-	var wet := world.base.is_wet(p.pos + Vector3(0, 0.6, 0))
-	var dark := world.base.is_dark(p.pos)
+	var col := _list(_window("Seeds"))
+	var p: Base.Piece = world.base.pieces.get(id)
+	if p == null:
+		close()
+		return
+	var spot: int = world.me.hands.garden.place_for(p)
 	var any := false
 	for crop: String in Items.CROPS:
 		var c: Dictionary = Items.CROPS[crop]
-		if c.get("wet", false) != wet or (not wet and c.get("dark", false) != dark):
+		if not Garden.can_plant(world.base, p, c).is_empty():
 			continue
 		var seed_item := Items.seed_of(crop)
-		var n := Save.count(seed_item)
-		if n == 0 and c.name in ["Daisies", "Poppies", "Tulips", "Sunflowers", "Bluebells", "Lavender"]:
+		if seed_item.is_empty():
 			continue
+		var n := Save.count(seed_item)
+		if n == 0 and seed_item in Items.FLOWERS:
+			continue
+		any = any or n > 0
 		var row := UiKit.row(col, 10)
-		row.add_child(icons.rect(seed_item, 46))
-		var l := UiKit.label("%s\n%d left, %d min" % [c.name, n, ceili(c.seconds / 60.0)], 20, UiKit.INK, false)
+		row.add_child(icons.rect(seed_item, 43))
+		var l := UiKit.label("%s  ·  %d in pack" % [Items.name_of(seed_item), n], 21, UiKit.INK, false)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		var b := UiKit.button("Plant")
+		var b := UiKit.button("Hold")
 		b.custom_minimum_size.x = 110
 		b.disabled = n == 0
 		b.pressed.connect(func() -> void:
-			if Save.take({seed_item: 1}):
-				world.base.ask(id, "plant", {"crop": crop, "paid": {seed_item: 1}})
-				Sfx.play("step", -2.0, 0.8)
-				close())
+			var who := world.me
+			if who.has_method("hold_item"):
+				who.hold_item(seed_item)
+			else:
+				who.hands.garden.order(p, spot, "plant", seed_item)
+			close())
 		row.add_child(b)
-		any = any or n > 0
-	if not any:
-		_tell("Dive for glow bait first" if wet else ("It's too dark here for anything but glowcaps. A crystal lamp fixes that" if dark else "The shop sells seeds, and some grow wild in the grass"))
+	if any:
+		_tell("Hold a seed, then look at loose earth and click to plant")
+	else:
+		_tell("Dive for glow bait first" if world.base.is_wet(p.pos + Garden.WET_OFFSET) else "Find seeds at the shop or pick flowers in the grass")
 
 
 func _build() -> void:
@@ -920,7 +951,7 @@ func _flower_grid(col: VBoxContainer, pick: Callable) -> void:
 	col.add_child(grid)
 	for f: String in Items.FLOWERS:
 		var b := UiKit.button("%s  %d" % [Items.name_of(f), Save.count(f)], Items.LIST[f].flower.darkened(0.12))
-		b.custom_minimum_size = Vector2(270, 76)
+		b.custom_minimum_size = Vector2(270, 65)
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(state, UiKit.INK)
 		b.disabled = Save.count(f) == 0
@@ -1022,13 +1053,18 @@ func _ship_dock() -> void:
 	var names: Array = ["Wash"]
 	var colors: Array = [Color("ddc19a")]
 	for flower: String in Items.FLOWERS:
-		names.append("%s %d" % [Items.name_of(flower), Save.count(flower)])
+		names.append(str(Save.count(flower)))
 		colors.append(Items.LIST[flower].flower)
 	_choices(col, names, ship.paint + 1, func(index: int) -> void:
 		if index == 0:
 			yard.order(ship.id, "paint", {"color": -1})
 		else:
 			_try(yard.buy(ship.id, "paint", {Items.FLOWERS[index - 1]: 1}, {"color": index - 1})), colors)
+	var swatches: HFlowContainer = col.get_child(-1)
+	for i in Items.FLOWERS.size():
+		var swatch: Button = swatches.get_child(i + 1)
+		swatch.tooltip_text = Items.name_of(Items.FLOWERS[i])
+		swatch.accessibility_name = "%s, %d in pack" % [swatch.tooltip_text, Save.count(Items.FLOWERS[i])]
 	for upgrade: String in Shipyard.UPGRADES:
 		var spec: Dictionary = Shipyard.UPGRADES[upgrade]
 		if ship.get(upgrade):

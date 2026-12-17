@@ -164,7 +164,13 @@ static func _piece(id: String, raw: Dictionary) -> Dictionary:
 
 
 static func _crop(id: String, raw: Dictionary) -> Dictionary:
-	return {"name": text(raw.get("name"), id.capitalize(), 30), "seconds": ModModel.num(raw.get("seconds"), 200.0, 5.0, 100000.0), "gives": _cost(raw.get("gives")), "looks": raw.looks if raw.get("looks") is String else "potato", "wet": raw.get("wet") == true, "dark": raw.get("dark") == true}
+	var out := {"name": text(raw.get("name"), id.capitalize(), 30), "seconds": ModModel.num(raw.get("seconds"), 200.0, 5.0, 100000.0), "gives": _cost(raw.get("gives")), "looks": raw.looks if raw.get("looks") is String else "potato", "wet": raw.get("wet") == true, "dark": raw.get("dark") == true}
+	if raw.get("liking") in ["dry", "middle", "thirsty"]:
+		out["liking"] = raw.liking
+	if raw.has("days"):
+		out["days"] = ModModel.num(raw.days, 0.40, 0.02, 30.0)
+	return out
+
 
 
 static func _fish(raw: Dictionary) -> Dictionary:

@@ -178,15 +178,16 @@ func _decorate() -> void:
 	Save.give({"sunflower": 1})
 	var planter := await stand("planter", Vector3(10.5, 1.3, -52.75))
 	if planter != null:
-		b.ask(planter.id, "plant", {"crop": "sunflower", "paid": {"sunflower": 1}})
-		Save.take({"sunflower": 1})
-		await wait(0.1)
-		b.ask(planter.id, "water")
-		b._run(230.0, true)
-		await wait(0.1)
-		b.ask(planter.id, "harvest")
-		await wait(0.1)
-	check(Save.count("sunflower") == paid + 4, "one sunflower grew into four")
+		me().teleport(planter.pos + Vector3(0, 0.1, 1.4))
+		await wait(0.2)
+		me().hands.garden.order(planter, 4, "plant", "sunflower")
+		await wait(0.25)
+		for i in 6:
+			planter.data.moisture = 0.42
+			b._run(Clock.DAY * 0.12, true)
+		me().hands.garden.order(planter, 4, "pick")
+		await wait(0.15)
+	check(Save.count("sunflower") >= paid + 2, "one sunflower grew into several")
 
 
 func _menus() -> void:

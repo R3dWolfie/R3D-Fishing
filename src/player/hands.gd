@@ -11,6 +11,7 @@ var prompt := ""
 var power_hint := ""
 var _crank_wait := 0.0
 var builder := Builder.new()
+var garden := GardenHands.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
 var _sand_turn := 0
@@ -29,6 +30,8 @@ var _pending_left := 0.0
 func _ready() -> void:
 	builder.player = player
 	add_child(builder)
+	garden.hands = self
+	add_child(garden)
 	var front := ShaderMaterial.new()
 	front.shader = preload("res://shaders/ghost_depth.gdshader")
 	var skin := ShaderMaterial.new()
@@ -53,7 +56,10 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or not hit.collider.has_meta("piece"):
 		return null
-	return player.world.base.pieces.get(hit.collider.get_meta("piece"))
+	var p: Base.Piece = player.world.base.pieces.get(hit.collider.get_meta("piece"))
+	if p != null and p.kind == "planter":
+		garden.aim(p, hit)
+	return p
 
 
 func _physics_process(delta: float) -> void:
@@ -61,6 +67,7 @@ func _physics_process(delta: float) -> void:
 	power_hint = ""
 	_crank_wait -= delta
 	_sand_ghost.visible = false
+	garden.unpoint()
 	_cooldown -= delta
 	if _pending >= 0:
 		_pending_left -= delta
@@ -96,15 +103,22 @@ func _physics_process(delta: float) -> void:
 		return
 	if _ship() or _sea_animals():
 		return
-	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
+	if player.held_item.is_empty() and player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
-	if player.held == "hammer" and builder.kind == "power_cable":
+	if player.held_item.is_empty() and player.held == "hammer" and builder.kind == "power_cable":
 		builder.run(aimed_piece(Power.END_REACH))
 		return
 	var piece := aimed_piece()
 	if piece != null and Power.available():
 		power_hint = player.world.base.power.hint(piece)
+	if not player.held_item.is_empty():
+		if piece != null and piece.kind in ["planter", "compost_bin"]:
+			garden.use(piece, Controls.tapped("interact"))
+		elif piece == null or Trees.SECONDS.has(piece.kind) or not _use_piece(piece):
+			prompt = "Holding %s" % Items.name_of(player.held_item).to_lower()
+			_place_things()
+		return
 	if player.held == "bucket" and not player.swimming:
 		_sand()
 		return
@@ -461,6 +475,8 @@ func _use_piece(p: Base.Piece) -> bool:
 				wants_panel.emit("station", p.id)
 		"planter":
 			_use_planter(p, go)
+		"compost_bin":
+			garden.use(p, go)
 		"barrel":
 			var water: int = d.get("water", 0)
 			if Save.tool_for("can").is_empty():
@@ -518,7 +534,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				player.sit(p)
 			elif go:
 				wants_panel.emit("chest" if Base.is_store(p.kind) else "station", p.id)
-	return player.held != "hammer" or go
+	return player.held != "hammer" or not player.held_item.is_empty() or go
 
 
 ## Figurines can be of any fish you've caught.
@@ -533,45 +549,7 @@ func _next_fish(p: Base.Piece) -> void:
 
 
 func _use_planter(p: Base.Piece, go: bool) -> void:
-	var base := player.world.base
-	var d := p.data
-	if not d.has("crop"):
-		prompt = "E  Plant"
-		if go:
-			wants_panel.emit("planter", p.id)
-		return
-	var crop: Dictionary = Items.CROPS[d.crop]
-	if d.grown >= 1.0:
-		prompt = "E  Pick %s" % crop.name.to_lower()
-		if go:
-			if Save.room_for(crop.gives):
-				base.ask(p.id, "harvest")
-			else:
-				_say("Your pack is full")
-		return
-	var dry: bool = d.get("water", 0.0) <= 0.0 and not crop.get("wet", false)
-	prompt = "%s, %d%%" % [crop.name, int(d.grown * 100.0)]
-	if dry:
-		if Save.tool_for("can").is_empty():
-			prompt = "Dry. Make a watering can at the workbench"
-			return
-		prompt += ", dry"
-		if player.held == "can" and player.can_water > 0:
-			prompt = "LMB  Water"
-			if Controls.held("reel") and _cooldown <= 0.0:
-				_cooldown = 0.6
-				player.can_water -= 1
-				player.swing()
-				Sfx.play("pour", -4.0)
-				base.ask(p.id, "water")
-			return
-		if player.held == "can":
-			prompt += ". Fill your can at a rain barrel"
-	elif not d.get("fed", false) and Save.count("fish:0") > 0:
-		prompt += "    E  Feed it a sprat"
-		if go and Save.take({"fish:0": 1}):
-			Sfx.play("plop", -6.0)
-			base.ask(p.id, "feed", {"paid": {}})
+	garden.use(p, go)
 
 
 func _place_things() -> void:

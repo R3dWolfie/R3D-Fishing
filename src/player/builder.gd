@@ -46,7 +46,7 @@ func choose(piece: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if player.held != "hammer" or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null:
+	if player.held != "hammer" or not player.held_item.is_empty() or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null:
 		_ghost.visible = false
 
 

@@ -9,7 +9,7 @@ const ACTIONS := {
 	"pick_piece": ["Pieces, colours, shapes", ["Mouse2"]], "take_down": ["Take down", ["X"]], "turn": ["Turn piece", ["R"]], "flip": ["Flip upside down", ["G"]],
 	"line_up": ["Line in, turn piece back", ["WheelUp"]], "line_down": ["Line out, turn piece", ["WheelDown"]],
 	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your manta", ["H"]],
-	"slot1": ["Rod", ["1"]], "slot2": ["Axe", ["2"]], "slot3": ["Pickaxe", ["3"]], "slot4": ["Hammer", ["4"]], "slot5": ["Watering can", ["5"]], "slot6": ["Paint brush", ["6"]], "slot7": ["Bucket", ["7"]],
+	"slot1": ["Rod", ["1"]], "slot2": ["Axe", ["2"]], "slot3": ["Pickaxe", ["3"]], "slot4": ["Hammer", ["4"]], "slot5": ["Watering can", ["5"]], "slot6": ["Paint brush", ["6"]], "slot7": ["Bucket", ["7"]], "slot8": ["Hoe", ["8"]],
 	"last_tool": ["Last tool", ["Q"]],
 	"log": ["Pack, crafting", ["Tab"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]], "voice": ["Talk", ["V"]],
 	"photo": ["Take a picture", ["F12"]], "hide": ["Hide everything on screen", ["F10"]], "fullscreen": ["Fullscreen", ["F11"]],

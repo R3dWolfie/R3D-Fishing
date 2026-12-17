@@ -1,8 +1,27 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|garden[:name,name|ui]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
+if [ "${2%%:*}" = garden ]; then
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	run_garden_shots() {
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 1280x720x24 -noreset -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 \
+			godot --path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 24 \
+			res://tests/garden_stage.tscn -- --out="$out" --save="$tmp/save.json" --only="$1" >"$tmp/log" 2>&1 || { cat "$tmp/log"; return 1; }
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) ' "$tmp/log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then return 1; fi
+	}
+	if [ "$2" = garden ]; then
+		run_garden_shots "crops_roots,crops_vines,flowers_meadow,flowers_pier,flowers_crossed,crops_shade,garden_tools"
+		run_garden_shots "mixed_bed,giant_pumpkin,compost_bin,scarecrow"
+	else
+		run_garden_shots "${2#*:}"
+	fi
+	exit 0
+fi
 if [ "$2" = power ]; then
 	export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 	mkdir -p "$1"; out=$(realpath "$1")

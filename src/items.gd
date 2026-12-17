@@ -52,6 +52,18 @@ static var LIST := {
 	"coconut": {"name": "Coconut", "food": 10},
 	"sapling_palm": {"name": "Palm sapling", "place": "tree_palm"},
 	"sapling_pine": {"name": "Pine sapling", "place": "tree_pine"},
+	"weed": {"name": "Weed", "about": "Goes in the compost bin"},
+	"compost": {"name": "Compost", "about": "Hold it and use it on a bed"},
+	"spoiled_fish": {"name": "Spoiled fish", "about": "Goes in the compost bin"},
+	"carrot": {"name": "Carrot", "food": 7},
+	"pea": {"name": "Peas", "food": 6},
+	"seed_carrot": {"name": "Carrot seeds", "crop": "carrot"},
+	"seed_pea": {"name": "Pea seeds", "crop": "pea"},
+	"roast_carrot": {"name": "Roast carrots", "food": 29},
+	"pea_bowl": {"name": "Pea bowl", "food": 23},
+	"peachbloom": {"name": "Peachbloom", "crop": "peachbloom", "flower": Color("ee9e82")},
+	"plum_bell": {"name": "Plum bell", "crop": "plum_bell", "flower": Color("a6659c")},
+	"honey_spire": {"name": "Honey spire", "crop": "honey_spire", "flower": Color("e1a950")},
 	"potato": {"name": "Potato", "food": 6},
 	"tomato": {"name": "Tomato", "food": 9},
 	"pumpkin": {"name": "Pumpkin", "food": 14},
@@ -79,6 +91,7 @@ static var TOOLS := {
 	"pick": {"name": "Stone pickaxe", "hits": 1},
 	"hammer": {"name": "Hammer"},
 	"can": {"name": "Watering can"},
+	"hoe": {"name": "Stone hoe"},
 	"copper_axe": {"name": "Copper axe", "hits": 2, "better": "axe"},
 	"copper_pick": {"name": "Copper pickaxe", "hits": 2, "better": "pick"},
 	"big_pack": {"name": "Big pack", "worn": true, "about": "8 more slots"},
@@ -89,7 +102,13 @@ static var TOOLS := {
 	"bucket": {"name": "Bucket and spade"},
 	"rebreather": {"name": "Rebreather", "worn": true, "about": "Air lasts much longer in deep water"},
 }
-const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket"]
+const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket", "hoe"]
+
+const GARDEN_RECIPES := [
+	{"at": "hand", "gives": "hoe", "cost": {"wood": 2, "stone": 2}},
+	{"at": "campfire", "gives": "roast_carrot", "cost": {"carrot": 2}, "seconds": 7.0},
+	{"at": "campfire", "gives": "pea_bowl", "cost": {"pea": 2}, "seconds": 6.0},
+]
 
 ## at: where it's made. Costs starting with "fish:" take a fish from your catch.
 ## Stations with `seconds` work through a queue on their own.
@@ -150,25 +169,31 @@ static var RECIPES := [
 	{"at": "campfire", "gives": "grump_chili", "cost": {"fish:2": 1, "tomato": 3}, "seconds": 12.0},
 	{"at": "campfire", "gives": "lantern_soup", "cost": {"fish:4": 1, "pumpkin": 1}, "seconds": 16.0},
 	{"at": "campfire", "gives": "pumpkin_pie", "cost": {"pumpkin": 2, "coconut": 1}, "seconds": 14.0},
-]
+] + GARDEN_RECIPES
+static var first_garden_recipe := RECIPES.size() - GARDEN_RECIPES.size()
 
-## seconds to ripen when watered (dry plants grow at a third of that speed).
+## Garden days in good conditions. Mods may still give a duration in seconds.
 static var CROPS := {
-	"potato": {"name": "Potatoes", "seconds": 260.0, "gives": {"potato": 5, "seed_potato": 1}},
-	"tomato": {"name": "Tomatoes", "seconds": 340.0, "gives": {"tomato": 6, "seed_tomato": 1}},
-	"flax": {"name": "Flax", "seconds": 220.0, "gives": {"fibre": 8, "seed_flax": 1}},
-	"pumpkin": {"name": "Pumpkins", "seconds": 520.0, "gives": {"pumpkin": 4, "seed_pumpkin": 1}},
-	"daisy": {"name": "Daisies", "seconds": 150.0, "gives": {"daisy": 4}},
-	"poppy": {"name": "Poppies", "seconds": 150.0, "gives": {"poppy": 4}},
-	"tulip": {"name": "Tulips", "seconds": 170.0, "gives": {"tulip": 4}},
-	"sunflower": {"name": "Sunflowers", "seconds": 200.0, "gives": {"sunflower": 4}},
-	"bluebell": {"name": "Bluebells", "seconds": 170.0, "gives": {"bluebell": 4}},
-	"lavender": {"name": "Lavender", "seconds": 190.0, "gives": {"lavender": 4}},
-	"glow": {"name": "Glow bait", "seconds": 420.0, "gives": {"glow_bait": 3}, "wet": true},
-	"glowcap": {"name": "Glowcaps", "seconds": 240.0, "gives": {"glowcap": 5}, "dark": true},
+	"potato": {"name": "Potato", "days": 0.49, "gives": {"potato": 5, "seed_potato": 1}},
+	"tomato": {"name": "Tomato", "days": 0.64, "liking": "thirsty", "gives": {"tomato": 6, "seed_tomato": 1}},
+	"flax": {"name": "Flax", "days": 0.32, "liking": "dry", "gives": {"fibre": 8, "seed_flax": 1}},
+	"pumpkin": {"name": "Pumpkin", "days": 1.15, "liking": "thirsty", "gives": {"pumpkin": 4, "seed_pumpkin": 1}},
+	"carrot": {"name": "Carrot", "days": 0.39, "gives": {"carrot": 5, "seed_carrot": 1}},
+	"pea": {"name": "Peas", "days": 0.34, "gives": {"pea": 5, "seed_pea": 1}},
+	"daisy": {"name": "Daisy", "days": 0.31, "gives": {"daisy": 4}},
+	"poppy": {"name": "Poppy", "days": 0.35, "gives": {"poppy": 4}},
+	"tulip": {"name": "Tulip", "days": 0.39, "gives": {"tulip": 4}},
+	"sunflower": {"name": "Sunflower", "days": 0.48, "liking": "dry", "gives": {"sunflower": 4}},
+	"bluebell": {"name": "Bluebell", "days": 0.38, "gives": {"bluebell": 4}},
+	"lavender": {"name": "Lavender", "days": 0.41, "liking": "dry", "gives": {"lavender": 4}},
+	"peachbloom": {"name": "Peachbloom", "days": 0.40, "gives": {"peachbloom": 4}},
+	"plum_bell": {"name": "Plum bell", "days": 0.41, "gives": {"plum_bell": 4}},
+	"honey_spire": {"name": "Honey spire", "days": 0.43, "liking": "dry", "gives": {"honey_spire": 4}},
+	"glow": {"name": "Glow bait", "days": 0.50, "gives": {"glow_bait": 3}, "wet": true},
+	"glowcap": {"name": "Glowcap", "days": 0.37, "gives": {"glowcap": 5}, "dark": true},
 }
 
-static var SEED_PRICES := {"seed_potato": 8, "seed_flax": 10, "seed_tomato": 16, "seed_pumpkin": 40}
+static var SEED_PRICES := {"seed_potato": 8, "seed_flax": 10, "seed_tomato": 16, "seed_pumpkin": 40, "seed_carrot": 12, "seed_pea": 14}
 
 
 static func is_gear(id: String) -> bool:
@@ -185,7 +210,7 @@ static func name_of(id: String) -> String:
 
 
 ## Flowers double as paint. In the order they're stored in saves.
-const FLOWERS := ["daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender"]
+const FLOWERS := ["daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender", "peachbloom", "plum_bell", "honey_spire"]
 
 
 ## The crop a pack item grows into, and back.
@@ -228,6 +253,9 @@ static func _build(id: String) -> ArrayMesh:
 	if LIST.has(id) and LIST[id].has("place"):
 		return Pieces.sample(LIST[id].place)
 	var k := MeshKit.new()
+	if id in GardenLooks.ITEMS:
+		GardenLooks.item(k, id)
+		return k.commit()
 	if LIST.has(id) and LIST[id].has("charm"):
 		Cute.charm(k, LIST[id].charm)
 		return k.commit()
