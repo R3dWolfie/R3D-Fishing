@@ -293,6 +293,9 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 			for d in 4:
 				var side := c + Pieces.DIRS[d]
 				out.append([key(side, 0), FLOOR_REACH])
+				var dock := piece_in(key(side, 1))
+				if dock != null and dock.kind == ShipDock.HOUSE and dock.dir == (d + 2) % 4:
+					out.append([key(side, 1), 0])
 				out.append([edge_key(c, d), 0])
 				out.append([edge_key(c - up, d), 0])
 				# Stairs that arrive at this floor from below.
@@ -306,6 +309,8 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 			if kind == "stairs":
 				out.append([key(c, 0), 0])
 				out.append([key(c + Pieces.DIRS[dir] + up, 0), 0])
+			elif kind == ShipDock.HOUSE:
+				out.append([key(c + Pieces.DIRS[dir], 0), 0])
 			elif kind == "roof":
 				out.append([key(c, 0), 0])
 				for d in 4:
@@ -343,7 +348,7 @@ func _limit(k: Vector4i) -> int:
 func _grounded(k: Vector4i, kind: String) -> bool:
 	if slots.get(k, 0) == PIER:
 		return true
-	if k.w > 1 or kind == "roof":
+	if k.w > 1 or kind in ["roof", ShipDock.HOUSE]:
 		return false
 	if kind == "dug":
 		return true
@@ -403,6 +408,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if pieces.size() >= MAX_PIECES:
 		return "This base is as big as it gets"
 	var info: Dictionary = Pieces.LIST[kind]
+	if ShipDock.is_dock(kind) and not Shipyard.supported():
+		return "Ships need a newer host"
 	if Trees.SECONDS.has(kind):
 		return Trees.why_not(self, pos)
 	if info.slot == "free":
@@ -415,6 +422,12 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if slots.has(k):
 		return "Something is already there"
 	var at := Pieces.center(c)
+	if ShipDock.is_dock(kind):
+		var why := _dock_site(kind, c, dir)
+		if not why.is_empty():
+			return why
+	if kind in ["floor", "hatch"] and kind_in(key(c, 1)) == ShipDock.HOUSE:
+		return "Leave water under the cradle"
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
 		return "Leave some room here"
@@ -483,6 +496,28 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if reached:
 		return "Too far from its support"
 	return {"plane": "Too high off the ground", "volume": "Needs something to hold it up", "edge": "Walls stand on floors"}[info.slot]
+
+
+func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
+	var at := Pieces.center(c)
+	if Vector2(at.x, at.z).length() > SeaMap.EDGE - 3.0:
+		return "Too far out to build a dock"
+	if kind == ShipDock.HOUSE:
+		if c.y != 0 or slots.has(key(c, 0)):
+			return "Set it over the water at pier height"
+		var behind := c + Pieces.DIRS[dir]
+		if kind_in(key(behind, 0)) != "floor":
+			return "Turn it to face a floor or the pier"
+		if _ground_max(at, 0.97) > -0.88:
+			return "The water is too shallow for the cradle"
+	else:
+		if not is_pod(c) or is_room(c + Vector3i.DOWN):
+			return "Build it in a pod with open water below"
+		if _ground_max(at - Vector3.UP * 2.0, 0.95) > at.y - 2.83:
+			return "Leave more room under the pod"
+		if _still_water(at - Vector3.UP * 0.8) < at.y - 0.50:
+			return "The pool needs water underneath"
+	return ""
 
 
 ## A room can be cut where there's rock to cut, next to a place you can dig from.
@@ -718,7 +753,7 @@ func why_keep(id: int) -> String:
 # ------------------------------------------------------------------ water and air
 
 func has_hatch(c: Vector3i) -> bool:
-	return kind_in(key(c, 0)) == "hatch"
+	return kind_in(key(c, 0)) in ["hatch", ShipDock.POOL]
 
 
 ## How high the water stands at a point. Inside a pod there is none, and under an
@@ -745,7 +780,9 @@ func pool_at(p: Vector3) -> Variant:
 	for k: Vector3i in [c, c + Vector3i(0, 1, 0)]:
 		if has_hatch(k) and is_room(k):
 			var at := Pieces.center(k)
-			if absf(p.x - at.x) < Pieces.HOLE and absf(p.z - at.z) < Pieces.HOLE:
+			var flat := Vector2(p.x - at.x, p.z - at.z)
+			var round_pool := kind_in(key(k, 0)) == ShipDock.POOL
+			if (round_pool and flat.length_squared() < ShipDock.RADIUS * ShipDock.RADIUS) or (not round_pool and maxf(absf(flat.x), absf(flat.y)) < Pieces.HOLE):
 				return at - Vector3(0, 0.25, 0)
 	return null
 
@@ -852,6 +889,29 @@ func _update_holes() -> void:
 
 # ------------------------------------------------------------------ chests as shared stock
 
+
+static func store_put(items: Dictionary, add: Dictionary, capacity: int) -> Dictionary:
+	var after := items.duplicate()
+	for item: String in add:
+		after[item] = int(after.get(item, 0)) + int(add[item])
+	return after if Save.slots_used(after) <= capacity else {}
+
+
+static func store_take(items: Dictionary, want: Dictionary) -> Dictionary:
+	var taken := {}
+	for item: String in want:
+		var n := mini(int(want[item]), int(items.get(item, 0)))
+		if n > 0:
+			taken[item] = n
+			items[item] -= n
+			if items[item] <= 0:
+				items.erase(item)
+	return taken
+
+
+static func sign_text(words: String, count: int) -> String:
+	return words.strip_edges().left(count)
+
 func chests_near(at: Vector3) -> Array:
 	return pieces.values().filter(func(p: Piece) -> bool: return is_store(p.kind) and p.pos.distance_to(at) < NEARBY)
 
@@ -907,6 +967,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why:
 		return why
+	if ShipDock.is_dock(kind):
+		return world.shipyard.place(kind, c, dir)
 	if kind == "dug" and Save.tool_for("pick").is_empty():
 		return "Digging takes a pickaxe"
 	if kind == "dug" and not Save.room_for({"stone": DUG_STONE}):
@@ -1007,7 +1069,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	var peer := Net.sender()
 	var p: Player = world.players.get(peer)
-	if p == null or not Pieces.LIST.has(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
+	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
 		return
 	var spark_piece := kind in PowerLooks.NEW
 	if spark_piece:
@@ -1089,6 +1151,13 @@ func _request_remove(id: int) -> void:
 	if why:
 		_refund.rpc_id(peer, {}, why)
 		return
+	if ShipDock.is_dock(p.kind):
+		if not Shipyard.peer_supports(peer):
+			return
+		var wait := world.shipyard.take_down(p, peer)
+		if not wait.is_empty():
+			_refund.rpc_id(peer, {}, wait)
+		return
 	var cost := _refund_cost(p)
 	_remove.rpc(id)
 	_give.rpc_id(peer, cost)
@@ -1139,7 +1208,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if p == null or who == null:
 		_refund.rpc_id(peer, with.get("paid", {}), "It's gone")
 		return
-	if Trees.SECONDS.has(p.kind):
+	if Trees.SECONDS.has(p.kind) or ShipDock.is_dock(p.kind):
 		return
 	if p.kind in PowerLooks.NEW and what != "paint":
 		return
@@ -1180,23 +1249,14 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 						out.erase(item)
 			_give.rpc_id(peer, got)
 		"put":
-			var after: Dictionary = d.get("items", {}).duplicate()
-			for item: String in with.paid:
-				after[item] = int(after.get(item, 0)) + int(with.paid[item])
-			if not is_store(p.kind) or Save.slots_used(after) > CHEST_SLOTS:
+			var after := store_put(d.get("items", {}), with.paid, CHEST_SLOTS)
+			if not is_store(p.kind) or after.is_empty():
 				_refund.rpc_id(peer, with.paid, "The chest is full")
 				return
 			d["items"] = after
 		"get":
-			var got := {}
-			for item: String in with.items:
-				var n := mini(int(with.items[item]), int(d.items.get(item, 0)))
-				if n > 0:
-					got[item] = n
-					d.items[item] -= n
-					if d.items[item] <= 0:
-						d.items.erase(item)
-			_give.rpc_id(peer, got)
+			if is_store(p.kind):
+				_give.rpc_id(peer, store_take(d.items, with.items))
 		"plant":
 			var crop: String = with.crop
 			var wet := is_wet(p.pos + Vector3(0, 0.6, 0))
@@ -1312,7 +1372,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			else:
 				d["paint"] = clampi(color, 0, Items.FLOWERS.size() - 1)
 		"write":
-			d["text"] = str(with.get("text", "")).strip_edges().left(60)
+			d["text"] = sign_text(str(with.get("text", "")), 60)
 		"flower":
 			var id_in: String = with.get("flower", "")
 			if d.get("flower", "") in Items.FLOWERS:
@@ -1601,6 +1661,7 @@ func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	_refresh_around(pieces[id])
 	if loud:
 		Sfx.play_at("build", pieces[id].at(), 2.0, randf_range(0.9, 1.1), 45.0)
+	if loud and not ShipDock.is_dock(kind):
 		var n: Node3D = pieces[id].node
 		n.scale = Vector3.ONE * 0.9
 		n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1695,8 +1756,27 @@ func _refund(items: Dictionary, why: String) -> void:
 	said.emit(why)
 
 
+func put_dock(kind: String, cell: Vector3i, dir: int, guests: Array[int]) -> void:
+	var id := _next_id
+	_add(id, kind, cell, dir, Vector3.ZERO, 0.0, {}, true)
+	for peer: int in guests:
+		_add.rpc_id(peer, id, kind, cell, dir, Vector3.ZERO, 0.0, {}, true)
+
+
+func remove_dock(dock: Piece, peer: int, guests: Array[int]) -> void:
+	var cost := price(dock.kind, dock.cell.y)
+	_remove(dock.id)
+	for guest: int in guests:
+		_remove.rpc_id(guest, dock.id)
+	if Net.roster.has(peer):
+		_give.rpc_id(peer, cost)
+
+
 func send_to(peer: int) -> void:
-	_load.rpc_id(peer, save_state())
+	var state := save_state()
+	if not Shipyard.peer_supports(peer):
+		state = state.filter(func(row: Array) -> bool: return not ShipDock.is_dock(row[1]))
+	_load.rpc_id(peer, state)
 	power.send_to(peer)
 
 
@@ -1793,6 +1873,9 @@ func _footing(p: Piece, root: Node3D) -> void:
 ## Builds the model and the solid parts of a piece.
 func _model(p: Piece) -> void:
 	if p.node != null:
+		if p.kind == "pod":
+			# Swap the floor collider before a pool cradle tries to move through it.
+			remove_child(p.node)
 		p.node.queue_free()
 	p.parts = {}
 	var root := Node3D.new()
@@ -1812,6 +1895,8 @@ func _model(p: Piece) -> void:
 			root.position = Pieces.center(p.cell)
 	var up := Vector3i(0, 1, 0)
 	match p.kind:
+		"boathouse", "walnut_pool":
+			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine":
 			body.set_meta("tree", true)
 			p.parts["body"] = body

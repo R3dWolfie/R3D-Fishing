@@ -39,6 +39,8 @@ static var KINDS := {
 	"cnc": {"draw": 5.0, "speed": 2.0},
 	"lathe": {"draw": 3.0, "speed": 1.75},
 	"sewing": {"draw": 2.0, "speed": 1.5},
+	"boathouse": {"draw": 4.0, "external": true},
+	"walnut_pool": {"draw": 4.0, "external": true},
 }
 
 class Grid:

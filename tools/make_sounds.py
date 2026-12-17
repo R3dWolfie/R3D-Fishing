@@ -35,10 +35,35 @@ def wind_loops():
     save("wind_rustle", leaves * flutter, 0.30, fade=False)
 
 
+def walnut():
+    x = t(0.23)
+    pedal = band(noise(len(x)), 160, 1160) * env(x, 0.012, 0.044)
+    pedal += 0.5 * sweep(x, 168, 82) * env(x, 0.006, 0.04)
+    save("walnut_pedal", pedal, 0.33)
+    x = t(0.41)
+    water = np.zeros(len(x))
+    for at, pitch, much in [(0.0, 355, 0.42), (0.071, 570, 0.26), (0.18, 395, 0.19)]:
+        b = t(0.13)
+        start = int(at * SR)
+        water[start:start + len(b)] += much * sweep(b, pitch, pitch * 2.5) * env(b, 0.013, 0.025)
+    save("walnut_bubbles", water, 0.32)
+    x = t(0.57)
+    rubbing = band(noise(len(x)), 160, 840) * (0.7 + 0.3 * np.sin(2 * np.pi * 14 * x))
+    save("walnut_wood", (rubbing + 0.2 * sweep(x, 102, 69)) * np.sin(np.pi * x / 0.57) ** 1.3, 0.35)
+    x = t(1.65)
+    chime = sum(vol * np.sin(2 * np.pi * hz * x) * env(x, 0.007, fall)
+                for hz, vol, fall in [(451, 0.7, 0.46), (861, 0.3, 0.31), (1236, 0.13, 0.17), (2084, 0.10, 0.08)])
+    save("walnut_bell", chime, 0.42)
+
+
 OUT.mkdir(parents=True, exist_ok=True)
+if "--walnut" in sys.argv:
+    walnut()
+    sys.exit(0)
 wind_loops()
 if sys.argv[1:] == ["--wind-only"]:
     sys.exit(0)
+walnut()
 
 x = t(0.05); save("click", np.sign(np.sin(2 * np.pi * 900 * x)) * np.exp(-x / 0.01), 0.4)
 x = t(0.04); save("tick", sweep(x, 1900, 1200) * np.exp(-x / 0.008), 0.5)
@@ -139,3 +164,5 @@ save("deep", norm(drone) + 0.5 * norm(band(noise(n), 40, 260)) + bubbles, 0.7, f
 n = SR; x = np.arange(n) / SR
 beat = sweep(x, 75, 38) * env(x, 0.004, 0.07)
 save("heart", beat + 0.7 * np.roll(beat, int(0.28 * SR)), 0.9, fade=False)
+
+walnut()

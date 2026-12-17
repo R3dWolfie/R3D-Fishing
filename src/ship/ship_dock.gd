@@ -1,0 +1,200 @@
+class_name ShipDock
+extends RefCounted
+## Both cradles use the grid. A boathouse faces its walkway.
+
+const POOL := "walnut_pool"
+const HOUSE := "boathouse"
+const RADIUS := 1.24
+const SIDES := 16
+const DEEP_ENTRY := -2.06
+const SEATED := -0.19
+const PINE := Color("ad7951")
+const HONEY := Color("e4b982")
+const BEAM := Color("765139")
+const TILE := Color("54887e")
+const ROPE := Color("e2c597")
+
+static var _wheel: ArrayMesh
+static var _water: ArrayMesh
+static var _line: ArrayMesh
+static var _cradle: ArrayMesh
+
+
+static func is_dock(kind: String) -> bool:
+	return kind == HOUSE or kind == POOL
+
+
+static func turn(dock: Base.Piece) -> Basis:
+	return Pieces.dir_basis(dock.dir)
+
+
+static func held_at(dock: Base.Piece) -> Vector3:
+	return dock.at() + Vector3.UP * SEATED
+
+
+static func released_at(dock: Base.Piece) -> Vector3:
+	var at := dock.at()
+	at.y = at.y + DEEP_ENTRY if dock.kind == POOL else Ocean.height(at.x, at.z) - Ship.FLOAT_SET
+	return at
+
+
+static func control_at(dock: Base.Piece) -> Vector3:
+	var offset := Vector3(1.30, 0.72, -1.17) if dock.kind == HOUSE else Vector3(1.25, 0.72, -1.25)
+	return dock.at() + turn(dock) * offset
+
+
+static func _outer(a: float) -> Vector3:
+	var flat := Vector3(cos(a), 0, sin(a))
+	return flat * (1.5 / maxf(absf(flat.x), absf(flat.z)))
+
+
+static func _inner(a: float) -> Vector3:
+	return Vector3(cos(a), 0, sin(a)) * RADIUS
+
+
+static func _rim(k: MeshKit, fittings: bool) -> void:
+	for i in SIDES:
+		var a := TAU * i / SIDES
+		var b := TAU * (i + 1) / SIDES
+		var p := _inner(a)
+		var q := _inner(b)
+		var edge := PINE.lightened(0.10 + (i % 3) * 0.07)
+		k.quad_out(p, q, _outer(b), _outer(a), edge, Vector3.DOWN)
+		k.quad_out(p, q, q - Vector3.UP * 0.16, p - Vector3.UP * 0.16, BEAM, (p + q) * 2)
+		if fittings:
+			k.rod(p + Vector3.UP * 0.034, q + Vector3.UP * 0.034, 0.043, 0.043, 5, HONEY, false)
+			if i % 2 == 0:
+				k.rod(p - Vector3.UP * 0.17, p - Vector3.UP * 0.40, 0.052, 0.065, 7, TILE.darkened(0.15))
+				for j in 3:
+					var at := p - Vector3.UP * (0.20 + j * 0.068)
+					k.rod(at, at - Vector3.UP * 0.033, 0.064, 0.067, 7, ROPE, false)
+
+
+static func model(k: MeshKit, kind: String) -> void:
+	if kind == POOL:
+		_rim(k, true)
+		_console(k, Vector3(1.25, 0.0, -1.25))
+		return
+	for s: float in [-1, 1]:
+		var x := 1.34 * s
+		for i in 7:
+			k.box(Vector3(x, -0.075, -1.28 + 0.41 * i), Vector3(0.32, 0.15, 0.40), PINE.lightened(0.07 * (i % 3)))
+		for z: float in [-1.25, 1.16]:
+			k.rod(Vector3(x, -0.88, z), Vector3(x, 2.42, z), 0.108, 0.088, 7, BEAM)
+			k.rod(Vector3(x, -0.55, z), Vector3(x, 0.15, z), 0.15, 0.15, 7, PINE)
+			k.rod(Vector3(x, 0.15, z), Vector3(x, 0.20, z), 0.16, 0.13, 7, HONEY)
+			k.rod(Vector3(x, 1.78, z), Vector3(x, 2.36, z - signf(z) * 0.47), 0.053, 0.053, 5, BEAM)
+			k.rod(Vector3(x, 2.34, z), Vector3(s * 0.38, 2.78, z), 0.066, 0.065, 6, BEAM)
+		k.box(Vector3(x, -0.27, 0), Vector3(0.19, 0.25, 3.0), BEAM)
+		for i in 5:
+			var x0 := s * (0.15 + i * 0.29)
+			var y := 2.94 - absf(x0) * 0.41
+			k.box(Vector3(x0, y, 0), Vector3(0.34, 0.10, 3.10), TILE.lightened(0.05 * (i % 3)), Basis(Vector3.BACK, -s * 0.39))
+			for z: float in [-1.56, 1.56]:
+				k.box(Vector3(x0, y - 0.046, z), Vector3(0.32, 0.105, 0.08), HONEY, Basis(Vector3.BACK, -s * 0.39))
+	for z: float in [-1.25, 1.16]:
+		k.box(Vector3(0, 2.36, z), Vector3(2.80, 0.15, 0.16), BEAM)
+	k.rod(Vector3(0, 2.95, -1.62), Vector3(0, 2.95, 1.62), 0.086, 0.086, 7, HONEY)
+	k.box(Vector3(0, -0.075, -1.39), Vector3(3, 0.15, 0.22), HONEY)
+	_console(k, Vector3(1.30, 0, -1.17))
+	var lamp := Vector3(-1.12, 1.85, -1.20)
+	k.rod(lamp + Vector3.UP * 0.045, lamp + Vector3.UP * 0.52, 0.023, 0.023, 5, BEAM)
+	k.blob(lamp, Vector3(0.12, 0.16, 0.12), MeshKit.glow(Color("ffd18d"), 0.65), 5, 8)
+	k.rod(lamp - Vector3.UP * 0.15, lamp - Vector3.UP * 0.10, 0.09, 0.13, 8, BEAM)
+	k.rod(lamp + Vector3.UP * 0.10, lamp + Vector3.UP * 0.18, 0.13, 0.06, 8, BEAM)
+
+
+static func _console(k: MeshKit, at: Vector3) -> void:
+	k.rod(at, at + Vector3.UP * 0.78, 0.077, 0.070, 6, BEAM)
+	k.blob(at + Vector3.UP * 0.75, Vector3(0.13, 0.075, 0.14), HONEY, 4, 6)
+	var bell := at + Vector3(-0.16, 0.60, 0.03)
+	k.rod(bell - Vector3.UP * 0.08, bell, 0.105, 0.055, 9, WalnutModel.BRASS)
+	k.blob(bell - Vector3.UP * 0.092, Vector3.ONE * 0.027, BEAM, 3, 5)
+	k.rod(bell, bell + Vector3(0.15, 0.14, 0), 0.018, 0.018, 5, BEAM)
+
+
+static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
+	root.basis = turn(dock)
+	base._mesh(root, Pieces.plain(dock.kind))
+	var control := Vector3(1.30, 0.45, -1.17) if dock.kind == HOUSE else Vector3(1.25, 0.45, -1.25)
+	base._block(body, control, Vector3(0.26, 0.90, 0.26))
+	if dock.kind == HOUSE:
+		for s: float in [-1, 1]:
+			base._block(body, Vector3(s * 1.34, -0.08, 0), Vector3(0.32, 0.16, 3))
+			for z: float in [-1.25, 1.16]:
+				base._block(body, Vector3(s * 1.34, 0.71, z), Vector3(0.21, 3.18, 0.21))
+			base._block(body, Vector3(s * 0.74, 2.64, 0), Vector3(1.6, 0.12, 3.12), Basis(Vector3.BACK, -s * 0.39))
+		base._block(body, Vector3(0, -0.08, -1.39), Vector3(3, 0.16, 0.22))
+		base._glow(root, Vector3(-1.12, 1.85, -1.20), Color("ffcd8b"), 8.0, 1.4)
+	else:
+		# Solid ring segments follow the same edge as the water surface.
+		for i in SIDES:
+			var a := TAU * i / SIDES
+			var b := TAU * (i + 1) / SIDES
+			var points := PackedVector3Array([_inner(a), _inner(b), _outer(a), _outer(b)])
+			for j in 4:
+				points.append(points[j] - Vector3.UP * 0.17)
+			var shape := ConvexPolygonShape3D.new()
+			shape.points = points
+			var col := CollisionShape3D.new()
+			col.shape = shape
+			body.add_child(col)
+		if _water == null:
+			var water := MeshKit.new()
+			for i in SIDES:
+				water.tri_out(Vector3.ZERO, _inner(i * TAU / SIDES), _inner((i + 1) * TAU / SIDES), Color.WHITE, Vector3.DOWN)
+			_water = water.commit()
+		var surface := base._mesh(root, _water, base._pool)
+		surface.position.y = -0.25
+		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _wheel == null:
+		var wheel := MeshKit.new()
+		for i in 12:
+			var a := TAU * i / 12.0
+			var b := TAU * (i + 1) / 12.0
+			var p := Vector3(cos(a), sin(a), 0) * 0.21
+			var q := Vector3(cos(b), sin(b), 0) * 0.21
+			wheel.rod(p, q, 0.035, 0.035, 6, BEAM, false)
+			if i % 2 == 0:
+				wheel.rod(Vector3.ZERO, p * 1.23, 0.022, 0.025, 5, HONEY)
+		wheel.rod(Vector3(0, 0, -0.042), Vector3(0, 0, 0.042), 0.075, 0.075, 8, WalnutModel.BRASS)
+		_wheel = wheel.commit()
+	var spin := base._mesh(root, _wheel)
+	spin.position = Vector3(1.28, 1.34, -0.93) if dock.kind == HOUSE else Vector3(1.22, 0.85, -1.10)
+	dock.parts["wheel"] = spin
+	if dock.kind == HOUSE:
+		make_cradle(dock, root)
+
+
+static func make_cradle(dock: Base.Piece, root: Node3D) -> void:
+	if _line == null:
+		var line := MeshKit.new()
+		line.rod(Vector3.ZERO, Vector3.DOWN, 0.017, 0.017, 5, ROPE, false)
+		_line = line.commit()
+		var cradle := MeshKit.new()
+		for z: float in [-0.59, 0.59]:
+			var last := Vector3(-1.02, 0.0, z)
+			for i in range(1, 11):
+				var a := PI * i / 10.0
+				var next := Vector3(-cos(a) * 1.02, -sin(a) * 0.47, z)
+				cradle.rod(last, next, 0.055, 0.055, 6, BEAM, false)
+				cradle.rod(last + Vector3.UP * 0.042, next + Vector3.UP * 0.042, 0.027, 0.027, 5, ROPE, false)
+				last = next
+		_cradle = cradle.commit()
+	dock.parts["cradle"] = WalnutModel.mesh(root, _cradle)
+	var ropes: Array[MeshInstance3D] = []
+	for z: float in [-0.59, 0.59]:
+		for x: float in [-1.02, 1.02]:
+			var line := WalnutModel.mesh(root, _line)
+			line.position = Vector3(x, 2.37, z)
+			ropes.append(line)
+	dock.parts["ropes"] = ropes
+	show_lift(dock, -1.62)
+
+
+static func show_lift(dock: Base.Piece, height: float) -> void:
+	dock.parts.wheel.rotation.z = height * 8.0
+	if dock.kind == HOUSE:
+		dock.parts.cradle.position.y = height
+		for line: MeshInstance3D in dock.parts.ropes:
+			line.scale.y = 2.37 - height

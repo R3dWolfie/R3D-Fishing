@@ -364,7 +364,7 @@ func _prompts() -> void:
 	_prompt.text = Controls.say(me.hands.prompt)
 	if me.hands.power_hint:
 		_prompt.text += ("\n" if _prompt.text else "") + me.hands.power_hint
-	if me.held == "hammer" and not (me.companion != null and me.companion.mounted):
+	if me.held == "hammer" and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
 		var b := me.hands.builder
 		if b.kind.is_empty():
 			_build_hint.text = Controls.say("RMB  Pick a piece    X  Take down") if Settings.now.build_help else ""

@@ -42,8 +42,15 @@ func _ready() -> void:
 	world.base.piece_changed.connect(func(which: int) -> void:
 		if (which == id and kind != "sign") or kind in ["workbench", "pack", "build", "station"]:
 			_stale = true
-		if which == id and not world.base.pieces.has(id) and kind:
+		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket"]:
 			close())
+	world.shipyard.changed.connect(func(ship: int, dock: int) -> void:
+		var home: Ship = world.shipyard.home_ship(id) if kind == "dock" else null
+		if (kind == "dock" and (id == dock or (home != null and home.id == ship))) or (kind == "basket" and id == ship):
+			_stale = true)
+	world.shipyard.said.connect(func(words: String) -> void:
+		if kind in ["dock", "basket"]:
+			_try(words))
 
 
 func open(what: String, piece := 0) -> void:
@@ -102,6 +109,10 @@ func _process(_delta: float) -> void:
 		var d: Dictionary = world.base.pieces[id].data
 		var q: Array = d.get("queue", [])
 		_bar.value = 0.0 if q.is_empty() else 1.0 - d.get("left", 0.0) / Items.RECIPES[q[0]].seconds
+	elif kind == "dock" and _bar != null:
+		var ship: Ship = world.shipyard.moored(id)
+		if ship != null:
+			_bar.value = 1.0 - ship.build_left / Ship.BUILD_SECONDS
 
 
 func _show() -> void:
@@ -116,6 +127,13 @@ func _show() -> void:
 		"workbench": _pack_and("Workbench", func(col: VBoxContainer) -> void: _recipes(col, "workbench"))
 		"station": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name, _station)
 		"chest": _pack_and("Chest", _chest)
+		"basket":
+			var ship: Ship = world.shipyard.ships.get(id)
+			if ship != null and (ship.rider(Net.my_id()) >= 0 or ship.berth == Ship.Berth.HELD):
+				_pack_and("%s's basket" % ship.title, _chest)
+			else:
+				close()
+		"dock": _ship_dock()
 		"planter": _planter()
 		"build": _build()
 		"shop": _shop()
@@ -315,10 +333,8 @@ func _pack_and(title: String, fill: Callable) -> void:
 
 
 func _on_pack_click(item: String, n: int) -> void:
-	if kind == "chest":
-		if Save.take({item: n}):
-			world.base.ask(id, "put", {"paid": {item: n}})
-			Sfx.play("pickup", -10.0, 0.8)
+	if kind in ["chest", "basket"]:
+		_put_in_store({item: n})
 	elif Items.LIST[item].has("place"):
 		if world.me.hold("hammer"):
 			world.me.hands.builder.choose(Items.LIST[item].place)
@@ -453,13 +469,25 @@ func _collect(items: Dictionary) -> void:
 		world.base.ask(id, "collect", {"items": fits})
 
 
+func _put_in_store(items: Dictionary) -> void:
+	if kind == "basket":
+		_try(world.shipyard.basket_put(id, items))
+	elif Save.take(items):
+		world.base.ask(id, "put", {"paid": items})
+		Sfx.play("pickup", -10.0, 0.8)
+
+
 func _chest(col: VBoxContainer) -> void:
-	var items: Dictionary = world.base.pieces[id].data.get("items", {})
-	_grid(_list(col), items, Base.CHEST_SLOTS, func(item: String, n: int) -> void:
-		if Save.room_for({item: n}):
-			world.base.ask(id, "get", {"items": {item: n}})
+	var ship: Ship = world.shipyard.ships.get(id) if kind == "basket" else null
+	var items: Dictionary = ship.items if ship != null else world.base.pieces[id].data.get("items", {})
+	var room := ship.slots() if ship != null else Base.CHEST_SLOTS
+	_grid(_list(col), items, room, func(item: String, n: int) -> void:
+		if not Save.room_for({item: n}):
+			_try("Your pack is full")
+		elif ship != null:
+			world.shipyard.order(id, "get", {"items": {item: n}})
 		else:
-			_try("Your pack is full"))
+			world.base.ask(id, "get", {"items": {item: n}}))
 	var all := UiKit.button("Put in everything but food")
 	all.pressed.connect(func() -> void:
 		var put := {}
@@ -470,13 +498,13 @@ func _chest(col: VBoxContainer) -> void:
 		var after := items.duplicate()
 		for item: String in put.keys():
 			after[item] = after.get(item, 0) + put[item]
-			if Save.slots_used(after) > Base.CHEST_SLOTS:
+			if Save.slots_used(after) > room:
 				after[item] -= put[item]
 				put.erase(item)
 		if put.is_empty():
 			_try("Nothing to put in")
-		elif Save.take(put):
-			world.base.ask(id, "put", {"paid": put}))
+		else:
+			_put_in_store(put))
 	col.add_child(all)
 
 
@@ -526,7 +554,7 @@ func _build() -> void:
 	_list(middle).add_child(grid)
 	for piece: String in Pieces.LIST:
 		var info: Dictionary = Pieces.LIST[piece]
-		if info.get("tab", "") != tab:
+		if info.get("tab", "") != tab or (ShipDock.is_dock(piece) and not Shipyard.supported()):
 			continue
 		var idea := Ideas.for_piece(piece)
 		var locked := not Ideas.has(idea)
@@ -929,19 +957,97 @@ func _vase() -> void:
 
 func _sign() -> void:
 	var col := _window("Carved sign")
-	var field := UiKit.field(world.base.pieces[id].data.get("text", ""), "Write something")
-	Talk.watch(field)
-	field.max_length = 60
-	col.add_child(field)
-	var done := UiKit.button("Carve it")
-	var go := func() -> void:
-		world.base.ask(id, "write", {"text": field.text})
+	var write := func(words: String) -> void:
+		world.base.ask(id, "write", {"text": words})
 		Sfx.play("build", -6.0)
 		close()
-	done.pressed.connect(go)
-	field.text_submitted.connect(func(_t: String) -> void: go.call())
-	col.add_child(done)
-	field.grab_focus.call_deferred()
+	_write_field(col, world.base.pieces[id].data.get("text", ""), "Write something", 60, "Carve it", write).grab_focus.call_deferred()
+
+
+func _write_field(col: Control, words: String, hint: String, limit: int, button: String, submit: Callable) -> LineEdit:
+	var row := UiKit.row(col, 9)
+	var field := UiKit.field(words, hint)
+	Talk.watch(field)
+	field.max_length = limit
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(field)
+	var done := UiKit.button(button)
+	row.add_child(done)
+	done.pressed.connect(func() -> void: submit.call(field.text))
+	field.text_submitted.connect(submit)
+	return field
+
+
+func _ship_dock() -> void:
+	var yard: Shipyard = world.shipyard
+	var dock: Base.Piece = yard.dock_piece(id)
+	if dock == null:
+		close()
+		return
+	var ship: Ship = yard.moored(id)
+	var col := _window(Pieces.LIST[dock.kind].name)
+	if ship == null:
+		var home: Ship = yard.home_ship(id)
+		if home == null:
+			_ship_purchase(col, "Build the Walnut", "A pedal ship for four", Shipyard.price(Shipyard.BUILD_COST), id, "build")
+		else:
+			col.add_child(UiKit.label("%s is away" % home.title, 25, UiKit.INK, false))
+			var bell := UiKit.button("Ring the bell")
+			bell.pressed.connect(func() -> void: yard.order(id, "bell"))
+			col.add_child(bell)
+		return
+	if ship.berth == Ship.Berth.BUILDING:
+		col.add_child(UiKit.label("Building the Walnut", 25, UiKit.INK, false))
+		_bar = ProgressBar.new()
+		_bar.max_value = 1.0
+		_bar.custom_minimum_size.y = 28.0
+		_bar.show_percentage = false
+		col.add_child(_bar)
+		return
+	if ship.berth != Ship.Berth.HELD:
+		col.add_child(UiKit.label("The cradle is moving", 25, UiKit.INK, false))
+		return
+	var buttons := UiKit.row(col, 10)
+	var board := UiKit.button("Board %s" % ship.title)
+	board.disabled = not ship.crew.has(0) or yard.aboard(Net.my_id()) != null
+	board.pressed.connect(func() -> void:
+		yard.order(ship.id, "board")
+		close())
+	buttons.add_child(board)
+	var basket := UiKit.button("Basket  %d/%d" % [Save.slots_used(ship.items), ship.slots()])
+	basket.pressed.connect(open.bind("basket", ship.id))
+	buttons.add_child(basket)
+	_write_field(col, ship.title, "Ship name", 24, "Rename", func(words: String) -> void:
+		yard.order(ship.id, "write", {"text": words}))
+	var names: Array = ["Wash"]
+	var colors: Array = [Color("ddc19a")]
+	for flower: String in Items.FLOWERS:
+		names.append("%s %d" % [Items.name_of(flower), Save.count(flower)])
+		colors.append(Items.LIST[flower].flower)
+	_choices(col, names, ship.paint + 1, func(index: int) -> void:
+		if index == 0:
+			yard.order(ship.id, "paint", {"color": -1})
+		else:
+			_try(yard.buy(ship.id, "paint", {Items.FLOWERS[index - 1]: 1}, {"color": index - 1})), colors)
+	for upgrade: String in Shipyard.UPGRADES:
+		var spec: Dictionary = Shipyard.UPGRADES[upgrade]
+		if ship.get(upgrade):
+			col.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
+		else:
+			_ship_purchase(col, spec.name, spec.detail, Shipyard.price(spec.cost), ship.id, upgrade)
+	_info.text = "The cradle mends scuffs while the ship is in it"
+
+
+func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionary, target: int, action: String) -> void:
+	var row := UiKit.row(col, 10)
+	var button := UiKit.button(title)
+	button.custom_minimum_size.x = 175
+	row.add_child(button)
+	var note := UiKit.label(detail, 20, UiKit.INK, false)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(note)
+	button.disabled = not _costs(row, cost, 22.0)
+	button.pressed.connect(func() -> void: _try(world.shipyard.buy(target, action, cost)))
 
 
 func _choices(col: Control, names: Array, now: int, pick: Callable, colors: Array = []) -> void:

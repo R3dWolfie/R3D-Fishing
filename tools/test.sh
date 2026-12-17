@@ -20,6 +20,30 @@ if [ "$name" = power ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = ship ]; then
+	run_ship() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/ship.tscn -- --role="$role" --sync="$tmp" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
+	}
+	if [ "$1" = --coop ]; then
+		shift
+		bad=0
+		run_ship host "$@" & host=$!
+		run_ship driver "$@" & driver=$!
+		run_ship rider "$@" || bad=1
+		wait "$driver" || bad=1
+		wait "$host" || bad=1
+		for role in host driver rider; do
+			echo "== ship, $role"
+			grep -E '^(PASS|FAIL|RESULT)|SCRIPT ERROR|^ERROR' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		done
+		exit "$bad"
+	fi
+	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/ship.tscn -- --save="$tmp/t.json" "$@" >"$tmp/solo.log" 2>&1
+	bad=$?
+	grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/solo.log"
+	exit "$bad"
+fi
 if [ "$name" = talk ]; then
 	run_talk() {
 		role=$1; shift
@@ -35,5 +59,5 @@ if [ "$name" = talk ]; then
 	done
 	exit "$bad"
 fi
-timeout 570 nice -n 19 taskset -c 16-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/$name.tscn -- --save="$tmp/t.json" "$@" 2>&1 \
+timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/$name.tscn -- --save="$tmp/t.json" "$@" 2>&1 \
 	| grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" | awk "!seen[\$0]++"

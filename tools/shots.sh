@@ -15,7 +15,8 @@ if [ "$2" = power ]; then
 	exit 0
 fi
 mkdir -p "$1"; out=$(realpath "$1"); rm -f "$out"/save*
-VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json WAYLAND_DISPLAY= timeout 500 nice -n 19 taskset -c 16-19 \
-	xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --display-driver x11 --audio-driver Dummy \
+export XDG_DATA_HOME="$PWD/.test_home"
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+	xvfb-run -a -s "-screen 0 1280x720x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot --path . --display-driver x11 --audio-driver Dummy \
 	--resolution 1280x720 --fixed-fps 20 res://tests/shots.tscn -- --out="$out" --save="$out/save.json" ${2:+--only=$2} 2>&1 \
 	| grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) ' | awk '!seen[$0]++'

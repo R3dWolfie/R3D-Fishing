@@ -383,9 +383,7 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 		return
 	if kind == "turbine":
 		setup()
-		p.parts["spark_detail"] = p.parts.spin
-		p.parts.spin.material_override = _parts
-		p.parts.spin.extra_cull_margin = 1.3
+		# The wind turns its blades by itself.
 		if not _details.has(kind):
 			var k := MeshKit.new()
 			_pin(k, Power.KINDS[kind].port)

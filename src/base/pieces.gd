@@ -26,6 +26,8 @@ static var LIST := {
 	"roof": {"name": "Roof", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}},
 	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
 	"pod": {"name": "Pod", "tab": "Structure", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water. Pods side by side open up to each other"},
+	"boathouse": {"name": "Boathouse", "tab": "Structure", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "A rope cradle for the Walnut. Faces a floor or the pier"},
+	"walnut_pool": {"name": "Round pool", "tab": "Structure", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "A dry landing for the Walnut. Replaces the floor inside a pod"},
 	"dug": {"name": "Dug room", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}, "about": "Cut into solid rock with a pickaxe. Opens by itself into caves, pods, other rooms and open air"},
 	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
@@ -164,6 +166,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if PowerLooks.build(k, kind) or Workshop.build(k, kind):
 		return
 	match kind:
+		"boathouse", "walnut_pool":
+			ShipDock.model(k, kind)
 		"floor":
 			for i in 6:
 				k.box(Vector3(0, -0.06, -1.25 + i * 0.5), Vector3(3.0, 0.12, 0.5), [WOOD, PALE, WOOD.darkened(0.08)][i % 3])

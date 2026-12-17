@@ -56,6 +56,8 @@ var _ride_speed := 0.0
 var _ride_up := -1.0
 var _ride_tight := false
 var _ride_roll := 0.0
+var _ship_seat := -1
+var _ship_heading := 0.0
 var shake := 0.0
 var kick := Vector2.ZERO
 var camera: Camera3D
@@ -237,6 +239,10 @@ func look_basis() -> Basis:
 
 
 func teleport(to: Vector3) -> void:
+	if local:
+		var ship := world.shipyard.aboard(id)
+		if ship != null:
+			world.shipyard.order(ship.id, "detach")
 	dismount()
 	global_position = to
 	velocity = Vector3.ZERO
@@ -258,6 +264,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not local:
 		return
+	var ship := world.shipyard.aboard(id)
+	if ship != null and not frozen:
+		_ride_ship(ship, delta)
+		return
+	_ship_seat = -1
 	if riding != null:
 		_ride(delta)
 		return
@@ -315,6 +326,45 @@ func _physics_process(delta: float) -> void:
 
 ## Dug rooms sit inside solid ground, so in one of those the ground itself is
 ## switched off and the room's own walls do the work.
+func step_off_ship(at: Vector3) -> void:
+	if frozen:
+		return
+	global_position = at
+	velocity = Vector3.ZERO
+	_clear_ship_seat()
+	reset_physics_interpolation()
+
+
+func _clear_ship_seat() -> void:
+	_ship_seat = -1
+	swimming = world.base.is_wet(global_position + Vector3.UP * 1.1)
+
+
+func _ride_ship(ship: Ship, delta: float) -> void:
+	var seat := ship.rider(id)
+	if seat != _ship_seat:
+		riding = null
+		dismount()
+		asleep = false
+		sitting = false
+		climbing = false
+		_pull = 0.0
+		angler.cancel()
+		_ship_seat = seat
+		_ship_heading = ship.rotation.y
+		yaw = ship.rotation.y
+		pitch = -0.10
+	var pose := ship.seat_pose(seat)
+	global_position = pose.origin
+	yaw = wrapf(yaw + angle_difference(_ship_heading, ship.rotation.y), -PI, PI)
+	_ship_heading = ship.rotation.y
+	velocity = Vector3.ZERO
+	swimming = seat >= 2 and not ship.at_surface() and ship.berth != Ship.Berth.HELD
+	_choose_tool()
+	_get_hungry(delta)
+	_breathe(delta)
+
+
 func _mind_the_rock() -> void:
 	var dug := world.base.in_dug(global_position + Vector3(0, 0.1, 0))
 	if not dug and not (collision_mask & World.ROCK):
@@ -655,10 +705,17 @@ func _walk(move: Vector2, delta: float) -> void:
 			Sfx.play("step", -14.0, randf_range(0.85, 1.15))
 
 
+func can_fish_aboard() -> bool:
+	var ship := world.shipyard.aboard(id)
+	return ship == null or (ship.rider(id) >= 2 and ship.at_surface())
+
+
 func _breathe(delta: float) -> void:
 	var at := eye()
 	depth = Ocean.height(at.x, at.z) - at.y
-	var now_under := world.base.is_wet(at)
+	var ship := world.shipyard.aboard(id)
+	var in_cabin := ship != null and ship.rider(id) < 2
+	var now_under := world.base.is_wet(at) and not in_cabin
 	if now_under != under:
 		under = now_under
 		Sfx.play("plop" if under else "gasp", -6.0)
@@ -759,11 +816,15 @@ func black_out(reason: String) -> void:
 	frozen = true
 	dismount()
 	haul = 0
+	var ship := world.shipyard.aboard(id)
+	if ship != null:
+		world.shipyard.order(ship.id, "detach")
 	angler.cancel()
 	blacked_out.emit(reason)
 
 
 func _process(delta: float) -> void:
+	var ship := world.shipyard.aboard(id)
 	if local:
 		var pace := Basis(Vector3.UP, -yaw) * velocity
 		var moving := not asleep and not sitting and riding == null and (companion == null or not companion.mounted)
@@ -772,15 +833,18 @@ func _process(delta: float) -> void:
 		_grip.position = _sway.offset.value.limit_length(0.14) * much
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_camera(delta)
-		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean
+		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
 		view_rod.flex(delta, _sway.rod_nod, _sway.turn, much)
 	else:
 		var before := global_position
-		global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
-		if global_position.distance_to(net_position) > 12.0:
-			global_position = net_position
+		if ship != null:
+			global_position = ship.seat_pose(ship.rider(id), true).origin
+		else:
+			global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
+			if global_position.distance_to(net_position) > 12.0:
+				global_position = net_position
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-14.0 * delta))
 		_critter.riding = companion != null and companion.mounted
 		_critter.rotation.z = companion.bank * 0.55 if _critter.riding else 0.0
@@ -791,7 +855,7 @@ func _process(delta: float) -> void:
 		_critter.asleep = asleep
 		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
-		_critter.sitting = sitting
+		_critter.sitting = sitting or (ship != null and ship.rider(id) < 2)
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)
@@ -805,7 +869,7 @@ func _process(delta: float) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = held != "rod" and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
+	mi.visible = world.shipyard.aboard(id) == null and held != "rod" and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
 	if _shown_tool != held and held != "rod":
 		_shown_tool = held
 		var id := held
@@ -832,8 +896,12 @@ func _show_tool(delta: float) -> void:
 
 func _camera(delta: float) -> void:
 	var base := get_global_transform_interpolated().origin + Vector3(0, 0.55 if asleep else EYE, 0)
+	var ship := world.shipyard.aboard(id)
+	if ship != null and not frozen:
+		base = ship.seat_pose(ship.rider(id), true).origin + Vector3.UP * EYE
 	var drift := _sway.view.value.limit_length(0.014) * float(Settings.now.sway)
-	base += Vector3(drift.x, 0.0, 0.0).rotated(Vector3.UP, yaw) + Vector3.UP * drift.y
+	if ship == null or frozen:
+		base += Vector3(drift.x, 0.0, 0.0).rotated(Vector3.UP, yaw) + Vector3.UP * drift.y
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
 	var target_roll := companion.bank * 0.34 if companion != null and companion.mounted else 0.0
