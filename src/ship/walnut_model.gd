@@ -14,6 +14,10 @@ const LAMP := Vector3(0, 0.61, -1.09)
 const STACK := Vector3(0.43, 0.75, 0.63)
 
 static var _meshes := {}
+# The choices a mesh is being built with. Only set while building, by the functions below.
+static var _frame := COPPER
+static var _nose := 0
+static var _fin_tone := GREEN
 static var _glass_mat: ShaderMaterial
 static var _wood: ShaderMaterial
 
@@ -34,6 +38,23 @@ static func _make(key: String, build: Callable) -> ArrayMesh:
 		build.call(kit)
 		_meshes[key] = kit.commit()
 	return _meshes[key]
+
+
+## The fittings with another window frame colour or nose light. Copper and 0 are how it's built.
+static func fittings_mesh(frame: Color, nose: int) -> ArrayMesh:
+	_frame = frame
+	_nose = nose
+	var made := _make("fittings" if frame == COPPER and nose == 0 else "fittings:%s:%d" % [frame.to_html(false), nose], _fittings)
+	_frame = COPPER
+	_nose = 0
+	return made
+
+
+static func fin_mesh(side: float, tone: Color) -> ArrayMesh:
+	_fin_tone = tone
+	var made := _make("fin%s" % side if tone == GREEN else "fin%s:%s" % [side, tone.to_html(false)], _fin.bind(side))
+	_fin_tone = GREEN
+	return made
 
 
 static func dress(parent: Node3D) -> Dictionary:
@@ -107,7 +128,7 @@ static func _fittings(k: MeshKit) -> void:
 		var p := _bowl(a, 0.0)
 		var q := _bowl(b, 0.0)
 		k.rod(p, q, 0.055, 0.055, 6, RIM, false)
-		k.rod(_dome(a, 0), _dome(b, 0), 0.036, 0.036, 6, COPPER, false)
+		k.rod(_dome(a, 0), _dome(b, 0), 0.036, 0.036, 6, _frame, false)
 		k.tri_out(Vector3(0, 0.25, 0), p + Vector3.UP * 0.017, q + Vector3.UP * 0.017, RIM.darkened(0.19 + 0.07 * (i % 3)), Vector3.ZERO)
 	# Copper ribs frame the bubble and leave the middle of the windscreen clear.
 	for z: float in [-0.55, 0.34]:
@@ -117,15 +138,15 @@ static func _fittings(k: MeshKit) -> void:
 			var b := PI * (i + 1) / 16.0
 			var p := Vector3(cos(a) * r * 0.735, 0.30 + sin(a) * r * 1.138, z)
 			var q := Vector3(cos(b) * r * 0.735, 0.30 + sin(b) * r * 1.138, z)
-			k.rod(p, q, 0.022, 0.022, 5, COPPER, false)
+			k.rod(p, q, 0.022, 0.022, 5, _frame, false)
 		for side: float in [-1.0, 1.0]:
-			k.blob(Vector3(side * r * 0.735, 0.31, z), Vector3(0.044, 0.044, 0.052), BRASS, 3, 6)
+			k.blob(Vector3(side * r * 0.735, 0.31, z), Vector3(0.044, 0.044, 0.052), BRASS if _frame == COPPER else _frame.lightened(0.25), 3, 6)
 	for i in 18:
 		var a := PI * i / 18.0
 		var b := PI * (i + 1) / 18.0
 		var p := Vector3(0, 0.302 + sin(a) * 1.138, -0.11 + cos(a) * 0.866)
 		var q := Vector3(0, 0.302 + sin(b) * 1.138, -0.11 + cos(b) * 0.866)
-		k.rod(p, q, 0.015, 0.015, 5, BRASS, false)
+		k.rod(p, q, 0.015, 0.015, 5, BRASS if _frame == COPPER else _frame.lightened(0.25), false)
 	for z: float in [-0.60, 0.58]:
 		var r := sqrt(1.0 - pow(z / 1.14, 2.0))
 		for i in 12:
@@ -190,13 +211,16 @@ static func _fittings(k: MeshKit) -> void:
 		k.rod(last, next, 0.028, 0.027, 6, COPPER, false)
 		last = next
 	k.rod(last, LAMP + Vector3(0, 0.13, 0), 0.022, 0.022, 6, COPPER)
-	for s: float in [-1.0, 1.0]:
-		k.rod(LAMP + Vector3.UP * s * 0.11, LAMP + Vector3.UP * s * 0.142, 0.101, 0.07, 9, BRASS)
-	for i in 4:
-		var a := i * TAU / 4.0
-		var offset := Vector3(cos(a), 0, sin(a)) * 0.088
-		k.rod(LAMP + offset - Vector3.UP * 0.11, LAMP + offset + Vector3.UP * 0.11, 0.013, 0.013, 5, COPPER)
-	k.blob(LAMP, Vector3(0.077, 0.105, 0.077), Color("ecc377"), 4, 8)
+	if _nose > 0:
+		ShipParts.nose(k, LAMP, _nose, false)
+	else:
+		for s: float in [-1.0, 1.0]:
+			k.rod(LAMP + Vector3.UP * s * 0.11, LAMP + Vector3.UP * s * 0.142, 0.101, 0.07, 9, BRASS)
+		for i in 4:
+			var a := i * TAU / 4.0
+			var offset := Vector3(cos(a), 0, sin(a)) * 0.088
+			k.rod(LAMP + offset - Vector3.UP * 0.11, LAMP + offset + Vector3.UP * 0.11, 0.013, 0.013, 5, COPPER)
+		k.blob(LAMP, Vector3(0.077, 0.105, 0.077), Color("ecc377"), 4, 8)
 	k.blob(Vector3(0, 0.39, 0.94), Vector3(0.36, 0.13, 0.062), DARK_WOOD, 5, 10)
 
 
@@ -209,8 +233,8 @@ static func _fin(k: MeshKit, side: float) -> void:
 	for i in cuts.size():
 		var a: Vector3 = cuts[i] * Vector3(side, 1, 1)
 		var b: Vector3 = cuts[(i + 1) % cuts.size()] * Vector3(side, 1, 1)
-		k.tri_out(a, b, mid + Vector3.UP * 0.051, GREEN.lightened(0.04 + 0.045 * (i % 3)), mid)
-		k.tri_out(a, b, mid - Vector3.UP * 0.051, GREEN.darkened(0.21 + 0.04 * (i % 3)), mid)
+		k.tri_out(a, b, mid + Vector3.UP * 0.051, _fin_tone.lightened(0.04 + 0.045 * (i % 3)), mid)
+		k.tri_out(a, b, mid - Vector3.UP * 0.051, _fin_tone.darkened(0.21 + 0.04 * (i % 3)), mid)
 		k.rod(a, b, 0.015, 0.015, 5, COPPER, false)
 	k.blob(Vector3.ZERO, Vector3(0.12, 0.081, 0.128), COPPER, 5, 8)
 	k.rod(Vector3.ZERO, Vector3(0.44 * side, 0.028, -0.047), 0.026, 0.013, 6, RIM)

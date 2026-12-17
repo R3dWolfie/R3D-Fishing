@@ -194,6 +194,7 @@ static func _static_init() -> void:
 	PetCatalogue.register(LIST)
 	LIST.merge(DiveGear.ITEMS)
 	TOOLS.merge(DiveGear.TOOLS)
+	LIST.merge(ShipLooks.ITEMS)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -209,6 +210,7 @@ static func add_bait_recipes() -> void:
 	RECIPES.append_array(RoomFinishes.RECIPES)
 	RECIPES.append(RacePieces.CUP_RECIPE) # Keep the indices of the earlier recipes.
 	RECIPES.append_array(DiveGear.RECIPES)
+	RECIPES.append_array(ShipLooks.RECIPES)
 
 
 ## Garden days in good conditions. Mods may still give a duration in seconds.
@@ -302,6 +304,8 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if ShipLooks.ITEMS.has(id):
+		return ShipLooks.item_mesh(id)
 	if DiveGear.TOOLS.has(id) or DiveGear.ITEMS.has(id):
 		return DiveLooks.item(id)
 	if Baits.LIST.has(id):

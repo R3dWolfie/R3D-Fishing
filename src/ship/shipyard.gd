@@ -252,7 +252,7 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_dock_action(peer, player, receipt, id, action, data)
 		"board", "leave", "detach", "helm", "launch", "lamp", "dock", "sit":
 			_crew_action(peer, player, id, action, data)
-		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get":
+		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get", "looks":
 			_manage(peer, player, receipt, id, action, data)
 
 
@@ -456,6 +456,9 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 		if not cost.is_empty() and not _pay(peer, receipt, cost, data, player.global_position):
 			return
 		ship.paint = color
+	elif action == "looks":
+		if not _dress(peer, player, receipt, ship, data):
+			return
 	else:
 		if ship.get(action) or not action in ship.spec.upgrades:
 			_result(peer, receipt, "That upgrade is already fitted")
@@ -466,6 +469,29 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 	ship.look_finished()
 	_publish(ship)
 	_result(peer, receipt, "")
+
+
+## One change of looks: checked, paid for, and the figurehead taken off goes back to whoever changed it.
+func _dress(peer: int, player: Player, receipt: int, ship: Ship, data: Dictionary) -> bool:
+	var part: Variant = data.get("part")
+	var pick: Variant = data.get("pick")
+	var why := ShipLooks.why_not(ship.kind, ship.looks, part, pick)
+	if why.is_empty() and ship.occupied() and ship.rider(peer) < 0:
+		why = "Only the crew can change it while they're aboard"
+	if not why.is_empty():
+		_result(peer, receipt, why)
+		return false
+	var cost := ShipLooks.price(ship.kind, part, pick)
+	if not cost.is_empty() and not _pay(peer, receipt, cost, data, player.global_position):
+		return false
+	if cost.is_empty() and receipt > 0:
+		_result(peer, receipt, "Check the materials")
+		return false
+	var back := ShipLooks.price(ship.kind, part, ShipLooks.pick_of(ship.looks, part)) if part == "figure" else {}
+	ship.looks = ShipLooks.changed(ship.looks, part, pick)
+	if not back.is_empty():
+		_result(peer, 0, "", back)
+	return true
 
 
 static func near(player: Player, at: Vector3, reach: float) -> bool:
@@ -1056,7 +1082,7 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 	return {"id": ship.id, "kind": ship.kind, "fast": ship.fast, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
 		"paint": ship.paint, "items": cargo, "reserved": ship.cargo_reserved, "shell": ship.shell, "bright": ship.bright,
 		"roomy": ship.roomy, "scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
-		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left}
+		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left, "looks": ship.looks}
 
 
 func _publish(ship: Ship) -> void:
@@ -1106,6 +1132,7 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 	ship.title = data.get("title", ship.spec.name)
 	ship.fast = data.get("fast", false)
 	ship.paint = clampi(data.get("paint", -1), -1, Items.FLOWERS.size() - 1)
+	ship.looks = ShipLooks.tidy(ship.kind, data.get("looks", {}))
 	ship.shell = data.get("shell", false)
 	ship.bright = data.get("bright", false)
 	ship.roomy = data.get("roomy", false)
