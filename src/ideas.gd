@@ -24,6 +24,8 @@ static var LIST := {
 	"lazy": {"name": "Slow afternoons", "price": 185, "branch": "Garden", "card": Vector2i(1, 1), "pieces": ["hammock", "porch_swing", "hot_tub"]},
 	"little_friends": {"name": "Little friends", "price": 145, "branch": "Garden", "card": Vector2i(2, 1), "pieces": ["frog_pond", "bird_house", "rose_trellis", "wind_chime", "garden_light"]},
 	"traps": {"name": "Fish traps", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},
+	"kettle_water": {"name": "Kettle still", "price": 155, "branch": "Garden", "card": Vector2i(0, 1), "pieces": ["kettle_still"]},
+	"filter_water": {"name": "Water filters", "price": 475, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 2), "pieces": ["water_filter"]},
 	"sprinkler": {"name": "Sprinkler", "price": 90, "needs": "flowers", "branch": "Garden", "card": Vector2i(1, 0), "pieces": ["sprinkler"]},
 	"saw": {"name": "Saw bench", "price": 30, "branch": "Workshop", "card": Vector2i(0, 1), "pieces": ["sawbench"]},
 	"sewing": {"name": "Sewing", "price": 60, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 0), "pieces": ["sewing"]},

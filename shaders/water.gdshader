@@ -5,6 +5,7 @@ global uniform float wave_time;
 global uniform float daylight;
 #include "wind.gdshaderinc"
 varying float breeze;
+uniform float rain_amount = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 shallow : source_color = vec4(0.36, 0.78, 0.76, 1.0);
 uniform vec4 deep : source_color = vec4(0.04, 0.22, 0.38, 1.0);
@@ -17,6 +18,31 @@ float wave(vec2 p) {
 	return (0.16 * sin(p.x * 0.23 + wave_time * 0.9)
 		+ 0.12 * sin(p.y * 0.31 - wave_time * 1.1 + p.x * 0.1)
 		+ 0.06 * sin((p.x + p.y) * 0.6 + wave_time * 1.7));
+}
+
+vec3 rain_hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yxz + 33.33);
+	return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+float rain_ring(vec2 at) {
+	vec2 tile = floor(at);
+	float rings = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 cell = tile + vec2(float(x), float(y));
+			vec3 seed = rain_hash(cell);
+			float age = fract(wave_time * (0.97 + seed.y * 0.61) + seed.z);
+			vec2 away = at - (cell + seed.xy);
+			float d = length(away);
+			float radius = age * (0.16 + 0.23 * seed.x);
+			float stroke = 1.0 - smoothstep(0.012, 0.041, abs(d - radius));
+			float sheen = mix(0.42, 1.0, smoothstep(-0.8, 0.7, dot(away / max(d, 0.01), vec2(0.75, 0.66))));
+			rings += sheen * stroke * (1.0 - age) * smoothstep(0.0, 0.10, age) * smoothstep(0.0, 0.26, rain_amount - seed.z * 0.76);
+		}
+	}
+	return min(rings, 1.0);
 }
 
 void vertex() {
@@ -61,6 +87,10 @@ void fragment() {
 			float patches = 0.66 + 0.34 * cos(along * 1.1 + across * 0.77);
 			float broken = smoothstep(0.23, 0.87, sin(across * 2.8 + along * 0.6) * patches);
 			c = mix(c, foam.rgb, smoothstep(0.72, 1.0, ripple) * broken * ripple_fade * min(breeze, 1.1) * 0.07);
+		}
+		if (rain_amount > 0.005 && ripple_fade > 0.0) {
+			float rain = rain_ring(world.xz * 2.8);
+			c = mix(c, foam.rgb, rain * ripple_fade * 0.33);
 		}
 		ALBEDO = c;
 		ALPHA = clamp(mix(0.35, 0.97, murk) + edge + pow(1.0 - facing, 4.0) * 0.4, 0.0, 1.0);

@@ -8,7 +8,7 @@ Pieces on touching parts of a building share sparks up to 7.5 m apart. You can e
 
 The small and big jars hold 180 and 720 sparks. Any extra power fills them. When power runs low, lights dim and unattended machines slow or pause with their work saved. Look at a power piece for the grid's production, demand, charge, and estimated time left at the current rates.
 
-The switch cuts power to the grid's appliances. An enabled dusk sensor turns its electric lights on at dusk. The garden pump waters dry crops within 4.5 m using a rain barrel within 9 m. The music box plays when you turn it on and give it sparks. Both styles of fish tank have a light.
+The switch cuts power to the grid's appliances. An enabled dusk sensor turns its electric lights on at dusk. The garden pump waters dry crops within 4.5 m using a barrel, tank, still, or filter within 9 m. The music box plays when you turn it on and give it sparks. Both styles of fish tank have a light.
 
 | Machine | Sparks per second while working | Speed with full power |
 |---|---:|---:|

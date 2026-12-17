@@ -35,6 +35,20 @@ def wind_loops():
     save("wind_rustle", leaves * flutter, 0.30, fade=False)
 
 
+def rain_loops():
+    random = np.random.default_rng(574)
+    x = t(12)
+    scatter = random.uniform(-1, 1, len(x))
+    rain = 0.55 * band(scatter, 155, 1700) + 0.25 * band(scatter, 760, 4800)
+    for _ in range(210):
+        tick = t(random.uniform(0.014, 0.067))
+        start = random.integers(len(x))
+        drop = sweep(tick, random.uniform(490, 1400), 260) * env(tick, 0.003, 0.011)
+        rain[(start + np.arange(len(tick))) % len(x)] += drop * random.uniform(0.035, 0.17)
+    save("rain", rain, 0.32, fade=False)
+    save("rain_inside", band(rain, 84, 510), 0.29, fade=False)
+
+
 def walnut():
     x = t(0.23)
     pedal = band(noise(len(x)), 160, 1160) * env(x, 0.012, 0.044)
@@ -67,6 +81,16 @@ def acorn():
         b = t(own.uniform(0.05, 0.11)); s = own.integers(int(0.15 * SR), len(x) - len(b) - 1); f0 = own.uniform(300, 620)
         wash[s:s + len(b)] += sweep(b, f0, f0 * 1.8) * np.sin(np.pi * np.linspace(0, 1, len(b))) * own.uniform(0.05, 0.16)
     save("acorn_wash", wash, 0.34)
+    # Two gulps and a small breath after.
+    x = t(0.72)
+    sip = np.zeros(len(x))
+    for at, f0 in [(0.02, 210), (0.24, 185)]:
+        b = t(0.15); s = int(at * SR)
+        sip[s:s + len(b)] += sweep(b, f0, f0 * 2.3) * np.sin(np.pi * b / 0.15) ** 2
+        sip[s:s + len(b)] += 0.25 * band(own.uniform(-1, 1, len(b)), 300, 1500) * np.sin(np.pi * b / 0.15) ** 3
+    b = t(0.24); s = int(0.45 * SR)
+    sip[s:s + len(b)] += 0.22 * band(own.uniform(-1, 1, len(b)), 700, 3200) * np.sin(np.pi * b / 0.24) ** 2
+    save("sip", sip, 0.5)
 
 
 OUT.mkdir(parents=True, exist_ok=True)
@@ -76,9 +100,13 @@ if "--acorn" in sys.argv:
 if "--walnut" in sys.argv:
     walnut()
     sys.exit(0)
+if sys.argv[1:] == ["--rain-only"]:
+    rain_loops()
+    sys.exit(0)
 wind_loops()
 if sys.argv[1:] == ["--wind-only"]:
     sys.exit(0)
+rain_loops()
 walnut()
 
 x = t(0.05); save("click", np.sign(np.sin(2 * np.pi * 900 * x)) * np.exp(-x / 0.01), 0.4)

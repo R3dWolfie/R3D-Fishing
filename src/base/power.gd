@@ -28,6 +28,7 @@ static var KINDS := {
 	"petal_lamp": {"draw": 1.2, "light": true, "toggle": true},
 	"string_lights": {"draw": 1.6, "light": true, "toggle": true},
 	"garden_pump": {"draw": 2.5, "toggle": true},
+	"water_filter": {"draw": Waterworks.FILTER_DRAW, "external": true, "port": 1.73},
 	"music_box": {"draw": 0.6, "toggle": true},
 	"aquarium": {"draw": 0.8, "light": true},
 	"tank": {"draw": 0.5, "light": true},
@@ -89,6 +90,7 @@ var _elapsed := 0.0
 var _left := STEP
 var visual_time := 0.0
 var _effects_left := 0.0
+var _step_seconds := STEP
 var _sounds := {}
 static var _active: Power
 
@@ -371,10 +373,11 @@ func _find_farms() -> void:
 		var k := _bucket(devices[id].pos)
 		farms.get_or_add(k, []).append(id)
 	for p: Base.Piece in base.pieces.values():
-		if p.kind != "barrel" and p.kind != "planter":
+		var source := Waterworks.CAPACITY.has(p.kind)
+		if not source and p.kind != "planter":
 			continue
-		var radius := Base.SPRINKLER_PIPE if p.kind == "barrel" else Base.SPRINKLER_REACH
-		var slot := 0 if p.kind == "barrel" else 1
+		var radius := Base.SPRINKLER_PIPE if source else Base.SPRINKLER_REACH
+		var slot := 0 if source else 1
 		var lo := _bucket(p.pos - Vector3.ONE * radius)
 		var hi := _bucket(p.pos + Vector3.ONE * radius)
 		for x in range(lo.x, hi.x + 1):
@@ -423,6 +426,7 @@ func step(seconds: float, time: float, publish := true) -> void:
 	if _dirty:
 		rebuild()
 	_active = self
+	_step_seconds = seconds
 	_spent.clear()
 	_balances.clear()
 	_rate.clear()
@@ -489,6 +493,7 @@ func step(seconds: float, time: float, publish := true) -> void:
 				_speeds[id] = speed
 			elif p.kind == "garden_pump" and share > 0.0:
 				_water(p, seconds * share)
+	base.water.step(seconds, time, publish)
 	if publish:
 		_publish(seconds)
 
@@ -562,12 +567,14 @@ func _take(id: int, amount: float) -> float:
 	if not spec.get("external", false) or not grid.open:
 		return 0.0
 	var used: float = _spent.get(id, 0.0)
-	var wanted := minf(amount, maxf(0.0, float(spec.draw) * STEP - used))
+	var wanted := minf(amount, maxf(0.0, float(spec.draw) * _step_seconds - used))
+	grid.wanted += wanted / _step_seconds
 	var direct := minf(wanted, grid.spare)
 	grid.spare -= direct
 	var got := direct - _store(grid, direct - wanted)
 	if got > 0.0:
 		_spent[id] = used + got
+		_rate[id] = (used + got) / (float(spec.draw) * _step_seconds)
 		_balance(id, -got)
 		if direct > 0.0:
 			for source: int in grid.sources:

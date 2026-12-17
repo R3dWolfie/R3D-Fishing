@@ -273,6 +273,8 @@ func _farm() -> void:
 	me().teleport(Vector3(0, 1.4, -51))
 	var bed := await stand("planter", Vector3(0.25, 1.3, -54.0))
 	var barrel := await stand("barrel", Vector3(-1.0, 1.3, -52.0))
+	# Fill the new barrel during the first afternoon shower.
+	b.water.step(66.0, Clock.DAY * 0.41, true)
 	b.ask(bed.id, "plant", {"crop": "potato", "paid": {"seed_potato": 1}})
 	Save.take({"seed_potato": 1})
 	await wait(0.1)
@@ -303,6 +305,7 @@ func _farm() -> void:
 	b.ask(bed.id, "feed", {"paid": {}})
 	b._run(400.0, true)
 	await wait(0.1)
+	me().teleport(bed.pos + Vector3(0, 0.1, 1.4))
 	b.ask(bed.id, "water")
 	b._run(400.0, true)
 	await wait(0.1)

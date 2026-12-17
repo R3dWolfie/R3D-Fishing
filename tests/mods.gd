@@ -117,6 +117,8 @@ func _play() -> void:
 	b.ask(bed.id, "plant", {"crop": "strawberry", "paid": {"strawberry": 1}})
 	Save.take({"strawberry": 1})
 	await wait(0.1)
+	me().teleport(bed.pos + Vector3(0, 0.1, 1.4))
+	me().can_water = 1
 	b.ask(bed.id, "water")
 	b._run(200.0, true)
 	await wait(0.1)

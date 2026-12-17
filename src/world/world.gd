@@ -21,6 +21,7 @@ var terrain := Terrain.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
 var wind := Wind.new()
+var weather := Weather.new()
 var scenery := Scenery.new()
 var reef := Reef.new()
 var mood := Mood.new()
@@ -72,6 +73,8 @@ func _ready() -> void:
 	reef.world = self
 	add_child(reef)
 	add_child(wind)
+	weather.world = self
+	add_child(weather)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -403,7 +406,9 @@ func _process(delta: float) -> void:
 			wind.advance(delta, at, players)
 			Sfx.wind_ambience(Wind.sample(at, wind.air).length(), wind_sheltered(at), not dry, delta)
 		_cover = lerpf(_cover, cover_at(at), 1.0 - exp(-3.0 * delta))
-		mood.apply(at, dry, _cover, base.is_pod(Pieces.cell_of(at)))
+		mood.apply(at, dry, _cover, base.is_pod(Pieces.cell_of(at)), weather.amount)
+		if not Net.dedicated:
+			weather.advance(delta, at, dry)
 		_drip(delta, at)
 		Sfx.music("calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:

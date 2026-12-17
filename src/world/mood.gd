@@ -59,7 +59,7 @@ func _settle() -> void:
 
 ## `dry` means the camera is in air, `cover` is how much rock is overhead, `glass`
 ## means we're in a pod and looking out into the water.
-func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> void:
+func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain := 0.0) -> void:
 	depth = Ocean.height(camera_at.x, camera_at.z) - camera_at.y
 	_settle()
 	var s := Clock.sun()
@@ -68,6 +68,8 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> voi
 	var dusk := exp(-pow((s - 0.05) / 0.22, 2.0))
 	_sky.sky_top_color = NIGHT_TOP.lerp(Color("5aa9d6"), day)
 	_sky.sky_horizon_color = NIGHT_LOW.lerp(Color("ffe3bd"), day).lerp(Color("ff9a6b"), dusk * 0.75)
+	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("abbfd1"), rain * (0.10 + day * 0.44))
+	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("f0d9c9"), rain * day * 0.36)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
 	_sky.ground_bottom_color = Color("0a1a2c").lerp(Color("3b8ba0"), day)
 	stars.visible = day < 0.6
@@ -84,11 +86,13 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> voi
 	var bright := lerpf(0.16, 1.0, day)
 	if depth <= 0.0:
 		RenderingServer.global_shader_parameter_set("daylight", bright)
-		sun.light_energy = 1.15 * bright
+		sun.light_energy = 1.15 * bright * (1.0 - rain * 0.24)
+		sun.light_angular_distance = rain * 3.0
 		env.ambient_light_color = Color("5a76b8").lerp(Color("a9c9e8"), day)
 		env.ambient_light_energy = lerpf(0.3, 0.75, day)
 		env.fog_light_color = NIGHT_LOW.lerp(SURFACE_FOG, day).lerp(Color("f0a58a"), dusk * 0.5)
-		env.fog_density = 0.0016
+		env.ambient_light_color = env.ambient_light_color.lerp(Color("d3cabc"), rain * day * 0.33)
+		env.fog_density = 0.0016 + rain * 0.0012
 		env.fog_sky_affect = 0.0
 		env.volumetric_fog_enabled = false
 		_go_under_rock(cover, true)

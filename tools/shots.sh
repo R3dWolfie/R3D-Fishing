@@ -1,8 +1,25 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
+if [ "$2" = water ]; then
+	if [ -z "$3" ]; then
+		for group in pieces rain_outside rain_window rainbow; do
+			./tools/shots.sh "$1" water "$group"
+		done
+		exit 0
+	fi
+	export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+	mkdir -p "$1"; out=$(realpath "$1")
+	log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json WAYLAND_DISPLAY= timeout 120 nice -n 19 taskset -c 12-19 \
+		xvfb-run -a -s "-screen 0 900x600x24 -noreset -extension GLX" godot --path . --display-driver x11 --audio-driver Dummy \
+		--resolution 900x600 --windowed res://tests/water_stage.tscn -- --out="$out" --save="$saves/stage.json" --group="$3" >"$log" 2>&1 || { cat "$log"; exit 1; }
+	cat "$log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$log"; then exit 1; fi
+	exit 0
+fi
 if [ "$2" = power ] || [ "$2" = homely ]; then
 	stage=$2
 	size=1600x1000

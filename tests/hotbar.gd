@@ -185,6 +185,7 @@ func _windows() -> void:
 	tab.physical_keycode = KEY_TAB
 	tab.pressed = true
 	await wait(0.2)
+	panels._opened_at = -1000
 	Input.parse_input_event(tab)
 	await wait(0.15)
 	check(panels.kind == "", "Tab closes the pack and leaves it closed (%s)" % panels.kind)
