@@ -175,7 +175,7 @@ func _state(kind: String, index: int, done: float, finished: bool) -> Dictionary
 	var queue := [index]
 	if kind == "campfire":
 		queue.append_array([_recipe(kind, "glowcap_skewer"), _recipe(kind, "baked_potato")])
-	return {"queue": queue, "left": r.seconds * (1.0 - done)}
+	return {"queue": queue.map(func(i: int) -> String: return StationJobs.id_of(Items.RECIPES[i])), "left": r.seconds * (1.0 - done)}
 
 
 func _recipe(kind: String, item: String) -> int:

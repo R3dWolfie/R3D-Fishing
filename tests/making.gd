@@ -98,7 +98,8 @@ func _recipe(kind: String, item: String) -> int:
 
 
 func _queued(index: int, extra := [], out := {}) -> Dictionary:
-	return {"queue": [index] + extra, "left": Items.RECIPES[index].seconds, "out": out.duplicate()}
+	var jobs := ([index] + extra).map(func(i: int) -> String: return StationJobs.id_of(Items.RECIPES[i]))
+	return {"queue": jobs, "left": Items.RECIPES[index].seconds, "out": out.duplicate()}
 
 
 func _recipes() -> void:

@@ -66,13 +66,10 @@ var _steam: ShaderMaterial
 
 static func recipe_at(p: Base.Piece, index := 0) -> Dictionary:
 	var q: Array = p.data.get("queue", [])
-	if index >= q.size() or not (q[index] is int or q[index] is float):
+	if index >= q.size():
 		return {}
-	var n := int(q[index])
-	if n < 0 or n >= Items.RECIPES.size():
-		return {}
-	var r: Dictionary = Items.RECIPES[n]
-	return r if r.at == p.kind and r.get("seconds", 0.0) > 0.0 else {}
+	var r := StationJobs.recipe_for(q[index])
+	return r if r.get("at") == p.kind and r.get("seconds", 0.0) > 0.0 else {}
 
 
 static func prompt(p: Base.Piece, base: Base) -> String:

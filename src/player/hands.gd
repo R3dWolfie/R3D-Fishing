@@ -567,10 +567,7 @@ func _use_piece(p: Base.Piece) -> bool:
 					for i in Save.bag.size():
 						if Save.bag[i].value > Save.bag[best].value:
 							best = i
-					var f: Dictionary = Save.bag[best]
-					Save.bag.remove_at(best)
-					Save.touch()
-					base.ask(p.id, "show", {"species": int(f.species), "weight": float(f.weight)})
+					base.display_fish(p.id, "show", Save.bag[best])
 		_:
 			# Pieces from mods say what they are instead of being known by name.
 			var info: Dictionary = Pieces.LIST[p.kind]

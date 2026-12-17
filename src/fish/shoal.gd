@@ -14,6 +14,7 @@ signal followed()
 enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE }
 
 const SNAPSHOT_EVERY := 0.1
+const SNAPSHOT_SCALE := 64.0     # signed 16-bit coordinates cover just under 512 m
 const RESPAWN_AFTER := Vector2(12, 25)
 const BITE_GRACE := 2.8          # the longest bite window plus room for a slow connection
 
@@ -366,9 +367,9 @@ func _send_snapshot() -> void:
 	var bytes := StreamPeerBuffer.new()
 	for f: Fish in fish.values():
 		bytes.put_u16(f.id)
-		bytes.put_16(clampi(roundi(f.pos.x * 100.0), -32767, 32767))
-		bytes.put_16(clampi(roundi(f.pos.y * 100.0), -32767, 32767))
-		bytes.put_16(clampi(roundi(f.pos.z * 100.0), -32767, 32767))
+		bytes.put_16(clampi(roundi(f.pos.x * SNAPSHOT_SCALE), -32767, 32767))
+		bytes.put_16(clampi(roundi(f.pos.y * SNAPSHOT_SCALE), -32767, 32767))
+		bytes.put_16(clampi(roundi(f.pos.z * SNAPSHOT_SCALE), -32767, 32767))
 	_snapshot.rpc(bytes.data_array)
 
 
@@ -412,7 +413,7 @@ func _snapshot(data: PackedByteArray) -> void:
 	bytes.data_array = data
 	while bytes.get_available_bytes() >= 8:
 		var id := bytes.get_u16()
-		var at := Vector3(bytes.get_16(), bytes.get_16(), bytes.get_16()) / 100.0
+		var at := Vector3(bytes.get_16(), bytes.get_16(), bytes.get_16()) / SNAPSHOT_SCALE
 		var v: FishView = views.get(id)
 		if v != null and not v.pinned:
 			v.target = at

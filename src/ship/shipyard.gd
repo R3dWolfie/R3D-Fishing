@@ -57,6 +57,14 @@ func reset() -> void:
 	_time = 0.0
 
 
+func return_pending_payments() -> void:
+	var payments := _pending.values()
+	_pending.clear()
+	for paid: Dictionary in payments:
+		if not paid.is_empty():
+			Save.give(paid)
+
+
 static func supported() -> bool:
 	return Net.active and (Net.multiplayer.is_server() or Net.remote_settings.get("walnut", false) == true)
 
@@ -188,11 +196,11 @@ func _answer(receipt: int, why: String, got: Dictionary) -> void:
 		Save.give(got)
 
 
-static func _good_items(value: Variant, slots: int) -> bool:
+static func _good_items(value: Variant, slots: int, allow_missing := false) -> bool:
 	if value is not Dictionary or value.size() > slots:
 		return false
 	for key: Variant in value:
-		if key is not String or key.length() > 64 or not Items.LIST.has(key) or Items.is_gear(key) or key == "glow_bait":
+		if key is not String or key.is_empty() or key.length() > 64 or (not allow_missing and not Items.LIST.has(key)) or Items.is_gear(key) or key == "glow_bait":
 			return false
 		var n: Variant = value[key]
 		if n is not int or n <= 0 or n > slots * Items.STACK:
@@ -409,7 +417,7 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 			_result(peer, receipt, "Check the basket")
 			return
 		if action == "put":
-			var after := Base.store_put(ship.items, cargo, ship.slots())
+			var after := Base.store_put(ship.items, cargo, ship.slots() - ship.cargo_reserved)
 			if after.is_empty():
 				_result(peer, receipt, "The basket is full")
 				return
@@ -1021,9 +1029,12 @@ func _snap(ship: Ship, at: Vector3, yaw: float) -> void:
 	ship.reset_physics_interpolation()
 
 
-func _card(ship: Ship) -> Dictionary:
+func _card(ship: Ship, for_save := false) -> Dictionary:
+	var cargo := ship.items.duplicate()
+	if for_save:
+		cargo.merge(ship.missing_cargo)
 	return {"id": ship.id, "kind": ship.kind, "fast": ship.fast, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
-		"paint": ship.paint, "items": ship.items.duplicate(), "away": ship.away.duplicate(), "shell": ship.shell, "bright": ship.bright,
+		"paint": ship.paint, "items": cargo, "reserved": ship.cargo_reserved, "shell": ship.shell, "bright": ship.bright,
 		"roomy": ship.roomy, "scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
 		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left}
 
@@ -1079,17 +1090,15 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 	ship.bright = data.get("bright", false)
 	ship.roomy = data.get("roomy", false)
 	var cargo: Variant = data.get("items", {})
-	var aside: Variant = data.get("away", {})
 	ship.items = {}
-	ship.away = {}
-	for from: Variant in [cargo, aside]:
-		if from is not Dictionary or from.size() > 40:
-			continue
-		for item: Variant in from:
-			if _good_items({item: from[item]}, 99):
-				ship.items[item] = ship.items.get(item, 0) + from[item]
-			elif item is String and item.length() <= 64 and not Items.LIST.has(item) and from[item] is int and from[item] > 0:
-				ship.away[item] = from[item]
+	ship.missing_cargo = {}
+	if _good_items(cargo, ship.slots(), true):
+		for id: String in cargo:
+			if Items.LIST.has(id):
+				ship.items[id] = cargo[id]
+			else:
+				ship.missing_cargo[id] = cargo[id]
+	ship.cargo_reserved = Save.slots_used(ship.missing_cargo) if multiplayer.is_server() else int(data.get("reserved", 0))
 	ship.scuffed = data.get("scuffed", false)
 	ship.lamp = data.get("lamp", false)
 	ship.jar = clampf(data.get("jar", 1.0), 0.0, 1.0)
@@ -1107,7 +1116,7 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 func save_state() -> Array:
 	var out: Array = []
 	for ship: Ship in ships.values():
-		out.append(_card(ship))
+		out.append(_card(ship, true))
 	return out
 
 

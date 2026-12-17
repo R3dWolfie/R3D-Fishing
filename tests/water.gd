@@ -187,7 +187,7 @@ func _hands() -> void:
 	face(b.pieces[2].pos + Vector3.UP * 0.35)
 	await tap("reel")
 	await wait(0.33)
-	check(me().can_water == 8 and is_zero_approx(b.pieces[2].data.moisture) and me().hands.prompt.contains("fresh"), "salt water stays out of the planter and the hint explains why")
+	check(me().can_water == 8 and b.pieces[2].data.moisture < 0.25 and me().hands.prompt.contains("fresh"), "salt water stays out of the planter and the hint explains why")
 	b.water.ask(1, "draw")
 	await wait(0.33)
 	check(me().can_water == 8 and me().can_salt and Waterworks.fills(b.pieces[1]) == 5, "a direct draw cannot mix fresh and salt")

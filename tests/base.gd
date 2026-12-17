@@ -250,6 +250,7 @@ func _machines() -> void:
 	b.ask(kiln.id, "collect", {"items": {"copper": 99}})
 	await wait(0.1)
 	check(Save.count("copper") == 4, "can't take out more than there is")
+	me().teleport(fire.pos + Vector3(0, 0.3, 1.5))
 	Save.bag = [{"species": 3, "weight": 5.0, "value": 50}, {"species": 0, "weight": 0.2, "value": 5}]
 	check(b.queue_up(fire.id, recipe("campfire", "eel_noodles"), 1) == "" and Save.bag.size() == 1, "noodles use the eel, not the sprat")
 	await wait(13.0)

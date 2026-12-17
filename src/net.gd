@@ -14,6 +14,7 @@ const VERSION := 6
 const SITE := "fishing.r3dwolfie.com"      # its public server is joined through the website
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
+const PROFILE_WAIT_MS := 3000
 
 ## How the host runs things. Servers read all of this from their own file.
 const SETTINGS := {
@@ -40,6 +41,8 @@ var _door: WebDoor               # when we came in through a website
 var _waiting := {}               # host: peer -> seconds since they connected
 var _profile_left := 0.0
 var _profile_due := false
+var _profile_serial := 0
+var _profile_waiting := 0
 
 
 func _ready() -> void:
@@ -72,6 +75,7 @@ func rule(key: String) -> Variant:
 # Hosting
 
 func play_solo() -> void:
+	_cancel_door()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	settings = SETTINGS.duplicate(true)
 	settings.mods = Save.mods_on.duplicate()
@@ -81,6 +85,7 @@ func play_solo() -> void:
 
 ## `with` is any part of SETTINGS. Returns what went wrong, or "".
 func host(with: Dictionary = {}) -> String:
+	_cancel_door()
 	settings = SETTINGS.duplicate(true)
 	settings.name = "%s's world" % Save.player_name
 	settings.mods = Save.mods_on.duplicate()
@@ -145,8 +150,16 @@ func join(address: String, with_password := "") -> String:
 
 func _go_through(door: WebDoor, web: String) -> void:
 	var port := await door.open(web)
-	if door == _door and (port == 0 or _knock("127.0.0.1", port) != ""):
+	if door != _door:
+		return
+	if port == 0 or _knock("127.0.0.1", port) != "":
 		leave("Could not reach that server")
+
+
+func _cancel_door() -> void:
+	if _door != null:
+		_door.queue_free()
+		_door = null
 
 
 func _knock(host: String, port: int) -> String:
@@ -227,14 +240,16 @@ static func valid_join_address(address: String) -> bool:
 		and int(port) > 0 and int(port) <= 65535)
 
 
-func leave(reason := "") -> void:
+func leave(reason := "", send_profile := true) -> void:
 	var was := active
 	if active:
-		if Save.guest and not multiplayer.is_server() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		if send_profile and _can_send_profile():
 			_profile.rpc_id(1, Save.profile())
 			for i in 3:
 				multiplayer.poll()
 		ask_mods("on_stop")
+	_profile_due = false
+	_profile_waiting = 0
 	for s: Node in scripts + client_scripts:
 		s.queue_free()
 	scripts = []
@@ -246,14 +261,28 @@ func leave(reason := "") -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	if _door != null:
-		_door.queue_free()       # it takes the last words along
-		_door = null
+	_cancel_door()
 	Save.come_home()
 	if was:
 		Rules.reset()
 		Mods.use([])
 	remote_settings = {}
+
+
+func leave_gracefully() -> void:
+	if not _can_send_profile():
+		leave()
+		return
+	var peer := multiplayer.multiplayer_peer
+	_profile_serial += 1
+	var receipt := _profile_serial
+	_profile_waiting = receipt
+	var deadline := Time.get_ticks_msec() + PROFILE_WAIT_MS
+	if rpc_id(1, &"_profile", Save.profile(), receipt) == OK:
+		while _profile_waiting == receipt and Time.get_ticks_msec() < deadline and _can_send_profile():
+			await get_tree().process_frame
+	if peer == multiplayer.multiplayer_peer:
+		leave("", false)
 
 
 func _on_connected() -> void:
@@ -277,7 +306,7 @@ func _process(delta: float) -> void:
 				_waiting.erase(id)
 				_drop(id)
 		ask_mods("on_tick", [delta])
-	if _profile_due:
+	if _profile_due and _profile_waiting == 0:
 		_profile_left -= delta
 		if _profile_left <= 0.0:
 			_profile_due = false
@@ -446,6 +475,11 @@ func _look(look: Dictionary) -> void:
 
 # Packs kept by the server
 
+func _can_send_profile() -> bool:
+	var peer := multiplayer.multiplayer_peer
+	return active and Save.guest and peer != null and not multiplayer.is_server() and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
 ## Called when something in a lent pack changed. Sent at most every other second.
 func keep_profile() -> void:
 	if active and not multiplayer.is_server() and not _profile_due:
@@ -454,7 +488,7 @@ func keep_profile() -> void:
 
 
 @rpc("any_peer", "reliable")
-func _profile(data: Dictionary) -> void:
+func _profile(data: Dictionary, receipt := 0) -> void:
 	if not multiplayer.is_server() or settings.keep_packs != "server" or not people.has(sender()) or profile_folder.is_empty():
 		return
 	data["companion"] = Companion.tidy(data.get("companion"))
@@ -469,8 +503,16 @@ func _profile(data: Dictionary) -> void:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f != null:
 		f.store_string(words)
+		var wrote := f.get_error() == OK
 		f.close()
-		DirAccess.rename_absolute(path + ".tmp", path)
+		if wrote and DirAccess.rename_absolute(path + ".tmp", path) == OK and receipt > 0:
+			_profile_saved.rpc_id(sender(), receipt)
+
+
+@rpc("authority", "reliable")
+func _profile_saved(receipt: int) -> void:
+	if receipt == _profile_waiting:
+		_profile_waiting = 0
 
 
 func _read_profile(token: String) -> Variant:

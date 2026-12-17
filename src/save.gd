@@ -30,6 +30,8 @@ var fish_gifts := 0
 var fish_on_offer := {}      # the last gift still waiting for the host
 var bag: Array = []       # [{species, weight, value}]
 var log_book := {}        # species index as text -> {count, best}
+var missing_fish: Array = []     # bag records with a species ID in place of its number
+var missing_fish_log := {}       # species ID -> {count, best}
 var pack := {}            # item -> how many
 var tools: Array = ["rod"]
 var hotbar: Array = ["rod", "", "", "", "", "", "", "", ""]
@@ -141,20 +143,39 @@ func give(items: Dictionary) -> void:
 				Hotbar.add_tool(id)
 		elif id == "glow_bait":
 			glow_bait += int(items[id])
-		else:
+		elif Items.LIST.has(id):
 			pack[id] = int(pack.get(id, 0)) + int(items[id])
 			if pack[id] == int(items[id]):
 				Hotbar.add(id)
+		else:
+			strangers[id] = int(strangers.get(id, 0)) + int(items[id])
 	touch()
 
 
 ## Takes the whole cost, or nothing.
-func take(cost: Dictionary) -> bool:
+func take(cost: Dictionary, fish_taken: Array = []) -> bool:
 	if not has_all(cost):
 		return false
+	var after := bag
+	var caught: Array = []
+	var keys := cost.keys()
+	keys.sort()      # Use specific fish first if the recipe also takes any fish.
+	for id: String in keys:
+		if not id.begins_with("fish:"):
+			continue
+		if caught.is_empty():
+			after = bag.duplicate()
+		var kind := id.trim_prefix("fish:")
+		for i in int(cost[id]):
+			var pick := _cheapest_fish(after, kind)
+			if pick < 0:
+				return false
+			caught.append(after.pop_at(pick))
+	bag = after
+	fish_taken.append_array(caught)
 	for id: String in cost:
 		if id.begins_with("fish:"):
-			_take_fish(id.trim_prefix("fish:"), cost[id])
+			continue
 		elif id == "glow_bait":
 			glow_bait -= int(cost[id])
 		else:
@@ -165,14 +186,13 @@ func take(cost: Dictionary) -> bool:
 	return true
 
 
-func _take_fish(kind: String, n: int) -> void:
+static func _cheapest_fish(from: Array, kind: String) -> int:
 	# The cheapest ones go in the pot.
-	for i in n:
-		var pick := -1
-		for j in bag.size():
-			if (kind == "any" or int(bag[j].species) == kind.to_int()) and (pick < 0 or bag[j].value < bag[pick].value):
-				pick = j
-		bag.remove_at(pick)
+	var pick := -1
+	for j in from.size():
+		if (kind == "any" or int(from[j].species) == kind.to_int()) and (pick < 0 or from[j].value < from[pick].value):
+			pick = j
+	return pick
 
 
 ## The best version of a tool we own, or "".
@@ -476,9 +496,10 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"] + FISH_FIELDS
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"] + FISH_FIELDS
 
 
 func profile() -> Dictionary:
@@ -558,6 +579,8 @@ func load_file() -> void:
 		if data.has(f) and f not in PROFILE and f != "look_of_me":
 			set(f, type_convert(data[f], typeof(get(f))))
 	world_slot = clampi(world_slot, 1, 3)
+	if last_played.get("how", "alone") != "join":
+		last_played.get_or_add("slot", world_slot)
 	if world_names.size() != 3 or not world_names.all(func(n: Variant) -> bool: return n is String):
 		world_names = ["World 1", "World 2", "World 3"]
 	if world_rules.size() != 3 or not world_rules.all(func(n: Variant) -> bool: return n is Dictionary):
@@ -587,6 +610,8 @@ func load_file() -> void:
 
 ## Reads the parts of a save that are about the player, whoever kept it.
 func _take_in(data: Dictionary) -> void:
+	missing_fish = []
+	missing_fish_log = {}
 	for f: String in PROFILE:
 		if data.has(f) and f not in ROD_FIELDS:
 			set(f, type_convert(data[f], typeof(get(f))))
@@ -604,29 +629,15 @@ func _take_in(data: Dictionary) -> void:
 	tools = tools.filter(func(t: Variant) -> bool: return t is String)
 	if not tools.has("rod"):
 		tools.push_front("rod")
-	# Fish are numbered, and mods can change the numbers.
-	var was: Array = data.get("fish_ids", FishDB.ids().slice(0, 7))
-	var bagged: Array = []
-	for f: Variant in bag:
-		if f is Dictionary and f.has("species"):
-			f.species = FishDB.renumber(was, int(f.species))
-			if f.species >= 0 and f.species < FishDB.LIST.size():
-				bagged.append(f)
-	bag = bagged
-	var book := {}
-	for key: String in log_book:
-		var n := FishDB.renumber(was, key.to_int())
-		if n >= 0 and n < FishDB.LIST.size() and log_book[key] is Dictionary:
-			book[str(n)] = log_book[key]
-	log_book = book
-	var ids := FishDB.ids()
-	for id: String in Rods.LIST:
-		var spec: Dictionary = Rods.LIST[id]
-		if spec.has("catch") and not rods.has(id):
-			var kind := ids.find(spec.catch)
-			var count: Variant = log_book.get(str(kind), {}).get("count", 0)
-			if (count is int or count is float) and count > 0:
-				_add_rod(id)
+	remap_fish(data.get("fish_ids", FishDB.ids().slice(0, 7)))
+	remap_items()
+	if data.get("hotbar") is Array:
+		Hotbar.tidy()
+	else:
+		Hotbar.first_fill()
+
+
+func remap_items() -> void:
 	# JSON only knows decimals. Things from mods that are switched off wait aside.
 	for id: String in strangers.keys():
 		if Items.LIST.has(id):
@@ -638,9 +649,61 @@ func _take_in(data: Dictionary) -> void:
 		elif Items.LIST.has(id):
 			pack[id] = int(pack[id])
 		else:
-			strangers[id] = int(pack[id])
+			strangers[id] = int(strangers.get(id, 0)) + int(pack[id])
 			pack.erase(id)
-	if data.get("hotbar") is Array:
-		Hotbar.tidy()
-	else:
-		Hotbar.first_fill()
+
+
+func remap_fish(was: Array) -> void:
+	var ids := FishDB.ids()
+	var bagged: Array = []
+	var waiting: Array = []
+	for f: Variant in bag + missing_fish:
+		if f is not Dictionary or not f.has("species"):
+			continue
+		var id := _saved_species(f.species, was, ids)
+		if id.is_empty():
+			continue
+		var n := ids.find(id)
+		var record: Dictionary = f.duplicate()
+		record.species = n if n >= 0 else id
+		if n >= 0:
+			bagged.append(record)
+		else:
+			waiting.append(record)
+	bag = bagged
+	missing_fish = waiting
+
+	var entries := missing_fish_log.duplicate()
+	for key: String in log_book:
+		if key.is_valid_int() and log_book[key] is Dictionary:
+			var id := _saved_species(key.to_int(), was, ids)
+			if not id.is_empty():
+				entries[id] = log_book[key]
+	var book := {}
+	for id: String in entries.keys():
+		var n := ids.find(id)
+		if n >= 0 and entries[id] is Dictionary:
+			book[str(n)] = entries[id]
+			entries.erase(id)
+	log_book = book
+	missing_fish_log = entries
+
+	for id: String in Rods.LIST:
+		var spec: Dictionary = Rods.LIST[id]
+		if spec.has("catch") and not rods.has(id):
+			var kind := ids.find(spec.catch)
+			var count: Variant = log_book.get(str(kind), {}).get("count", 0)
+			if (count is int or count is float) and count > 0:
+				_add_rod(id)
+
+
+static func _saved_species(value: Variant, was: Array, ids: Array) -> String:
+	if value is String:
+		return value
+	if value is int or value is float:
+		var n := int(value)
+		if n >= 0 and n < was.size():
+			return str(was[n])
+		if n >= 0 and n < ids.size():
+			return ids[n]
+	return ""

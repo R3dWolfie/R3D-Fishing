@@ -4,6 +4,34 @@ cd "$(dirname "$0")/.."
 name=$1; shift
 export XDG_DATA_HOME="$PWD/.test_home"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ "$name" = fixes ]; then
+	run_fixes() {
+		role=$1
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/fixes.tscn -- --role="$role" --save="$tmp/$role.json" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/fixes.tscn -- --save="$tmp/solo.json" >"$tmp/solo.log" 2>&1 || bad=1
+	run_fixes profile_host & host=$!
+	run_fixes profile_guest || bad=1
+	wait "$host" || bad=1
+	for role in solo profile_host profile_guest; do
+		echo "== fixes, $role"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR)' "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR)' "$tmp/$role.log"; then bad=1; fi
+	done
+	mkdir "$tmp/server"
+	printf '{"name": "Keep this", "port": 24684, "password": "test"\n' >"$tmp/expected"
+	cp "$tmp/expected" "$tmp/server/server.json"
+	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . -- --server="$tmp/server" --save="$tmp/server-player.json" >"$tmp/server.log" 2>&1
+	if [ "$?" = 1 ] && cmp -s "$tmp/expected" "$tmp/server/server.json"; then
+		echo "PASS  malformed server.json stops startup and stays byte-for-byte intact"
+	else
+		echo "FAIL  malformed server.json should stop startup without being overwritten"
+		cat "$tmp/server.log"
+		bad=1
+	fi
+	exit "$bad"
+fi
 if [ "$name" = garden ]; then
 	run_garden() {
 		role=$1; shift

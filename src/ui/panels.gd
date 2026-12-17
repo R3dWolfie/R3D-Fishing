@@ -116,7 +116,8 @@ func _process(_delta: float) -> void:
 	if kind == "station" and _bar != null and world.base.pieces.has(id):
 		var d: Dictionary = world.base.pieces[id].data
 		var q: Array = d.get("queue", [])
-		_bar.value = 0.0 if q.is_empty() else 1.0 - d.get("left", 0.0) / Items.RECIPES[q[0]].seconds
+		var job := {} if q.is_empty() else StationJobs.recipe_for(q[0])
+		_bar.value = 0.0 if job.is_empty() else 1.0 - d.get("left", job.seconds) / job.seconds
 	elif kind == "dock" and _bar != null:
 		var ship: Ship = world.shipyard.moored(id)
 		if ship != null:
@@ -502,7 +503,11 @@ func _station(col: VBoxContainer) -> void:
 		_info.text = "With sparks, up to %s× as fast" % str(boost)
 	if world.base.idle(p) and (not Power.available() or not Power.KINDS.get(p.kind, {}).has("speed")):
 		col.add_child(UiKit.label(world.base.idle(p), 21, UiKit.CORAL.darkened(0.15), false))
-	col.add_child(UiKit.label("Nothing running" if queue.is_empty() else "Making %s, %d to go" % [Items.name_of(Items.RECIPES[queue[0]].gives).to_lower(), queue.size()], 21, UiKit.INK, false))
+	var jobs := "Nothing running"
+	if not queue.is_empty():
+		var job := StationJobs.recipe_for(queue[0])
+		jobs = "Waiting for a recipe, %d queued" % queue.size() if job.is_empty() else "Making %s, %d to go" % [Items.name_of(job.gives).to_lower(), queue.size()]
+	col.add_child(UiKit.label(jobs, 21, UiKit.INK, false))
 	_bar = ProgressBar.new()
 	_bar.max_value = 1.0
 	_bar.show_percentage = false
@@ -511,17 +516,19 @@ func _station(col: VBoxContainer) -> void:
 	_bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.SEA, Color.TRANSPARENT, 0))
 	col.add_child(_bar)
 	var out: Dictionary = d.get("out", {})
+	var ready := {}
 	var row := UiKit.row(col, 6)
 	row.custom_minimum_size.y = 64
-	var shown := 0
 	for item: String in out:
-		shown += 1
-		if shown <= 4:
+		if not Items.LIST.has(item) and not Items.is_gear(item) and item != "glow_bait":
+			continue
+		ready[item] = out[item]
+		if ready.size() <= 4:
 			row.add_child(_slot(item, out[item], _collect.bind({item: out[item]})))
-	if not out.is_empty():
+	if not ready.is_empty():
 		var all := UiKit.button("Take all", UiKit.CORAL)
 		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		all.pressed.connect(_collect.bind(out.duplicate()))
+		all.pressed.connect(_collect.bind(ready))
 		row.add_child(all)
 
 
@@ -548,7 +555,7 @@ func _put_in_store(items: Dictionary) -> void:
 func _chest(col: VBoxContainer) -> void:
 	var ship: Ship = world.shipyard.ships.get(id) if kind == "basket" else null
 	var items: Dictionary = ship.items if ship != null else world.base.pieces[id].data.get("items", {})
-	var room := ship.slots() if ship != null else Base.CHEST_SLOTS
+	var room := ship.slots() - ship.cargo_reserved if ship != null else Base.CHEST_SLOTS
 	_grid(_list(col), items, room, func(item: String, n: int) -> void:
 		if not Save.room_for({item: n}):
 			_try("Your pack is full")
@@ -1218,17 +1225,14 @@ func _aquarium() -> void:
 	var right := _list(both)
 	_scroll = keep
 	right.add_child(UiKit.label("Swimming here", 20, UiKit.INK, false))
-	for i in d.fish.size():
-		_fish_row(right, d.fish[i], "Take", func() -> void: world.base.ask(id, "fish_out", {"n": i}))
+	for f: Dictionary in d.fish:
+		var fish_id := int(f.id)
+		_fish_row(right, f, "Take", func() -> void: world.base.ask(id, "fish_out", {"fish_id": fish_id}))
 	if d.fish.is_empty():
 		right.add_child(UiKit.label("Nobody yet", 18, UiKit.INK.lightened(0.2), false))
 	right.add_child(UiKit.label("In your bag", 20, UiKit.INK, false))
-	for i in Save.bag.size():
-		_fish_row(right, Save.bag[i], "Add", func() -> void:
-			var f: Dictionary = Save.bag[i]
-			Save.bag.remove_at(i)
-			Save.touch()
-			world.base.ask(id, "fish_in", {"species": int(f.species), "weight": float(f.weight)}))
+	for f: Dictionary in Save.bag:
+		_fish_row(right, f, "Add", func() -> void: world.base.display_fish(id, "fish_in", f))
 
 
 func _fish_row(list: Control, f: Dictionary, verb: String, act: Callable) -> void:

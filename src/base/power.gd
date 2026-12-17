@@ -694,7 +694,7 @@ func connect_ends(a: int, b: int) -> String:
 		return why
 	var wire := pair(a, b)
 	var remove := wires.has(wire)
-	var cost := Base.price("power_cable", 0)
+	var cost := _cable_refund(wire) if remove else Base.price("power_cable", 0)
 	var pay := [{}, {}] if remove else base.split_cost(cost, base.world.me.global_position)
 	if pay.is_empty():
 		return "Not enough materials"
@@ -716,6 +716,7 @@ func _wire(a: int, b: int, remove: bool, paid: Dictionary, from: Dictionary) -> 
 		return
 	var cost := Base.price("power_cable", 0)
 	if not paid_for({} if remove else cost, paid, from):
+		base._refund.rpc_id(peer, paid, "Check the materials")
 		return
 	if limited(peer, "wire"):
 		base._refund.rpc_id(peer, paid, "Give it a moment")
@@ -746,10 +747,14 @@ func _wire(a: int, b: int, remove: bool, paid: Dictionary, from: Dictionary) -> 
 		base._refund.rpc_id(peer, paid, why)
 		return
 	var links: PackedInt32Array = first.data.get("power_links", PackedInt32Array())
+	var costs: Dictionary = first.data.get_or_add("cable_costs", {})
 	if remove:
+		cost = _cable_refund(wire)
 		links.remove_at(links.find(b))
+		costs.erase(b)
 	else:
 		links.append(b)
+		costs[b] = cost
 	first.data["power_links"] = links
 	invalidate()
 	base._tell(first)
@@ -780,6 +785,21 @@ func wire_count(id: int) -> int:
 	return _degree.get(id, 0)
 
 
+func _cable_refund(wire: Vector2i) -> Dictionary:
+	var first: Base.Piece = base.pieces[wire.x]
+	return first.data.get("cable_costs", {}).get(wire.y, Pieces.cost_of("power_cable", 0))
+
+
+func add_cable_refunds(id: int, cost: Dictionary) -> void:
+	if _dirty:
+		rebuild()
+	for wire: Vector2i in wires:
+		if id == wire.x or id == wire.y:
+			var paid := _cable_refund(wire)
+			for item: String in paid:
+				cost[item] = cost.get(item, 0) + paid[item]
+
+
 func forget_piece(piece: Base.Piece) -> void:
 	if is_port(piece):
 		for p: Base.Piece in devices.values():
@@ -788,6 +808,8 @@ func forget_piece(piece: Base.Piece) -> void:
 			if i >= 0:
 				links.remove_at(i)
 				p.data["power_links"] = links
+				if p.data.has("cable_costs"):
+					p.data.cable_costs.erase(piece.id)
 	_meters.erase(piece.id)
 	_sounds.erase(piece.id)
 	_wet_work.erase(piece.id)

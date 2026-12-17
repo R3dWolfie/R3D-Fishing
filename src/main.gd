@@ -4,6 +4,7 @@ extends Node
 var world: World
 var hud: Hud
 var menu: Menu
+var _closing := false
 
 
 func _enter_tree() -> void:
@@ -26,6 +27,7 @@ func _ready() -> void:
 		server.world = world
 		add_child(server)
 		return
+	get_tree().auto_accept_quit = false
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST
@@ -58,6 +60,14 @@ func _ready() -> void:
 	Net.ended.connect(func(_r: String) -> void:
 		hud.finish()
 		get_tree().paused = false)
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_CLOSE_REQUEST or _closing or Net.dedicated or Updates.relaunching:
+		return
+	_closing = true
+	await Net.leave_gracefully()
+	get_tree().quit()
 
 
 func _fit_pixels() -> void:

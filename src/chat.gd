@@ -64,11 +64,14 @@ func _hear(id: int, who: String, text: String) -> void:
 
 ## Runs on the host. id 1 is the host itself or the server's console.
 func command(id: int, line: String) -> void:
-	var words := line.strip_edges().split(" ", false)
+	line = line.strip_edges()
+	var words := line.split(" ", false)
 	if words.is_empty():
 		return
 	var word := words[0].to_lower()
 	var rest := words.slice(1)
+	if word in ["give", "tp"]:
+		rest = _player_args(line.substr(words[0].length()).strip_edges())
 	if Net.ask_mods("on_command", [id, word, rest]) == true:
 		return
 	if word in ADMIN and not Net.is_admin(id):
@@ -125,16 +128,16 @@ func command(id: int, line: String) -> void:
 			else:
 				world.clock.jump(fposmod(rest[0].to_float() - 6.0, 24.0) / 24.0)
 		"give":
-			var who := Net.find(rest[0]) if rest.size() > 1 else 0
+			var who := Net.find(rest[0]) if rest.size() in [2, 3] else 0
 			if who == 0 or not (Items.LIST.has(rest[1]) or Items.TOOLS.has(rest[1]) or rest[1] == "glow_bait"):
-				whisper(id, "/give name item amount, like /give Red plank 20")
+				whisper(id, '/give name item amount, like /give "Red Fish" plank 20')
 			else:
 				world.base._give.rpc_id(who, {rest[1]: clampi(rest[2].to_int() if rest.size() > 2 else 1, 1, 999)})
 		"tp":
-			var who := Net.find(rest[0]) if rest.size() > 0 else 0
-			var to := Net.find(rest[1]) if rest.size() > 1 else 0
-			if who == 0 or to == 0:
-				whisper(id, "/tp name name")
+			var who := Net.find(rest[0]) if rest.size() == 2 else 0
+			var to := Net.find(rest[1]) if rest.size() == 2 else 0
+			if not world.players.has(who) or not world.players.has(to):
+				whisper(id, '/tp name name, like /tp Red "Alice 2"')
 			else:
 				world.send_to(who, world.players[to].global_position + Vector3(0, 0.3, 0))
 		"save":
@@ -142,3 +145,16 @@ func command(id: int, line: String) -> void:
 			whisper(id, "Saved")
 		_:
 			whisper(id, "No such command. Try /help")
+
+
+static func _player_args(text: String) -> PackedStringArray:
+	# An argument is one word or a double-quoted name. Quotes may be escaped.
+	var pattern := RegEx.create_from_string(r'(?:^|\s+)(?:"((?:[^"\\]|\\["\\])*)"|([^\s"]+))(?=\s|$)')
+	var args := PackedStringArray()
+	var end := 0
+	for token: RegExMatch in pattern.search_all(text):
+		if token.get_start() != end:
+			return []
+		end = token.get_end()
+		args.append(token.get_string(1).c_unescape() if token.get_start(1) >= 0 else token.get_string(2))
+	return args if end == text.length() else PackedStringArray()
