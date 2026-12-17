@@ -138,7 +138,7 @@ func _keys() -> void:
 	_push(KEY_E)
 	var old := Input.is_action_pressed("interact")
 	_push(KEY_E, false)
-	check(works and not old and robbed == "Call your manta" and Controls.say("E  Open") == "H  Open", "use takes H from the call action and prompts say so")
+	check(works and not old and robbed == "Call your pet" and Controls.say("E  Open") == "H  Open", "use takes H from the call action and prompts say so")
 	robbed = Controls.bind("lamp", 0, "H")
 	check(robbed == "Use what you look at" and Controls.keys_of("interact").is_empty() and Controls.say("E  Open") == "(no key)  Open", "a key can only do one thing: taken from \"%s\"" % robbed)
 	check(InputMap.get_actions().all(func(a: StringName) -> bool: return not InputMap.action_get_events(a).any(func(e: InputEvent) -> bool: return e is InputEventJoypadMotion or e is InputEventJoypadButton)), "a stick that rests off the middle can't move through the menus")

@@ -91,11 +91,13 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 
 The **Docks** tab of the hammer has three. Two go on the water right beside a floor or the pier, with open water in front:
 
-- **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still).
+- **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still). Space stands you up: walk about, fish from anywhere on board, hop over the side. Look at a bench and press E to sit, or at the stem to steer. While the captain is up, somebody else can take over.
 - **Submarine dock** for the Walnut. It lifts the ship out of the water.
 - **Submarine pool** replaces the floor of a pod that has water under it, so the Walnut comes up inside your base.
 
 Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
+
+Now and then somebody rows over: next to your boat while you fish, or to the pier when you're at home. They bring something.
 
 [Contests and races](docs/RACES.md) has the daily fishing board and courses you can sail, swim or build.
 
@@ -116,6 +118,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 [Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim and room furniture.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
+[Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
 

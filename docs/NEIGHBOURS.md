@@ -32,6 +32,15 @@ The world keeps its neighbours, their houses and the plans you've learned. Heart
 
 ![Neighbours around the campfire at dusk](neighbours/evening-fire.webp)
 
+## Visits by boat
+
+Somebody who doesn't live with you rows over every day or so, between morning and late afternoon, when it isn't raining.
+
+- **Out in the sailing boat or on the Walnut at the surface:** lie still for a moment and they may come alongside and put a line out next to yours. Look at them and press E from your seat. Sail off and they go home.
+- **At home near the pier:** they tie up, walk over to where you are, say something about the place and stay a little while.
+
+The first time you talk on each visit they have a small present for you, one for each player, and you grow a little closer. If everybody already lives with you, one of your neighbours comes instead.
+
 ## Who might come
 
 | Neighbour | Job | Neighbour | Job |
