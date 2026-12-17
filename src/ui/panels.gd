@@ -535,8 +535,9 @@ func _station(col: VBoxContainer) -> void:
 	var d := p.data
 	var list := _list(col)
 	for i in Items.RECIPES.size():
-		if Items.RECIPES[i].at == p.kind:
-			_recipe_row(list, Items.RECIPES[i], "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), true)
+		var recipe: Dictionary = Items.RECIPES[i]
+		if recipe.at == p.kind:
+			_recipe_row(list, recipe, "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), not DiveGear.TOOLS.has(recipe.gives))
 	var queue: Array = d.get("queue", [])
 	var boost: float = Power.KINDS.get(p.kind, {}).get("speed", 1.0)
 	if boost > 1.0 and Power.available():
@@ -575,11 +576,16 @@ func _station(col: VBoxContainer) -> void:
 func _collect(items: Dictionary) -> void:
 	var fits := {}
 	for item: String in items:
+		if DiveGear.TOOLS.has(item):
+			if not Save.tools.has(item):
+				fits[item] = 1
+			continue
 		fits[item] = items[item]
 		if not Save.room_for(fits):
 			fits.erase(item)
 	if fits.is_empty():
-		_try("Your pack is full")
+		var owned := items.keys().any(func(item: String) -> bool: return DiveGear.TOOLS.has(item) and Save.tools.has(item))
+		_try("You already have one" if owned else "Your pack is full")
 	else:
 		world.base.ask(id, "collect", {"items": fits})
 

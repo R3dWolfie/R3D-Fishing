@@ -133,6 +133,7 @@ static func _static_init() -> void:
 	LIST.merge(RoomFurniture.PIECES)
 	LIST.merge(AnimalHome.PIECES)
 	LIST.merge(FindData.PIECES)
+	LIST.merge(DiveGear.PIECES)
 	LIST.merge(RacePieces.LIBRARY)
 	NeighbourPeople.add_pieces(LIST)
 
@@ -223,6 +224,9 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if DiveGear.PIECES.has(kind):
+		DiveLooks.piece(k, kind)
+		return
 	if RoomFurniture.build(k, kind):
 		return
 	if AnimalModels.build(k, kind):

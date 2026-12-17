@@ -42,6 +42,8 @@ static var KINDS := {
 	"sewing": {"draw": 2.0, "speed": 1.5},
 	"boathouse": {"draw": 4.0, "external": true},
 	"walnut_pool": {"draw": 4.0, "external": true},
+	"scooter_stand": {"draw": 2.0, "external": true, "port": 0.66},
+	"air_bell": {"draw": 2.5, "external": true, "port": 0.24},
 }
 
 class Grid:
@@ -505,7 +507,7 @@ func _wants(p: Base.Piece, spec: Dictionary, grid: Grid) -> bool:
 		return grid.open and not p.data.get("queue", []).is_empty()
 	if not grid.open or (spec.get("light", false) and (not grid.dark or p.data.get("neighbour_dark", false))) or not p.data.get("power_on", p.kind != "music_box"):
 		return false
-	return p.kind != "garden_pump" or _pump_ready(p.id)
+	return p.kind != "garden_pump" or _pump_ready(p.id) or base.world != null and base.world.diving.pump_needed(p.pos)
 
 
 func _operator_near(at: Vector3, crew: Dictionary) -> bool:

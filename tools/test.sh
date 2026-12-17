@@ -4,6 +4,36 @@ cd "$(dirname "$0")/.."
 name=$1; shift
 export XDG_DATA_HOME="$PWD/.test_home"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ "$name" = swim ]; then
+	wait_memory() {
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	}
+	run_swim() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/swim.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	if [ "${1:-}" != --network ]; then
+		wait_memory
+		run_swim solo --fixed-fps 60 || bad=1
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest"
+		wait_memory
+		run_swim host & host=$!
+		run_swim guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		if [ -f "$tmp/$role.log" ]; then
+			echo "== swim, $role"
+			grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/$role.log"
+			if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log"; then bad=1; fi
+		fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = finds ]; then
 	wait_for_memory() {
 		while [ "$(awk '/MemAvailable/{print $2}' /proc/meminfo)" -lt 8000000 ]; do sleep 5; done

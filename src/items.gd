@@ -107,7 +107,7 @@ static var TOOLS := {
 	"bucket": {"name": "Bucket and spade"},
 	"rebreather": {"name": "Rebreather", "worn": true, "about": "Air lasts much longer in deep water"},
 }
-const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket", "hoe", "paper_roller"]
+const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket", "hoe", "paper_roller"] + DiveGear.HOTBAR
 
 const GARDEN_RECIPES := [
 	{"at": "hand", "gives": "hoe", "cost": {"wood": 2, "stone": 2}},
@@ -191,6 +191,8 @@ static func _static_init() -> void:
 	LIST.merge(FindData.items())
 	LIST.merge(NeighbourPeople.ITEMS)
 	LIST.merge(RacePieces.ITEMS)
+	LIST.merge(DiveGear.ITEMS)
+	TOOLS.merge(DiveGear.TOOLS)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -205,6 +207,7 @@ static func add_bait_recipes() -> void:
 		RECIPES.append(recipe)
 	RECIPES.append_array(RoomFinishes.RECIPES)
 	RECIPES.append(RacePieces.CUP_RECIPE) # Keep the indices of the earlier recipes.
+	RECIPES.append_array(DiveGear.RECIPES)
 
 
 ## Garden days in good conditions. Mods may still give a duration in seconds.
@@ -294,6 +297,8 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if DiveGear.TOOLS.has(id) or DiveGear.ITEMS.has(id):
+		return DiveLooks.item(id)
 	if Baits.LIST.has(id):
 		return Baits.mesh(id)
 	if id.begins_with("gear:"):

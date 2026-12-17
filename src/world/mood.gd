@@ -13,6 +13,7 @@ var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var stars := MeshInstance3D.new()
 var depth := 0.0
+var mask_clarity := false
 var night_eyes := 0.0            # extra light in the dark, from lantern soup
 var _sky := ProceduralSkyMaterial.new()
 var _star_mat: ShaderMaterial
@@ -110,10 +111,16 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	var fog := SHALLOW_FOG.lerp(MID_FOG, smoothstep(0.0, 16.0, depth)).lerp(DEEP_FOG, smoothstep(14.0, 42.0, depth))
 	env.fog_light_color = DEEP_FOG.lerp(fog, lerpf(0.3, 1.0, day))
 	env.fog_density = lerpf(0.024, 0.042, smoothstep(0.0, 45.0, depth)) * (1.0 - 0.45 * minf(night_eyes * 2.0, 1.0))
+	if mask_clarity and not dry:
+		env.fog_density *= 0.59
+		env.ambient_light_energy += 0.09
+		env.fog_light_color = env.fog_light_color.lerp(Color("5285a7"), 0.13)
 	env.fog_sky_affect = 1.0
 	# Thin haze deep down, so lamps and glowing things get a halo.
 	env.volumetric_fog_enabled = depth > 8.0 and Settings.now.haze
 	env.volumetric_fog_density = 0.02 * smoothstep(8.0, 25.0, depth)
+	if mask_clarity and not dry:
+		env.volumetric_fog_density *= 0.72
 	env.volumetric_fog_albedo = Color("8fb8d8")
 	_go_under_rock(cover, false)
 

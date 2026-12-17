@@ -166,6 +166,7 @@ func reset() -> void:
 	water.clear()
 	kitchen.clear()
 	world.weather.invalidate()
+	world.diving.clear_stations()
 	sleepers.clear()
 	garden_last.clear()
 	_next_id = 1
@@ -1072,7 +1073,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return world.racing.place_piece(kind, pos, yaw, pay)
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or NeighbourPeople.own_piece(kind)):
+	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind)):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1098,6 +1099,8 @@ func craft(recipe: int, times := 1, station := 0) -> String:
 	var r: Dictionary = Items.RECIPES[recipe]
 	if r.gives in FindData.KITS:
 		return world.finds.craft_kit(r.gives, times)
+	if r in DiveGear.RECIPES:
+		return world.diving.craft(recipe, times, station)
 	var why := _recipe_lock(r.gives)
 	if why:
 		return why
@@ -1248,6 +1251,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Move closer to build")
 			return
 	var cost := price(kind, c.y if Pieces.LIST[kind].slot != "free" else 0)
+	if DiveGear.PIECES.has(kind):
+		if not Power.paid_for(cost, paid, from):
+			return
+		if power.limited(peer, "diving build") or not world.diving.near(p, pos + Vector3.UP * 0.14, Builder.REACH + 0.4):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	if spark_piece:
 		if peer != 1 and not Net.people.get(peer, {}).get("power", false):
 			return
@@ -1345,6 +1354,8 @@ func _request_remove(id: int) -> void:
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
 	var why := why_keep(id)
+	if why.is_empty() and DiveGear.PIECES.has(p.kind) and not world.diving.near(world.players.get(peer), p.pos + Vector3.UP, Builder.REACH):
+		why = "Stand close to take it down"
 	if why.is_empty() and p.kind in RacePieces.LIBRARY:
 		if not world.racing.piece_near(peer, p.pos):
 			why = "Too far away"
@@ -1401,7 +1412,7 @@ func _request_craft(gives: Dictionary, paid: Dictionary, from: Dictionary) -> vo
 		return
 	var peer := Net.sender()
 	for item: String in gives:
-		if item in RoomFinishes.ITEMS or item in RoomFinishes.TOOLS:
+		if item in RoomFinishes.ITEMS or item in RoomFinishes.TOOLS or DiveGear.TOOLS.has(item) or DiveGear.ITEMS.has(item):
 			return
 		var why := _recipe_lock(item)
 		if why:
@@ -1421,6 +1432,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if what == "dive_craft":
+		world.diving.request_craft(peer, p, who, with)
+		return
 	if what in RoomRequests.ACTIONS:
 		room_requests.request(self, p, who, peer, what, with)
 		return
@@ -1490,9 +1504,14 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				d["swing_at"] = Clock.now
 		"collect":
 			var out: Dictionary = d.get("out", {})
+			var wanted: Variant = with.get("items")
+			if wanted is not Dictionary:
+				return
 			var got := {}
-			for item: String in with.items:
-				var n := mini(int(with.items[item]), int(out.get(item, 0)))
+			for item: Variant in wanted:
+				if item is not String or int(out.get(item, 0)) <= 0:
+					continue
+				var n := world.diving.take_tool(peer, who, p, item, wanted[item]) if DiveGear.TOOLS.has(item) else mini(int(wanted[item]), int(out[item]))
 				if n > 0:
 					got[item] = n
 					out[item] -= n
@@ -1633,7 +1652,7 @@ func _queue_job(peer: int, p: Piece, data: Dictionary, receipt: int) -> String:
 	var r: Dictionary = Items.RECIPES[index]
 	if r.at != p.kind or not is_machine(p.kind) or not r.has("seconds"):
 		return "That recipe is gone"
-	if r in RoomFinishes.RECIPES and not room_requests.claim(peer, receipt):
+	if (r in RoomFinishes.RECIPES or r in DiveGear.RECIPES) and not room_requests.claim(peer, receipt):
 		return "That job was already sent"
 	var queue: Array = p.data.get("queue", [])
 	if queue.size() + times > QUEUE:
@@ -1722,6 +1741,7 @@ func _check_sleep() -> void:
 	world.beds.skip(skipped)
 	power.fast_forward(skipped)
 	_run(skipped, true, true)
+	world.diving.fill(skipped, false)
 	_wake.rpc()
 
 
@@ -1742,6 +1762,7 @@ func _physics_process(delta: float) -> void:
 	if _tick_left <= 0.0:
 		_tick_left += 0.5
 		_run(0.5, false)
+		world.diving.fill(0.5)
 
 
 func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
@@ -2000,6 +2021,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	pieces[id] = p
+	if DiveGear.PIECES.has(kind):
+		world.diving.add_station(p)
 	animals.added(p)
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
@@ -2017,6 +2040,7 @@ func _remove(id: int) -> void:
 				strangers.remove_at(i)
 				break
 		return
+	world.diving.remove_station(p)
 	animals.removed(p)
 	power.forget_piece(p)
 	room_surfaces.forget(id)
@@ -2226,6 +2250,11 @@ func _model(p: Piece) -> void:
 			root.transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), _edge_mid(k))
 		_:
 			root.position = Pieces.center(p.cell)
+	if DiveGear.PIECES.has(p.kind):
+		DiveLooks.furnish(self, p, root, body)
+		add_child(root)
+		_dress(p)
+		return
 	if AnimalHome.managed(p.kind):
 		AnimalView.furnish(self, p, root, body)
 		add_child(root)
@@ -2675,6 +2704,10 @@ func _furnish(p: Piece, root: Node3D) -> void:
 
 ## Brings the changing parts in line with the data.
 func _dress(p: Piece) -> void:
+	if DiveGear.PIECES.has(p.kind):
+		if p.parts.has("air_light"):
+			p.parts.air_light.light_energy = 0.32 + DiveWorld.air_left(p) / DiveGear.BELL_AIR
+		return
 	if AnimalHome.managed(p.kind):
 		animals.dress(p)
 		return

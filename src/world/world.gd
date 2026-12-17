@@ -34,6 +34,7 @@ var base := Base.new()
 var shipyard := Shipyard.new()
 var contest := FishingContest.new()
 var racing := RaceMeet.new()
+var diving := DiveWorld.new()
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
@@ -94,6 +95,9 @@ func _ready() -> void:
 	contest.name = "FishingContest"
 	contest.world = self
 	add_child(contest)
+	diving.name = "Diving"
+	diving.world = self
+	add_child(diving)
 	racing.name = "RaceMeet"
 	racing.world = self
 	add_child(racing)
@@ -135,6 +139,7 @@ func _on_started() -> void:
 	sealife.set_gone([])
 	sealife.clear_reactions()
 	_fish_gift_after.clear()
+	diving.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -156,7 +161,8 @@ func _on_started() -> void:
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
-		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book, Save.neighbour_book)
+		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book, Save.neighbour_book,
+			float(Save.dive_gear.spring) if Save.tools.has("sea_scooter") else -1.0)
 	if not clock.new_day.is_connected(_tell_day):
 		clock.new_day.connect(_tell_day)
 
@@ -187,6 +193,7 @@ func _move(at: Vector3) -> void:
 
 func _on_ended(_reason: String) -> void:
 	neighbours.talk.close()
+	diving.return_bottle()
 	_return_payments()
 	_shop_near = false
 	if _shop_voice != null:
@@ -485,6 +492,7 @@ func _process(delta: float) -> void:
 		_menu_t += delta * 0.06
 		menu_camera.position = Vector3(24.0 + sin(_menu_t) * 4.0, 6.5, -62.0 + cos(_menu_t) * 4.0)
 		menu_camera.look_at(Vector3(-4, 2.5, -30))
+	mood.mask_clarity = me != null and me.dive.worn & DiveGear.MASK != 0
 	mood.night_eyes = 0.35 if me != null and Save.buffs.has("eyes") else 0.0
 	if cam != null:
 		var at := cam.global_position
@@ -533,7 +541,11 @@ func _process(delta: float) -> void:
 			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | int(me.in_hammock()) << 7 | me.held_code() << 8
 			if me.riding != null:
 				flags |= (me.riding.id + 1) << 16
-			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
+			flags |= me.dive.flags() << 24
+			if hosting:
+				_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
+			else:
+				_player_state.rpc_id(1, me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
 			var friend := me.companion
 			if friend != null:
 				_companion_motion.rpc(friend.global_position, friend.heading, friend.visual_bank(), friend.mounted)
@@ -541,14 +553,38 @@ func _process(delta: float) -> void:
 
 @rpc("any_peer", "unreliable_ordered")
 func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int, bobber: Vector3, hook: Vector3, tension: float, fishing_bait: int) -> void:
-	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	var peer := multiplayer.get_remote_sender_id()
+	if not hosting and peer != 1:
+		return
+	var p: Player = players.get(peer)
 	if p == null or p.local or not at.is_finite() or not hook.is_finite() or not bobber.is_finite():
 		return
 	if not is_finite(yaw) or not is_finite(pitch) or not is_finite(tension):
 		return
+	var held := (flags >> 8) & 255
+	var dive_bits := diving.limit_bits(p, flags >> 24, at, held)
+	if not diving.accept_motion(p, at, dive_bits):
+		return
+	diving.observe_motion(p, at, dive_bits)
+	flags = (flags & 0xffffff) | (dive_bits << 24)
+	_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
+	if hosting and multiplayer.get_peers().size() > 1:
+		_other_player_state.rpc(peer, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
+
+
+@rpc("authority", "unreliable_ordered")
+func _other_player_state(peer: int, at: Vector3, yaw: float, pitch: float, flags: int, line: int, bobber: Vector3, hook: Vector3, tension: float, fishing_bait: int) -> void:
+	var p: Player = players.get(peer)
+	if p != null and not p.local:
+		_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
+
+
+func _see_player(p: Player, at: Vector3, yaw: float, pitch: float, flags: int, line: int, bobber: Vector3, hook: Vector3, tension: float, fishing_bait: int) -> void:
+	p.see_held((flags >> 8) & 255)
+	p.dive.read_bits(flags >> 24)
 	p.net_position = at
-	p.yaw = yaw
-	p.pitch = pitch
+	p.yaw = wrapf(yaw, -PI, PI)
+	p.pitch = clampf(pitch, -1.5, 1.5)
 	p.swimming = flags & 1
 	p.lamp = flags & 2
 	p.glow_bait = flags & 4
@@ -557,7 +593,6 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	p.sitting = flags & 32
 	p.lure = flags & 64
 	p.net_hammock = flags & 128
-	p.see_held((flags >> 8) & 255)
 	p.net_race_ray = (flags >> 16) & 255
 	p.line = clampi(line, 0, 3) as Player.Line
 	p.bobber = bobber
@@ -568,11 +603,12 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 
 
 @rpc("any_peer", "reliable")
-func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}) -> void:
+func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}, spring := -1.0) -> void:
 	if multiplayer.is_server() and Net.active:
 		var peer := multiplayer.get_remote_sender_id()
 		if not Net.roster.has(peer):
 			return
+		diving.admit(peer, spring)
 		if _old_ideas and _grant_old_gear(gear):
 			_set_ideas.rpc(Ideas.bought.keys())
 		else:

@@ -30,6 +30,10 @@ var head := Node3D.new()
 var hand := Node3D.new()
 var pace := 0.0          # how fast the legs go
 var swimming := false
+var floating := false
+var gripping := false
+var recline := 0.0
+var dive_bits := 0
 var riding := false
 var asleep := false
 var sitting := false
@@ -91,6 +95,12 @@ func dress(with: Dictionary) -> void:
 		_build()
 
 
+func dress_dive(bits: int) -> void:
+	if bits != dive_bits:
+		dive_bits = bits
+		_build()
+
+
 ## What they really have where it says "Its own".
 static func shape_of(with: Dictionary, key: String) -> String:
 	return OWN[with.animal].get(key, "none") if with[key] == "own" else with[key]
@@ -146,6 +156,8 @@ func _sew(whole := true) -> Dictionary:
 	if whole:
 		_head(kits, colors)
 	Clothes.put_on(wear, look, fig, kits)
+	if dive_bits:
+		DiveLooks.dress(dive_bits, colors.get("accent", colors.mark), fig, kits)
 	return kits
 
 
@@ -792,9 +804,13 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-8.0 * delta)
 	var going := clampf(pace / 4.0, 0.0, 1.0)
 	var lean := -0.92 if riding else (-1.15 if swimming else (1.5 if asleep else (LEAN if seen == Seen.INSIDE else 0.0)))
+	if floating:
+		lean = 0.22 + recline * 0.69 + sin(Clock.now * 1.9) * 0.06
 	_body.rotation.x = lerp_angle(_body.rotation.x, lean, k)
-	var still := not swimming and not riding and not asleep and not sitting
+	var still := not swimming and not riding and not asleep and not sitting and not floating
 	_body.position.y = lerpf(_body.position.y, 0.04 if riding else (0.5 if swimming else (absf(sin(_t)) * 0.07 * going if still else 0.0)), 1.0 - exp(-12.0 * delta))
+	if floating:
+		_body.position.y = 0.49 - recline * 0.21 + sin(Clock.now * 1.9) * 0.037
 	# Short legs waddle.
 	_body.rotation.z = lerpf(_body.rotation.z, sin(_t) * 0.085 * going if still else 0.0, k)
 	var breath := sin(_clock * (1.3 if asleep else 2.1)) * (0.02 if asleep else 0.011)
@@ -808,6 +824,9 @@ func _process(delta: float) -> void:
 	_arms[0].rotation.x = -sin(_t) * swing * 0.9 + sin(_clock * 2.1) * 0.03 - wave.x * 1.68
 	_arms[0].rotation.z = wave.y
 	_arms[1].rotation.x = sin(_t) * swing * 0.12 - working
+	if gripping:
+		_arms[0].rotation.x = -0.95
+		_arms[1].rotation.x = -0.95
 	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
 	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
 	var wag: float = 0.65 if look.animal == "dog" else 0.35

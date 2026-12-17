@@ -24,6 +24,17 @@ def save(name, x, peak=0.8, fade=True):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((x * 32767).astype("<i2").tobytes())
 
+def scooter():
+    x = t(1.0)
+    flutter = 0.78 + 0.14 * np.sin(2 * np.pi * 9 * x) + 0.08 * np.sin(2 * np.pi * 17 * x)
+    hum = 0.7 * np.sin(2 * np.pi * 94 * x) + 0.24 * np.sin(2 * np.pi * 188 * x)
+    wash = band(noise(len(x)), 140, 610)
+    save("scooter_whirr", flutter * (hum + 0.32 * wash), 0.40, fade=False)
+
+if sys.argv[1:] == ["--scooter"]:
+    scooter()
+    sys.exit()
+
 def kitchen():
     random = np.random.default_rng(3)
     x = t(1.24)
@@ -302,3 +313,5 @@ acorn()
 
 animals()
 kitchen()
+
+scooter()
