@@ -75,6 +75,7 @@ var unpowered := {}               # animation in older hosts
 var power := Power.new()
 var water := Waterworks.new()
 var _animated := {}
+var _making := Making.new()
 var cleared := {}                 # cells where a floor is set into the ground
 var sleepers := {}                # host: peer -> bed
 var _next_id := 1
@@ -144,6 +145,7 @@ func reset() -> void:
 	_smoke_dirty.clear()
 	_animated.clear()
 	_homely_effects.clear()
+	_making.clear()
 	unpowered.clear()
 	power.clear()
 	water.clear()
@@ -1743,6 +1745,7 @@ func _remove(id: int) -> void:
 	power.forget_piece(p)
 	_animated.erase(id)
 	_homely_effects.erase(id)
+	_making.forget(id)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
 		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
 	else:
@@ -2285,24 +2288,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 	var bulb: Dictionary = Pieces.LIST[p.kind].get("light", {})
 	if not bulb.is_empty():
 		_glow(root, Vector3(0, bulb.height, 0), Color.from_string(bulb.color, Color("ffcf87")), bulb.reach, bulb.energy)
+	if is_machine(p.kind):
+		_making.furnish(self, p, root)
 	match p.kind:
-		"sunfurnace":
-			var tilt := Node3D.new()
-			tilt.position = Vector3(0, 1.95, -0.1)
-			root.add_child(tilt)
-			_mesh(tilt, Pieces.plain("sun_lens"))
-			_mesh(tilt, Pieces.plain("sun_glass"), _glass)
-			p.parts["tilt"] = tilt
-			var shine := StandardMaterial3D.new()
-			shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			shine.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			shine.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			shine.cull_mode = BaseMaterial3D.CULL_DISABLED
-			shine.vertex_color_use_as_albedo = true
-			p.parts["beam"] = _mesh(root, Pieces.plain("sun_beam"), shine)
-			p.parts["beam"].position = Vector3(0, 1.95, -0.1)
-			p.parts["beam"].scale.y = 1.2
-			p.parts["light"] = _glow(root, Vector3(0, 1.0, 0.2), Color("ffd98a"), 4.0, 1.4)
 		"trophy":
 			var words := Label3D.new()
 			words.position = Vector3(0, 1.36, 0.07)
@@ -2317,25 +2305,6 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			var rotor := _mesh(root, Pieces.plain("turbine_blades"), Scenery.moving(Scenery.Motion.ROTOR))
 			rotor.position = Vector3(0, 4.25, -0.4)
 			_wind_mesh(p, rotor)
-		"winder":
-			p.parts["spin"] = _mesh(root, Pieces.plain("spool"))
-			p.parts["spin"].position = Vector3(0.42, 0.98, 0)
-		"lathe":
-			p.parts["work"] = _mesh(root, Pieces.plain("lathe_work"))
-			p.parts["work"].position = Vector3(0, 1.02, 0)
-		"printer":
-			p.parts["bed"] = _mesh(root, Pieces.plain("printer_bed"))
-			p.parts["bed"].position = Vector3(0, 0.78, 0.04)
-			p.parts["arm"] = _mesh(root, Pieces.plain("printer_arm"))
-			p.parts["head"] = _mesh(root, Pieces.plain("printer_head"))
-			p.parts["print"] = _mesh(p.parts.bed, Pieces.plain("tugboat"))
-			p.parts["light"] = _glow(root, Vector3(0, 1.1, 0.8), Color("ffd9ec"), 2.6, 0.35)
-		"cnc":
-			p.parts["work"] = _mesh(root, Pieces.plain("cnc_work"))
-			p.parts["gantry"] = _mesh(root, Pieces.plain("cnc_gantry"))
-			p.parts["gantry"].position.y = 0.86
-			p.parts["spindle"] = _mesh(p.parts.gantry, Pieces.plain("cnc_spindle"))
-			p.parts["spindle"].position.y = 0.42
 		"moon_lamp":
 			p.parts["light"] = _glow(root, Vector3(0, 0.5, 0), Color("fff0c8"), 7.5, 1.3)
 		"candle":
@@ -2348,17 +2317,6 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			_wind_mesh(p, words)
 			p.parts["words"] = _sign_font()
 			p.parts["letters"] = words
-		"campfire":
-			p.parts["fire"] = _mesh(root, Pieces.plain("flame"))
-			p.parts["fire"].position.y = 0.12
-			p.parts["light"] = _glow(root, Vector3(0, 0.9, 0), Color("ffa650"), 9.0, 2.0)
-		"kiln":
-			p.parts["fire"] = _mesh(root, Pieces.plain("flame"))
-			p.parts["fire"].position = Vector3(0, 0.22, 0.66)
-			p.parts["light"] = _glow(root, Vector3(0, 0.6, 1.2), Color("ff8a3c"), 6.0, 2.0)
-		"sawbench":
-			p.parts["blade"] = _mesh(root, Pieces.plain("blade"))
-			p.parts["blade"].position = Vector3(0, 0.88, 0)
 		"lamp":
 			var swinging := Scenery.moving(Scenery.Motion.HANG, 1.64)
 			_wind_mesh(p, _mesh(root, Pieces.plain("lamp_top"), swinging))
@@ -2409,10 +2367,8 @@ func _dress(p: Piece) -> void:
 	if p.kind in Homely.NEW:
 		Homely.dress(self, p)
 		return
-	if is_machine(p.kind):
-		p.parts["busy"] = not d.get("queue", []).is_empty()
 	var old_turbine := p.kind == "turbine" and not Power.available()
-	if p.parts.get("busy", false) or old_turbine or p.kind in ["sunfurnace", "aquarium", "sprinkler", "cnc", "printer", "campfire", "kiln", "tank"]:
+	if old_turbine or p.kind in ["aquarium", "sprinkler", "tank"]:
 		_animated[p.id] = p
 	else:
 		_animated.erase(p.id)
@@ -2473,21 +2429,6 @@ func _dress(p: Piece) -> void:
 				f.rotation.y = PI / 2
 				p.parts["fish"] = f
 				p.parts.words.text = "%s, %s   %s" % [FishDB.LIST[int(d.species)].name, Hud.kilos(d.weight), d.get("who", "")]
-		"lathe", "cnc":
-			p.parts.work.visible = p.parts.busy
-		"printer":
-			var job: String = Items.RECIPES[d.queue[0]].gives if p.parts.busy else ""
-			p.parts.print.visible = p.parts.busy
-			if job:
-				var mesh := Items.mesh_of(job)
-				var box := mesh.get_aabb()
-				var size := minf(0.46 / maxf(box.size.x, box.size.z), 0.5 / box.size.y)
-				p.parts.print.mesh = mesh
-				p.parts.print.scale = Vector3.ONE * size
-				p.parts.print.position = Vector3(-box.get_center().x * size, 0.03 - box.position.y * size, -box.get_center().z * size)
-				p.parts["low"] = box.position.y
-				p.parts["high"] = box.end.y
-				p.parts["size"] = size
 		"moon_lamp", "candle", "work_light":
 			p.parts.light.visible = d.get("on", true)
 		"pot", "vase":
@@ -2519,14 +2460,6 @@ func _dress(p: Piece) -> void:
 			if was.get("open", open) != open:
 				Sfx.play_at("door", p.node.global_position, 0.0, 1.0 if open else 0.85)
 			leaf.create_tween().tween_property(leaf, "rotation:y", 1.75 if open else 0.0, 0.25)
-		"campfire", "kiln":
-			# A campfire always smoulders; a kiln is only lit while it works.
-			var lit: bool = p.parts.busy or p.kind == "campfire"
-			p.parts.fire.visible = lit
-			_smoke_emit(p, lit)
-			p.parts.fire.scale = Vector3.ONE * (1.0 if p.parts.busy else 0.45)
-			p.parts.light.visible = lit
-			p.parts.light.light_energy = 2.2 if p.parts.busy else 0.9
 		"lamp":
 			p.parts.glow.visible = d.get("on", true)
 			p.parts.light.visible = d.get("on", true)
@@ -2563,6 +2496,8 @@ func _dress(p: Piece) -> void:
 				f.position = Vector3(0, 0.88, 0)
 				f.rotation.y = PI / 2
 				p.parts["fish"] = f
+	if is_machine(p.kind):
+		_making.dress(self, p)
 	if Power.KINDS.has(p.kind):
 		power.dress(p)
 	if Waterworks.CAPACITY.has(p.kind):
@@ -2597,29 +2532,6 @@ func _paint(p: Piece) -> void:
 			mi.material_override = _stained_glass(color)
 
 
-func _hum(p: Piece, delta: float, sound: String, every: float) -> void:
-	p.parts["hum"] = p.parts.get("hum", 0.0) - delta
-	if p.parts.hum <= 0.0:
-		p.parts.hum = every
-		Sfx.play_at(sound, p.pos + Vector3(0, 1, 0), -9.0, randf_range(0.96, 1.04), 22.0)
-
-
-## The head draws back and forth while the thing grows on the bed, layer by layer.
-func _print(p: Piece, working: bool, t: float, delta: float) -> void:
-	var done := 0.0
-	if p.parts.busy:
-		var queue: Array = p.data.queue
-		done = clampf(1.0 - p.data.get("left", 0.0) / Items.RECIPES[queue[0]].seconds, 0.0, 1.0)
-		p.parts.print.set_instance_shader_parameter("cut", lerpf(p.parts.low, p.parts.high, done) + 0.001)
-	var up: float = 0.84 + (done * (p.parts.high - p.parts.low) * p.parts.size if p.parts.busy else 0.55)
-	var x := sin(t * 5.0) * 0.16 if working else 0.0
-	p.parts.bed.position.z = 0.04 + (sin(t * 3.1) * 0.09 if working else 0.0)
-	p.parts.arm.position = Vector3(0, up + 0.14, 0)
-	p.parts.head.position = Vector3(x, up + 0.14, 0.04)
-	if working:
-		_hum(p, delta, "print", 1.2)
-
-
 func _process(delta: float) -> void:
 	if not Net.dedicated:
 		Homely.sky()
@@ -2627,16 +2539,10 @@ func _process(delta: float) -> void:
 		if _homely_tick <= 0.0:
 			_homely_tick = 0.25
 			Homely.ambience(self, _homely_effects)
+	_making.update(self, delta)
 	var t := Time.get_ticks_msec() * 0.001
 	for p: Piece in _animated.values():
-		var working: bool = p.parts.get("busy", false) and idle(p).is_empty()
 		match p.kind:
-			"sunfurnace":
-				p.parts.beam.visible = working
-				p.parts.light.visible = working
-				p.parts.tilt.rotation = Vector3(-PI / 2 + 0.25, 0, 0)
-				if working:
-					p.parts.beam.scale.x = 1.0 + 0.06 * sin(t * 7.0)
 			"aquarium":
 				var d := p.data
 				for i in p.parts.get("swimmers", []).size():
@@ -2654,38 +2560,7 @@ func _process(delta: float) -> void:
 					FishMesh.show_off(f, int(p.data.fish[i].species) if i < p.data.fish.size() else 0, t + i * 3.0)
 			"sprinkler":
 				p.parts.head.rotation.y += delta * 1.4
-			"winder":
-				if working:
-					p.parts.spin.rotation.z += delta * 2.5
-					_hum(p, delta, "spin", 2.0)
-			"lathe":
-				if working:
-					p.parts.work.rotation.x += delta * 22.0
-					_hum(p, delta, "spin", 1.5)
-			"cnc":
-				if working:
-					p.parts.gantry.position.x = sin(t * 1.1 + p.id) * 0.5
-					p.parts.spindle.position.z = sin(t * 2.7) * 0.3
-					_hum(p, delta, "router", 1.8)
-				else:
-					p.parts.gantry.position.x = lerpf(p.parts.gantry.position.x, -0.85, delta * 2.0)
-			"printer":
-				_print(p, working, t, delta)
-			"campfire", "kiln":
-				if p.parts.fire.visible:
-					p.parts.fire.scale.y = (1.0 if p.parts.busy else 0.45) * (0.9 + 0.2 * sin(t * 11.0 + p.id))
-			"sawbench":
-				if working:
-					p.parts.blade.rotation.z -= delta * 14.0
-					p.parts["whirr"] = p.parts.get("whirr", 0.0) - delta
-					if p.parts.whirr <= 0.0:
-						p.parts.whirr = 1.6
-						Sfx.play_at("saw", p.pos + Vector3(0, 1, 0), -6.0, randf_range(0.95, 1.05), 28.0)
 			"tank":
 				if p.parts.has("fish"):
 					p.parts.fish.position.x = sin(t * 0.7 + p.id) * 0.25
 					p.parts.fish.rotation.y = PI / 2 + (0.0 if cos(t * 0.7 + p.id) < 0.0 else PI)
-		# Count down between messages from the host, so bars move smoothly.
-		if p.data.get("left", 0.0) > 0.0 and not multiplayer.is_server() and working:
-			var speed := power.speed(p) if Power.available() else 1.0
-			p.data.left = maxf(0.0, p.data.left - delta * speed * Rules.much("growth"))

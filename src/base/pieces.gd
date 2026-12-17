@@ -210,7 +210,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
-	if Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind):
+	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind):
 		return
 	match kind:
 		"boat_dock", "boathouse", "walnut_pool":
@@ -301,28 +301,10 @@ static func _build(k: MeshKit, kind: String) -> void:
 			for x: float in [-1.5, 1.5]:
 				k.box(Vector3(x, 1.2, -1.75), Vector3(0.16, 2.5, 0.62), Color("7f6f64"))
 			k.box(Vector3(0, 2.5, -1.75), Vector3(3.1, 0.14, 0.62), Color("75675f"))
-		"campfire":
-			for i in 8:
-				var a := i * TAU / 8.0
-				k.blob(Vector3(cos(a) * 0.45, 0.07, sin(a) * 0.45), Vector3(0.16, 0.13, 0.14), STONE.darkened(0.1 * (i % 2)), 4, 5)
-			for i in 4:
-				var a := i * TAU / 4.0 + 0.4
-				k.rod(Vector3(cos(a) * 0.36, 0.08, sin(a) * 0.36), Vector3(0, 0.34, 0), 0.06, 0.05, 5, Color("6e4a30"))
-			for s: float in [-0.5, 0.5]:
-				k.rod(Vector3(s, 0, 0), Vector3(s, 0.85, 0), 0.03, 0.03, 4, DARK)
-			k.rod(Vector3(-0.55, 0.83, 0), Vector3(0.55, 0.83, 0), 0.025, 0.025, 4, DARK)
 		"flame":
 			for i in 5:
 				var a := i * TAU / 5.0
 				k.rod(Vector3(cos(a) * 0.1, 0.0, sin(a) * 0.1), Vector3(cos(a) * 0.05, 0.42 + 0.12 * (i % 2), sin(a) * 0.05), 0.11, 0.0, 5, MeshKit.glow(Color("ff9a3c") if i % 2 else Color("ffd25e"), 1.0))
-		"kiln":
-			k.rod(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.72, 0.66, 9, Color("a9806a"))
-			k.rod(Vector3(0, 0.9, 0), Vector3(0, 1.45, 0), 0.66, 0.3, 9, Color("b98d74"))
-			k.rod(Vector3(0, 1.4, 0), Vector3(0, 1.95, 0), 0.22, 0.2, 7, Color("8a6a5c"))
-			for i in 9:
-				var a := i * TAU / 9.0
-				k.box(Vector3(cos(a) * 0.7, 0.14, sin(a) * 0.7), Vector3(0.3, 0.28, 0.3), STONE.darkened(0.12 * (i % 2)), Basis(Vector3.UP, -a))
-			k.box(Vector3(0, 0.45, 0.62), Vector3(0.52, 0.5, 0.2), Color("3a2a2a"))
 		"sawbench":
 			k.box(Vector3(0, 0.8, 0), Vector3(2.0, 0.1, 1.0), PALE)
 			for x: float in [-0.85, 0.85]:
