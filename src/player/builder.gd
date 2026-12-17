@@ -246,5 +246,5 @@ func _draw() -> void:
 			_ghost.global_transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), Base._edge_mid(k))
 		_:
 			_ghost.global_transform = Transform3D(Basis.IDENTITY, Pieces.center(_cell))
-			if kind in ["stairs", "hatch", ShipDock.HOUSE, ShipDock.POOL]:
+			if Pieces.role(kind) in ["stairs", "hatch", ShipDock.HOUSE, ShipDock.POOL]:
 				_ghost_mesh.basis = Pieces.dir_basis(_dir)
