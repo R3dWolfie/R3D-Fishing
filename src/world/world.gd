@@ -644,6 +644,8 @@ func _visit_shop() -> void:
 
 
 func buy_idea(id: String) -> String:
+	if Ideas.LIST.get(id, {}).get("branch") == "Power" and not Power.available():
+		return "This world has no spark grid"
 	var why := _why_no_idea(id)
 	if why:
 		return why
@@ -688,7 +690,16 @@ func _request_idea(id: String) -> void:
 		_refund_idea.rpc_id(peer, id, why)
 		return
 	Ideas.bought[id] = true
-	_set_ideas.rpc(Ideas.bought.keys(), id, peer)
+	if Ideas.LIST[id].branch != "Power":
+		_set_ideas.rpc(Ideas.bought.keys(), id, peer)
+		return
+	var known := Ideas.bought.keys()
+	for other: int in multiplayer.get_peers():
+		if Net.people.get(other, {}).get("power", false):
+			_set_ideas.rpc_id(other, known, id, peer)
+		else:
+			_set_ideas.rpc_id(other, known)
+	_set_ideas(known, id, peer)
 
 
 @rpc("authority", "reliable", "call_local")

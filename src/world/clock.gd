@@ -27,8 +27,8 @@ static func is_night() -> bool:
 
 
 ## How high the sun is: 1 at noon, 0 at the horizon, -1 at midnight.
-static func sun() -> float:
-	var p := part()
+static func sun(at := now) -> float:
+	var p := fposmod(at / DAY, 1.0)
 	if p < NIGHT_AT:
 		return sin(PI * p / NIGHT_AT)
 	return -sin(PI * (p - NIGHT_AT) / (1.0 - NIGHT_AT))

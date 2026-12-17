@@ -413,7 +413,10 @@ func _station(col: VBoxContainer) -> void:
 		if Items.RECIPES[i].at == p.kind:
 			_recipe_row(list, Items.RECIPES[i], "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), true)
 	var queue: Array = d.get("queue", [])
-	if world.base.idle(p):
+	var boost: float = Power.KINDS.get(p.kind, {}).get("speed", 1.0)
+	if boost > 1.0 and Power.available():
+		_info.text = "With sparks, up to %s× as fast" % str(boost)
+	if world.base.idle(p) and (not Power.available() or not Power.KINDS.get(p.kind, {}).has("speed")):
 		col.add_child(UiKit.label(world.base.idle(p), 21, UiKit.CORAL.darkened(0.15), false))
 	col.add_child(UiKit.label("Nothing running" if queue.is_empty() else "Making %s, %d to go" % [Items.name_of(Items.RECIPES[queue[0]].gives).to_lower(), queue.size()], 21, UiKit.INK, false))
 	_bar = ProgressBar.new()
@@ -511,8 +514,11 @@ func _planter() -> void:
 
 
 func _build() -> void:
-	var middle := _window(tab, "", Pieces.TABS)
-	_info.text = "Pieces snap to the grid. Taking one down gives everything back"
+	var tabs := Pieces.TABS if Power.available() else Pieces.TABS.slice(0, -1)
+	if not tab in tabs:
+		tab = tabs[0]
+	var middle := _window(tab, "", tabs)
+	_info.text = "Build power pieces near a workbench or printer" if tab == "Power" else "Pieces snap to the grid. Taking one down gives everything back"
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)
@@ -649,6 +655,8 @@ func _ideas() -> void:
 	var stripes := {}
 	var y := 0.0
 	for branch: String in Ideas.BRANCHES:
+		if branch == "Power" and not Power.available():
+			continue
 		var lanes := 0
 		for key: String in Ideas.LIST:
 			var idea: Dictionary = Ideas.LIST[key]

@@ -1,10 +1,15 @@
 class_name Ideas
 ## Ideas are shared by everyone in the world. The host keeps the bought set.
 
-const BRANCHES := ["Home", "Garden", "Workshop", "Gear"]
+const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Power"]
 
 # Each card has a column and a lane within its branch.
 static var LIST := {
+	"first_sparks": {"name": "First sparks", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp"]},
+	"sun_sparks": {"name": "Sun flowers", "price": 250, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 0), "pieces": ["sunflower_panel", "dusk_sensor", "petal_lamp"]},
+	"wind_sparks": {"name": "Cloth sails", "price": 340, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["sail_wheel", "power_switch", "string_lights"]},
+	"tide_sparks": {"name": "Tide wheels", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "spark_bank"]},
+	"home_sparks": {"name": "Garden sparks", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window"]},
 	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
