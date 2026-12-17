@@ -62,11 +62,11 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float) -> bool:
 	return false
 
 
-## Packed into the flags everybody already sends: bit 24, then 7, 8 and 5 bits.
+## Packed into the flags everybody already sends, above the diving gear: bit 44, then 6, 7 and 5 bits.
 func pack() -> int:
 	if not up:
 		return 0
-	return 1 << 24 | _bits(at.x / 3.0 + 0.5, 127) << 25 | _bits(at.z / 5.0 + 0.5, 255) << 32 | _bits(at.y / 2.0, 31) << 40
+	return 1 << 44 | _bits(at.x / 3.0 + 0.5, 63) << 45 | _bits(at.z / 5.0 + 0.5, 127) << 51 | _bits(at.y / 2.0, 31) << 58
 
 
 static func _bits(part: float, most: int) -> int:
@@ -75,10 +75,10 @@ static func _bits(part: float, most: int) -> int:
 
 func read(flags: int) -> void:
 	var was := up
-	up = flags >> 24 & 1 == 1
+	up = flags >> 44 & 1 == 1
 	if not up:
 		return
-	at = Vector3(((flags >> 25 & 127) / 127.0 - 0.5) * 3.0, (flags >> 40 & 31) / 31.0 * 2.0, ((flags >> 32 & 255) / 255.0 - 0.5) * 5.0)
+	at = Vector3(((flags >> 45 & 63) / 63.0 - 0.5) * 3.0, (flags >> 58 & 31) / 31.0 * 2.0, ((flags >> 51 & 127) / 127.0 - 0.5) * 5.0)
 	if not was:
 		_seen = at
 

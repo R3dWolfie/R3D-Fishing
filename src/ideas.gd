@@ -49,6 +49,7 @@ static var bought: Dictionary = {}
 static func _static_init() -> void:
 	LIST.merge(AnimalHome.IDEAS)
 	LIST.merge(FindData.IDEAS)
+	LIST.merge(DiveGear.IDEAS)
 
 
 static func has(id: String) -> bool:

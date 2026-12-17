@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.frozen or player.asleep or player.held != "rod" or not player.held_item.is_empty():
 		return
-	if Controls.tapped("bait") and state == State.IDLE and not player.swimming:
+	if Controls.tapped("bait") and state == State.IDLE and player.can_fish_in_water():
 		if Save.glow_bait > 0 or want_glow:
 			want_glow = not want_glow
 			Sfx.play("click", -6.0)
@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 	set_depth = clampf(set_depth, 1.0, max_depth())
 	match state:
 		State.IDLE:
-			if not player.swimming and not player.climbing and not player.hands.finds.pulling and not player.hands.cooking.using_kitchen and Controls.tapped("reel"):
+			if player.can_fish_in_water() and not player.climbing and not player.hands.finds.pulling and not player.hands.cooking.using_kitchen and Controls.tapped("reel"):
 				if Save.fish_room() == 0:
 					message.emit("Your tackle box is full")
 					return
@@ -296,7 +296,7 @@ func surfacing_point() -> Vector3:
 
 
 func _fight(delta: float) -> void:
-	if player.swimming:
+	if not player.can_fish_in_water():
 		cancel()
 		return
 	var click := Controls.tapped("reel")

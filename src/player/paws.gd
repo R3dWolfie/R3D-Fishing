@@ -49,13 +49,20 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 			if who.line == Player.Line.FIGHT:
 				_crank += delta * 9.0 * (1.0 if Controls.held("reel") else 0.0)
 			want[0] = rod.transform * (Vector3(-0.05, -0.085, 0.02) + Vector3(0, sin(_crank), cos(_crank)) * 0.035)
+	elif tool.visible and who.held == "sea_scooter":
+		for i in 2:
+			want[i] = tool.transform * Vector3(-0.49 if i == 0 else 0.49, 0.01, 0.15)
+			sure[i] = true
 	elif tool.visible:
 		want[1] = tool.transform * GRIPS.get(who.held, Vector3(0, -0.3, 0))
 		if who.held == "item":
 			var box := tool.mesh.get_aabb()
 			want[1] = tool.transform * Vector3(box.get_center().x, box.position.y, box.get_center().z) + Vector3(0.02, -0.03, 0.06)
 		sure[1] = true
-	if who.swimming:
+	if who.dive.friend_ring != 0:
+		for i in 2:
+			want[i] = Vector3(-0.27 if i == 0 else 0.27, -0.30, -0.62)
+	elif who.swimming and who.dive.ring == 0 and not who.dive.weighted:
 		# Out, round and forward again, faster when you go somewhere.
 		_stroke += delta * (1.5 + minf(speed, 5.0) * 0.75)
 		var wide := 0.5 - 0.5 * cos(_stroke)
@@ -76,6 +83,9 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 		for i in 2:
 			want[i] = who.hands.finds.grip(i)
 			sure[i] = true
+	if DiveView.looking_at_watch(who):
+		want[0] = Vector3(-0.24, -0.25, -0.59)
+		sure[0] = true
 	var pet := who.hands.pets
 	var since := Clock.now - pet.touch_at
 	if pet.finger_point.is_finite() and since >= 1.05:

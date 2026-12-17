@@ -144,6 +144,22 @@ func aimed(eye: Vector3, look: Vector3) -> int:
 	return best
 
 
+## A small local search for the lens shimmer, using the same cells as pickup.
+func diving_glints(at: Vector3, reach: float) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	var cell := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
+	var radius := ceili(reach / 8.0)
+	for x in range(-radius, radius + 1):
+		for z in range(-radius, radius + 1):
+			for i: int in _near.get(cell + Vector2i(x, z), []):
+				if not is_there(i) or not kinds[i] in ["scrap", "copper", "kelp", "crystal", "glowcap", "pebble"]:
+					continue
+				var spot := middle(i) + Vector3.UP * 0.17
+				if at.distance_squared_to(spot) < reach * reach and world.base.is_wet(spot):
+					points.append(spot)
+	return points
+
+
 func _physics_process(delta: float) -> void:
 	if not Net.active or not multiplayer.is_server():
 		return

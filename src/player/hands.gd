@@ -140,11 +140,15 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			player.world.shoal.request_land.rpc_id(1, scoop, Save.gear_level("net"))
 		return
+	var aboard := player.world.shipyard.aboard(player.id) != null
+	var aimed := aimed_piece()
+	if DiveHands.use(self, aimed, _piece_hit, aboard):
+		return
 	if finds.run():
 		return
 	if _ship():
 		return
-	var piece := aimed_piece()
+	var piece := aimed
 	if pets.aimed(piece) or _sea_animals():
 		return
 	var island := player.world.isles.hands(player)
@@ -170,7 +174,7 @@ func _physics_process(delta: float) -> void:
 			return
 	if cooking.use(piece, delta):
 		return
-	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
+	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
 	if player.building() and builder.kind == "power_cable":
@@ -222,7 +226,7 @@ func _physics_process(delta: float) -> void:
 func _held_keys() -> String:
 	match player.held:
 		"rod":
-			if player.swimming or not player.can_fish_aboard():
+			if not player.can_fish_in_water() or not player.can_fish_aboard():
 				return ""
 			match player.angler.state:
 				Angler.State.IDLE:

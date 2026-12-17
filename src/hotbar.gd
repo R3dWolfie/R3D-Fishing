@@ -64,10 +64,10 @@ static func add(entry: String) -> int:
 ## A tool always gets a place, if need be instead of something that's still in the pack.
 static func add_tool(gear: String) -> void:
 	var tool: String = Items.TOOLS[gear].get("better", gear)
-	if not tool in Items.HOTBAR or add(tool) >= 0:
+	if not tool in Items.HOTBAR or add(tool) >= 0 or DiveGear.TOOLS.has(tool):
 		return
 	for i in range(SIZE - 1, -1, -1):
-		if not Save.hotbar[i] in Items.HOTBAR:
+		if not Save.hotbar[i] in Items.HOTBAR or DiveGear.TOOLS.has(Save.hotbar[i]):
 			Save.hotbar[i] = tool
 			return
 

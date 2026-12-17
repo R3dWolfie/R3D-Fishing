@@ -117,6 +117,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim and room furniture.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
+[Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
 
 ## Ideas
 
