@@ -1,7 +1,41 @@
 # Making mods
 
-A mod is a folder with a `mod.json`. Put it in the mods folder (menu: Mods, Open mods folder) or in a server's `mods/`.
-Two complete examples are in `examples/mods/`.
+You need the game and a text editor. A mod is a folder with a `mod.json` in it.
+
+## Your first mod
+
+1. In the game: **Mods**, then **Open mods folder**. (It's `%APPDATA%\R3D Fishing\mods` on Windows and `~/.local/share/R3D Fishing/mods` on Linux.)
+2. Make a folder in there called `cookies`, and in that a file called `mod.json` with this inside:
+
+       {
+         "id": "cookies",
+         "name": "Cookies",
+         "version": "1.0",
+         "author": "You",
+         "about": "My first mod",
+         "items": {
+           "cookie": {"name": "Cookie", "food": 20,
+             "model": [
+               {"rod": [0, -0.06, 0], "to": [0, 0.06, 0], "r": [0.42, 0.38], "sides": 10, "color": "#d09a5b"},
+               {"blob": [0.14, 0.07, 0.08], "size": [0.07, 0.05, 0.07], "color": "#4a2c1d"}
+             ]}
+         },
+         "recipes": [
+           {"at": "campfire", "gives": "cookie", "cost": {"pumpkin": 1}, "seconds": 8}
+         ]
+       }
+
+3. Back in the game, on the Mods page, press **Look again**. Cookies shows up: click its **Off** button so it says **On**.
+4. Play. Press T and type `/give YourName cookie 3` to look at it without growing a pumpkin first.
+5. Change something in the file, leave to the title screen, press **Look again** under Mods and play again to see it.
+
+If your mod doesn't show up, there's a mistake in the file, mostly a comma or bracket too many or too few. A JSON checker like [jsonlint.com](https://jsonlint.com) shows the line.
+
+**More to copy from:** [examples/mods](../examples/mods) has this one, Strawberry Bay (a crop, a cake, a fish and a picnic table) and Party Server (code, with a command of its own). To get them all: the green **Code** button on GitHub, **Download ZIP**, then copy the folders from `examples/mods` into your mods folder.
+
+For a server, put the mod in that server's `mods/` folder.
+
+## What a mod can do
 
 **Data** (`mod.json`) can add or change items, recipes, building pieces, crops, seeds in the shop, fish and rules. When a server uses it, players get it automatically while they're there. Nothing to install.
 
@@ -54,9 +88,13 @@ To call: `say`, `tell`, `give`, `move`, `set_rule`, `players`, `is_admin`, `reme
 
 ## Sharing
 
-    tools/pack_mods.py my_mods/ out/ --name "My mods"
+The simple way: zip the folder and send it. The other person unpacks it into their mods folder.
 
-Upload `out/` anywhere on the web and give people the address of `mods.json`. They add it under Mods, Browse. Downloads are checked against the list, and only plain files inside the mod's own folder are unpacked.
+As a list people can browse in the game (needs Python, and this repository):
+
+    python tools/pack_mods.py my_mods/ out/ --name "My mods"
+
+`my_mods/` has your mod folders in it. Upload `out/` anywhere on the web (GitHub Pages is free) and give people the address of `mods.json`. They add it under Mods, Browse. Downloads are checked against the list, and only plain files inside the mod's own folder are unpacked.
 
 ## Plan: Steam Workshop
 

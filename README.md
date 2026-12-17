@@ -2,22 +2,35 @@
 
 Fish from the pier, dive under it, build in between. Alone or with friends.
 
-**Download the launcher:** [Windows](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-windows.zip), [Linux](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-linux.zip). Unpack it, start it, press Play. It gets the game from [fishing.r3dwolfie.com](https://fishing.r3dwolfie.com) and keeps it up to date.
+## Download
+
+1. Get the launcher: **[Windows](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-windows.zip)** or **[Linux](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-linux.zip)**.
+2. Unpack the zip.
+3. Start **R3D Fishing Launcher** and press **Play**. It gets the game and keeps it up to date.
+
+Windows may say it protected your PC, because the program isn't signed. **More info**, then **Run anyway**.
 
 ![A manta ray gliding over the sea floor](site/manta.webp)
 
-Everything below is for running it from source, servers and mods. Made with Godot 4.8. All models are built in code, the sounds too.
+## Make mods
 
-## Play
+New food, fish, furniture and crops are a text file, no programming. Open **Mods** in the game, press **Open mods folder**, and follow **[Your first mod](docs/MODS.md#your-first-mod)**. With code you can do anything else. Examples to copy are in [examples/mods](examples/mods).
 
+## Run a server
+
+The launcher makes and runs them under **Servers**. For one without a screen: [docs/SERVERS.md](docs/SERVERS.md).
+
+## From source
+
+Made with Godot 4.8. All models are built in code, the sounds too.
+
+    godot --headless --path . --import      # once, and after pulling new files
     godot --path .
 
 **Play** has your three worlds, and under Multiplayer the servers you know, joining by address and opening your own world. **Resume** goes back to the last one. Port 9894, UDP and TCP.
 The launcher in `launcher/` installs and starts any version and runs servers: `docs/RELEASES.md`.
-Running a server of your own: `docs/SERVERS.md`. Making mods: `docs/MODS.md`.
 
 Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
-After pulling new files, run `godot --headless --path . --import` once before playing.
 
 ## Controls
 

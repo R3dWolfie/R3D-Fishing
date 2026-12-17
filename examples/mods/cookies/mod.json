@@ -1,0 +1,19 @@
+{
+	"id": "cookies",
+	"name": "Cookies",
+	"version": "1.0",
+	"author": "R3D Fishing",
+	"about": "One cookie. The mod from the guide, to copy and change.",
+	"items": {
+		"cookie": {"name": "Cookie", "food": 20, "about": "Still warm",
+			"model": [
+				{"rod": [0, -0.06, 0], "to": [0, 0.06, 0], "r": [0.42, 0.38], "sides": 10, "color": "#d09a5b"},
+				{"blob": [0.14, 0.07, 0.08], "size": [0.07, 0.05, 0.07], "color": "#4a2c1d"},
+				{"blob": [-0.12, 0.07, 0.14], "size": [0.07, 0.05, 0.07], "color": "#4a2c1d"},
+				{"blob": [-0.02, 0.07, -0.16], "size": [0.07, 0.05, 0.07], "color": "#4a2c1d"}
+			]}
+	},
+	"recipes": [
+		{"at": "campfire", "gives": "cookie", "cost": {"pumpkin": 1}, "seconds": 8}
+	]
+}
