@@ -2369,7 +2369,7 @@ func _model(p: Piece) -> void:
 			if p.kind == "skylight":
 				Homely.furnish(self, p, root, body, mask)
 			else:
-				_mesh(root, mesh)
+				_mesh(root, mesh).set_instance_shader_parameter("snow_cap", true)    # seasons
 			var shape := ConcavePolygonShape3D.new()
 			shape.backface_collision = true
 			shape.set_faces(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])

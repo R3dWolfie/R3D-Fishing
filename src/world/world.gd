@@ -42,6 +42,8 @@ var lurker := Lurker.new()
 var goal := Goal.new()
 var wildlife := Wildlife.new()
 var sealife := Sealife.new()
+var seasons := SeasonSky.new()
+var festivals := Festivals.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -105,6 +107,13 @@ func _ready() -> void:
 	racing.name = "RaceMeet"
 	racing.world = self
 	add_child(racing)
+	# Seasons and festivals.
+	seasons.name = "Seasons"
+	seasons.world = self
+	add_child(seasons)
+	festivals.name = "Festivals"
+	festivals.world = self
+	add_child(festivals)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -156,6 +165,7 @@ func _on_started() -> void:
 		finds.new_world()
 	contest.begin()
 	racing.begin()
+	festivals.begin()
 	if hosting and me != null:
 		contest.deliver(me.id)
 	if hosting and me != null:
@@ -223,6 +233,7 @@ func _on_ended(_reason: String) -> void:
 	me = null
 	contest.reset()
 	racing.reset()
+	festivals.reset()
 	isles.reset()
 	shoal.clear()
 	shipyard.reset()
@@ -328,6 +339,7 @@ func save_world() -> bool:
 	state["finds"] = finds.save()
 	state["neighbours"] = neighbours.save_state()
 	state["contest"] = contest.save_state()
+	state["festivals"] = festivals.save_state()
 	state["race_times"] = racing.records
 	f.store_var(state)
 	var wrote := f.get_error() == OK
@@ -359,6 +371,7 @@ func load_world() -> void:
 			base.animals.load_saved(data.get("animals", {}))
 			base.kitchen.shift_times(data.pieces, Clock.now - float(data.now))
 			contest.load_state(data.get("contest", {}))
+			festivals.load_state(data.get("festivals", {}))
 			racing.records = data.get("race_times", {})
 			base.load_state(data.pieces)
 			pets.restore(data.get("pets", {}), Clock.now - float(data.now))
@@ -637,6 +650,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		shipyard.send_to(peer)
 		contest.send_to(peer)
 		racing.send_to(peer)
+		festivals.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)
 		shoal.send_all_to(peer)

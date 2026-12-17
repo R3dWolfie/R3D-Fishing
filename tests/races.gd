@@ -39,7 +39,9 @@ func _quiet() -> void:
 
 
 func _day(kind: int, night := false) -> void:
-	Clock.now = (kind + (0.75 if night else 0.15)) * Clock.DAY
+	# On Blossom day the board holds a flower show, so that contest moves a week on.
+	var week := 7 if Seasons.festival(kind + 1) == Seasons.SPRING else 0
+	Clock.now = (kind + week + (0.75 if night else 0.15)) * Clock.DAY
 	world.contest._roll()
 
 

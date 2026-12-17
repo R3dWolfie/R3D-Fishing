@@ -241,22 +241,40 @@ func _drop(peer: int) -> void:
 		sessions[bell].runs.erase(peer)
 
 
-func _ready_course(id: int, course: Dictionary) -> void:
+func _ready_course(id: int, course: Dictionary, parent: Node3D = null) -> void:
+	if parent == null:
+		parent = _ready_root
 	var bell := Node3D.new()
-	_ready_root.add_child(bell)
+	parent.add_child(bell)
 	bell.position = course.at
 	bell.rotation.y = PI if id == RaceCourses.ARCHES else (PI * 0.5 if id == RaceCourses.LIGHT else -PI * 0.5)
 	_ready_art[id] = RaceLooks.bell(bell, true)
 	for i in course.gates.size():
 		var gate: Dictionary = course.gates[i]
 		var mark := Node3D.new()
-		_ready_root.add_child(mark)
+		parent.add_child(mark)
 		mark.position = gate.at
 		var side: Vector3 = gate.side
 		mark.rotation.y = atan2(-side.z, side.x)
 		var number := RaceLooks.buoy(mark, course.dive)
 		RaceLooks.write_number(number, str(i + 1))
 	_draw_board(id)
+
+
+## A course that is only there for a day, like the festival swim. Its marks go under
+## `root`, which the caller frees. An empty course takes it away again.
+func day_course(id: int, course: Dictionary, root: Node3D) -> void:
+	if course.is_empty():
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and sessions.has(id):
+			_end(id, "The festival is over")
+		courses.erase(id)
+		_ready_art.erase(id)
+		if _preview == id:
+			preview(0)
+		return
+	courses[id] = course
+	if root != null and not Net.dedicated:
+		_ready_course(id, course, root)
 
 
 func _draw_board(id: int) -> void:

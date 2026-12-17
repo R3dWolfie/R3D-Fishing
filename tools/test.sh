@@ -106,6 +106,28 @@ if [ "$name" = neighbours ] || [ "$name" = visits ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = seasons ]; then
+	run_seasons() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/seasons.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	run_seasons solo --fixed-fps 60 || bad=1
+	if [ "$1" != --solo ]; then
+		roles="solo host guest"
+		run_seasons host & host=$!
+		run_seasons guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== seasons, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = races ]; then
 	run_races() {
 		role=$1; shift

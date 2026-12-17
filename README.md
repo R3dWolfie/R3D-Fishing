@@ -121,6 +121,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
+[Seasons and festivals](docs/SEASONS.md) covers the four seasons, fog, snow, northern lights and a festival in each season.
 
 ## Ideas
 
@@ -170,6 +171,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
+    tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/coop_test.sh             # two copies over the network, including rod swaps
     tools/server_test.py           # a real server with several players, bans, voice, mods
     tools/mods_test.sh             # mod lists, including ones that misbehave

@@ -3,7 +3,9 @@ extends Node3D
 
 signal said(line: String)
 
-const TITLES := ["Biggest fish", "Most kinds", "Longest fight", "Deepest catch", "Smallest fish", "Night glow", "One lure"]
+const TITLES := ["Biggest fish", "Most kinds", "Longest fight", "Deepest catch", "Smallest fish", "Night glow", "One lure", "Flower show"]
+const ROTATION := 7               # the fishing contests take turns; the flower show is Blossom day's
+const FLOWERS := 7
 const BIG_FISH := ["sprat", "butterbelly", "twain", "lampion"]
 const LURE := "bread_bead"
 const LIGHT_FISH := "nightbloom"
@@ -35,10 +37,12 @@ static func day_at() -> int:
 
 
 static func event_for(day: int) -> Dictionary:
-	var kind := posmod(day - 1, TITLES.size())
+	var kind := posmod(day - 1, ROTATION)
+	if Seasons.festival(day) == Seasons.SPRING:
+		return {"day": day, "kind": FLOWERS, "fish": ""}
 	var fish := ""
 	if kind == 0:
-		fish = BIG_FISH[posmod(floori(float(day - 1) / TITLES.size()), BIG_FISH.size())]
+		fish = BIG_FISH[posmod(floori(float(day - 1) / ROTATION), BIG_FISH.size())]
 	elif kind == 5:
 		fish = LIGHT_FISH
 	return {"day": day, "kind": kind, "fish": fish}
@@ -51,6 +55,8 @@ static func subject(event: Dictionary) -> String:
 		return FishDB.get_species(at).name if at >= 0 else ""
 	if event.kind == 6:
 		return Baits.LIST[LURE][0]
+	if event.kind == FLOWERS:
+		return "Every kind of flower counts"
 	return "Any fish"
 
 
@@ -159,6 +165,8 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 		6:
 			if Baits.item(bait) != LURE:
 				return
+		FLOWERS:
+			return
 	if score <= float(entry.score):
 		return
 	entry.score = score
@@ -169,6 +177,21 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 		if top[i].id == id:
 			_note.rpc_id(peer, "On the fishing board, place %d" % (i + 1))
 			break
+
+
+## Blossom day: a flower for the show, one of each kind. True when it was new.
+func enter_flower(peer: int, item: String) -> bool:
+	if not multiplayer.is_server():
+		return false
+	_roll()
+	var event := event_for(contest_day)
+	var entry := note_hook(peer)
+	if event.kind != FLOWERS or entry.is_empty() or entry.kinds.has(item):
+		return false
+	entry.kinds[item] = true
+	entry.score = float(entry.kinds.size())
+	_publish(_rank(event, _progress()))
+	return true
 
 
 func note_hook(peer: int) -> Dictionary:
@@ -232,6 +255,9 @@ static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
 		var score := kilos
 		match event.kind:
 			1: score = mini(slot + 1, 3 + i % 2 + int(strength > 0.0))
+			FLOWERS:
+				score = mini(slot + 1, 2 + i % 3)
+				kilos = 0.0
 			2: score = snappedf(7.0 + luck * 23.0, 0.1)
 			3: score = snappedf(2.0 + luck * 11.0, 0.1)
 			4:
@@ -246,6 +272,7 @@ static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
 static func result(kind: int, row: Dictionary) -> String:
 	match kind:
 		1: return "%d kinds  %.2f kg" % [row.score, row.weight]
+		FLOWERS: return "%d kinds" % row.score
 		2: return "%.1f s  %.2f kg" % [row.score, row.weight]
 		3: return "%.1f m  %.2f kg" % [row.score, row.weight]
 	return "%.2f kg" % row.weight
