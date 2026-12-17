@@ -2,7 +2,7 @@ class_name RacePieces
 
 const RIBBONS := ["gold_ribbon", "silver_ribbon", "shell_ribbon"]
 const SHELVES := [0.39, 0.76, 1.23]
-const CUP_RECIPE := {"at": "workbench", "gives": "race_cup", "cost": {"copper": 1, "wood": 1}, "seconds": 8.0}
+const CUP_RECIPE := {"at": "workbench", "gives": "race_cup", "cost": {"copper": 1, "wood": 1}}
 const FLOATS := ["start_bell", "race_buoy"]
 const LIBRARY := {
 	"start_bell": {"name": "Start bell", "tab": "Docks", "slot": "free", "size": Vector3(2.48, 2.25, 1.65), "cost": {"plank": 3, "copper": 2, "rope": 1}, "about": "Place first. Nearby buoys belong to this bell"},
