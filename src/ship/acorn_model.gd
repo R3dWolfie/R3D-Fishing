@@ -1,7 +1,7 @@
 class_name AcornModel
 extends RefCounted
 ## A little boat like an acorn on its side: the nut points ahead, the cap is the stern
-## and its stem steers. The sail is an oak leaf between two bent twigs. Zero is the waterline.
+## and its stem steers. The sail is a round leaf in front of two bent twigs. Zero is the waterline.
 
 const LONG := 1.72
 const WIDE := 0.98
@@ -11,8 +11,10 @@ const ALONG := 22
 const AROUND := 7
 const CAP_AT := 0.50
 const LAMP := Vector3(0, 1.17, -1.93)
-const SAIL_AT := Vector3(0, 1.70, -0.90)
-const SAIL_TALL := 1.72
+const SAIL_AT := Vector3(0, 3.40, -0.80)      # the mast tip: the leaf hangs and turns from there
+const SAIL_TALL := 1.78
+const BOOM := 0.20                # how far up the leaf its twig runs
+const CUP := 1.12                 # how far the leaf bends round the wind, in radians from the middle
 
 const NUT := Color("b86d35")
 const HONEY := Color("e2a860")
@@ -21,6 +23,8 @@ const CAP := Color("6f4a30")
 const TWIG := Color("6a4a35")
 const BRASS := Color("edbb75")
 const LEAF := Color("9cc25e")
+const HEART := Color("b9d873")     # the middle of the leaf, where the light comes through
+const RIM := Color("7fae4e")
 const VEIN := Color("dcecaa")
 const DOTS := Color("d9705f")
 
@@ -258,13 +262,12 @@ static func _twigs(k: MeshKit) -> void:
 		for side: float in [-1.0, 1.0]:
 			k.fin(bud, bud + Vector3(s * 0.12, 0.10 + side * 0.035, side * 0.05), bud + Vector3(s * 0.23, 0.10, 0), LEAF if side > 0.0 else VEIN)
 	k.blob(Vector3(0, 3.46, -0.80), Vector3(0.075, 0.07, 0.075), BRASS, 5, 8)
-	# Ties at the corners of the sail.
+	# Rope round the frame, where the twigs start to lean in.
 	for s: float in [-1.0, 1.0]:
-		for y: float in [2.02, 2.52]:
-			var t := (y - SAIL_AT.y) / SAIL_TALL
-			var twig := _twig_out(foot.x, (y - FLOOR) / (3.47 - FLOOR))
-			k.rod(Vector3(s * minf(_leaf_half(t) * 0.94, twig), y + 0.03, -0.90), Vector3(s * twig, y + 0.05, -0.78), 0.014, 0.014, 4, CREAM, false)
-			k.rod(Vector3(s * twig, y + 0.02, -0.80), Vector3(s * twig, y + 0.08, -0.80), 0.052, 0.052, 6, CREAM, false)
+		for n in 3:
+			var t := 0.50 + n * 0.022
+			var at := Vector3(s * _twig_out(foot.x, t), lerpf(FLOOR, 3.47, t), -0.80)
+			k.rod(at, at + Vector3(0, 0.05, 0), 0.050, 0.050, 7, CREAM.darkened(0.04 * n), false)
 
 
 static func _twig_out(foot: float, t: float) -> float:
@@ -296,52 +299,81 @@ static func _bow(k: MeshKit) -> void:
 			k.rod(at + Vector3(cos(a), 0, sin(a)) * r, at + Vector3(cos(b), 0, sin(b)) * r, 0.038, 0.038, 5, CREAM.darkened(0.08 + 0.05 * (i % 2)), false)
 
 
+## A round linden leaf, upside down: the tip hangs low, the stalk is tied to the mast tip.
 static func _leaf_half(t: float) -> float:
-	# An oak leaf: round lobes, broad above the middle, narrow at the stalk.
-	var body := pow(maxf(sin(PI * pow(clampf(t, 0.0, 1.0), 0.86)), 0.0), 0.70)
-	return 0.80 * body * (0.86 + 0.14 * cos((t - 0.14) * TAU * 3.4)) + 0.012
+	var body := pow(maxf(sin(PI * pow(clampf(t, 0.0, 1.0), 0.74)), 0.0), 0.60)
+	return 1.04 * body * (0.965 + 0.035 * cos(t * TAU * 6.0)) + 0.012
 
 
+## Always round with wind, so it's a sail from the side as well.
 static func _leaf(t: float, across: float) -> Vector3:
-	var half := _leaf_half(t)
-	var belly := -0.24 * (1.0 - across * across) * sin(PI * t)
-	return Vector3(across * half, t * SAIL_TALL + 0.07 * absf(across) * sin(PI * t), belly)
+	var full := pow(maxf(sin(PI * clampf(t, 0.0, 1.0)), 0.0), 0.7)
+	var round := (cos(across * CUP) - cos(CUP)) / (1.0 - cos(CUP))
+	var forward := 0.40 * (1.0 - pow(t, 2.6)) + 0.52 * full * round
+	# The leaf puffs up a little between its veins, and the tip curls.
+	forward += 0.032 * absf(sin((t - 0.10) / 0.17 * PI)) * (1.0 - across * across) * full
+	forward += 0.20 * pow(1.0 - t, 7.0)
+	return Vector3(sin(across * CUP) / sin(CUP) * _leaf_half(t), (t - 1.0) * SAIL_TALL + 0.06 * absf(across) * full, -forward)
 
 
-## The same leaf pushed out by the wind: the middle gives, the edges are held.
+## The same leaf in a gust. The edges and the twig hold, the middle gives.
 static func _blown(t: float, across: float) -> Vector3:
-	return _leaf(t, across) + Vector3(0, 0, -0.26 * sin(PI * t) * (1.0 - 0.75 * across * across))
+	var free := sin(PI * clampf((t - BOOM) / (1.0 - BOOM), 0.0, 1.0)) + 0.35 * clampf((BOOM - t) / BOOM, 0.0, 1.0)
+	return _leaf(t, across) + Vector3(0, 0, -0.17 * free * (1.0 - across * across))
 
 
 static func _sail(k: MeshKit) -> void:
 	k.parts = true
-	var rows := 26
+	var rows := 30
 	for i in rows:
 		var t0 := float(i) / rows
 		var t1 := float(i + 1) / rows
-		for j in 8:
-			var x0 := -1.0 + j * 0.25
-			var x1 := x0 + 0.25
-			var out := absf(x0 + 0.125)
-			var tone := LEAF.darkened(0.05 + 0.13 * out).lightened(0.05 * float((i / 3 + j) % 2))
-			_patch(k, [[t0, x0], [t0, x1], [t1, x1], [t1, x0]], 0.0, tone)
-	# Light veins lie on both faces: one up the middle, pairs out to the lobes.
+		for j in 12:
+			var x0 := -1.0 + j / 6.0
+			var x1 := x0 + 1.0 / 6.0
+			var out := absf(x0 + 1.0 / 12.0)
+			_patch(k, [[t0, x0], [t0, x1], [t1, x1], [t1, x0]], 0.0, HEART.lerp(LEAF, smoothstep(0.1, 0.75, out)).lerp(RIM, smoothstep(0.75, 1.0, out)))
+	# Light veins lie on both faces: one up the middle, pairs that curve out to the edge.
 	for i in rows:
 		var t0 := float(i) / rows
 		var t1 := float(i + 1) / rows
-		var w0 := lerpf(0.060, 0.016, t0) / (_leaf_half(t0) + 0.06)
-		var w1 := lerpf(0.060, 0.016, t1) / (_leaf_half(t1) + 0.06)
-		_patch(k, [[t0, -w0], [t0, w0], [t1, w1], [t1, -w1]], 0.014, VEIN)
-	for pair in 4:
-		var from := 0.13 + pair * 0.19
+		var w0 := lerpf(0.020, 0.044, t0) / (_leaf_half(t0) + 0.05)
+		var w1 := lerpf(0.020, 0.044, t1) / (_leaf_half(t1) + 0.05)
+		_patch(k, [[t0, -w0], [t0, w0], [t1, w1], [t1, -w1]], 0.016, VEIN)
+	for pair in 5:
+		var from := 0.88 - pair * 0.17
 		for side: float in [-1.0, 1.0]:
-			for n in 4:
-				var a := n / 4.0
-				var b := (n + 1) / 4.0
-				var thin := 0.013 - 0.0022 * n
-				var ta := from + 0.17 * a
-				var tb := from + 0.17 * b
-				_patch(k, [[ta - thin, side * a * 0.84], [tb - thin, side * b * 0.84], [tb + thin, side * b * 0.84], [ta + thin, side * a * 0.84]], 0.012, VEIN)
+			for n in 5:
+				var a := n / 5.0
+				var b := (n + 1) / 5.0
+				var thin := 0.013 - 0.0021 * n
+				var ta := from - 0.13 * a * (1.6 - 0.6 * a)
+				var tb := from - 0.13 * b * (1.6 - 0.6 * b)
+				if tb > 0.02:
+					_patch(k, [[ta - thin, side * a * 0.88], [tb - thin, side * b * 0.88], [tb + thin, side * b * 0.88], [ta + thin, side * a * 0.88]], 0.014, VEIN)
+	k.part = -1.0
+	# A soft rolled edge all the way round.
+	for side: float in [-1.0, 1.0]:
+		for i in rows:
+			k.rod(_leaf(float(i) / rows, side), _leaf(float(i + 1) / rows, side), 0.026, 0.026, 5, RIM, false)
+	# The twig that keeps it open, with a rope and a bead at each end.
+	var last := _leaf(BOOM, -1.0) + Vector3(-0.13, 0.05, 0.03)
+	for i in 13:
+		var across := -1.0 + i / 6.0
+		var next := _leaf(BOOM, across) + Vector3(0, 0, 0.045)
+		k.rod(last, next, 0.036, 0.036, 6, TWIG.lightened(0.05 * (i % 3)), false)
+		last = next
+	k.rod(last, _leaf(BOOM, 1.0) + Vector3(0.13, 0.05, 0.03), 0.036, 0.026, 6, TWIG, true)
+	for side: float in [-1.0, 1.0]:
+		var end := _leaf(BOOM, side) + Vector3(side * 0.06, 0.01, 0.04)
+		for n in 2:
+			k.rod(end + Vector3(side * 0.03 * n, -0.045, 0), end + Vector3(side * 0.03 * n, 0.045, 0), 0.046, 0.046, 7, CREAM.darkened(0.14 + 0.06 * n), false)
+		k.rod(end, end - Vector3(0, 0.20, 0), 0.011, 0.011, 4, CREAM, false)
+		k.blob(end - Vector3(0, 0.23, 0), Vector3.ONE * 0.045, DOTS, 5, 8)
+	# The stalk, tied on.
+	k.rod(_leaf(0.96, 0.0), Vector3(0, 0.07, -0.02), 0.030, 0.038, 6, VEIN.darkened(0.12), false)
+	for n in 2:
+		k.rod(Vector3(0, -0.07 + n * 0.045, -0.03), Vector3(0, -0.03 + n * 0.045, -0.03), 0.060, 0.060, 7, CREAM.darkened(0.05 * n), false)
 	k.part = 0.0
 
 

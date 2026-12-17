@@ -801,6 +801,9 @@ func _acorn_shots() -> void:
 	for pose: Array in [
 		["acorn_bow", Vector3(2.6, 0.9, -4.0), 1.1],
 		["acorn_side", Vector3(-5.0, 0.6, 0.2), 1.2],
+		["acorn_sail_side", Vector3(-3.4, 1.2, -0.6), 2.2],
+		["acorn_sail_front", Vector3(1.6, 1.0, -4.4), 2.2],
+		["acorn_sail_back", Vector3(0.9, 0.9, 1.9), 2.3],
 		["acorn_stern", Vector3(1.5, 0.8, 4.4), 1.0],
 		["acorn_above", Vector3(2.2, 3.1, 2.6), 0.3],
 		["acorn_below", Vector3(3.3, -2.6, 2.2), 0.3],
