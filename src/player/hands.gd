@@ -106,6 +106,7 @@ func _physics_process(delta: float) -> void:
 		return
 	keys = _held_keys()
 	if player.angler.state == Angler.State.FIGHT:
+		keys = ""                    # they stand under the line's own bar then
 		return
 	var scoop := player.world.shoal.net_target(player)
 	if scoop >= 0:

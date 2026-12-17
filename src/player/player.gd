@@ -809,7 +809,7 @@ func near_ladder() -> bool:
 
 func speed_up() -> float:
 	# Being thirsty makes you a little slow, nothing worse.
-	return (1.18 if Save.buffs.has("legs") else 1.0) * (0.86 if parched() else 1.0)
+	return (1.18 if Save.buffs.has("legs") else 1.0) * (1.0 if not parched() else (0.95 if swimming else 0.86))
 
 
 func parched() -> bool:

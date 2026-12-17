@@ -805,7 +805,8 @@ func _physics_process(delta: float) -> void:
 		latest = my_ship
 	var move := Vector2.ZERO
 	var rise := 0.0
-	if my_ship != null and not me.frozen and not Controls.menu_open:
+	# With a fish on, both paws are on the rod and the ship drifts.
+	if my_ship != null and not me.frozen and not Controls.menu_open and me.angler.state != Angler.State.FIGHT:
 		move = Controls.move_vector()
 		rise = float(Controls.held("up")) - float(Controls.held("down"))
 	_helper_left -= delta

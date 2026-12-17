@@ -45,6 +45,15 @@ var _prefetch := false
 var _close_after_prefetch := false
 
 
+## Knobs, wheels and pedals rest off the middle, and the engine lets any stick move
+## through buttons and text fields.
+func _enter_tree() -> void:
+	for action: StringName in InputMap.get_actions():
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventJoypadMotion or event is InputEventJoypadButton:
+				InputMap.action_erase_event(action, event)
+
+
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_window().min_size = Vector2i(900, 600)

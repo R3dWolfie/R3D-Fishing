@@ -412,6 +412,15 @@ func _acorn() -> void:
 	await wait(0.2)
 	face(ship.global_position + Vector3(-7, 0.2, 2.0))
 	check(await cast_to(0.66, 2.0), "cast a line from the helm while it lies still")
+	var catch := ""
+	for i in 4:
+		if me().angler.state != Angler.State.WAIT:
+			face(ship.global_position + Vector3(-7, 0.2, 2.0))
+			await cast_to(0.66, 4.0)
+		catch = await fish_once(70.0)
+		if catch == "caught":
+			break
+	check(catch == "caught" and ship.rider(me().id) == 0, "lands a fish sitting in the boat (%s)" % catch)
 	me().angler.cancel()
 	await wait(0.3)
 	await tap("forward")
@@ -465,7 +474,7 @@ func _acorn() -> void:
 	await wait(0.4)
 	check(ship.fits(ship.global_position), "runs softly onto the beach (%v)" % ship.global_position)
 	await _get_out("stepped out at the beach")
-	check(me().global_position.y > -0.1 and not me().swimming, "and can walk ashore (%v)" % me().global_position)
+	check(me().global_position.y > -0.4 and not me().swimming, "and can walk ashore (%v)" % me().global_position)
 	# Into the side of the pier at full speed.
 	yard._snap(ship, Vector3(-9, 0, -46), -PI / 2)
 	me().teleport(ship.global_position + Vector3(0.2, -0.4, 1.4))

@@ -216,6 +216,7 @@ func _lurker() -> void:
 	for i in 12:
 		var deep := i % 2 == 1
 		Save.food = 100.0
+		Save.drink = 100.0
 		l._calm = 0.0
 		l.mode = Lurker.Mode.PATROL
 		me().oxygen = 140.0
