@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes every sound in assets/sounds from scratch. Needs numpy."""
-import pathlib, wave
+import pathlib, sys, wave
 import numpy as np
 
 SR = 32000
@@ -24,7 +24,22 @@ def save(name, x, peak=0.8, fade=True):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((x * 32767).astype("<i2").tobytes())
 
+def wind_loops():
+    random = np.random.default_rng(504)
+    x = t(12)
+    air = band(random.uniform(-1, 1, len(x)), 85, 630)
+    leaves = band(random.uniform(-1, 1, len(x)), 560, 4100)
+    flutter = (0.64 + 0.19 * np.sin(2 * np.pi * x * 29 / 12)
+               + 0.17 * np.cos(2 * np.pi * x * 43 / 12))
+    save("wind", air, 0.43, fade=False)
+    save("wind_rustle", leaves * flutter, 0.30, fade=False)
+
+
 OUT.mkdir(parents=True, exist_ok=True)
+wind_loops()
+if sys.argv[1:] == ["--wind-only"]:
+    sys.exit(0)
+
 x = t(0.05); save("click", np.sign(np.sin(2 * np.pi * 900 * x)) * np.exp(-x / 0.01), 0.4)
 x = t(0.04); save("tick", sweep(x, 1900, 1200) * np.exp(-x / 0.008), 0.5)
 x = t(0.035); save("reel", band(noise(len(x)), 1500, 6000) * np.exp(-x / 0.006) + 0.5 * sweep(x, 2400, 1800) * np.exp(-x / 0.006), 0.6)

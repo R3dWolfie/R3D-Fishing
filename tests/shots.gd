@@ -49,6 +49,11 @@ func _ready() -> void:
 	Net.play_solo()
 	open_test_ideas()
 	world.lurker._calm = 999.0
+	if only.is_empty() or Array(only).any(func(title: String) -> bool: return title.begins_with("wind_")):
+		await _wind_views()
+		if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("wind_")):
+			finish()
+			return
 	showcase()
 	await wait(0.4)
 	Save.line_level = 1
@@ -643,6 +648,37 @@ func showcase() -> void:
 
 func wanted(title: String) -> bool:
 	return only.is_empty() or title in only
+
+
+func _wind_views() -> void:
+	# Freeze the clock and keep the nearest palm 20 m from the camera.
+	world.clock.set_process(false)
+	me().set_physics_process(false)
+	me().teleport(Vector3(14.3, 1.2, -37.6))
+	face(Vector3(14.27, 4.0, -17.66))
+	var was := Controls.clean
+	var sway: float = Settings.now.sway
+	Controls.clean = true
+	Settings.put("sway", 0.0)
+	for pass_info: Array in [["wind_beach", 168.0], ["wind_gust", 173.0]]:
+		for i in 4:
+			var title := "%s_%d" % [pass_info[0], i]
+			if wanted(title):
+				Clock.now = pass_info[1] + i * 0.4
+				await get_tree().process_frame
+				await get_tree().process_frame
+				await snap(title)
+	if wanted("wind_pier"):
+		Clock.now = 219.0
+		me().teleport(Vector3(-10.2, 2.6, -64.0))
+		face(Vector3(-0.65, 2.1, -56.7))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await snap("wind_pier")
+	Settings.put("sway", sway)
+	Controls.clean = was
+	world.clock.set_process(true)
+	me().set_physics_process(true)
 
 
 func view(title: String, from: Vector3, to: Vector3, time: float, tool := "rod", after := 0.6) -> void:

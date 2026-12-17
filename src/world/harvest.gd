@@ -65,7 +65,19 @@ func _ready() -> void:
 		node.transform = Transform3D(turn.scaled(Vector3.ONE * float(n[4])), at)
 		var mi := MeshInstance3D.new()
 		mi.mesh = meshes[kind]
-		mi.material_override = swaying if kind == "kelp" else (world.scenery.plants if kind in Items.FLOWERS else paint)
+		if kind in ["palm", "pine"]:
+			mi.material_override = Scenery.tree_material(kind)
+			mi.extra_cull_margin = 2.5
+		elif kind == "kelp":
+			mi.material_override = swaying
+			mi.extra_cull_margin = 0.65
+		elif kind in Items.FLOWERS or kind == "tuft":
+			mi.material_override = world.scenery.plants
+			mi.extra_cull_margin = 0.85
+		else:
+			mi.material_override = paint
+		if n.size() > 5 and world.caves.is_inside(at + Vector3.UP * 0.3):
+			mi.set_instance_shader_parameter("wind_shelter", true)
 		Settings.draw_until(mi, KINDS[kind].range)
 		node.add_child(mi)
 		if kind == "crystal":
@@ -216,14 +228,19 @@ static func loot(kind: String) -> Dictionary:
 
 @rpc("authority", "reliable", "call_local")
 func _struck(i: int) -> void:
-	strike(_nodes[i], middle(i), KINDS[kinds[i]].tool == "axe")
+	var wood: bool = KINDS[kinds[i]].tool == "axe"
+	strike(_nodes[i].get_child(0) if wood else _nodes[i], middle(i), wood)
 
 
 func strike(node: Node3D, at: Vector3, wood: bool) -> void:
 	Sfx.play_at("chop" if wood else "clink", at, 2.0, randf_range(0.9, 1.1), 50.0)
 	chips(at, Color("c4986a") if wood else Color("a9a3b0"))
 	var rest := Vector3(0, node.rotation.y, 0)
+	var before: Tween = node.get_meta("strike", null) if node.has_meta("strike") else null
+	if before != null and before.is_valid():
+		before.kill()
 	var t := node.create_tween()
+	node.set_meta("strike", t)
 	t.tween_property(node, "rotation", rest + Vector3(0.03, 0, 0.03), 0.05)
 	t.tween_property(node, "rotation", rest, 0.15)
 
@@ -308,12 +325,15 @@ static func _mesh(kind: String) -> ArrayMesh:
 	rng.seed = hash(kind)
 	match kind:
 		"palm":
+			k.parts = true
 			var p := Vector3.ZERO
 			for i in 6:
 				var q := p + Vector3(0.45 * (0.3 + i * 0.16), 0.85, 0)
 				k.rod(p, q, 0.24 - i * 0.02, 0.22 - i * 0.02, 6, Color("9a7350").lightened(0.06 * (i % 2)))
 				p = q
+			k.away = p
 			for i in 8:
+				k.part = i + 1.0
 				var a := TAU * i / 8.0
 				var out := Vector3(cos(a), 0, sin(a))
 				var side := out.cross(Vector3.UP) * 0.42
@@ -322,12 +342,15 @@ static func _mesh(kind: String) -> ArrayMesh:
 				var green := Color("5c9e48").lerp(Color("7bbd55"), rng.randf())
 				k.fin(p, mid + side, mid - side, green)
 				k.fin(mid + side, tip, mid - side, green.darkened(0.08))
+			k.part = 9.0
 			for i in 3:
 				k.blob(p + Vector3(cos(i * 2.1) * 0.25, -0.2, sin(i * 2.1) * 0.25), Vector3.ONE * 0.18, Color("6e4a30"), 4, 5)
 		"pine":
+			k.parts = true
 			k.rod(Vector3.ZERO, Vector3(0, 2.2, 0), 0.32, 0.22, 7, Color("6f4f3a"))
 			for i in 4:
 				var y := 1.5 + i * 1.35
+				k.part = i + 1.0
 				k.rod(Vector3(0, y, 0), Vector3(0, y + 2.1, 0), 1.75 - i * 0.36, 0.04, 8, Color("3f7a52").lerp(Color("5c9c63"), i / 4.0))
 		"boulder":
 			k.blob(Vector3(0, 0.45, 0), Vector3(1.15, 0.95, 1.0), Color("8b8990"), 4, 6, 0.16, rng)

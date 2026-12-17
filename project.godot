@@ -65,6 +65,27 @@ lamp_call={
 "value": Vector4(0, 0, 0, -100)
 }
 
+wind={
+"type": "vec4",
+"value": Vector4(0.819152, -0.573576, 0, 0)
+}
+wind_clouds={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+wind_rotor={
+"type": "float",
+"value": 0.0
+}
+wind_steps={
+"type": "sampler2D",
+"value": ""
+}
+wind_steps_time={
+"type": "float",
+"value": 0.0
+}
+
 [audio]
 
 driver/enable_input=true

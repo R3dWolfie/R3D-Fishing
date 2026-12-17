@@ -62,6 +62,13 @@ func fin(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	tri(a, c, b, col)
 
 
+func cloth(a: Vector3, tip: Vector3, b: Vector3, flutter: Vector3, phase: float, col: Color) -> void:
+	part = phase
+	tri_to(a, tip, b, a, tip + flutter, b, col)
+	tri_to(a, b, tip, a, b, tip + flutter, col)
+	part = 0.0
+
+
 func box(center: Vector3, size: Vector3, col: Color, turn := Basis.IDENTITY) -> void:
 	var h := size * 0.5
 	var p: Array[Vector3] = []

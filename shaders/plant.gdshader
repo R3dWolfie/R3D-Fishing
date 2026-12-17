@@ -1,19 +1,28 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // Grass and flowers. They sway, and they don't grow up through floors.
-uniform float sway = 0.12;
 uniform sampler2D floors : filter_nearest, repeat_disable;
-global uniform float wave_time;
+#include "wind.gdshaderinc"
+#include "grass_steps.gdshaderinc"
+instance uniform bool wind_shelter = false;
 
 void vertex() {
 	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	float f = texelFetch(floors, ivec2(floor(root.xz / 3.0 + 0.5)) + 168, 0).r;
+	ivec2 cell = ivec2(floor(root.xz / 3.0 + 0.5)) + 168;
+	float f = texelFetch(floors, clamp(cell, ivec2(0), ivec2(335)), 0).r;
 	if (abs(f - 0.05 - root.y) < 1.35) {
 		VERTEX = vec3(0.0);
-	} else {
-		float k = VERTEX.y * VERTEX.y * sway;
-		VERTEX.x += sin(wave_time * 1.6 + root.x * 0.5 + root.z * 0.2) * k;
-		VERTEX.z += cos(wave_time * 1.3 + root.z * 0.6) * k * 0.7;
+	} else if (!wind_shelter) {
+		float phase = wind.w * 2.35 - dot(root.xz, vec2(0.133, -0.09));
+		vec2 windward = wind.xy * wind_strength(root, wind.w) * (0.75 + 0.28 * sin(phase));
+		float height = max(VERTEX.y, 0.0);
+		vec2 push = windward * height * min(1.0, height * 1.8);
+		vec3 near = root - MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+		if (dot(near, near) < 610.0) {
+			push += grass_step(root) * min(1.0, height * 2.0);
+		}
+		VERTEX += wind_horizontal(MODEL_MATRIX, push * length(MODEL_MATRIX[1].xyz));
+		VERTEX.y -= min(height * 0.32, dot(push, push) / max(2.0 * height, 0.1));
 	}
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.65));
 }

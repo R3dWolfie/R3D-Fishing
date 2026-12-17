@@ -1,6 +1,6 @@
 class_name Scenery
 extends Node3D
-## Everything that just sits there: pier, shop, trees, rocks, plants, the wreck.
+## Pier, shop, plants and other scenery.
 
 const DECK := 1.3
 ## On the building grid, so decks and houses can carry straight on from it.
@@ -13,13 +13,26 @@ const LADDERS := [[Vector2(1.85, -56), Vector3.LEFT], [Vector2(-1.85, -42), Vect
 const SHOP := Vector3(-9.5, 0, -19)
 const LIGHTHOUSE := Vector3(-289, 0, -30)
 
+enum Motion { STILL, PALM, PINE, STEM, CLOTH, CLOUD, HANG, ROPE, LETTERS, ROTOR }
+
+static var _wind_materials := {}
+
 var terrain: Terrain
+var wind: Wind
 var shop_spot := Vector3.ZERO
 var shopkeeper: Critter
 var light_door := Vector3.ZERO
 var beam := Node3D.new()           # the lighthouse light, once it burns again
 var _rng := RandomNumberGenerator.new()
 var _paint: ShaderMaterial
+var _moored: MeshInstance3D
+var _mooring: MeshInstance3D
+var _pier_light: OmniLight3D
+var _drift := Node3D.new()
+const MOORING := Vector3(-1.4, 1.38, -55.2)
+const BOAT_AT := Vector3(-4.0, -0.49, -53.9)
+const BOAT_BOW := Vector3(0, 1.62, -3.0)
+const PIER_HINGE := Vector3(0.65, 3.97, -61.1)
 var plants := ShaderMaterial.new()      # grass and flowers: stays out of houses
 
 
@@ -35,6 +48,8 @@ func _ready() -> void:
 	_wrecks()
 	_smokers()
 	_clouds()
+	_shore_motion()
+	_moored_boat()
 
 
 static func material(sway := 0.0) -> ShaderMaterial:
@@ -42,6 +57,20 @@ static func material(sway := 0.0) -> ShaderMaterial:
 	m.shader = preload("res://shaders/lowpoly.gdshader")
 	m.set_shader_parameter("sway", sway)
 	return m
+
+
+static func moving(mode: Motion, anchor := 0.0) -> ShaderMaterial:
+	var key := Vector2(mode, anchor)
+	if not _wind_materials.has(key):
+		var m := material()
+		m.set_shader_parameter("deform", mode)
+		m.set_shader_parameter("wind_anchor", anchor)
+		_wind_materials[key] = m
+	return _wind_materials[key]
+
+
+static func tree_material(kind: String) -> ShaderMaterial:
+	return moving(Motion.PALM if kind == "palm" else Motion.PINE)
 
 
 func _show(kit: MeshKit, at := Transform3D.IDENTITY, solid := false) -> MeshInstance3D:
@@ -100,18 +129,29 @@ func _pier() -> void:
 	var ramp := Basis(Vector3.RIGHT, -atan2(-DECK + 0.45, 5.0))
 	kit.box(Vector3(0, DECK * 0.5 + 0.2, PIER_START + 2.4), Vector3(PIER_HALF * 2, 0.14, 5.1), wood[0], ramp)
 	_solid_box(Vector3(0, DECK * 0.5 + 0.2, PIER_START + 2.4), Vector3(PIER_HALF * 2, 0.14, 5.1), ramp)
+	kit.rod(MOORING - Vector3.UP * 0.1, MOORING + Vector3.UP * 0.1, 0.07, 0.055, 6, Color("70543b"))
+	kit.rod(MOORING + Vector3(0, 0.06, -0.14), MOORING + Vector3(0, 0.06, 0.14), 0.04, 0.04, 5, Color("70543b"))
 	# Lamp at the far end, so there is something to swim home to.
 	var post := Vector3(PIER_HALF - 0.1, DECK, PIER_END + 0.4)
 	kit.rod(post, post + Vector3(0, 2.6, 0), 0.08, 0.06, 5, Color("5b4636"))
-	kit.box(post + Vector3(0, 2.75, 0), Vector3(0.36, 0.4, 0.36), MeshKit.glow(Color("ffd27a"), 0.9))
+	kit.rod(post + Vector3(0, 2.6, 0), PIER_HINGE, 0.055, 0.045, 5, Color("5b4636"))
 	_show(kit)
 	_solid_box(Vector3(0, DECK - 0.1, (PIER_START + PIER_END) * 0.5), Vector3(PIER_HALF * 2, 0.2, PIER_START - PIER_END))
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color("ffcf87")
-	lamp.omni_range = 16.0
-	lamp.light_energy = 2.0
-	lamp.position = post + Vector3(0, 2.8, 0)
-	add_child(lamp)
+	var lantern := MeshKit.new()
+	lantern.rod(Vector3.ZERO, Vector3(0, -0.46, 0), 0.023, 0.023, 6, Color("5b4636"))
+	lantern.box(Vector3(0, -0.66, 0), Vector3(0.32, 0.4, 0.32), MeshKit.glow(Color("ffd27a"), 0.9))
+	for y: float in [-0.44, -0.88]:
+		lantern.box(Vector3(0, y, 0), Vector3(0.38, 0.08, 0.38), Color("5b4636"))
+	for x: float in [-0.17, 0.17]:
+		for side: float in [-0.17, 0.17]:
+			lantern.rod(Vector3(x, -0.44, side), Vector3(x, -0.88, side), 0.02, 0.02, 4, Color("725740"))
+	_show(lantern, Transform3D(Basis.IDENTITY, PIER_HINGE)).material_override = moving(Motion.HANG)
+	_pier_light = OmniLight3D.new()
+	_pier_light.light_color = Color("ffcf87")
+	_pier_light.omni_range = 16.0
+	_pier_light.light_energy = 2.0
+	_pier_light.position = PIER_HINGE + Vector3.DOWN * 0.66
+	add_child(_pier_light)
 
 
 func _shop() -> void:
@@ -198,6 +238,7 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 		node.material_override = mat
 		Settings.draw_until(node, 190.0)
 		if mat == plants:
+			node.extra_cull_margin = 0.85
 			node.add_to_group("meadow")
 			mm.visible_instance_count = ceili(mm.instance_count * Settings.now.plants)
 		add_child(node)
@@ -333,6 +374,42 @@ func _lighthouse() -> void:
 func _process(delta: float) -> void:
 	if beam.visible:
 		beam.rotate_y(delta * 0.5)
+	if wind != null and not Net.dedicated:
+		_move_mooring()
+		_drift.visible = Settings.now.plants > 0.3
+
+
+func _moored_boat() -> void:
+	var hull := MeshKit.new()
+	boat(hull, Color("438a87"), Color("f6e0bc"), 0.83)
+	_moored = _show(hull, Transform3D(Basis.IDENTITY, BOAT_AT))
+	var line := MeshKit.new()
+	for i in 8:
+		line.rod(Vector3.FORWARD * i / 8.0, Vector3.FORWARD * (i + 1) / 8.0, 0.026, 0.026, 5, Color("c7a579"), false)
+	_mooring = _show(line)
+	_mooring.extra_cull_margin = 0.5
+	_mooring.material_override = moving(Motion.ROPE)
+
+
+func _move_mooring() -> void:
+	var push := Wind.sample(BOAT_AT, wind.air)
+	var swell := Ocean.height(BOAT_AT.x, BOAT_AT.z)
+	var turn := Basis(Vector3.UP, -0.56 + push.x * 0.07)
+	var side := turn.x
+	var front := turn.z
+	var roll := Ocean.height(BOAT_AT.x + side.x, BOAT_AT.z + side.z) - swell
+	var pitch := Ocean.height(BOAT_AT.x + front.x, BOAT_AT.z + front.z) - swell
+	_moored.basis = turn * Basis.from_euler(Vector3(-pitch * 0.85, 0, roll * 1.3 + push.y * 0.045))
+	_moored.position = BOAT_AT + Vector3(push.x * 0.23, swell * 0.88, push.y * 0.23)
+	var bow := _moored.transform * (BOAT_BOW * 0.83)
+	var reach := bow - MOORING
+	_mooring.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), MOORING)
+	_mooring.set_instance_shader_parameter("rope_slack", clampf(0.53 - reach.length() * 0.12, 0.08, 0.42))
+	var lamp_push := Wind.sample(PIER_HINGE, wind.air)
+	var sideways := Vector2(-wind.air.y, wind.air.x)
+	var phase := wind.now * 2.05 - Vector2(0.109, -0.075).dot(Vector2(PIER_HINGE.x, PIER_HINGE.z))
+	var tilt := (lamp_push * (0.72 + 0.32 * sin(phase)) + sideways * lamp_push.length() * 0.42 * sin(phase * 0.82 + 0.8)) * 0.26
+	_pier_light.position = PIER_HINGE + Vector3(tilt.x * 0.66, -0.66, tilt.y * 0.66)
 
 
 ## A planked hull, bow toward -Z, about 6 m long at size 1. A small one is a rowing
@@ -454,3 +531,70 @@ func _clouds() -> void:
 		var a := TAU * i / 11.0 + _rng.randf_range(-0.2, 0.2)
 		var mi := _show(kit, Transform3D(Basis(Vector3.UP, -a + PI / 2), Vector3(cos(a) * 620, _rng.randf_range(90, 230), sin(a) * 620)))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = moving(Motion.CLOUD)
+		mi.extra_cull_margin = 1800.0
+
+
+func _shore_motion() -> void:
+	add_child(_drift)
+	var shrubs := MeshKit.new()
+	for i in 7:
+		var angle := i * 2.4
+		var radius := 0.32 + 0.16 * sin(i * 4.2)
+		var at := Vector3(cos(angle) * radius, 0.35 + 0.14 * cos(i * 3.3), sin(angle) * radius)
+		shrubs.blob(at, Vector3(0.38, 0.48, 0.35), Color("668b51").lightened(i * 0.024), 4, 6)
+	var shrub_mesh := shrubs.commit()
+	for island: String in ["Home Island", "Lighthouse Isle"]:
+		_scatter(shrub_mesh, island, 32, 1.7, 7.0, 0.5, Vector2(0.62, 1.0), plants, 0.05)
+		_shore_drift(island, false)
+		_shore_drift(island, true)
+
+
+func _shore_drift(zone: String, sand: bool) -> void:
+	var spots := PackedVector3Array()
+	var rect := SeaMap.zone_rect(zone)
+	var center := Vector3(rect[1], 0, rect[2])
+	for i in (24 if sand else 38):
+		var at := _spot(rect, 0.45 if sand else 1.55, 1.45 if sand else 7.0, 0.36)
+		if at != Vector3.INF:
+			spots.append(at)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	mm.mesh = quad
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, spots[i] - center))
+		mm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), 0))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.position = center
+	node.extra_cull_margin = 15.0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.material_override = drift_material(1 if sand else 0)
+	Settings.draw_until(node, 100.0)
+	_drift.add_child(node)
+
+
+static func drift_material(kind: int) -> ShaderMaterial:
+	if not _wind_materials.has(kind):
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/wind_drift.gdshader")
+		mat.set_shader_parameter("kind", kind)
+		_wind_materials[kind] = mat
+	return _wind_materials[kind]
+
+
+static func smoke_mesh() -> ArrayMesh:
+	if not _wind_materials.has("smoke mesh"):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 5:
+			for uv: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
+				surface.set_uv(uv)
+				surface.set_uv2(Vector2(i / 5.0, 0.0))
+				surface.add_vertex(Vector3(uv.x - 0.5, uv.y - 0.5, 0))
+		_wind_materials["smoke mesh"] = surface.commit()
+	return _wind_materials["smoke mesh"]

@@ -31,6 +31,7 @@ const POWER_REACH := 18.0
 const POWER_LOAD := 5             # machines per wind turbine
 const TRAP_ROOM := 4
 const TRAP_EVERY := Vector2(70, 130)
+const SMOKE_TILE := 24.0
 const WET_FOR := 240.0
 const SPRINKLER_REACH := 4.5
 const SPRINKLER_PIPE := 9.0
@@ -86,6 +87,11 @@ var _dug_map: ImageTexture
 var _door_map: ImageTexture
 var _floor_map: ImageTexture
 var _glass: StandardMaterial3D
+var _wind_rooms := {}
+var _wet_crop: ShaderMaterial
+var _smoke_sources := {}
+var _smoke_tiles := {}
+var _smoke_dirty := {}
 var _progress := Progress.new()
 
 
@@ -93,6 +99,8 @@ func _ready() -> void:
 	_progress.name = "CharacterProgress"
 	add_child(_progress)
 	_wood = Scenery.material()
+	_wet_crop = Scenery.material(0.9)
+	_wet_crop.set_shader_parameter("wind_anchor", 0.42)
 	_pool = ShaderMaterial.new()
 	_pool.shader = preload("res://shaders/pool.gdshader")
 	_glass = StandardMaterial3D.new()
@@ -119,6 +127,11 @@ func reset() -> void:
 		p.node.queue_free()
 	pieces.clear()
 	strangers.clear()
+	for tile: MultiMeshInstance3D in _smoke_tiles.values():
+		tile.queue_free()
+	_smoke_sources.clear()
+	_smoke_tiles.clear()
+	_smoke_dirty.clear()
 	sleepers.clear()
 	_next_id = 1
 	_clear_slots()
@@ -173,6 +186,48 @@ func is_dug(c: Vector3i) -> bool:
 ## A closed, dry room: a pod in the water or a room in the rock.
 func is_room(c: Vector3i) -> bool:
 	return kind_in(key(c, 1)) in ["pod", "dug"]
+
+
+func wind_room(at: Vector3) -> bool:
+	var cell := Pieces.cell_of(at)
+	return is_room(cell) or _wind_rooms.has(cell)
+
+
+func _update_wind_rooms() -> void:
+	_wind_rooms.clear()
+	var covered := {}
+	for p: Piece in pieces.values():
+		if p.kind in ["roof", "floor", "hatch"]:
+			covered[p.cell - Vector3i.UP] = true
+	var visited := {}
+	for first: Vector3i in covered:
+		if visited.has(first):
+			continue
+		var room: Array[Vector3i] = [first]
+		visited[first] = true
+		var open := false
+		var i := 0
+		while i < room.size():
+			var cell := room[i]
+			i += 1
+			for d in 4:
+				if kind_in(edge_key(cell, d)) in ["wall", "window", "door"]:
+					continue
+				var side := cell + Pieces.DIRS[d]
+				if not covered.has(side):
+					open = true
+				elif not visited.has(side):
+					visited[side] = true
+					room.append(side)
+		if not open:
+			for cell in room:
+				_wind_rooms[cell] = true
+
+
+func _wind_mesh(p: Piece, mesh: MeshInstance3D) -> void:
+	mesh.set_meta("wind", true)
+	mesh.extra_cull_margin = maxf(mesh.extra_cull_margin, 0.85)
+	mesh.set_instance_shader_parameter("wind_shelter", world.wind_sheltered(p.at() + Vector3.UP * 0.65))
 
 
 ## What's just past one side of a cell: "rock", "wet" or "open".
@@ -768,6 +823,16 @@ func _update_holes() -> void:
 	for m: ShaderMaterial in [world.terrain.mat, world.caves.mat]:
 		m.set_shader_parameter("dug", _dug_map)
 		m.set_shader_parameter("doors", _door_map)
+	_update_wind_rooms()
+	for p: Piece in pieces.values():
+		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "turbine"] and not Trees.SECONDS.has(p.kind):
+			continue
+		for child: Node in p.node.get_children():
+			if child is MeshInstance3D and child.has_meta("wind") and not child.is_queued_for_deletion():
+				_wind_mesh(p, child)
+	for sources: Dictionary in _smoke_sources.values():
+		for id: int in sources.keys():
+			_smoke_emit(pieces[id], true)
 
 
 # ------------------------------------------------------------------ chests as shared stock
@@ -1492,6 +1557,8 @@ func _remove(id: int) -> void:
 	if p.node != null:
 		p.node.queue_free()
 	pieces.erase(id)
+	if p.kind in ["campfire", "kiln"]:
+		_smoke_emit(p, false)
 	if Pieces.LIST[p.kind].slot != "free":
 		slots.erase(slot_key(p.kind, p.cell, p.dir))
 		_measure()
@@ -1791,6 +1858,14 @@ func _model(p: Piece) -> void:
 		_:
 			if p.kind == "sprinkler":
 				_mesh(root, Pieces.plain("sprinkler_post"))
+			elif p.kind == "sign":
+				_mesh(root, Pieces.plain("sign_post"))
+			elif p.kind == "lamp":
+				_mesh(root, Pieces.plain("lamp_post"))
+			elif p.kind == "bunting":
+				_wind_mesh(p, _mesh(root, Pieces.plain(p.kind), Scenery.moving(Scenery.Motion.CLOTH)))
+			elif p.kind == "flower_bed":
+				_wind_mesh(p, _mesh(root, Pieces.plain(p.kind), Scenery.moving(Scenery.Motion.STEM, 0.22)))
 			elif not p.kind in ["aquarium", "castle"]:
 				_mesh(root, Pieces.plain(p.kind))
 			p.parts["body"] = body
@@ -1868,6 +1943,93 @@ func _banks(p: Piece, root: Node3D, body: StaticBody3D) -> void:
 		_mesh(root, kit.commit())
 
 
+func _smoke_emit(p: Piece, lit: bool) -> void:
+	if Net.dedicated:
+		return
+	var cell := Vector2i(floori(p.pos.x / SMOKE_TILE), floori(p.pos.z / SMOKE_TILE))
+	var list: Dictionary = _smoke_sources.get(cell, {})
+	if lit:
+		var at := p.pos + Vector3.UP * (0.47 if p.kind == "campfire" else 1.94)
+		var sheltered := world.wind_sheltered(p.pos + Vector3.UP * 0.65)
+		var source := Vector4(at.x, at.y, at.z, float(sheltered))
+		if list.has(p.id) and list[p.id] == source:
+			return
+		list[p.id] = source
+		_smoke_sources[cell] = list
+	elif not list.erase(p.id):
+		return
+	if _smoke_dirty.is_empty():
+		_rebuild_smoke.call_deferred()
+	_smoke_dirty[cell] = true
+
+
+func _rebuild_smoke() -> void:
+	for cell: Vector2i in _smoke_dirty:
+		var sources: Dictionary = _smoke_sources[cell]
+		var tile: MultiMeshInstance3D = _smoke_tiles.get(cell)
+		if sources.is_empty():
+			if tile != null:
+				tile.queue_free()
+			_smoke_tiles.erase(cell)
+			_smoke_sources.erase(cell)
+			continue
+		if tile == null:
+			tile = MultiMeshInstance3D.new()
+			tile.position = Vector3(cell.x + 0.5, 0.0, cell.y + 0.5) * SMOKE_TILE
+			tile.extra_cull_margin = 4.0
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tile.material_override = Scenery.drift_material(2)
+			Settings.draw_until(tile, 55.0)
+			add_child(tile)
+			_smoke_tiles[cell] = tile
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = Scenery.smoke_mesh()
+		mm.instance_count = sources.size()
+		var i := 0
+		for id: int in sources:
+			var at: Vector4 = sources[id]
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, at.z) - tile.position))
+			mm.set_instance_custom_data(i, Color(fposmod(id * 0.618, 1.0), 0.0, 0.0, at.w))
+			i += 1
+		tile.multimesh = mm
+	_smoke_dirty.clear()
+
+
+func _sign_font() -> TextMesh:
+	var text := TextMesh.new()
+	text.font = preload("res://assets/fonts/Jersey15.ttf")
+	text.font_size = 48
+	text.pixel_size = 0.0042
+	text.width = 330
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.depth = 0.004
+	return text
+
+
+func _sign_text(text: TextMesh, words: MeshInstance3D, label: String) -> void:
+	if text.text == label:
+		return
+	text.text = label
+	words.mesh = null
+	if label.strip_edges().is_empty():
+		return
+	var arrays := text.surface_get_arrays(0)
+	if arrays.is_empty():
+		return
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bound := text.get_aabb()
+	var fit := minf(1.0, minf(1.42 / maxf(bound.size.x, 0.01), 0.47 / maxf(bound.size.y, 0.01)))
+	var center := bound.get_center()
+	for i in verts.size():
+		verts[i] = (verts[i] - center) * fit + Vector3(0, 1.06, 0.083)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var letters := ArrayMesh.new()
+	letters.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	words.mesh = letters
+
+
 func _glow(root: Node3D, at: Vector3, color: Color, reach: float, energy: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.light_color = color
@@ -1915,8 +2077,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			root.add_child(words)
 			p.parts["words"] = words
 		"turbine":
-			p.parts["spin"] = _mesh(root, Pieces.plain("turbine_blades"))
-			p.parts["spin"].position = Vector3(0, 4.25, -0.4)
+			var rotor := _mesh(root, Pieces.plain("turbine_blades"), Scenery.moving(Scenery.Motion.ROTOR))
+			rotor.position = Vector3(0, 4.25, -0.4)
+			_wind_mesh(p, rotor)
 		"winder":
 			p.parts["spin"] = _mesh(root, Pieces.plain("spool"))
 			p.parts["spin"].position = Vector3(0.42, 0.98, 0)
@@ -1943,17 +2106,11 @@ func _furnish(p: Piece, root: Node3D) -> void:
 		"work_light":
 			p.parts["light"] = _glow(root, Vector3(0, 2.0, 0.5), Color("fff6dc"), 13.0, 2.4)
 		"sign":
-			var words := Label3D.new()
-			words.position = Vector3(0, 1.05, 0.068)
-			words.pixel_size = 0.0042
-			words.font_size = 48
-			words.outline_size = 0
-			words.modulate = Color("4a2f1c")
-			words.width = 330
-			words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			words.double_sided = false
-			root.add_child(words)
-			p.parts["words"] = words
+			_wind_mesh(p, _mesh(root, Pieces.plain("sign_board"), Scenery.moving(Scenery.Motion.HANG, 1.48)))
+			var words := _mesh(root, null, Scenery.moving(Scenery.Motion.LETTERS, 1.48))
+			_wind_mesh(p, words)
+			p.parts["words"] = _sign_font()
+			p.parts["letters"] = words
 		"campfire":
 			p.parts["fire"] = _mesh(root, Pieces.plain("flame"))
 			p.parts["fire"].position.y = 0.12
@@ -1966,8 +2123,12 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["blade"] = _mesh(root, Pieces.plain("blade"))
 			p.parts["blade"].position = Vector3(0, 0.88, 0)
 		"lamp":
-			p.parts["glow"] = _mesh(root, Pieces.plain("lamp_glow"))
-			p.parts["light"] = _glow(root, Vector3(0, 1.5, 0), Color("ffcf87"), 11.0, 1.8)
+			var swinging := Scenery.moving(Scenery.Motion.HANG, 1.64)
+			_wind_mesh(p, _mesh(root, Pieces.plain("lamp_top"), swinging))
+			var glow := _mesh(root, Pieces.plain("lamp_glow"), swinging)
+			_wind_mesh(p, glow)
+			p.parts["glow"] = glow
+			p.parts["light"] = _glow(root, Vector3(0, 1.34, 0), Color("ffcf87"), 11.0, 1.8)
 		"crystal_lamp":
 			_glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
 		"planter":
@@ -2042,7 +2203,9 @@ func _dress(p: Piece) -> void:
 			if p.parts.has("sand"):
 				p.parts.sand.queue_free()
 			var ground := sand_ground(p.pos, p.yaw)
-			p.parts["sand"] = _mesh(p.node, Cute.castle(d.bits, ground))
+			var sand := _mesh(p.node, Cute.castle(d.bits, ground), Scenery.moving(Scenery.Motion.CLOTH))
+			_wind_mesh(p, sand)
+			p.parts["sand"] = sand
 			for c in p.parts.body.get_children():
 				c.queue_free()
 			for c: Vector3i in d.bits:
@@ -2093,7 +2256,9 @@ func _dress(p: Piece) -> void:
 					var a := i * 2.2
 					var out := Vector3(cos(a), 0, sin(a)) * (0.07 if p.kind == "pot" else 0.025)
 					Plants.flower(kit, d.flower, out + Vector3(0, 0.26 if p.kind == "pot" else 0.3, 0), 1.0 + 0.1 * (i % 2), a)
-				p.parts["plants"] = _mesh(p.node, kit.commit())
+				var plant := _mesh(p.node, kit.commit(), Scenery.moving(Scenery.Motion.STEM, 0.26 if p.kind == "pot" else 0.3))
+				p.parts["plants"] = plant
+				_wind_mesh(p, plant)
 		"figurine":
 			if p.parts.has("fish"):
 				p.parts.fish.queue_free()
@@ -2103,7 +2268,7 @@ func _dress(p: Piece) -> void:
 			fish.rotation.y = PI / 2
 			p.parts["fish"] = fish
 		"sign":
-			p.parts.words.text = d.get("text", "")
+			_sign_text(p.parts.words, p.parts.letters, str(d.get("text", "")).left(60))
 		"door":
 			var leaf: Node3D = p.parts.leaf
 			var open: bool = d.get("open", false)
@@ -2114,6 +2279,7 @@ func _dress(p: Piece) -> void:
 			# A campfire always smoulders; a kiln is only lit while it works.
 			var lit: bool = p.parts.busy or p.kind == "campfire"
 			p.parts.fire.visible = lit
+			_smoke_emit(p, lit)
 			p.parts.fire.scale = Vector3.ONE * (1.0 if p.parts.busy else 0.45)
 			p.parts.light.visible = lit
 			p.parts.light.light_energy = 2.2 if p.parts.busy else 0.9
@@ -2129,7 +2295,9 @@ func _dress(p: Piece) -> void:
 				p.parts.plants.queue_free()
 				p.parts.erase("plants")
 			if d.has("crop"):
-				var plants := _mesh(p.node, Pieces.crop(Items.CROPS[d.crop].get("looks", d.crop), stage_of(d.grown)))
+				var mat := _wet_crop if Items.CROPS[d.crop].get("wet", false) else Scenery.moving(Scenery.Motion.STEM, 0.42)
+				var plants := _mesh(p.node, Pieces.crop(Items.CROPS[d.crop].get("looks", d.crop), stage_of(d.grown)), mat)
+				_wind_mesh(p, plants)
 				p.parts["plants"] = plants
 				if d.grown >= 1.0 and was.get("grown", 1.0) < 1.0:
 					plants.scale = Vector3(1, 0.7, 1)
@@ -2233,8 +2401,6 @@ func _process(delta: float) -> void:
 					FishMesh.show_off(f, int(p.data.fish[i].species) if i < p.data.fish.size() else 0, t + i * 3.0)
 			"sprinkler":
 				p.parts.head.rotation.y += delta * 1.4
-			"turbine":
-				p.parts.spin.rotation.z += delta * (2.2 + 0.8 * sin(t * 0.3 + p.id))
 			"winder":
 				if working:
 					p.parts.spin.rotation.z += delta * 2.5

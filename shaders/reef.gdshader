@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
 #include "answer.gdshaderinc"
+#include "wind.gdshaderinc"
 uniform int motion = 0;
 varying vec3 wash;
 varying float deep;
@@ -14,8 +15,7 @@ void vertex() {
 	wash = INSTANCE_CUSTOM.rgb;
 	if (motion == 1 || motion == 2) {
 		float bend = VERTEX.y * VERTEX.y * (motion == 2 ? 0.028 : 0.15);
-		VERTEX.x += sin(wave_time * 1.12 + phase) * bend;
-		VERTEX.z += cos(wave_time * 0.86 + phase) * bend * 0.6;
+		VERTEX += wind_horizontal(MODEL_MATRIX, wind_swell(root) * bend);
 	} else if (motion == 3 && VERTEX.y > 0.4) {
 		float angle = 0.08 + 0.54 * (0.5 + 0.5 * sin(wave_time * 0.52 + phase));
 		mat2 turn = mat2(vec2(cos(angle), -sin(angle)), vec2(sin(angle), cos(angle)));
@@ -26,7 +26,7 @@ void vertex() {
 		float height = mod(slot + wave_time * 0.84 + phase, 6.0);
 		float size = smoothstep(0.0, 0.6, height) * (1.0 - smoothstep(4.8, 6.0, height));
 		VERTEX.y = height + (VERTEX.y - slot) * size;
-		VERTEX.xz = VERTEX.xz * size + vec2(sin(height * 1.8 + phase), cos(height * 1.3 + phase)) * height * 0.04;
+		VERTEX.xz = VERTEX.xz * size + wind_horizontal(MODEL_MATRIX, wind_swell(root - vec3(0.0, height, 0.0)) * height * 0.11).xz;
 	}
 	if (INSTANCE_CUSTOM.a > 0.5) {
 		VERTEX = vec3(0.0);

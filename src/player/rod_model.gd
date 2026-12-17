@@ -18,6 +18,7 @@ var _speed := Vector2.ZERO
 var _was := Vector3.INF
 var _look := {}
 var _shown := 0.0
+var _flex := HandSway.Spring.new()
 
 
 static var _meshes := {}
@@ -329,8 +330,13 @@ func _dangle(delta: float) -> void:
 		_charms[i].global_basis = Basis(Vector3.UP, global_rotation.y + 0.5 * sin(t * 0.9 + i)) * Basis.from_euler(Vector3(_swing.x + 0.05 * sin(t * 1.7 + i), 0, _swing.y * (1.0 - 0.15 * i)))
 
 
-func _process(delta: float) -> void:
+## Update the joints before the player draws the line from the tip.
+func flex(delta: float, nod := 0.0, turn := Vector2.ZERO, amount := 1.0) -> void:
 	_dangle(delta)
+	var whip := _flex.step(Vector3(nod, 0, 0), delta, 26.0, 0.40).limit_length(0.24) * amount
+	_flex.speed += Vector3(turn.y * 0.025, turn.x * 0.027, 0) * (26.0 * 26.0)
 	_shown = lerpf(_shown, bend, 1.0 - exp(-14.0 * delta))
-	for i in range(1, PARTS):
-		_joints[i].rotation.x = -_shown * 0.11 * (1.0 + i * 0.35)
+	for i in range(1, _joints.size()):
+		var loose := float(i) / (_joints.size() - 1)
+		_joints[i].rotation.x = -_shown * 0.11 * (1.0 + i * 0.35) + whip.x * loose
+		_joints[i].rotation.y = whip.y * loose

@@ -217,6 +217,7 @@ static func held_by(bits: Dictionary, c: Vector3i, side: int) -> int:
 ## `ground` gives how far the sand outside lies above or below a ground cell.
 static func castle(bits: Dictionary, ground := Callable()) -> ArrayMesh:
 	var k := MeshKit.new()
+	k.parts = true
 	for c: Vector3i in bits:
 		_bit(k, int(bits[c]), Vector3(c) * BIT, posmod(c.x * 3 + c.y * 5 + c.z * 7, 3), bits, c, ground)
 	return k.commit()
@@ -397,7 +398,10 @@ static func _loose(k: MeshKit, shape: int, v: int, at: Vector3, tint: int, bits:
 		11:
 			k.rod(o.call(0, -0.05, 0), o.call(0, 1.7, 0), 0.035 * u, 0.03 * u, 4, Color("a87a50"))
 			var cloth: Color = [Color("e2604f"), Color("f7c23a"), Color("4fa3a5")][tint]
-			k.fin(o.call(0.02, 1.68, 0), o.call(0.75, 1.45, 0), o.call(0.02, 1.2, 0), cloth)
+			if k.parts:
+				k.cloth(o.call(0.02, 1.68, 0), o.call(0.75, 1.45, 0), o.call(0.02, 1.2, 0), f.basis.z * u * 0.65, tint + 1.0, cloth)
+			else:
+				k.fin(o.call(0.02, 1.68, 0), o.call(0.75, 1.45, 0), o.call(0.02, 1.2, 0), cloth)
 
 
 # ------------------------------------------------------------------ charms

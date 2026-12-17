@@ -233,11 +233,17 @@ static func build(k: MeshKit, kind: String) -> bool:
 					x += w
 					if rng.randf() < 0.12:
 						x += 0.1
-		"sign":
-			k.box(Vector3(0, 0.5, -0.03), Vector3(0.12, 1.0, 0.08), dark)
-			k.box(Vector3(0, 1.05, 0.02), Vector3(1.5, 0.56, 0.08), pale)
-			k.box(Vector3(0, 1.35, 0.02), Vector3(1.6, 0.06, 0.12), dark)
-			k.box(Vector3(0, 0.75, 0.02), Vector3(1.6, 0.06, 0.12), dark)
+		"sign", "sign_post", "sign_board":
+			if kind != "sign_board":
+				for x: float in [-0.68, 0.68]:
+					k.rod(Vector3(x, 0, -0.035), Vector3(x, 1.54, -0.035), 0.063, 0.05, 6, dark)
+				k.box(Vector3(0, 1.52, -0.035), Vector3(1.55, 0.10, 0.13), dark)
+			if kind != "sign_post":
+				k.box(Vector3(0, 1.06, 0.035), Vector3(1.5, 0.54, 0.08), pale)
+				for y: float in [0.78, 1.34]:
+					k.box(Vector3(0, y, 0.035), Vector3(1.54, 0.06, 0.11), dark)
+				for x: float in [-0.44, 0.44]:
+					k.rod(Vector3(x, 1.48, 0), Vector3(x, 1.35, 0.035), 0.018, 0.018, 5, CREAM)
 		"fence":
 			for i in 8:
 				var x := -1.31 + i * 0.375
@@ -260,6 +266,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 				k.box(Vector3(x, 0.038, 0), Vector3(0.4, 0.03, 0.4), Color("4fa3a5"), Basis(Vector3.UP, PI / 4))
 				k.box(Vector3(x, 0.044, 0), Vector3(0.2, 0.03, 0.2), Color("f7c23a"), Basis(Vector3.UP, PI / 4))
 		"bunting":
+			k.parts = true
 			for x: float in [-1.4, 1.4]:
 				k.rod(Vector3(x, 0, 0), Vector3(x, 2.2, 0), 0.045, 0.035, 6, dark)
 				k.blob(Vector3(x, 2.25, 0), Vector3.ONE * 0.07, Color("f7c23a"), 4, 6)
@@ -269,7 +276,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 				var p := Vector3(-1.4 + 2.8 * t, 2.15 - sin(PI * t) * 0.4, 0)
 				k.rod(last, p, 0.012, 0.012, 4, CREAM)
 				var mid := (last + p) * 0.5
-				k.fin(last + Vector3(0.03, 0, 0), mid - Vector3(0, 0.3, 0), p - Vector3(0.03, 0, 0), [Color("e2604f"), Color("f7c23a"), Color("4fa3a5"), PINK, CREAM][i % 5])
+				k.cloth(last + Vector3(0.03, 0, 0), mid - Vector3(0, 0.3, 0), p - Vector3(0.03, 0, 0), Vector3(0, 0.10, 0.32), i, [Color("e2604f"), Color("f7c23a"), Color("4fa3a5"), PINK, CREAM][i % 5])
 				last = p
 		"plush":
 			var fur := Color("c98a55")

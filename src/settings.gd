@@ -57,7 +57,7 @@ const ROWS := [
 	# Comfort
 	{"key": "ui_size", "page": "Comfort", "name": "Size of menus and text", "kind": "slider", "base": 1.0, "low": 0.7, "high": 1.15, "step": 0.05, "show": "%d%%", "times": 100.0, "risky": true, "about": "Everything that isn't the world itself"},
 	{"key": "shake", "page": "Comfort", "name": "Camera shake", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.1, "show": "%d%%", "times": 100.0, "about": "Shaking and jerking when fish pull or tools hit"},
-	{"key": "bob", "page": "Comfort", "name": "Bobbing while walking", "kind": "toggle", "base": true, "about": "The small up and down of every step"},
+	{"key": "sway", "page": "Comfort", "name": "Sway", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "Movement of your held tools and camera"},
 	{"key": "flashes", "page": "Comfort", "name": "Blinking", "kind": "toggle", "base": true, "about": "Off keeps warnings steady instead of blinking and trembling"},
 	{"key": "clear_colours", "page": "Comfort", "name": "Colour-blind friendly", "kind": "toggle", "base": false, "about": "Warnings use blue and orange instead of green and red"},
 	{"key": "plates", "page": "Comfort", "name": "Dark boxes behind text", "kind": "toggle", "base": false, "about": "Makes prompts and messages easier to read over bright places"},
@@ -261,6 +261,8 @@ func _read() -> void:
 	for key: String in now:
 		if data.has(key):
 			now[key] = _fit(key, data[key])
+	if not data.has("sway") and data.get("bob", true) == false:
+		now.sway = 0.0
 	if data.get("keys") is Dictionary:
 		for action: Variant in data.keys:
 			if action is String and data.keys[action] is Array:
