@@ -10,6 +10,7 @@ static var LIST := {
 	"wind_sparks": {"name": "Cloth sails", "price": 340, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["sail_wheel", "power_switch", "string_lights"]},
 	"tide_sparks": {"name": "Tide wheels", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "spark_bank"]},
 	"home_sparks": {"name": "Garden sparks", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"]},
+	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window", "round_window", "glass_wall", "skylight"]},
 	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},

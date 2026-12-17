@@ -13,6 +13,8 @@ var keys := ""                   # what the keys do for the thing you hold or ri
 var _crank_wait := 0.0
 var builder := Builder.new()
 var garden := GardenHands.new()
+var room := RoomHands.new()
+var _piece_hit := {}
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
 var _sand_turn := 0
@@ -33,6 +35,8 @@ func _ready() -> void:
 	add_child(builder)
 	garden.hands = self
 	add_child(garden)
+	room.hands = self
+	add_child(room)
 	var front := ShaderMaterial.new()
 	front.shader = preload("res://shaders/ghost_depth.gdshader")
 	var skin := ShaderMaterial.new()
@@ -55,6 +59,7 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * reach, player.collision_mask | Trees.PICK_LAYER)
 	ray.collide_with_areas = true
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	_piece_hit = hit
 	if hit.is_empty() or not hit.collider.has_meta("piece"):
 		return null
 	var p: Base.Piece = player.world.base.pieces.get(hit.collider.get_meta("piece"))
@@ -70,6 +75,7 @@ func _physics_process(delta: float) -> void:
 	_crank_wait -= delta
 	_sand_ghost.visible = false
 	garden.unpoint()
+	room.tick(delta)
 	_cooldown -= delta
 	if _pending >= 0:
 		_pending_left -= delta
@@ -133,6 +139,11 @@ func _physics_process(delta: float) -> void:
 	if player.held == "bucket" and not player.swimming:
 		_sand()
 		return
+	if player.held == "paper_roller":
+		if piece != null and Controls.tapped("interact") and _use_piece(piece):
+			return
+		room.roller(piece, _piece_hit)
+		return
 	if player.held == "brush":
 		_brush(piece)
 		return
@@ -182,6 +193,8 @@ func _held_keys() -> String:
 			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind == "power_cable" else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
 		"bucket":
 			return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    G  Flip    X  Scoop"
+		"paper_roller":
+			return "LMB  Hang paper    RMB  Patterns    X  Peel off"
 		"brush":
 			return "LMB  Paint    RMB  Colours    X  Wash off"
 		"item":
@@ -391,19 +404,14 @@ func _brush(piece: Base.Piece) -> void:
 		wants_panel.emit("paint", 0)
 		return
 	prompt = "%s, %d left" % [Items.name_of(paint), Save.count(paint)] if paint else "Plain water"
+	if room.brush_trim:
+		prompt = "Trim    " + prompt
 	var wash := Controls.held("take_down")
 	if piece == null or Trees.SECONDS.has(piece.kind) or ShipDock.is_dock(piece.kind) or not (Controls.held("reel") or wash) or _cooldown > 0.0:
 		return
 	var color := -1 if wash else Items.FLOWERS.find(paint)
-	if piece.data.get("paint", -1) == color:
-		return
-	_cooldown = 0.35
-	if color >= 0 and not Save.take({paint: 1}):
-		_say("Out of %s" % Items.name_of(paint).to_lower())
-		return
-	player.swing()
-	Sfx.play("brush", -8.0, randf_range(0.9, 1.1))
-	player.world.base.ask(piece.id, "paint", {"color": color})
+	if room.brush(piece, _piece_hit, color):
+		_cooldown = 0.35
 
 
 func get_up() -> void:
@@ -480,6 +488,18 @@ func _use_piece(p: Base.Piece) -> bool:
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
 	match p.kind:
+		"picture_small", "picture_medium", "picture_large":
+			prompt = "E  Change picture"
+			if go:
+				room.use(p, _piece_hit, "room_picture")
+		"coat_rack":
+			prompt = "E  Show your clothes"
+			if go:
+				room.use(p, _piece_hit, "room_clothes")
+		"paper_lamp":
+			prompt = "E  Put out" if d.get("on", true) else "E  Light"
+			if go:
+				room.use(p, _piece_hit, "room_lamp")
 		"isle_mailbox":
 			prompt = "E  Check the mail"
 			if go:

@@ -94,6 +94,29 @@ if [ "$name" = garden ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = walls ]; then
+	wait_memory() {
+		while [ "$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	}
+	run_walls() {
+		role=$1; shift
+		wait_memory
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/walls.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	run_walls solo --fixed-fps 60 || bad=1
+	if [ "${1:-}" != --solo ]; then
+		run_walls host & host=$!
+		run_walls guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for log in "$tmp"/*.log; do
+		echo "== walls, $(basename "$log" .log)"
+		grep -vE '^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|jolt_job_system' "$log"
+		if grep -qE '^(FAIL|SCRIPT ERROR)' "$log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = power ] || [ "$name" = water ]; then
 	run_pair() {
 		role=$1; shift

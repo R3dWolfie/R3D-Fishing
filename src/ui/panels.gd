@@ -99,7 +99,7 @@ func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
-	var picker := kind in ["build", "rod"] and event.is_action_pressed("pick_piece")
+	var picker := kind in ["build", "rod", "paint", "paper"] and event.is_action_pressed("pick_piece")
 	if _hover and not typing:
 		for i in Hotbar.SIZE:
 			if event.is_action_pressed("slot%d" % (i + 1)):
@@ -157,6 +157,7 @@ func _show() -> void:
 		"log": _log()
 		"goal": _goal()
 		"paint": _colors()
+		"paper": RoomPicker.paper(self)
 		"vase": _vase()
 		"sign": _sign()
 		"aquarium": _aquarium()
@@ -187,6 +188,9 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 			if kind == "rod":
 				_rod_tab = t
 				_scroll = null
+			elif kind == "paper":
+				world.me.hands.room.page = t
+				world.me.hands.room.palette_slot = -1
 			elif kind == "ideas":
 				_ideas_tab = t
 				_scroll = null
@@ -442,7 +446,7 @@ func _recipes(col: VBoxContainer, station: String) -> void:
 			continue
 		if Items.is_gear(r.gives) and Save.tools.has(r.gives):
 			continue
-		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times)), not Items.is_gear(r.gives))
+		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times, id)), not Items.is_gear(r.gives))
 
 
 func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool) -> void:
@@ -1035,7 +1039,8 @@ func _flower_grid(col: VBoxContainer, pick: Callable) -> void:
 
 func _colors() -> void:
 	var col := _window("Paint")
-	_tell("Every piece you paint uses up one flower")
+	RoomPicker.brush(self, col)
+	_tell("Each coat uses one flower")
 	_flower_grid(col, func(f: String) -> void:
 		world.me.hands.paint = f
 		close())

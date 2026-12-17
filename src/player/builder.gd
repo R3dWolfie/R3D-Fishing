@@ -202,6 +202,18 @@ func _aim_free() -> void:
 	var look := player.look_basis() * Vector3.FORWARD
 	var space := player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, player.collision_mask))
+	if RoomFurniture.mounted(kind):
+		var base := player.world.base
+		var site := RoomFurniture.aim(base, kind, hit, eye)
+		if site.is_empty():
+			_pos = eye + look * 3.0
+			_yaw = snappedf(player.yaw + PI, PI / 2)
+			why = "Aim underneath a ceiling" if kind == "paper_lamp" else "Aim at a wall or window"
+		else:
+			_pos = site[0]
+			_yaw = site[1]
+			why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
 	if Trees.SECONDS.has(kind):
 		_aim_tree(hit, at)

@@ -107,7 +107,7 @@ static var TOOLS := {
 	"bucket": {"name": "Bucket and spade"},
 	"rebreather": {"name": "Rebreather", "worn": true, "about": "Air lasts much longer in deep water"},
 }
-const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket", "hoe"]
+const HOTBAR := ["rod", "axe", "pick", "hammer", "can", "brush", "bucket", "hoe", "paper_roller"]
 
 const GARDEN_RECIPES := [
 	{"at": "hand", "gives": "hoe", "cost": {"wood": 2, "stone": 2}},
@@ -183,6 +183,8 @@ static var first_new_recipe := RECIPES.size() - new_recipes
 
 static func _static_init() -> void:
 	LIST.merge(Larder.ITEMS)
+	LIST.merge(RoomFinishes.ITEMS)
+	TOOLS.merge(RoomFinishes.TOOLS)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -195,6 +197,7 @@ static func add_bait_recipes() -> void:
 		if spec[2] != "workbench":
 			recipe["seconds"] = 12.0
 		RECIPES.append(recipe)
+	RECIPES.append_array(RoomFinishes.RECIPES)
 
 
 ## Garden days in good conditions. Mods may still give a duration in seconds.
@@ -373,6 +376,8 @@ static func _build(id: String) -> ArrayMesh:
 			k.blob(Vector3(-0.1, 0.12, 0), Vector3(0.26, 0.1, 0.26), Color("f0dca8"), 4, 9)
 			k.rod(Vector3(0.3, 0.42, 0.1), Vector3(0.3, -0.02, 0.1), 0.03, 0.03, 5, Color("4fa3a5"))
 			k.box(Vector3(0.3, -0.18, 0.1), Vector3(0.2, 0.32, 0.04), Color("4fa3a5"))
+		"paper_roll", "paper_roller":
+			RoomFurniture.roller(k, id == "paper_roller")
 		"brush":
 			k.rod(Vector3(0, -0.48, 0), Vector3(0, 0.12, 0), 0.05, 0.035, 6, Color("c98a55"))
 			k.rod(Vector3(0, 0.12, 0), Vector3(0, 0.22, 0), 0.06, 0.06, 6, Color("8d98a8"))
