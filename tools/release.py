@@ -166,7 +166,7 @@ def previous_versions(args, stage):
         return read_catalog(supplied)["versions"]
     if args.dirty:
         return []
-    opener = build_opener(HttpsRedirect())
+    opener = site_opener()
     for name, limit in (("versions.json", MAX_CATALOG), ("versions.json.sig", 1024)):
         try:
             with opener.open(LATEST_DOWNLOAD + name, timeout=20) as response:
@@ -385,6 +385,13 @@ def publish(args):
     run("git", "push", "origin", tag)
 
 
+def site_opener():
+    opener = build_opener(HttpsRedirect())
+    # The proxy in front of the site refuses Python's default name.
+    opener.addheaders = [("User-Agent", "r3d-fishing-release")]
+    return opener
+
+
 def upload(version, files):
     """Everything of a version first, the lists that point to it last."""
     run("ssh", HOST, f"mkdir -p '{WWW}/download/v{version}' '{WWW}/latest/download'")
@@ -397,7 +404,7 @@ def upload(version, files):
     run("ssh", HOST, f"rm -rf '{WWW}/.new' && mkdir '{WWW}/.new'")
     run("scp", "-q", "-p", *lists, f"{HOST}:{WWW}/.new/")
     run("ssh", HOST, f"cd '{WWW}/.new' && mv -f {names} '{WWW}/latest/download/' && rmdir '{WWW}/.new'")
-    opener = build_opener(HttpsRedirect())
+    opener = site_opener()
     for file in lists + pack:
         with opener.open(LATEST_DOWNLOAD + file.name, timeout=60) as response:
             if hashlib.sha256(response.read()).digest() != hashlib.sha256(file.read_bytes()).digest():
