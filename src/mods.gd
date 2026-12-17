@@ -233,6 +233,8 @@ func use(list: Array) -> void:
 	Items.add_bait_recipes()
 	# Old numeric jobs still use the original order.
 	Items.RECIPES.append_array(AnimalHome.RECIPES)
+	# Append after the existing order so old mod queues keep their recipe numbers.
+	Items.RECIPES.append(Cookbook.PAN_RECIPE)
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():

@@ -62,6 +62,12 @@ func rect(id: String, size: float) -> TextureRect:
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if Cookbook.serving(id):
+		var grade := preload("res://src/cooking/stars.gd").new()
+		grade.stars = Items.LIST[id].stars
+		grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.add_child(grade)
+		grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return t
 
 

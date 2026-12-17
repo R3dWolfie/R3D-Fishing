@@ -1,0 +1,148 @@
+class_name Cookbook
+## Stable dish and ingredient IDs also serve as stack IDs.
+
+const FIELDS := ["kitchen_learned", "kitchen_payment"]
+const PIECES := ["stove", "chopping_board", "dinner_table"]
+const SURFACES := ["table", "dinner_table", "kitchen", "workbench", "sewing", "solder_bench"]
+const FOODS := {
+	"potato": Color("e5ba78"), "tomato": Color("eb6547"), "pumpkin": Color("ffa04c"),
+	"carrot": Color("f78143"), "pea": Color("9ac555"), "glowcap": Color("b994e9"),
+	"coconut": Color("fff0d8"), "egg": Color("f9d27c"), "honey": Color("ecad3f"),
+	"crab": Color("e67b69"), "shrimp": Color("ff9d87"), "mussel": Color("746a97"),
+	"sea_salt": Color("f5ece0"),
+}
+const PREP_PAN := "prep_pan"
+const PAN_RECIPE := {"at": "workbench", "gives": PREP_PAN, "cost": {"copper": 1, "plank": 1}}
+const FUEL := {"wood": 48.0, "charcoal": 105.0}
+
+# Name, vessel, exact ingredients, buff, serving shape, main colour, garnish.
+const DISHES := {
+	"salt_sprat": ["Salt-crisp sprat", "pan", ["catch:sprat", "sea_salt"], "grip", "fillet", "dfa56a", "eff0bf"],
+	"honey_butterbelly": ["Honey butterbelly", "pan", ["catch:butterbelly", "honey"], "full", "fillet", "efa84e", "eec247"],
+	"grump_hash": ["Grumpfish hash", "pan", ["catch:grumpfish", "potato"], "grip", "hash", "c97856", "f5cb83"],
+	"glowcap_omelette": ["Glowcap omelette", "pan", ["egg", "glowcap"], "eyes", "fold", "f5c44e", "b291e9"],
+	"pumpkin_fritters": ["Pumpkin fritters", "pan", ["pumpkin", "egg"], "legs", "cakes", "ee9d48", "eedf8c"],
+	"honey_carrots": ["Honey carrots", "pan", ["carrot", "honey"], "legs", "batons", "e68543", "e2ca57"],
+	"tide_skewers": ["Tide skewers", "pan", ["shrimp", "tomato"], "grip", "skewers", "f1947c", "e65b49"],
+	"crab_cakes": ["Crab cakes", "pan", ["crab", "egg"], "full", "cakes", "d78d61", "f79c89"],
+	"coconut_toast": ["Coconut crisps", "pan", ["coconut", "honey"], "legs", "tiles", "f5d394", "fbecd4"],
+	"garden_fry": ["Garden fry", "pan", ["pea", "carrot", "potato"], "legs", "hash", "e6bd74", "91be6b"],
+	"sprat_tomato": ["Sprat and tomato stew", "pot", ["catch:sprat", "tomato"], "full", "broth", "cd674b", "f3d6a1"],
+	"eel_pot": ["Eel and pea broth", "pot", ["catch:noodle_eel", "pea"], "lungs", "noodles", "cbb773", "a4c56b"],
+	"glow_tide": ["Glow tide soup", "pot", ["catch:lantern_gob", "glowcap"], "eyes", "stars", "8072b7", "e4c0fa"],
+	"moon_chowder": ["Moonjaw chowder", "pot", ["catch:moonjaw", "potato"], "lungs", "cubes", "f0d798", "f6efd7"],
+	"crab_coconut": ["Coconut crab soup", "pot", ["crab", "coconut"], "full", "claws", "edd1a2", "e9846d"],
+	"mussel_broth": ["Mussel broth", "pot", ["mussel", "sea_salt"], "lungs", "shells", "b9a57d", "665b84"],
+	"shrimp_pumpkin": ["Shrimp and pumpkin soup", "pot", ["shrimp", "pumpkin"], "eyes", "prawns", "e99d52", "f9b29b"],
+	"garden_soup": ["Pea and carrot soup", "pot", ["pea", "carrot"], "legs", "peas", "93a85b", "f68d58"],
+	"honey_custard": ["Honey custard", "pot", ["egg", "honey", "coconut"], "full", "swirl", "efc673", "e3974e"],
+	"mixed_pan": ["Mixed pan", "pan", [], "full", "hash", "d5a05d", "a7b966"],
+	"odd_stew": ["Odd stew", "pot", [], "full", "cubes", "ad855e", "e0ab76"],
+}
+
+static func ingredient(id: String) -> String:
+	return id.trim_prefix("chopped_")
+
+
+static func fresh(id: String) -> bool:
+	return FOODS.has(id) or (id.begins_with("catch:") and fish_index(id) >= 0)
+
+
+static func fish_index(id: String) -> int:
+	return FishDB.ids().find(ingredient(id).trim_prefix("catch:"))
+
+
+static func name_of(id: String) -> String:
+	var kind := fish_index(id) if id.begins_with("catch:") else -1
+	return FishDB.LIST[kind].name if kind >= 0 else Items.LIST.get(id, {}).get("name", id)
+
+
+static func pack_id(id: String) -> String:
+	return "fish:%d" % fish_index(id) if id.begins_with("catch:") else id
+
+
+static func chopped(id: String) -> String:
+	return "chopped_" + id.trim_prefix("catch:")
+
+
+static func loaded_pan(chopped_id: String) -> String:
+	return PREP_PAN + "_" + chopped_id.trim_prefix("chopped_")
+
+
+static func meal(recipe: String, stars: int) -> String:
+	return "meal_%s_%d" % [recipe, stars]
+
+
+static func pick(vessel: String, contents: Array) -> String:
+	var ingredients: Array = contents.map(func(it: Dictionary) -> String: return it.id)
+	ingredients.sort()
+	for key: String in DISHES:
+		var spec: Array = DISHES[key]
+		if spec[1] != vessel or spec[2].size() != ingredients.size():
+			continue
+		var need: Array = spec[2].duplicate()
+		need.sort()
+		if need == ingredients:
+			return key
+	return "mixed_pan" if vessel == "pan" else "odd_stew"
+
+
+static func food_color(id: String) -> Color:
+	if id.begins_with("catch:"):
+		var index := fish_index(id)
+		return FishDB.LIST[index].belly if index >= 0 else Color("ecb091")
+	return FOODS.get(id, Color("ecb091"))
+
+
+static func register(items: Dictionary) -> void:
+	items[PREP_PAN] = {"name": "Prep pan", "hold": true, "about": "Hold it and take chopped food from a board"}
+	for id: String in FOODS.keys() + FUEL.keys():
+		var info: Dictionary = items[id].duplicate()
+		info["hold"] = true
+		items[id] = info
+		if FOODS.has(id):
+			_register_cut(items, id, info.name)
+	for fish: Dictionary in FishDB.LIST:
+		var id: String = fish.id
+		_register_cut(items, "catch:" + id, fish.name)
+	for id: String in DISHES:
+		var spec: Array = DISHES[id]
+		for n in range(1, 4):
+			items[meal(id, n)] = {"name": spec[0], "dish": id, "stars": n, "food": 23 + n * 10,
+				"drink": n * 4 if spec[1] == "pot" else 0, "buff": spec[3],
+				"buff_seconds": 160.0 + 95.0 * n, "about": "%d %s" % [n, "star" if n == 1 else "stars"]}
+
+
+static func _register_cut(items: Dictionary, raw: String, label: String) -> void:
+	var cut := chopped(raw)
+	items[cut] = {"name": "Chopped " + label.to_lower(), "hold": true, "ingredient": raw}
+	items[loaded_pan(cut)] = {"name": "Prep pan of " + label.to_lower(), "hold": true, "ingredient": raw,
+		"pan_load": true, "about": "Click a stove pan or pot to tip it in"}
+
+
+static func serving(id: String) -> bool:
+	return Items.LIST.get(id, {}).has("dish")
+
+
+static func gift_in(pack: Dictionary) -> String:
+	var best := ""
+	var stars := 0
+	for id: Variant in pack:
+		if id is not String or id.length() > 64:
+			continue
+		var n: int = Items.LIST.get(id, {}).get("stars", 0)
+		var count: Variant = pack[id]
+		if n > stars and (count is int or count is float) and count > 0:
+			best = id
+			stars = n
+	return best
+
+
+static func tidy_book(raw: Variant) -> Dictionary:
+	var known := {}
+	if raw is Dictionary:
+		for key: String in DISHES:
+			if raw.get(key) == true:
+				known[key] = true
+	return known
+

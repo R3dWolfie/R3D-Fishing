@@ -84,6 +84,7 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 2. Hammer, right click: place a workbench. It turns wood into planks.
 3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
 4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still.
+   With **Kitchen craft**, [cook by hand and share a table](docs/COOKING.md).
 5. With the Rooms under water idea, a hatch in a deck and pods below it make dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
 
 ## Boats and docks

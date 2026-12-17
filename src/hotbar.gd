@@ -12,6 +12,8 @@ static func now() -> String:
 
 ## Whether something can be held at all. Planks and ore only fill the pack.
 static func fits(entry: String) -> bool:
+	if entry.begins_with("catch:"):
+		return Cookbook.fish_index(entry) >= 0
 	if entry.begins_with("piece:"):
 		return Pieces.LIST.get(entry.trim_prefix("piece:"), {}).has("tab")
 	if entry in Items.HOTBAR or entry == "glow_bait":
@@ -21,6 +23,8 @@ static func fits(entry: String) -> bool:
 
 
 static func have(entry: String) -> bool:
+	if entry.begins_with("catch:"):
+		return Save.count(Cookbook.pack_id(entry)) > 0
 	if entry.is_empty() or entry.begins_with("piece:"):
 		return true
 	return not Save.tool_for(entry).is_empty() if entry in Items.HOTBAR else Save.count(entry) > 0

@@ -382,6 +382,8 @@ func teleport(to: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not local or Controls.menu_open or event is not InputEventMouseMotion:
 		return
+	if hands.cooking.mouse(event.relative):
+		return
 	var k: float = 0.0006 + 0.0038 * Settings.now.sensitivity
 	var down := -1.0 if Settings.now.invert else 1.0
 	yaw = wrapf(yaw - event.relative.x * k, -PI, PI)
@@ -983,7 +985,7 @@ func _tell_held() -> void:
 @rpc("any_peer", "reliable")
 func _holds(item: String, room: int) -> void:
 	if multiplayer.get_remote_sender_id() == id and item.length() <= 64:
-		held_item = item if Items.LIST.has(item) else ""
+		held_item = item if Items.LIST.has(item) or item.begins_with("catch:") and Cookbook.fresh(item) else ""
 		_room = clampi(room, CAN_HOLDS, int(GearSteps.steps("can").back()[0]))
 
 
