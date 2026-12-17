@@ -36,6 +36,7 @@ var _asked_to_land := false
 var _hook_drop := 0.0
 var _bottom := 0.0
 var _bottom_for := INF
+var _tapped_on := false          # with tap to reel
 var _caved := false
 var _entry := Vector3.ZERO
 var _was := Vector3.ZERO
@@ -199,7 +200,7 @@ func bite(id: int, kind: int, kilos: float) -> void:
 	fish = id
 	species = kind
 	weight = kilos
-	_bite_left = BITE_WINDOW
+	_bite_left = BITE_WINDOW * [2.0, 1.0, 0.8][Settings.now.fishing]
 	player.line = Player.Line.BITE
 	player.kick.x -= 0.05
 	Sfx.play("bite", -2.0)
@@ -207,6 +208,7 @@ func bite(id: int, kind: int, kilos: float) -> void:
 
 func _begin_fight() -> void:
 	state = State.FIGHT
+	_tapped_on = false
 	_entry = player.bobber
 	_was = player.hook
 	_caved = player.world.caves.is_inside(player.hook) and pool == null
@@ -239,7 +241,9 @@ func surfacing_point() -> Vector3:
 func _fight(delta: float) -> void:
 	var s := FishDB.get_species(species)
 	var strength: float = s.strength
-	var reeling := Controls.held("reel")
+	if Controls.tapped("reel"):
+		_tapped_on = not _tapped_on
+	var reeling: bool = (_tapped_on and not Controls.menu_open) if Settings.now.reel_tap else Controls.held("reel")
 	var goal := surfacing_point()
 	var to_me := goal - player.hook
 	line_out = to_me.length()
@@ -285,6 +289,8 @@ func _fight(delta: float) -> void:
 		pull = -0.5
 	if line_out > max_depth() + 28.0:
 		pull = maxf(pull, 0.35)     # no more line to give
+	if pull > 0.0:
+		pull *= [0.6, 1.0, 1.25][Settings.now.fishing]
 	if pull > 0.0 and Save.buffs.has("grip"):
 		pull *= 0.65
 	player.tension = clampf(player.tension + pull * delta, 0.05, 1.2)

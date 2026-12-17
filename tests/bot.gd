@@ -24,7 +24,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false, true).timeout
+	await get_tree().create_timer(seconds, true, true).timeout
 
 
 func until(cond: Callable, seconds: float) -> bool:

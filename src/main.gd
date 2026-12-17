@@ -26,6 +26,14 @@ func _ready() -> void:
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST
 	vp.size_changed.connect(_fit_pixels)
 	_fit_pixels()
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "pixels":
+			_fit_pixels()
+		elif key == "pause":
+			_stop_time())
+	Controls.menus_changed.connect(_stop_time)
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	world.name = "World"
 	hud.name = "Hud"
 	menu.name = "Menu"
@@ -33,12 +41,30 @@ func _ready() -> void:
 	add_child(world)
 	add_child(hud)
 	add_child(menu)
+	# A theme doesn't reach through the layers by itself.
+	var look := UiKit.theme()
+	for layer: Node in [hud, menu]:
+		for c in layer.get_children():
+			if c is Control:
+				c.theme = look
 	Net.started.connect(func() -> void: hud.begin())
-	Net.ended.connect(func(_r: String) -> void: hud.finish())
+	Net.ended.connect(func(_r: String) -> void:
+		hud.finish()
+		get_tree().paused = false)
 
 
 func _fit_pixels() -> void:
-	## Keep the 3D picture about 300 lines tall, whatever the window size.
-	var lines := float(get_window().size.y)
-	var chunk := maxf(1.0, roundf(lines / 300.0))
-	get_viewport().scaling_3d_scale = 1.0 / chunk
+	## Keep the 3D picture about this many lines tall, whatever the window size.
+	get_viewport().scaling_3d_scale = scale_for(get_window().size.y, Settings.now.pixels)
+
+
+## Always a whole number of screen pixels for each of ours, so they stay even.
+static func scale_for(lines: int, want: int) -> float:
+	return 1.0 / maxf(1.0, roundf(float(lines) / want)) if want > 0 else 1.0
+
+
+## Alone, menus can stop time. With others around it has to go on.
+func _stop_time() -> void:
+	var alone := Net.active and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	var stop: bool = Settings.now.pause == 1 and Controls.pausing or Settings.now.pause == 2 and Controls.menu_open
+	get_tree().paused = alone and stop

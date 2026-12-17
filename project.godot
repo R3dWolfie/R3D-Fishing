@@ -9,6 +9,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+Settings="*res://src/settings.gd"
 Controls="*res://src/controls.gd"
 Mods="*res://src/mods.gd"
 Save="*res://src/save.gd"

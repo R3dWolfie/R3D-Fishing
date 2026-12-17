@@ -10,6 +10,19 @@ const CORAL := Color("ff6b57")
 const SEA := Color("3aa6a8")
 
 
+## For "fine" and "not fine". Blue and orange for people who can't tell green from red.
+static func good() -> Color:
+	return Color("2f6fd0") if Settings.now.clear_colours else SEA.darkened(0.35)
+
+
+static func bad() -> Color:
+	return Color("d9730a") if Settings.now.clear_colours else CORAL.darkened(0.15)
+
+
+static func alarm() -> Color:
+	return Color("ff9a2e") if Settings.now.clear_colours else CORAL
+
+
 static func label(text: String, size := 24, color := FOAM, outline := true) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -29,6 +42,32 @@ static func box(fill: Color, border := Color.TRANSPARENT, pad := 10) -> StyleBox
 	s.set_content_margin_all(pad)
 	s.anti_aliasing = false
 	return s
+
+
+## Sliders and scroll bars, the same everywhere.
+static func theme() -> Theme:
+	var t := Theme.new()
+	var track := box(Color("bfae82"), INK, 0)
+	track.set_border_width_all(3)
+	track.content_margin_top = 7
+	track.content_margin_bottom = 7
+	t.set_stylebox("slider", "HSlider", track)
+	var fill := box(SEA, INK, 0)
+	fill.set_border_width_all(3)
+	t.set_stylebox("grabber_area", "HSlider", fill)
+	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	for pair: Array in [["grabber", PAPER], ["grabber_highlight", Color.WHITE], ["grabber_disabled", Color("a08a78")]]:
+		var img := Image.create(16, 28, false, Image.FORMAT_RGBA8)
+		img.fill(INK)
+		img.fill_rect(Rect2i(3, 3, 10, 22), pair[1])
+		t.set_icon(pair[0], "HSlider", ImageTexture.create_from_image(img))
+	var groove := box(Color("d9cba2"), Color.TRANSPARENT, 0)
+	groove.content_margin_left = 5
+	groove.content_margin_right = 5
+	t.set_stylebox("scroll", "VScrollBar", groove)
+	for pair: Array in [["grabber", Color("8a6a5c")], ["grabber_highlight", Color("a5806f")], ["grabber_pressed", INK]]:
+		t.set_stylebox(pair[0], "VScrollBar", box(pair[1], Color.TRANSPARENT, 0))
+	return t
 
 
 static func button(text: String, color := SEA) -> Button:

@@ -29,7 +29,26 @@ After pulling new files, run `godot --headless --path . --import` once before pl
 | B | Glow bait on or off |
 | F | Lamp |
 | Space / Ctrl | Jump, climb, swim up / swim down |
+| F12 | Take a picture |
+| F10 | Hide everything on screen |
 | F11 | Fullscreen |
+
+Every key can be changed under Settings, Controls, and prompts follow along.
+
+## Settings
+
+On the title and pause screens. They belong to this computer, not to a world, and live in `settings.json` next to the saves.
+
+- **Picture**: three ready-made looks, window, pixel size, view, V-Sync, frame limits, brightness, shadows, distance, grass and more
+- **Sound**: music, effects, nature and voices by themselves, and which speakers
+- **Controls**: mouse, and two keys for everything
+- **Game**: relaxed or tricky fishing, when time stops, saving, what's on screen
+- **Comfort**: size of menus, shaking, blinking, colour-blind colours, captions, tap instead of hold
+- **Online**: microphone with a test, how loud each person is, hiding addresses
+- **Rules**: what one world plays by: the creature, hunger, air, growth, days, prices, free building
+- **Worlds**: names, throwing away and bringing back, folders
+
+A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.now.<key>`. `tests/settings.gd` fails if nothing reads it.
 
 ## Base building
 
@@ -68,6 +87,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
+    tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh caves            # caves and building underground
     tools/coop_test.sh             # two copies over the network
     tools/server_test.py           # a real server with several players, bans, voice, mods

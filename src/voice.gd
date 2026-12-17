@@ -9,13 +9,15 @@ signal speaking(id: int, on: bool)
 
 const RATE := 16000
 const FRAME := 640               # 40 ms
-const GATE := 0.012
 const LATE := 0.3                # seconds without sound before someone counts as quiet
 
 const STEPS: Array[int] = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
 const NUDGE: Array[int] = [-1, -1, -1, -1, 2, 4, 6, 8]
 
 var talking := false
+var level := 0.0                 # how loud we are right now, 0..1, for the settings page
+var testing := false             # hearing ourselves instead of sending
+var _echo: AudioStreamPlayer
 var _mic: AudioStreamPlayer
 var _capture: AudioEffectCapture
 var _left := PackedFloat32Array()   # samples at 16 kHz waiting to fill a frame
@@ -44,6 +46,9 @@ func _ready() -> void:
 	echo.room_size = 0.7
 	echo.wet = 0.3
 	Net.ended.connect(func(_r: String) -> void: _quiet())
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "mic":
+			close_mic())
 
 
 func _quiet() -> void:
@@ -77,11 +82,11 @@ func close_mic() -> void:
 func _process(delta: float) -> void:
 	_listen(delta)
 	var alone := Net.roster.size() < 2 or Net.dedicated
-	var want: bool = Net.active and not alone and Save.voice_mode > 0 and Net.rule("voice") == true
-	if not want:
+	var want: bool = Net.active and not alone and Settings.now.voice_mode > 0 and Net.rule("voice") == true
+	if not want and not testing:
 		close_mic()
 		return
-	var pressed := Save.voice_mode == 2 or Controls.held("voice")
+	var pressed: bool = testing or Settings.now.voice_mode == 2 or Controls.held("voice")
 	if pressed:
 		open_mic()
 	if _mic == null:
@@ -103,11 +108,12 @@ func _process(delta: float) -> void:
 ## Takes stereo sound at any rate, sends whole frames on.
 func hear_mic(raw: PackedVector2Array, rate: float) -> void:
 	var step := rate / RATE
+	var gain: float = Settings.now.mic_gain
 	var i := _phase
 	while i < raw.size() - 1:
 		var a := int(i)
 		var f := i - a
-		_left.append(lerpf(raw[a].x + raw[a].y, raw[a + 1].x + raw[a + 1].y, f) * 0.5)
+		_left.append(clampf(lerpf(raw[a].x + raw[a].y, raw[a + 1].x + raw[a + 1].y, f) * 0.5 * gain, -1.0, 1.0))
 		i += step
 	_phase = maxf(0.0, i - raw.size())
 	while _left.size() >= FRAME:
@@ -116,12 +122,49 @@ func hear_mic(raw: PackedVector2Array, rate: float) -> void:
 		var loud := 0.0
 		for s in range(0, FRAME, 4):
 			loud += frame[s] * frame[s]
-		var on := sqrt(loud / (FRAME / 4.0)) > (GATE if Save.voice_mode == 2 else 0.002)
+		loud = sqrt(loud / (FRAME / 4.0))
+		level = maxf(clampf(sqrt(maxf(0.0, loud - 0.002) / 0.16), 0.0, 1.0), level * 0.7)      # same scale as gate()
+		var on := loud > (gate() if Settings.now.voice_mode == 2 else 0.002)
 		if on != talking:
 			talking = on
 			speaking.emit(Net.my_id(), on)
 		if on:
-			_voice.rpc_id(1, pack(frame, _out_state))
+			var packed := pack(frame, _out_state)
+			if testing:
+				_hear_self(unpack(packed))
+			else:
+				_voice.rpc_id(1, packed)
+
+
+## How loud something has to be to count as talking, with the mic always on.
+static func gate() -> float:
+	return 0.002 + Settings.now.mic_gate * Settings.now.mic_gate * 0.16
+
+
+## The settings page: hear what others would hear.
+func test(on: bool) -> void:
+	testing = on
+	if on:
+		_echo = AudioStreamPlayer.new()
+		var stream := AudioStreamGenerator.new()
+		stream.mix_rate = RATE
+		stream.buffer_length = 0.6
+		_echo.stream = stream
+		add_child(_echo)
+		_echo.play()
+		var pad := PackedVector2Array()
+		pad.resize(RATE / 8)
+		_echo.get_stream_playback().push_buffer(pad)
+	else:
+		level = 0.0
+		if _echo != null:
+			_echo.queue_free()
+			_echo = null
+
+
+func _hear_self(sound: PackedVector2Array) -> void:
+	if _echo != null and _echo.get_stream_playback().can_push_buffer(sound.size()):
+		_echo.get_stream_playback().push_buffer(sound)
 
 
 ## 4-bit ADPCM. The first bytes carry the state, so a lost packet only costs itself.
@@ -207,7 +250,7 @@ func _voice(data: PackedByteArray) -> void:
 func _voice_of(from: int, data: PackedByteArray) -> void:
 	var world := Net._world
 	var who: Player = world.players.get(from) if world != null else null
-	if who == null or Save.voice_mode == 0:
+	if who == null or Settings.now.voice_mode == 0:
 		return
 	if not _mouths.has(from) or not is_instance_valid(_mouths[from].player):
 		var out := AudioStreamPlayer3D.new()
@@ -249,7 +292,7 @@ func _listen(delta: float) -> void:
 			continue
 		var who: Player = world.players[id]
 		m.player.max_distance = float(Net.rule("voice_distance"))
-		m.player.volume_db = linear_to_db(maxf(Save.voice_volume, 0.001)) + 6.0
+		m.player.volume_db = linear_to_db(maxf(Settings.now.voice_volume * Settings.person(Net.name_of(id)), 0.0001)) + 6.0
 		var wet: bool = world.me.under != world.base.is_wet(who.eye()) or world.me.under
 		m.player.bus = "VoiceWet" if wet else ("VoiceCave" if world.cover_at(who.eye()) > 0.5 else "Master")
 

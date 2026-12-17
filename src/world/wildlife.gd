@@ -64,7 +64,7 @@ func _mesh(k: MeshKit, mat: Material, far: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = k.commit()
 	mi.material_override = mat
-	mi.visibility_range_end = far
+	Settings.draw_until(mi, far)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -84,6 +84,9 @@ func _ground(near: Vector3, far: float, low: float, high: float) -> Vector3:
 func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or DisplayServer.get_name() == "headless":
+		return
+	visible = Settings.now.wildlife
+	if not visible:
 		return
 	_t += delta
 	var eye := cam.global_position

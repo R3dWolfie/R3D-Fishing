@@ -14,7 +14,7 @@ enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE }
 
 const SNAPSHOT_EVERY := 0.1
 const RESPAWN_AFTER := Vector2(12, 25)
-const BITE_GRACE := 1.5          # bite window plus room for a slow connection
+const BITE_GRACE := 2.8          # the longest bite window plus room for a slow connection
 
 
 class Fish:

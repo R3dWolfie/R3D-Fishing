@@ -4,7 +4,8 @@ extends CanvasLayer
 ## Every page has the same frame, so nothing jumps when you move around.
 
 const SIZE := Vector2(900, 600)
-const KEYS := [["LMB", "Use what you hold"], ["Wheel", "Hook depth, turn piece"], ["1 to 7", "Tools"], ["Q", "Last tool"], ["E", "Use, pick up"], ["Tab", "Pack, crafting"], ["M", "Map"], ["RMB", "Pick a piece"], ["X", "Take down"], ["B", "Glow bait"], ["F", "Lamp"], ["T", "Chat"], ["V", "Talk"], ["Space", "Jump, swim up"], ["Ctrl", "Swim down"], ["F11", "Fullscreen"]]
+## The keys worth knowing on day one. The rest is under Settings, Controls.
+const KEYS := ["reel", "interact", "log", "pick_piece", "take_down", "turn", "last_tool", "map", "lamp", "bait", "up", "down", "sprint", "chat", "voice", "photo"]
 
 var shop := ModShop.new()
 var _root := Control.new()
@@ -14,7 +15,7 @@ var _joining := false
 var _cards := {}                 # address -> what the server said
 var _lan: Array = []
 var _lists := {}                 # mod list address -> what it said
-var _host_with := {"max_players": 4, "password": "", "scary": false}
+var _host_with := {"max_players": 4, "password": ""}
 var _tab := "Installed"
 
 
@@ -48,6 +49,7 @@ func _on_ended(reason: String) -> void:
 
 
 func close() -> void:
+	UiKit.clear(_root)           # so a page that was busy, like the microphone test, stops
 	_root.visible = false
 	Controls.set_menu_open(false)
 
@@ -63,7 +65,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _page != "title":
 			_title()
 		return
-	if _root.visible:
+	if _root.visible and _page == "settings":
+		_pause()
+		get_viewport().set_input_as_handled()
+	elif _root.visible:
 		close()
 		get_viewport().set_input_as_handled()
 	elif not Controls.menu_open:
@@ -123,7 +128,7 @@ func _title() -> void:
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 410
-	left.add_theme_constant_override("separation", 12)
+	left.add_theme_constant_override("separation", 8)
 	both.add_child(left)
 	var who := UiKit.row(left)
 	var field := UiKit.field(Save.player_name, "Name")
@@ -141,7 +146,7 @@ func _title() -> void:
 		_title())
 	who.add_child(swatch)
 	var known := World.peek(Save.world_slot)
-	left.add_child(_wide("World %d, %s" % [Save.world_slot, "day %d" % known.day if known else "new"], func() -> void:
+	left.add_child(_wide("%s, %s" % [Save.world_names[Save.world_slot - 1], "day %d" % known.day if known else "new"], func() -> void:
 		Save.world_slot = Save.world_slot % 3 + 1
 		Save.store()
 		_title(), Color("d08a4a")))
@@ -151,6 +156,7 @@ func _title() -> void:
 	left.add_child(_wide("Play with friends", _host))
 	left.add_child(_wide("Servers", _servers))
 	left.add_child(_wide("Mods", _mods))
+	left.add_child(_wide("Settings", _settings))
 	left.add_child(_wide("Quit", func() -> void: get_tree().quit(), Color("8a6a5c")))
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -164,9 +170,9 @@ func _keys(parent: Control, pairs: int) -> void:
 	keys.add_theme_constant_override("h_separation", 18)
 	keys.add_theme_constant_override("v_separation", 0)
 	parent.add_child(keys)
-	for pair: Array in KEYS:
-		keys.add_child(UiKit.label(pair[0], 19, UiKit.SEA.darkened(0.3), false))
-		keys.add_child(UiKit.label(pair[1], 19, UiKit.INK, false))
+	for action: String in KEYS:
+		keys.add_child(UiKit.label(Controls.key(action), 19, UiKit.SEA.darkened(0.3), false))
+		keys.add_child(UiKit.label(Controls.ACTIONS[action][0], 19, UiKit.INK, false))
 
 
 # Playing with friends
@@ -174,7 +180,7 @@ func _keys(parent: Control, pairs: int) -> void:
 func _host() -> void:
 	var col := _frame("host", "Play with friends", _title)
 	var known := World.peek(Save.world_slot)
-	col.add_child(UiKit.label("Opens your World %d (%s) to people you give the address to." % [Save.world_slot, "day %d" % known.day if known else "new"], 21, UiKit.INK, false))
+	col.add_child(UiKit.label("Opens %s (%s) to people you give the address to." % [Save.world_names[Save.world_slot - 1], "day %d" % known.day if known else "new"], 21, UiKit.INK, false))
 	var row := UiKit.row(col)
 	var many := UiKit.label("Up to %d players" % _host_with.max_players, 22, UiKit.INK, false)
 	many.custom_minimum_size.x = 210
@@ -196,12 +202,12 @@ func _host() -> void:
 	secret.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	secret.text_changed.connect(func(t: String) -> void: _host_with.password = t)
 	pass_row.add_child(secret)
-	col.add_child(_wide("Creature in the deep: %s" % ("scary" if _host_with.scary else "friendly"), func() -> void:
-		_host_with.scary = not _host_with.scary
-		_host(), Color("d08a4a")))
+	col.add_child(_wide("Rules of this world", func() -> void:
+		SettingsPage.page = "Rules"
+		_settings(_host), Color("d08a4a")))
 	col.add_child(_wide("Open it", func() -> void:
 		Save.store()
-		_status = Net.host({"max_players": _host_with.max_players, "password": _host_with.password, "rules": {"scary": _host_with.scary}})
+		_status = Net.host({"max_players": _host_with.max_players, "password": _host_with.password})
 		if _status:
 			_host()))
 	var note := UiKit.label("Friends on your network or VPN can join right away. For anyone else, port %d has to be open on your router, both UDP and TCP." % Net.PORT, 19, UiKit.INK.lightened(0.15), false)
@@ -214,8 +220,9 @@ func _host() -> void:
 func _servers() -> void:
 	var col := _frame("servers", "Servers", _title)
 	var add := UiKit.row(col)
-	var address := UiKit.field(Save.last_address, "Address, like 192.168.1.5 or fish.example.com:9894")
+	var address := UiKit.field(Save.last_address, "Address, like fish.example.com")
 	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	address.secret = Settings.now.hide_addresses
 	add.add_child(address)
 	var go := func() -> void:
 		Save.last_address = address.text.strip_edges()
@@ -263,7 +270,8 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
-	var title := UiKit.label(s.name, 24, UiKit.INK, false)
+	var hide: bool = Settings.now.hide_addresses
+	var title := UiKit.label("A server" if hide and s.name == s.address else s.name, 24, UiKit.INK, false)
 	title.clip_text = true
 	words.add_child(title)
 	var about := UiKit.label("Asking", 18, UiKit.INK.lightened(0.15), false)
@@ -292,13 +300,13 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 			return
 	var card: Dictionary = _cards[s.address]
 	if card.has("error"):
-		about.text = "%s, %s" % [s.address, card.error.to_lower()]
+		about.text = card.error if hide else "%s, %s" % [s.address, card.error.to_lower()]
 		return
 	title.text = card.name
 	if saved and s.name != card.name:
 		s.name = card.name
 		Save.store(false)
-	about.text = ("Other version of the game. " if card.version != Net.VERSION else "") + (card.message if card.message else s.address) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
+	about.text = ("Other version of the game. " if card.version != Net.VERSION else "") + (card.message if card.message else ("" if hide else s.address)) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
 	count.text = "%d/%d%s\n%d ms, day %d" % [card.players, card.max, ", locked" if card.locked else "", card.ping, card.day]
 
 
@@ -326,7 +334,7 @@ func _connect(address: String, secret: String) -> void:
 	_status = Net.join(address, secret)
 	_joining = _status.is_empty()
 	if _joining:
-		_status = "Joining %s" % address
+		_status = "Joining" if Settings.now.hide_addresses else "Joining %s" % address
 	_servers()
 
 
@@ -473,7 +481,30 @@ func _ask_list(source: String) -> void:
 
 # Pause
 
+func _settings(back := Callable()) -> void:
+	if not back.is_valid():
+		back = _pause if Net.active else _title
+	var foot: Array = []
+	var page := SettingsPage.new()
+	page.say = func(text: String) -> void:
+		if not foot.is_empty() and is_instance_valid(foot[0]):
+			foot[0].text = text
+	_status = "Point at something to read what it does"
+	var col := _frame("settings", "Settings", back)
+	foot.append(col.get_parent().get_child(-1))
+	foot[0].add_theme_color_override("font_color", UiKit.INK.lightened(0.1))
+	foot[0].add_theme_font_size_override("font_size", 20)
+	foot[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	foot[0].custom_minimum_size.y = 48
+	_status = ""
+	col.add_child(page)
+	if Net.active:
+		Controls.pausing = true
+		Controls.menus_changed.emit()
+
+
 func _pause() -> void:
+	Controls.pausing = true
 	var both := UiKit.row(_frame("pause", str(Net.rule("name")) if Net.roster.size() > 1 and Net.rule("name") else "Paused"), 30)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
@@ -481,29 +512,14 @@ func _pause() -> void:
 	left.add_theme_constant_override("separation", 10)
 	both.add_child(left)
 	left.add_child(_wide("Back to it", close))
-	for item: Array in [["Mouse", "sensitivity", 1.0], ["Volume", "volume", 1.0], ["Music", "music", 1.0], ["Voices", "voice_volume", 2.0]]:
-		var r := UiKit.row(left)
-		var l := UiKit.label(item[0], 21, UiKit.INK, false)
-		l.custom_minimum_size.x = 90
-		r.add_child(l)
-		var s := UiKit.slider(0.0)
-		s.max_value = item[2]
-		s.value = Save.get(item[1])
-		s.value_changed.connect(func(v: float) -> void:
-			Save.set(item[1], v)
-			Sfx.set_volume(Save.volume))
-		s.drag_ended.connect(func(_c: bool) -> void: Save.store())
-		r.add_child(s)
-	left.add_child(_wide("Microphone: %s" % ["off", "hold V to talk", "always on"][Save.voice_mode], func() -> void:
-		Save.voice_mode = (Save.voice_mode + 1) % 3
-		Save.store()
+	left.add_child(_wide("Settings", _settings))
+	left.add_child(_wide("Microphone: %s" % ["off", "hold %s to talk" % Controls.key("voice"), "always on"][Settings.now.voice_mode], func() -> void:
+		Settings.put("voice_mode", (Settings.now.voice_mode + 1) % 3)
 		_pause(), Color("d08a4a")))
-	var devices := AudioServer.get_input_device_list()
-	if devices.size() > 1 and Save.voice_mode > 0:
-		left.add_child(_wide("Uses: %s" % AudioServer.input_device.left(34), func() -> void:
-			AudioServer.input_device = devices[(devices.find(AudioServer.input_device) + 1) % devices.size()]
-			Voice.close_mic()
-			_pause(), Color("a08a78")))
+	left.add_child(_wide("Take a picture", func() -> void:
+		close()
+		await get_tree().create_timer(0.15).timeout
+		Controls.take_photo(), Color("a08a78")))
 	left.add_child(_wide("Leave", func() -> void: Net.leave(), Color("8a6a5c")))
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -515,7 +531,7 @@ func _pause() -> void:
 		who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		right.add_child(who)
 		if multiplayer.is_server():
-			var at := UiKit.label("Friends join: " + " or ".join(_addresses()), 20, UiKit.SEA.darkened(0.3), false)
+			var at := UiKit.label("Your address is hidden, see Settings, Online" if Settings.now.hide_addresses else "Friends join: " + " or ".join(_addresses()), 20, UiKit.SEA.darkened(0.3), false)
 			at.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			right.add_child(at)
 	_keys(right, 1)

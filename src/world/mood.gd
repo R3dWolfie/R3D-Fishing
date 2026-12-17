@@ -44,10 +44,24 @@ func _ready() -> void:
 	apply(Vector3(0, 5, 0))
 
 
+## The player's own picture settings.
+func _settle() -> void:
+	var o: Dictionary = Settings.now
+	env.glow_enabled = o.glow
+	env.adjustment_enabled = o.brightness != 1.0 or o.contrast != 1.0 or o.colour != 1.0
+	env.adjustment_brightness = o.brightness
+	env.adjustment_contrast = o.contrast
+	env.adjustment_saturation = o.colour
+	sun.shadow_enabled = o.shadows > 0
+	sun.directional_shadow_max_distance = [40.0, 45.0, 90.0, 170.0][o.shadows]
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if o.shadows == 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
 ## `dry` means the camera is in air, `cover` is how much rock is overhead, `glass`
 ## means we're in a pod and looking out into the water.
 func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> void:
 	depth = Ocean.height(camera_at.x, camera_at.z) - camera_at.y
+	_settle()
 	var s := Clock.sun()
 	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
 	var day := smoothstep(-0.12, 0.28, s)
@@ -94,7 +108,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false) -> voi
 	env.fog_density = lerpf(0.024, 0.042, smoothstep(0.0, 45.0, depth)) * (1.0 - 0.45 * minf(night_eyes * 2.0, 1.0))
 	env.fog_sky_affect = 1.0
 	# Thin haze deep down, so lamps and glowing things get a halo.
-	env.volumetric_fog_enabled = depth > 8.0
+	env.volumetric_fog_enabled = depth > 8.0 and Settings.now.haze
 	env.volumetric_fog_density = 0.02 * smoothstep(8.0, 25.0, depth)
 	env.volumetric_fog_albedo = Color("8fb8d8")
 	_go_under_rock(cover, false)

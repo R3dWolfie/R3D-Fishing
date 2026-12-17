@@ -105,6 +105,37 @@ func _ready() -> void:
 			await wait(0.5)
 			await snap(plan[0])
 			main.hud.panels.close()
+	for page: String in Settings.PAGES:
+		var title := "set_" + page.to_lower()
+		if wanted(title):
+			Net.roster[99] = {"name": "Akira", "color": 4, "look": {}}
+			SettingsPage.page = page
+			main.menu._settings()
+			await wait(0.2)
+			# Point at the row with the longest help.
+			var longest := ""
+			for row: Control in main.menu._root.find_children("*", "PanelContainer", true, false):
+				if str(row.get_meta("about", "")).length() > longest.length():
+					longest = row.get_meta("about")
+			main.menu._root.find_children("*", "SettingsPage", true, false)[0]._help(longest)
+			await wait(0.2)
+			await snap(title)
+			Net.roster.erase(99)
+			main.menu.close()
+	if wanted("set_pause"):
+		main.menu.open_pause()
+		await wait(0.4)
+		await snap("set_pause")
+		main.menu.close()
+	if wanted("set_easy"):
+		# Everything that makes the screen easier to read, at once.
+		for pair: Array in [["plates", true], ["clear_colours", true], ["crosshair", 3], ["captions", true], ["show_fps", true], ["ui_size", 1.15]]:
+			Settings.put(pair[0], pair[1])
+		Controls.bind("interact", 0, "G")
+		Sfx.captioned.emit("a fish bites")
+		await view("set_easy", Vector3(8.2, 1.35, -42.6), Vector3(11.5, 1.6, -38.4), 0.3, "axe")
+		Settings.reset("Comfort")
+		Settings.reset("Controls")
 	finish()
 
 

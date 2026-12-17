@@ -12,6 +12,8 @@ func _ready() -> void:
 	b = world.base
 	print("loading took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Settings.put("idle_fps", 0)
+	Settings.put("vsync", 0)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	print("%s, %s, window %s" % [RenderingServer.get_video_adapter_name(), DisplayServer.get_name(), get_window().size])

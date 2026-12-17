@@ -3,6 +3,11 @@ extends Node
 
 const NAMES := ["spin", "router", "print", "brush", "squeak", "song", "drip", "build", "chop", "clink", "crumble", "door", "eat", "pickup", "pour", "saw", "treefall", "bite", "cast", "chomp", "click", "coin", "creak", "gasp", "jingle", "plop", "reel", "roar", "snap", "splash", "step", "tick"]
 
+## What to write down for people who turned captions on.
+const CAPTIONS := {"bite": "a fish bites", "creak": "the line strains", "snap": "the line snaps", "song": "the big one sings", "roar": "something roars", "chomp": "jaws snap shut", "treefall": "a tree falls", "gasp": "a deep breath", "door": "a door moves"}
+
+signal captioned(text: String)
+
 var _streams := {}
 var _flat: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -13,10 +18,16 @@ var _tunes := {"calm_day": AudioStreamPlayer.new(), "calm_night": AudioStreamPla
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for bus: String in ["Music", "Effects", "Nature"]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	for n: String in NAMES:
 		_streams[n] = load("res://assets/sounds/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Effects"
 		add_child(p)
 		_flat.append(p)
 	for pair: Array in [[_waves, "waves"], [_deep, "deep"], [_heart, "heart"], [_tunes.calm_day, "calm_day"], [_tunes.calm_night, "calm_night"], [_tunes.calm_deep, "calm_deep"]]:
@@ -26,13 +37,16 @@ func _ready() -> void:
 		s.loop_end = int(s.get_length() * s.mix_rate)
 		pair[0].stream = s
 		pair[0].volume_db = -60.0
+		pair[0].bus = "Music" if pair[0] in _tunes.values() else ("Effects" if pair[0] == _heart else "Nature")
 		add_child(pair[0])
 		pair[0].play()
-	set_volume(Save.volume)
+	for key: String in ["volume", "music", "effects", "nature"]:
+		Settings._apply(key)
 
 
-func set_volume(v: float) -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+func _caption(sound: String) -> void:
+	if Settings.now.captions and CAPTIONS.has(sound):
+		captioned.emit(CAPTIONS[sound])
 
 
 func play(sound: String, db := 0.0, pitch := 1.0) -> void:
@@ -42,10 +56,15 @@ func play(sound: String, db := 0.0, pitch := 1.0) -> void:
 	p.volume_db = db - 4.0
 	p.pitch_scale = pitch
 	p.play()
+	_caption(sound)
 
 
 func play_at(sound: String, at: Vector3, db := 0.0, pitch := 1.0, reach := 40.0) -> void:
+	var ear := get_viewport().get_camera_3d()
+	if ear != null and ear.global_position.distance_to(at) < reach * 0.8:
+		_caption(sound)
 	var p := AudioStreamPlayer3D.new()
+	p.bus = "Nature" if sound == "drip" else "Effects"
 	p.stream = _streams[sound]
 	p.volume_db = db
 	p.pitch_scale = pitch
@@ -67,6 +86,6 @@ func ambience(depth: float, fear: float, delta: float) -> void:
 
 ## Quiet music for where you are. Fades slowly from one to the next.
 func music(tune: String, delta: float) -> void:
-	var level := -60.0 if Save.music <= 0.01 else linear_to_db(Save.music) - 13.0
+	var level := -13.0
 	for t: String in _tunes:
 		_tunes[t].volume_db = move_toward(_tunes[t].volume_db, level if t == tune else -60.0, delta * (9.0 if t != tune else 14.0))

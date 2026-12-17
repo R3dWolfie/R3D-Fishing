@@ -151,7 +151,25 @@ static func peek(slot: int) -> Dictionary:
 	if f == null:
 		return {}
 	var data: Variant = f.get_var()
-	return {"day": int(data.now / Clock.DAY) + 1, "lens": data.goal.have.count(true)} if data is Dictionary else {}
+	return {"day": int(data.now / Clock.DAY) + 1, "lens": data.goal.have.count(true), "pieces": data.pieces.size()} if data is Dictionary else {}
+
+
+## Puts a world aside. It can be brought back until another one takes its place.
+static func throw_away(slot: int) -> void:
+	var at := world_path(slot)
+	if FileAccess.file_exists(at):
+		DirAccess.rename_absolute(at, at + ".deleted")
+	if FileAccess.file_exists(at + ".bak"):
+		DirAccess.remove_absolute(at + ".bak")
+
+
+static func thrown_away(slot: int) -> bool:
+	return FileAccess.file_exists(world_path(slot) + ".deleted") and not FileAccess.file_exists(world_path(slot))
+
+
+static func bring_back(slot: int) -> void:
+	if thrown_away(slot):
+		DirAccess.rename_absolute(world_path(slot) + ".deleted", world_path(slot))
 
 
 func save_world() -> void:
@@ -307,7 +325,7 @@ func _process(delta: float) -> void:
 	if hosting:
 		_save_left -= delta
 		if _save_left <= 0.0:
-			_save_left = save_every
+			_save_left = save_every if Net.dedicated else float(Settings.now.autosave)
 			save_world()
 	if me == null:
 		return

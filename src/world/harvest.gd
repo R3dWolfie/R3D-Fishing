@@ -59,7 +59,7 @@ func _ready() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = meshes[kind]
 		mi.material_override = swaying if kind == "kelp" else (world.scenery.plants if kind in Items.FLOWERS else paint)
-		mi.visibility_range_end = KINDS[kind].range
+		Settings.draw_until(mi, KINDS[kind].range)
 		node.add_child(mi)
 		if kind == "crystal":
 			var light := OmniLight3D.new()

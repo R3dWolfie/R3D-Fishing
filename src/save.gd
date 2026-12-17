@@ -12,9 +12,6 @@ const TANK_COSTS := [0, 100, 380]
 var path := "user://save.json"
 var player_name := ""
 var color := 0
-var sensitivity := 0.5
-var volume := 0.8
-var music := 0.6
 var last_address := ""
 var money := 0
 var line_level := 0
@@ -27,6 +24,8 @@ var tools: Array = ["rod"]
 var food := 85.0          # 0..100
 var buffs := {}           # buff -> seconds left
 var world_slot := 1
+var world_names: Array = ["World 1", "World 2", "World 3"]
+var world_rules: Array = [{}, {}, {}]       # only what was changed from the usual
 var charms: Array = []    # hanging from the rod, up to three
 var rod_paint: Array = ["", ""]   # flowers the rod is painted with
 var halls: Array = []     # caves we've set foot in, for the map
@@ -34,8 +33,6 @@ var servers: Array = []          # [{name, address}]
 var mod_sources: Array = []      # addresses of mod lists
 var mods_on: Array = []
 var mod_scripts: Array = []      # mods allowed to run their own code here
-var voice_mode := 1              # 0 off, 1 hold V, 2 always
-var voice_volume := 1.0
 var token := ""                  # proves to a server that we're the same player as last time
 var strangers := {}              # pack items from mods that aren't loaded right now
 var guest := false               # playing with a pack the server keeps
@@ -45,6 +42,7 @@ var _flush_left := 0.0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--save="):
 			path = arg.trim_prefix("--save=")
@@ -249,7 +247,7 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "sensitivity", "volume", "music", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "voice_mode", "voice_volume", "token", "strangers"]
+const FIELDS := ["player_name", "color", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
 
@@ -308,10 +306,15 @@ func load_file() -> void:
 		push_warning("The save at %s can't be read; keeping a copy and starting fresh" % path)
 		DirAccess.copy_absolute(path, path + ".broken")
 		return
+	Settings.adopt(data)
 	for f: String in FIELDS:
 		if data.has(f) and f not in PROFILE:
 			set(f, type_convert(data[f], typeof(get(f))))
 	world_slot = clampi(world_slot, 1, 3)
+	if world_names.size() != 3 or not world_names.all(func(n: Variant) -> bool: return n is String):
+		world_names = ["World 1", "World 2", "World 3"]
+	if world_rules.size() != 3 or not world_rules.all(func(n: Variant) -> bool: return n is Dictionary):
+		world_rules = [{}, {}, {}]
 	_take_in(data)
 
 

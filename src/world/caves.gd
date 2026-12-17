@@ -66,7 +66,7 @@ func _rock(blocks: Array) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = mat
-		mi.visibility_range_end = 220.0
+		Settings.draw_until(mi, 220.0)
 		add_child(mi)
 		var shape := mesh.create_trimesh_shape()
 		shape.backface_collision = true
@@ -88,7 +88,7 @@ func _pools() -> void:
 		mi.mesh = disc
 		mi.material_override = water
 		mi.position = Vector3(room.at.x, room.water, room.at.z)
-		mi.visibility_range_end = 90.0
+		Settings.draw_until(mi, 90.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
@@ -133,7 +133,7 @@ func _dress(list: Array) -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = paint
-		node.visibility_range_end = 130.0
+		Settings.draw_until(node, 130.0)
 		add_child(node)
 
 

@@ -222,9 +222,10 @@ func teleport(to: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not local or Controls.menu_open or event is not InputEventMouseMotion:
 		return
-	var k := 0.0006 + 0.0038 * Save.sensitivity
+	var k: float = 0.0006 + 0.0038 * Settings.now.sensitivity
+	var down := -1.0 if Settings.now.invert else 1.0
 	yaw = wrapf(yaw - event.relative.x * k, -PI, PI)
-	pitch = clampf(pitch - event.relative.y * k, -1.5, 1.5)
+	pitch = clampf(pitch - event.relative.y * k * down, -1.5, 1.5)
 
 
 func _physics_process(delta: float) -> void:
@@ -483,7 +484,7 @@ func black_out(reason: String) -> void:
 func _process(delta: float) -> void:
 	if local:
 		_camera(delta)
-		view_rod.visible = not swimming and held == "rod" and not asleep
+		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean
 		_show_tool(delta)
 		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
 	else:
@@ -498,7 +499,8 @@ func _process(delta: float) -> void:
 		_rod.visible = not swimming and held == "rod"
 		_critter.asleep = asleep
 		_bubble_left -= delta
-		_bubble.visible = _bubble_left > 0.0
+		_bubble.visible = _bubble_left > 0.0 and Settings.now.bubbles and not Controls.clean
+		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		_critter.sitting = sitting
 		_show_tool(delta)
@@ -509,7 +511,7 @@ func _process(delta: float) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = held != "rod" and not asleep and not (swimming and held in ["axe", "can", "brush", "bucket"])
+	mi.visible = held != "rod" and not asleep and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
 	if _shown_tool != held and held != "rod":
 		_shown_tool = held
 		var id := held
@@ -538,12 +540,14 @@ func _camera(delta: float) -> void:
 	var base := get_global_transform_interpolated().origin + Vector3(0, 0.55 if asleep else EYE, 0)
 	if is_on_floor() and not swimming:
 		_bob += Vector2(velocity.x, velocity.z).length() * delta * 1.6
-		base.y += sin(_bob) * 0.035
+		base.y += sin(_bob) * 0.035 * float(Settings.now.bob)
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
-	var s := shake * shake * 0.06
+	var much: float = Settings.now.shake
+	var s := shake * shake * 0.06 * much
+	camera.fov = Settings.now.fov
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
-	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x + randf_range(-s, s)) * Basis(Vector3.BACK, kick.y + randf_range(-s, s))
+	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, kick.y * much + randf_range(-s, s))
 
 
 func _draw_line() -> void:

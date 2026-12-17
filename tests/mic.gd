@@ -12,6 +12,6 @@ func _ready() -> void:
 	press("voice")
 	print("MARK talking"); await wait(2.0)
 	press("voice", false)
-	Save.voice_mode = 0
+	Settings.put("voice_mode", 0)
 	print("MARK off"); await wait(2.0)
 	finish()

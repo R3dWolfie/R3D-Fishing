@@ -193,7 +193,10 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = mat
-		node.visibility_range_end = 190.0
+		Settings.draw_until(node, 190.0)
+		if mat == plants:
+			node.add_to_group("meadow")
+			mm.visible_instance_count = ceili(mm.instance_count * Settings.now.plants)
 		add_child(node)
 	return spots
 

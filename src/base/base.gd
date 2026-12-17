@@ -1422,7 +1422,7 @@ func _mesh(parent: Node3D, mesh: Mesh, mat: Material = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat if mat != null else _wood
-	mi.visibility_range_end = 260.0
+	Settings.draw_until(mi, 260.0)
 	parent.add_child(mi)
 	return mi
 

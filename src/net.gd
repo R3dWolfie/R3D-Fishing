@@ -73,6 +73,7 @@ func play_solo() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	settings = SETTINGS.duplicate(true)
 	settings.mods = Save.mods_on.duplicate()
+	settings.rules = Save.world_rules[Save.world_slot - 1].duplicate()
 	_begin_as_host()
 
 
@@ -81,6 +82,8 @@ func host(with: Dictionary = {}) -> String:
 	settings = SETTINGS.duplicate(true)
 	settings.name = "%s's world" % Save.player_name
 	settings.mods = Save.mods_on.duplicate()
+	if not dedicated:
+		settings.rules = Save.world_rules[Save.world_slot - 1].duplicate()
 	settings.merge(with, true)
 	settings.max_players = clampi(int(settings.max_players), 1, MOST_PLAYERS)
 	var peer := ENetMultiplayerPeer.new()
@@ -383,6 +386,10 @@ func set_rule(key: String, value: Variant) -> void:
 	var r: Dictionary = Rules.now.duplicate()
 	r[key] = value
 	_rules.rpc(r)
+	if not dedicated:
+		# The world keeps it for next time.
+		Save.world_rules[Save.world_slot - 1][key] = Rules.now[key]
+		Save.touch()
 
 
 @rpc("authority", "reliable", "call_local")

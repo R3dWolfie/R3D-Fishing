@@ -228,7 +228,7 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 		var pair := UiKit.row(parent, 2)
 		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pair.add_child(icons.rect(item, size_px))
-		pair.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 17, UiKit.SEA.darkened(0.35) if ok else UiKit.CORAL.darkened(0.15), false))
+		pair.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 17, UiKit.good() if ok else UiKit.bad(), false))
 	return enough
 
 

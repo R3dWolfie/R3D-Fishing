@@ -100,6 +100,8 @@ func _ready() -> void:
 	_fade_text = _centered(UiKit.label("", 40, UiKit.CORAL), 0.45)
 
 	Save.changed.connect(_refresh)
+	Sfx.captioned.connect(func(t: String) -> void: feed("[%s]" % t))
+	Controls.photo_taken.connect(func(_path: String) -> void: feed("Picture saved"))
 	world.shoal.caught.connect(_on_caught)
 	world.shoal.stolen_from_me.connect(func() -> void: note("Something took it" if Rules.on("scary") else "Your big friend took the fish, and left you a present", 4.5))
 	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish" if Rules.on("scary") else "Your big friend is after that fish too. Race you!", 3.5))
@@ -122,7 +124,7 @@ func _ready() -> void:
 			note("%d of %d asleep" % [asleep, needed], 4.0))
 	world.base.woke_up.connect(func() -> void: note("Day %d" % Clock.day(), 3.0))
 	world.zone_entered.connect(func(zone: String) -> void:
-		if zone != "Open sea":
+		if zone != "Open sea" and Settings.now.places:
 			note(zone, 2.5))
 	world.goal.found.connect(func(_i: int, who: String) -> void:
 		Sfx.play("jingle", -2.0, 0.8)
@@ -163,10 +165,12 @@ func begin() -> void:
 	world.me.hands.wants_panel.connect(panels.open)
 	_hotbar_state = ""
 	_refresh()
+	if not Settings.now.tips:
+		return
 	if Save.log_book.is_empty():
-		note("Hold left mouse to cast. Click when the float goes under", 7.0)
+		note("Hold %s to cast. Press it again when the float goes under" % Controls.key("reel"), 7.0)
 	elif Save.tools.size() == 1:
-		note("Pick up driftwood and stones, then press Tab to make a hammer", 8.0)
+		note("Pick up driftwood and stones, then press %s to make a hammer" % Controls.key("log"), 8.0)
 
 
 	var here := world.me
@@ -179,6 +183,11 @@ func begin() -> void:
 func finish() -> void:
 	panels.close()
 	_root.visible = false
+
+
+## Everything written over the world, for the dark boxes behind it.
+func words() -> Array:
+	return [_prompt, _note, _build_hint, _money, _bag, _when, _talk] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
 
 
 func note(text: String, seconds := 2.0) -> void:
@@ -289,6 +298,8 @@ static func portrait(species: int, size: Vector2, spin := false, known := true) 
 
 
 func _process(delta: float) -> void:
+	visible = not Controls.clean or Controls.menu_open
+	chat.visible = Settings.now.chat or chat.writing
 	if not _root.visible or world.me == null:
 		return
 	_note_left -= delta
@@ -329,11 +340,11 @@ func _prompts() -> void:
 	if Controls.tapped("map"):
 		panels.open("map")
 		return
-	_prompt.text = me.hands.prompt
+	_prompt.text = Controls.say(me.hands.prompt)
 	if me.held == "hammer":
 		var b := me.hands.builder
 		if b.kind.is_empty():
-			_build_hint.text = "Right click to pick a piece    X  Take down"
+			_build_hint.text = Controls.say("RMB  Pick a piece    X  Take down") if Settings.now.build_help else ""
 		else:
 			var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
 			var stock := world.base.stock_near(me.global_position)
@@ -341,7 +352,9 @@ func _prompts() -> void:
 			var cost := Pieces.cost_of(b.kind, level)
 			for item: String in cost:
 				parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
-			_build_hint.text = "%s    %s\nLMB  Place    Wheel  Turn    RMB  Pieces    X  Take down" % [Pieces.LIST[b.kind].name, ", ".join(parts)]
+			_build_hint.text = "%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)]
+			if Settings.now.build_help:
+				_build_hint.text += "\n" + Controls.say("LMB  Place    R  Turn    RMB  Pieces    X  Take down")
 			if b.why and _prompt.text.is_empty():
 				_prompt.text = b.why
 
