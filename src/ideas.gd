@@ -19,6 +19,8 @@ static var LIST := {
 	"storage": {"name": "Big storage", "price": 40, "branch": "Home", "card": Vector2i(3, 0), "pieces": ["parts_shelf"], "recipes": ["big_pack"]},
 	"flowers": {"name": "Flower garden", "price": 25, "branch": "Garden", "card": Vector2i(0, 0), "pieces": ["flower_bed", "arch"]},
 	"traps": {"name": "Fish traps", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},
+	"kettle_water": {"name": "Kettle still", "price": 155, "branch": "Garden", "card": Vector2i(0, 1), "pieces": ["kettle_still"]},
+	"filter_water": {"name": "Water filters", "price": 475, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 2), "pieces": ["water_filter"]},
 	"sprinkler": {"name": "Sprinkler", "price": 90, "needs": "flowers", "branch": "Garden", "card": Vector2i(1, 0), "pieces": ["sprinkler"]},
 	"saw": {"name": "Saw bench", "price": 30, "branch": "Workshop", "card": Vector2i(0, 1), "pieces": ["sawbench"]},
 	"sewing": {"name": "Sewing", "price": 60, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 0), "pieces": ["sewing"]},

@@ -376,6 +376,7 @@ const RULES := {
 	"hunger": ["Getting hungry", [["Never", 0.0], ["Slowly", 0.5], ["Normal", 1.0], ["Quickly", 2.0]], "Never means food is only for its bonuses"],
 	"air": ["Air under water", [["Half", 0.5], ["Normal", 1.0], ["Double", 2.0], ["Five times", 5.0], ["Hardly runs out", 20.0]], "How long one breath or tank lasts"],
 	"growth": ["Plants and machines", [["Half speed", 0.5], ["Normal", 1.0], ["Double speed", 2.0], ["Five times", 5.0], ["Twenty times", 20.0]], "Crops, trees growing back, smelting, printing"],
+	"rain": ["Rain", [["None", 0.0], ["Some", 1.0], ["A lot", 2.0]], "How often showers pass over the islands"],
 	"day_minutes": ["Length of a day", [["5 minutes", 5.0], ["10 minutes", 10.0], ["14 minutes", 14.0], ["30 minutes", 30.0], ["1 hour", 60.0]], "Day and night together. Normally: 14 minutes"],
 	"prices": ["What fish sell for", [["Half", 0.5], ["Normal", 1.0], ["Double", 2.0], ["Five times", 5.0]], "For every fish in this world"],
 	"free_ideas": ["Ideas", [["From the shop", false], ["All there already", true]], "Whether the workshop, pods and better gear have to be bought at the shop first"],

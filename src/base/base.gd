@@ -26,7 +26,6 @@ const DEEPEST := -80
 const NEARBY := 14.0              # chests this close count when building and crafting
 const CHEST_SLOTS := 24
 const QUEUE := 20
-const BARREL := 16
 const POWER_REACH := 18.0
 const POWER_LOAD := 5             # machines per wind turbine
 const TRAP_ROOM := 4
@@ -74,6 +73,7 @@ var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volum
 var strength := {}                # slot -> cells away from solid support
 var unpowered := {}               # animation in older hosts
 var power := Power.new()
+var water := Waterworks.new()
 var _animated := {}
 var cleared := {}                 # cells where a floor is set into the ground
 var sleepers := {}                # host: peer -> bed
@@ -102,6 +102,8 @@ func _ready() -> void:
 	add_child(_progress)
 	power.name = "Power"
 	add_child(power)
+	water.name = "Waterworks"
+	add_child(water)
 	Net.left.connect(func(peer: int, _who: String) -> void: power.forget_peer(peer))
 	_wood = Scenery.material()
 	_wet_crop = Scenery.material(0.9)
@@ -141,6 +143,8 @@ func reset() -> void:
 	_animated.clear()
 	unpowered.clear()
 	power.clear()
+	water.clear()
+	world.weather.invalidate()
 	sleepers.clear()
 	_next_id = 1
 	_clear_slots()
@@ -624,6 +628,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 					return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
 			return ""
 	var wet := is_wet(pos + Vector3(0, 0.6, 0))
+	if kind == "water_filter" and not Waterworks.sea_intake(world, pos):
+		return "Needs sea water below its intake"
 	if kind == "castle":
 		return "Too wet for sand castles" if is_wet(pos + Vector3(0, 0.1, 0)) else ""
 	if info.get("dry", false) and wet:
@@ -981,7 +987,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and kind in PowerLooks.NEW:
+	if result != OK and (kind in PowerLooks.NEW or Waterworks.CAPACITY.has(kind)):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1072,6 +1078,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
 		return
 	var spark_piece := kind in PowerLooks.NEW
+	if Waterworks.CAPACITY.has(kind):
+		if not Power.paid_for(price(kind, 0), paid, from):
+			return
+		if power.limited(peer, "water build") or p.eye().distance_squared_to(pos) > Builder.REACH ** 2 or p.frozen or p.asleep:
+			_refund.rpc_id(peer, paid, "Move closer to build")
+			return
 	if spark_piece:
 		if (peer != 1 and not Net.people.get(peer, {}).get("power", false)) or not Power.paid_for(price(kind, 0), paid, from):
 			return
@@ -1099,7 +1111,6 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"lamp", "moon_lamp", "candle", "work_light": data = {"on": true}
 		"sign": data = {"text": ""}
 		"figurine": data = {"species": 0}
-		"barrel": data = {"water": 4}
 		"tree_palm", "tree_pine": data = {"grown": 0.0}
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
 		"tank", "trophy": data = {"species": -1}
@@ -1108,6 +1119,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			# The first shape comes along in `dir`, which means nothing for a castle.
 			data = {"bits": {Vector3i.ZERO: Cute.clean_bit(dir)}}
 			dir = 0
+	if Waterworks.CAPACITY.has(kind):
+		data = {"water": 0}
 	if is_store(kind) and data.is_empty():
 		data = {"items": {}}
 	var id := _next_id
@@ -1140,7 +1153,7 @@ func _request_remove(id: int) -> void:
 		var who: Player = world.players.get(peer)
 		if who == null or who.global_position.distance_to(p.pos) > 9.0:
 			why = "Too far away"
-	if why.is_empty() and (p.kind in PowerLooks.NEW or wired) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in PowerLooks.NEW or Waterworks.CAPACITY.has(p.kind) or wired) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty():
 		var word: Variant = Net.ask_mods("on_take_down", [peer, p.kind])
@@ -1213,6 +1226,11 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if p.kind in PowerLooks.NEW and what != "paint":
 		return
 	if p.kind in PowerLooks.NEW and not power._near(peer, p, Power.USE_REACH):
+		return
+	if Waterworks.CAPACITY.has(p.kind):
+		if what != "paint" or not with.get("color") is int or not power._near(peer, p, Waterworks.USE_REACH):
+			return
+	if what == "water" and not water.water_plant(who, p):
 		return
 	var d := p.data
 	match what:
@@ -1289,13 +1307,6 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			d.erase("crop")
 			d.erase("grown")
 			_give.rpc_id(peer, got)
-		"draw":
-			var n := mini(int(with.n), int(d.get("water", 0)))
-			if n <= 0:
-				_refund.rpc_id(peer, {}, "The barrel is empty")
-				return
-			d["water"] -= n
-			_fill_can.rpc_id(peer, n)
 		"empty":
 			for f: Dictionary in d.get("fish", []):
 				if p.kind == "trap" and _tracks_character(peer):
@@ -1445,7 +1456,6 @@ func _physics_process(delta: float) -> void:
 func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 	seconds *= Rules.much("growth")
 	var sprinklers: Array[Piece] = []
-	var barrels: Array[Piece] = []
 	var dry: Array[Piece] = []
 	for p: Piece in pieces.values():
 		var step: bool = not skip_grid or not Power.KINDS.get(p.kind, {}).has("speed")
@@ -1454,14 +1464,11 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 			_tell(p)
 		match p.kind:
 			"sprinkler": sprinklers.append(p)
-			"barrel":
-				if p.data.get("water", 0) > 0:
-					barrels.append(p)
 			"planter":
 				if p.data.get("water", 0.0) <= 0.0:
 					dry.append(p)
 	for p: Piece in sprinklers:
-		_sprinkle(p, barrels, dry)
+		_sprinkle(p, water.sprinkler_sources(p), dry)
 
 
 func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
@@ -1473,7 +1480,7 @@ func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
 		var reach := SPRINKLER_PIPE
 		for b: Piece in barrels:
 			var distance := b.pos.distance_to(p.pos)
-			if distance <= reach and b.data.water > 0:
+			if distance <= reach and Waterworks.fills(b) > 0 and (barrel == null or distance < reach or b.id < barrel.id):
 				barrel = b
 				reach = distance
 		if barrel == null:
@@ -1534,14 +1541,6 @@ func _advance(p: Piece, seconds: float) -> bool:
 			d.grown = minf(1.0, d.grown + (wet + (seconds - wet) / 3.0) / crop.seconds)
 			d.water = maxf(0.0, d.get("water", 0.0) - seconds)
 			return stage_of(d.grown) != stage or was_wet != (d.water > 0.0)
-		"barrel":
-			d["drip"] = d.get("drip", 0.0) + seconds / 9.0
-			var n := int(d.drip)
-			if n > 0:
-				d.drip -= n
-				var before: int = d.get("water", 0)
-				d["water"] = mini(BARREL, before + n)
-				return d.water != before
 		"trap":
 			var any := false
 			d["next"] = d.get("next", 60.0) - seconds
@@ -1568,6 +1567,8 @@ func is_dark(at: Vector3) -> bool:
 
 ## Which machines are in reach of a wind turbine that still has room for them.
 func _measure_power() -> void:
+	water.invalidate()
+	world.weather.invalidate()
 	unpowered.clear()
 	if Power.available():
 		return
@@ -1742,12 +1743,6 @@ func _give(items: Dictionary) -> void:
 func _give_fish(species: int, weight: float) -> void:
 	Save.receive_fish(species, weight)
 	gave_fish.emit(species, weight)
-
-
-@rpc("authority", "reliable", "call_local")
-func _fill_can(n: int) -> void:
-	world.me.can_water = mini(world.me.can_water + n, Player.CAN_HOLDS)
-	Sfx.play("pour", -6.0)
 
 
 @rpc("authority", "reliable", "call_local")
@@ -2069,6 +2064,8 @@ func _model(p: Piece) -> void:
 					_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94 + Vector3(0, size.y * 0.06, 0))
 			_furnish(p, root)
 			PowerLooks.furnish(self, p, root)
+			if Waterworks.CAPACITY.has(p.kind):
+				WaterLooks.furnish(self, p, root)
 	add_child(root)
 	_dress(p)
 
@@ -2329,8 +2326,6 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(drops)
 			p.parts["drops"] = drops
-		"barrel":
-			p.parts["water"] = _mesh(root, Pieces.plain("water_disc"))
 		"tank":
 			var glass := _mesh(root, Pieces.plain("tank_water"), _glass)
 			glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2469,8 +2464,6 @@ func _dress(p: Piece) -> void:
 		"lamp":
 			p.parts.glow.visible = d.get("on", true)
 			p.parts.light.visible = d.get("on", true)
-		"barrel":
-			p.parts.water.position.y = 0.12 + 0.8 * d.get("water", 0) / float(BARREL)
 		"planter":
 			var under := is_wet(p.pos + Vector3(0, 0.6, 0))
 			p.parts.soil.mesh = Pieces.plain("soil_wet" if d.get("water", 0.0) > 0.0 or under else "soil_dry")
@@ -2506,6 +2499,9 @@ func _dress(p: Piece) -> void:
 				p.parts["fish"] = f
 	if Power.KINDS.has(p.kind):
 		power.dress(p)
+	if Waterworks.CAPACITY.has(p.kind):
+		WaterLooks.dress(p)
+		water.level_changed(p, int(was.get("water", 0)))
 
 
 ## Painted windows become coloured glass.

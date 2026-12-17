@@ -60,6 +60,9 @@ static var LIST := {
 	"seed_pumpkin": {"name": "Pumpkin seeds", "crop": "pumpkin"},
 	"seed_flax": {"name": "Flax seeds", "crop": "flax"},
 	"grilled_fish": {"name": "Grilled fish", "food": 30},
+	"sea_salt": {"name": "Sea salt"},
+	"charcoal": {"name": "Charcoal"},
+	"salted_fish": {"name": "Salted fish", "food": 45, "buff": "full", "about": "You stay full twice as long"},
 	"baked_potato": {"name": "Baked potato", "food": 24},
 	"glowcap_skewer": {"name": "Glowcap skewer", "food": 34},
 	"fish_stew": {"name": "Fish stew", "food": 55, "buff": "full", "about": "You stay full twice as long"},
@@ -150,6 +153,8 @@ static var RECIPES := [
 	{"at": "campfire", "gives": "grump_chili", "cost": {"fish:2": 1, "tomato": 3}, "seconds": 12.0},
 	{"at": "campfire", "gives": "lantern_soup", "cost": {"fish:4": 1, "pumpkin": 1}, "seconds": 16.0},
 	{"at": "campfire", "gives": "pumpkin_pie", "cost": {"pumpkin": 2, "coconut": 1}, "seconds": 14.0},
+	{"at": "kiln", "gives": "charcoal", "cost": {"wood": 2}, "count": 3, "seconds": 11.0},
+	{"at": "campfire", "gives": "salted_fish", "cost": {"fish:any": 1, "sea_salt": 1}, "seconds": 8.0},
 ]
 
 ## seconds to ripen when watered (dry plants grow at a third of that speed).
@@ -361,12 +366,16 @@ static func _build(id: String) -> ArrayMesh:
 		"glow_bait":
 			k.blob(Vector3.ZERO, Vector3(0.28, 0.34, 0.28), MeshKit.glow(Color("ffb52e"), 0.5), 5, 7)
 			k.rod(Vector3(0, -0.45, 0), Vector3(0, -0.28, 0), 0.07, 0.05, 5, Color("6b5a3a"))
-		"grilled_fish":
+		"charcoal", "sea_salt":
+			WaterLooks.ingredient(k, id)
+		"grilled_fish", "salted_fish":
 			k.box(Vector3(0, -0.2, 0), Vector3(0.95, 0.05, 0.6), Color("f3ead8"))
 			k.blob(Vector3(-0.05, -0.08, 0), Vector3(0.34, 0.12, 0.18), Color("c98243"), 4, 7)
 			k.fin(Vector3(0.24, -0.08, 0), Vector3(0.45, -0.08, 0.16), Vector3(0.45, -0.08, -0.16), Color("9c5d2c"))
 			for i in 3:
 				k.box(Vector3(-0.2 + i * 0.14, 0.03, 0), Vector3(0.04, 0.03, 0.26), Color("5e3518"))
+			if id == "salted_fish":
+				WaterLooks.season(k)
 		"baked_potato":
 			k.box(Vector3(0, -0.2, 0), Vector3(0.95, 0.05, 0.6), Color("f3ead8"))
 			k.blob(Vector3(0, -0.05, 0), Vector3(0.34, 0.2, 0.24), Color("b5803f"), 5, 7)

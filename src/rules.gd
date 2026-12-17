@@ -7,11 +7,12 @@ const DEFAULTS := {
 	"air": 1.0,              # how long air lasts
 	"growth": 1.0,           # how fast crops, trees and machines go
 	"day_minutes": 14.0,
+	"rain": 1.0,
 	"prices": 1.0,           # what fish sell for
 	"free_building": false,  # building costs nothing and all ideas are open
 	"free_ideas": false,     # all ideas are open
 }
-const LIMITS := {"hunger": [0.0, 10.0], "air": [0.1, 20.0], "growth": [0.1, 50.0], "day_minutes": [1.0, 240.0], "prices": [0.0, 50.0]}
+const LIMITS := {"hunger": [0.0, 10.0], "air": [0.1, 20.0], "growth": [0.1, 50.0], "day_minutes": [1.0, 240.0], "prices": [0.0, 50.0], "rain": [0.0, 2.0]}
 
 static var now: Dictionary = DEFAULTS.duplicate()
 
@@ -30,6 +31,8 @@ static func apply(given: Dictionary) -> void:
 			now[key] = given[key] if given[key] is bool else DEFAULTS[key]
 		elif given[key] is float or given[key] is int:
 			now[key] = clampf(float(given[key]), LIMITS[key][0], LIMITS[key][1])
+			if key == "rain":
+				now[key] = roundf(now[key])
 
 
 static func on(key: String) -> bool:

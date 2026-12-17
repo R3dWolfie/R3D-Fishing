@@ -225,6 +225,8 @@ func _lure(p: Player) -> void:
 	var rod: Dictionary = Rods.LIST[p.rod_id]
 	var special: String = rod.get("special", "")
 	var rate: float = rod.bite
+	var surface := Vector3(p.hook.x, world.base.water_level(p.hook) + 0.1, p.hook.z)
+	rate *= 1.0 + Weather.rain_at(surface, world) * 0.24
 	if special == "night" and Clock.is_night():
 		rate *= 1.6
 	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5) * rate

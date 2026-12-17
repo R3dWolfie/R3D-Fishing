@@ -35,6 +35,20 @@ def wind_loops():
     save("wind_rustle", leaves * flutter, 0.30, fade=False)
 
 
+def rain_loops():
+    random = np.random.default_rng(574)
+    x = t(12)
+    scatter = random.uniform(-1, 1, len(x))
+    rain = 0.55 * band(scatter, 155, 1700) + 0.25 * band(scatter, 760, 4800)
+    for _ in range(210):
+        tick = t(random.uniform(0.014, 0.067))
+        start = random.integers(len(x))
+        drop = sweep(tick, random.uniform(490, 1400), 260) * env(tick, 0.003, 0.011)
+        rain[(start + np.arange(len(tick))) % len(x)] += drop * random.uniform(0.035, 0.17)
+    save("rain", rain, 0.32, fade=False)
+    save("rain_inside", band(rain, 84, 510), 0.29, fade=False)
+
+
 def walnut():
     x = t(0.23)
     pedal = band(noise(len(x)), 160, 1160) * env(x, 0.012, 0.044)
@@ -60,9 +74,13 @@ OUT.mkdir(parents=True, exist_ok=True)
 if "--walnut" in sys.argv:
     walnut()
     sys.exit(0)
+if sys.argv[1:] == ["--rain-only"]:
+    rain_loops()
+    sys.exit(0)
 wind_loops()
 if sys.argv[1:] == ["--wind-only"]:
     sys.exit(0)
+rain_loops()
 walnut()
 
 x = t(0.05); save("click", np.sign(np.sin(2 * np.pi * 900 * x)) * np.exp(-x / 0.01), 0.4)

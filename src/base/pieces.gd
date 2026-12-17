@@ -37,7 +37,11 @@ static var LIST := {
 	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "store": true, "about": "Building and crafting nearby uses what's inside"},
 	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Set it on the sea floor. Deeper gets better fish"},
 	"planter": {"name": "Planter", "tab": "Garden", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Grows food on land and glow bait under water"},
-	"barrel": {"name": "Rain barrel", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Fresh water for the watering can"},
+	"barrel": {"name": "Rain barrel", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Catches up to 20 fills of fresh water when it rains"},
+	"water_tank": {"name": "Water tank", "tab": "Garden", "slot": "free", "cost": {"plank": 12, "copper": 3, "glass": 1, "rope": 2}, "size": Vector3(1.28, 1.62, 1.44), "dry": true, "about": "Holds 80 fills. Nearby stills and filters fill it through a hose"},
+	"sun_still": {"name": "Sun still", "tab": "Garden", "slot": "free", "cost": {"plank": 3, "sand": 2, "glass": 1}, "size": Vector3(1.77, 0.80, 1.14), "dry": true, "about": "Pour in sea water and leave it in the sun. Its jar catches rain too"},
+	"kettle_still": {"name": "Kettle still", "tab": "Garden", "slot": "free", "cost": {"plank": 4, "copper": 7, "stone": 4, "glass": 2}, "size": Vector3(1.67, 1.49, 1.13), "dry": true, "about": "Boils sea water over a wood fire and leaves sea salt"},
+	"water_filter": {"name": "Water filter", "tab": "Garden", "slot": "free", "cost": {"plank": 8, "glass": 5, "copper": 9, "gear": 3, "rope": 2}, "size": Vector3(1.42, 1.83, 1.06), "about": "Pumps sea water with sparks. Add sand, charcoal and fibre when the filling wears out"},
 	"bed": {"name": "Bed", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 8}, "size": Vector3(1.2, 0.8, 2.2), "dry": true, "about": "Sleep through the night. You wake up here from now on"},
 	"lamp": {"name": "Lamp", "tab": "Home", "slot": "free", "cost": {"wood": 1, "fibre": 1}, "size": Vector3(0.4, 1.6, 0.4)},
 	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
@@ -53,7 +57,7 @@ static var LIST := {
 	"parts_shelf": {"name": "Parts shelf", "tab": "Workshop", "slot": "free", "cost": {"plank": 8}, "size": Vector3(1.6, 1.9, 0.5), "store": true, "about": "A chest in little coloured drawers"},
 	"tool_wall": {"name": "Tool wall", "tab": "Workshop", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.9, 2.0, 0.2), "dry": true},
 	"work_light": {"name": "Work light", "tab": "Workshop", "slot": "free", "cost": {"copper": 2, "glass": 1}, "size": Vector3(0.8, 2.1, 0.8)},
-	"sprinkler": {"name": "Sprinkler", "tab": "Garden", "slot": "free", "cost": {"copper": 2, "gear": 1, "rope": 1}, "size": Vector3(0.4, 0.7, 0.4), "about": "Waters planters within 4.5 m from a rain barrel within 9 m"},
+	"sprinkler": {"name": "Sprinkler", "tab": "Garden", "slot": "free", "cost": {"copper": 2, "gear": 1, "rope": 1}, "size": Vector3(0.4, 0.7, 0.4), "about": "Waters planters within 4.5 m from a fresh water source within 9 m"},
 	"flower_bed": {"name": "Flower bed", "tab": "Garden", "slot": "free", "cost": {"stone": 4, "daisy": 1, "poppy": 1, "tulip": 1}, "size": Vector3(2.7, 0.6, 1.4), "dry": true},
 	"arch": {"name": "Flower arch", "tab": "Garden", "slot": "edge", "cost": {"plank": 4, "tulip": 2, "daisy": 2}},
 	"pot": {"name": "Flower pot", "slot": "free", "cost": {"pot": 1}, "size": Vector3(0.4, 0.6, 0.4), "small": true},
@@ -88,7 +92,7 @@ static var LIST := {
 	"shell_lamp": {"name": "Shell lamp", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 2, "glass": 2}, "size": Vector3(0.98, 0.82, 0.64), "dry": true, "small": true, "about": "A little pool of amber light"},
 	"petal_lamp": {"name": "Petal lamp", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 3, "glass": 3}, "size": Vector3(0.92, 1.82, 0.92), "dry": true, "about": "A warm lamp under pink petals"},
 	"string_lights": {"name": "String lights", "tab": "Power", "slot": "free", "cost": {"plank": 6, "copper": 4, "glass": 4, "rope": 2}, "size": Vector3(3.18, 2.42, 0.42), "dry": true, "about": "Seven little glass lanterns between two posts"},
-	"garden_pump": {"name": "Garden pump", "tab": "Power", "slot": "free", "cost": {"plank": 4, "copper": 6, "gear": 3, "rope": 2}, "size": Vector3(1.06, 1.04, 1.12), "dry": true, "about": "Waters planters within 4.5 m from a rain barrel within 9 m"},
+	"garden_pump": {"name": "Garden pump", "tab": "Power", "slot": "free", "cost": {"plank": 4, "copper": 6, "gear": 3, "rope": 2}, "size": Vector3(1.06, 1.04, 1.12), "dry": true, "about": "Waters planters within 4.5 m from a fresh water source within 9 m"},
 	"music_box": {"name": "Music box", "tab": "Power", "slot": "free", "cost": {"plank": 5, "copper": 5, "gear": 3, "glass": 2}, "size": Vector3(0.85, 0.97, 0.86), "dry": true, "small": true, "about": "Plays a quiet tune when it has sparks"},
 	"power_switch": {"name": "Switch", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 3, "gear": 1}, "size": Vector3(0.72, 0.98, 0.75), "dry": true, "about": "Turns the grid's appliances on or off"},
 	"dusk_sensor": {"name": "Dusk sensor", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 4, "glass": 3}, "size": Vector3(0.72, 0.91, 0.67), "dry": true, "about": "Turns the grid's electric lights on at dusk"},
@@ -160,6 +164,9 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if Waterworks.CAPACITY.has(kind):
+		WaterLooks.build(k, kind)
+		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
@@ -330,13 +337,6 @@ static func _build(k: MeshKit, kind: String) -> void:
 				k.box(Vector3(s, 0.38, 0), Vector3(0.1, 0.12, 1.0), PALE)
 		"soil_dry", "soil_wet":
 			k.box(Vector3(0, 0.4, 0), Vector3(1.66, 0.06, 0.84), Color("a98460") if kind == "soil_dry" else Color("5e4230"))
-		"barrel":
-			k.rod(Vector3(0, 0, 0), Vector3(0, 0.5, 0), 0.36, 0.44, 9, WOOD)
-			k.rod(Vector3(0, 0.5, 0), Vector3(0, 1.0, 0), 0.44, 0.37, 9, WOOD.lightened(0.06))
-			for y: float in [0.22, 0.78]:
-				k.rod(Vector3(0, y - 0.04, 0), Vector3(0, y + 0.04, 0), 0.435, 0.435, 9, COPPER.darkened(0.2))
-		"water_disc":
-			k.rod(Vector3(0, 0, 0), Vector3(0, 0.02, 0), 0.33, 0.33, 9, MeshKit.glow(Color("7fd3e6"), 0.1))
 		"bed":
 			k.box(Vector3(0, 0.2, 0), Vector3(1.2, 0.2, 2.2), DARK)
 			k.box(Vector3(0, 0.38, 0.02), Vector3(1.08, 0.2, 2.04), Color("f3ead8"))

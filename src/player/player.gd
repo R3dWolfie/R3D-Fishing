@@ -64,7 +64,8 @@ var camera: Camera3D
 var angler: Angler
 var view_rod: RodModel
 var hands: Hands
-var can_water := 0
+var can_water := 0          # the host also keeps the can level for each player
+var can_salt: bool = false
 var bed_id := 0
 var last_held := "hammer"
 

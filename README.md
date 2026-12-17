@@ -79,7 +79,7 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 1. Pick up driftwood, stones and grass. Tab: make a hammer, axe and pickaxe.
 2. Hammer, right click: place a workbench. It turns wood into planks.
 3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
-4. Planters and a rain barrel for food, a campfire to cook it. Good meals give bonuses.
+4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still.
 5. With the Rooms under water idea, a hatch in a deck and pods below it make dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
 
 The Walnut idea opens the boathouse. Place it over water with the walkway facing a pier or floor, then build the ship at the dock. Use the movement keys to pedal and steer, Space and Ctrl to rise and dive, and F for the lantern. Use Ctrl to lower the cradle and back out. Ease into the boathouse bow first to dock again. The Round pool idea opens a cradle in a pod floor. Approach from below and rise into the opening. Use the dock to rename, paint, or upgrade the Walnut, open its basket, or ring for it when nobody is aboard.
@@ -93,6 +93,8 @@ The host's computer keeps the world (three slots). Each player keeps their own p
 The map and the goal: `docs/MAP.md`.
 
 Buy **First sparks** to make a hand crank, store power in jars, and light your base. [Electricity](docs/POWER.md) covers cables, the workshop, and power for mods.
+
+[Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
 ## Ideas
 

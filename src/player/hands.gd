@@ -112,13 +112,22 @@ func _physics_process(delta: float) -> void:
 		_brush(piece)
 		return
 	var tree := piece != null and Trees.SECONDS.has(piece.kind)
+	if player.held == "can" and piece != null and piece.kind != "planter" and not Waterworks.CAPACITY.has(piece.kind) and Controls.tapped("reel"):
+		WaterHands.in_world(self)
+		return
 	if piece != null and (_use_tree(piece) if tree else _use_piece(piece)):
+		return
+	if player.held == "can" and Controls.tapped("reel"):
+		WaterHands.in_world(self)
 		return
 	if player.held == "hammer":
 		builder.run(piece)
 		if builder.kind or tree:
 			return
 	if _harvest():
+		return
+	if player.held == "can":
+		WaterHands.in_world(self)
 		return
 	if piece == null:
 		_place_things()
@@ -386,6 +395,8 @@ func _use_piece(p: Base.Piece) -> bool:
 	var base := player.world.base
 	var d := p.data
 	var go := Controls.tapped("interact")
+	if Waterworks.CAPACITY.has(p.kind):
+		return WaterHands.on_piece(self, p, go)
 	match p.kind:
 		"hand_crank":
 			prompt = "Hold E to crank"
@@ -461,16 +472,6 @@ func _use_piece(p: Base.Piece) -> bool:
 				wants_panel.emit("station", p.id)
 		"planter":
 			_use_planter(p, go)
-		"barrel":
-			var water: int = d.get("water", 0)
-			if Save.tool_for("can").is_empty():
-				prompt = "Rain barrel: needs a watering can"
-			elif player.can_water >= Player.CAN_HOLDS:
-				prompt = "Your can is full"
-			else:
-				prompt = "E  Fill can (%d)" % water
-				if go:
-					base.ask(p.id, "draw", {"n": Player.CAN_HOLDS - player.can_water})
 		"trap":
 			var n: int = d.get("fish", []).size()
 			prompt = "E  Take %d fish" % n if n else "Nothing in the trap yet"
@@ -535,6 +536,13 @@ func _next_fish(p: Base.Piece) -> void:
 func _use_planter(p: Base.Piece, go: bool) -> void:
 	var base := player.world.base
 	var d := p.data
+	if player.held == "can" and player.can_salt and player.can_water > 0 and not go:
+		prompt = "Plants need fresh water"
+		if not d.has("crop"):
+			prompt += "\nE  Plant"
+		elif d.get("grown", 0.0) >= 1.0:
+			prompt += "\nE  Pick %s" % Items.CROPS[d.crop].name.to_lower()
+		return
 	if not d.has("crop"):
 		prompt = "E  Plant"
 		if go:
@@ -560,13 +568,12 @@ func _use_planter(p: Base.Piece, go: bool) -> void:
 			prompt = "LMB  Water"
 			if Controls.held("reel") and _cooldown <= 0.0:
 				_cooldown = 0.6
-				player.can_water -= 1
 				player.swing()
 				Sfx.play("pour", -4.0)
 				base.ask(p.id, "water")
 			return
 		if player.held == "can":
-			prompt += ". Fill your can at a rain barrel"
+			prompt += ". Fill your can with fresh water"
 	elif not d.get("fed", false) and Save.count("fish:0") > 0:
 		prompt += "    E  Feed it a sprat"
 		if go and Save.take({"fish:0": 1}):

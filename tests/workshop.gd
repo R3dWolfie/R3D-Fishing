@@ -181,6 +181,8 @@ func _decorate() -> void:
 		b.ask(planter.id, "plant", {"crop": "sunflower", "paid": {"sunflower": 1}})
 		Save.take({"sunflower": 1})
 		await wait(0.1)
+		me().teleport(planter.pos + Vector3(0, 0.1, 1.4))
+		me().can_water = 1
 		b.ask(planter.id, "water")
 		b._run(230.0, true)
 		await wait(0.1)
