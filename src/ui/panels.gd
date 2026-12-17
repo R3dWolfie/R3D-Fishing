@@ -627,6 +627,8 @@ func _chest(col: VBoxContainer) -> void:
 		else:
 			_put_in_store(put))
 	col.add_child(all)
+	if ship != null:
+		world.shipyard.tools.basket_row(self, col, ship)
 
 
 func _planter() -> void:
@@ -1212,6 +1214,7 @@ func _ship_dock() -> void:
 			col.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
 		else:
 			_ship_purchase(col, spec.name, spec.detail, Shipyard.price(spec.cost), ship.id, upgrade)
+	yard.tools.dock_row(self, col, ship)
 	_info.text = "A dock mends scuffs while the ship is in it"
 
 

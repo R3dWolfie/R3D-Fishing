@@ -319,6 +319,7 @@ func _ship() -> bool:
 				return true
 		if player.held != "item" or not (FindData.is_chart(player.held_item) or player.held_item in FindData.KITS):
 			keys = _ship_keys(ship)
+			yard.tools.hands(self, ship)
 		var bench := _bench(ship)
 		var helm: bool = ship.crew[0] == player.id and not player.deck.up
 		var near: Base.Piece = yard.dock_for(ship) if helm else null
@@ -566,6 +567,8 @@ func _use_piece(p: Base.Piece) -> bool:
 	var base := player.world.base
 	var d := p.data
 	var go := Controls.tapped("interact")
+	if p.kind in ["aquarium", "tank"] and player.world.shipyard.tools.aquarium_hands(self, p, go):
+		return true
 	if AnimalHome.managed(p.kind):
 		return AnimalHands.home(self, p, go)
 	if p.kind in RacePieces.RIBBONS:

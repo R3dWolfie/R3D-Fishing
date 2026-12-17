@@ -121,6 +121,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
+[Submarine tools](docs/SUBMARINE_TOOLS.md) covers the Walnut's claw arm, drill and fish bowl.
 
 ## Ideas
 
@@ -159,6 +160,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh ship             # the Walnut, both docks, collision, and saving
     tools/test.sh ship --coop      # host, driver, and late passenger over ENet
+    tools/test.sh subtools         # the Walnut's claw, drill and fish bowl, alone and over ENet
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking
