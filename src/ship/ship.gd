@@ -17,6 +17,7 @@ const BUILD_SECONDS := 30.0
 const GRIP_LAYER := 32
 const WALNUT := "walnut"
 const ACORN := "acorn"
+const WILLOW := "willow"
 const SEATS := [
 	Vector3(-0.30, -0.27, -0.01), Vector3(0.30, -0.27, -0.01),
 	Vector3(-0.73, 0.02, 0.52), Vector3(0.73, 0.02, 0.52),
@@ -31,6 +32,8 @@ const KINDS := {
 		"seconds": BUILD_SECONDS, "cost": {"plank": 26, "copper": 12, "glass": 10, "rope": 5, "gear": 3}, "upgrades": ["shell", "bright", "roomy"]},
 	ACORN: {"name": "Acorn", "about": "A sailing boat for four. Fish from any seat", "speed": 7.4, "turn": 1.3, "dives": false, "seats": BENCHES,
 		"seconds": 16.0, "cost": {"plank": 18, "rope": 5, "fibre": 12}, "upgrades": ["fast", "bright", "roomy"]},
+	WILLOW: {"name": "Willow", "about": "A houseboat for six. Build rooms on its deck", "speed": 3.5, "turn": 0.55, "dives": false, "seats": WillowModel.SEATS,
+		"seconds": 24.0, "cost": {"plank": 46, "rope": 10, "fibre": 16, "copper": 4}, "upgrades": ["bright", "roomy"]},
 }
 
 ## Big heads, small bubble: whoever sits inside is drawn this much smaller, on a cushion.
@@ -71,6 +74,7 @@ var spin := 0.0
 var target := Vector3.ZERO
 var target_yaw := 0.0
 var diving := false
+var cabin: Cabin                    # rooms built on the Willow's deck
 var _model: Dictionary
 var _body: Node3D
 var _spot: SpotLight3D
@@ -93,7 +97,12 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	_body = Node3D.new()
 	add_child(_body)
-	_model = AcornModel.dress(_body) if kind == ACORN else WalnutModel.dress(_body)
+	crew.resize(spec.seats.size())
+	if kind == WILLOW:
+		_model = WillowModel.dress(_body)
+		cabin = Cabin.new(self, _body)
+	else:
+		_model = AcornModel.dress(_body) if kind == ACORN else WalnutModel.dress(_body)
 	_glass = _model.glass
 	_grip = Area3D.new()
 	_grip.collision_layer = GRIP_LAYER
@@ -103,7 +112,7 @@ func _ready() -> void:
 	_grip.set_meta("walnut", id)
 	var sensor := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
-	ball.radius = 1.45 if kind == ACORN else 1.05
+	ball.radius = 1.45 if kind == ACORN else (2.9 if kind == WILLOW else 1.05)
 	sensor.shape = ball
 	sensor.position.y = 0.36
 	_grip.add_child(sensor)
@@ -131,6 +140,8 @@ func dives() -> bool:
 
 
 func lamp_at() -> Vector3:
+	if kind == WILLOW:
+		return WillowModel.LAMP
 	return AcornModel.LAMP if kind == ACORN else WalnutModel.LAMP
 
 
@@ -144,12 +155,12 @@ func in_cabin(seat: int) -> bool:
 
 
 func sits(seat: int) -> bool:
-	return kind == ACORN or in_cabin(seat)
+	return kind == ACORN or kind == WILLOW or in_cabin(seat)
 
 
 ## Who can fish: the two on the Walnut's rails, anyone in a boat that isn't racing along.
 func can_fish(seat: int) -> bool:
-	if kind == ACORN:
+	if kind == ACORN or kind == WILLOW:
 		return seat >= 0 and (seat > 0 or motion.length_squared() < 1.2)
 	return seat >= 2 and at_surface()
 
@@ -196,7 +207,7 @@ func _foam() -> GPUParticles3D:
 	patch.material = skin
 	foam.draw_pass_1 = patch
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	foam.position = Vector3(0, float_set() + 0.02, 1.55 if kind == ACORN else 0.9)
+	foam.position = Vector3(0, float_set() + 0.02, 1.55 if kind == ACORN else (4.5 if kind == WILLOW else 0.9))
 	add_child(foam)
 	return foam
 
@@ -255,7 +266,7 @@ func speed_limit() -> float:
 
 ## What the wind adds to the sail: something from behind, nothing from ahead.
 func push() -> float:
-	if dives() or Net.dedicated or yard.world.scenery.wind == null:
+	if dives() or kind == WILLOW or Net.dedicated or yard.world.scenery.wind == null:
 		return 0.0
 	var air := yard.world.wind_at(global_position + Vector3.UP * 2.5)
 	var ahead := basis * Vector3.FORWARD
@@ -284,7 +295,47 @@ func deck_pose(at: Vector3, render := false) -> Transform3D:
 
 
 func has_deck() -> bool:
-	return kind == ACORN and berth != Berth.BUILDING
+	return (kind == ACORN or kind == WILLOW) and berth != Berth.BUILDING
+
+
+# Where the boards are, for walking about. The Acorn's are its model's own.
+
+func deck_height(at: Vector3) -> float:
+	return WillowModel.deck_height(at) if kind == WILLOW else AcornModel.deck_height(at)
+
+
+func deck_half(z: float, high: float) -> float:
+	return WillowModel.deck_half(z) if kind == WILLOW else AcornModel.deck_half(z, high)
+
+
+func edge_height(z: float) -> float:
+	return WillowModel.edge_height(z) if kind == WILLOW else AcornModel.edge_height(z)
+
+
+func deck_ends() -> Vector2:
+	return WillowModel.DECK if kind == WILLOW else AcornModel.DECK
+
+
+func deck_long() -> float:
+	return WillowModel.LONG if kind == WILLOW else AcornModel.LONG
+
+
+func deck_span() -> Vector3:
+	return WillowModel.SPAN if kind == WILLOW else DeckWalk.SPAN
+
+
+## Walls on the deck stop a step; nothing else on the Acorn does.
+func deck_move(from: Vector3, to: Vector3) -> Vector3:
+	return cabin.walk(from, to) if cabin != null else to
+
+
+## How far below the usual eye the view sits.
+func eye_drop(up: bool, asleep: bool) -> float:
+	if kind == WILLOW and asleep:
+		return Player.EYE - 0.55
+	if kind == WILLOW and not up and rider(Net.my_id()) == 0:
+		return -0.3                       # the captain sits up tall to see over the roofs
+	return 0.17 if kind == ACORN and not up else 0.0
 
 
 func at_surface() -> bool:
@@ -416,6 +467,8 @@ func fits(at: Vector3, heading := INF) -> bool:
 
 
 func hull_at(at: Vector3, heading := INF) -> PhysicsShapeQueryParameters3D:
+	if kind == WILLOW:
+		return Cabin.hull_query(self, at, heading)
 	if not dives():
 		if _long_shape == null:
 			_long_shape = CapsuleShape3D.new()
@@ -469,6 +522,10 @@ func _process(delta: float) -> void:
 	var going := minf(1.0, motion.length() / 3.4 + absf(spin) * 0.25)
 	_wake.emitting = near and berth == Berth.FREE and absf(water - global_position.y) < 0.35 and motion.length() > 1.6
 	_wake.amount_ratio = clampf(motion.length() / 8.0, 0.15, 1.0)
+	if kind == WILLOW:
+		WillowModel.looks(self, _model, _body, delta, near, going)
+		_finish_looks(delta, distance, going)
+		return
 	if not dives():
 		_sail_looks(delta, near, going)
 		_finish_looks(delta, distance, going)
@@ -535,6 +592,8 @@ func _finish_looks(delta: float, distance: float, going: float) -> void:
 	var cut := 10.0 if finished else lerpf(-0.67, 1.44 if dives() else 3.6, 1.0 - build_left / float(spec.seconds))
 	for part: String in ["fixed", "shell"]:
 		_model[part].set_instance_shader_parameter("cut", cut)
+	if kind == WILLOW:
+		Cabin.building(_model, cut, finished)
 	for fin: MeshInstance3D in _model.fins:
 		fin.visible = finished or cut > -0.28
 	if _model.has("sail"):

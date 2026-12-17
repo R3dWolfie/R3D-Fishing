@@ -5,6 +5,7 @@ extends RefCounted
 const POOL := "walnut_pool"
 const HOUSE := "boathouse"
 const SLIP := "boat_dock"
+const HOUSEBOAT := "houseboat_dock"
 const BERTH_OUT := 0.60            # a moored boat sits this far out of the middle of its slip
 const LANE := 3.7                  # where a ship lines up before it comes in
 const RADIUS := 1.24
@@ -25,17 +26,24 @@ static var _cord: ArrayMesh
 
 
 static func is_dock(kind: String) -> bool:
-	return kind == HOUSE or kind == POOL or kind == SLIP
+	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT
 
 
 ## On the water, with a walkway behind it.
 static func on_surface(kind: String) -> bool:
-	return kind == HOUSE or kind == SLIP
+	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT
 
 
 ## Which ship is built here and fits in here.
 static func ship_kind(kind: String) -> String:
+	if kind == HOUSEBOAT:
+		return Ship.WILLOW
 	return Ship.ACORN if kind == SLIP else Ship.WALNUT
+
+
+## Slips a boat floats in, rather than being lifted.
+static func floats_in(kind: String) -> bool:
+	return kind == SLIP or kind == HOUSEBOAT
 
 
 static func turn(dock: Base.Piece) -> Basis:
@@ -43,15 +51,15 @@ static func turn(dock: Base.Piece) -> Basis:
 
 
 static func held_at(dock: Base.Piece) -> Vector3:
-	if dock.kind == SLIP:
+	if floats_in(dock.kind):
 		return released_at(dock)
 	return dock.at() + Vector3.UP * SEATED
 
 
 static func released_at(dock: Base.Piece) -> Vector3:
 	var at := dock.at()
-	if dock.kind == SLIP:
-		at += turn(dock) * Vector3(0, 0, BERTH_OUT)
+	if floats_in(dock.kind):
+		at += turn(dock) * Vector3(0, 0, HouseboatDock.BERTH_OUT if dock.kind == HOUSEBOAT else BERTH_OUT)
 		at.y = Ocean.height(at.x, at.z)
 	elif dock.kind == HOUSE:
 		at.y = Ocean.height(at.x, at.z) - Ship.FLOAT_SET
@@ -67,6 +75,8 @@ static func seen_from(dock: Base.Piece, at: Vector3) -> Vector3:
 
 static func control_at(dock: Base.Piece) -> Vector3:
 	var offset := Vector3(1.30, 0.72, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.72, -1.25)
+	if dock.kind == HOUSEBOAT:
+		offset = HouseboatDock.CONSOLE + Vector3.UP * 0.72
 	return dock.at() + turn(dock) * offset
 
 
@@ -104,6 +114,9 @@ static func model(k: MeshKit, kind: String) -> void:
 		return
 	if kind == SLIP:
 		_slip(k)
+		return
+	if kind == HOUSEBOAT:
+		HouseboatDock.model(k)
 		return
 	for s: float in [-1, 1]:
 		var x := 1.34 * s
@@ -189,6 +202,9 @@ static func _console(k: MeshKit, at: Vector3) -> void:
 static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	root.basis = turn(dock)
 	base._mesh(root, Pieces.plain(dock.kind))
+	if dock.kind == HOUSEBOAT:
+		HouseboatDock.setup(base, dock, root, body)
+		return
 	var control := Vector3(1.30, 0.45, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.45, -1.25)
 	base._block(body, control, Vector3(0.26, 0.90, 0.26))
 	if dock.kind == SLIP:
@@ -301,8 +317,11 @@ static func tie(dock: Base.Piece, ship: Ship) -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var out := 1.20 if i >= 2 else -1.22
 		var post := Vector3(side * 1.22, 0.16, out)
-		var cleat := seen_from(dock, ship.global_position)
-		cleat += Vector3(side * 0.82, 0.56, 0.85 if i >= 2 else -0.85)
+		var cleat := Vector3(side * 0.82, 0.56, 0.85 if i >= 2 else -0.85)
+		if dock.kind == HOUSEBOAT:
+			post = HouseboatDock.post(i)
+			cleat = HouseboatDock.cleat(i)
+		cleat += seen_from(dock, ship.global_position)
 		var reach := cleat - post
 		line.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), post)
 		line.set_instance_shader_parameter("rope_slack", clampf(0.30 - reach.length() * 0.10, 0.05, 0.25))

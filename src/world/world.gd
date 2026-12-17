@@ -415,7 +415,7 @@ func sheltered(p: Vector3) -> bool:
 
 
 func wind_sheltered(at: Vector3) -> bool:
-	return base.wind_room(at) or caves.is_inside(at)
+	return base.wind_room(at) or caves.is_inside(at) or Houseboat.roofed(self, at)
 
 
 func wind_at(at: Vector3) -> Vector2:
@@ -464,6 +464,7 @@ func _sync_players() -> void:
 			me = p
 			p.camera.make_current()
 			p.blacked_out.connect(_on_black_out)
+			Houseboat.wake_aboard(self, p)
 	if Net.active and multiplayer.is_server() and not base.sleepers.is_empty():
 		base._check_sleep()
 
@@ -480,6 +481,9 @@ func _spawn_point(id: int) -> Vector3:
 	for p: Base.Piece in base.pieces.values():
 		if p.kind == "bed" and p.data.get("who", "") == Net.name_of(id):
 			return p.pos + Basis(Vector3.UP, p.yaw) * Vector3(0, 0.9, 0)
+	var afloat := Houseboat.bed_spot(self, Net.name_of(id))
+	if afloat.is_finite():
+		return afloat
 	var slot := Net.roster.keys().find(id)
 	return Scenery.SPAWN + Vector3(-0.8 + 1.6 * (slot % 2), 0, slot * 1.2)
 
@@ -495,6 +499,7 @@ func _on_black_out(reason: String) -> void:
 	who.oxygen = Save.tank_seconds()
 	who.lamp = false
 	who.frozen = false
+	Houseboat.wake_aboard(self, who)
 	back_up.emit()
 
 

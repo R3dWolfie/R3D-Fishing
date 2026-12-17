@@ -52,14 +52,16 @@ func _ready() -> void:
 	world.base.piece_changed.connect(func(which: int) -> void:
 		if (which == id and kind not in ["sign", "animal_name"]) or kind in ["workbench", "pack", "build", "station"]:
 			_stale = true
-		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket"]:
+		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
 	world.shipyard.changed.connect(func(ship: int, dock: int) -> void:
 		var home: Ship = world.shipyard.home_ship(id) if kind == "dock" else null
 		if (kind == "dock" and (id == dock or (home != null and home.id == ship))) or (kind == "basket" and id == ship):
+			_stale = true
+		if kind == "boat_chest" and id >> 16 == ship:
 			_stale = true)
 	world.shipyard.said.connect(func(words: String) -> void:
-		if kind in ["dock", "basket"]:
+		if kind in ["dock", "basket", "boat_chest"]:
 			_try(words))
 
 
@@ -146,6 +148,11 @@ func _show() -> void:
 		"workbench": _pack_and("Workbench", func(col: VBoxContainer) -> void: _recipes(col, "workbench"))
 		"station": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name, _station)
 		"chest": _pack_and("Chest", _chest)
+		"boat_chest":
+			if Houseboat.chest(world, id) == null:
+				close()
+			else:
+				_pack_and(Pieces.LIST[Houseboat.chest(world, id).kind].name, _chest)
 		"basket":
 			var ship: Ship = world.shipyard.ships.get(id)
 			if ship != null and (ship.rider(Net.my_id()) >= 0 or ship.berth == Ship.Berth.HELD):
@@ -438,7 +445,7 @@ func _pack_and(title: String, fill: Callable) -> void:
 
 
 func _on_pack_click(item: String, n: int) -> void:
-	if kind in ["chest", "basket"]:
+	if kind in ["chest", "basket", "boat_chest"]:
 		_put_in_store({item: n})
 	elif Cookbook.serving(item):
 		if world.me.hold_item(item):
@@ -593,6 +600,8 @@ func _collect(items: Dictionary) -> void:
 func _put_in_store(items: Dictionary) -> void:
 	if kind == "basket":
 		_try(world.shipyard.basket_put(id, items))
+	elif kind == "boat_chest":
+		_try(Houseboat.chest_put(world, id, items))
 	elif Save.take(items):
 		world.base.ask(id, "put", {"paid": items})
 		Sfx.play("pickup", -10.0, 0.8)
@@ -600,13 +609,15 @@ func _put_in_store(items: Dictionary) -> void:
 
 func _chest(col: VBoxContainer) -> void:
 	var ship: Ship = world.shipyard.ships.get(id) if kind == "basket" else null
-	var items: Dictionary = ship.items if ship != null else world.base.pieces[id].data.get("items", {})
+	var items: Dictionary = ship.items if ship != null else (Houseboat.chest_items(world, id) if kind == "boat_chest" else world.base.pieces[id].data.get("items", {}))
 	var room := ship.slots() - ship.cargo_reserved if ship != null else Base.CHEST_SLOTS
 	_grid(_list(col), items, room, func(item: String, n: int) -> void:
 		if not Save.room_for({item: n}):
 			_try("Your pack is full")
 		elif ship != null:
 			world.shipyard.order(id, "get", {"items": {item: n}})
+		elif kind == "boat_chest":
+			Houseboat.chest_get(world, id, {item: n})
 		else:
 			world.base.ask(id, "get", {"items": {item: n}}))
 	var all := UiKit.button("Put in everything but food")

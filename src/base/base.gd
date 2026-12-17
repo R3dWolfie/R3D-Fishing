@@ -470,6 +470,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var role := Pieces.role(kind)
 	if role in ["floor", "hatch"] and ShipDock.on_surface(kind_in(key(c, 1))):
 		return "Leave the water in the dock open"
+	if c.y == 0 and HouseboatDock.claimed(self, c):
+		return "Leave the water in the dock open"
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
 		return "Leave some room here"
@@ -559,6 +561,8 @@ func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
 		var out := at - Vector3(Pieces.DIRS[dir]) * Pieces.CELL
 		if _ground_max(out, 0.97) > -0.7 or slots.has(key(c - Pieces.DIRS[dir], 0)):
 			return "Leave open water in front, for the way in"
+		if kind == ShipDock.HOUSEBOAT:
+			return HouseboatDock.why_not(self, c, dir)
 	else:
 		if not is_pod(c) or is_room(c + Vector3i.DOWN):
 			return "Build it in a pod with open water below"
@@ -1609,6 +1613,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 					other.data.erase("who")
 					_tell(other)
 			d["who"] = owner
+			Houseboat.forget_beds(world, owner, true)
 			if nap and Clock.is_night():
 				sleepers[peer] = id
 				_check_sleep()
@@ -2284,7 +2289,7 @@ func _model(p: Piece) -> void:
 	match p.kind:
 		"start_bell", "race_buoy":
 			RacePieces.dress_float(p, root, body)
-		"boat_dock", "boathouse", "walnut_pool":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
 			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine":
 			body.set_meta("tree", true)

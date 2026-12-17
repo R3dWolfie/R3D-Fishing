@@ -1,7 +1,8 @@
 class_name DeckWalk
 extends RefCounted
 ## Standing up and walking about in an open boat. The place is kept in the boat's own
-## space, so nobody slides when it turns or rides a wave.
+## space, so nobody slides when it turns or rides a wave. The boat says where its boards
+## are; without one it's the Acorn.
 
 const SPEED := 2.0
 const RUN := 2.9
@@ -9,18 +10,24 @@ const HOP := 3.3
 const FALL := 10.5
 const ROOM := 0.17                # how far our feet stay from the boards
 const OVER := 0.24                # this far past the edge we're gone
+const SPAN := Vector3(3.0, 2.0, 5.0)  # what the flags can hold on the Acorn
 
 var up := false
 var at := Vector3.ZERO
 var pace := Vector2.ZERO          # on the boards, in the boat's space
 var landed := true
+var resting := false              # sat on a chair or asleep in a bed on board
+var span := SPAN
 var _rise := 0.0
 var _seen := Vector3.ZERO         # other people, between two messages
+var _heard := Vector3.ZERO        # the last flags, 0 to 1
 
 
-func stand(seat: Vector3) -> void:
+func stand(seat: Vector3, ship: Ship = null) -> void:
 	up = true
-	at = Vector3(seat.x, AcornModel.deck_height(seat), seat.z)
+	resting = false
+	span = ship.deck_span() if ship != null else SPAN
+	at = Vector3(seat.x, ship.deck_height(seat) if ship != null else AcornModel.deck_height(seat), seat.z)
 	_seen = at
 	pace = Vector2.ZERO
 	_rise = 0.0
@@ -29,33 +36,42 @@ func stand(seat: Vector3) -> void:
 
 func sit() -> void:
 	up = false
+	resting = false
 	pace = Vector2.ZERO
 
 
 ## One step with `move` in the boat's space. True when we went over the side.
-func step(move: Vector3, hop: bool, rush: bool, delta: float) -> bool:
+func step(move: Vector3, hop: bool, rush: bool, delta: float, ship: Ship = null) -> bool:
+	if resting:
+		pace = Vector2.ZERO
+		return false
 	var to := Vector2(move.x, move.z).limit_length(1.0) * (RUN if rush else SPEED)
 	pace = pace.lerp(to, 1.0 - exp(-(12.0 if landed else 3.0) * delta))
 	if hop and landed:
 		_rise = HOP
 		landed = false
+	var before := at
 	at.x += pace.x * delta
 	at.z += pace.y * delta
 	if not landed:
 		_rise -= FALL * delta
 		at.y += _rise * delta
-	var high := at.y > AcornModel.edge_height(at.z) - 0.14
+	var ends := ship.deck_ends() if ship != null else AcornModel.DECK
+	var long := ship.deck_long() if ship != null else AcornModel.LONG
+	var high := at.y > (ship.edge_height(at.z) if ship != null else AcornModel.edge_height(at.z)) - 0.14
 	if landed or not high:
-		at.z = clampf(at.z, AcornModel.DECK.x, AcornModel.DECK.y)
-		var side := maxf(AcornModel.deck_half(at.z, at.y) - ROOM, 0.05)
+		at.z = clampf(at.z, ends.x, ends.y)
+		var side := maxf((ship.deck_half(at.z, at.y) if ship != null else AcornModel.deck_half(at.z, at.y)) - ROOM, 0.05)
 		at.x = clampf(at.x, -side, side)
-	elif absf(at.x) > AcornModel.deck_half(at.z, 0.5) + OVER or absf(at.z) > AcornModel.LONG + OVER:
+	elif absf(at.x) > (ship.deck_half(at.z, 0.5) if ship != null else AcornModel.deck_half(at.z, 0.5)) + OVER or absf(at.z) > long + OVER:
 		return true
-	var ground := AcornModel.deck_height(at)
+	if ship != null:
+		at = ship.deck_move(before, at)
+	var ground := ship.deck_height(at) if ship != null else AcornModel.deck_height(at)
 	if landed:
 		# Up onto a bench and down again without a jolt.
 		at.y = move_toward(at.y, ground, (2.6 if ground > at.y else 3.4) * delta)
-	elif _rise < 0.0 and at.y <= ground and absf(at.x) < AcornModel.deck_half(at.z, 0.5):
+	elif _rise < 0.0 and at.y <= ground and absf(at.x) < (ship.deck_half(at.z, 0.5) if ship != null else AcornModel.deck_half(at.z, 0.5)):
 		at.y = ground
 		_rise = 0.0
 		landed = true
@@ -66,7 +82,7 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float) -> bool:
 func pack() -> int:
 	if not up:
 		return 0
-	return 1 << 44 | _bits(at.x / 3.0 + 0.5, 63) << 45 | _bits(at.z / 5.0 + 0.5, 127) << 51 | _bits(at.y / 2.0, 31) << 58
+	return 1 << 44 | _bits(at.x / span.x + 0.5, 63) << 45 | _bits(at.z / span.z + 0.5, 127) << 51 | _bits(at.y / span.y, 31) << 58
 
 
 static func _bits(part: float, most: int) -> int:
@@ -78,9 +94,24 @@ func read(flags: int) -> void:
 	up = flags >> 44 & 1 == 1
 	if not up:
 		return
-	at = Vector3(((flags >> 45 & 63) / 63.0 - 0.5) * 3.0, (flags >> 58 & 31) / 31.0 * 2.0, ((flags >> 51 & 127) / 127.0 - 0.5) * 5.0)
+	_heard = Vector3((flags >> 45 & 63) / 63.0, (flags >> 58 & 31) / 31.0, (flags >> 51 & 127) / 127.0)
+	at = _unpack()
 	if not was:
 		_seen = at
+
+
+func _unpack() -> Vector3:
+	return Vector3((_heard.x - 0.5) * span.x, _heard.y * span.y, (_heard.z - 0.5) * span.z)
+
+
+## Somebody else's boat: its size says what the flags meant.
+func fit(ship: Ship) -> void:
+	var wanted := ship.deck_span()
+	if wanted != span:
+		span = wanted
+		if up:
+			at = _unpack()
+			_seen = at
 
 
 ## Where somebody else is drawn, and how fast their feet go.
