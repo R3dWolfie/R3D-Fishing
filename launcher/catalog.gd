@@ -1,7 +1,7 @@
 class_name LauncherCatalog
 extends Node
 
-const RELEASES := "https://github.com/R3dWolfie/R3D-Fishing/releases/"
+const RELEASES := "https://fishing.r3dwolfie.com/"
 const KEY := "res://assets/update_key.pub"
 const MAX_LIST := 2 * 1024 * 1024
 const MAX_FILE := 500_000_000

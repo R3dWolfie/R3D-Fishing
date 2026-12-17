@@ -185,6 +185,40 @@ func _ready() -> void:
 		face(spot)
 		await wait(1.2)
 		await snap(plan[0])
+	if wanted("site"):
+		# Pictures for the download page, with nothing over them.
+		Controls.clean = true
+		main.hud.visible = false
+		world.shoal.set_physics_process(false)
+		me().hold("hammer")
+		me().set_physics_process(false)
+		Clock.now = Clock.DAY * 0.3
+		var beast: Sealife.Beast = world.sealife.beasts[3]
+		var pose := world.sealife.pose(beast, Clock.now + 0.6)
+		me().teleport(pose * Vector3(3.4, 1.2, -5.2))
+		face(pose * Vector3(0.6, -0.4, 0))
+		await wait(0.55)
+		await snap("site_manta")
+		var n := FishDB.ids().find("nightbloom")
+		Clock.now = Clock.DAY * 0.84
+		var spot := Vector3(158, 0, 2)
+		spot.y = world.terrain.height(spot.x, spot.z) + 2.6
+		var i := 0
+		for f: Shoal.Fish in world.shoal.fish.values():
+			if f.species == n and i < 4:
+				f.pos = spot + [Vector3.ZERO, Vector3(2.4, 0.9, -2.6), Vector3(-3.0, 0.5, -4.0), Vector3(4.6, 1.8, -6.0)][i]
+				var v: FishView = world.shoal.views[f.id]
+				v.position = f.pos
+				v.target = f.pos
+				v.basis = Basis.looking_at(Vector3(-0.35, -0.1, 1.0)).scaled(v.scale)
+				i += 1
+		me().swimming = true
+		me().teleport(spot + Vector3(-0.8, -1.2, 2.9))
+		face(spot + Vector3(0.7, 0.2, 0))
+		await wait(1.4)
+		await snap("site_bloom")
+		Controls.clean = false
+		main.hud.visible = true
 	if wanted("alien_call"):
 		# The same view before the light and while it passes.
 		var from := Vector3(150, -9.5, 8)

@@ -23,7 +23,11 @@ OUT = ROOT / "build/release"
 PUBLIC_KEY = ROOT / "assets/update_key.pub"
 LAUNCHER_PROJECT = ROOT / "launcher"
 REPO = "R3dWolfie/R3D-Fishing"
-LATEST_DOWNLOAD = f"https://github.com/{REPO}/releases/latest/download/"
+SITE = "https://fishing.r3dwolfie.com/"
+LATEST_DOWNLOAD = SITE + "latest/download/"
+# Where that site's files are, as ssh knows it. Not a secret, but different for everyone.
+HOST = os.environ.get("R3D_FISHING_HOST", "foofpc")
+WWW = os.environ.get("R3D_FISHING_WWW", "/data/r3d-fishing/www")
 GAME = "R3D Fishing"
 LAUNCHER = "R3D Fishing Launcher"
 PACK = f"{GAME}.pck"
@@ -369,15 +373,54 @@ def publish(args):
     if refs.get(branch_ref) != head:
         raise ReleaseError("HEAD does not match the branch on origin. Push the release commit first.")
 
-    notes, files = release_files(version)
-    print(f"Release {tag} for {REPO} at {head}")
+    _, files = release_files(version)
+    print(f"Release {tag} at {head} to {SITE}")
     for file in files:
         print(f"  {file.name}  ({file.stat().st_size:,} bytes)")
     if not args.yes:
         print("Dry run. Add --yes to publish.")
         return
-    run("gh", "release", "create", tag, *files, "--repo", REPO, "--target", head,
-        "--title", tag, "--notes", notes, "--latest")
+    upload(version, files)
+    git("tag", tag)
+    run("git", "push", "origin", tag)
+
+
+def upload(version, files):
+    """Everything of a version first, the lists that point to it last."""
+    run("ssh", HOST, f"mkdir -p '{WWW}/download/v{version}' '{WWW}/latest/download'")
+    run("rsync", "-t", "--chmod=F644", *files, f"{HOST}:{WWW}/download/v{version}/")
+    pack = [file for file in files if file.suffix == ".pck"]
+    lists = [file for file in files if ".json" in file.name]
+    run("rsync", "-t", "--chmod=F644", *pack, f"{HOST}:{WWW}/latest/download/")
+    # Signature and list change together: copied next to each other, then moved at once.
+    names = " ".join(f"'{file.name}'" for file in lists)
+    run("ssh", HOST, f"rm -rf '{WWW}/.new' && mkdir '{WWW}/.new'")
+    run("rsync", "-t", "--chmod=F644", *lists, f"{HOST}:{WWW}/.new/")
+    run("ssh", HOST, f"cd '{WWW}/.new' && mv -f {names} '{WWW}/latest/download/' && rmdir '{WWW}/.new'")
+    opener = build_opener(HttpsRedirect())
+    for file in lists + pack:
+        with opener.open(LATEST_DOWNLOAD + file.name, timeout=60) as response:
+            if hashlib.sha256(response.read()).digest() != hashlib.sha256(file.read_bytes()).digest():
+                raise ReleaseError(f"{file.name} on the site is not the one that was built.")
+    print("The site has it, checked.")
+
+
+def publish_launcher(args):
+    """The launcher is what people download once, so only that is a GitHub release."""
+    require_clean()
+    version = project_version(project=LAUNCHER_PROJECT / "project.godot")
+    tag = f"launcher-v{version}"
+    if git("ls-remote", "--refs", "origin", f"refs/tags/{tag}"):
+        raise ReleaseError(f"{tag} is already out. Raise the version in launcher/project.godot.")
+    release_files(project_version())
+    files = [OUT / name for name in LAUNCHER_ZIPS.values()]
+    print(f"{tag} for {REPO}: " + ", ".join(file.name for file in files))
+    if not args.yes:
+        print("Dry run. Add --yes to publish.")
+        return
+    run("gh", "release", "create", tag, *files, "--repo", REPO, "--target", git("rev-parse", "HEAD"),
+        "--title", f"Launcher {version}", "--latest", "--notes",
+        "Unpack it and start it. It downloads the game and keeps it up to date.")
 
 
 def main():
@@ -393,6 +436,8 @@ def main():
     version.add_argument("number")
     publisher = commands.add_parser("publish")
     publisher.add_argument("--yes", action="store_true")
+    launcher = commands.add_parser("publish-launcher")
+    launcher.add_argument("--yes", action="store_true")
     args = parser.parse_args()
 
     try:
@@ -402,6 +447,8 @@ def main():
             print(f"Version {project_version(args.number)}")
         elif args.command == "build":
             build(args)
+        elif args.command == "publish-launcher":
+            publish_launcher(args)
         else:
             publish(args)
     except subprocess.CalledProcessError as error:

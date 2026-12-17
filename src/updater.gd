@@ -4,6 +4,8 @@ signal changed
 
 enum State { OFF, IDLE, LOOKING, NEWEST, FOUND, DOWNLOADING, READY, NEEDS_FULL, FAILED }
 
+## Where the game comes from, and where people get the launcher.
+const FILES := "https://fishing.r3dwolfie.com/latest/download/"
 const PAGE := "https://github.com/R3dWolfie/R3D-Fishing/releases/latest"
 const KEY := "res://assets/update_key.pub"
 const FOLDER := "user://updates"
@@ -23,7 +25,7 @@ var part := 0.0
 var error := ""
 var relaunching := false
 
-var _base := PAGE + "/download/"
+var _base := FILES
 var _key_path := KEY
 var _testing := false
 var _version := ""
