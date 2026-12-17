@@ -497,9 +497,9 @@ func _sail_looks(delta: float, near: bool, going: float) -> void:
 	_body.rotation.z = lerpf(_body.rotation.z, roll * 0.8 + sin(Ocean.clock * 1.5 + id) * 0.018 + spin * 0.10, ease_in)
 	var air := yard.world.wind_at(at + Vector3.UP * 2.5)
 	var sail: MeshInstance3D = _model.sail
-	var want := clampf(angle_difference(rotation.y, atan2(-air.x, -air.y)), -0.62, 0.62) if air.length_squared() > 0.001 else 0.0
+	var want := clampf(angle_difference(rotation.y, atan2(-air.x, -air.y)), -0.30, 0.30) if air.length_squared() > 0.001 else 0.0
 	sail.rotation.y = lerp_angle(sail.rotation.y, want, 1.0 - exp(-1.2 * delta))
-	sail.rotation.x = lerpf(sail.rotation.x, -0.10 * going, ease_in)
+	sail.rotation.x = lerpf(sail.rotation.x, 0.09 * going, ease_in)
 
 
 func _finish_looks(delta: float, distance: float, going: float) -> void:
