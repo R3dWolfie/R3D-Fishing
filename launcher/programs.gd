@@ -104,7 +104,7 @@ static func make_shortcut(path: String, program: String, icon: String) -> bool:
 	if entry == null:
 		return false
 	var exec_path := program.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("`", "\\`").replace("%", "%%")
-	return entry.store_string("[Desktop Entry]\nType=Application\nName=R3D Fishing\nExec=\"%s\"\nIcon=%s\nTerminal=false\nCategories=Game;\n" % [
+	return entry.store_string("[Desktop Entry]\nType=Application\nName=R3D Fishing Launcher\nExec=\"%s\"\nIcon=%s\nTerminal=false\nCategories=Game;\n" % [
 		desktop_value(exec_path), desktop_value(icon)])
 
 
