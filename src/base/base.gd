@@ -73,6 +73,7 @@ var strength := {}                # slot -> cells away from solid support
 var unpowered := {}               # animation in older hosts
 var power := Power.new()
 var water := Waterworks.new()
+var animals := Animals.new()
 var _animated := {}
 var _making := Making.new()
 var cleared := {}                 # cells where a floor is set into the ground
@@ -112,6 +113,9 @@ func _ready() -> void:
 	add_child(water)
 	room_surfaces.name = "RoomSurfaces"
 	add_child(room_surfaces)
+	animals.name = "Animals"
+	animals.base = self
+	add_child(animals)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -140,6 +144,7 @@ func _clear_slots() -> void:
 
 func reset() -> void:
 	room_surfaces.clear()
+	animals.clear_pieces()
 	for p: Piece in pieces.values():
 		if p.node != null:
 			p.node.queue_free()
@@ -652,6 +657,8 @@ func table_at(at: Vector3) -> Piece:
 func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO, me_id := 0) -> String:
 	if RoomFurniture.mounted(kind):
 		return RoomFurniture.placement(self, kind, pos, yaw)
+	if kind == "wax_lily":
+		return AnimalHome.surface_reason(self, pos, me_id)
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
@@ -1017,6 +1024,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return why
 	if kind in Garden.PIECES and world.me.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH:
 		return "Stand close to where you want to build"
+	if AnimalHome.managed(kind):
+		return animals.build(kind, pos, yaw)
 	if ShipDock.is_dock(kind):
 		return world.shipyard.place(kind, c, dir)
 	if kind == "dug" and Save.tool_for("pick").is_empty():
@@ -1046,6 +1055,8 @@ func take_down(id: int) -> String:
 	var p: Piece = pieces[id]
 	if p.kind == "dug" and is_dug(Pieces.cell_of(world.me.global_position)) and Pieces.cell_of(world.me.global_position) == p.cell:
 		return "You're standing in it"
+	if AnimalHome.managed(p.kind):
+		return animals.take_down(p)
 	if not Save.room_for(_refund_cost(p)):
 		return "Your pack is full"
 	_request_remove.rpc_id(1, id)
@@ -1176,6 +1187,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var p: Player = world.players.get(peer)
 	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable" or kind in RoomFurniture.PIECES:
 		return
+	if AnimalHome.managed(kind):
+		return
 	if not world.isles.island_build(peer, kind, c, pos, paid, from):
 		var level := c.y if Pieces.LIST[kind].slot != "free" else 0
 		if Power.paid_for(price(kind, level), paid, from):
@@ -1273,6 +1286,8 @@ func _request_remove(id: int) -> void:
 		if not Homely.near(world.players.get(peer), p, Builder.REACH) or power.limited(peer, "room remove", 0.12):
 			_refund.rpc_id(peer, {}, "Stand close to take it down")
 			return
+	if p != null and AnimalHome.managed(p.kind):
+		return
 	if p != null and p.kind in Homely.NEW and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
@@ -1350,6 +1365,8 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		room_requests.request(self, p, who, peer, what, with)
 		return
 	if p != null and p.kind in RoomFurniture.PIECES:
+		return
+	if p != null and AnimalHome.managed(p.kind):
 		return
 	if what == "garden":
 		var serial: Variant = with.get("serial")
@@ -1911,6 +1928,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	pieces[id] = p
+	animals.added(p)
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
 		slots[slot_key(kind, c, dir)] = id
@@ -1925,6 +1943,7 @@ func _remove(id: int) -> void:
 				strangers.remove_at(i)
 				break
 		return
+	animals.removed(p)
 	power.forget_piece(p)
 	room_surfaces.forget(id)
 	_animated.erase(id)
@@ -2119,12 +2138,18 @@ func _model(p: Piece) -> void:
 	match info.slot:
 		"free":
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
-			_footing(p, root)
+			if p.kind != "wax_lily":
+				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
 			root.transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), _edge_mid(k))
 		_:
 			root.position = Pieces.center(p.cell)
+	if AnimalHome.managed(p.kind):
+		AnimalView.furnish(self, p, root, body)
+		add_child(root)
+		animals.dress(p)
+		return
 	var up := Vector3i(0, 1, 0)
 	match p.kind:
 		"boat_dock", "boathouse", "walnut_pool":
@@ -2550,6 +2575,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 
 ## Brings the changing parts in line with the data.
 func _dress(p: Piece) -> void:
+	if AnimalHome.managed(p.kind):
+		animals.dress(p)
+		return
 	if Trees.SECONDS.has(p.kind):
 		Trees.dress(self, p)
 		return

@@ -215,6 +215,15 @@ func _aim_free() -> void:
 			why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 		return
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
+	if kind == "wax_lily":
+		var distance := -eye.y / look.y if look.y < -0.001 else -1.0
+		if distance > 0.0 and distance < 7.35:
+			_pos = eye + look * distance
+		else:
+			_pos = Vector3(at.x, 0, at.z)
+		_yaw = _turns * PI / 4.0
+		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
 	if Trees.SECONDS.has(kind):
 		_aim_tree(hit, at)
 		return

@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			player.world.shoal.request_land.rpc_id(1, scoop, Save.gear_level("net"))
 		return
-	if _ship() or _sea_animals():
+	if _ship() or AnimalHands.aimed(self) or _sea_animals():
 		return
 	var island := player.world.isles.hands(player)
 	if island:
@@ -198,6 +198,9 @@ func _held_keys() -> String:
 		"brush":
 			return "LMB  Paint    RMB  Colours    X  Wash off"
 		"item":
+			var animal_keys := AnimalHands.keys(player.held_item)
+			if animal_keys:
+				return animal_keys
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
 			if info.has("place"):
 				return "LMB  Place    R  Turn    X  Take away"
@@ -485,6 +488,8 @@ func _use_piece(p: Base.Piece) -> bool:
 	var base := player.world.base
 	var d := p.data
 	var go := Controls.tapped("interact")
+	if AnimalHome.managed(p.kind):
+		return AnimalHands.home(self, p, go)
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
 	match p.kind:

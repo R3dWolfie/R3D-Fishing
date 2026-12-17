@@ -108,6 +108,7 @@ func _on_started() -> void:
 	isles.reset()
 	shipyard.reset()
 	base.reset()
+	base.animals.new_world()
 	harvest.reset()
 	beds.reset()
 	goal.reset()
@@ -125,6 +126,7 @@ func _on_started() -> void:
 	_sync_players()
 	if hosting and me != null:
 		isles.quests.start_local()
+		base.animals.send_baskets(1)
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
@@ -270,7 +272,8 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()})
+	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save(),
+		"animals": base.animals.save()})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -292,6 +295,7 @@ func load_world() -> void:
 			if not data.get("garden_recipes", false):
 				Garden.shift_old_recipes(data.pieces)
 			isles.configure(data.get("isles", data))
+			base.animals.load_saved(data.get("animals", {}))
 			base.load_state(data.pieces)
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
@@ -524,6 +528,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
 		isles.send_to(peer)
 		isles.quests.join(peer, islander_book)
 		base.send_to(peer)
+		base.animals.send_baskets(peer)
 		shipyard.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)

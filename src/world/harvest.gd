@@ -22,6 +22,7 @@ const KINDS := {
 	"lavender": {"name": "Lavender", "tool": "", "hp": 1, "gives": {"lavender": 2}, "again": 300.0, "reach": 3.0, "tall": 0.3, "range": 90.0},
 	"driftwood": {"name": "Driftwood", "tool": "", "hp": 1, "gives": {"wood": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 80.0},
 	"pebble": {"name": "Stones", "tool": "", "hp": 1, "gives": {"stone": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 60.0},
+	"duck_reeds": AnimalHome.REEDS,
 	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},
 	"kelp": {"name": "Kelp", "tool": "", "hp": 1, "gives": {"fibre": 3}, "again": 240.0, "reach": 3.4, "tall": 1.6, "range": 70.0},
 	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
@@ -49,11 +50,13 @@ func _ready() -> void:
 	var swaying := Scenery.material(0.012)
 	for n: Array in places.nodes:
 		var kind: String = n[0]
-		if not meshes.has(kind):
-			meshes[kind] = tree_mesh(kind) if KINDS[kind].tool == "axe" else _mesh(kind)
 		# Things in caves come with their own height.
 		var at := Vector3(n[1], n[5] if n.size() > 5 else world.terrain.height(n[1], n[2]), n[2])
 		var i := spots.size()
+		if n.size() <= 5:
+			kind = AnimalFlowers.wild_reeds(i, at, kind)
+		if not meshes.has(kind):
+			meshes[kind] = tree_mesh(kind) if KINDS[kind].tool == "axe" else _mesh(kind)
 		kinds.append(kind)
 		spots.append(at)
 		_there.append(1)
@@ -73,7 +76,7 @@ func _ready() -> void:
 		elif kind == "kelp":
 			mi.material_override = swaying
 			mi.extra_cull_margin = 0.65
-		elif kind in Items.FLOWERS or kind == "tuft":
+		elif kind in Items.FLOWERS or kind in ["tuft", AnimalHome.REED]:
 			mi.material_override = world.scenery.plants
 			mi.extra_cull_margin = 0.85
 		else:
@@ -219,6 +222,11 @@ func request_hit(i: int, strength: int) -> void:
 	var p: Player = world.players.get(Net.sender())
 	if p == null or p.global_position.distance_to(spots[i]) > 9.0:
 		return
+	if kinds[i] == AnimalHome.REED:
+		if p.frozen or p.asleep or Animals._eye(p).distance_squared_to(middle(i)) > (Hands.ARM + 0.65) ** 2:
+			return
+		if world.base.power.limited(p.id, "reed egg", 0.27):
+			return
 	var kind: Dictionary = KINDS[kinds[i]]
 	_hp[i] = _hp.get(i, kind.hp) - clampi(strength, 1, 3)
 	if _hp[i] > 0:
@@ -227,7 +235,10 @@ func request_hit(i: int, strength: int) -> void:
 	_hp.erase(i)
 	away[i] = kind.again * randf_range(0.85, 1.15)
 	_set_there.rpc(i, false)
-	_give.rpc_id(p.id, loot(kinds[i]))
+	var got := loot(kinds[i])
+	if kinds[i] in Items.FLOWERS:
+		world.base.animals.improve(spots[i], got)
+	_give.rpc_id(p.id, got)
 	Net.ask_mods("on_harvest", [p.id, kinds[i]])
 
 
@@ -334,6 +345,8 @@ static func tree_trunk(size := 1.0) -> CollisionShape3D:
 
 
 static func _mesh(kind: String) -> ArrayMesh:
+	if kind == AnimalHome.REED:
+		return AnimalModels.mesh(kind, AnimalModels.reed)
 	if kind in Items.FLOWERS:
 		return Plants.clump(kind)
 	var k := MeshKit.new()

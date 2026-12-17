@@ -31,6 +31,7 @@ var log_book := {}        # species index as text -> {count, best}
 var missing_fish: Array = []     # bag records with a species ID in place of its number
 var missing_fish_log := {}       # species ID -> {count, best}
 var pack := {}            # item -> how many
+var animal_baskets: Dictionary = {}
 var tools: Array = ["rod"]
 var hotbar: Array = ["rod", "", "", "", "", "", "", "", ""]
 var hot := 0                 # which place is out
@@ -115,6 +116,8 @@ static func slots_used(items: Dictionary) -> int:
 
 
 func count(id: String) -> int:
+	if id == AnimalHome.BASKET:
+		return AnimalHome.basket_cards(animal_baskets)
 	if id.begins_with("fish:"):
 		var kind := id.trim_prefix("fish:")
 		return bag.filter(func(f: Dictionary) -> bool: return kind == "any" or int(f.species) == kind.to_int()).size()
@@ -146,7 +149,7 @@ func give(items: Dictionary) -> void:
 				Hotbar.add_tool(id)
 		elif id == "glow_bait":
 			glow_bait += int(items[id])
-		elif Items.LIST.has(id):
+		elif Items.LIST.has(id) and id != AnimalHome.BASKET:
 			pack[id] = int(pack.get(id, 0)) + int(items[id])
 			if pack[id] == int(items[id]):
 				Hotbar.add(id)
@@ -157,6 +160,8 @@ func give(items: Dictionary) -> void:
 
 ## Takes the whole cost, or nothing.
 func take(cost: Dictionary, fish_taken: Array = []) -> bool:
+	if cost.has(AnimalHome.BASKET):
+		return false
 	if not has_all(cost):
 		return false
 	var after := bag
@@ -549,9 +554,11 @@ func change_bait(amount: int) -> void:
 
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS + RoomFinishes.FIELDS
+## What each part of the game keeps for a player, listed next to its own code.
+const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS + RoomFinishes.FIELDS
+const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
 
 
 func profile() -> Dictionary:
@@ -677,6 +684,7 @@ func _take_in(data: Dictionary) -> void:
 	islander_book = IsleBook.tidy(data.get("islander_book", {}))
 	islander_payment = IsleBook.tidy_payments(data.get("islander_payment", {}))
 	islander_credit = IsleBook.number(data.get("islander_credit"), 0, 1_000_000_000)
+	animal_baskets = AnimalHome.clean_baskets(data.get("animal_baskets"))
 	companion = Companion.tidy(companion)
 	fish_gifts = clampi(fish_gifts, 0, 2)
 	line_level = GearSteps.limit("line", int(clampf(float(line_level), 0, GearSteps.steps("line").size() - 1)))

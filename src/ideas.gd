@@ -44,6 +44,10 @@ static var LIST := {
 static var bought: Dictionary = {}
 
 
+static func _static_init() -> void:
+	LIST.merge(AnimalHome.IDEAS)
+
+
 static func has(id: String) -> bool:
 	return id.is_empty() or bought.has(id) or Rules.on("free_ideas") or Rules.on("free_building")
 

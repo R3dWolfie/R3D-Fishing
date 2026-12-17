@@ -105,6 +105,41 @@ def manta_call():
 
 
 OUT.mkdir(parents=True, exist_ok=True)
+def animals():
+    own = np.random.default_rng(81)
+    sound = np.zeros(int(SR * 0.69))
+    for at, hz, loud in [(0.018, 340, 0.80), (0.29, 411, 0.57), (0.48, 292, 0.39)]:
+        x = t(0.18)
+        f = hz * (1 + 0.19 * np.sin(np.pi * x / 0.18)) - 70 * x / 0.18
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        grains = band(own.uniform(-1, 1, len(x)), 560, 2800)
+        body = np.sin(phase) + 0.39 * np.sin(2 * phase) + 0.21 * np.sin(3 * phase)
+        start = int(at * SR)
+        sound[start:start + len(x)] += loud * (body + grains * 0.35) * env(x, 0.015, 0.058)
+    save("duck_talk", sound, 0.53)
+
+    sound = np.zeros(int(SR * 0.59))
+    for at, hz, length in [(0.03, 1010, 0.15), (0.21, 1280, 0.11), (0.35, 880, 0.21)]:
+        x = t(length)
+        f = hz * (0.83 + 0.26 * np.sin(np.pi * x / length)) + np.sin(31 * x) * 57
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        start = int(at * SR)
+        sound[start:start + len(x)] += (np.sin(phase) + 0.23 * np.sin(phase * 2)) * np.sin(np.pi * x / length) ** 1.8
+    save("otter_chirp", sound, 0.36)
+
+    x = t(2.3)
+    buzz = np.zeros_like(x)
+    for i, hz in enumerate([124, 139, 153]):
+        f = hz + 7 * np.sin(x * (4.9 + i)) + 3 * np.sin(x * (9.0 + i))
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        buzz += (np.sin(phase) + 0.38 * np.sin(2 * phase) + 0.19 * np.sin(3 * phase)) * (0.71 + 0.29 * np.sin(x * (7.0 + i)))
+    save("bee_hum", buzz * np.sin(np.pi * x / 2.3) ** 1.7, 0.28)
+
+
+if "--animals" in sys.argv:
+    animals()
+    sys.exit(0)
+
 if "--acorn" in sys.argv:
     acorn()
     sys.exit(0)
@@ -226,3 +261,5 @@ save("heart", beat + 0.7 * np.roll(beat, int(0.28 * SR)), 0.9, fade=False)
 
 walnut()
 acorn()
+
+animals()
