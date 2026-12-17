@@ -255,7 +255,9 @@ func _held_keys() -> String:
 func _ship_keys(ship: Ship) -> String:
 	var seat := ship.rider(player.id)
 	var out := PackedStringArray()
-	if seat == 0:
+	if player.deck.up:
+		out.append("Space  Hop")
+	elif seat == 0:
 		if ship.berth == Ship.Berth.HELD:
 			out.append("W  Set off")
 		elif ship.berth == Ship.Berth.FREE:
@@ -267,10 +269,30 @@ func _ship_keys(ship: Ship) -> String:
 		out.append("W  Take the helm")
 	elif ship.berth == Ship.Berth.FREE:
 		out.append("W  Help pedal" if ship.dives() else "W  Help row")
+	if ship.has_deck() and not player.deck.up:
+		out.append("Space  Stand up")
 	out.append("RMB  Basket")
 	if player.held == "rod" and ship.can_fish(seat):
 		out.append("LMB  Reel in    Wheel  Hook" if player.angler.state == Angler.State.WAIT else ("LMB  Hold to reel" if player.angler.state == Angler.State.FIGHT else "LMB  Cast"))
 	return "    ".join(out)
+
+
+## The bench we're looking at while we're up, if nobody sits on it.
+func _bench(ship: Ship) -> int:
+	if not player.deck.up:
+		return -1
+	var best := -1
+	var most := 0.86
+	for n in ship.crew.size():
+		var who: Player = player.world.players.get(ship.crew[n])
+		if who != null and who != player and not who.deck.up:
+			continue
+		var to := ship.deck_pose(ship.spec.seats[n] + Vector3.UP * 0.36).origin - player.eye()
+		var straight := to.normalized().dot(player.look_basis() * Vector3.FORWARD)
+		if straight > most:
+			best = n
+			most = straight
+	return best
 
 
 func _ship() -> bool:
@@ -279,8 +301,11 @@ func _ship() -> bool:
 	if ship != null:
 		if player.held != "item" or not (FindData.is_chart(player.held_item) or player.held_item in FindData.KITS):
 			keys = _ship_keys(ship)
-		var helm: bool = ship.crew[0] == player.id
+		var bench := _bench(ship)
+		var helm: bool = ship.crew[0] == player.id and not player.deck.up
 		var near: Base.Piece = yard.dock_for(ship) if helm else null
+		if bench >= 0 and prompt.is_empty():
+			prompt = "E  Steer" if bench == 0 else "E  Sit down"
 		if prompt.is_empty():
 			if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
 				prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
@@ -292,11 +317,14 @@ func _ship() -> bool:
 			elif ship.berth == Ship.Berth.HELD and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:
 				_cooldown = 0.5
 				yard.order(ship.id, "launch")
-		elif ship.crew[0] == 0 and Controls.held("forward") and _cooldown <= 0.0:
+		elif not player.deck.up and ship.crew[0] == 0 and Controls.held("forward") and _cooldown <= 0.0:
 			_cooldown = 0.5
 			yard.order(ship.id, "helm")
 		if Controls.tapped("interact"):
-			yard.order(ship.id, "dock" if near != null else "leave")
+			if bench >= 0:
+				player.take_bench(ship, bench)
+			else:
+				yard.order(ship.id, "dock" if near != null else "leave")
 		elif Controls.tapped("pick_piece"):
 			wants_panel.emit("basket", ship.id)
 		return true

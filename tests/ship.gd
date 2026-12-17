@@ -423,6 +423,7 @@ func _acorn() -> void:
 	check(catch == "caught" and ship.rider(me().id) == 0, "lands a fish sitting in the boat (%s)" % catch)
 	me().angler.cancel()
 	await wait(0.3)
+	await _afoot(ship)
 	await tap("forward")
 	check(await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 1.0), "casts off with the forward key")
 	var from := ship.global_position
@@ -439,6 +440,10 @@ func _acorn() -> void:
 	await wait(1.5)
 	press("down", false)
 	check(absf(ship.global_position.y - Ocean.height(ship.global_position.x, ship.global_position.z)) < 0.05 and not me().under, "a sailing boat never dives")
+	await _over_the_side(ship)
+	me().teleport(ship.global_position + ship.basis * Vector3(1.7, -0.4, 0))
+	await wait(0.3)
+	check(await _board(), "climbed back in")
 	# From an awkward place: off to the side, the wrong way round.
 	yard._snap(ship, ShipDock.released_at(slip) + ShipDock.turn(slip) * Vector3(4.6, 0, 1.4), yard._yaw_of(slip) + 2.2)
 	ship.global_position.y = Ocean.height(ship.global_position.x, ship.global_position.z)
@@ -507,6 +512,70 @@ func _acorn() -> void:
 	var no := world.base.take_down(slip.id)
 	await wait(0.3)
 	check(no.is_empty() and not world.base.pieces.has(slip.id) and ship.berth == Ship.Berth.FREE, "taking the dock down leaves the boat afloat")
+
+
+## Up from the bench, round the deck, a fish from where we stand, and back to the stem.
+func _afoot(ship: Ship) -> void:
+	var low := me().camera.global_position.y - ship.global_position.y
+	await tap("up")
+	await wait(0.5)
+	check(me().deck.up and ship.rider(me().id) == 0 and not me()._critter.sitting, "Space stands us up")
+	check(me().camera.global_position.y - ship.global_position.y > low + 0.2, "and we see from higher up")
+	me().yaw = ship.rotation.y
+	press("forward")
+	await wait(1.2)
+	press("forward", false)
+	var at := me().deck.at
+	check(at.z < -0.6 and at.z >= AcornModel.DECK.x - 0.01 and ship.berth == Ship.Berth.HELD, "walked to the bow (%v), and the boat stayed tied" % at)
+	var inside := true
+	for way: String in ["left", "back", "right", "forward", "left"]:
+		press(way)
+		press("sprint", way == "back")
+		for i in 24:
+			await get_tree().physics_frame
+			at = me().deck.at
+			inside = inside and absf(at.x) < AcornModel.deck_half(at.z, at.y) and at.y > 0.05 and at.y < 0.45
+		press(way, false)
+	press("sprint", false)
+	check(inside and me().deck.up, "running into the boards all round keeps us in the boat")
+	check(me().global_position.distance_to(ship.deck_pose(me().deck.at).origin) < 0.02, "our feet go where the boat goes")
+	me().hold("rod")
+	await wait(0.3)
+	var catch := ""
+	for i in 4:
+		if me().angler.state != Angler.State.WAIT:
+			face(ship.global_position + Vector3(-7, 0.2, 2.0))
+			await cast_to(0.66, 4.0)
+		catch = await fish_once(70.0)
+		if catch == "caught":
+			break
+	check(catch == "caught" and me().deck.up, "lands a fish standing up (%s)" % catch)
+	me().angler.cancel()
+	await wait(0.4)
+	face(ship.deck_pose(Vector3(0, 0.44, 0.98)).origin)
+	await wait(0.1)
+	check(me().hands.prompt == "E  Steer", "looking at the stem offers to steer (%s)" % me().hands.prompt)
+	await tap("interact")
+	await wait(0.3)
+	check(not me().deck.up and ship.rider(me().id) == 0 and me()._critter.sitting, "sat down at the stem again")
+
+
+## A run, a hop, and into the sea.
+func _over_the_side(ship: Ship) -> void:
+	await tap("up")
+	await wait(0.4)
+	me().yaw = ship.rotation.y + PI * 0.5
+	press("forward")
+	press("sprint")
+	for i in 6:
+		await tap("up")
+		await wait(0.35)
+		if yard.aboard(me().id) == null:
+			break
+	press("forward", false)
+	press("sprint", false)
+	check(yard.aboard(me().id) == null and not me().deck.up and ship.crew[0] == 0, "hopped over the side")
+	check(await until(func() -> bool: return me().swimming, 3.0), "and into the water")
 
 
 ## The boat's reason to be: sail up to every island and step ashore.
@@ -632,8 +701,79 @@ func _network() -> void:
 		check(await until(func() -> bool: return ship.crew[1] == me().id, 3.5), "guest boards again as a passenger")
 		_mark("rider_back")
 		await until(func() -> bool: return _seen("host_saw_rider"), 5.0)
+		await _crew_afoot()
 		Net.leave()
 		_mark("passenger_left")
+
+
+const SECOND := 77
+const AT_SEA := Vector3(16, 0, -78)
+
+
+## The guest's side: gets into an Acorn, sees the captain up, takes the stem, gets up too.
+func _crew_afoot() -> void:
+	check(await until(func() -> bool: return yard.ships.has(SECOND) and _seen("captain_aboard"), 9.0), "guest sees the sailing boat")
+	var boat: Ship = yard.ships.get(SECOND)
+	if boat == null:
+		return
+	yard.order(ship.id, "leave")
+	await wait(0.4)
+	me().teleport(boat.global_position + Vector3(1.6, -0.4, 0.2))
+	await wait(0.4)
+	yard.order(boat.id, "board")
+	check(await until(func() -> bool: return boat.rider(me().id) == 1, 3.5), "guest boards the Acorn")
+	_mark("crew_aboard")
+	var captain: Player = world.players[1]
+	check(await until(func() -> bool: return captain.deck.up and _seen("captain_up"), 6.0), "guest sees the captain get up")
+	await wait(0.6)
+	check(captain.deck.at.z < -0.5 and captain.global_position.distance_to(boat.deck_pose(captain.deck.at).origin) < 0.25, "and walk to the bow of the boat (%v)" % captain.deck.at)
+	me().take_bench(boat, 0)
+	check(await until(func() -> bool: return boat.crew[0] == me().id and boat.crew[1] == 1, 3.0), "guest takes the stem while the captain is up")
+	var from := boat.global_position
+	press("forward")
+	await wait(1.5)
+	press("forward", false)
+	check(boat.global_position.distance_to(from) > 2.0, "and sails")
+	_mark("took_stem")
+	await tap("up")
+	await wait(0.4)
+	press("right")
+	await wait(0.6)
+	press("right", false)
+	check(me().deck.up and absf(me().deck.at.x) > 0.2, "guest is up and about too")
+	_mark("crew_up")
+	await until(func() -> bool: return _seen("saw_crew_up"), 6.0)
+
+
+func _captain_afoot(rider: int) -> Ship:
+	var boat := yard._new_ship(SECOND, Vector3(AT_SEA.x, Ocean.height(AT_SEA.x, AT_SEA.z), AT_SEA.z), 0.0, Ship.ACORN)
+	boat.look_finished()
+	yard._publish(boat)
+	yard.order(ship.id, "leave")
+	await wait(0.4)
+	me().teleport(boat.global_position + Vector3(-1.6, -0.4, 0.2))
+	await wait(0.4)
+	yard.order(boat.id, "board")
+	check(await until(func() -> bool: return boat.crew[0] == 1, 3.0), "host boards the Acorn")
+	_mark("captain_aboard")
+	check(await until(func() -> bool: return boat.crew[1] == rider and _seen("crew_aboard"), 14.0), "with the guest as crew")
+	yard.order(boat.id, "sit", {"seat": 1})
+	await wait(0.3)
+	check(boat.crew[0] == 1 and boat.crew[1] == rider, "nobody is pushed off their bench")
+	me().yaw = boat.rotation.y
+	await tap("up")
+	press("forward")
+	await wait(1.1)
+	press("forward", false)
+	_mark("captain_up")
+	check(await until(func() -> bool: return boat.crew[0] == rider and _seen("took_stem"), 10.0), "the crew took over the stem")
+	check(me().deck.up and me().global_position.distance_to(boat.deck_pose(me().deck.at).origin) < 0.05, "the captain still stands at the bow of the moving boat")
+	var crew: Player = world.players[rider]
+	check(await until(func() -> bool: return crew.deck.up and _seen("crew_up"), 8.0), "host sees the crew get up")
+	await wait(0.4)
+	check(not crew._critter.sitting and crew.global_position.distance_to(boat.deck_pose(crew.deck.at).origin) < 0.3, "standing where they stand (%v)" % crew.deck.at)
+	_mark("saw_crew_up")
+	return boat
 
 
 func _network_host() -> void:
@@ -664,7 +804,8 @@ func _network_host() -> void:
 	_mark("host_helm")
 	check(await until(func() -> bool: return _seen("rider_back") and ship.crew[1] == rider, 12.0), "host sees the guest aboard again")
 	_mark("host_saw_rider")
-	check(await until(func() -> bool: return _seen("passenger_left") and ship.crew[1] == 0 and ship.crew[0] == 1, 8.0), "passenger disconnect clears its seat and keeps the current helm")
+	ship = await _captain_afoot(rider)
+	check(await until(func() -> bool: return _seen("passenger_left") and ship.crew[0] == 0 and ship.rider(1) == 1, 8.0), "passenger disconnect clears its seat and leaves the captain aboard")
 	Net.leave()
 
 

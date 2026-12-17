@@ -69,6 +69,30 @@ static func _edge(u: float) -> float:
 	return 0.50 + (0.42 * pow(-u, 2.4) if u < 0.0 else 0.16 * pow(u, 2.2))
 
 
+## Where you can stand, from bow to stern.
+const DECK := Vector2(-1.30, 1.24)
+const BENCH_AT: Array[float] = [0.98, 0.06, -1.02]
+
+
+static func deck_height(at: Vector3) -> float:
+	for z in BENCH_AT:
+		if absf(at.z - z) < 0.23:
+			return BENCH
+	# The basket under the middle bench.
+	if Vector2(at.x / 0.36, (at.z - 0.46) / 0.26).length_squared() < 1.0:
+		return 0.29
+	return FLOOR
+
+
+static func deck_half(z: float, high: float) -> float:
+	var u := clampf(z / LONG, -0.98, 0.98)
+	return _inside(u, minf(maxf(high, FLOOR), _edge(u)), 1.0).x
+
+
+static func edge_height(z: float) -> float:
+	return _edge(clampf(z / LONG, -1.0, 1.0))
+
+
 static func _keel(u: float) -> float:
 	return -0.40 + (0.74 * pow(-u, 3.0) if u < 0.0 else 0.50 * pow(u, 3.6))
 

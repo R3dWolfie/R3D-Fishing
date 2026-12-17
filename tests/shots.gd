@@ -822,6 +822,35 @@ func _acorn_shots() -> void:
 		await view("acorn_crew", at + Vector3(3.3, 1.1, -3.5), at + Vector3.UP * 1.1, 0.28, "rod", 0.25)
 		for c in crew:
 			c.queue_free()
+	if wanted("acorn_afoot"):
+		var crew: Array[Critter] = []
+		for pose: Array in [["fox", Vector3(0.22, 0.42, 0.06), 1.3, ""], ["sheep", Vector3(-0.1, 0.11, -0.72), 3.6, ""], ["cat", Vector3(0, 0.08, 0.98), 0.0, "sit"]]:
+			var c := Critter.new()
+			c.look = Wardrobe.of_animal(pose[0])
+			c.sitting = pose[3] == "sit"
+			world.add_child(c)
+			c.global_transform = Transform3D(Basis(Vector3.UP, pose[2]), boat.deck_pose(pose[1], true).origin)
+			crew.append(c)
+		await wait(0.6)
+		await view("acorn_afoot", at + Vector3(3.5, 1.2, -2.6), at + Vector3.UP * 1.1, 0.28, "rod", 0.25)
+		for c in crew:
+			c.queue_free()
+	if wanted("acorn_stand") or wanted("acorn_stand_down"):
+		Controls.clean = false
+		me().teleport(at + Vector3(1.4, 0.6, 0.0))
+		yard.order(boat.id, "board")
+		me().set_physics_process(true)
+		me().hold("rod")
+		await wait(0.4)
+		me().deck.stand(Vector3(0.1, 0, 0.06))
+		for pose: Array in [["acorn_stand", -0.28, 0.35], ["acorn_stand_down", -1.0, 0.0]]:
+			me().pitch = pose[1]
+			me().yaw = boat.rotation.y + pose[2]
+			await wait(0.6)
+			await snap(pose[0])
+		yard.order(boat.id, "leave")
+		await wait(0.3)
+		Controls.clean = true
 	if wanted("acorn_helm") or wanted("acorn_fish"):
 		Controls.clean = false
 		me().teleport(at + Vector3(1.4, 0.6, 0.0))

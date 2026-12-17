@@ -250,8 +250,8 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_place(peer, player, receipt, data)
 		"build", "bell":
 			_dock_action(peer, player, receipt, id, action, data)
-		"board", "leave", "detach", "helm", "launch", "lamp", "dock":
-			_crew_action(peer, player, id, action)
+		"board", "leave", "detach", "helm", "launch", "lamp", "dock", "sit":
+			_crew_action(peer, player, id, action, data)
 		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get":
 			_manage(peer, player, receipt, id, action, data)
 
@@ -318,7 +318,7 @@ func _dock_action(peer: int, player: Player, receipt: int, id: int, action: Stri
 	_result(peer, receipt, "")
 
 
-func _crew_action(peer: int, player: Player, id: int, action: String) -> void:
+func _crew_action(peer: int, player: Player, id: int, action: String, data := {}) -> void:
 	var ship: Ship = ships.get(id)
 	if ship == null or ship.berth == Ship.Berth.BUILDING:
 		return
@@ -352,6 +352,23 @@ func _crew_action(peer: int, player: Player, id: int, action: String) -> void:
 		player.net_position = at
 		_clear_seat(ship, peer)
 		_step_off.rpc_id(peer, at)
+	elif action == "sit":
+		# A free place, or the place of somebody who is up and about.
+		var to: Variant = data.get("seat")
+		if to is not int or to < 0 or to >= ship.crew.size() or to == seat:
+			return
+		var other := ship.crew[to]
+		var them: Player = world.players.get(other) if other != 0 else null
+		if other != 0 and (them == null or not them.deck.up):
+			_result(peer, 0, "Somebody sits there")
+			return
+		ship.crew[seat] = other
+		ship.crew[to] = peer
+		ship.pedalling.erase(peer)
+		ship.pedalling.erase(other)
+		if seat == 0 or to == 0:
+			_new_helm(ship)
+		_publish(ship)
 	elif action == "helm" and ship.crew[0] == 0:
 		ship.crew[seat] = 0
 		ship.crew[0] = peer
@@ -806,7 +823,7 @@ func _physics_process(delta: float) -> void:
 	var move := Vector2.ZERO
 	var rise := 0.0
 	# With a fish on, both paws are on the rod and the ship drifts.
-	if my_ship != null and not me.frozen and not Controls.menu_open and me.angler.state != Angler.State.FIGHT:
+	if my_ship != null and not me.frozen and not Controls.menu_open and not me.deck.up and me.angler.state != Angler.State.FIGHT:
 		move = Controls.move_vector()
 		rise = float(Controls.held("up")) - float(Controls.held("down"))
 	_helper_left -= delta

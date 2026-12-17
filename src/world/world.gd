@@ -533,6 +533,7 @@ func _process(delta: float) -> void:
 			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | int(me.in_hammock()) << 7 | me.held_code() << 8
 			if me.riding != null:
 				flags |= (me.riding.id + 1) << 16
+			flags |= me.deck.pack()
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
 			var friend := me.companion
 			if friend != null:
@@ -559,6 +560,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	p.net_hammock = flags & 128
 	p.see_held((flags >> 8) & 255)
 	p.net_race_ray = (flags >> 16) & 255
+	p.deck.read(flags)
 	p.line = clampi(line, 0, 3) as Player.Line
 	p.bobber = bobber
 	p.hook = hook

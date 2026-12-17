@@ -276,6 +276,17 @@ func seat_pose(seat: int, render := false) -> Transform3D:
 	return pose
 
 
+## Where somebody standing in the boat is. What we draw leans with the boat.
+func deck_pose(at: Vector3, render := false) -> Transform3D:
+	var pose := get_global_transform_interpolated() if render else global_transform
+	pose.origin = pose * (_body.transform * at if render else at)
+	return pose
+
+
+func has_deck() -> bool:
+	return kind == ACORN and berth != Berth.BUILDING
+
+
 func at_surface() -> bool:
 	if not dives():
 		return berth != Berth.BUILDING
