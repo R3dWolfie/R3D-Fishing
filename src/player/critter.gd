@@ -14,6 +14,7 @@ var swimming := false
 var riding := false
 var asleep := false
 var sitting := false
+var talking := 0.0       # 0 to 1, how far the mouth is open
 var _body := Node3D.new()
 var _legs: Array[Node3D] = []
 var _tail := Node3D.new()

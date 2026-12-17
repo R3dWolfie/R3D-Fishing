@@ -97,7 +97,7 @@ static func color(i: int) -> Color:
 
 
 static func plain() -> Dictionary:
-	return {"animal": "otter", "fur": 0, "mark": 5, "eyes": 6, "wear": {"neck": ["scarf", 10]}}
+	return {"animal": "otter", "fur": 0, "mark": 5, "eyes": 6, "voice": 0, "wear": {"neck": ["scarf", 10]}}
 
 
 static func rewards(trophy: String) -> PackedStringArray:
@@ -122,6 +122,8 @@ static func tidy(raw: Variant) -> Dictionary:
 	for key: String in ["fur", "mark", "eyes"]:
 		if _color_index(raw.get(key)):
 			out[key] = int(clampf(raw[key], 0, COLORS.size() - 1))
+	if _color_index(raw.get("voice")):
+		out.voice = int(clampf(raw.voice, -3, 3))      # lower or higher than others of its kind
 	if raw.get("wear") is Dictionary:
 		out.wear = {}
 		for slot: String in SLOTS:
