@@ -323,16 +323,20 @@ static func _build(k: MeshKit, kind: String) -> void:
 			k.box(Vector3(0, 0.47, -0.36), Vector3(1.14, 0.13, 0.12), Color("f7e9c8"))
 			k.box(Vector3(0, 0.54, -0.76), Vector3(0.7, 0.16, 0.4), Color.WHITE)
 			k.box(Vector3(0, 0.55, -1.08), Vector3(1.2, 0.9, 0.1), WOOD)
-		"lamp":
-			k.rod(Vector3.ZERO, Vector3(0, 1.25, 0), 0.06, 0.045, 6, DARK)
-			k.box(Vector3(0, 0.04, 0), Vector3(0.34, 0.08, 0.34), STONE)
-			for x: float in [-0.14, 0.14]:
-				for z: float in [-0.14, 0.14]:
-					k.box(Vector3(x, 1.42, z), Vector3(0.04, 0.36, 0.04), DARK)
-			k.box(Vector3(0, 1.25, 0), Vector3(0.32, 0.05, 0.32), DARK)
-			k.box(Vector3(0, 1.62, 0), Vector3(0.34, 0.07, 0.34), DARK)
+		"lamp", "lamp_post", "lamp_top":
+			if kind != "lamp_top":
+				k.rod(Vector3(-0.16, 0, 0), Vector3(-0.16, 1.64, 0), 0.06, 0.043, 6, DARK)
+				k.rod(Vector3(-0.16, 1.64, 0), Vector3(0, 1.64, 0), 0.043, 0.036, 6, DARK)
+				k.box(Vector3(-0.04, 0.04, 0), Vector3(0.38, 0.08, 0.34), STONE)
+			if kind != "lamp_post":
+				k.rod(Vector3(0, 1.64, 0), Vector3(0, 1.50, 0), 0.018, 0.018, 5, PALE)
+				for x: float in [-0.105, 0.105]:
+					for z: float in [-0.105, 0.105]:
+						k.box(Vector3(x, 1.34, z), Vector3(0.027, 0.28, 0.027), DARK)
+				for y: float in [1.19, 1.49]:
+					k.box(Vector3(0, y, 0), Vector3(0.25, 0.05, 0.25), DARK)
 		"lamp_glow":
-			k.box(Vector3(0, 1.42, 0), Vector3(0.2, 0.28, 0.2), MeshKit.glow(Color("ffcf7a"), 1.0))
+			k.box(Vector3(0, 1.34, 0), Vector3(0.18, 0.25, 0.18), MeshKit.glow(Color("ffcf7a"), 1.0))
 		"crystal_lamp":
 			k.rod(Vector3.ZERO, Vector3(0, 0.3, 0), 0.24, 0.16, 7, STONE)
 			k.rod(Vector3(0, 0.3, 0), Vector3(0, 0.38, 0), 0.19, 0.19, 7, COPPER)
@@ -463,6 +467,7 @@ static func crop(kind: String, stage: int) -> ArrayMesh:
 
 
 static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
+	k.parts = kind == "tomato"
 	var size: float = [0.22, 0.5, 0.8, 1.0][stage]
 	for i in 4:
 		var at := Vector3(-0.6 + i * 0.4, 0.42, 0.14 if i % 2 else -0.14)
@@ -477,7 +482,9 @@ static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
 			"potato", "tomato":
 				var tall := (0.45 if kind == "potato" else 0.85) * size
 				if kind == "tomato" and stage > 0:
+					k.part = -1.0
 					k.rod(at, at + Vector3(0, 0.95, 0), 0.02, 0.02, 4, DARK)
+					k.part = 0.0
 				for j in 6:
 					var a := j * 1.1 + i
 					var up := at + Vector3(0, tall * (0.3 + 0.12 * j), 0)

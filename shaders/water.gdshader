@@ -3,6 +3,8 @@ render_mode cull_disabled, diffuse_lambert, depth_draw_opaque, shadows_disabled;
 // Wave maths must match Ocean.height() in src/world/ocean.gd.
 global uniform float wave_time;
 global uniform float daylight;
+#include "wind.gdshaderinc"
+varying float breeze;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 shallow : source_color = vec4(0.36, 0.78, 0.76, 1.0);
 uniform vec4 deep : source_color = vec4(0.04, 0.22, 0.38, 1.0);
@@ -20,6 +22,7 @@ float wave(vec2 p) {
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 away = abs(world.xz - CAMERA_POSITION_WORLD.xz);
+	breeze = wind_strength(world, wind.w);
 	world.y += wave(world.xz) * (1.0 - smoothstep(170.0, 230.0, max(away.x, away.y)));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
 }
@@ -48,6 +51,17 @@ void fragment() {
 		float edge = 1.0 - smoothstep(0.0, 0.5 + 0.2 * sin(wave_time * 1.3 + world.x * 0.8 + world.z), thick);
 		float crest = smoothstep(0.24, 0.3, world.y) * step(0.5, fract(world.x * 0.37 + world.z * 0.53));
 		c = mix(c, foam.rgb, clamp(edge * 0.9 + crest * 0.25, 0.0, 1.0));
+		// Short bright ripples travel with the wind, leaving the swimming surface alone.
+		float ripple_fade = 1.0 - smoothstep(19.0, 67.0, length(VERTEX));
+		if (ripple_fade > 0.0) {
+			vec2 side = vec2(-wind.y, wind.x);
+			float along = dot(world.xz, wind.xy);
+			float across = dot(world.xz, side);
+			float ripple = sin(along * 5.5 - wind.w * 12.0 + 0.45 * sin(across * 2.0));
+			float patches = 0.66 + 0.34 * cos(along * 1.1 + across * 0.77);
+			float broken = smoothstep(0.23, 0.87, sin(across * 2.8 + along * 0.6) * patches);
+			c = mix(c, foam.rgb, smoothstep(0.72, 1.0, ripple) * broken * ripple_fade * min(breeze, 1.1) * 0.07);
+		}
 		ALBEDO = c;
 		ALPHA = clamp(mix(0.35, 0.97, murk) + edge + pow(1.0 - facing, 4.0) * 0.4, 0.0, 1.0);
 	}

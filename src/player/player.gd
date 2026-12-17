@@ -84,7 +84,8 @@ var _tool := MeshInstance3D.new()
 var _shown_tool := ""
 var _swing := 0.0
 var _stride := 0.0
-var _bob := 0.0
+var _grip: Node3D
+var _sway := HandSway.new()
 
 
 func setup(peer: int, is_local: bool, in_world: World) -> void:
@@ -132,12 +133,14 @@ func _ready() -> void:
 		view_rod.held = true
 		view_rod.position = Vector3(0.4, -0.4, -0.42)
 		view_rod.rotation_degrees = Vector3(24, 7, 0)
-		camera.add_child(view_rod)
+		_grip = Node3D.new()
+		camera.add_child(_grip)
+		_grip.add_child(view_rod)
 		_view_tool.layers = RodModel.HELD_LAYER
 		_view_tool.material_override = Scenery.material()
 		_view_tool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_view_tool.scale = Vector3.ONE * 0.55
-		camera.add_child(_view_tool)
+		_grip.add_child(_view_tool)
 		hands = Hands.new()
 		hands.player = self
 		add_child(hands)
@@ -238,6 +241,7 @@ func teleport(to: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_pull = 0.0
 	riding = null
+	_sway.clear()
 	reset_physics_interpolation()
 
 
@@ -294,7 +298,11 @@ func _physics_process(delta: float) -> void:
 	_mind_the_rock()
 	if is_on_floor() and not swimming and not climbing:
 		_step_up(delta)
+	var in_air := not is_on_floor() and not swimming and not climbing
+	var fall_speed := velocity.y
 	move_and_slide()
+	if in_air and is_on_floor() and fall_speed < -2.2:
+		_sway.land(-fall_speed)
 	lure = Save.tools.has("lure")
 	_choose_tool()
 	_get_hungry(delta)
@@ -749,10 +757,17 @@ func black_out(reason: String) -> void:
 
 func _process(delta: float) -> void:
 	if local:
+		var pace := Basis(Vector3.UP, -yaw) * velocity
+		var moving := not asleep and not sitting and riding == null and (companion == null or not companion.mounted)
+		_sway.step(delta, Vector2(yaw, pitch), pace if moving else Vector3.ZERO, moving and is_on_floor(), moving and swimming)
+		var much: float = Settings.now.sway
+		_grip.position = _sway.offset.value.limit_length(0.14) * much
+		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_camera(delta)
 		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean
 		_show_tool(delta)
 		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
+		view_rod.flex(delta, _sway.rod_nod, _sway.turn, much)
 	else:
 		var before := global_position
 		global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
@@ -773,6 +788,7 @@ func _process(delta: float) -> void:
 		_critter.sitting = sitting
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
+		_rod.flex(delta)
 	_lamp.visible = lamp
 	if lamp != _lamp_was:
 		_lamp_was = lamp
@@ -810,9 +826,8 @@ func _show_tool(delta: float) -> void:
 
 func _camera(delta: float) -> void:
 	var base := get_global_transform_interpolated().origin + Vector3(0, 0.55 if asleep else EYE, 0)
-	if is_on_floor() and not swimming:
-		_bob += Vector2(velocity.x, velocity.z).length() * delta * 1.6
-		base.y += sin(_bob) * 0.035 * float(Settings.now.bob)
+	var drift := _sway.view.value.limit_length(0.014) * float(Settings.now.sway)
+	base += Vector3(drift.x, 0.0, 0.0).rotated(Vector3.UP, yaw) + Vector3.UP * drift.y
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
 	var target_roll := companion.bank * 0.34 if companion != null and companion.mounted else 0.0
@@ -821,7 +836,7 @@ func _camera(delta: float) -> void:
 	var s := shake * shake * 0.06 * much
 	camera.fov = Settings.now.fov
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
-	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + randf_range(-s, s))
+	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
 
 
 func _draw_line() -> void:

@@ -20,6 +20,7 @@ const OLD_GEAR := ["copper_axe", "copper_pick", "flippers", "rebreather", "big_p
 var terrain := Terrain.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
+var wind := Wind.new()
 var scenery := Scenery.new()
 var reef := Reef.new()
 var mood := Mood.new()
@@ -53,6 +54,7 @@ func _ready() -> void:
 	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal], ["Wildlife", wildlife], ["Sealife", sealife]]:
 		pair[1].name = pair[0]
 	scenery.terrain = terrain
+	scenery.wind = wind
 	caves.terrain = terrain
 	for n: Node in [harvest, base, beds, shoal, lurker, goal, wildlife, sealife]:
 		n.set("world", self)
@@ -61,6 +63,7 @@ func _ready() -> void:
 	reef.name = "Reef"
 	reef.world = self
 	add_child(reef)
+	add_child(wind)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -291,6 +294,14 @@ func sheltered(p: Vector3) -> bool:
 	return caves.is_inside(p) or base.is_room(Pieces.cell_of(p))
 
 
+func wind_sheltered(at: Vector3) -> bool:
+	return base.wind_room(at) or caves.is_inside(at)
+
+
+func wind_at(at: Vector3) -> Vector2:
+	return Wind.sample(at, wind.air, wind_sheltered(at), base.is_wet(at))
+
+
 func _drip(delta: float, at: Vector3) -> void:
 	_drip_left -= delta
 	if _drip_left <= 0.0:
@@ -374,6 +385,9 @@ func _process(delta: float) -> void:
 	if cam != null:
 		var at := cam.global_position
 		var dry := not base.is_wet(at)
+		if not Net.dedicated:
+			wind.advance(delta, at, players)
+			Sfx.wind_ambience(Wind.sample(at, wind.air).length(), wind_sheltered(at), not dry, delta)
 		_cover = lerpf(_cover, cover_at(at), 1.0 - exp(-3.0 * delta))
 		mood.apply(at, dry, _cover, base.is_pod(Pieces.cell_of(at)))
 		_drip(delta, at)

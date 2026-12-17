@@ -13,6 +13,8 @@ var _flat: Array[AudioStreamPlayer] = []
 var _next := 0
 var _waves := AudioStreamPlayer.new()
 var _deep := AudioStreamPlayer.new()
+var _wind := AudioStreamPlayer.new()
+var _leaves := AudioStreamPlayer.new()
 var _heart := AudioStreamPlayer.new()
 var _tunes := {"calm_day": AudioStreamPlayer.new(), "calm_night": AudioStreamPlayer.new(), "calm_deep": AudioStreamPlayer.new()}
 
@@ -30,7 +32,7 @@ func _ready() -> void:
 		p.bus = "Effects"
 		add_child(p)
 		_flat.append(p)
-	for pair: Array in [[_waves, "waves"], [_deep, "deep"], [_heart, "heart"], [_tunes.calm_day, "calm_day"], [_tunes.calm_night, "calm_night"], [_tunes.calm_deep, "calm_deep"]]:
+	for pair: Array in [[_waves, "waves"], [_deep, "deep"], [_wind, "wind"], [_leaves, "wind_rustle"], [_heart, "heart"], [_tunes.calm_day, "calm_day"], [_tunes.calm_night, "calm_night"], [_tunes.calm_deep, "calm_deep"]]:
 		var s: AudioStreamWAV = load("res://assets/sounds/%s.wav" % pair[1])
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
@@ -42,6 +44,11 @@ func _ready() -> void:
 		pair[0].play()
 	for key: String in ["volume", "music", "effects", "nature"]:
 		Settings._apply(key)
+
+
+func _exit_tree() -> void:
+	_wind.stop()
+	_leaves.stop()
 
 
 func _caption(sound: String) -> void:
@@ -82,6 +89,18 @@ func ambience(depth: float, fear: float, delta: float) -> void:
 	_waves.volume_db = lerpf(_waves.volume_db, -60.0 if depth > 0.0 else -19.0, k)
 	_deep.volume_db = lerpf(_deep.volume_db, lerpf(-20.0, -9.0, clampf(depth / 45.0, 0.0, 1.0)) if depth > 0.0 else -60.0, k)
 	_heart.volume_db = lerpf(_heart.volume_db, lerpf(-40.0, -5.0, fear) if fear > 0.02 else -60.0, k)
+
+
+func wind_ambience(strength: float, indoors: bool, wet: bool, delta: float) -> void:
+	var fade := 1.0 - exp(-3.5 * delta)
+	var gust := clampf(strength, 0.0, 1.5) / 1.5
+	var air := lerpf(-49.0, -27.0, gust) - (18.0 if indoors else 0.0)
+	_wind.volume_db = lerpf(_wind.volume_db, -80.0 if wet else air, fade)
+	var leaves := lerpf(-57.0, -32.0, gust)
+	_leaves.volume_db = lerpf(_leaves.volume_db, -80.0 if wet or indoors else leaves, fade)
+	if _wind.stream_paused != wet:
+		_wind.stream_paused = wet
+		_leaves.stream_paused = wet
 
 
 ## Quiet music for where you are. Fades slowly from one to the next.

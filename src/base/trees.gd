@@ -83,8 +83,11 @@ static func dress(base: Base, p: Base.Piece) -> void:
 	if tree == null:
 		tree = base._mesh(p.node, mesh)
 		Settings.draw_until(tree, Harvest.KINDS[kind].range)
+		tree.extra_cull_margin = 2.5
 		p.parts["tree"] = tree
 	tree.mesh = mesh
+	tree.material_override = Scenery.moving(Scenery.Motion.STEM, 0.10) if next == 0 else Scenery.tree_material(kind)
+	base._wind_mesh(p, tree)
 	var size: float = SIZES[next]
 	var rest := Vector3.ONE * size
 	tree.scale = rest
