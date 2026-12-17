@@ -29,6 +29,7 @@ func _ready() -> void:
 	_field.custom_minimum_size.y = 40
 	_field.text_submitted.connect(_send)
 	_field.gui_input.connect(_on_key)
+	Talk.watch(_field, true)
 	add_child(_field)
 	Chat.heard.connect(_on_heard)
 	Net.roster_changed.connect(_on_roster)
@@ -75,9 +76,7 @@ func _on_heard(id: int, who: String, text: String) -> void:
 		l.add_text(who + "  ")
 		l.pop()
 		l.add_text(text)
-		if world != null and world.players.has(id) and id != Net.my_id():
-			world.players[id].speak(text)
-			Sfx.play("pickup", -16.0, 1.3)
+		Talk.queue_chat(world, id, text)
 	l.set_meta("left", 9.0)
 	_lines.add_child(l)
 	while _lines.get_child_count() > KEEP:

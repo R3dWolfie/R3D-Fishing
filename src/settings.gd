@@ -36,6 +36,8 @@ const ROWS := [
 	{"key": "effects", "page": "Sound", "name": "Effects", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "Reeling, chopping, machines, footsteps"},
 	{"key": "nature", "page": "Sound", "name": "Sea and caves", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "Waves, the hum of deep water, dripping"},
 	{"key": "voice_volume", "page": "Sound", "name": "Voices", "kind": "slider", "base": 1.0, "low": 0.0, "high": 2.0, "step": 0.05, "show": "%d%%", "times": 100.0, "about": "Other players talking. You can also set people one by one under Online"},
+	{"key": "talk_volume", "page": "Sound", "name": "Animal talk", "kind": "slider", "base": 0.8, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "The little voices that say what's written"},
+	{"key": "babble_typing", "page": "Sound", "name": "Babble while I type", "kind": "toggle", "base": true, "about": "A soft sound for each letter you type in chat or in a name"},
 	{"key": "quiet_away", "page": "Sound", "name": "Quiet in the background", "kind": "toggle", "base": false, "about": "Silent while you're in another window. Voices too"},
 	{"key": "speaker", "page": "Sound", "name": "Play sound on", "kind": "choice", "base": "Default", "options": [], "about": "Speakers or headphones"},
 	# Controls
@@ -344,10 +346,12 @@ func _apply(key: String) -> void:
 		"plants":
 			for n: MultiMeshInstance3D in get_tree().get_nodes_in_group("meadow"):
 				n.multimesh.visible_instance_count = ceili(n.multimesh.instance_count * now.plants)
-		"volume", "music", "effects", "nature":
-			var bus := AudioServer.get_bus_index({"volume": "Master", "music": "Music", "effects": "Effects", "nature": "Nature"}[key])
+		"volume", "music", "effects", "nature", "talk_volume":
+			var bus := AudioServer.get_bus_index({"volume": "Master", "music": "Music", "effects": "Effects", "nature": "Nature", "talk_volume": "Animal Talk"}[key])
 			if bus >= 0:
 				AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(now[key], 0.0001)))
+				if key == "talk_volume":
+					AudioServer.set_bus_mute(bus, now.talk_volume <= 0.0)
 		"speaker":
 			if options("speaker").any(func(o: Array) -> bool: return o[1] == now.speaker):
 				AudioServer.output_device = now.speaker

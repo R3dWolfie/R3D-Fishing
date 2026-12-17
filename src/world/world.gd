@@ -47,6 +47,9 @@ var _cover := 0.0
 var _drip_left := 3.0
 var _old_ideas := false           # old packs can arrive after the first save
 var _idea_payments: Dictionary = {}
+var _shop_near := false
+var _shop_voice: Speech
+var _shop_greet_after := 0
 
 
 func _ready() -> void:
@@ -131,6 +134,9 @@ func _move(at: Vector3) -> void:
 
 func _on_ended(_reason: String) -> void:
 	_idea_payments.clear()
+	_shop_near = false
+	if _shop_voice != null:
+		_shop_voice.stop()
 	_return_gift()
 	sealife.set_gone([])
 	Save.store(false)
@@ -406,6 +412,7 @@ func _process(delta: float) -> void:
 	_send_left -= delta
 	if _send_left <= 0.0:
 		_send_left = SEND_EVERY
+		_visit_shop()
 		if multiplayer.get_peers().size() > 0:
 			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | Items.HOTBAR.find(me.held) << 8
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension)
@@ -601,7 +608,25 @@ static func _sane_companion(at: Vector3, forward: Vector3) -> bool:
 
 
 func at_shop(p: Player) -> bool:
-	return p != null and not p.swimming and p.global_position.distance_to(scenery.shop_spot) < SHOP_REACH
+	return p != null and not p.swimming and p.global_position.distance_squared_to(scenery.shop_spot) < SHOP_REACH * SHOP_REACH
+
+
+func _visit_shop() -> void:
+	var near := at_shop(me)
+	if near == _shop_near:
+		return
+	_shop_near = near
+	var now := Time.get_ticks_msec()
+	if not near or now < _shop_greet_after or not Talk.enabled():
+		return
+	_shop_greet_after = now + 45000
+	var keeper := scenery.shopkeeper
+	if _shop_voice == null:
+		_shop_voice = Speech.new()
+		_shop_voice.head = keeper.head
+		_shop_voice.critter = keeper
+		keeper.add_child(_shop_voice)
+	_shop_voice.say("Hello there", keeper.look, -19.0)
 
 
 func buy_idea(id: String) -> String:

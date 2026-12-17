@@ -122,6 +122,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh character        # outfits, achievements, and the Character page
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
+    tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
     tools/coop_test.sh             # two copies over the network
@@ -131,4 +132,4 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/gpu.sh /tmp/gpu looks    # frame rates and window modes on the real graphics card, on a hidden screen
     tools/check.sh                 # script errors only
 
-All models are built in code, and `tools/make_sounds.py` makes all the sounds. The font is Jersey 15 (OFL).
+All models are built in code. `tools/make_sounds.py` makes the game sounds and `tools/make_talk.py` makes the animal voices. The font is Jersey 15 (OFL).

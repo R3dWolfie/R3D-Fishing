@@ -15,6 +15,7 @@ const LIGHTHOUSE := Vector3(-289, 0, -30)
 
 var terrain: Terrain
 var shop_spot := Vector3.ZERO
+var shopkeeper: Critter
 var light_door := Vector3.ZERO
 var beam := Node3D.new()           # the lighthouse light, once it burns again
 var _rng := RandomNumberGenerator.new()
@@ -135,12 +136,12 @@ func _shop() -> void:
 	var turn := Basis(Vector3.UP, 0.75)
 	var at := Transform3D(turn, Vector3(SHOP.x, y, SHOP.z))
 	_show(kit, at, true)
-	var keeper := Critter.new()
-	keeper.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, 0.1))
+	shopkeeper = Critter.new()
+	shopkeeper.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, 0.1))
 	var look := Wardrobe.plain()
 	look.fur = 14
-	keeper.look = look
-	add_child(keeper)
+	shopkeeper.look = look
+	add_child(shopkeeper)
 	shop_spot = at * Vector3(0, 0, 2.2)
 
 

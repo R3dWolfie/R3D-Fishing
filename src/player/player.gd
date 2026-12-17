@@ -72,8 +72,7 @@ var _rod: RodModel
 var _lamp := SpotLight3D.new()
 var _lamp_was := false
 var _name_tag: Label3D
-var _bubble := Label3D.new()
-var _bubble_left := 0.0
+var _speech: Speech
 var _line_mesh := ImmediateMesh.new()
 var _line_node := MeshInstance3D.new()
 var _float := MeshInstance3D.new()
@@ -167,17 +166,6 @@ func _ready() -> void:
 		_name_tag.outline_size = 16
 		_name_tag.pixel_size = 0.006
 		add_child(_name_tag)
-		_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_bubble.position.y = 2.35
-		_bubble.font_size = 44
-		_bubble.outline_size = 14
-		_bubble.pixel_size = 0.0055
-		_bubble.width = 520
-		_bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_bubble.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		_bubble.modulate = Color("fff6dc")
-		_bubble.visible = false
-		add_child(_bubble)
 	_make_line()
 	Net.roster_changed.connect(_dress_rod)
 	_dress_rod.call_deferred()
@@ -696,10 +684,17 @@ func hold(slot: String) -> bool:
 	return true
 
 
-## Shows what they said over their head for a bit.
 func speak(text: String) -> void:
-	_bubble.text = text
-	_bubble_left = clampf(2.5 + text.length() * 0.06, 3.0, 9.0)
+	if not Talk.chat_on() or not Talk.nearby(world, self):
+		return
+	if _speech == null:
+		_speech = Speech.new()
+		_speech.speaker = self
+		_speech.critter = _critter
+		_speech.head = self if local else _critter.head
+		add_child(_speech)
+	var look := Save.look_of_me if local else _critter.look
+	_speech.say(text, look, -24.0 if local else -17.0)
 
 
 func sit(p: Base.Piece) -> void:
@@ -766,8 +761,6 @@ func _process(delta: float) -> void:
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if swimming else 0.0)
 		_rod.visible = not swimming and held == "rod"
 		_critter.asleep = asleep
-		_bubble_left -= delta
-		_bubble.visible = _bubble_left > 0.0 and Settings.now.bubbles and not Controls.clean
 		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		_critter.sitting = sitting

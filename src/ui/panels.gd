@@ -902,6 +902,7 @@ func _vase() -> void:
 func _sign() -> void:
 	var col := _window("Carved sign")
 	var field := UiKit.field(world.base.pieces[id].data.get("text", ""), "Write something")
+	Talk.watch(field)
 	field.max_length = 60
 	col.add_child(field)
 	var done := UiKit.button("Carve it")
@@ -1008,6 +1009,7 @@ func _companion() -> void:
 	col.add_child(UiKit.label("Name", 24, UiKit.INK, false))
 	var row := UiKit.row(col)
 	var field := UiKit.field(info.name)
+	Talk.watch(field)
 	field.max_length = 16
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
