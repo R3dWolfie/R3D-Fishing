@@ -131,7 +131,7 @@ func _menu() -> void:
 	var sizes := {}
 	var tall := PackedStringArray()
 	Save.servers = [{"address": "127.0.0.1:1", "name": "A very long server name that goes on and on and never really stops"}]
-	for page: Array in [["title", menu._title], ["host", menu._host], ["servers", menu._servers], ["mods", menu._mods], ["pause", menu._pause]]:
+	for page: Array in [["title", menu._title], ["play", menu._play], ["servers", menu._servers], ["mods", menu._mods], ["pause", menu._pause]]:
 		page[1].call()
 		await wait(0.3)
 		var frame: Control = menu._root.get_child(0).get_child(0)

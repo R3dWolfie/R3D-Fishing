@@ -15,7 +15,7 @@ var _joining := false
 var _cards := {}                 # address -> what the server said
 var _lan: Array = []
 var _lists := {}                 # mod list address -> what it said
-var _host_with := {"max_players": 4, "password": ""}
+var _play_tab := "Singleplayer"
 var _tab := "Installed"
 
 
@@ -128,7 +128,7 @@ func _title() -> void:
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 410
-	left.add_theme_constant_override("separation", 8)
+	left.add_theme_constant_override("separation", 12)
 	both.add_child(left)
 	var who := UiKit.row(left)
 	var field := UiKit.field(Save.player_name, "Name")
@@ -145,16 +145,25 @@ func _title() -> void:
 		Save.store()
 		_title())
 	who.add_child(swatch)
-	var known := World.peek(Save.world_slot)
-	left.add_child(_wide("%s, %s" % [Save.world_names[Save.world_slot - 1], "day %d" % known.day if known else "new"], func() -> void:
-		Save.world_slot = Save.world_slot % 3 + 1
-		Save.store()
-		_title(), Color("d08a4a")))
-	left.add_child(_wide("Play", func() -> void:
-		Save.store()
-		Net.play_solo()))
-	left.add_child(_wide("Play with friends", _host))
-	left.add_child(_wide("Servers", _servers))
+	var where := _last_place()
+	if where:
+		var b := _wide("Resume", _resume, Color("d08a4a"))
+		b.custom_minimum_size.y = 74
+		left.add_child(b)
+		# What you'd go back to, small, under the word.
+		var l := UiKit.label(where, 19, UiKit.PAPER, false)
+		l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		l.offset_top = -30
+		l.offset_bottom = -8
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.clip_text = true
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+		for state: String in ["normal", "hover", "pressed"]:
+			var box: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
+			box.content_margin_bottom = 32
+			b.add_theme_stylebox_override(state, box)
+	left.add_child(_wide("Play", _play))
 	left.add_child(_wide("Mods", _mods))
 	left.add_child(_wide("Settings", _settings))
 	left.add_child(_wide("Quit", func() -> void: get_tree().quit(), Color("8a6a5c")))
@@ -162,6 +171,216 @@ func _title() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	both.add_child(right)
 	_keys(right, 1)
+
+
+func _world_name(slot: int) -> String:
+	var known := World.peek(slot)
+	return "%s, %s" % [Save.world_names[slot - 1], "day %d" % known.day if known else "new"]
+
+
+## Where Resume goes, in words, or "" when there's nothing to go back to.
+func _last_place() -> String:
+	var last := Save.last_played
+	if last.get("how", "") == "join":
+		return "A server" if Settings.now.hide_addresses and last.get("name", "") == last.get("address", "") else str(last.get("name", last.get("address", "")))
+	if World.peek(Save.world_slot).is_empty():
+		return ""
+	return _world_name(Save.world_slot) + (", open to friends" if last.get("how", "") == "host" else "")
+
+
+func _resume() -> void:
+	match Save.last_played.get("how", "alone"):
+		"join": _try(str(Save.last_played.get("address", "")))
+		"host": _open_world()
+		_: _start(Save.world_slot)
+
+
+func _start(slot: int) -> void:
+	Save.world_slot = slot
+	Save.last_played = {"how": "alone"}
+	Save.store()
+	Net.play_solo()
+
+
+func _open_world() -> void:
+	Save.last_played = {"how": "host"}
+	Save.store()
+	_status = Net.host({"max_players": Save.host_with.max_players, "password": Save.host_with.password})
+	if _status:
+		_servers()
+
+
+# Play: your worlds on one side, everybody else's on the other
+
+func _play() -> void:
+	var col := _frame("play", "Play", _title)
+	var tabs := UiKit.row(col, 8)
+	for t: String in ["Singleplayer", "Multiplayer"]:
+		tabs.add_child(_wide(t, func() -> void:
+			_play_tab = t
+			_play(), UiKit.SEA if t == _play_tab else Color("8a6a5c")))
+	if _play_tab == "Singleplayer":
+		for slot in [1, 2, 3]:
+			_world_card(col, slot)
+	else:
+		_multiplayer(col)
+
+
+func _world_card(col: Control, slot: int) -> void:
+	var known := World.peek(slot)
+	var gone := World.thrown_away(slot)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color("c9b78c"), 14))
+	col.add_child(panel)
+	var row := UiKit.row(panel, 14)
+	row.custom_minimum_size.y = 92
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(words)
+	var title := UiKit.field(Save.world_names[slot - 1], "World %d" % slot)
+	title.max_length = 20
+	title.custom_minimum_size.y = 40
+	title.text_changed.connect(func(t: String) -> void:
+		Save.world_names[slot - 1] = t.strip_edges() if t.strip_edges() else "World %d" % slot
+		Save.touch())
+	words.add_child(title)
+	words.add_child(UiKit.label("Day %d, %d pieces built, %d of 4 lens pieces" % [known.day, known.pieces, known.lens] if known else ("Thrown away" if gone else "Nothing here yet"), 20, UiKit.INK.lightened(0.15), false))
+	var small := VBoxContainer.new()
+	small.alignment = BoxContainer.ALIGNMENT_CENTER
+	small.add_theme_constant_override("separation", 6)
+	row.add_child(small)
+	small.add_child(_little("Rules", func() -> void:
+		Save.world_slot = slot
+		SettingsPage.page = "Rules"
+		_settings(_play)))
+	if gone:
+		small.add_child(_little("Bring back", func() -> void:
+			World.bring_back(slot)
+			_play()))
+	elif known:
+		var bin := _little("Throw away", Callable())
+		bin.pressed.connect(func() -> void:
+			if bin.text == "Throw away":
+				bin.text = "Really?"
+				return
+			World.throw_away(slot)
+			_play())
+		small.add_child(bin)
+	var go := UiKit.button("Play" if known else "Start")
+	go.custom_minimum_size = Vector2(150, 92)
+	go.pressed.connect(_start.bind(slot))
+	row.add_child(go)
+
+
+func _little(text: String, act: Callable) -> Button:
+	var b := UiKit.button(text, Color("a08a78"))
+	b.custom_minimum_size = Vector2(130, 40)
+	b.add_theme_font_size_override("font_size", 22)
+	if act.is_valid():
+		b.pressed.connect(act)
+	return b
+
+
+func _servers() -> void:
+	_play_tab = "Multiplayer"
+	_play()
+
+
+## Servers and joining on the left, opening your own world on the right.
+func _multiplayer(col: Control) -> void:
+	var both := UiKit.row(col, 18)
+	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 8)
+	both.add_child(left)
+	var add := UiKit.row(left, 8)
+	var address := UiKit.field("" if Settings.now.hide_addresses else Save.last_address, "Address")
+	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	address.secret = Settings.now.hide_addresses
+	add.add_child(address)
+	var go := func() -> void:
+		var at := address.text.strip_edges()
+		if at.is_empty():
+			return
+		Save.last_address = at
+		# Servers you go to are remembered, the X forgets them.
+		if not Save.servers.any(func(s: Dictionary) -> bool: return s.address == at):
+			Save.servers.append({"address": at, "name": at})
+		Save.store()
+		_try(at)
+	address.text_submitted.connect(func(_t: String) -> void: go.call())
+	var join := UiKit.button("Joining" if _joining else "Join")
+	join.custom_minimum_size.x = 100
+	join.disabled = _joining
+	join.pressed.connect(go)
+	add.add_child(join)
+	var again := UiKit.button("Refresh", Color("a08a78"))
+	again.pressed.connect(func() -> void:
+		_cards.clear()
+		_servers())
+	add.add_child(again)
+	var list := _scroll(left)
+	for s: Dictionary in _lan:
+		_server_row(list, s, false)
+	for s: Dictionary in Save.servers:
+		if not _lan.any(func(l: Dictionary) -> bool: return l.address == s.address):
+			_server_row(list, s, true)
+	if list.get_child_count() == 0:
+		var none := UiKit.label("No servers yet. Ones on your network show up by themselves, others by their address", 20, UiKit.INK.lightened(0.15), false)
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(none)
+	_host_card(both)
+	if not _cards.has("lan"):
+		_cards["lan"] = true
+		_lan = await Net.status.look_around()
+		if _page == "play" and _play_tab == "Multiplayer" and not _lan.is_empty():
+			_servers()
+
+
+func _host_card(both: Control) -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 300
+	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color("c9b78c"), 14))
+	both.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	panel.add_child(col)
+	var head := UiKit.row(col, 10)
+	head.add_child(UiKit.label("Host", 26, UiKit.INK, false))
+	var which := _little(_world_name(Save.world_slot), func() -> void:
+		Save.world_slot = Save.world_slot % 3 + 1
+		Save.store()
+		_servers())
+	which.clip_text = true
+	which.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(which)
+	var many := UiKit.label("Up to %d players" % Save.host_with.max_players, 21, UiKit.INK, false)
+	col.add_child(many)
+	var slide := UiKit.slider(0)
+	slide.min_value = 2
+	slide.max_value = 32
+	slide.step = 1
+	slide.value = Save.host_with.max_players
+	slide.value_changed.connect(func(v: float) -> void:
+		Save.host_with.max_players = int(v)
+		Save.touch()
+		many.text = "Up to %d players" % int(v))
+	col.add_child(slide)
+	var secret := UiKit.field(Save.host_with.password, "No password")
+	secret.text_changed.connect(func(t: String) -> void:
+		Save.host_with.password = t
+		Save.touch())
+	col.add_child(secret)
+	col.add_child(_little("Rules", func() -> void:
+		SettingsPage.page = "Rules"
+		_settings(_servers)))
+	col.add_child(_wide("Open", _open_world))
+	var note := UiKit.label("For people outside your network, open port %d on your router" % Net.PORT, 16, UiKit.INK.lightened(0.15), false)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = 260
+	col.add_child(note)
 
 
 func _keys(parent: Control, pairs: int) -> void:
@@ -173,92 +392,6 @@ func _keys(parent: Control, pairs: int) -> void:
 	for action: String in KEYS:
 		keys.add_child(UiKit.label(Controls.key(action), 19, UiKit.SEA.darkened(0.3), false))
 		keys.add_child(UiKit.label(Controls.ACTIONS[action][0], 19, UiKit.INK, false))
-
-
-# Playing with friends
-
-func _host() -> void:
-	var col := _frame("host", "Play with friends", _title)
-	var known := World.peek(Save.world_slot)
-	col.add_child(UiKit.label("Opens %s (%s) to people you give the address to." % [Save.world_names[Save.world_slot - 1], "day %d" % known.day if known else "new"], 21, UiKit.INK, false))
-	var row := UiKit.row(col)
-	var many := UiKit.label("Up to %d players" % _host_with.max_players, 22, UiKit.INK, false)
-	many.custom_minimum_size.x = 210
-	row.add_child(many)
-	var slide := UiKit.slider(0)
-	slide.min_value = 2
-	slide.max_value = 32
-	slide.step = 1
-	slide.value = _host_with.max_players
-	slide.value_changed.connect(func(v: float) -> void:
-		_host_with.max_players = int(v)
-		many.text = "Up to %d players" % int(v))
-	row.add_child(slide)
-	var pass_row := UiKit.row(col)
-	var pl := UiKit.label("Password", 22, UiKit.INK, false)
-	pl.custom_minimum_size.x = 210
-	pass_row.add_child(pl)
-	var secret := UiKit.field(_host_with.password, "None")
-	secret.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	secret.text_changed.connect(func(t: String) -> void: _host_with.password = t)
-	pass_row.add_child(secret)
-	col.add_child(_wide("Rules of this world", func() -> void:
-		SettingsPage.page = "Rules"
-		_settings(_host), Color("d08a4a")))
-	col.add_child(_wide("Open it", func() -> void:
-		Save.store()
-		_status = Net.host({"max_players": _host_with.max_players, "password": _host_with.password})
-		if _status:
-			_host()))
-	var note := UiKit.label("Friends on your network or VPN can join right away. For anyone else, port %d has to be open on your router, both UDP and TCP." % Net.PORT, 19, UiKit.INK.lightened(0.15), false)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(note)
-
-
-# Servers
-
-func _servers() -> void:
-	var col := _frame("servers", "Servers", _title)
-	var add := UiKit.row(col)
-	var address := UiKit.field(Save.last_address, "Address, like fish.example.com")
-	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	address.secret = Settings.now.hide_addresses
-	add.add_child(address)
-	var go := func() -> void:
-		Save.last_address = address.text.strip_edges()
-		_try(Save.last_address)
-	address.text_submitted.connect(func(_t: String) -> void: go.call())
-	var join := UiKit.button("Joining" if _joining else "Join")
-	join.custom_minimum_size.x = 100
-	join.disabled = _joining
-	join.pressed.connect(go)
-	add.add_child(join)
-	var keep := UiKit.button("Remember")
-	keep.pressed.connect(func() -> void:
-		var at := address.text.strip_edges()
-		if at and not Save.servers.any(func(s: Dictionary) -> bool: return s.address == at):
-			Save.servers.append({"address": at, "name": at})
-			Save.store()
-		_servers())
-	add.add_child(keep)
-	var again := UiKit.button("Refresh")
-	again.pressed.connect(func() -> void:
-		_cards.clear()
-		_servers())
-	add.add_child(again)
-	var list := _scroll(col)
-	for s: Dictionary in _lan:
-		_server_row(list, s, false)
-	for s: Dictionary in Save.servers:
-		if not _lan.any(func(l: Dictionary) -> bool: return l.address == s.address):
-			_server_row(list, s, true)
-	if list.get_child_count() == 0:
-		list.add_child(UiKit.label("No servers yet. Ones on your network show up by themselves", 21, UiKit.INK.lightened(0.15), false))
-	if not _cards.has("lan"):
-		_cards["lan"] = true
-		_lan = await Net.status.look_around()
-		if _page == "servers" and not _lan.is_empty():
-			_servers()
 
 
 func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
@@ -279,7 +412,7 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 	words.add_child(about)
 	var count := UiKit.label("", 20, UiKit.SEA.darkened(0.35), false)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	count.custom_minimum_size.x = 120
+	count.custom_minimum_size.x = 96
 	row.add_child(count)
 	var join := UiKit.button("Join")
 	join.custom_minimum_size.x = 90
@@ -330,6 +463,7 @@ func _ask_password(address: String) -> void:
 
 
 func _connect(address: String, secret: String) -> void:
+	Save.last_played = {"how": "join", "address": address, "name": str(_cards.get(address, {}).get("name", address))}
 	Save.store()
 	_status = Net.join(address, secret)
 	_joining = _status.is_empty()
@@ -513,9 +647,6 @@ func _pause() -> void:
 	both.add_child(left)
 	left.add_child(_wide("Back to it", close))
 	left.add_child(_wide("Settings", _settings))
-	left.add_child(_wide("Microphone: %s" % ["off", "hold %s to talk" % Controls.key("voice"), "always on"][Settings.now.voice_mode], func() -> void:
-		Settings.put("voice_mode", (Settings.now.voice_mode + 1) % 3)
-		_pause(), Color("d08a4a")))
 	left.add_child(_wide("Take a picture", func() -> void:
 		close()
 		await get_tree().create_timer(0.15).timeout

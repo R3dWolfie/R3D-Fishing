@@ -85,6 +85,7 @@ func _on_started() -> void:
 		shoal.start()
 	_sync_players()
 	if not hosting:
+		lurker._dress()
 		_ask_for_world.rpc_id(1)
 	if not clock.new_day.is_connected(_tell_day):
 		clock.new_day.connect(_tell_day)
@@ -95,7 +96,7 @@ func on_rules() -> void:
 	var part := Clock.now / Clock.DAY
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	Clock.now = part * Clock.DAY
-	lurker._dress()
+	lurker.on_rules()
 
 
 ## Host: put a player somewhere else.
@@ -151,25 +152,50 @@ static func peek(slot: int) -> Dictionary:
 	if f == null:
 		return {}
 	var data: Variant = f.get_var()
-	return {"day": int(data.now / Clock.DAY) + 1, "lens": data.goal.have.count(true), "pieces": data.pieces.size()} if data is Dictionary else {}
+	return {"day": int(data.now / data.get("day_length", 840.0)) + 1, "lens": data.goal.have.count(true), "pieces": data.pieces.size()} if data is Dictionary else {}
 
 
-## Puts a world aside. It can be brought back until another one takes its place.
+## Puts a world aside, with its rules. It can be brought back until another one has
+## taken its place.
 static func throw_away(slot: int) -> void:
 	var at := world_path(slot)
-	if FileAccess.file_exists(at):
-		DirAccess.rename_absolute(at, at + ".deleted")
-	if FileAccess.file_exists(at + ".bak"):
-		DirAccess.remove_absolute(at + ".bak")
+	for end: String in ["", ".bak"]:
+		if FileAccess.file_exists(at + end):
+			DirAccess.rename_absolute(at + end, at + ".deleted" + end)
+		elif FileAccess.file_exists(at + ".deleted" + end):
+			DirAccess.remove_absolute(at + ".deleted" + end)      # from one before this
+	var f := FileAccess.open(at + ".deleted.rules", FileAccess.WRITE)
+	if f != null:
+		f.store_var(Save.world_rules[slot - 1])
+	Save.world_rules[slot - 1] = {}
+	Save.store()
 
 
 static func thrown_away(slot: int) -> bool:
-	return FileAccess.file_exists(world_path(slot) + ".deleted") and not FileAccess.file_exists(world_path(slot))
+	var at := world_path(slot)
+	return FileAccess.file_exists(at + ".deleted") and not FileAccess.file_exists(at) and not FileAccess.file_exists(at + ".bak")
 
 
 static func bring_back(slot: int) -> void:
-	if thrown_away(slot):
-		DirAccess.rename_absolute(world_path(slot) + ".deleted", world_path(slot))
+	if not thrown_away(slot):
+		return
+	var at := world_path(slot)
+	for end: String in ["", ".bak"]:
+		if FileAccess.file_exists(at + ".deleted" + end):
+			DirAccess.rename_absolute(at + ".deleted" + end, at + end)
+	var f := FileAccess.open(at + ".deleted.rules", FileAccess.READ)
+	var rules: Variant = f.get_var() if f != null else null
+	f = null
+	if rules is Dictionary:
+		Save.world_rules[slot - 1] = rules
+	Save.store()
+	_forget_thrown(at)
+
+
+static func _forget_thrown(at: String) -> void:
+	for end: String in ["", ".bak", ".rules"]:
+		if FileAccess.file_exists(at + ".deleted" + end):
+			DirAccess.remove_absolute(at + ".deleted" + end)
 
 
 func save_world() -> void:
@@ -178,11 +204,12 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state()})
+	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state()})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
-	DirAccess.rename_absolute(path + ".tmp", path)
+	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
+		_forget_thrown(path)       # the slot is taken now
 
 
 func load_world() -> void:
@@ -193,7 +220,8 @@ func load_world() -> void:
 			continue
 		var data: Variant = f.get_var()
 		if data is Dictionary and data.get("version", 0) == SAVE_VERSION:
-			Clock.now = data.now
+			# The length of a day may have been changed while the world was closed.
+			Clock.now = data.now / data.get("day_length", Clock.DAY) * Clock.DAY
 			_renumber(data.pieces, data.get("fish_ids", FishDB.ids().slice(0, 7)))
 			base.load_state(data.pieces)
 			harvest.load_state(data.gone)
@@ -295,7 +323,7 @@ func _spawn_point(id: int) -> Vector3:
 func _on_black_out(reason: String) -> void:
 	blacked_out.emit(reason)
 	var who := me
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(2.2, false).timeout
 	if not is_instance_valid(who) or who != me:
 		return
 	who.teleport(_spawn_point(who.id))

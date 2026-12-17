@@ -84,6 +84,15 @@ func bind_all() -> void:
 ## else had that key it loses it; returns what that was.
 func bind(action: String, place: int, key: String) -> String:
 	var robbed := ""
+	var now: Array = keys_of(action)
+	if now.has(key):
+		# Already ours: it only changes places.
+		if now.find(key) != place and place < now.size():
+			now = now.duplicate()
+			now.reverse()
+			Settings.keys[action] = now
+			_changed()
+		return ""
 	if key:
 		for other: String in ACTIONS:
 			var has := keys_of(other)
@@ -99,12 +108,17 @@ func bind(action: String, place: int, key: String) -> String:
 	list = list.filter(func(k: String) -> bool: return k != "")
 	Settings.keys[action] = list
 	for a: String in Settings.keys.keys():
-		if Settings.keys[a] == ACTIONS[a][1]:
+		# One we don't know comes from a newer version. Leave it for that.
+		if ACTIONS.has(a) and Settings.keys[a] == ACTIONS[a][1]:
 			Settings.keys.erase(a)
+	_changed()
+	return robbed
+
+
+func _changed() -> void:
 	bind_all()
 	Settings.changed.emit("keys")
 	Settings._left = 0.5
-	return robbed
 
 
 static func short(key: String) -> String:

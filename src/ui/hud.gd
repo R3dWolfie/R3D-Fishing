@@ -135,10 +135,12 @@ func _ready() -> void:
 	world.blacked_out.connect(func(reason: String) -> void:
 		panels.close()
 		_fade_text.text = reason
-		create_tween().tween_property(_fade, "color:a", 1.0, 0.8))
+		var t := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+		t.tween_property(_fade, "color:a", 1.0, 0.8))
 	world.back_up.connect(func() -> void:
 		_fade_text.text = ""
-		create_tween().tween_property(_fade, "color:a", 0.0, 1.0))
+		var t := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+		t.tween_property(_fade, "color:a", 0.0, 1.0))
 
 
 func _centered(l: Label, at: float) -> Label:

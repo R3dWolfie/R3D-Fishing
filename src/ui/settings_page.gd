@@ -1,7 +1,7 @@
 class_name SettingsPage
 extends VBoxContainer
 ## The settings, one tab at a time. Rows come from Settings.ROWS; only keys,
-## people, worlds and the microphone bar are made by hand here.
+## people, rules and the microphone bar are made by hand here.
 
 const WIDE := 400.0              # the part of a row you click on
 const ROW := 46.0                # eight of these fill the page exactly
@@ -78,8 +78,6 @@ func _build() -> void:
 		asking.add_child(b)
 	if page == "Picture":
 		_looks()
-	if page == "Worlds":
-		_worlds()
 	if page == "Rules":
 		_rules()
 	for r: Dictionary in Settings.rows_on(page):
@@ -88,7 +86,9 @@ func _build() -> void:
 		_keys()
 	if page == "Online":
 		_people()
-	if page not in ["Worlds", "Rules"]:
+	if page == "Game":
+		_folders()
+	if page != "Rules":
 		_button_row("", "Put this page back to normal", func() -> void:
 			Settings.reset(page)
 			_build(), Color("a08a78"))
@@ -412,45 +412,13 @@ func _rules() -> void:
 			_build(), WIDE, Color("a08a78")))
 
 
-# Worlds
+# Files
 
-func _worlds() -> void:
-	for slot in [1, 2, 3]:
-		var known := World.peek(slot)
-		var gone := World.thrown_away(slot)
-		var here: bool = Net.active and multiplayer.is_server() and Save.world_slot == slot
-		var row := _line("Day %d, %d pieces built, %d of 4 lens pieces" % [known.day, known.pieces, known.lens] if known else ("Thrown away" if gone else ("You're in it now" if here else "Empty")), "A thrown away world can be brought back until you start a new one in its place")
-		var title := UiKit.field(Save.world_names[slot - 1], "Name")
-		title.max_length = 20
-		title.custom_minimum_size = Vector2(210, 36)
-		title.add_theme_font_size_override("font_size", 23)
-		for state: Array in [["normal", UiKit.INK], ["focus", UiKit.GOLD]]:
-			var edge := UiKit.box(Color("fffaf0"), state[1], 3)
-			edge.content_margin_left = 12
-			title.add_theme_stylebox_override(state[0], edge)
-		title.text_changed.connect(func(t: String) -> void:
-			Save.world_names[slot - 1] = t.strip_edges() if t.strip_edges() else "World %d" % slot
-			Save.touch())
-		row.add_child(title)
-		row.move_child(title, 0)
-		if gone:
-			row.add_child(_small("Bring back", func() -> void:
-				World.bring_back(slot)
-				_build(), 150))
-		elif known:
-			var bin := _small("Playing" if here else "Throw away", Callable(), 150, Color("a08a78"))
-			bin.pressed.connect(func() -> void:
-				if bin.text == "Throw away":
-					bin.text = "Really?"
-					return
-				World.throw_away(slot)
-				_build())
-			bin.disabled = here
-			row.add_child(bin)
-	_button_row("Saves", "Open the folder", _open.bind("user://"), UiKit.SEA, "Worlds, your pack and these settings")
-	_button_row("Pictures", "Open the folder", _open.bind("user://photos"), UiKit.SEA, "Take one with %s. %s hides everything on screen first" % [Controls.key("photo"), Controls.key("hide")])
-	_button_row("Mods", "Open the folder", _open.bind(Mods.folder), UiKit.SEA, "Drop mod folders in here")
-	var all := _button_row("All settings, every page", "Put everything back to normal", Callable(), Color("a08a78"), "Keys too. Worlds and packs stay as they are")
+func _folders() -> void:
+	var row := _line("Folders", "Saves has your worlds, pack and these settings. Take a picture with %s, %s hides everything on screen first" % [Controls.key("photo"), Controls.key("hide")])
+	for f: Array in [["Saves", "user://"], ["Pictures", "user://photos"], ["Mods", Mods.folder]]:
+		row.add_child(_small(f[0], _open.bind(f[1]), (WIDE - 20) / 3.0))
+	var all := _button_row("Every page", "Put everything back to normal", Callable(), Color("a08a78"), "Keys too. Worlds and packs stay as they are")
 	all.pressed.connect(func() -> void:
 		if all.text != "Really?":
 			all.text = "Really?"

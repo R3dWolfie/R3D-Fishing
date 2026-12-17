@@ -15,7 +15,8 @@ func _ready() -> void:
 	await _pages()
 	await _rules()
 	await _voice()
-	_worlds()
+	await _review()
+	await _worlds()
 	await wait(0.3)
 	finish()
 
@@ -309,7 +310,7 @@ func _pages() -> void:
 		Settings.reset(p)
 		for key: String in Rules.DEFAULTS:      # pressed too, on the Rules page
 			Net.set_rule(key, Rules.DEFAULTS[key])
-	for open: Callable in [main.menu._title, main.menu._host, main.menu._servers, main.menu._mods, main.menu._pause]:
+	for open: Callable in [main.menu._title, main.menu._play, main.menu._servers, main.menu._mods, main.menu._pause]:
 		open.call()
 		await wait(0.15)
 		sizes[main.menu._root.get_child(0).get_child(0).size] = true
@@ -417,19 +418,103 @@ func _rules() -> void:
 	main.menu.close()
 
 
+## Things that went wrong once.
+func _review() -> void:
+	Controls.bind("down", 0, "Ctrl")
+	check(Controls.keys_of("down") == ["Ctrl", "C"], "pressing the same key again changes nothing")
+	Controls.bind("down", 0, "C")
+	check(Controls.keys_of("down") == ["C", "Ctrl"], "the other one swaps them")
+	Settings.keys["from_the_future"] = ["K"]
+	Controls.bind("lamp", 0, "L")
+	_push(KEY_L)
+	var on := Input.is_action_pressed("lamp")
+	_push(KEY_L, false)
+	check(on and Settings.keys.has("from_the_future"), "a key from a newer version is left alone and breaks nothing")
+	Settings.keys.clear()
+	Controls.bind_all()
+	Rules.apply({"scary": "true", "hunger": [], "air": 5})
+	check(not Rules.on("scary") and Rules.much("air") == 5.0 and Rules.much("hunger") == 1.0, "one odd rule doesn't stop the others")
+	Rules.reset()
+	# Someone else is here, we test the microphone and stop while still talking.
+	Net.roster[99] = {"name": "Akira", "color": 1, "look": {}}
+	Voice.test(true)
+	Voice._hold = 0.3
+	Voice._left.append_array([0.5, 0.5])
+	Voice.test(false)
+	check(Voice._mic == null and Voice._hold == 0.0 and Voice._left.is_empty(), "nothing said during the test goes out afterwards")
+	Net.roster.erase(99)
+	var a := me().angler
+	a._tapped_on = true
+	a.state = Angler.State.FIGHT
+	a.species = 0
+	a.fish = -1
+	a._fight(0.01)
+	check(not a._tapped_on, "switching to tap to reel doesn't start by itself")
+	a._reset()
+	world.lurker.mode = Lurker.Mode.CHARGE
+	Net.set_rule("scary", false)
+	check(world.lurker.mode == Lurker.Mode.LEAVE, "a creature turned friendly lets go")
+	world.lurker.reset()
+	Controls.bind("interact", 0, "Mouse1")
+	main.hud.panels.open("pack")
+	await wait(0.2)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	main.hud.panels._input(click)
+	check(main.hud.panels.kind == "pack", "clicks stay clicks in a window, even with \"use\" on the mouse")
+	main.hud.panels.close()
+	Settings.reset("Controls")
+
+
 func _worlds() -> void:
 	Net.leave()
+	var menu: Menu = main.menu
 	var had := World.peek(1)
-	main.menu._settings()
-	SettingsPage.page = "Worlds"
-	var page: SettingsPage = main.menu._root.find_children("*", "SettingsPage", true, false)[0]
-	page._build()
-	_press(page, "Throw away")
+	Save.world_rules[0] = {"air": 5.0}
+	menu._play_tab = "Singleplayer"
+	menu._play()
+	_press(menu._root, "Throw away")
 	check(not had.is_empty() and World.peek(1) == had, "throwing a world away asks first")
-	_press(page, "Really?")
-	check(World.peek(1).is_empty() and World.thrown_away(1), "then it's gone")
-	_press(page, "Bring back")
-	check(World.peek(1) == had and not World.thrown_away(1), "and comes back as it was")
+	_press(menu._root, "Really?")
+	check(World.peek(1).is_empty() and World.thrown_away(1) and Save.world_rules[0].is_empty(), "then it's gone, rules and all")
+	_press(menu._root, "Bring back")
+	check(World.peek(1) == had and not World.thrown_away(1) and Save.world_rules[0] == {"air": 5.0}, "and comes back as it was")
+	Save.world_rules[0] = {}
+	_press(menu._root, "Throw away")
+	_press(menu._root, "Really?")
+	Save.world_slot = 1
+	menu._title()
+	check(menu._last_place() == "", "nothing to resume without a world")
+	_press(menu._root, "Play")
+	_press(menu._root, "Start")
+	await wait(0.4)
+	world.save_world()
+	check(Net.active and Save.world_slot == 1 and not World.thrown_away(1) and not FileAccess.file_exists(World.world_path(1) + ".deleted"), "a new world takes the place of the old one for good")
+	Net.leave()
+	await wait(0.2)
+	check(menu._last_place().begins_with("World 1, day 1"), "Resume says where it goes: %s" % menu._last_place())
+	_press(menu._root, "Resume")
+	await wait(0.3)
+	check(Net.active and Net.roster.size() == 1, "and goes there")
+	# The length of a day changes while the world is closed: same day, same time.
+	Clock.now = Clock.DAY * 2.4
+	Net.leave()
+	await wait(0.2)
+	Save.world_rules[0] = {"day_minutes": 30.0}
+	Clock.DAY = 99.0
+	check(World.peek(1).day == 3, "the world list says day 3, whatever was played before")
+	menu._start(1)
+	await wait(0.2)
+	check(absf(Clock.now / Clock.DAY - 2.4) < 0.01 and Clock.DAY == 1800.0, "longer days don't move the calendar (day %.2f)" % (Clock.now / Clock.DAY + 1.0))
+	Save.world_rules[0] = {}
+	Net.leave()
+	await wait(0.2)
+	# Settings, everything back.
+	menu._settings()
+	SettingsPage.page = "Game"
+	var page: SettingsPage = menu._root.find_children("*", "SettingsPage", true, false)[0]
+	page._build()
 	Settings.put("fov", 100.0)
 	Controls.bind("map", 0, "N")
 	_press(page, "Put everything back to normal")
@@ -438,8 +523,8 @@ func _worlds() -> void:
 	check(still and Settings.now.fov == 78.0 and Settings.keys.is_empty(), "everything back to normal, also after asking")
 
 
-func _press(page: SettingsPage, text: String) -> void:
-	for x: Button in page._list.find_children("*", "Button", true, false):
+func _press(page: Control, text: String) -> void:
+	for x: Button in page.find_children("*", "Button", true, false):
 		if x.text == text:
 			x.pressed.emit()
 			return

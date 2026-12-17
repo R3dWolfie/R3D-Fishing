@@ -26,7 +26,7 @@ static func apply(given: Dictionary) -> void:
 		if not given.has(key):
 			continue
 		if DEFAULTS[key] is bool:
-			now[key] = given[key] == true
+			now[key] = given[key] if given[key] is bool else DEFAULTS[key]
 		elif given[key] is float or given[key] is int:
 			now[key] = clampf(float(given[key]), LIMITS[key][0], LIMITS[key][1])
 

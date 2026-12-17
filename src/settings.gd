@@ -7,7 +7,7 @@ extends Node
 
 signal changed(key: String)
 
-const PAGES := ["Picture", "Sound", "Controls", "Game", "Comfort", "Online", "Rules", "Worlds"]
+const PAGES := ["Picture", "Sound", "Controls", "Game", "Comfort", "Online", "Rules"]
 
 ## kind: choice (options: [[label, value]...]), toggle, slider (low, high, step, show)
 const ROWS := [

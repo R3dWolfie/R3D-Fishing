@@ -24,6 +24,8 @@ var tools: Array = ["rod"]
 var food := 85.0          # 0..100
 var buffs := {}           # buff -> seconds left
 var world_slot := 1
+var last_played := {}            # {how: "alone" | "host" | "join", address, name}, for Resume
+var host_with := {"max_players": 4, "password": ""}
 var world_names: Array = ["World 1", "World 2", "World 3"]
 var world_rules: Array = [{}, {}, {}]       # only what was changed from the usual
 var charms: Array = []    # hanging from the rod, up to three
@@ -247,7 +249,7 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
 
@@ -315,6 +317,7 @@ func load_file() -> void:
 		world_names = ["World 1", "World 2", "World 3"]
 	if world_rules.size() != 3 or not world_rules.all(func(n: Variant) -> bool: return n is Dictionary):
 		world_rules = [{}, {}, {}]
+	host_with = {"max_players": clampi(int(host_with.get("max_players", 4)), 2, 32), "password": str(host_with.get("password", ""))}
 	_take_in(data)
 
 

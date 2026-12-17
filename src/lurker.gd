@@ -152,6 +152,12 @@ func _dress() -> void:
 	_eye_light.omni_range = 12.0 if scary else 17.0
 
 
+func on_rules() -> void:
+	_dress()
+	if multiplayer.is_server() and not Rules.on("scary") and mode in [Mode.WARN, Mode.CHARGE]:
+		_leave(8.0)                # friends don't finish a charge
+
+
 func reset() -> void:
 	mode = Mode.PATROL
 	_calm = 20.0

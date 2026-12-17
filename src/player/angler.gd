@@ -241,7 +241,9 @@ func surfacing_point() -> Vector3:
 func _fight(delta: float) -> void:
 	var s := FishDB.get_species(species)
 	var strength: float = s.strength
-	if Controls.tapped("reel"):
+	if not Settings.now.reel_tap:
+		_tapped_on = false
+	elif Controls.tapped("reel"):
 		_tapped_on = not _tapped_on
 	var reeling: bool = (_tapped_on and not Controls.menu_open) if Settings.now.reel_tap else Controls.held("reel")
 	var goal := surfacing_point()

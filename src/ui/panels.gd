@@ -50,6 +50,8 @@ func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
+	if event is InputEventMouseButton and not (kind == "build" and event.is_action_pressed("pick_piece")):
+		return                      # someone can put "use" on a mouse button, but here clicks are clicks
 	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or (kind == "build" and event.is_action_pressed("pick_piece"))):
 		close()
 		get_viewport().set_input_as_handled()

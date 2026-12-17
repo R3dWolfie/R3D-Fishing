@@ -32,9 +32,10 @@ func _ready() -> void:
 		await wait(0.3)
 		await snap("menu_mods")
 		Save.mods_on = []
-		menu._host()
+		menu._play_tab = "Singleplayer"
+		menu._play()
 		await wait(0.3)
-		await snap("menu_host")
+		await snap("menu_play")
 		menu._title()
 	Save.log_book = {"0": {"count": 4, "best": 0.31}, "1": {"count": 2, "best": 1.4}, "3": {"count": 1, "best": 6.2}}
 	Save.money = 64

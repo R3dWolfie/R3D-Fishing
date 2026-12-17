@@ -156,6 +156,11 @@ func test(on: bool) -> void:
 		pad.resize(RATE / 8)
 		_echo.get_stream_playback().push_buffer(pad)
 	else:
+		# Nothing said during the test may go out to others afterwards.
+		close_mic()
+		_capture.clear_buffer()
+		_left.clear()
+		_hold = 0.0
 		level = 0.0
 		if _echo != null:
 			_echo.queue_free()

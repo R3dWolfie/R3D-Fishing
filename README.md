@@ -6,7 +6,7 @@ Co-op fishing on top, diving underneath. One ocean: every fish you can hook is r
 
     godot --path ~/Projects/fishing-game
 
-**Play with friends** opens your world to others; **Servers** lists servers you can join. Port 9894, UDP and TCP.
+**Play** has your three worlds, and under Multiplayer the servers you know, joining by address and opening your own world. **Resume** goes back to the last one. Port 9894, UDP and TCP.
 Running a server of your own: `docs/SERVERS.md`. Making mods: `docs/MODS.md`.
 
 Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
@@ -46,7 +46,6 @@ On the title and pause screens. They belong to this computer, not to a world, an
 - **Comfort**: size of menus, shaking, blinking, colour-blind colours, captions, tap instead of hold
 - **Online**: microphone with a test, how loud each person is, hiding addresses
 - **Rules**: what one world plays by: the creature, hunger, air, growth, days, prices, free building
-- **Worlds**: names, throwing away and bringing back, folders
 
 A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.now.<key>`. `tests/settings.gd` fails if nothing reads it.
 
