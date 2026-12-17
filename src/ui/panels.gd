@@ -1140,6 +1140,8 @@ func _companion() -> void:
 		return
 	var info := Save.companion
 	var col := _window("Your %s" % info.kind)
+	if info.has("span"):
+		col.add_child(UiKit.label("%.1f m across" % info.span, 22, UiKit.INK, false))
 	col.add_child(UiKit.label("Name", 24, UiKit.INK, false))
 	var row := UiKit.row(col)
 	var field := UiKit.field(info.name)
@@ -1158,6 +1160,10 @@ func _companion() -> void:
 	var swatches := Companion.BODY.map(func(c: Color) -> Color: return c.lerp(Color.WHITE, 0.52))
 	if info.kind == "turtle":
 		swatches[0] = Color("7a8b3f").lerp(Color.WHITE, 0.52)
+	elif info.has("look_seed"):
+		var natural := info.duplicate()
+		natural.body = 0
+		swatches[0] = RayLook.saved(natural).back.lerp(Color.WHITE, 0.38)
 	_choices(col, Companion.BODY_NAMES, info.body, _change_companion.bind("body", field), swatches)
 	col.add_child(UiKit.label("Light colour", 24, UiKit.INK, false))
 	_choices(col, Companion.LIGHT_NAMES, info.lights, _change_companion.bind("lights", field), Companion.LIGHTS)

@@ -23,6 +23,7 @@ var net_heading := Vector3.FORWARD
 var net_bank := 0.0
 
 var _body: MeshInstance3D
+var _look: RayLook
 var _label: Label3D
 var _light: OmniLight3D
 var _sparkles: Array[MeshInstance3D] = []
@@ -40,7 +41,7 @@ var _side := 1.0
 
 
 static func tidy(value: Variant) -> Dictionary:
-	if value is not Dictionary or value.get("kind") not in ["manta", "turtle"]:
+	if value is not Dictionary or value.get("kind") not in ["manta", "turtle", "stingray"]:
 		return {}
 	var kind: String = value.kind
 	var title: Variant = value.get("name", "")
@@ -52,8 +53,19 @@ static func tidy(value: Variant) -> Dictionary:
 			if code >= 32 and code != 127 and code not in [0x2028, 0x2029]:
 				clean += title[i]
 	clean = clean.strip_edges().left(16)
-	return {"kind": kind, "name": clean if clean else kind.capitalize(),
+	var out := {"kind": kind, "name": clean if clean else kind.capitalize(),
 		"body": _colour(value.get("body")), "lights": _colour(value.get("lights"))}
+	var look_seed: Variant = value.get("look_seed")
+	var span: Variant = value.get("span")
+	if kind != "turtle" and (look_seed is int or look_seed is float) and is_finite(float(look_seed)) \
+			and (span is int or span is float) and is_finite(float(span)):
+		out["look_seed"] = int(clampf(float(look_seed), 0.0, 2147483647.0))
+		out["span"] = clampf(float(span), 0.6, 3.5) if kind == "stingray" else clampf(float(span), 2.0, 14.0)
+	elif kind == "stingray":
+		out["look_seed"] = 0
+		out["span"] = 1.4
+	return out
+
 
 
 static func _colour(value: Variant) -> int:
@@ -65,6 +77,7 @@ static func _colour(value: Variant) -> int:
 
 
 func _ready() -> void:
+	_dress()
 	if DisplayServer.get_name() == "headless":
 		return
 	_body = MeshInstance3D.new()
@@ -95,12 +108,19 @@ func dress(details: Dictionary) -> void:
 
 
 func _dress() -> void:
+	_look = RayLook.saved(data) if data.has("look_seed") else null
 	if _body == null:
 		return
-	_body.mesh = Sealife.mesh_of(data.kind, data.body, data.lights)
-	_body.scale = Vector3.ONE * (2.6 if data.kind == "manta" else 2.2)
-	_body.set_instance_shader_parameter("flap", 0.31 if data.kind == "manta" else 0.43)
-	_body.set_instance_shader_parameter("wave", 0.02 if data.kind == "manta" else 0.0)
+	if _look != null:
+		_look.apply(_body)
+	else:
+		_body.material_override = Sealife.skin()
+		_body.mesh = Sealife.mesh_of(data.kind, data.body, data.lights)
+		_body.custom_aabb = AABB()
+		_body.scale = Vector3.ONE * (2.6 if data.kind == "manta" else 2.2)
+		_body.set_instance_shader_parameter("swim_amount", 0.0)
+		_body.set_instance_shader_parameter("flap", 0.31 if data.kind == "manta" else 0.43)
+		_body.set_instance_shader_parameter("wave", 0.02 if data.kind == "manta" else 0.0)
 	_label.text = data.name
 	_light.light_color = LIGHTS[data.lights].lerp(Color.WHITE, 0.35)
 
@@ -123,7 +143,11 @@ func celebrate() -> void:
 		point.mesh = dot
 		point.material_override = amber
 		point.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if data.kind == "manta":
+		if _look != null:
+			var a := t * TAU
+			point.position = Vector3(sin(a) * 0.47, 0.11 + cos(a) * 0.025,
+				cos(a) * (0.37 if _look.sting else 0.14)) * _look.span
+		elif data.kind == "manta":
 			var s := absf(t * 2.0 - 1.0)
 			point.position = Vector3((t * 2.0 - 1.0) * 2.75, 0.26 + s * s * 0.24, 0.62 - s * 0.44)
 		else:
@@ -156,7 +180,7 @@ func follow_start() -> void:
 
 func open_water(at: Vector3) -> bool:
 	var world := player.world
-	return at.y < Ocean.height(at.x, at.z) - 0.4 and at.y >= world.terrain.height(at.x, at.z) + CLEAR and not world.sheltered(at)
+	return at.y < Ocean.height(at.x, at.z) - 0.4 and at.y >= world.terrain.height(at.x, at.z) + clearance() and not world.sheltered(at)
 
 
 func _ray(from: Vector3, to: Vector3, mask := World.SOLID) -> bool:
@@ -169,12 +193,41 @@ func tight(at: Vector3, forward: Vector3) -> bool:
 	if world.cover_at(at) > 0.12 or world.sheltered(at):
 		return true
 	var across := forward.cross(Vector3.UP).normalized() * fin_reach()
-	var high := at + Vector3.UP * 1.75
-	return _ray(at, high) or _ray(at - across, at + across) or _ray(high, high + Vector3.UP * 0.25)
+	var high := at + Vector3.UP * (1.43 + drop())
+	if _ray(at, high) or _ray(at - across, at + across) or _ray(high, high + Vector3.UP * 0.25):
+		return true
+	return _look != null and (_ray(at, at - Vector3.UP * (_look.span * 0.15))
+		or _ray(at, at - forward * _look.span * (0.97 if _look.sting else 0.65)))
 
 
 func fin_reach() -> float:
+	if _look != null:
+		return _look.span * 0.53
 	return 2.45 if data.kind == "manta" else 1.15
+
+
+func can_ride() -> bool:
+	return data.kind != "stingray" or _look != null and _look.span >= 2.7
+
+
+func drop() -> float:
+	return DROP if _look == null else 0.13 + _look.span * 0.086
+
+
+func clearance() -> float:
+	return CLEAR if _look == null else maxf(1.15, _look.span * 0.23 + 0.55)
+
+
+func surface_gap() -> float:
+	return 0.58 if _look == null else maxf(0.58, 0.27 + _look.span * 0.14)
+
+
+func reach() -> float:
+	return REACH if _look == null else 2.65 + _look.span * 0.31
+
+
+func steering() -> float:
+	return 1.0 if _look == null else minf(1.0, 2.0 / sqrt(_look.span))
 
 
 func tight_ahead(at: Vector3, ahead: Vector3, forward: Vector3) -> bool:
@@ -198,11 +251,11 @@ func _clear(from: Vector3, to: Vector3, across: Vector3) -> bool:
 
 
 func _water_at(at: Vector3) -> Vector3:
-	var floor_y := player.world.terrain.height(at.x, at.z) + CLEAR + 0.15
-	var surface := Ocean.height(at.x, at.z)
-	if floor_y > surface - 0.9 or Vector2(at.x, at.z).length() > SeaMap.EDGE:
+	var floor_y := player.world.terrain.height(at.x, at.z) + clearance() + 0.15
+	var surface := Ocean.height(at.x, at.z) - maxf(0.9, surface_gap())
+	if floor_y > surface or Vector2(at.x, at.z).length() > SeaMap.EDGE:
 		return Vector3.INF
-	at.y = clampf(at.y, floor_y, surface - 0.9)
+	at.y = clampf(at.y, floor_y, surface)
 	return at
 
 
@@ -335,7 +388,7 @@ func _glide(to: Vector3, pace: float, delta: float) -> void:
 	var axis := old.cross(go)
 	if axis.length_squared() < 0.00001:
 		axis = Vector3.UP
-	heading = old.rotated(axis.normalized(), minf(old.angle_to(go), 1.4 * delta)).normalized()
+	heading = old.rotated(axis.normalized(), minf(old.angle_to(go), 1.4 * delta * steering())).normalized()
 	bank = lerpf(bank, clampf(old.cross(heading).y / delta * 0.42, -0.57, 0.57), 1.0 - exp(-4.0 * delta))
 	_speed = move_toward(_speed, pace * lerpf(0.2, 1.0, maxf(0.0, heading.dot(go))), delta * 5.0)
 	var next_at := at + heading * _speed * delta
@@ -347,7 +400,7 @@ func _glide(to: Vector3, pace: float, delta: float) -> void:
 
 
 func sit_under(at: Vector3) -> void:
-	global_position = at - Vector3.UP * DROP
+	global_position = at - Vector3.UP * drop()
 
 
 func splash(at: Vector3) -> void:
@@ -412,9 +465,10 @@ func visual_bank() -> float:
 
 
 func _update_look(delta: float) -> void:
-	_body.set_instance_shader_parameter("swim_phase", _phase * (4.6 if mounted else 3.3))
+	if _look == null:
+		_body.set_instance_shader_parameter("swim_phase", _phase * (4.6 if mounted else 3.3))
 	_label.visible = Settings.now.names and not Controls.clean and not (mounted and player.local)
-	_label.global_position = global_position + Vector3.UP * 1.25
+	_label.global_position = global_position + Vector3.UP * (0.93 + drop())
 	var darkness := maxf(smoothstep(10.0, 15.0, -global_position.y), 0.75 if Clock.is_night() else 0.0)
 	var glow := darkness * (1.25 if mounted else 0.65)
 	if _celebrate > 0.0:
@@ -427,7 +481,10 @@ func _update_look(delta: float) -> void:
 			var fin := maxf(0.0, absf(dot.position.x) - 0.08)
 			var base_y := 0.26 + spread * spread * 0.24 if data.kind == "manta" else 0.28
 			var flap := 0.31 if data.kind == "manta" else 0.43
-			dot.position.y = base_y / _body.scale.x + sin(_phase * 3.3 * 0.6 - fin * 3.0) * flap * fin
+			if _look == null:
+				dot.position.y = base_y / _body.scale.x + sin(_phase * 3.3 * 0.6 - fin * 3.0) * flap * fin
+			else:
+				dot.position.y = 0.11 + sin(Clock.now * _look.beat - fin * 3.0) * _look.flap * fin
 		glow = maxf(glow, sin(_celebrate / 2.6 * PI) * 1.5)
 		if _celebrate <= 0.0:
 			for dot in _sparkles:

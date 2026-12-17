@@ -1,10 +1,10 @@
 extends Node
 ## Plays the sounds in assets/sounds by name.
 
-const NAMES := ["walnut_pedal", "walnut_bubbles", "walnut_wood", "walnut_bell", "spin", "router", "print", "brush", "squeak", "song", "drip", "build", "chop", "clink", "crumble", "door", "eat", "pickup", "pour", "saw", "treefall", "bite", "cast", "chomp", "click", "coin", "creak", "gasp", "jingle", "plop", "reel", "roar", "snap", "splash", "step", "tick"]
+const NAMES := ["manta_call", "walnut_pedal", "walnut_bubbles", "walnut_wood", "walnut_bell", "spin", "router", "print", "brush", "squeak", "song", "drip", "build", "chop", "clink", "crumble", "door", "eat", "pickup", "pour", "saw", "treefall", "bite", "cast", "chomp", "click", "coin", "creak", "gasp", "jingle", "plop", "reel", "roar", "snap", "splash", "step", "tick"]
 
 ## What to write down for people who turned captions on.
-const CAPTIONS := {"walnut_wood": "the wooden hull creaks", "walnut_bell": "the dock bell rings", "bite": "a fish bites", "creak": "the line strains", "snap": "the line snaps", "song": "the big one sings", "roar": "something roars", "chomp": "jaws snap shut", "treefall": "a tree falls", "gasp": "a deep breath", "door": "a door moves"}
+const CAPTIONS := {"manta_call": "a manta calls softly", "walnut_wood": "the wooden hull creaks", "walnut_bell": "the dock bell rings", "bite": "a fish bites", "creak": "the line strains", "snap": "the line snaps", "song": "the big one sings", "roar": "something roars", "chomp": "jaws snap shut", "treefall": "a tree falls", "gasp": "a deep breath", "door": "a door moves"}
 
 signal captioned(text: String)
 
