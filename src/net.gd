@@ -298,7 +298,9 @@ func _hello(card: Dictionary) -> void:
 	var kept: Variant = _read_profile(token) if settings.keep_packs == "server" else null
 	_welcome.rpc_id(id, {"rules": Rules.now, "mods": Mods.for_guests(), "profile": kept, "keep": settings.keep_packs == "server",
 		"settings": {"name": settings.name, "message": settings.message, "max_players": settings.max_players, "chat": settings.chat, "voice": settings.voice, "voice_distance": settings.voice_distance}})
-	roster[id] = {"name": who, "color": clampi(int(card.get("color", 0)), 0, 99), "look": _tidy_look(card.get("look", {}))}
+	var look := _tidy_look(card.get("look", {}))
+	var fur := int(look.character.fur) if look.has("character") else posmod(int(card.get("color", 0)), 6)
+	roster[id] = {"name": who, "color": fur, "look": look}
 	_set_roster.rpc(roster)
 	joined.emit(id, who)
 	ask_mods("on_join", [id, who])
@@ -344,7 +346,7 @@ func _set_roster(value: Dictionary) -> void:
 	roster_changed.emit()
 
 
-# How our rod looks
+# How we and our rod look
 
 func show_look() -> void:
 	if active:
@@ -352,16 +354,34 @@ func show_look() -> void:
 
 
 static func _tidy_look(look: Variant) -> Dictionary:
-	if look is not Dictionary:
-		return {"charms": [], "paint": ["", ""]}
-	return {"charms": Array(look.get("charms", [])).slice(0, 3), "paint": Array(look.get("paint", ["", ""])).slice(0, 2)}
+	var clean := {"charms": [], "paint": ["", ""]}
+	if look is Dictionary:
+		if look.get("charms") is Array:
+			clean.charms = look.charms.slice(0, 3).filter(func(id: Variant) -> bool: return id is String)
+		if look.get("paint") is Array:
+			clean.paint = look.paint.slice(0, 2)
+		if look.has("character"):
+			clean["character"] = Wardrobe.tidy(look.character)
+	return clean
+
+
+static func character_of(card: Dictionary) -> Dictionary:
+	var look: Dictionary = card.get("look", {})
+	if look.has("character"):
+		return Wardrobe.tidy(look.character)
+	var old := Wardrobe.plain()
+	old.fur = posmod(int(card.get("color", 0)), 6)
+	return old
 
 
 @rpc("any_peer", "reliable", "call_local")
 func _look(look: Dictionary) -> void:
 	var id := sender()
 	if multiplayer.is_server() and roster.has(id):
-		roster[id]["look"] = _tidy_look(look)
+		var clean := _tidy_look(look)
+		roster[id]["look"] = clean
+		if clean.has("character"):
+			roster[id]["color"] = clean.character.fur
 		_set_roster.rpc(roster)
 
 

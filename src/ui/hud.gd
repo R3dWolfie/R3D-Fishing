@@ -100,6 +100,7 @@ func _ready() -> void:
 	_fade_text = _centered(UiKit.label("", 40, UiKit.CORAL), 0.45)
 
 	Save.changed.connect(_refresh)
+	Save.trophy_won.connect(_on_trophy_won)
 	Sfx.captioned.connect(func(t: String) -> void: feed("[%s]" % t))
 	Controls.photo_taken.connect(func(_path: String) -> void: feed("Picture saved"))
 	world.shoal.caught.connect(_on_caught)
@@ -119,7 +120,6 @@ func _ready() -> void:
 	world.harvest.got.connect(_on_got)
 	world.base.gave.connect(_on_got)
 	world.base.gave_fish.connect(func(species: int, weight: float) -> void:
-		Save.add_fish(species, weight)
 		Sfx.play("pickup", -6.0)
 		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
 	world.base.said.connect(func(t: String) -> void: note(t, 2.2))
@@ -232,6 +232,17 @@ func _on_caught(species: int, weight: float) -> void:
 	var first := Save.add_fish(species, weight)
 	Sfx.play("jingle", -4.0, 1.12 if first else 1.0)
 	_show_card(species, weight, first)
+
+
+func _on_trophy_won(id: String) -> void:
+	if not Net.active:
+		return
+	var names := PackedStringArray()
+	for piece: String in Wardrobe.rewards(id):
+		names.append(Wardrobe.CLOTHES[piece].name)
+	var title: String = Wardrobe.TROPHIES[id].name
+	feed("%s: you can wear the %s now" % [title, ", ".join(names)] if not names.is_empty() else title, UiKit.GOLD)
+	Sfx.play("jingle", -2.0, 1.05)
 
 
 func _show_card(species: int, weight: float, first: bool) -> void:

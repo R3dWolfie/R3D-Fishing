@@ -138,7 +138,11 @@ func _shop() -> void:
 	var keeper := Critter.new()
 	keeper.fur = Color("8fb0a0")
 	keeper.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, 0.1))
+	var look := Wardrobe.plain()
+	look.fur = 14
+	keeper.look = look
 	add_child(keeper)
+	keeper.dress(look)
 	shop_spot = at * Vector3(0, 0, 2.2)
 
 

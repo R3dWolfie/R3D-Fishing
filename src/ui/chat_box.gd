@@ -71,7 +71,7 @@ func _on_heard(id: int, who: String, text: String) -> void:
 		l.push_color(UiKit.GOLD)
 		l.add_text(text)
 	else:
-		l.push_color(Critter.COLORS[int(Net.roster.get(id, {}).get("color", 0)) % Critter.COLORS.size()].lightened(0.2))
+		l.push_color(Wardrobe.color(int(Net.roster.get(id, {}).get("color", 0))).lightened(0.2))
 		l.add_text(who + "  ")
 		l.pop()
 		l.add_text(text)

@@ -53,6 +53,19 @@ class Piece:
 		return pos if Pieces.LIST[kind].slot == "free" else Pieces.center(cell)
 
 
+# A separate node keeps the Base RPC list compatible with older games.
+class Progress extends Node:
+	@rpc("authority", "reliable", "call_local")
+	func placed(what: String) -> void:
+		Save.tally_up(what)
+
+	@rpc("authority", "reliable", "call_local")
+	func trapped(species: int, weight: float) -> void:
+		Save.add_fish(species, weight)
+		var base: Base = get_parent()
+		base.gave_fish.emit(species, weight)
+
+
 var world: World
 var pieces := {}                  # id -> Piece
 var strangers: Array = []         # saved pieces from mods that aren't loaded
@@ -73,9 +86,12 @@ var _dug_map: ImageTexture
 var _door_map: ImageTexture
 var _floor_map: ImageTexture
 var _glass: StandardMaterial3D
+var _progress := Progress.new()
 
 
 func _ready() -> void:
+	_progress.name = "CharacterProgress"
+	add_child(_progress)
 	_wood = Scenery.material()
 	_pool = ShaderMaterial.new()
 	_pool.shader = preload("res://shaders/pool.gdshader")
@@ -938,6 +954,10 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var id := _next_id
 	_next_id += 1
 	_add.rpc(id, kind, c, dir, pos, yaw, data, true)
+	if Trees.SECONDS.has(kind):
+		_count_placement(peer, "planted")
+	elif kind == "castle":
+		_count_placement(peer, "castle")
 	if kind == "dug":
 		_give.rpc_id(peer, {"stone": DUG_STONE})
 
@@ -1052,7 +1072,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		"plant":
 			var crop: String = with.crop
 			var wet := is_wet(p.pos + Vector3(0, 0.6, 0))
-			if d.has("crop") or not Items.CROPS.has(crop) or Items.CROPS[crop].get("wet", false) != wet:
+			if p.kind != "planter" or d.has("crop") or not Items.CROPS.has(crop) or Items.CROPS[crop].get("wet", false) != wet:
 				_refund.rpc_id(peer, with.paid, "That won't grow here")
 				return
 			if not wet and Items.CROPS[crop].get("dark", false) != is_dark(p.pos):
@@ -1062,6 +1082,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			d["grown"] = 0.0
 			d["fed"] = false
 			d["water"] = maxf(d.get("water", 0.0), 0.0)
+			_count_placement(peer, "planted")
 		"water":
 			d["water"] = WET_FOR
 		"feed":
@@ -1089,7 +1110,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			_fill_can.rpc_id(peer, n)
 		"empty":
 			for f: Dictionary in d.get("fish", []):
-				_give_fish.rpc_id(peer, f.species, f.weight)
+				if p.kind == "trap" and _tracks_character(peer):
+					_progress.trapped.rpc_id(peer, f.species, f.weight)
+				else:
+					_give_fish.rpc_id(peer, f.species, f.weight)
 			d["fish"] = []
 		"show":
 			if d.get("species", -1) >= 0:
@@ -1152,6 +1176,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 					_refund.rpc_id(peer, {}, why)
 					return
 				d.bits[c] = Cute.clean_bit(int(with.get("shape", 0)))
+				_count_placement(peer, "castle")
 		"paint":
 			var color := int(with.get("color", -1))
 			if color < 0:
@@ -1487,6 +1512,15 @@ func _wake() -> void:
 
 # Host to one player
 
+func _tracks_character(peer: int) -> bool:
+	return Net.roster.get(peer, {}).get("look", {}).has("character")
+
+
+func _count_placement(peer: int, what: String) -> void:
+	if _tracks_character(peer):
+		_progress.placed.rpc_id(peer, what)
+
+
 @rpc("authority", "reliable", "call_local")
 func _give(items: Dictionary) -> void:
 	if not items.is_empty():
@@ -1495,6 +1529,7 @@ func _give(items: Dictionary) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _give_fish(species: int, weight: float) -> void:
+	Save.receive_fish(species, weight)
 	gave_fish.emit(species, weight)
 
 

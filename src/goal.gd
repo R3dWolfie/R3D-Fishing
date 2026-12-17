@@ -78,6 +78,8 @@ func _set_state(pieces: Array, on: bool) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _tell_found(i: int, peer: int) -> void:
+	if world.me != null:
+		Save.tally_most("lens", count())
 	found.emit(i, Net.name_of(peer))
 
 
