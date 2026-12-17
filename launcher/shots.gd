@@ -40,6 +40,26 @@ func take_pictures() -> void:
 		launcher.open_page(page)
 		if not await snap(out, page.to_lower()):
 			return
+	launcher.open_page("Play")
+	launcher.task = "play"
+	launcher._play_version = "0.2.2"
+	launcher.library.busy = "0.2.2"
+	launcher.library.total = 100
+	launcher.draw_page()
+	if not await snap(out, "installing"):
+		return
+	launcher.task = ""
+	launcher.library.busy = ""
+	launcher.library.total = 0
+	launcher.draw_page()
+	launcher.show_starting(true)
+	if not await snap(out, "starting"):
+		return
+	launcher.keep_launcher_open()
+	launcher.ask_programs()
+	if not await snap(out, "add_to_programs"):
+		return
+	launcher.close_question(func() -> void: pass)
 	launcher.open_page("Servers")
 	launcher.making_server = true
 	launcher.draw_page()
@@ -63,6 +83,11 @@ func snap(out: String, file: String) -> bool:
 		printerr("Frame overflows on ", file, ": ", frame.get_global_rect())
 		quit(1)
 		return false
+	for button: Button in launcher.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and not Rect2(Vector2.ZERO, Vector2(900, 600)).encloses(button.get_global_rect()):
+			printerr("Button overflows on ", file, ": ", button.text)
+			quit(1)
+			return false
 	if root.get_texture().get_image().save_png(out.path_join(file + ".png")) != OK:
 		printerr("Could not write ", file)
 		quit(1)

@@ -36,7 +36,8 @@ static func card() -> Dictionary:
 	for id: int in Net.roster:
 		if names.size() < 20:
 			names.append(Net.name_of(id))
-	return {"game": "fishing", "version": Net.VERSION, "name": str(Net.settings.name).left(60), "message": str(Net.settings.message).left(160), "players": Net.roster.size(), "max": Net.settings.max_players,
+	return {"game": "fishing", "version": Net.VERSION, "game_version": ProjectSettings.get_setting("application/config/version", ""),
+		"name": str(Net.settings.name).left(60), "message": str(Net.settings.message).left(160), "players": Net.roster.size(), "max": Net.settings.max_players,
 		"names": names, "locked": not str(Net.settings.password).is_empty(), "day": Clock.day(), "port": int(Net.settings.port),
 		"mods": Mods.active.map(func(m: Dictionary) -> String: return m.name).slice(0, 40)}
 
@@ -108,8 +109,15 @@ func look_at(address: String) -> Dictionary:
 	var data: Variant = JSON.parse_string(heard) if heard else null
 	if data is not Dictionary or data.get("game") != "fishing":
 		return {"error": "No answer"}
+	var release: Variant = data.get("game_version")
 	return {"name": Mods.text(data.get("name"), "A server", 60), "message": Mods.text(data.get("message"), "", 160), "players": int(ModModel.num(data.get("players"), 0)), "max": int(ModModel.num(data.get("max"), 0)), "locked": data.get("locked") == true,
+		"game_version": release if valid_release(release) else "",
 		"version": int(ModModel.num(data.get("version"), 0)), "day": int(ModModel.num(data.get("day"), 1)), "ping": ping, "names": Array(data.names).map(func(v: Variant) -> String: return Mods.text(v, "", 16)) if data.get("names") is Array else [], "mods": Array(data.mods).map(func(v: Variant) -> String: return Mods.text(v, "", 40)) if data.get("mods") is Array else []}
+
+
+static func valid_release(release: Variant) -> bool:
+	return release is String and release.length() <= 80 and RegEx.create_from_string(
+		"\\A(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\z").search(release) != null
 
 
 ## Asks the home network. Returns [{address, name}] after a short wait.

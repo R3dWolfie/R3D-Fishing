@@ -14,13 +14,16 @@ var _next_check := 0
 
 
 func _ready() -> void:
-	test_limits = OS.get_name() == "Linux" and DisplayServer.get_name() == "headless" 		and OS.has_environment("R3D_LAUNCHER_TEST_LIMITS") and "--launcher-test" in OS.get_cmdline_user_args()
+	test_limits = OS.get_name() == "Linux" and DisplayServer.get_name() == "headless" \
+		and OS.has_environment("R3D_LAUNCHER_TEST_LIMITS")
 	var saved := LauncherCatalog.read_json(PLAYING)
 	for token: String in saved:
 		var run: Variant = saved[token]
 		if run is Dictionary and run.get("token") == token and LauncherCatalog.valid_version(run.get("version")):
 			if OS.get_name() != "Linux" or alive(run, game_program(run.version)):
 				playing[token] = run
+	if saved.size() != playing.size():
+		LauncherCatalog.write_json(PLAYING, playing)
 
 
 func spawn(program: String, version: String, options: PackedStringArray,
@@ -28,12 +31,12 @@ func spawn(program: String, version: String, options: PackedStringArray,
 	var token := Crypto.new().generate_random_bytes(16).hex_encode()
 	var args := options.duplicate()
 	args.append("--")
-	args.append("--launcher")
+	args.append("--launcher=" + OS.get_executable_path() if game else "--launcher")
 	args.append(TOKEN + token)
 	args.append_array(user_args)
 	var pid := 0
 	if test_limits:
-		var limited := PackedStringArray(["120", "nice", "-n", "19", "taskset", "-c", "12-15",
+		var limited := PackedStringArray(["120", "nice", "-n", "19", "taskset", "-c", "16-19",
 			program, "--headless", "--audio-driver", "Dummy"])
 		limited.append_array(args)
 		var wrapper := create_process("timeout", limited, game)
@@ -51,6 +54,8 @@ func spawn(program: String, version: String, options: PackedStringArray,
 			if pid <= 0 and OS.is_process_running(wrapper):
 				OS.kill(wrapper)
 	else:
+		if DisplayServer.get_name() == "headless":
+			args = PackedStringArray(["--headless", "--audio-driver", "Dummy"]) + args
 		pid = create_process(program, args, game)
 	if pid <= 0:
 		return {}
@@ -76,7 +81,9 @@ func play(program: String, version: String, args: PackedStringArray) -> bool:
 		return false
 	playing[run.token] = run
 	_next_check = Time.get_ticks_msec() + 1000
-	LauncherCatalog.write_json(PLAYING, playing)
+	var saved := LauncherCatalog.read_json(PLAYING)
+	saved[run.token] = run
+	LauncherCatalog.write_json(PLAYING, saved)
 	return true
 
 
@@ -94,10 +101,12 @@ func _process(_delta: float) -> void:
 		var gone: Array = _play_check.wait_to_finish()
 		_play_check = null
 		if not gone.is_empty():
+			var saved := LauncherCatalog.read_json(PLAYING)
 			for token: String in gone:
 				playing.erase(token)
 				started.erase(token)
-			LauncherCatalog.write_json(PLAYING, playing)
+				saved.erase(token)
+			LauncherCatalog.write_json(PLAYING, saved)
 			playing_changed.emit()
 	var now := Time.get_ticks_msec()
 	if now >= _next_check and not playing.is_empty():

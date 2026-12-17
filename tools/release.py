@@ -236,7 +236,7 @@ def build(args):
         # check.sh also starts Godot, so give its runs the same limits.
         wrapper.write_text(
             '#!/bin/sh\n'
-            'exec timeout 120 nice -n 19 taskset -c 12-15 "$RELEASE_GODOT" '
+            'exec timeout 120 nice -n 19 taskset -c 16-19 "$RELEASE_GODOT" '
             '--headless --audio-driver Dummy "$@"\n'
         )
         wrapper.chmod(0o755)

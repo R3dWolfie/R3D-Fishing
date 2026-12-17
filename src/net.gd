@@ -141,10 +141,51 @@ func join(address: String, with_password := "") -> String:
 static func split_address(address: String) -> Array:
 	var ip := address.strip_edges()
 	var port := PORT
-	if ip.count(":") == 1:
+	if ip.begins_with("[") and ip.contains("]"):
+		var end := ip.find("]")
+		if ip.substr(end + 1).begins_with(":"):
+			port = clampi(ip.substr(end + 2).to_int(), 1, 65535)
+		ip = ip.substr(1, end - 1)
+	elif ip.count(":") == 1:
 		port = clampi(ip.get_slice(":", 1).to_int(), 1, 65535)
 		ip = ip.get_slice(":", 0)
 	return [ip if ip else "127.0.0.1", port]
+
+
+static func valid_join_address(address: String) -> bool:
+	if address.is_empty() or address.length() > 260:
+		return false
+	var host := address
+	var port := ""
+	var has_port := false
+	if address.begins_with("["):
+		var end := address.find("]")
+		if end < 0:
+			return false
+		host = address.substr(1, end - 1)
+		if not host.contains(":") or not host.is_valid_ip_address():
+			return false
+		var suffix := address.substr(end + 1)
+		if not suffix.is_empty() and not suffix.begins_with(":"):
+			return false
+		has_port = not suffix.is_empty()
+		port = suffix.substr(1)
+	elif address.count(":") > 1:
+		return host.is_valid_ip_address()
+	else:
+		host = address.get_slice(":", 0)
+		has_port = address.contains(":")
+		port = address.get_slice(":", 1)
+		var label := RegEx.create_from_string("\\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\z")
+		if host.length() > 253:
+			return false
+		if host.contains(".") and host.lstrip("0123456789.").is_empty() and not host.is_valid_ip_address():
+			return false
+		for part: String in host.trim_suffix(".").split("."):
+			if label.search(part) == null:
+				return false
+	return not has_port or (port.length() <= 5 and port.is_valid_int() and port.lstrip("0123456789").is_empty()
+		and int(port) > 0 and int(port) <= 65535)
 
 
 func leave(reason := "") -> void:
