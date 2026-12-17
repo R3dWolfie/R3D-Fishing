@@ -5,12 +5,8 @@ extends Node3D
 ## themselves are in clothes.gd.
 
 const DARK := Color("2a2233")
-const COLORS := Wardrobe.COLORS
 
 var look := Wardrobe.plain()       # set before adding it, or call dress() later
-var fur: Color:
-	set(c):
-		look.fur = maxi(0, COLORS.find(c))
 var head := Node3D.new()
 var hand := Node3D.new()
 var pace := 0.0          # how fast the legs go

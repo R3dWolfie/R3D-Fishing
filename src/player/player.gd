@@ -148,10 +148,8 @@ func _ready() -> void:
 	else:
 		_critter = Critter.new()
 		var character := Net.character_of(Net.roster.get(id, {}))
-		_critter.fur = Wardrobe.color(character.fur)
 		_critter.look = character
 		add_child(_critter)
-		_critter.dress(character)
 		_rod = RodModel.new()
 		_rod.rotation_degrees.x = 40
 		_critter.hand.add_child(_rod)

@@ -66,12 +66,10 @@ class Portraits extends Node:
 		CharacterPage.camera(vp, center, span, 0.10)
 		var model := Critter.new()
 		model.name = "Critter"
-		model.fur = Wardrobe.color(look.fur)
 		model.look = look
 		model.rotation.y = yaw
 		vp.add_child(model)
 		add_child(vp)
-		model.dress(look)
 		model.set_process(false)
 		return vp
 
@@ -204,11 +202,9 @@ func _stage() -> void:
 	plinth.position.y = -0.075
 	_viewport.add_child(plinth)
 	_model = Critter.new()
-	_model.fur = Wardrobe.color(Save.look_of_me.fur)
 	_model.look = Save.look_of_me.duplicate(true)
 	_model.rotation.y = -0.35
 	_viewport.add_child(_model)
-	_model.dress(Save.look_of_me)
 
 	var hint := _words("Drag to turn", 18, MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
