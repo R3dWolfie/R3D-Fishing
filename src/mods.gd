@@ -22,6 +22,7 @@ func _enter_tree() -> void:
 	if Updates.relaunching:
 		return
 	_plain = {"items": Items.LIST.duplicate(true), "recipes": Items.RECIPES.duplicate(true), "pieces": Pieces.LIST.duplicate(true), "fish": FishDB.LIST.duplicate(true), "crops": Items.CROPS.duplicate(true), "seeds": Items.SEED_PRICES.duplicate(true)}
+	StationJobs.index()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mods="):
 			folder = arg.trim_prefix("--mods=")
@@ -111,6 +112,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 		for rec: Variant in raw.recipes:
 			if rec is Dictionary and good_id(rec.get("at")) and good_id(rec.get("gives")):
 				var one := {"at": rec.at, "gives": rec.gives, "cost": _cost(rec.get("cost")), "count": int(ModModel.num(rec.get("count"), 1, 1, 100))}
+				if good_id(rec.get("id")):
+					one["id"] = rec.id
 				if rec.has("seconds"):
 					one["seconds"] = ModModel.num(rec.seconds, 8.0, 0.5, 3600.0)
 				out.recipes.append(one)
@@ -189,6 +192,7 @@ static func _fish(raw: Dictionary) -> Dictionary:
 
 ## Puts the game's own lists back and adds these mods on top.
 func use(list: Array) -> void:
+	var fish_were := FishDB.ids()
 	Items.LIST = _plain.items.duplicate(true)
 	Items.RECIPES = _plain.recipes.duplicate(true)
 	Items.CROPS = _plain.crops.duplicate(true)
@@ -210,7 +214,8 @@ func use(list: Array) -> void:
 	for mod: Dictionary in list:
 		for rec: Dictionary in mod.recipes:
 			if _makes_sense(rec):
-				Items.RECIPES.append(rec)
+				Items.RECIPES.append(StationJobs.from_mod(mod.id, rec))
+	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():
 		if Items.LIST[id].has("place") and not Pieces.LIST.has(Items.LIST[id].place):
@@ -229,6 +234,9 @@ func use(list: Array) -> void:
 	Items._icons.clear()
 	Pieces._cache.clear()
 	FishMesh._cache.clear()
+	if fish_were != FishDB.ids():
+		Save.remap_fish(fish_were)
+	Save.remap_items()
 	changed.emit()
 
 

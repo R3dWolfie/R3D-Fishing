@@ -59,7 +59,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.physics_ticks_per_second = 30
 	Engine.max_fps = 30
-	config = _read("server.json", {})
+	var read: Variant = _read("server.json", {})
+	if read is not Dictionary:
+		_closing = true
+		get_tree().quit(1)
+		return
+	config = read
 	var full := CONFIG.duplicate(true)
 	for key: String in config:
 		if key == "rules" and config.rules is Dictionary:
@@ -159,9 +164,7 @@ func _read(file: String, other: Variant) -> Variant:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(data) != typeof(other):
 		printerr("%s can't be read. Fix it or delete it, then start again" % path)
-		if file == "server.json":
-			get_tree().quit(1)
-		return other
+		return null if file == "server.json" else other
 	return data
 
 

@@ -10,6 +10,7 @@ const PATIENCE := 10.0           # seconds to say that a risky change is fine
 static var page := "Picture"
 
 var say: Callable                # puts a line of help at the bottom of the window
+var world_slot := 0              # the slot chosen on the Play screen, if any
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _waiting := ""               # "action/place" we're listening for a key for
@@ -385,7 +386,7 @@ const RULES := {
 
 func _rules() -> void:
 	var mine := not Net.active or multiplayer.is_server()
-	var slot := Save.world_slot
+	var slot := world_slot if not Net.active and world_slot > 0 else Save.world_slot
 	var kept: Dictionary = Save.world_rules[slot - 1]
 	var top := _line("For everyone in \"%s\"" % Save.world_names[slot - 1] if mine else "Only whoever runs this server can change these")
 	for key: String in RULES:

@@ -95,6 +95,8 @@ var _smoke_sources := {}
 var _smoke_tiles := {}
 var _smoke_dirty := {}
 var _progress := Progress.new()
+var _use_serial := 0
+var _use_pending: Dictionary = {}
 
 
 func _ready() -> void:
@@ -1045,11 +1047,58 @@ func queue_up(id: int, recipe: int, times: int) -> String:
 			cost[item] = one[item] * times
 		var pay := split_cost(cost, world.me.global_position)
 		if not pay.is_empty():
-			Save.take(pay[0])
-			ask(id, "queue", {"recipe": recipe, "times": times, "paid": pay[0], "from": pay[1]})
-			return ""
+			var caught: Array = []
+			var receipt := _hold_payment(pay[0], caught)
+			if Save.take(pay[0], caught):
+				_send_paid_use(id, "queue", {"recipe": recipe, "times": times, "paid": pay[0], "from": pay[1]}, receipt)
+				return ""
+			_use_pending.erase(receipt)
 		times -= 1
 	return "Not enough materials"
+
+
+func display_fish(id: int, what: String, fish: Dictionary) -> void:
+	var n := Save.bag.find_custom(func(record: Dictionary) -> bool: return is_same(record, fish))
+	if n < 0:
+		return
+	var receipt := _hold_payment({}, [fish])
+	Save.bag.remove_at(n)
+	Save.touch()
+	_send_paid_use(id, what, {"species": int(fish.species), "weight": float(fish.weight)}, receipt)
+
+
+func _hold_payment(items: Dictionary, caught: Array) -> int:
+	var materials := items.duplicate()
+	for id: String in items:
+		if id.begins_with("fish:"):
+			materials.erase(id)
+	_use_serial += 1
+	_use_pending[_use_serial] = [materials, caught]
+	return _use_serial
+
+
+func _send_paid_use(id: int, what: String, data: Dictionary, receipt: int) -> void:
+	if not _use_pending.has(receipt):
+		return
+	data["receipt"] = receipt
+	if rpc_id(1, &"_request_use", id, what, data) != OK:
+		_use_answer(receipt, "Could not reach the host")
+
+
+func return_pending_uses() -> void:
+	for receipt: int in _use_pending.keys():
+		_use_answer(receipt, "The session ended", false)
+
+
+@rpc("authority", "reliable", "call_local")
+func _use_answer(receipt: int, why: String, tell := true) -> void:
+	var payment: Array = _use_pending.get(receipt, [])
+	_use_pending.erase(receipt)
+	if not why.is_empty() and not payment.is_empty():
+		Save.bag.append_array(payment[1])
+		Save.give(payment[0])
+	if tell and not why.is_empty():
+		said.emit(why)
 
 
 static func _recipe_lock(item: String) -> String:
@@ -1072,8 +1121,9 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
 		return
 	var spark_piece := kind in PowerLooks.NEW
+	var cost := price(kind, c.y if Pieces.LIST[kind].slot != "free" else 0)
 	if spark_piece:
-		if (peer != 1 and not Net.people.get(peer, {}).get("power", false)) or not Power.paid_for(price(kind, 0), paid, from):
+		if peer != 1 and not Net.people.get(peer, {}).get("power", false):
 			return
 		if power.limited(peer, "power build") or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
@@ -1083,8 +1133,11 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			return
 		c = Vector3i.ZERO
 		yaw = fposmod(yaw, TAU)
-	dir = posmod(dir, 4)
+	var first_bit := Cute.clean_bit(dir) if kind == "castle" else 0
+	dir = 0 if kind == "castle" else posmod(dir, 4)
 	var why := why_not(kind, c, dir, pos, yaw)
+	if why.is_empty() and not Power.paid_for(cost, paid, from):
+		why = "Check the materials"
 	if why.is_empty():
 		var word: Variant = Net.ask_mods("on_build", [peer, kind, pos if Pieces.LIST[kind].slot == "free" else Pieces.center(c)])
 		why = word if word is String else ""
@@ -1105,11 +1158,10 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
 		"castle":
-			# The first shape comes along in `dir`, which means nothing for a castle.
-			data = {"bits": {Vector3i.ZERO: Cute.clean_bit(dir)}}
-			dir = 0
+			data = {"bits": {Vector3i.ZERO: first_bit}}
 	if is_store(kind) and data.is_empty():
 		data = {"items": {}}
+	data["build_cost"] = cost.duplicate()
 	var id := _next_id
 	_next_id += 1
 	if spark_piece:
@@ -1164,12 +1216,12 @@ func _request_remove(id: int) -> void:
 
 
 func _refund_cost(p: Piece) -> Dictionary:
-	var cost := price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
-	var wires := power.wire_count(p.id) if Power.is_port(p) else 0
-	if wires > 0:
-		var cable := price("power_cable", 0)
-		for item: String in cable:
-			cost[item] = cost.get(item, 0) + cable[item] * wires
+	var level := p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0
+	if ShipDock.is_dock(p.kind):
+		return price(p.kind, level)
+	var cost: Dictionary = p.data.get("build_cost", Pieces.cost_of(p.kind, level)).duplicate()
+	if Power.is_port(p):
+		power.add_cable_refunds(p.id, cost)
 	return cost
 
 
@@ -1197,6 +1249,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if what in ["queue", "show", "fish_in", "fish_out"]:
+		_use_station_or_display(peer, p, what, with)
+		return
 	if what == "power_toggle":
 		if p != null and who != null:
 			power.toggle(p, peer)
@@ -1219,24 +1274,6 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		"toggle":
 			var flag := "open" if p.kind == "door" else "on"
 			d[flag] = not d.get(flag, false)
-		"queue":
-			var r := int(with.recipe)
-			var times := int(with.times)
-			var list: Array = d.get_or_add("queue", [])
-			if r < 0 or r >= Items.RECIPES.size() or Items.RECIPES[r].at != p.kind or times <= 0 or list.size() + times > QUEUE:
-				_refund.rpc_id(peer, with.paid, "It can't take any more")
-				return
-			var why := _recipe_lock(Items.RECIPES[r].gives)
-			if why:
-				_refund.rpc_id(peer, with.paid, why)
-				return
-			if not _pull(with.from, who.global_position):
-				_refund.rpc_id(peer, with.paid, "Someone else just used those materials")
-				return
-			if list.is_empty():
-				d["left"] = Items.RECIPES[r].seconds
-			for i in times:
-				list.append(r)
 		"collect":
 			var out: Dictionary = d.get("out", {})
 			var got := {}
@@ -1303,12 +1340,6 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				else:
 					_give_fish.rpc_id(peer, f.species, f.weight)
 			d["fish"] = []
-		"show":
-			if d.get("species", -1) >= 0:
-				_give_fish.rpc_id(peer, d.species, d.weight)
-			d["species"] = int(with.species)
-			d["weight"] = float(with.weight)
-			d["who"] = Net.name_of(peer)
 		"shape":
 			if p.kind != "aquarium":
 				return
@@ -1332,19 +1363,6 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				_tell(p)
 				return
 			p.data = now
-		"fish_in":
-			if p.kind != "aquarium" or d.fish.size() >= Cute.room_for_fish(d):
-				_give_fish.rpc_id(peer, int(with.species), float(with.weight))
-				_refund.rpc_id(peer, {}, "No more room in here")
-				return
-			d.fish.append({"species": clampi(int(with.species), 0, FishDB.LIST.size() - 1), "weight": float(with.weight)})
-		"fish_out":
-			var n := int(with.get("n", -1))
-			if p.kind != "aquarium" or n < 0 or n >= d.fish.size():
-				return
-			var f: Dictionary = d.fish[n]
-			d.fish.remove_at(n)
-			_give_fish.rpc_id(peer, f.species, f.weight)
 		"mold", "scoop":
 			if p.kind != "castle" or not with.get("at") is Vector3i:
 				return
@@ -1384,10 +1402,22 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		"fish":
 			d["species"] = posmod(int(with.get("species", 0)), FishDB.LIST.size())
 		"sleep":
-			d["who"] = Net.name_of(peer)
-			if with.get("nap", false):
+			var nap: Variant = with.get("nap", false)
+			if p.kind != "bed" or nap is not bool or who.eye().distance_squared_to(p.pos) > Builder.REACH * Builder.REACH:
+				if nap is bool and nap:
+					_wake.rpc_id(peer)
+				return
+			var owner := Net.name_of(peer)
+			for other: Piece in pieces.values():
+				if other != p and other.kind == "bed" and other.data.get("who", "") == owner:
+					other.data.erase("who")
+					_tell(other)
+			d["who"] = owner
+			if nap and Clock.is_night():
 				sleepers[peer] = id
 				_check_sleep()
+			elif nap:
+				_wake.rpc_id(peer)
 			else:
 				_refund.rpc_id(peer, {}, "You wake up here from now on. Sleep when it's dark")
 		"get_up":
@@ -1395,6 +1425,96 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			_nodded.rpc(sleepers.size(), world.players.size())
 			return
 	_tell(p)
+
+
+func _use_station_or_display(peer: int, p: Piece, what: String, data: Dictionary) -> void:
+	var receipt: Variant = data.get("receipt", 0)
+	if receipt is not int or receipt < 0:
+		return
+	var why := ""
+	if p == null:
+		why = "It's gone"
+	elif not power._near(peer, p, Builder.REACH + 0.5):
+		why = "Come closer"
+	elif peer != 1 and power.limited(peer, what, 0.12):
+		why = "Give it a moment"
+	elif what == "queue":
+		why = _queue_job(peer, p, data, receipt)
+	else:
+		why = _use_display(peer, p, what, data, receipt)
+	if why.is_empty():
+		_tell(p)
+	if receipt > 0:
+		_use_answer.rpc_id(peer, receipt, why)
+	elif not why.is_empty():
+		_refund.rpc_id(peer, {}, why)
+
+
+func _queue_job(peer: int, p: Piece, data: Dictionary, receipt: int) -> String:
+	var index: Variant = data.get("recipe")
+	var times: Variant = data.get("times")
+	var paid: Variant = data.get("paid")
+	var from: Variant = data.get("from")
+	if receipt <= 0 or index is not int or index < 0 or index >= Items.RECIPES.size() or times is not int or times <= 0 or times > QUEUE:
+		return "Choose a recipe"
+	var r: Dictionary = Items.RECIPES[index]
+	if r.at != p.kind or not is_machine(p.kind) or not r.has("seconds"):
+		return "That recipe is gone"
+	var queue: Array = p.data.get("queue", [])
+	if queue.size() + times > QUEUE:
+		return "It can't take any more"
+	var why := _recipe_lock(r.gives)
+	if not why.is_empty():
+		return why
+	var cost := {}
+	for item: String in r.cost:
+		cost[item] = r.cost[item] * times
+	if paid is not Dictionary or from is not Dictionary or not Power.paid_for(cost, paid, from):
+		return "Check the materials"
+	if not _pull(from, world.players[peer].global_position):
+		return "Someone else just used those materials"
+	if queue.is_empty():
+		p.data["left"] = r.seconds
+	for i in times:
+		queue.append(StationJobs.id_of(r))
+	p.data["queue"] = queue
+	return ""
+
+
+func _use_display(peer: int, p: Piece, what: String, data: Dictionary, receipt: int) -> String:
+	var d := p.data
+	if what == "fish_out":
+		var id: Variant = data.get("fish_id")
+		if p.kind == "aquarium" and id is int:
+			for i in d.fish.size():
+				var fish: Dictionary = d.fish[i]
+				if fish.id == id:
+					d.fish.remove_at(i)
+					_give_fish.rpc_id(peer, fish.species, fish.weight)
+					return ""
+		return "That fish is gone"
+
+	var species: Variant = data.get("species")
+	var weight: Variant = data.get("weight")
+	if species is not int or species < -1 or species >= FishDB.LIST.size():
+		return "Choose a fish"
+	if species >= 0 and (receipt <= 0 or (weight is not float and weight is not int) or not is_finite(weight) or weight < 0.0 or weight > 5001.0):
+		return "Choose a fish"
+	if what == "fish_in":
+		if p.kind != "aquarium" or species < 0:
+			return "Choose a fish"
+		if d.fish.size() >= Cute.room_for_fish(d):
+			return "No more room in here"
+		d.fish.append({"id": Cute.next_fish_id(d), "species": species, "weight": weight})
+	elif p.kind in ["tank", "trophy"]:
+		if d.get("species", -1) >= 0:
+			_give_fish.rpc_id(peer, d.species, d.weight)
+		d["species"] = species
+		d["weight"] = weight if species >= 0 else 0.0
+		d["who"] = Net.name_of(peer)
+	else:
+		return "It's gone"
+	return ""
 
 
 func _chop_tree(p: Piece, peer: int, hits: int) -> void:
@@ -1416,17 +1536,24 @@ func _check_sleep() -> void:
 		if not world.players.has(peer):
 			sleepers.erase(peer)
 	_nodded.rpc(sleepers.size(), world.players.size())
-	if sleepers.size() < world.players.size():
+	if sleepers.is_empty() or sleepers.size() < world.players.size():
 		return
-	sleepers.clear()
 	if not Clock.is_night():
-		_wake.rpc()
+		wake_sleepers()
 		return
+	sleepers.clear()   # The clock's day signal must leave this skip to finish.
 	var skipped := world.clock.sleep()
 	world.harvest.skip(skipped)
 	world.beds.skip(skipped)
 	power.fast_forward(skipped)
 	_run(skipped, true, true)
+	_wake.rpc()
+
+
+func wake_sleepers() -> void:
+	if sleepers.is_empty():
+		return
+	sleepers.clear()
 	_wake.rpc()
 
 
@@ -1510,14 +1637,25 @@ func _advance(p: Piece, seconds: float) -> bool:
 			var list: Array = d.get("queue", [])
 			var done := false
 			while not list.is_empty() and seconds > 0.0:
+				var r := StationJobs.recipe_for(list[0])
+				if r.is_empty():
+					break
+				d.get_or_add("left", r.seconds)
 				var step := minf(seconds, d.left)
 				d.left -= step
 				seconds -= step
 				if d.left <= 0.001:
-					var r: Dictionary = Items.RECIPES[list.pop_front()]
+					list.pop_front()
 					var out: Dictionary = d.get_or_add("out", {})
 					out[r.gives] = int(out.get(r.gives, 0)) + r.get("count", 1)
-					d.left = Items.RECIPES[list[0]].seconds if not list.is_empty() else 0.0
+					if list.is_empty():
+						d["left"] = 0.0
+					else:
+						var next := StationJobs.recipe_for(list[0])
+						if next.is_empty():
+							d.erase("left")
+						else:
+							d["left"] = next.seconds
 					done = true
 			return done
 		"tree_palm", "tree_pine":
@@ -1676,6 +1814,10 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	p.pos = pos
 	p.yaw = yaw
 	p.data = data
+	if data.has("queue"):
+		StationJobs.load_queue(data, kind)
+	if kind == "aquarium":
+		Cute.identify_fish(data)
 	pieces[id] = p
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
@@ -2349,7 +2491,11 @@ func _dress(p: Piece) -> void:
 	p.parts["was"] = d.duplicate()
 	_paint(p)
 	if is_machine(p.kind):
-		p.parts["busy"] = not d.get("queue", []).is_empty()
+		var queue: Array = d.get("queue", [])
+		var job := {} if queue.is_empty() else StationJobs.recipe_for(queue[0])
+		p.parts["busy"] = not job.is_empty()
+		if p.kind == "printer":
+			p.parts["job"] = job
 	var old_turbine := p.kind == "turbine" and not Power.available()
 	if p.parts.get("busy", false) or old_turbine or p.kind in ["sunfurnace", "aquarium", "sprinkler", "cnc", "printer", "campfire", "kiln", "tank"]:
 		_animated[p.id] = p
@@ -2415,7 +2561,7 @@ func _dress(p: Piece) -> void:
 		"lathe", "cnc":
 			p.parts.work.visible = p.parts.busy
 		"printer":
-			var job: String = Items.RECIPES[d.queue[0]].gives if p.parts.busy else ""
+			var job: String = p.parts.job.get("gives", "")
 			p.parts.print.visible = p.parts.busy
 			if job:
 				var mesh := Items.mesh_of(job)
@@ -2546,8 +2692,8 @@ func _hum(p: Piece, delta: float, sound: String, every: float) -> void:
 func _print(p: Piece, working: bool, t: float, delta: float) -> void:
 	var done := 0.0
 	if p.parts.busy:
-		var queue: Array = p.data.queue
-		done = clampf(1.0 - p.data.get("left", 0.0) / Items.RECIPES[queue[0]].seconds, 0.0, 1.0)
+		var duration: float = p.parts.job.seconds
+		done = clampf(1.0 - p.data.get("left", duration) / duration, 0.0, 1.0)
 		p.parts.print.set_instance_shader_parameter("cut", lerpf(p.parts.low, p.parts.high, done) + 0.001)
 	var up: float = 0.84 + (done * (p.parts.high - p.parts.low) * p.parts.size if p.parts.busy else 0.55)
 	var x := sin(t * 5.0) * 0.16 if working else 0.0

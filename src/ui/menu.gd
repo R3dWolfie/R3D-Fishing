@@ -259,27 +259,34 @@ func _last_place() -> String:
 	var last := Save.last_played
 	if last.get("how", "") == "join":
 		return "A server" if Settings.now.hide_addresses and last.get("name", "") == last.get("address", "") else str(last.get("name", last.get("address", "")))
-	if World.peek(Save.world_slot).is_empty():
+	var slot := _resume_slot()
+	if World.peek(slot).is_empty():
 		return ""
-	return _world_name(Save.world_slot) + (", open to friends" if last.get("how", "") == "host" else "")
+	return _world_name(slot) + (", open to friends" if last.get("how", "") == "host" else "")
+
+
+func _resume_slot() -> int:
+	return clampi(int(Save.last_played.get("slot", Save.world_slot)), 1, 3)
 
 
 func _resume() -> void:
 	match Save.last_played.get("how", "alone"):
 		"join": _try(str(Save.last_played.get("address", "")))
-		"host": _open_world()
-		_: _start(Save.world_slot)
+		"host": _open_world(_resume_slot())
+		_: _start(_resume_slot())
 
 
 func _start(slot: int) -> void:
 	Save.world_slot = slot
-	Save.last_played = {"how": "alone"}
+	Save.last_played = {"how": "alone", "slot": slot}
 	Save.store()
 	Net.play_solo()
 
 
-func _open_world() -> void:
-	Save.last_played = {"how": "host"}
+func _open_world(slot := 0) -> void:
+	if slot > 0:
+		Save.world_slot = slot
+	Save.last_played = {"how": "host", "slot": Save.world_slot}
 	Save.store()
 	_status = Net.host({"max_players": Save.host_with.max_players, "password": Save.host_with.password})
 	if _status:
@@ -328,9 +335,8 @@ func _world_card(col: Control, slot: int) -> void:
 	small.add_theme_constant_override("separation", 6)
 	row.add_child(small)
 	small.add_child(_little("Rules", func() -> void:
-		Save.world_slot = slot
 		SettingsPage.page = "Rules"
-		_settings(_play)))
+		_settings(_play, slot)))
 	if gone:
 		small.add_child(_little("Bring back", func() -> void:
 			World.bring_back(slot)
@@ -808,11 +814,12 @@ func _ask_list(source: String) -> void:
 
 # Pause
 
-func _settings(back := Callable()) -> void:
+func _settings(back := Callable(), slot := 0) -> void:
 	if not back.is_valid():
 		back = _pause if Net.active else _title
 	var foot: Array = []
 	var page := SettingsPage.new()
+	page.world_slot = slot
 	page.say = func(text: String) -> void:
 		if not foot.is_empty() and is_instance_valid(foot[0]):
 			foot[0].text = text

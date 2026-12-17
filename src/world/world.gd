@@ -142,7 +142,7 @@ func _move(at: Vector3) -> void:
 
 
 func _on_ended(_reason: String) -> void:
-	_idea_payments.clear()
+	_return_payments()
 	_shop_near = false
 	if _shop_voice != null:
 		_shop_voice.stop()
@@ -168,8 +168,20 @@ func _on_ended(_reason: String) -> void:
 
 
 func _exit_tree() -> void:
+	_return_payments()
 	if hosting:
 		save_world()
+
+
+func _return_payments() -> void:
+	var prices := _idea_payments.values()
+	_idea_payments.clear()
+	if not prices.is_empty():
+		for price: int in prices:
+			Save.money += price
+		Save.touch()
+	base.return_pending_uses()
+	shipyard.return_pending_payments()
 
 
 # Saving: the host keeps the world, every player keeps their own pack.
@@ -358,12 +370,15 @@ func _sync_players() -> void:
 			me = p
 			p.camera.make_current()
 			p.blacked_out.connect(_on_black_out)
+	if Net.active and multiplayer.is_server() and not base.sleepers.is_empty():
+		base._check_sleep()
 
 
 func _tell_day(day: int) -> void:
 	if me != null:
 		Save.tally_up("days")
 	if multiplayer.is_server():
+		base.wake_sleepers()
 		Net.ask_mods("on_day", [day])
 
 

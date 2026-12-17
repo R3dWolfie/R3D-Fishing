@@ -241,13 +241,14 @@ func _cute() -> void:
 	b.ask(tank.id, "shape", {"w": 999.0})
 	await wait(0.1)
 	check(tank.data.w <= Cute.MAX_SIZE.x, "and it can't swallow the house (%.1f m)" % tank.data.w)
-	b.ask(tank.id, "fish_in", {"species": 1, "weight": 1.2})
-	b.ask(tank.id, "fish_in", {"species": 0, "weight": 0.2})
+	me().teleport(tank.pos + Vector3(0, 0.3, 1))
+	b.display_fish(tank.id, "fish_in", Save.bag[0])
+	b.display_fish(tank.id, "fish_in", Save.bag[0])
 	await wait(0.2)
 	check(tank.data.fish.size() == 2 and tank.parts.swimmers.size() == 2, "two fish moved in")
 	check(b.why_keep(tank.id).contains("fish"), "so it stays put")
 	var had := Save.bag.size()
-	b.ask(tank.id, "fish_out", {"n": 0})
+	b.ask(tank.id, "fish_out", {"fish_id": tank.data.fish[0].id})
 	await wait(0.2)
 	check(tank.data.fish.size() == 1 and Save.bag.size() == had + 1, "and you can take one back")
 	for shape in Cute.SHAPES.size():
@@ -255,7 +256,8 @@ func _cute() -> void:
 		await wait(0.05)
 		check(tank.parts.glass.mesh.get_surface_count() == 1, "%s aquarium builds" % Cute.SHAPES[shape]) if tank.parts.glass.mesh.get_surface_count() != 1 else null
 	var board := await stand("trophy", Vector3(9.0, 1.3, -55.5))
-	b.ask(board.id, "show", {"species": 2, "weight": 6.4})
+	Save.receive_fish(2, 6.4)
+	b.display_fish(board.id, "show", Save.bag[-1])
 	await wait(0.1)
 	check(board.parts.words.text.contains("Grumpfish") and board.parts.words.text.contains(Save.player_name), "trophy board reads '%s'" % board.parts.words.text)
 	Save.charms = ["charm_star", "charm_otter"]

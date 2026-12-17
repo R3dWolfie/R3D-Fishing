@@ -28,6 +28,26 @@ static func room_for_fish(d: Dictionary) -> int:
 	return clampi(1 + int(d.w * d.h * d.d * 4.0), 1, 18)
 
 
+static func identify_fish(data: Dictionary) -> void:
+	var used := {}
+	for fish: Dictionary in data.get("fish", []):
+		var id := int(fish.get("id", 0))
+		if id <= 0 or used.has(id):
+			fish.erase("id")
+		else:
+			used[id] = true
+			data["fish_serial"] = maxi(int(data.get("fish_serial", 0)), id)
+	for fish: Dictionary in data.get("fish", []):
+		if not fish.has("id"):
+			fish["id"] = next_fish_id(data)
+
+
+static func next_fish_id(data: Dictionary) -> int:
+	var id := int(data.get("fish_serial", 0)) + 1
+	data["fish_serial"] = id
+	return id
+
+
 ## The outline of the glass seen from above, counter-clockwise.
 static func outline(d: Dictionary, shrink := 1.0) -> PackedVector2Array:
 	var w: float = d.w * 0.5 * shrink

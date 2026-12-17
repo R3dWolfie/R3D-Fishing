@@ -178,8 +178,12 @@ func _build_progress() -> void:
 	if base.build("aquarium", Vector3i.ZERO, 0, Vector3(0, Scenery.DECK, -57), 0.0).is_empty():
 		var tank: Base.Piece = base.pieces.values()[-1]
 		var caught: int = Save.tally.caught
-		base.ask(tank.id, "fish_in", {"species": 0, "weight": 0.2})
-		base.ask(tank.id, "fish_out", {"n": 0})
+		me().teleport(tank.pos + Vector3(0, 0.3, 1))
+		Save.receive_fish(0, 0.2)
+		base.display_fish(tank.id, "fish_in", Save.bag[-1])
+		check(tank.data.fish.size() == 1, "the aquarium holds the donated fish")
+		if not tank.data.fish.is_empty():
+			base.ask(tank.id, "fish_out", {"fish_id": tank.data.fish[0].id})
 		check(Save.tally.caught == caught and Save.bag.size() == 1, "fish taken back from a tank never count as catches")
 	else:
 		check(false, "placed a tank for the repeat catch test")
