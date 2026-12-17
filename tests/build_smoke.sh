@@ -30,7 +30,7 @@ if [ ! -x "$game/R3D Fishing.x86_64" ] || [ ! -s "$game/R3D Fishing.pck" ]; then
 	echo "The Linux zip needs an executable and its pack." >&2
 	exit 1
 fi
-export XDG_DATA_HOME=$PWD/.codex_home
+export XDG_DATA_HOME=$PWD/.test_home
 
 run_smoke() {
 	log="$tmp/smoke.log"

@@ -1,5 +1,5 @@
 .godot/
-.codex_home/
+.test_home/
 build/
 *.tmp
 __pycache__/

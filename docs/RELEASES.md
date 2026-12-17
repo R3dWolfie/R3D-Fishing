@@ -75,10 +75,7 @@ It does none of this when run from source, as a server, without a window, from t
 
 ## Making a release
 
-Install the Linux and Windows x86_64 export templates for your version of Godot. The build uses a separate data folder to keep the game's saves out of its checks. From the worktree, link the installed templates once.
-
-    mkdir -p .codex_home/godot/export_templates
-    ln -s ~/.local/share/godot/export_templates/4.8.stable .codex_home/godot/export_templates/4.8.stable
+Install the Linux and Windows x86_64 export templates for your version of Godot. The build uses a separate data folder to keep the game's saves out of its checks.
 
 Run `tools/release.py version 0.2.1` and commit and push the release changes. Leave the `v0.2.1` tag free for GitHub to create.
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export XDG_DATA_HOME="$PWD/.codex_home"
+export XDG_DATA_HOME="$PWD/.test_home"
 exec python3 - "$@" <<'PY'
 import ctypes
 from functools import partial
@@ -328,11 +328,11 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
     work = Path(temporary)
     project = work / "project"
     shutil.copytree(root, project, ignore=shutil.ignore_patterns(
-        ".git", ".godot", ".codex_home", ".codex", ".agents", ".aws", "build", "__pycache__"))
-    data = project / ".codex_home"
+        ".git", ".godot", ".test_home", ".codex", ".agents", ".aws", "build", "__pycache__"))
+    data = project / ".test_home"
     templates = data / "godot/export_templates"
     templates.mkdir(parents=True)
-    for directory in (root / ".codex_home/godot/export_templates",
+    for directory in (root / ".test_home/godot/export_templates",
                       Path.home() / ".local/share/godot/export_templates"):
         for template in directory.glob("*"):
             target = templates / template.name

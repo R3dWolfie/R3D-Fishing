@@ -217,7 +217,13 @@ def build(args):
     godot = shutil.which("godot")
     if godot is None:
         raise ReleaseError("Godot is missing from PATH.")
-    data_home = ROOT / ".codex_home"
+    data_home = ROOT / ".test_home"
+    # Own data folder, so nothing here touches real saves. It borrows the templates.
+    kit = data_home / "godot/export_templates"
+    installed = Path.home() / ".local/share/godot/export_templates"
+    if not kit.exists() and installed.is_dir():
+        kit.parent.mkdir(parents=True, exist_ok=True)
+        kit.symlink_to(installed)
     env = dict(os.environ, XDG_DATA_HOME=str(data_home),
                RELEASE_GODOT=str(Path(godot).resolve()))
 

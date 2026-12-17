@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 test "$#" = 1 || { echo "Usage: tools/launcher_shots.sh FOLDER" >&2; exit 2; }
 mkdir -p "$1"
 out=$(realpath "$1")
-export XDG_DATA_HOME="$PWD/.codex_home"
+export XDG_DATA_HOME="$PWD/.test_home"
 export WAYLAND_DISPLAY= LIBGL_ALWAYS_SOFTWARE=1
 if [ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]; then
 	export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json

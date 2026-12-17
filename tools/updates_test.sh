@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export XDG_DATA_HOME="$PWD/.codex_home"
+export XDG_DATA_HOME="$PWD/.test_home"
 mkdir -p "$XDG_DATA_HOME"
 
 python3 - <<'PY'

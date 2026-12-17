@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export XDG_DATA_HOME="$PWD/.codex_home"
+export XDG_DATA_HOME="$PWD/.test_home"
 
 python3 - <<'PY'
 from functools import partial
@@ -174,10 +174,10 @@ with TemporaryDirectory(prefix="fishing-updates-real-", dir="/tmp") as temporary
                     "-out", str(private)], check=True, stderr=subprocess.DEVNULL)
     subprocess.run(["openssl", "pkey", "-in", str(private), "-pubout", "-out", str(public)], check=True)
 
-    data = project / ".codex_home"
+    data = project / ".test_home"
     template_dir = data / "godot/export_templates"
     template_dir.mkdir(parents=True)
-    for source in (root / ".codex_home/godot/export_templates", Path.home() / ".local/share/godot/export_templates"):
+    for source in (root / ".test_home/godot/export_templates", Path.home() / ".local/share/godot/export_templates"):
         for template in sorted(source.glob("*")):
             link = template_dir / template.name
             if template.is_dir() and not link.exists():
