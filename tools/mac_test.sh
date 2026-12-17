@@ -169,16 +169,20 @@ with TemporaryDirectory(prefix="r3d-mac-") as directory:
         require(result.returncode == 0 and "FAIL " not in text and "SCRIPT ERROR" not in text
                 and ("PASS " in text or "RESULT " in text), f"{name} failed. See {log}.")
 
-    def has_metal():
-        # GitHub's Intel Macs are virtual and have no Metal at all.
-        text = subprocess.run(["/usr/sbin/system_profiler", "SPDisplaysDataType"], capture_output=True, text=True).stdout
-        return "Metal" in text
+    def crash_report():
+        time.sleep(5)
+        reports = sorted(Path("/Users").glob("*/Library/Logs/DiagnosticReports/*.ips"), key=lambda f: f.stat().st_mtime)
+        reports += sorted(home.glob("Library/Logs/DiagnosticReports/*.ips"))
+        if not reports:
+            return "no crash report"
+        shutil.copy2(reports[-1], logs / "crash.ips")
+        return reports[-1].read_text()[:6000]
 
-    def screenshot(label, program, http_port, seconds=15):
+    def screenshot(label, program, http_port, seconds=15, options_first=(), may_quit=False):
         log = logs / f"{label}-window.log"
         with log.open("w") as output:
             run = subprocess.Popen(["nice", "-n", "19", program, "--audio-driver", "Dummy",
-                                    "--windowed", "--max-fps", "30", "--", *options(http_port)],
+                                    "--windowed", "--max-fps", "30", *options_first, "--", *options(http_port)],
                                    env=env, stdout=output, stderr=output)
             try:
                 try:
@@ -186,12 +190,17 @@ with TemporaryDirectory(prefix="r3d-mac-") as directory:
                 except subprocess.TimeoutExpired:
                     pass
                 else:
-                    raise RuntimeError(f"{label} quit before {seconds} seconds. See {log}.")
+                    problem = f"{label} quit with {run.returncode} before {seconds} seconds. See {log}."
+                    if not may_quit:
+                        raise RuntimeError(problem)
+                    print(f"NOTE {problem}\n{crash_report()}")
+                    return False
                 photo = logs / f"{label}.png"
                 subprocess.run(["/usr/sbin/screencapture", "-x", photo], check=True, timeout=15)
                 require(photo.is_file() and photo.stat().st_size > 0, f"Missing {photo}.")
                 require("SCRIPT ERROR" not in log.read_text(), f"Script error in {log}.")
                 print(f"PASS {label} ran with a window for {seconds} seconds. Saved {photo.name}.")
+                return True
             finally:
                 if run.poll() is None:
                     run.terminate()
@@ -263,10 +272,11 @@ with TemporaryDirectory(prefix="r3d-mac-") as directory:
 
             if args.screenshots:
                 screenshot("launcher", exe(app), server.server_port)
-                if has_metal():
-                    screenshot("game", exe(installed), server.server_port, 100)
-                else:
-                    print("NOTE this Mac has no Metal, so the game's window could not be tested")
+                # GitHub's Intel Macs are virtual, without a graphics card that can do this.
+                intel = os.uname().machine == "x86_64"
+                if not screenshot("game", exe(installed), server.server_port, 100, may_quit=intel) and intel:
+                    screenshot("game-simple", exe(installed), server.server_port, 60,
+                               ("--rendering-method", "gl_compatibility"), may_quit=True)
         finally:
             stop_mirror(server)
         print("RESULT macOS launcher integration ok", flush=True)
