@@ -147,6 +147,9 @@ func _aim_free() -> void:
 	var space := player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, player.collision_mask))
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
+	if Trees.SECONDS.has(kind):
+		_aim_tree(hit, at)
+		return
 	if hit.is_empty() or hit.normal.y < 0.6:
 		# Looking past the floor or at a wall: drop straight down from there.
 		if not hit.is_empty():
@@ -175,6 +178,20 @@ func _aim_free() -> void:
 			_pos = p
 			why = ""
 			return
+
+
+func _aim_tree(hit: Dictionary, at: Vector3) -> void:
+	var world := player.world
+	_pos = at
+	_yaw = snappedf(player.yaw + PI, PI / 4) + _turns * PI / 4
+	why = "Trees need soil"
+	if hit.is_empty():
+		return
+	if hit.collider == world.terrain:
+		_pos.y = world.terrain.height(at.x, at.z)
+		why = world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+	elif hit.collider.has_meta("tree"):
+		why = "Too close to another tree"
 
 
 func _draw() -> void:

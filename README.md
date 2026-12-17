@@ -58,6 +58,8 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 4. Planters and a rain barrel for food, a campfire to cook it. Good meals give bonuses.
 5. A hatch in a deck and pods below it: dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
 
+Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
+
 Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft.
 
 The host's computer keeps the world (three slots). Each player keeps their own pack.

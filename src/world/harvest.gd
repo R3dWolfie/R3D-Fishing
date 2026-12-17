@@ -7,8 +7,8 @@ signal got(items: Dictionary)          # this player
 
 ## tool "" means picked up by hand. `again` is seconds until it grows back.
 const KINDS := {
-	"palm": {"name": "Palm", "tool": "axe", "hp": 5, "gives": {"wood": 4, "coconut": 1}, "again": 600.0, "reach": 2.8, "tall": 1.2, "range": 260.0},
-	"pine": {"name": "Pine", "tool": "axe", "hp": 8, "gives": {"wood": 8}, "again": 700.0, "reach": 2.8, "tall": 1.2, "range": 420.0},
+	"palm": {"name": "Palm", "tool": "axe", "hp": 5, "gives": {"wood": 4, "coconut": 1, "sapling_palm": 1}, "again": 600.0, "reach": 2.8, "tall": 1.2, "range": 260.0},
+	"pine": {"name": "Pine", "tool": "axe", "hp": 8, "gives": {"wood": 8, "sapling_pine": 1}, "again": 700.0, "reach": 2.8, "tall": 1.2, "range": 420.0},
 	"boulder": {"name": "Boulder", "tool": "pick", "hp": 5, "gives": {"stone": 6}, "again": 600.0, "reach": 3.0, "tall": 0.5, "range": 130.0},
 	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 3}, "again": 600.0, "reach": 3.2, "tall": 0.4, "range": 75.0},
 	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.2, "tall": 0.3, "range": 75.0},
@@ -38,6 +38,7 @@ var _nodes: Array[Node3D] = []
 var _there := PackedByteArray()
 var _hp := {}                          # host: index -> hits left
 var _near := {}                        # Vector2i of 8 m squares -> indices
+static var _tree_meshes := {}
 
 
 func _ready() -> void:
@@ -48,7 +49,7 @@ func _ready() -> void:
 	for n: Array in places.nodes:
 		var kind: String = n[0]
 		if not meshes.has(kind):
-			meshes[kind] = _mesh(kind)
+			meshes[kind] = tree_mesh(kind) if KINDS[kind].tool == "axe" else _mesh(kind)
 		# Things in caves come with their own height.
 		var at := Vector3(n[1], n[5] if n.size() > 5 else world.terrain.height(n[1], n[2]), n[2])
 		var i := spots.size()
@@ -79,18 +80,15 @@ func _ready() -> void:
 			node.add_child(light)
 		if kind in ["palm", "pine", "boulder"]:
 			var body := StaticBody3D.new()
-			var col := CollisionShape3D.new()
 			if kind == "boulder":
+				var col := CollisionShape3D.new()
 				var ball := SphereShape3D.new()
 				ball.radius = 0.95
 				col.shape = ball
+				body.add_child(col)
 			else:
-				var trunk := CylinderShape3D.new()
-				trunk.radius = 0.3
-				trunk.height = 4.0
-				col.shape = trunk
-				col.position.y = 1.8
-			body.add_child(col)
+				body.set_meta("tree", true)
+				body.add_child(tree_trunk())
 			node.add_child(body)
 		add_child(node)
 		_nodes.append(node)
@@ -201,22 +199,30 @@ func request_hit(i: int, strength: int) -> void:
 	_hp.erase(i)
 	away[i] = kind.again * randf_range(0.85, 1.15)
 	_set_there.rpc(i, false)
-	var items: Dictionary = kind.gives.duplicate()
-	if kinds[i] == "tuft" and randf() < 0.3:
-		items[["seed_potato", "seed_flax"].pick_random()] = 1
-	_give.rpc_id(p.id, items)
+	_give.rpc_id(p.id, loot(kinds[i]))
 	Net.ask_mods("on_harvest", [p.id, kinds[i]])
+
+
+static func loot(kind: String) -> Dictionary:
+	var items: Dictionary = KINDS[kind].gives.duplicate()
+	if KINDS[kind].tool == "axe" and randf() < 0.3:
+		items["sapling_" + kind] = 2
+	if kind == "tuft" and randf() < 0.3:
+		items[["seed_potato", "seed_flax"].pick_random()] = 1
+	return items
 
 
 # Host to everyone
 
 @rpc("authority", "reliable", "call_local")
 func _struck(i: int) -> void:
-	var wood: bool = KINDS[kinds[i]].tool == "axe"
-	Sfx.play_at("chop" if wood else "clink", middle(i), 2.0, randf_range(0.9, 1.1), 50.0)
-	chips(middle(i), Color("c4986a") if wood else Color("a9a3b0"))
-	var node := _nodes[i]
-	var rest := node.rotation
+	strike(_nodes[i], middle(i), KINDS[kinds[i]].tool == "axe")
+
+
+func strike(node: Node3D, at: Vector3, wood: bool) -> void:
+	Sfx.play_at("chop" if wood else "clink", at, 2.0, randf_range(0.9, 1.1), 50.0)
+	chips(at, Color("c4986a") if wood else Color("a9a3b0"))
+	var rest := Vector3(0, node.rotation.y, 0)
 	var t := node.create_tween()
 	t.tween_property(node, "rotation", rest + Vector3(0.03, 0, 0.03), 0.05)
 	t.tween_property(node, "rotation", rest, 0.15)
@@ -228,7 +234,7 @@ func _set_there(i: int, on: bool) -> void:
 		_show(i, true)
 		return
 	if kinds[i] in ["palm", "pine"] and _there[i] == 1:
-		_topple(i)
+		topple(_nodes[i].get_child(0), middle(i))
 	elif KINDS[kinds[i]].tool == "pick":
 		chips(middle(i), Color("a9a3b0"), 14)
 		Sfx.play_at("crumble", middle(i), 2.0, 1.0, 50.0)
@@ -246,14 +252,14 @@ func _give(items: Dictionary) -> void:
 	got.emit(items)
 
 
-func _topple(i: int) -> void:
-	## A copy falls over while the real one is already gone.
+## A copy falls over while the real one is already gone.
+func topple(tree: MeshInstance3D, at: Vector3) -> void:
 	var copy := MeshInstance3D.new()
-	copy.mesh = (_nodes[i].get_child(0) as MeshInstance3D).mesh
-	copy.material_override = (_nodes[i].get_child(0) as MeshInstance3D).material_override
-	copy.transform = _nodes[i].transform
+	copy.mesh = tree.mesh
+	copy.material_override = tree.material_override
 	add_child(copy)
-	Sfx.play_at("treefall", middle(i), 4.0, 1.0, 70.0)
+	copy.global_transform = tree.global_transform
+	Sfx.play_at("treefall", at, 4.0, 1.0, 70.0)
 	var t := copy.create_tween()
 	t.tween_property(copy, "rotation:x", copy.rotation.x + 1.5, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_property(copy, "scale", Vector3.ONE * 0.01, 0.4).set_delay(0.4)
@@ -276,6 +282,22 @@ func chips(at: Vector3, color: Color, n := 6) -> void:
 		t.tween_property(mi, "position", at + out, 0.25).set_ease(Tween.EASE_OUT)
 		t.tween_property(mi, "position", at + out * 1.5 - Vector3(0, 1.6, 0), 0.35)
 		t.tween_callback(mi.queue_free)
+
+
+static func tree_mesh(kind: String) -> ArrayMesh:
+	if not _tree_meshes.has(kind):
+		_tree_meshes[kind] = _mesh(kind)
+	return _tree_meshes[kind]
+
+
+static func tree_trunk(size := 1.0) -> CollisionShape3D:
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.3 * size
+	trunk.height = 4.0 * size
+	var col := CollisionShape3D.new()
+	col.shape = trunk
+	col.position.y = 1.8 * size
+	return col
 
 
 static func _mesh(kind: String) -> ArrayMesh:
@@ -363,11 +385,13 @@ static func _mesh(kind: String) -> ArrayMesh:
 
 
 ## Is a standing tree or rock within `r` of this spot?
-func covers(at: Vector3, r: float) -> bool:
+func covers(at: Vector3, r: float, trees_only := false) -> bool:
 	var c := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for i: int in _near.get(c + Vector2i(dx, dz), []):
-				if _there[i] == 1 and kinds[i] in ["palm", "pine", "boulder", "copper", "scrap", "crystal"] and Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
+				if _there[i] == 0 or (KINDS[kinds[i]].tool != "axe" if trees_only else KINDS[kinds[i]].tool.is_empty()):
+					continue
+				if Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
 					return true
 	return false
