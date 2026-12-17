@@ -292,6 +292,11 @@ func _on_connected() -> void:
 # The host's door
 
 func _on_peer(id: int) -> void:
+	var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if line != null and (multiplayer.is_server() or id == 1):
+		# When answers come unevenly, as they do while a world loads, ENet throws away
+		# voice and movement before sending it. We send little, so it all may go out.
+		line.get_peer(id).throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 	if multiplayer.is_server():
 		_waiting[id] = 0.0
 
