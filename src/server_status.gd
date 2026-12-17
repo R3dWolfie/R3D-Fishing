@@ -14,6 +14,8 @@ var _ears := PacketPeerUDP.new()
 var _port := 0
 
 
+var public_list := "https://fishing.r3dwolfie.com/servers.json"
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -118,6 +120,33 @@ func look_at(address: String) -> Dictionary:
 static func valid_release(release: Variant) -> bool:
 	return release is String and release.length() <= 80 and RegEx.create_from_string(
 		"\\A(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\z").search(release) != null
+
+
+## Servers that are open to everyone, from a small list on the site. No list, no servers:
+## playing never waits for it.
+func public_ones() -> Array:
+	if Net.dedicated or Updates.relaunching:
+		return []
+	var ask := HTTPRequest.new()
+	ask.timeout = 6.0
+	ask.body_size_limit = 16 * 1024
+	add_child(ask)
+	var out: Array = []
+	if ask.request(public_list) == OK:
+		var answer: Array = await ask.request_completed
+		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200:
+			out = tidy_public(JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()))
+	ask.queue_free()
+	return out
+
+
+static func tidy_public(raw: Variant) -> Array:
+	var out: Array = []
+	if raw is Dictionary and raw.get("servers") is Array:
+		for s: Variant in raw.servers.slice(0, 20):
+			if s is Dictionary and s.get("address") is String and s.get("name") is String and Net.valid_join_address(s.address):
+				out.append({"address": s.address, "name": s.name.strip_edges().left(40), "public": true})
+	return out
 
 
 ## Asks the home network. Returns [{address, name}] after a short wait.

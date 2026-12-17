@@ -41,6 +41,19 @@ func _codec() -> void:
 
 
 func _garbage() -> void:
+	var list := ServerStatus.tidy_public({"servers": [{"name": "Public", "address": "203.0.113.5"}, {"name": "x".repeat(200), "address": "fish.example.com:9894"}, {"name": "evil", "address": "a b; rm"}, {"address": "203.0.113.6"}, 7, null]})
+	check(list.size() == 2 and list[0].address == "203.0.113.5" and list[1].name.length() == 40 and ServerStatus.tidy_public([1]).is_empty() and ServerStatus.tidy_public(null).is_empty(), "the public list only lets real addresses in")
+	var dir := Mods.folder.path_join("oops")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(dir.path_join("mod.json"), FileAccess.WRITE)
+	f.store_string('{\n"id": "oops",\n"name": "Oops"\n"version": "1"\n}')
+	f.close()
+	Mods.scan()
+	check(Mods.broken.has("oops") and not Mods.found.has("oops") and Mods.broken.oops.contains("line 4"), "a mod with a missing comma says where: %s" % Mods.broken.get("oops", "nothing"))
+	DirAccess.remove_absolute(dir.path_join("mod.json"))
+	DirAccess.remove_absolute(dir)
+	Mods.scan()
+	check(Mods.broken.is_empty(), "and is quiet again once it's gone")
 	for raw: Dictionary in [{}, {"id": 5}, {"id": "../../etc"}, {"id": "A B"}, {"id": ""}]:
 		if not Mods.clean(raw).is_empty():
 			check(false, "let in a mod called %s" % raw)

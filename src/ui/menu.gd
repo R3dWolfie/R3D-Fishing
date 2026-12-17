@@ -16,6 +16,8 @@ var _looking_up := false
 var _launcher := ""
 var _cards := {}                 # address -> what the server said
 var _lan: Array = []
+var _public: Array = []          # open to everyone, from the list on the site
+var _public_checked := false
 var _lan_checked := false
 var _lists := {}                 # mod list address -> what it said
 var _play_tab := "Singleplayer"
@@ -350,24 +352,36 @@ func _multiplayer(col: Control) -> void:
 	again.pressed.connect(func() -> void:
 		_cards.clear()
 		_lan_checked = false
+		_public_checked = false
 		_servers())
 	add.add_child(again)
 	var list := _scroll(left)
+	for s: Dictionary in _public:
+		_server_row(list, s, false)
 	for s: Dictionary in _lan:
 		_server_row(list, s, false)
 	for s: Dictionary in Save.servers:
-		if not _lan.any(func(l: Dictionary) -> bool: return l.address == s.address):
+		if not (_lan + _public).any(func(l: Dictionary) -> bool: return l.address == s.address):
 			_server_row(list, s, true)
 	if list.get_child_count() == 0:
 		var none := UiKit.label("No servers yet. Ones on your network show up by themselves, others by their address", 20, UiKit.INK.lightened(0.15), false)
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.add_child(none)
 	_host_card(both)
+	if not _public_checked:
+		_public_checked = true
+		_find_public()
 	if not _lan_checked:
 		_lan_checked = true
 		_lan = await Net.status.look_around()
 		if _page == "play" and _play_tab == "Multiplayer" and not _lan.is_empty():
 			_servers()
+
+
+func _find_public() -> void:
+	_public = await Net.status.public_ones()
+	if _page == "play" and _play_tab == "Multiplayer" and not _public.is_empty():
+		_servers()
 
 
 func _host_card(both: Control) -> void:
