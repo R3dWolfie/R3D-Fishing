@@ -701,7 +701,12 @@ func near_ladder() -> bool:
 
 
 func speed_up() -> float:
-	return 1.18 if Save.buffs.has("legs") else 1.0
+	# Being thirsty makes you a little slow, nothing worse.
+	return (1.18 if Save.buffs.has("legs") else 1.0) * (0.86 if parched() else 1.0)
+
+
+func parched() -> bool:
+	return Save.drink <= 0.0 and Rules.much("thirst") > 0.0
 
 
 func can_rush() -> bool:
@@ -944,6 +949,7 @@ func _get_hungry(delta: float) -> void:
 	if can_rush() and (velocity.length() > 2.0 or ship != null and ship.crew[0] == id and ship.motion.length() > 2.0):
 		rate *= 1.3
 	Save.food = maxf(0.0, Save.food - rate * delta)
+	Save.drink = maxf(0.0, Save.drink - 100.0 / 1300.0 * Rules.much("thirst") * delta)
 	for b: String in Save.buffs.keys():
 		Save.buffs[b] -= delta
 		if Save.buffs[b] <= 0.0:

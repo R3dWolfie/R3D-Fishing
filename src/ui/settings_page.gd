@@ -374,6 +374,7 @@ func _people() -> void:
 const RULES := {
 	"scary": ["The creature in the deep", [["Friendly", false], ["Scary", true]], "Friendly keeps you company and leaves presents. Scary bites and steals your fish"],
 	"hunger": ["Getting hungry", [["Never", 0.0], ["Slowly", 0.5], ["Normal", 1.0], ["Quickly", 2.0]], "Never means food is only for its bonuses"],
+	"thirst": ["Getting thirsty", [["Never", 0.0], ["Slowly", 0.5], ["Normal", 1.0], ["Quickly", 2.0]], "Fresh water from a still or the rain helps. Thirst only makes you a little slower"],
 	"air": ["Air under water", [["Half", 0.5], ["Normal", 1.0], ["Double", 2.0], ["Five times", 5.0], ["Hardly runs out", 20.0]], "How long one breath or tank lasts"],
 	"growth": ["Plants and machines", [["Half speed", 0.5], ["Normal", 1.0], ["Double speed", 2.0], ["Five times", 5.0], ["Twenty times", 20.0]], "Crops, trees growing back, smelting, printing"],
 	"day_minutes": ["Length of a day", [["5 minutes", 5.0], ["10 minutes", 10.0], ["14 minutes", 14.0], ["30 minutes", 30.0], ["1 hour", 60.0]], "Day and night together. Normally: 14 minutes"],

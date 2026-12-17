@@ -35,6 +35,7 @@ var tools: Array = ["rod"]
 var hotbar: Array = ["rod", "", "", "", "", "", "", "", ""]
 var hot := 0                 # which place is out
 var food := 85.0          # 0..100
+var drink := 85.0         # the same for water
 var buffs := {}           # buff -> seconds left
 var world_slot := 1
 var last_played := {}            # {how: "alone" | "host" | "join", address, name}, for Resume
@@ -188,6 +189,7 @@ func eat(id: String) -> bool:
 		return false
 	take({id: 1})
 	food = minf(100.0, food + it.food)
+	drink = minf(100.0, drink + float(it.get("drink", 0.0)))
 	if it.has("buff"):
 		buffs[it.buff] = Items.BUFF_SECONDS
 	ate.emit(id)
@@ -474,9 +476,9 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
 
 
 func profile() -> Dictionary:

@@ -36,7 +36,14 @@ func _draw() -> void:
 	var food := Save.food / 100.0
 	_bar(Rect2(28, low - 30, 180, 12), food, Color("f0a04a") if food > 0.2 else UiKit.alarm())
 	_text(Vector2(216, low - 18), "Food" if food > 0.0 else "Starving", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
-	var up := low - 120.0 if me.swimming or me.oxygen < Save.tank_seconds() - 0.5 else low - 48.0
+	var high := 0.0
+	if Rules.much("thirst") > 0.0:
+		# Water sits right above food, and the air bar moves up for it.
+		high = 24.0
+		var drink := Save.drink / 100.0
+		_bar(Rect2(28, low - 54, 180, 12), drink, Color("62b7dd") if drink > 0.2 else UiKit.GOLD)
+		_text(Vector2(216, low - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.FOAM if drink > 0.2 else UiKit.GOLD)
+	var up := low - high - (120.0 if me.swimming or me.oxygen < Save.tank_seconds() - 0.5 else 48.0)
 	for b: String in Save.buffs:
 		_text(Vector2(28, up), "%s %d:%02d" % [Items.BUFFS[b], int(Save.buffs[b]) / 60, int(Save.buffs[b]) % 60], 18, UiKit.GOLD)
 		up -= 24.0
@@ -46,9 +53,9 @@ func _draw() -> void:
 		var color := UiKit.FOAM if left > 0.3 else UiKit.alarm()
 		if left <= 0.3 and Settings.now.flashes and fmod(Time.get_ticks_msec() * 0.001, 0.5) < 0.25:
 			color = UiKit.GOLD
-		_bar(Rect2(28, low - 72, 260, 22), left, color)
-		_text(Vector2(28, low - 86), "Air %d" % ceili(me.oxygen), 24, UiKit.FOAM)
-		_text(Vector2(170, low - 86), "%d m" % maxi(0, roundi(me.depth)), 24, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 118)
+		_bar(Rect2(28, low - high - 72, 260, 22), left, color)
+		_text(Vector2(28, low - high - 86), "Air %d" % ceili(me.oxygen), 24, UiKit.FOAM)
+		_text(Vector2(170, low - high - 86), "%d m" % maxi(0, roundi(me.depth)), 24, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 118)
 
 	if not me.swimming and me.held == "rod":
 		var deep := "Hook %d m" % roundi(a.set_depth)

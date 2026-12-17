@@ -388,6 +388,8 @@ func _prompts() -> void:
 
 ## The hotbar: nine places, the one you hold stands out, its name shows for a moment.
 func _tools(delta: float) -> void:
+	# A window with the hotbar in it covers half of this one.
+	_hotbar.visible = panels.kind.is_empty()
 	_hot_left -= delta
 	_hot_name.modulate.a = clampf(_hot_left * 2.5, 0.0, 1.0)
 	var now := "%d %s %d %s" % [Save.hot, world.me.held, world.me.can_water, Save.hotbar]
