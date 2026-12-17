@@ -53,6 +53,11 @@ func _ready() -> void:
 	Net.play_solo()
 	open_test_ideas()
 	world.lurker._calm = 999.0
+	if only.is_empty() or Array(only).any(func(title: String) -> bool: return title.begins_with("own_")):
+		await _own_views()
+		if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("own_")):
+			finish()
+			return
 	if only.is_empty() or Array(only).any(func(title: String) -> bool: return title.begins_with("wind_")):
 		await _wind_views()
 		if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("wind_")):
@@ -709,6 +714,18 @@ func _walnut_shots() -> void:
 	]:
 		await view(pose[0], at + pose[1], at + Vector3.UP * 0.37, 0.21, "rod", 0.25)
 	await view("walnut_inside", at + Ship.SEATS[0] + Vector3(0, 0.025, 0.08), at + Vector3(-0.16, 0.52, -1.54), 0.23, "rod", 0.30)
+	if wanted("walnut_driver") or wanted("walnut_lap"):
+		Controls.clean = false
+		me().teleport(at + Vector3(1.0, 0.6, 0.0))
+		yard.order(ship.id, "board")
+		me().set_physics_process(true)
+		for pose: Array in [["walnut_driver", -0.15], ["walnut_lap", -1.1]]:
+			await wait(0.3)
+			me().pitch = pose[1]
+			await wait(0.4)
+			await snap(pose[0])
+		yard.order(ship.id, "leave")
+		Controls.clean = true
 	if wanted("walnut_crew"):
 		var crew: Array[Critter] = []
 		for i in 2:
@@ -764,6 +781,45 @@ func _walnut_shots() -> void:
 
 func wanted(title: String) -> bool:
 	return only.is_empty() or title in only
+
+
+## Your own paws and belly.
+func _own_views() -> void:
+	var looks := {
+		"cat": {"eyes": 2, "hair": "bob", "wear": {"top": ["tshirt", 9], "bottom": ["shorts", 13], "neck": ["scarf", 10]}},
+		"wolf": {"body": "ball", "wear": {"top": ["hoodie", 4], "bottom": ["skirt", 6], "feet": ["long_socks", 9], "hands": ["arm_warmers", 9]}},
+		"rhino": {"wear": {}},
+	}
+	Save.owned = Wardrobe.CLOTHES.keys()
+	for animal: String in looks:
+		var look := Wardrobe.of_animal(animal)
+		look.merge(looks[animal], true)
+		Save.set_look(look)
+		Net.show_look()
+		await wait(0.3)
+		var beach := Vector3(-1.0, world.terrain.height(-1.0, -12.0) + 0.05, -12.0)
+		await view("own_rod_" + animal, beach, beach + Vector3(0.5, 1.0, -8), 0.35)
+		await view("own_down_" + animal, beach, beach + Vector3(0.0, 0.0, -0.62), 0.35)
+		me()._critter.set_process(false)
+		me()._critter._legs[0].rotation.x = 0.5
+		await view("own_step_" + animal, beach, beach + Vector3(0.0, 0.0, -0.62), 0.35)
+		me()._critter.set_process(true)
+		if animal != "cat":
+			continue
+		await view("own_belly", beach, beach + Vector3(0.0, 0.0, -0.1), 0.35)
+		for tool: String in ["axe", "pick", "hammer", "can", "brush", "bucket"]:
+			if tool not in Save.tools:
+				Save.tools.append(tool)
+			await view("own_" + tool, beach, beach + Vector3(0.5, 1.0, -8), 0.35, tool)
+		me().sitting = true
+		await view("own_sit", beach, beach + Vector3(0.0, 0.2, -1.0), 0.35)
+		me().sitting = false
+		await view("own_swim", Vector3(32, -4.2, 49), Vector3(40, -6.2, 41), 0.35, "axe")
+		me().line = Player.Line.FIGHT
+		me().hook = beach + Vector3(1, -1, -12)
+		me().tension = 0.6
+		await view("own_fight", beach, beach + Vector3(0.5, 1.0, -8), 0.35)
+		me().line = Player.Line.NONE
 
 
 func _wind_views() -> void:

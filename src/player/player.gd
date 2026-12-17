@@ -88,6 +88,9 @@ var _shown_tool := ""
 var _swing := 0.0
 var _stride := 0.0
 var _grip: Node3D
+var _paws: Paws
+var _shadow: Critter
+var _facing := 0.0               # which way our own body stands, a little behind the eyes
 var _sway := HandSway.new()
 
 
@@ -134,8 +137,8 @@ func _ready() -> void:
 		_lamp.light_cull_mask = ~RodModel.HELD_LAYER
 		view_rod = RodModel.new()
 		view_rod.held = true
-		view_rod.position = Vector3(0.4, -0.4, -0.42)
-		view_rod.rotation_degrees = Vector3(24, 7, 0)
+		view_rod.position = Vector3(0.34, -0.225, -0.54)
+		view_rod.rotation_degrees = Vector3(21, 5, 0)
 		_grip = Node3D.new()
 		camera.add_child(_grip)
 		_grip.add_child(view_rod)
@@ -144,6 +147,11 @@ func _ready() -> void:
 		_view_tool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_view_tool.scale = Vector3.ONE * 0.55
 		_grip.add_child(_view_tool)
+		_paws = Paws.new()
+		_grip.add_child(_paws)
+		_critter = _myself(Critter.Seen.INSIDE)
+		_shadow = _myself(Critter.Seen.SHADOW)
+		_facing = yaw
 		hands = Hands.new()
 		hands.player = self
 		add_child(hands)
@@ -178,6 +186,16 @@ func _ready() -> void:
 	_dress_rod.call_deferred()
 
 
+func _myself(seen: Critter.Seen) -> Critter:
+	var c := Critter.new()
+	c.seen = seen
+	c.look = Net.character_of(Net.roster.get(id, {}))
+	c.top_level = true
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(c)
+	return c
+
+
 func _dress_rod() -> void:
 	var card: Dictionary = Net.roster.get(id, {})
 	var look: Dictionary = Save.look() if local else card.get("look", {})
@@ -193,10 +211,12 @@ func _dress_rod() -> void:
 		_second_float.visible = false
 		_second_float.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_second_float)
-	if _critter != null:
-		var character := Net.character_of(card)
-		if character != _critter.look:
-			_critter.dress(character)
+	var character := Net.character_of(card)
+	if character != _critter.look:
+		_critter.dress(character)
+	if local:
+		_paws.dress(character)
+		_shadow.dress(character)
 
 
 func _make_line() -> void:
@@ -835,6 +855,9 @@ func _process(delta: float) -> void:
 		_camera(delta)
 		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
+		_paws.visible = not asleep and not Controls.clean
+		_paws.reach(delta, self, view_rod, _view_tool)
+		_stand(delta, ship)
 		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
 		view_rod.flex(delta, _sway.rod_nod, _sway.turn, much)
 	else:
@@ -868,6 +891,31 @@ func _process(delta: float) -> void:
 		if swimming and global_position.y < -1.5:
 			world.sealife.call_out(eye())
 	_draw_line()
+
+
+## Our own body under our own eyes, for when we look down, and the shadow it throws.
+func _stand(delta: float, ship: Ship) -> void:
+	var inside := ship != null and ship.rider(id) < 2
+	var mounted := companion != null and companion.mounted
+	var at := get_global_transform_interpolated().origin
+	if ship != null:
+		at = ship.seat_pose(ship.rider(id), true).origin + (Vector3.UP * Ship.CUSHION if inside else Vector3.ZERO)
+		_facing = ship.rotation.y
+	elif swimming or mounted:
+		_facing = yaw
+	elif not sitting:
+		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-11.0 * delta))
+	var turn := Basis(Vector3.UP, _facing)
+	var pace := Vector2(velocity.x, velocity.z).length() if is_on_floor() and not mounted and ship == null else 0.0
+	for c: Critter in [_critter, _shadow]:
+		c.global_transform = Transform3D(turn.scaled(Vector3.ONE * (Ship.SNUG if inside else 1.0)), at)
+		c.pace = pace
+	_critter.visible = not (swimming or asleep or Controls.clean or riding != null or ship != null and not inside)
+	_critter.sitting = sitting or inside or mounted
+	_shadow.sitting = sitting or inside
+	_shadow.riding = mounted
+	_shadow.swimming = swimming and not mounted
+	_shadow.asleep = asleep
 
 
 func _show_tool(delta: float) -> void:

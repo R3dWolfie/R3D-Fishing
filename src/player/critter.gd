@@ -4,6 +4,11 @@ extends Node3D
 ## about a metre and a half without ears. What there is to choose from is in
 ## wardrobe.gd, the shape underneath in figure.gd, the clothes in clothes.gd.
 
+## INSIDE is your own body as you see it when you look down: no head, no arms, leaning
+## back a little so there's a belly and feet to see. SHADOW is only what the sun makes of you.
+enum Seen { WHOLE, INSIDE, SHADOW }
+const LEAN := 0.5
+
 const DARK := Color("2b2230")
 const SCALE := 1.15
 
@@ -29,6 +34,7 @@ var riding := false
 var asleep := false
 var sitting := false
 var talking := 0.0       # 0 to 1, how far the mouth is open
+var seen := Seen.WHOLE
 var fig: Figure
 var _body := Node3D.new()
 var _legs: Array[Node3D] = []
@@ -91,6 +97,34 @@ func _build() -> void:
 		mi.queue_free()
 	_made.clear()
 	fig = Figure.new(look.body, HEADS.get(look.animal, Vector3.ONE))
+	for i in 2:
+		_arms[i].position = fig.shoulders[i]
+		_legs[i].position = Vector3(fig.hip * (-1.0 if i == 0 else 1.0), 0.25, 0)
+		if seen == Seen.INSIDE:
+			# On the ground, just far enough out to be seen past the belly.
+			var foot := Vector2(0.065, 0.165 - fig.round).rotated(-LEAN)
+			_legs[i].position = Vector3(_legs[i].position.x * 1.1, foot.x + 0.163, foot.y - 0.042)
+	hand.position = fig.hands[1] + Vector3(0, 0.02, -0.05)
+	_tail.position = Vector3(0, 0.27, fig.girth(0.27).y - 0.04)
+	var kits := _sew(seen != Seen.INSIDE)
+	var homes := {"torso": _body, "face": head, "eyes": _eyes, "mouth": _mouth, "tail": _tail, "skirt": _skirt, "leg0": _legs[0], "leg1": _legs[1], "arm0": _arms[0], "arm1": _arms[1], "ear0": _ears[0], "ear1": _ears[1]}
+	for part: String in kits:
+		if kits[part].verts.is_empty() or seen == Seen.INSIDE and part in ["face", "eyes", "mouth", "ear0", "ear1", "arm0", "arm1"]:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = kits[part].commit()
+		mi.material_override = felt()
+		if seen == Seen.INSIDE:
+			mi.layers = RodModel.HELD_LAYER
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif seen == Seen.SHADOW:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		homes[part].add_child(mi)
+		_made.append(mi)
+
+
+## Everything they're made of, body, head and clothes, around the figure they have.
+func _sew(whole := true) -> Dictionary:
 	var kits := {}
 	for part: String in ["torso", "face", "eyes", "mouth", "tail", "skirt", "leg0", "leg1", "arm0", "arm1", "ear0", "ear1"]:
 		kits[part] = Soft.new()
@@ -104,23 +138,24 @@ func _build() -> void:
 	var colors := {}
 	for key: String in Wardrobe.PAINTS:
 		colors[key] = Wardrobe.color(look[key])
-	for i in 2:
-		_arms[i].position = fig.shoulders[i]
-		_legs[i].position = Vector3(fig.hip * (-1.0 if i == 0 else 1.0), 0.25, 0)
-	hand.position = fig.hands[1] + Vector3(0, 0.02, -0.05)
-	_tail.position = Vector3(0, 0.27, fig.girth(0.27).y - 0.04)
 	_bare(kits, colors, wear)
-	_head(kits, colors)
+	if whole:
+		_head(kits, colors)
 	Clothes.put_on(wear, look, fig, kits)
-	var homes := {"torso": _body, "face": head, "eyes": _eyes, "mouth": _mouth, "tail": _tail, "skirt": _skirt, "leg0": _legs[0], "leg1": _legs[1], "arm0": _arms[0], "arm1": _arms[1], "ear0": _ears[0], "ear1": _ears[1]}
-	for part: String in kits:
-		if kits[part].verts.is_empty():
-			continue
-		var mi := MeshInstance3D.new()
-		mi.mesh = kits[part].commit()
-		mi.material_override = felt()
-		homes[part].add_child(mi)
-		_made.append(mi)
+	return kits
+
+
+## Only the arms, left and right, reaching `long` straight ahead from the shoulder.
+static func arms_of(with: Dictionary, long: float) -> Array[ArrayMesh]:
+	var tailor := Critter.new()
+	tailor.look = Wardrobe.tidy(with)
+	tailor.fig = Figure.new(tailor.look.body, HEADS.get(tailor.look.animal, Vector3.ONE))
+	tailor.fig.hands = [Vector3(0, 0, -long), Vector3(0, 0, -long)]
+	var kits := tailor._sew(false)
+	var out: Array[ArrayMesh] = [kits.arm0.commit(), kits.arm1.commit()]
+	for loose: Node in [tailor.head, tailor.hand, tailor._body, tailor._tail, tailor._eyes, tailor._mouth, tailor._skirt, tailor]:
+		loose.free()
+	return out
 
 
 static func felt() -> ShaderMaterial:
@@ -140,6 +175,10 @@ func _bare(kits: Dictionary, c: Dictionary, wear: Dictionary) -> void:
 	var light: Color = _light(c)
 	var dark: Color = c.fur.lerp(DARK, 0.6)
 	k.add(_kept_body(fig), Transform3D.IDENTITY, c.fur)
+	if seen == Seen.INSIDE:
+		# Where the head would be.
+		var neck := fig.girth(0.735)
+		k.ball(Vector3(0, 0.732, 0), Vector3(neck.x, 0.035, neck.y), c.fur)
 	var on := func(a: float, y: float) -> Vector3: return fig.on_body(a, y, 0.006)
 	var paint := func(a: float, y: float, w: float, h: float, color: Color, shape := Soft.OVAL, turn := 0.0) -> void:
 		k.stamp(on, Vector2(a, y), Vector2(w, h), color, Figure.MIDDLE, shape, turn)
@@ -744,7 +783,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	var k := 1.0 - exp(-8.0 * delta)
 	var going := clampf(pace / 4.0, 0.0, 1.0)
-	var lean := -0.92 if riding else (-1.15 if swimming else (1.5 if asleep else 0.0))
+	var lean := -0.92 if riding else (-1.15 if swimming else (1.5 if asleep else (LEAN if seen == Seen.INSIDE else 0.0)))
 	_body.rotation.x = lerp_angle(_body.rotation.x, lean, k)
 	var still := not swimming and not riding and not asleep and not sitting
 	_body.position.y = lerpf(_body.position.y, 0.04 if riding else (0.5 if swimming else (absf(sin(_t)) * 0.07 * going if still else 0.0)), 1.0 - exp(-12.0 * delta))
@@ -753,8 +792,9 @@ func _process(delta: float) -> void:
 	var breath := sin(_clock * (1.3 if asleep else 2.1)) * (0.02 if asleep else 0.011)
 	_body.scale = Vector3(1.0 + breath * 0.6, 1.0 + breath, 1.0 + breath * 0.6) * SCALE
 	var swing := 0.6 if swimming else 0.8 * going
-	_legs[0].rotation.x = 1.45 if sitting or riding else sin(_t) * swing
-	_legs[1].rotation.x = 1.45 if sitting or riding else -sin(_t) * swing
+	var flat := 0.25 - LEAN if seen == Seen.INSIDE else 0.0
+	_legs[0].rotation.x = 1.45 + flat if sitting or riding else sin(_t) * swing + flat
+	_legs[1].rotation.x = 1.45 + flat if sitting or riding else -sin(_t) * swing + flat
 	for i in 2:
 		_legs[i].rotation.y = lerpf(_legs[i].rotation.y, (0.22 if i == 0 else -0.22) if sitting else 0.0, k)
 	_arms[0].rotation.x = -sin(_t) * swing * 0.9 + sin(_clock * 2.1) * 0.03

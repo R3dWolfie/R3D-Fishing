@@ -1,0 +1,77 @@
+class_name Paws
+extends Node3D
+## Your own arms, as you see them: the same fur, sleeves and gloves everybody else sees.
+## They reach into the picture from below and hold whatever is in it.
+
+const LONG := 0.62
+const SMALL := 0.56              # the rod is drawn thinner up close, so the paws are too
+const AWAY := [Vector3(-0.42, -0.78, -0.30), Vector3(0.46, -0.78, -0.30)]
+const SHOULDERS := [Vector3(-0.30, -0.66, 0.12), Vector3(0.40, -0.62, 0.16)]
+## Where the paw goes on each tool, in the tool's own space.
+const GRIPS := {"hammer": Vector3(0, -0.30, 0), "axe": Vector3(0, -0.30, 0), "pick": Vector3(0, -0.30, 0), "can": Vector3(0, 0.37, 0), "brush": Vector3(0, -0.26, 0), "bucket": Vector3(-0.1, 0.03, 0.31)}
+
+var _arms: Array[MeshInstance3D] = []
+var _at: Array[Vector3] = [AWAY[0], AWAY[1]]
+var _look := {}
+var _stroke := 0.0
+var _crank := 0.0
+
+
+func _ready() -> void:
+	for i in 2:
+		var arm := MeshInstance3D.new()
+		arm.material_override = Critter.felt()
+		arm.layers = RodModel.HELD_LAYER
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(arm)
+		_arms.append(arm)
+
+
+func dress(look: Dictionary) -> void:
+	if look == _look:
+		return
+	_look = look.duplicate(true)
+	var made := Critter.arms_of(look, LONG)
+	for i in 2:
+		_arms[i].mesh = made[i]
+
+
+## `rod` or `tool` is what's in the right paw, whichever can be seen.
+func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> void:
+	var speed := who.velocity.length()
+	var want: Array[Vector3] = [AWAY[0], AWAY[1]]
+	var sure := [false, false]       # holding on to something that moves: no lagging behind
+	if rod.visible:
+		want[1] = rod.transform * Vector3(0.0, -0.012, 0.105)
+		sure[1] = true
+		if who.line != Player.Line.NONE:
+			# One paw on the reel, turning it while a fish is on.
+			if who.line == Player.Line.FIGHT:
+				_crank += delta * 9.0 * (1.0 if Controls.held("reel") else 0.0)
+			want[0] = rod.transform * (Vector3(-0.05, -0.085, 0.02) + Vector3(0, sin(_crank), cos(_crank)) * 0.035)
+	elif tool.visible:
+		want[1] = tool.transform * GRIPS.get(who.held, Vector3(0, -0.3, 0))
+		sure[1] = true
+	if who.swimming:
+		# Out, round and forward again, faster when you go somewhere.
+		_stroke += delta * (1.5 + minf(speed, 5.0) * 0.75)
+		var wide := 0.5 - 0.5 * cos(_stroke)
+		var along := sin(_stroke)
+		for i in 2:
+			if not sure[i]:
+				want[i] = Vector3((0.13 + 0.27 * wide) * (-1.0 if i == 0 else 1.0), -0.27 - 0.05 * along, -0.62 + 0.17 * wide)
+	elif who.climbing:
+		_stroke += delta * minf(absf(who.velocity.y), 3.0) * 2.6
+		for i in 2:
+			if not sure[i]:
+				want[i] = Vector3(-0.20 if i == 0 else 0.20, -0.20 + 0.15 * sin(_stroke + PI * i), -0.48)
+	elif who.riding != null or who.companion != null and who.companion.mounted:
+		for i in 2:
+			if not sure[i]:
+				want[i] = Vector3(-0.19 if i == 0 else 0.19, -0.31, -0.50)
+	for i in 2:
+		_at[i] = want[i] if sure[i] and _at[i].distance_to(want[i]) < 0.12 else _at[i].lerp(want[i], 1.0 - exp(-13.0 * delta))
+		_arms[i].visible = _at[i].distance_to(AWAY[i]) > 0.03
+		var way: Vector3 = (_at[i] - SHOULDERS[i]).normalized()
+		_arms[i].basis = Basis.looking_at(way, Vector3.UP).scaled(Vector3.ONE * SMALL)
+		_arms[i].position = _at[i] - way * LONG * 1.06 * SMALL

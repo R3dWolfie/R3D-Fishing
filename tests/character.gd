@@ -111,6 +111,7 @@ func _solo() -> void:
 
 	await _build_progress()
 	await _explore_progress()
+	await _from_inside()
 
 	menu.open_pause()
 	page = _open_character()
@@ -220,6 +221,43 @@ func _explore_progress() -> void:
 		world.feed_wild(beast)
 	world.feed_wild(beast)
 	check(me().companion != null and Save.tally.get("friend", 0) == 1 and won.count("friend") == 1, "making friends counts once after the host accepts the gift")
+
+
+## What you see of yourself: paws on what you hold, a body below, a shadow with ears.
+func _from_inside() -> void:
+	me().teleport(Scenery.SPAWN + Vector3.UP * 0.1)
+	me().hold("rod")
+	await wait(1.0)
+	var paws: Paws = me()._paws
+	var grip: Vector3 = me().view_rod.global_transform * Vector3(0, 0, 0.105)
+	var paw := func(i: int) -> Vector3: return paws._arms[i].global_transform * Vector3(0, 0, -Paws.LONG * 1.06)
+	check(paws._arms[1].visible and paw.call(1).distance_to(grip) < 0.03 and not paws._arms[0].visible, "one paw holds the rod, the other is down")
+	check(me().camera.is_position_in_frustum(paw.call(1)), "and you can see it")
+	check(me()._critter.visible and me()._critter.head.find_children("*", "MeshInstance3D", true, false).is_empty() and me()._critter._legs[0].get_child_count() > 0, "there's a body under you, without a head in the way")
+	var shades: Array = me()._shadow.find_children("*", "MeshInstance3D", true, false)
+	check(shades.size() > 8 and shades.all(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), "your shadow is all of you")
+	me().line = Player.Line.FIGHT
+	for i in 30:
+		paws.reach(0.05, me(), me().view_rod, me()._view_tool)
+	check(paws._arms[0].visible and paw.call(0).distance_to(me().view_rod.global_position) < 0.25, "the other one turns the reel")
+	me().line = Player.Line.NONE
+	var sleeve: int = paws._arms[1].mesh.get_faces().size()
+	Save.owned.append("hoodie")
+	var was := Save.look_of_me.duplicate(true)
+	var look := was.duplicate(true)
+	look.wear["top"] = ["hoodie", 4]
+	Save.set_look(look)
+	Net.show_look()
+	await wait(0.2)
+	check(paws._arms[1].mesh.get_faces().size() > sleeve and me()._critter.look.wear.top[0] == "hoodie" and me()._shadow.look.wear.top[0] == "hoodie", "a new hoodie has sleeves on your own paws too")
+	Save.owned.erase("hoodie")
+	Save.set_look(was)
+	Net.show_look()
+	me().teleport(Vector3(0, -4.0, -80))
+	await wait(1.0)
+	check(me().swimming and not me()._critter.visible and paws._arms[0].visible and paws._arms[1].visible, "under water both paws swim")
+	me().teleport(Scenery.SPAWN + Vector3.UP * 0.1)
+	await wait(0.5)
 
 
 func _layout(page: CharacterPage) -> void:
