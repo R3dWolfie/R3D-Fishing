@@ -402,9 +402,12 @@ static func _loose(k: MeshKit, shape: int, v: int, at: Vector3, tint: int, bits:
 
 # ------------------------------------------------------------------ charms
 
-static func charm(k: MeshKit, kind: String) -> void:
+static func charm(k: MeshKit, kind: String, hanging := false) -> void:
 	## About 0.12 across, hanging from the origin.
 	var c := Vector3(0, -0.09, 0)
+	# These small lobes need fewer faces when three charms hang together.
+	var rings := 3 if hanging else 4
+	var sides := 4 if hanging else 6
 	match kind:
 		"star":
 			for i in 5:
@@ -424,7 +427,7 @@ static func charm(k: MeshKit, kind: String) -> void:
 			for i in 8:
 				var a := 0.9 + i * 0.56
 				var r := 0.012 + 0.012 * sin(PI * (i + 0.5) / 8.0)
-				k.blob(c + Vector3(cos(a), sin(a), 0) * 0.05, Vector3(r, r, 0.014) * 1.35, MeshKit.glow(Color("fff0b8"), 0.35), 4, 6)
+				k.blob(c + Vector3(cos(a), sin(a), 0) * 0.05, Vector3(r, r, 0.014) * 1.35, MeshKit.glow(Color("fff0b8"), 0.35), rings, sides)
 		"berry":
 			k.blob(c + Vector3(0, 0.0, 0), Vector3(0.042, 0.05, 0.042), Color("e2404f"), 6, 9)
 			for i in 5:
@@ -444,5 +447,5 @@ static func charm(k: MeshKit, kind: String) -> void:
 		"flower":
 			for i in 6:
 				var a := TAU * i / 6.0
-				k.blob(c + Vector3(cos(a), sin(a), 0) * 0.036, Vector3(0.022, 0.022, 0.01), Color("a07fd8"), 4, 6)
-			k.blob(c, Vector3(0.02, 0.02, 0.014), Color("ffcf5c"), 4, 6)
+				k.blob(c + Vector3(cos(a), sin(a), 0) * 0.036, Vector3(0.022, 0.022, 0.01), Color("a07fd8"), rings, sides)
+			k.blob(c, Vector3(0.02, 0.02, 0.014), Color("ffcf5c"), rings, sides)

@@ -38,7 +38,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 |---|---|
 | Left mouse | Use what you're holding: cast and reel, chop, dig, build, water |
 | Mouse wheel | Rod: how deep the hook hangs. Hammer: turn the piece |
-| Right mouse | Hammer: pick a piece |
+| Right mouse | Pick a rod or hammer piece |
 | X | Hammer: take a piece down (gives everything back) |
 | 1 to 7, Q | Rod, axe, pickaxe, hammer, watering can, paint brush, bucket. Q is the last one |
 | E | Pick up, open, use |
@@ -92,6 +92,10 @@ Sell fish at the shop and spend the money on ideas. An idea opens pieces or reci
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
+## Rods
+
+Right click with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements.
+
 ## Character
 
 Open **Character** on the title or pause screen to choose your animal and its colours. Point at clothes to try them on, then click to wear the ones you own. Buy clothes with fish money or earn them through **Achievements**. Your outfit, clothes and achievements travel with you to other worlds and servers. Friends see changes as you make them.
@@ -120,11 +124,13 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh character        # outfits, achievements, and the Character page
+    tools/test.sh rods             # rod unlocks, fishing traits, saves, and picker
+    tools/rods.sh /tmp/rods        # the rod display and picker on a hidden screen
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
-    tools/coop_test.sh             # two copies over the network
+    tools/coop_test.sh             # two copies over the network, including rod swaps
     tools/server_test.py           # a real server with several players, bans, voice, mods
     tools/mods_test.sh             # mod lists, including ones that misbehave
     tools/shots.sh /tmp/shots      # pictures of set scenes, on a hidden display

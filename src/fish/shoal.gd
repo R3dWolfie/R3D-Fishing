@@ -31,6 +31,7 @@ class Fish:
 	var peer := 0
 	var timer := 0.0
 	var nibbles := 0
+	var bite_rate := 1.0
 	var school := -1
 	var offset := Vector3.ZERO
 
@@ -216,24 +217,35 @@ func _lure(p: Player) -> void:
 		return
 	var sinking := absf(p.hook.y - _hook_was.get(p.id, 0.0)) > 0.4
 	_hook_was[p.id] = p.hook.y
-	if p.line != Player.Line.OUT or sinking:
+	if p.line != Player.Line.OUT or p.held != "rod" or p.swimming or sinking:
 		return      # nothing bites a hook that is still on its way down
 	for f: Fish in fish.values():
 		if f.peer == p.id:
 			return
-	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5)
+	var rod: Dictionary = Rods.LIST[p.rod_id]
+	var special: String = rod.get("special", "")
+	var rate: float = rod.bite
+	if special == "night" and Clock.is_night():
+		rate *= 1.6
+	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5) * rate
 	# The longer the hook hangs there, the further away fish notice it.
 	var reach: float = 5.0 + _waits[p.id] * 2.2
 	var caved := world.caves.is_inside(p.hook)
+	var scout := p.hook + Rods.SECOND_FLOAT
+	var use_scout := special == "double" and not caved and world.base.pool_at(p.hook) == null and world.base.is_wet(scout)
 	var best: Fish = null
 	var best_score := INF
 	for f: Fish in fish.values():
 		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait, caved):
 			continue
+		var s := FishDB.get_species(f.species)
 		var d := f.pos.distance_to(p.hook)
-		if d > reach or (caved and not _clear(f.pos, p.hook)):
+		if use_scout:
+			d = minf(d, f.pos.distance_to(scout))
+		var favoured: bool = (special == "prism" and s.get("act", "") == "scare") or (special == "small" and f.weight <= Rods.SMALL_FISH)
+		if d > reach * (1.3 if favoured else 1.0) or (caved and not _clear(f.pos, p.hook)):
 			continue
-		var score := d - (40.0 if FishDB.get_species(f.species).glow else 0.0) + rng.randf_range(0, 8)
+		var score := d - (40.0 if s.glow else 0.0) - (4.0 if favoured else 0.0) + rng.randf_range(0, 8)
 		if score < best_score:
 			best_score = score
 			best = f
@@ -241,6 +253,7 @@ func _lure(p: Player) -> void:
 		best.mode = Mode.LURED
 		best.peer = p.id
 		best.timer = 14.0
+		best.bite_rate = rate
 		_waits[p.id] = 0.0
 
 
@@ -300,7 +313,7 @@ func _step(f: Fish, delta: float) -> void:
 			if f.pos.distance_to(p.hook) < 0.6:
 				f.mode = Mode.NIBBLE
 				f.nibbles = rng.randi_range(0, 2)
-				f.timer = rng.randf_range(0.4, 1.0)
+				f.timer = rng.randf_range(0.4, 1.0) / f.bite_rate
 			elif f.timer <= 0.0:
 				_flee(f, p.hook)
 		Mode.NIBBLE:
@@ -310,7 +323,7 @@ func _step(f: Fish, delta: float) -> void:
 			if f.timer <= 0.0:
 				if f.nibbles > 0:
 					f.nibbles -= 1
-					f.timer = rng.randf_range(0.5, 1.3)
+					f.timer = rng.randf_range(0.5, 1.3) / f.bite_rate
 					_nibble.rpc_id(f.peer)
 				else:
 					f.mode = Mode.BITE
@@ -429,9 +442,12 @@ func _lost(id: int) -> void:
 @rpc("authority", "reliable", "call_local")
 func _caught(id: int, species: int, weight: float) -> void:
 	var both := false
-	if world.me.angler.fish == id:
-		both = world.me.angler.in_two and FishDB.get_species(species).get("twice", false)
-		world.me.angler.landed()
+	var angler := world.me.angler
+	if angler.fish == id:
+		both = angler.in_two and FishDB.get_species(species).get("twice", false)
+		if angler.state == Angler.State.FIGHT:
+			Save.note_rod_catch(angler.cast_rod, 2 if both else 1)
+		angler.landed()
 	caught.emit(species, weight)
 	if both:
 		# Landed while it was in two: each half is a whole fish again by now.

@@ -9,12 +9,17 @@ enum State { IDLE, CHARGE, FLY, WAIT, FIGHT }
 
 const FLY_GRAVITY := 14.0
 const BITE_WINDOW := 1.1
+const PRISM_IDLE := Color("72ddd6")
 
 var player: Player
 var state := State.IDLE
 var power := 0.0
 var set_depth := 4.0         # how deep the hook should hang
 var want_glow := false
+var cast_rod := Rods.FIRST
+var _rod: Dictionary = Rods.LIST[Rods.FIRST]
+var _sense_left := 0.0
+var _hummed := false
 
 # Fight
 var fish := -1
@@ -63,6 +68,7 @@ func _reset() -> void:
 	_asked_to_land = false
 	pool = null
 	player.line = Player.Line.NONE
+	player.view_rod.prism_light(PRISM_IDLE)
 	player.tension = 0.0
 	power = 0.0
 
@@ -115,9 +121,13 @@ func _charge(delta: float) -> void:
 		_reset()
 		return
 	var ahead := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
+	cast_rod = Save.rod
+	_rod = Rods.LIST[cast_rod]
+	_sense_left = 0.0
+	_hummed = false
 	# Looking down drops the line short, for pools and for fishing off a ledge.
 	var short := clampf(remap(player.pitch, -0.45, -1.2, 1.0, 0.1), 0.1, 1.0)
-	_speed = (ahead * 0.83 + Vector3.UP * 0.55) * lerpf(6.0, 19.5, power) * short
+	_speed = (ahead * 0.83 * float(_rod.cast) + Vector3.UP * 0.55) * lerpf(6.0, 19.5, power) * short
 	player.bobber = player.rod_tip()
 	player.hook = player.bobber
 	player.line = Player.Line.OUT
@@ -163,6 +173,7 @@ func _wait(delta: float) -> void:
 	var room := maxf(0.5, b.y - _bottom - 0.5)
 	_hook_drop = move_toward(_hook_drop, minf(set_depth, room), delta * (7.0 if set_depth > _hook_drop else 10.0))
 	player.hook = Vector3(b.x, minf(b.y, 0.0) - _hook_drop, b.z)
+	_sense(delta)
 	if _bite_left > 0.0:
 		_bite_left -= delta
 		if _bite_left <= 0.0:
@@ -177,6 +188,32 @@ func _wait(delta: float) -> void:
 			_reset()
 	elif player.global_position.distance_to(b) > 45.0:
 		_reset()
+
+
+func _sense(delta: float) -> void:
+	var special: String = _rod.get("special", "")
+	if special != "prism" and (special != "hum" or _hummed):
+		return
+	_sense_left -= delta
+	if _sense_left > 0.0 or _bite_left > 0.0:
+		return
+	_sense_left = 0.5
+	var nearest := 49.0
+	var color := PRISM_IDLE
+	for view: FishView in _shoal().views.values():
+		var d := player.hook.distance_squared_to(view.position)
+		if special == "hum" and view.weight >= Rods.BIG_FISH and d < 144.0:
+			_hummed = true
+			Sfx.play("song", -19.0, 0.85)
+			message.emit("Your rod hums. A big fish is near")
+			return
+		if special == "prism" and d < nearest:
+			var s := FishDB.get_species(view.species)
+			if s.has("shine"):
+				color = s.shine
+				nearest = d
+	if special == "prism":
+		player.view_rod.prism_light(color)
 
 
 ## The water the float sits on: the sea, a cave pool or a moon pool.
@@ -201,7 +238,9 @@ func bite(id: int, kind: int, kilos: float) -> void:
 	fish = id
 	species = kind
 	weight = kilos
-	_bite_left = BITE_WINDOW * [2.0, 1.0, 0.8][Settings.now.fishing]
+	_bite_left = minf(2.6, BITE_WINDOW * float(_rod.give) * [2.0, 1.0, 0.8][Settings.now.fishing])
+	if _rod.get("special", "") == "prism":
+		player.view_rod.prism_light(FishDB.get_species(kind).get("shine", PRISM_IDLE))
 	player.line = Player.Line.BITE
 	player.kick.x -= 0.05
 	Sfx.play("bite", -2.0)
@@ -258,7 +297,8 @@ func _fight(delta: float) -> void:
 		_phase_left = 1.0
 	else:
 		_phase_left -= delta
-	if not surging and not _warned and _phase_left < 0.4:
+	var give: float = _rod.give
+	if not surging and not _warned and _phase_left < 0.4 * give:
 		# A jerk just before the run, so a quick player can let go in time.
 		_warned = true
 		player.kick += Vector2(-0.03 - 0.02 * strength, randf_range(-0.02, 0.02))
@@ -278,15 +318,18 @@ func _fight(delta: float) -> void:
 		away = Vector3.FORWARD
 	away = (away + away.cross(Vector3.UP) * sin(_clock * 0.9 + _drift) * 0.8 + Vector3.DOWN * 0.55).normalized()
 	var pull := 0.0
+	var reel: float = _rod.reel
+	if _rod.get("special", "") == "small" and weight <= Rods.SMALL_FISH:
+		reel *= 1.32
 	if followed and reeling:
-		player.hook += to_me.normalized() * (7.4 - strength * 0.7) * (1.15 if Save.tools.has("turned_rod") else 1.0) * delta
+		player.hook += to_me.normalized() * (7.4 - strength * 0.7) * reel * (1.15 if Save.tools.has("turned_rod") else 1.0) * delta
 		pull = 0.13 + 0.05 * strength
 	elif surging:
 		player.hook += away * float(s.speed) * (1.5 + strength * 0.4) * (0.3 if reeling else 1.0) * delta
 		pull = 0.42 + 0.3 * strength if reeling else -0.18
 	elif reeling:
-		player.hook += to_me.normalized() * (5.6 - strength * 0.7) * (1.33 if Save.tools.has("turned_rod") else 1.0) * delta
-		player.tension = move_toward(player.tension, 0.22 + 0.12 * strength, 0.4 * delta)
+		player.hook += to_me.normalized() * (5.6 - strength * 0.7) * reel * (1.33 if Save.tools.has("turned_rod") else 1.0) * delta
+		player.tension = move_toward(player.tension, (0.22 + 0.12 * strength) / float(_rod.hold), 0.4 * delta)
 	else:
 		player.hook += away * float(s.speed) * 0.25 * delta
 		pull = -0.5
@@ -296,12 +339,13 @@ func _fight(delta: float) -> void:
 		pull *= [0.6, 1.0, 1.25][Settings.now.fishing]
 	if pull > 0.0 and Save.buffs.has("grip"):
 		pull *= 0.65
+	pull *= give if pull < 0.0 else 1.0 / float(_rod.hold)
 	player.tension = clampf(player.tension + pull * delta, 0.05, 1.2)
 	player.bobber = player.hook
 
 	_click -= delta
 	if reeling and _click <= 0.0:
-		_click = 0.16 if surging else 0.085
+		_click = (0.16 if surging else 0.085) / reel
 		Sfx.play("reel", -16.0, 0.8 + player.tension * 0.5)
 	if player.tension > 0.7:
 		player.shake = maxf(player.shake, (player.tension - 0.6) * 0.9)
