@@ -795,6 +795,8 @@ func _treasure(r: Dictionary) -> Dictionary:
 		reward["plan"] = FindData.PLANS[(n / 6) % FindData.PLANS.size()]
 	if n % 3 == 0:
 		reward.items[PetCatalogue.HATS[(n / 3) % PetCatalogue.HATS.size()]] = 1
+	if n % 4 == 2:
+		reward.items[ShipLooks.FOUND[(n / 4) % ShipLooks.FOUND.size()]] = 1
 	return reward
 
 

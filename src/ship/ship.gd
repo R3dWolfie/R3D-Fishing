@@ -43,6 +43,7 @@ var spec: Dictionary = KINDS[WALNUT]
 var id := 0
 var title := "Walnut"
 var paint := -1
+var looks := {}                    # ShipLooks choices, part -> number
 var items := {}
 var missing_cargo := {}
 var cargo_reserved := 0
@@ -454,6 +455,7 @@ func look_finished() -> void:
 		dye.a = 0.67
 	for part: MeshInstance3D in _model.paint if _model.has("paint") else [_model.shell] + _model.fins:
 		part.set_instance_shader_parameter("paint", dye)
+	ShipLooks.wear(_model, kind, looks, dye)
 	_spot.spot_range = 38.0 if bright else 23.0
 	_spot.light_energy = (13.0 if bright else 8.0) * (1.0 + 0.12 * jar)
 	_spot.visible = lamp and berth != Berth.BUILDING
@@ -540,6 +542,8 @@ func _finish_looks(delta: float, distance: float, going: float) -> void:
 	if _model.has("sail"):
 		for part: MeshInstance3D in _model.paint:
 			part.set_instance_shader_parameter("cut", cut - part.position.y)
+	for part: MeshInstance3D in _model.get("dressed", []):
+		part.set_instance_shader_parameter("cut", cut - part.position.y)
 	if _glass != null:
 		_glass.visible = finished
 	_model.label.visible = finished

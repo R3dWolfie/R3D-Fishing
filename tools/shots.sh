@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|finds|animals[:name,name]|seasons[:name,name]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|finds|animals[:name,name]|seasons[:name,name]|shiplooks [group]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -127,6 +127,18 @@ if [ "${2%%:*}" = seasons ]; then
 		--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
 		res://tests/seasons_stage.tscn -- --out="$out" --save="$saves/stage.json" --only="$only" >"$log" 2>&1 || { cat "$log"; exit 1; }
 	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$log"; then exit 1; fi
+	exit 0
+fi
+if [ "$2" = shiplooks ]; then
+	mkdir -p "$1"; out=$(realpath "$1")
+	log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+		--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+		res://tests/shiplooks_stage.tscn -- --out="$out" --save="$saves/stage.json" ${3:+--only=$3} >"$log" 2>&1 || { cat "$log"; exit 1; }
+	grep -vE '^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$log"
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$log"; then exit 1; fi
 	exit 0
 fi

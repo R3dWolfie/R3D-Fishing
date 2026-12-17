@@ -27,6 +27,20 @@ const HEART := Color("b9d873")     # the middle of the leaf, where the light com
 const RIM := Color("7fae4e")
 const VEIN := Color("dcecaa")
 const DOTS := Color("d9705f")
+## Leaf colours for the sail: the middle, the leaf, its rim and veins. The first is the spring green it is built with.
+const TINTS := [
+	[HEART, LEAF, RIM, VEIN],
+	[Color("8fc15a"), Color("5f9a44"), Color("4a7f39"), Color("c4dc8e")],
+	[Color("f3a868"), Color("d9643f"), Color("b5452f"), Color("f8cf94")],
+	[Color("f8dc7a"), Color("ecb44a"), Color("cf8f33"), Color("fff0b8")],
+	[Color("f1f3ea"), Color("d3dccf"), Color("a9b8ad"), Color("ffffff")],
+]
+
+# The choices a mesh is being built with. Only set while building, by the functions below.
+static var _shape := 0
+static var _tint := 0
+static var _cushion := Color(0, 0, 0, 0)
+static var _lantern := 0
 
 
 static func dress(parent: Node3D) -> Dictionary:
@@ -57,7 +71,27 @@ static func dress(parent: Node3D) -> Dictionary:
 	label.modulate = CREAM
 	parent.add_child(label)
 	return {"fixed": fixed, "shell": shell, "paint": [band, sail], "glass": null, "fins": [], "wick": flame,
-		"label": label, "scuffs": scratches, "sail": sail}
+		"label": label, "scuffs": scratches, "sail": sail, "flag": flag}
+
+
+## A sail of another leaf or colour. Leaf 0 in tint 0 is the one dress() hangs up.
+static func sail_mesh(shape: int, tint: int) -> ArrayMesh:
+	_shape = clampi(shape, 0, 5)
+	_tint = clampi(tint, 0, TINTS.size() - 1)
+	var made := WalnutModel._make("acorn_sail" if _shape == 0 and _tint == 0 else "acorn_sail:%d:%d" % [_shape, _tint], _sail)
+	_shape = 0
+	_tint = 0
+	return made
+
+
+## The fittings with other cushions or another lantern. A cushion colour with no alpha keeps the old ones.
+static func fittings_mesh(cushion: Color, lantern: int) -> ArrayMesh:
+	_cushion = cushion
+	_lantern = lantern
+	var made := WalnutModel._make("acorn_fittings" if cushion.a == 0.0 and lantern == 0 else "acorn_fittings:%s:%d" % [cushion.to_html(false) if cushion.a > 0.0 else "-", lantern], _fittings)
+	_cushion = Color(0, 0, 0, 0)
+	_lantern = 0
+	return made
 
 
 ## Along the boat from -1 at the point to 1 at the cap.
@@ -204,9 +238,10 @@ static func _bench(k: MeshKit, z: float, colour: Color, cushions: Array) -> void
 
 
 static func _benches(k: MeshKit) -> void:
-	_bench(k, 0.98, DOTS, [0.0])
-	_bench(k, 0.06, Color("5f9d92"), [-0.40, 0.40])
-	_bench(k, -1.02, Color("e7b95c"), [0.0])
+	var own := _cushion.a > 0.0
+	_bench(k, 0.98, _cushion if own else DOTS, [0.0])
+	_bench(k, 0.06, _cushion.lightened(0.07) if own else Color("5f9d92"), [-0.40, 0.40])
+	_bench(k, -1.02, _cushion.darkened(0.06) if own else Color("e7b95c"), [0.0])
 	# The basket under the middle bench.
 	k.blob(Vector3(0, FLOOR + 0.13, 0.46), Vector3(0.30, 0.16, 0.20), Color("ba8553"), 5, 12)
 	for i in 3:
@@ -243,7 +278,7 @@ static func _cap(k: MeshKit) -> void:
 		for j in 9:
 			k.rod(_hull(CAP_AT - 0.035, j / 9.0, side, 0.045), _hull(CAP_AT - 0.035, (j + 1) / 9.0, side, 0.045), 0.062, 0.062, 6, CAP.lightened(0.20 if j % 2 else 0.14), false)
 	k.blob(Vector3(0, 0.60, 1.43), Vector3(0.54, 0.20, 0.13), CAP.lightened(0.17), 6, 13)
-	k.blob(Vector3(0, 0.62, 1.345), Vector3(0.36, 0.13, 0.075), DOTS, 5, 11)
+	k.blob(Vector3(0, 0.62, 1.345), Vector3(0.36, 0.13, 0.075), _cushion if _cushion.a > 0.0 else DOTS, 5, 11)
 	# A board for the name.
 	k.blob(Vector3(0, 0.36, 1.795), Vector3(0.47, 0.135, 0.062), TWIG, 5, 14)
 	for s: float in [-1.0, 1.0]:
@@ -306,13 +341,16 @@ static func _bow(k: MeshKit) -> void:
 		k.rod(curve[i], curve[i + 1], 0.078 - 0.012 * i, 0.066 - 0.012 * i, 7, TWIG.lightened(0.05 * (i % 2)), false)
 		k.blob(curve[i + 1], Vector3.ONE * (0.066 - 0.012 * i), TWIG.lightened(0.05), 4, 7)
 	k.rod(LAMP + Vector3.UP * 0.13, curve[4], 0.014, 0.014, 4, BRASS, false)
-	for s: float in [-1.0, 1.0]:
-		k.rod(LAMP + Vector3.UP * s * 0.10, LAMP + Vector3.UP * s * 0.135, 0.10, 0.065, 9, BRASS)
-	for i in 4:
-		var a := i * TAU / 4.0 + 0.4
-		var off := Vector3(cos(a), 0, sin(a)) * 0.085
-		k.rod(LAMP + off - Vector3.UP * 0.10, LAMP + off + Vector3.UP * 0.10, 0.012, 0.012, 4, BRASS)
-	k.blob(LAMP, Vector3(0.073, 0.095, 0.073), Color("ecc377"), 4, 8)
+	if _lantern > 0:
+		ShipParts.lantern(k, LAMP, _lantern, false)
+	else:
+		for s: float in [-1.0, 1.0]:
+			k.rod(LAMP + Vector3.UP * s * 0.10, LAMP + Vector3.UP * s * 0.135, 0.10, 0.065, 9, BRASS)
+		for i in 4:
+			var a := i * TAU / 4.0 + 0.4
+			var off := Vector3(cos(a), 0, sin(a)) * 0.085
+			k.rod(LAMP + off - Vector3.UP * 0.10, LAMP + off + Vector3.UP * 0.10, 0.012, 0.012, 4, BRASS)
+		k.blob(LAMP, Vector3(0.073, 0.095, 0.073), Color("ecc377"), 4, 8)
 	# Rope coiled behind the bow.
 	for ring in 2:
 		for i in 10:
@@ -325,7 +363,16 @@ static func _bow(k: MeshKit) -> void:
 
 ## A round linden leaf, upside down: the tip hangs low, the stalk is tied to the mast tip.
 static func _leaf_half(t: float) -> float:
-	var body := pow(maxf(sin(PI * pow(clampf(t, 0.0, 1.0), 0.74)), 0.0), 0.60)
+	t = clampf(t, 0.0, 1.0)
+	match _shape:
+		3:
+			# Ginkgo: a fan, wide at the bottom and narrow at the stalk.
+			var fan := pow(maxf(sin(PI * 0.5 * minf(t / 0.15, 1.0)), 0.0), 0.55) * pow(maxf(1.0 - t, 0.0), 0.62)
+			return 1.10 * fan * (0.97 + 0.03 * cos(t * TAU * 8.0)) + 0.012
+		4:
+			# A lotus pad: round, with a frilled edge.
+			return 1.02 * pow(maxf(sin(PI * t), 0.0), 0.52) * (0.975 + 0.025 * cos(t * TAU * 9.0)) + 0.012
+	var body := pow(maxf(sin(PI * pow(t, 0.74)), 0.0), 0.60)
 	return 1.04 * body * (0.965 + 0.035 * cos(t * TAU * 6.0)) + 0.012
 
 
@@ -347,8 +394,17 @@ static func _blown(t: float, across: float) -> Vector3:
 
 
 static func _sail(k: MeshKit) -> void:
+	if _shape in LeafSails.SHAPES:
+		LeafSails.build(k, _shape, TINTS[_tint])
+		return
 	k.parts = true
-	var rows := 30
+	var tones: Array = TINTS[_tint]
+	var heart: Color = tones[0]
+	var leaf: Color = tones[1]
+	var rim: Color = tones[2]
+	var vein: Color = tones[3]
+	# Lobes and points need more rows to keep their shape.
+	var rows := 40 if _shape == 3 else 30
 	for i in rows:
 		var t0 := float(i) / rows
 		var t1 := float(i + 1) / rows
@@ -356,14 +412,14 @@ static func _sail(k: MeshKit) -> void:
 			var x0 := -1.0 + j / 6.0
 			var x1 := x0 + 1.0 / 6.0
 			var out := absf(x0 + 1.0 / 12.0)
-			_patch(k, [[t0, x0], [t0, x1], [t1, x1], [t1, x0]], 0.0, HEART.lerp(LEAF, smoothstep(0.1, 0.75, out)).lerp(RIM, smoothstep(0.75, 1.0, out)))
+			_patch(k, [[t0, x0], [t0, x1], [t1, x1], [t1, x0]], 0.0, heart.lerp(leaf, smoothstep(0.1, 0.75, out)).lerp(rim, smoothstep(0.75, 1.0, out)))
 	# Light veins lie on both faces: one up the middle, pairs that curve out to the edge.
 	for i in rows:
 		var t0 := float(i) / rows
 		var t1 := float(i + 1) / rows
 		var w0 := lerpf(0.020, 0.044, t0) / (_leaf_half(t0) + 0.05)
 		var w1 := lerpf(0.020, 0.044, t1) / (_leaf_half(t1) + 0.05)
-		_patch(k, [[t0, -w0], [t0, w0], [t1, w1], [t1, -w1]], 0.016, VEIN)
+		_patch(k, [[t0, -w0], [t0, w0], [t1, w1], [t1, -w1]], 0.016, vein)
 	for pair in 5:
 		var from := 0.88 - pair * 0.17
 		for side: float in [-1.0, 1.0]:
@@ -374,12 +430,12 @@ static func _sail(k: MeshKit) -> void:
 				var ta := from - 0.13 * a * (1.6 - 0.6 * a)
 				var tb := from - 0.13 * b * (1.6 - 0.6 * b)
 				if tb > 0.02:
-					_patch(k, [[ta - thin, side * a * 0.88], [tb - thin, side * b * 0.88], [tb + thin, side * b * 0.88], [ta + thin, side * a * 0.88]], 0.014, VEIN)
+					_patch(k, [[ta - thin, side * a * 0.88], [tb - thin, side * b * 0.88], [tb + thin, side * b * 0.88], [ta + thin, side * a * 0.88]], 0.014, vein)
 	k.part = -1.0
 	# A soft rolled edge all the way round.
 	for side: float in [-1.0, 1.0]:
 		for i in rows:
-			k.rod(_leaf(float(i) / rows, side), _leaf(float(i + 1) / rows, side), 0.026, 0.026, 5, RIM, false)
+			k.rod(_leaf(float(i) / rows, side), _leaf(float(i + 1) / rows, side), 0.026, 0.026, 5, rim, false)
 	# The twig that keeps it open, with a rope and a bead at each end.
 	var last := _leaf(BOOM, -1.0) + Vector3(-0.13, 0.05, 0.03)
 	for i in 13:
@@ -395,7 +451,7 @@ static func _sail(k: MeshKit) -> void:
 		k.rod(end, end - Vector3(0, 0.20, 0), 0.011, 0.011, 4, CREAM, false)
 		k.blob(end - Vector3(0, 0.23, 0), Vector3.ONE * 0.045, DOTS, 5, 8)
 	# The stalk, tied on.
-	k.rod(_leaf(0.96, 0.0), Vector3(0, 0.07, -0.02), 0.030, 0.038, 6, VEIN.darkened(0.12), false)
+	k.rod(_leaf(0.96, 0.0), Vector3(0, 0.07, -0.02), 0.030, 0.038, 6, vein.darkened(0.12), false)
 	for n in 2:
 		k.rod(Vector3(0, -0.07 + n * 0.045, -0.03), Vector3(0, -0.03 + n * 0.045, -0.03), 0.060, 0.060, 7, CREAM.darkened(0.05 * n), false)
 	k.part = 0.0

@@ -95,7 +95,7 @@ The **Docks** tab of the hammer has three. Two go on the water right beside a fl
 - **Submarine dock** for the Walnut. It lifts the ship out of the water.
 - **Submarine pool** replaces the floor of a pod that has water under it, so the Walnut comes up inside your base.
 
-Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
+Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Its **Looks** tab dresses the ship: hull colours and patterns, sail leaves, figureheads, flags and more, see [Ship looks](docs/SHIP_LOOKS.md). Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
 
 Now and then somebody rows over: next to your boat while you fish, or to the pier when you're at home. They bring something.
 
@@ -160,6 +160,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh ship             # the Walnut, both docks, collision, and saving
     tools/test.sh ship --coop      # host, driver, and late passenger over ENet
+    tools/test.sh shiplooks        # every ship look on both ships, prices, refusals, saves, the window, and a guest
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking

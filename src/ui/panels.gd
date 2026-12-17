@@ -55,11 +55,11 @@ func _ready() -> void:
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket"]:
 			close())
 	world.shipyard.changed.connect(func(ship: int, dock: int) -> void:
-		var home: Ship = world.shipyard.home_ship(id) if kind == "dock" else null
-		if (kind == "dock" and (id == dock or (home != null and home.id == ship))) or (kind == "basket" and id == ship):
+		var home: Ship = world.shipyard.home_ship(id) if kind in ["dock", "ship_looks"] else null
+		if (kind in ["dock", "ship_looks"] and (id == dock or (home != null and home.id == ship))) or (kind == "basket" and id == ship):
 			_stale = true)
 	world.shipyard.said.connect(func(words: String) -> void:
-		if kind in ["dock", "basket"]:
+		if kind in ["dock", "basket", "ship_looks"]:
 			_try(words))
 
 
@@ -153,6 +153,7 @@ func _show() -> void:
 			else:
 				close()
 		"dock": _ship_dock()
+		"ship_looks": ShipLooksPage.fill(self)
 		"planter": _planter()
 		"build": _build()
 		"shop": _shop()
@@ -200,6 +201,9 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 				world.me.hands.room.palette_slot = -1
 			elif kind == "ideas":
 				_ideas_tab = t
+				_scroll = null
+			elif kind in ["dock", "ship_looks"]:
+				kind = "ship_looks" if t == "Looks" else "dock"
 				_scroll = null
 			else:
 				tab = t
@@ -1155,7 +1159,8 @@ func _ship_dock() -> void:
 		close()
 		return
 	var ship: Ship = yard.moored(id)
-	var col := _window(Pieces.LIST[dock.kind].name)
+	var held := ship != null and ship.berth == Ship.Berth.HELD
+	var col := _window("Ship" if held else Pieces.LIST[dock.kind].name, "", ["Ship", "Looks"] if held else [])
 	if ship == null:
 		var home: Ship = yard.home_ship(id)
 		if home == null:
