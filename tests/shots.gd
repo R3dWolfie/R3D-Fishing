@@ -282,7 +282,7 @@ func _ready() -> void:
 
 
 func _character_shots() -> void:
-	var shots := {"animal": "character_animal", "top": "character_tops", "feet": "character_feet", "achievements": "character_achievements"}
+	var shots := {"animal": "character_animal", "body": "character_body", "features": "character_face", "hair": "character_hair", "hat": "character_hats", "top": "character_tops", "feet": "character_feet", "achievements": "character_achievements"}
 	if not shots.values().any(func(title: String) -> bool: return wanted(title)):
 		return
 	Save.money = 64
@@ -291,6 +291,9 @@ func _character_shots() -> void:
 	Save.tally_up("days", 3)
 	Save.tally_most("depth", 42)
 	var menu: Menu = main.menu
+	var me_now := Wardrobe.of_animal("cat")
+	me_now.merge({"eyes": 2, "hair": "bob", "hair_color": 19, "eye_style": "sparkly", "wear": {"top": ["tshirt", 9], "bottom": ["shorts", 13], "neck": ["scarf", 10]}}, true)
+	Save.set_look(me_now)
 	menu._character()
 	var page: CharacterPage = menu._root.find_children("*", "CharacterPage", true, false)[0]
 	for tab: String in shots:
@@ -301,8 +304,13 @@ func _character_shots() -> void:
 			page._pick("hoodie")
 		elif tab == "feet":
 			page._pick("rain_boots")
-		page._still = 10.0
-		await wait(0.35)
+		page._still = 60.0
+		await wait(0.3)
+		for i in 200:
+			if page.portraits._queue.is_empty():
+				break
+			await wait(0.1)
+		await wait(0.2)
 		await snap(shots[tab])
 	menu._title()
 

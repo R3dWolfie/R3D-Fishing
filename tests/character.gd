@@ -198,7 +198,7 @@ func _explore_progress() -> void:
 func _layout(page: CharacterPage) -> void:
 	var frame: Control = main.menu._root.get_child(0).get_child(0)
 	var spill := PackedStringArray()
-	for tab: String in ["animal"] + Wardrobe.SLOTS.keys() + ["achievements"]:
+	for tab: String in ["animal", "body", "features", "hair"] + Wardrobe.SLOTS.keys() + ["achievements"]:
 		page.select_tab(tab)
 		await wait(0.12)
 		if frame.size != Menu.SIZE or not frame.get_global_rect().encloses(page.get_global_rect()):
@@ -210,7 +210,7 @@ func _layout(page: CharacterPage) -> void:
 					spill.append("%s %s" % [tab, line.text])
 		if page._list.size.x > page._scroll.size.x:
 			spill.append("%s has horizontal overflow" % tab)
-	check(spill.is_empty(), "all nine tabs fit in 900 x 600 %s" % [spill])
+	check(spill.is_empty(), "all the tabs fit in 900 x 600 %s" % [spill])
 
 
 func _pack_and_reload() -> void:

@@ -622,7 +622,7 @@ func _hair_of(k: Soft, kind: String, c: Dictionary) -> void:
 		cap(k, fig, func(yaw: float) -> float: return lerpf(back, front, smoothstep(0.2, 0.8, cos(yaw))) + 0.05 * sin(yaw * 14.0), 0.035, hair, 7, 42, true)
 	var locks := func(long: float) -> void:
 		for s: float in [-1.0, 1.0]:
-			k.drop(fig.head_at(1.06 * s, 0.6, 0.0), fig.head_at(1.12 * s, 0.0, 0.03) + Vector3(0, -long, -0.01), 0.1, 0.055, hair.darkened(0.04), true, Vector3(s, 0, -0.6).normalized())
+			k.drop(fig.head_at(1.2 * s, 0.6, 0.0), fig.head_at(1.24 * s, 0.0, 0.03) + Vector3(0, -long, -0.01), 0.1, 0.055, hair.darkened(0.04), true, Vector3(s, 0, -0.6).normalized())
 	match kind:
 		"tuft":
 			for i in 3:

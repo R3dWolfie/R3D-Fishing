@@ -52,7 +52,7 @@ const SHAPES := {
 	"horns": {"own": "Its own", "none": "None", "small": "Small", "dragon": "Dragon", "ram": "Ram", "unicorn": "Unicorn", "antlers": "Antlers", "nose": "Nose horn", "antennae": "Antennae", "halo": "Halo"},
 }
 
-const SLOTS := {"hat": "Hats", "face": "Faces", "neck": "Necks", "top": "Tops", "bottom": "Bottoms", "hands": "Hands", "feet": "Feet", "back": "Backs"}
+const SLOTS := {"hat": "Hats", "face": "Glasses", "neck": "Necks", "top": "Tops", "bottom": "Bottoms", "hands": "Hands", "feet": "Feet", "back": "Backs"}
 
 ## `price` is bought with money, `trophy` comes with that achievement, neither is free.
 ## `dye` is the colour it starts in.

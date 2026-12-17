@@ -2,76 +2,98 @@ class_name CharacterPage
 extends HBoxContainer
 ## The saved outfit and a separate fitting room.
 
-const STAGE := Color("244b58")
+const STAGE := Color("8fc9c4")
 const CARD := Color("eee1bc")
 const SELECTED := Color("def1db")
 const MUTED := Color("566866")
-const SWATCHES := ["Brown", "Red", "Blue", "Leaf", "Purple", "Cream", "Charcoal", "White", "Grey", "Pink",
-	"Yellow", "Orange", "Dark brown", "Denim", "Teal", "Mint", "Lavender", "Wine"]
+## Which shapes and colours each page about your body has.
+const PAGES := {"body": ["body", "pattern", "ears", "tail"], "features": ["eye_style", "mouth", "cheeks"], "hair": ["hair", "horns"]}
+const PAINTS := {"animal": ["fur", "mark", "inner"], "body": ["fur", "mark", "inner"], "features": ["eyes", "nose"], "hair": ["hair_color", "horn_color"]}
+const TITLES := {"body": "Size", "pattern": "Markings", "ears": "Ears", "tail": "Tail", "eye_style": "Eyes", "mouth": "Mouth", "cheeks": "Cheeks", "hair": "Hair", "horns": "Horns"}
 
 
+## Takes small pictures of characters, a few each frame, and hangs them up when they're done.
 class Portraits extends Node:
-	var _pieces := {}
-	var _animals := {}
-	var _head: SubViewport
+	const SIZE := Vector2i(120, 104)
+	const BOOTHS := 3
+	## Where the camera looks: height, how much of it, and how far you're turned.
+	const FRAMES := {
+		"head": [1.17, 1.3, -0.3], "hat": [1.32, 1.35, -0.3], "face": [1.08, 1.0, -0.3], "neck": [0.78, 0.85, -0.3], "top": [0.6, 1.0, -0.3],
+		"bottom": [0.36, 0.85, -0.3], "hands": [0.55, 1.0, -0.3], "feet": [0.2, 0.62, -0.45], "back": [0.75, 1.5, PI + 0.5], "tail": [0.6, 1.25, PI + 0.7],
+		"body": [0.82, 1.75, -0.3], "pattern": [0.82, 1.75, -0.45], "ears": [1.32, 1.4, -0.3], "hair": [1.18, 1.45, -0.45], "horns": [1.3, 1.4, -0.3],
+		"eye_style": [1.1, 0.72, -0.2], "mouth": [1.0, 0.62, -0.2], "cheeks": [1.05, 0.8, -0.3],
+	}
+	var _done := {}
+	var _queue: Array = []
+	var _booths: Array = []
 
-	func head(look: Dictionary) -> Texture2D:
-		var face := look.duplicate(true)
-		face.wear = {}
-		if _head == null or _head.get_node("Critter").look != face:
-			if _head != null:
-				_head.queue_free()
-			_head = _draw(face, "head")
-		return _head.get_texture()
+	## Puts the picture in `property` of `on`, now or in a moment. The old one stays until then.
+	func hang(on: Object, property: String, look: Dictionary, frame: String) -> void:
+		var key := "%s %s" % [frame, look]
+		on.set_meta("portrait", key)
+		if _done.has(key):
+			on.set(property, _done[key])
+			return
+		for job: Dictionary in _queue:
+			if job.key == key:
+				job.walls.append([weakref(on), property])
+				return
+		_queue.append({"key": key, "look": look.duplicate(true), "frame": frame, "walls": [[weakref(on), property]]})
 
-	func animal(id: String) -> Texture2D:
-		if not _animals.has(id):
-			_animals[id] = _draw(CharacterPage.animal_look(id), "head")
-		return _animals[id].get_texture()
+	func forget() -> void:
+		_queue.clear()
+		if _done.size() > 300:
+			_done.clear()
 
-	func piece(id: String) -> Texture2D:
-		if not _pieces.has(id):
-			var look := Wardrobe.plain()
-			look.wear = {}
-			var slot := ""
-			if not id.is_empty():
-				var info: Dictionary = Wardrobe.CLOTHES[id]
-				slot = info.slot
-				look.wear[slot] = [id, info.dye]
-			_pieces[id] = _draw(look, slot)
-		return _pieces[id].get_texture()
+	func _process(_delta: float) -> void:
+		if _queue.is_empty() or DisplayServer.get_name() == "headless":
+			return
+		if _booths.is_empty():
+			for i in BOOTHS:
+				_booths.append(_booth())
+		for booth: Dictionary in _booths:
+			if not booth.busy:
+				while not _queue.is_empty():
+					var job: Dictionary = _queue.pop_front()
+					if job.walls.any(func(w: Array) -> bool: return _wanted(w, job.key)):
+						_take(booth, job)
+						break
 
-	func _draw(look: Dictionary, slot: String) -> SubViewport:
+	func _wanted(wall: Array, key: String) -> bool:
+		var on: Object = wall[0].get_ref()
+		return on != null and on.get_meta("portrait", "") == key
+
+	func _booth() -> Dictionary:
 		var vp := SubViewport.new()
-		vp.size = Vector2i(74, 62)
+		vp.size = SIZE
+		vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # it would glide from pose to pose
 		vp.transparent_bg = true
-		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		CharacterPage.light(vp)
-
-		var center := 0.84
-		var span := 2.1
-		var yaw := -0.18
-		match slot:
-			"head", "hat", "face":
-				center = 1.35
-				span = 1.07 if slot == "hat" else 0.9
-			"neck", "top":
-				center = 0.88
-				span = 1.2
-			"bottom", "feet":
-				center = 0.34
-				span = 0.85
-			"back":
-				yaw = PI + 0.45
-		CharacterPage.camera(vp, center, span, 0.10)
+		var cam := CharacterPage.camera(vp, 1.0, 1.0, 0.1)
 		var model := Critter.new()
-		model.name = "Critter"
-		model.look = look
-		model.rotation.y = yaw
 		vp.add_child(model)
 		add_child(vp)
 		model.set_process(false)
-		return vp
+		return {"view": vp, "cam": cam, "model": model, "busy": false}
+
+	func _take(booth: Dictionary, job: Dictionary) -> void:
+		booth.busy = true
+		var at: Array = FRAMES[job.frame]
+		booth.cam.size = at[1]
+		booth.cam.position.y = at[0] + 0.1
+		booth.model.rotation.y = at[2]
+		booth.model.dress(job.look)
+		booth.view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var picture: Image = booth.view.get_texture().get_image()
+		booth.busy = false
+		if picture == null or picture.is_empty():
+			return
+		_done[job.key] = ImageTexture.create_from_image(picture)
+		for wall: Array in job.walls:
+			if _wanted(wall, job.key):
+				wall[0].get_ref().set(wall[1], _done[job.key])
 
 
 var portraits: Portraits
@@ -84,10 +106,13 @@ var _tray: VBoxContainer
 var _tabs := {}
 var _cards := {}
 var _achievement_rows := {}
-var _swatches := {}
+var _swatches: Array[Button] = []
+var _paints := {}            # which colour -> its button
+var _paint := "fur"
 var _buy: Button
 var _details: Label
 var _wallet: Label
+var _voice: Label
 var _picked := ""
 var _hovered := ""
 var _hovering := false
@@ -96,11 +121,11 @@ var _card_plain := UiKit.box(CARD, UiKit.INK, 3)
 var _card_try := UiKit.box(CARD.lightened(0.12), Color("a86d33"), 3)
 var _dragging := false
 var _still := 0.0
+var _redraw := -1.0
 
 
 static func animal_look(id: String) -> Dictionary:
-	var def: Dictionary = Wardrobe.ANIMALS[id]
-	return {"animal": id, "fur": def.fur, "mark": def.mark, "eyes": 6, "wear": {}}
+	return Wardrobe.of_animal(id)
 
 
 static func light(vp: SubViewport, background := Color.TRANSPARENT) -> void:
@@ -126,13 +151,14 @@ static func light(vp: SubViewport, background := Color.TRANSPARENT) -> void:
 	vp.add_child(fill)
 
 
-static func camera(vp: SubViewport, center: float, span: float, rise: float) -> void:
+static func camera(vp: SubViewport, center: float, span: float, rise: float) -> Camera3D:
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = span
 	cam.basis = Basis.looking_at(Vector3(0.0, -rise, 5.0))
 	cam.position = Vector3(0.0, center + rise, -5.0)
 	vp.add_child(cam)
+	return cam
 
 
 func _ready() -> void:
@@ -141,13 +167,14 @@ func _ready() -> void:
 	_stage()
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 9)
+	right.add_theme_constant_override("separation", 6)
 	add_child(right)
-	var tabs := UiKit.row(right, 3)
-	_add_tab(tabs, "animal", "Animal")
+	var you := UiKit.row(right, 4)
+	for pair: Array in [["animal", "Animal"], ["body", "Body"], ["features", "Face"], ["hair", "Hair"], ["achievements", "Achievements"]]:
+		_add_tab(you, pair[0], pair[1])
+	var clothes := UiKit.row(right, 4)
 	for slot: String in Wardrobe.SLOTS:
-		_add_tab(tabs, slot, Wardrobe.SLOTS[slot])
-	_add_tab(tabs, "achievements", "Achievements")
+		_add_tab(clothes, slot, Wardrobe.SLOTS[slot], Color("8a6a5c"))
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -160,6 +187,7 @@ func _ready() -> void:
 	_tray = VBoxContainer.new()
 	_tray.add_theme_constant_override("separation", 6)
 	right.add_child(_tray)
+	portraits.forget()
 	select_tab("animal")
 	Save.changed.connect(_refresh)
 	Save.see_clothes()
@@ -183,11 +211,12 @@ func _stage() -> void:
 	holder.gui_input.connect(_turn)
 	frame.add_child(holder)
 	_viewport = SubViewport.new()
+	_viewport.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_viewport.gui_disable_input = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	holder.add_child(_viewport)
 	light(_viewport, STAGE)
-	camera(_viewport, 0.86, 2.73, 0.92)
+	camera(_viewport, 0.92, 2.5, 0.8)
 	var plinth := MeshInstance3D.new()
 	var shape := CylinderMesh.new()
 	shape.top_radius = 0.83
@@ -196,7 +225,7 @@ func _stage() -> void:
 	shape.radial_segments = 24
 	plinth.mesh = shape
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("61938d")
+	mat.albedo_color = Color("f0dcae")
 	mat.roughness = 0.95
 	plinth.material_override = mat
 	plinth.position.y = -0.075
@@ -209,9 +238,13 @@ func _stage() -> void:
 	var hint := _words("Drag to turn", 18, MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(hint)
-	var surprise := UiKit.button("Surprise me")
-	surprise.pressed.connect(_surprise)
-	left.add_child(surprise)
+	var row := UiKit.row(left, 6)
+	for pair: Array in [["Surprise me", _surprise], ["Start over", _start_over]]:
+		var b := UiKit.button(pair[0], UiKit.SEA if pair[1] == _surprise else Color("8a6a5c"))
+		b.add_theme_font_size_override("font_size", 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(pair[1])
+		row.add_child(b)
 
 
 func _turn(event: InputEvent) -> void:
@@ -225,12 +258,16 @@ func _turn(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_still = maxf(0.0, _still - delta)
 	if not _dragging and _still <= 0.0:
-		_model.rotate_y(delta * 0.48)
+		_model.rotate_y(delta * 0.4)
+	if _redraw > 0.0:
+		_redraw -= delta
+		if _redraw <= 0.0:
+			_draw_cards()
 
 
-func _add_tab(parent: Control, id: String, title: String) -> void:
-	var b := _button(title, UiKit.SEA, 20, 5)
-	b.custom_minimum_size.y = 36
+func _add_tab(parent: Control, id: String, title: String, fill := UiKit.SEA) -> void:
+	var b := _button(title, fill, 20, 4)
+	b.custom_minimum_size.y = 34
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(select_tab.bind(id))
 	_tabs[id] = b
@@ -242,7 +279,10 @@ func select_tab(id: String) -> void:
 	_hovering = false
 	_dyes.clear()
 	_swatches.clear()
+	_paints.clear()
 	_cards.clear()
+	_redraw = -1.0
+	_still = 0.0
 	_achievement_rows.clear()
 	UiKit.clear(_list)
 	UiKit.clear(_tray)
@@ -252,6 +292,7 @@ func select_tab(id: String) -> void:
 		b.set_pressed_no_signal(key == tab)
 	match tab:
 		"animal": _animals()
+		"body", "features", "hair": _shapes()
 		"achievements": _achievements()
 		_: _clothes()
 	_refresh()
@@ -273,36 +314,137 @@ static func _words(title: String, font_size: int, color := UiKit.INK) -> Label:
 	return label
 
 
-func _grid(gap: int) -> GridContainer:
+func _grid(gap: int, columns := 4) -> GridContainer:
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", gap)
 	grid.add_theme_constant_override("v_separation", gap)
 	_list.add_child(grid)
 	return grid
 
 
+## A small card with a picture and a name under it.
+func _small_card(grid: GridContainer, key: String, title: String, chosen: Callable) -> void:
+	var b := _button("", CARD, 16, 2)
+	b.add_theme_stylebox_override("hover", _card_try)
+	b.add_theme_stylebox_override("pressed", UiKit.box(SELECTED, UiKit.good(), 2))
+	b.custom_minimum_size = Vector2(84, 86)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.accessibility_name = title
+	b.pressed.connect(chosen)
+	grid.add_child(b)
+	var content := VBoxContainer.new()
+	content.mouse_filter = MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", -3)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	b.add_child(content)
+	var picture := _picture(content, 60)
+	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var words := _words(title, 16)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_theme_color_override("font_color", UiKit.INK)
+	content.add_child(words)
+	_cards[key] = {"button": b, "picture": picture}
+
+
+func _picture(parent: Control, high: float) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.custom_minimum_size.y = high
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(picture)
+	return picture
+
+
 func _animals() -> void:
-	var grid := _grid(7)
+	var grid := _grid(6, 5)
 	for id: String in Wardrobe.ANIMALS:
-		var b := _button(Wardrobe.ANIMALS[id].name, Color("4c7c79"), 22, 7)
-		b.custom_minimum_size = Vector2(106, 53)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.icon = portraits.animal(id)
-		b.add_theme_constant_override("icon_max_width", 38)
-		b.pressed.connect(_choose_animal.bind(id))
-		_cards[id] = {"button": b}
-		grid.add_child(b)
-	for pair: Array in [["fur", "Fur"], ["mark", "Markings"], ["eyes", "Eyes"]]:
-		_color_row(pair[0], pair[1])
+		_small_card(grid, id, Wardrobe.ANIMALS[id].name, _choose_animal.bind(id))
+		portraits.hang(_cards[id].picture, "texture", animal_look(id), "head")
+	var row := UiKit.row(_tray, 6)
+	var title := _words("Voice", 18)
+	title.custom_minimum_size.x = 64
+	row.add_child(title)
+	for pair: Array in [["Lower", -1], ["Higher", 1]]:
+		var b := _button(pair[0], UiKit.SEA, 18, 3)
+		b.toggle_mode = false
+		b.custom_minimum_size = Vector2(76, 30)
+		b.pressed.connect(_tune.bind(pair[1]))
+		row.add_child(b)
+		if pair[1] < 0:
+			_voice = _words("", 18)
+			_voice.custom_minimum_size.x = 84
+			_voice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.add_child(_voice)
+	var listen := _button("Listen", Color("d08a4a"), 18, 3)
+	listen.toggle_mode = false
+	listen.custom_minimum_size = Vector2(90, 30)
+	listen.pressed.connect(func() -> void: Talk.sample(Save.look_of_me))
+	row.add_child(listen)
+	_palette(PAINTS.animal)
 
 
-func _choose_animal(id: String) -> void:
-	if Save.look_of_me.animal != id:
-		var look := animal_look(id)
-		look.wear = Save.look_of_me.wear.duplicate(true)
-		Save.set_look(look)
+func _tune(by: int) -> void:
+	var look := Save.look_of_me.duplicate(true)
+	look.voice = clampi(look.voice + by, -3, 3)
+	Save.set_look(look)
+	Talk.sample(look)
 	_refresh()
+
+
+## Another animal keeps what you changed about the last one.
+func _choose_animal(id: String) -> void:
+	var now: Dictionary = Save.look_of_me
+	if now.animal != id:
+		var was := animal_look(now.animal)
+		var look := animal_look(id)
+		for key: String in was:
+			if key not in ["animal", "wear"] and now[key] != was[key]:
+				look[key] = now[key]
+		look.wear = now.wear.duplicate(true)
+		Save.set_look(look)
+		Talk.sample(look)
+	_refresh()
+
+
+func _start_over() -> void:
+	var look := animal_look(Save.look_of_me.animal)
+	look.wear = Save.look_of_me.wear.duplicate(true)
+	Save.set_look(look)
+	_redraw = 0.05
+	_refresh()
+
+
+func _shapes() -> void:
+	for key: String in PAGES[tab]:
+		_list.add_child(_words(TITLES[key], 21))
+		var grid := _grid(5, 6)
+		for id: String in Wardrobe.SHAPES[key]:
+			_small_card(grid, key + ":" + id, Wardrobe.SHAPES[key][id], _choose_shape.bind(key, id))
+	_palette(PAINTS[tab])
+	_draw_cards()
+
+
+func _choose_shape(key: String, id: String) -> void:
+	var look := Save.look_of_me.duplicate(true)
+	look[key] = id
+	Save.set_look(look)
+	_redraw = 0.2
+	_refresh()
+
+
+## Every choice as it would look on you, without the clothes that hide it.
+func _draw_cards() -> void:
+	if not PAGES.has(tab):
+		return
+	for name_: String in _cards:
+		var key := name_.get_slice(":", 0)
+		var look := Save.look_of_me.duplicate(true)
+		look[key] = name_.get_slice(":", 1)
+		look.wear = {}
+		portraits.hang(_cards[name_].picture, "texture", look, key)
 
 
 func _clothes() -> void:
@@ -312,7 +454,7 @@ func _clothes() -> void:
 	for id: String in Wardrobe.CLOTHES:
 		if Wardrobe.CLOTHES[id].slot == tab:
 			_clothing_card(grid, id)
-	_color_row("dye", "Colour")
+	_palette([])
 	var line := UiKit.row(_tray, 8)
 	_details = _words("", 17, MUTED)
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -357,13 +499,11 @@ func _clothing_card(grid: GridContainer, id: String) -> void:
 	content.mouse_filter = MOUSE_FILTER_IGNORE
 	content.add_theme_constant_override("separation", 0)
 	margin.add_child(content)
-	var picture := TextureRect.new()
-	picture.texture = portraits.piece(id)
-	picture.custom_minimum_size.y = 50
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.mouse_filter = MOUSE_FILTER_IGNORE
-	content.add_child(picture)
+	var picture := _picture(content, 54)
+	var dressed := animal_look("otter") if tab not in ["back"] else animal_look("cat")
+	if not id.is_empty():
+		dressed.wear[tab] = [id, piece.dye]
+	portraits.hang(picture, "texture", dressed, tab)
 	var name_label := _words(title, 18)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -415,19 +555,34 @@ func _with_piece(id: String) -> Dictionary:
 	return look
 
 
-func _color_row(key: String, title: String) -> void:
-	var row := UiKit.row(_tray, 3)
-	var name_label := _words(title, 18)
-	name_label.custom_minimum_size.x = 72
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(name_label)
-	var buttons: Array[Button] = []
+## All colours, and above them what you're painting if there's more than one thing.
+func _palette(paints: Array) -> void:
+	if not paints.is_empty():
+		_paint = paints[0]
+		var row := UiKit.row(_tray, 6)
+		for key: String in paints:
+			var b := _button(Wardrobe.PAINTS[key], Color("8a6a5c"), 18, 3)
+			b.custom_minimum_size.y = 30
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_constant_override("icon_max_width", 18)
+			b.pressed.connect(func() -> void:
+				_paint = key
+				_refresh())
+			row.add_child(b)
+			_paints[key] = b
+	else:
+		_paint = "dye"
+	var grid := GridContainer.new()
+	grid.columns = 18
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	_tray.add_child(grid)
 	for i in Wardrobe.COLORS.size():
 		var fill := Wardrobe.color(i)
-		var b := _button("", fill, 18, 0)
-		b.custom_minimum_size = Vector2(23, 25)
-		b.tooltip_text = SWATCHES[i]
-		b.accessibility_name = SWATCHES[i]
+		var b := _button("", fill, 17, 0)
+		b.custom_minimum_size = Vector2(26, 23)
+		b.tooltip_text = Wardrobe.COLOR_NAMES[i]
+		b.accessibility_name = Wardrobe.COLOR_NAMES[i]
 		var frame := UiKit.box(fill, UiKit.INK, 0)
 		frame.set_border_width_all(2)
 		b.add_theme_stylebox_override("normal", frame)
@@ -435,14 +590,13 @@ func _color_row(key: String, title: String) -> void:
 		var ink := UiKit.INK if fill.get_luminance() > 0.35 else Color.WHITE
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(state, ink)
-		b.pressed.connect(_color.bind(key, i))
-		row.add_child(b)
-		buttons.append(b)
-	_swatches[key] = buttons
+		b.pressed.connect(_color.bind(i))
+		grid.add_child(b)
+		_swatches.append(b)
 
 
-func _color(key: String, index: int) -> void:
-	if key == "dye":
+func _color(index: int) -> void:
+	if _paint == "dye":
 		var id := _hovered if _hovering else _picked
 		if not id.is_empty():
 			_dyes[id] = index
@@ -451,17 +605,26 @@ func _color(key: String, index: int) -> void:
 				Save.set_look(_with_piece(id))
 	else:
 		var look := Save.look_of_me.duplicate(true)
-		look[key] = index
+		look[_paint] = index
 		Save.set_look(look)
+		_redraw = 0.3
 	_refresh()
 
 
-func _show_color(key: String, chosen: int) -> void:
-	for i in Wardrobe.COLORS.size():
-		var b: Button = _swatches[key][i]
+func _show_color(chosen: int) -> void:
+	for i in _swatches.size():
+		var b := _swatches[i]
 		b.disabled = chosen < 0
 		b.text = "✓" if i == chosen else ""
 		b.set_pressed_no_signal(i == chosen)
+	for key: String in _paints:
+		_paints[key].set_pressed_no_signal(key == _paint)
+		var dot := GradientTexture2D.new()
+		dot.width = 16
+		dot.height = 16
+		dot.gradient = Gradient.new()
+		dot.gradient.colors = PackedColorArray([Wardrobe.color(Save.look_of_me[key]), Wardrobe.color(Save.look_of_me[key])])
+		_paints[key].icon = dot
 
 
 func _achievements() -> void:
@@ -497,8 +660,13 @@ func _refresh() -> void:
 		"animal":
 			for id: String in _cards:
 				_cards[id].button.set_pressed_no_signal(id == Save.look_of_me.animal)
-			for key: String in _swatches:
-				_show_color(key, Save.look_of_me[key])
+			_voice.text = ["Lowest", "Lower", "A bit low", "Normal", "A bit high", "Higher", "Highest"][Save.look_of_me.voice + 3]
+			_show_color(Save.look_of_me[_paint])
+			_show(Save.look_of_me)
+		"body", "features", "hair":
+			for id: String in _cards:
+				_cards[id].button.set_pressed_no_signal(id.get_slice(":", 1) == Save.look_of_me[id.get_slice(":", 0)])
+			_show_color(Save.look_of_me[_paint])
 			_show(Save.look_of_me)
 		"achievements":
 			_refresh_achievements()
@@ -528,7 +696,7 @@ func _refresh_fitting() -> void:
 	for id: String in _cards:
 		var b: Button = _cards[id].button
 		b.add_theme_stylebox_override("normal", _card_try if id == preview and id != worn[0] else _card_plain)
-	_show_color("dye", _dye(preview) if not preview.is_empty() else -1)
+	_show_color(_dye(preview) if not preview.is_empty() else -1)
 	var piece: Dictionary = Wardrobe.CLOTHES.get(_picked, {})
 	var can_buy := piece.has("price") and not Save.can_wear(_picked)
 	_wallet.text = "$%d" % Save.money
@@ -571,10 +739,13 @@ func _show(look: Dictionary) -> void:
 
 
 func _surprise() -> void:
-	var animal: String = Wardrobe.ANIMALS.keys().pick_random()
-	var look := animal_look(animal)
-	for key: String in ["fur", "mark", "eyes"]:
-		look[key] = randi_range(0, Wardrobe.COLORS.size() - 1)
+	var look := animal_look(Wardrobe.ANIMALS.keys().pick_random())
+	for key: String in Wardrobe.SHAPES:
+		if randf() < (0.35 if key != "eye_style" else 0.7):
+			look[key] = Wardrobe.SHAPES[key].keys().pick_random()
+	for key: String in Wardrobe.PAINTS:
+		if randf() < 0.45:
+			look[key] = randi_range(0, Wardrobe.COLORS.size() - 1)
 	var pool := {}
 	for slot: String in Wardrobe.SLOTS:
 		pool[slot] = [""]

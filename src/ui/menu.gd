@@ -198,8 +198,8 @@ func _title() -> void:
 
 func _character_button() -> Button:
 	var b := UiKit.button("Character")
-	b.icon = _portraits.head(Save.look_of_me)
-	b.add_theme_constant_override("icon_max_width", 34)
+	_portraits.hang(b, "icon", Save.look_of_me, "head")
+	b.add_theme_constant_override("icon_max_width", 40)
 	b.add_theme_constant_override("h_separation", 7)
 	b.pressed.connect(_character)
 	var dot := UiKit.label("", 16, UiKit.INK, false)
