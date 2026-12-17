@@ -20,6 +20,7 @@ var ships: Dictionary = {}
 var berths: Dictionary = {}                 # dock -> ship using it right now
 var homes: Dictionary = {}                  # dock -> ship that its bell calls
 var riders: Dictionary = {}                 # peer -> ship
+var latest: Ship                            # the one we were last aboard, for the compass
 var _removing: Dictionary = {}              # dock -> peer taking it down
 var _next_id := 1
 var _cooldowns: Dictionary = {}
@@ -47,6 +48,7 @@ func reset() -> void:
 	berths.clear()
 	homes.clear()
 	riders.clear()
+	latest = null
 	_removing.clear()
 	_pending.clear()
 	_cooldowns.clear()
@@ -791,6 +793,8 @@ func _physics_process(delta: float) -> void:
 	var host := multiplayer.is_server()
 	var me := world.me
 	var my_ship := aboard(me.id) if me != null else null
+	if my_ship != null:
+		latest = my_ship
 	var move := Vector2.ZERO
 	var rise := 0.0
 	if my_ship != null and not me.frozen and not Controls.menu_open:

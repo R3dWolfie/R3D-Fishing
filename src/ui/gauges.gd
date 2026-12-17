@@ -84,7 +84,7 @@ func _draw() -> void:
 		_text(Vector2(mid - 180, low * 0.44), "!", 72, UiKit.alarm(), HORIZONTAL_ALIGNMENT_CENTER, 360)
 
 
-## Compass letters plus the two places worth finding: home (or your bed) and the light.
+## Compass letters plus the places worth finding: home (or your bed), the light and your ship.
 func _compass(at: Vector2, me: Player) -> void:
 	var half := 230.0
 	for i in 8:
@@ -92,6 +92,9 @@ func _compass(at: Vector2, me: Player) -> void:
 		if absf(off) < 1.1:
 			_text(at + Vector2(off / 1.1 * half - 20, 0), ["N", "ne", "E", "se", "S", "sw", "W", "nw"][i], 24 if i % 2 == 0 else 16, Color(UiKit.FOAM, 1.0 - absf(off) / 1.3), HORIZONTAL_ALIGNMENT_CENTER, 40)
 	var marks := [[hud.world._spawn_point(me.id), UiKit.GOLD], [Scenery.LIGHTHOUSE, UiKit.alarm()]]
+	var ship: Ship = hud.world.shipyard.latest
+	if is_instance_valid(ship) and ship.rider(me.id) < 0:
+		marks.append([ship.global_position, Color("f3c98d")])
 	for m: Array in marks:
 		var to: Vector3 = m[0] - me.global_position
 		if Vector2(to.x, to.z).length() < 12.0:

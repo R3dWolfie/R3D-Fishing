@@ -964,6 +964,16 @@ func _draw_marks(chart: TextureRect) -> void:
 	for p: Base.Piece in world.base.pieces.values():
 		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
 			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)
+	for ship: Ship in world.shipyard.ships.values():
+		# A little hull with the bow where it points.
+		var at: Vector2 = spot.call(ship.global_position)
+		var bow := Vector2(-sin(ship.rotation.y), -cos(ship.rotation.y))
+		var beam := bow.orthogonal()
+		for size: float in [1.0, 0.62]:
+			var hull := PackedVector2Array([at + bow * 11.0 * size, at + beam * 5.5 * size + bow * 2.0 * size, at + beam * 4.5 * size - bow * 8.0 * size, at - beam * 4.5 * size - bow * 8.0 * size, at - beam * 5.5 * size + bow * 2.0 * size])
+			chart.draw_colored_polygon(hull, UiKit.INK if size == 1.0 else (Color("f3c98d") if ship.kind == Ship.ACORN else Color("8fd0c8")))
+		chart.draw_string_outline(font, at + Vector2(11, 6), ship.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
+		chart.draw_string(font, at + Vector2(11, 6), ship.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f3c98d"))
 	for id: int in world.players:
 		var p: Player = world.players[id]
 		var at: Vector2 = spot.call(p.global_position)
