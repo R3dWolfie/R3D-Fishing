@@ -86,6 +86,8 @@ The host's computer keeps the world (three slots). Each player keeps their own p
 
 The map and the goal: `docs/MAP.md`.
 
+Buy **First sparks** to make a hand crank, store power in jars, and light your base. [Electricity](docs/POWER.md) covers cables, the workshop, and power for mods.
+
 ## Ideas
 
 Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. Line and air tank upgrades in the Ideas window belong to your own pack.
@@ -123,6 +125,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
+    tools/test.sh power            # spark grids, cables, jars, and co-op cranking
     tools/test.sh character        # outfits, achievements, and the Character page
     tools/test.sh rods             # rod unlocks, fishing traits, saves, and picker
     tools/rods.sh /tmp/rods        # the rod display and picker on a hidden screen

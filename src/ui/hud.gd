@@ -55,6 +55,7 @@ func _ready() -> void:
 	_root.add_child(_feed)
 
 	_prompt = _centered(UiKit.label("", 26), 0.62)
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note = _centered(UiKit.label("", 30, UiKit.GOLD), 0.3)
 
 	_when = UiKit.label("", 20)
@@ -361,6 +362,8 @@ func _prompts() -> void:
 		panels.open("map")
 		return
 	_prompt.text = Controls.say(me.hands.prompt)
+	if me.hands.power_hint:
+		_prompt.text += ("\n" if _prompt.text else "") + me.hands.power_hint
 	if me.held == "hammer" and not (me.companion != null and me.companion.mounted):
 		var b := me.hands.builder
 		if b.kind.is_empty():
@@ -374,7 +377,7 @@ func _prompts() -> void:
 				parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
 			_build_hint.text = "%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)]
 			if Settings.now.build_help:
-				_build_hint.text += "\n" + Controls.say("LMB  Place    R  Turn    RMB  Pieces    X  Take down")
+				_build_hint.text += "\n" + Controls.say("LMB  Pick ends    RMB  Pieces    X  Cancel cable" if b.kind == "power_cable" else "LMB  Place    R  Turn    RMB  Pieces    X  Take down")
 			if b.why and _prompt.text.is_empty():
 				_prompt.text = b.why
 

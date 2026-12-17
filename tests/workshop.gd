@@ -70,21 +70,26 @@ func _power() -> void:
 	var bench := await stand("solder_bench", Vector3(6.0, 1.3, -49.0))
 	var sew := await stand("sewing", Vector3(9.5, 1.3, -49.0))
 	check(printer != null and cnc != null and lathe != null and winder != null and bench != null and sew != null, "a full workshop fits on a deck")
-	check(b.unpowered.size() == 4 and not b.unpowered.has(bench.id), "four machines want power")
+	me().teleport(Vector3(3.0, 1.4, -44.5))
+	await wait(1.0)
+	check(b.power.speed(printer) == 1.0, "the printer works by hand with someone nearby")
 	stock({"filament": 9, "plank": 20, "copper": 9, "gear": 6, "crystal": 3, "fibre": 60, "rope": 4, "glass": 4})
 	b.queue_up(printer.id, recipe("printer", "tugboat"), 1)
 	await wait(2.0)
-	check(printer.data.left > 15.9, "nothing prints without it")
+	check(printer.data.left > 12.5 and printer.data.left < 14.5, "hand printing keeps the original speed")
 	Save.give({"plank": 12, "gear": 4, "copper": 4})
 	var mill := await stand("turbine", Vector3(12.0, 1.3, -55.5))
-	check(mill != null and b.unpowered.is_empty(), "one wind turbine runs them all")
-	await wait(17.0)
+	check(mill != null, "built a wind turbine for the workshop")
+	me().teleport(Vector3(0, 1.4, -56))
+	await wait(1.1)
+	check(b.power.speed(printer) > 1.0, "wind power runs the printer faster without anyone at it")
+	await wait(13.0)
 	check(printer.data.get("out", {}).get("tugboat", 0) == 1, "printed a little tugboat")
 	for id: int in [printer.id, cnc.id, lathe.id, winder.id, mill.id]:
 		b.pieces[id].node.name = b.pieces[id].kind
 	check(b.take_down(mill.id) == "", "took the turbine down")
-	await wait(0.2)
-	check(b.unpowered.size() == 4, "and they stop")
+	await wait(1.1)
+	check(b.power.speed(printer) == 0.0, "an unattended printer rests when the power goes out")
 
 
 func _make() -> void:
@@ -99,9 +104,12 @@ func _make() -> void:
 		if not r.has("seconds") or r.at in ["kiln", "sawbench", "campfire", "sunfurnace"]:
 			continue
 		var at: Array = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == r.at)
+		var station: Base.Piece = at[0]
+		me().teleport(station.pos + Vector3(0, 0.3, 0.7))
 		stock(r.cost)
 		var why := b.queue_up(at[0].id, i, 1)
 		await wait(0.1)
+		b.power.step(1.0, Clock.now)
 		b._run(r.seconds + 1.0, true)
 		await wait(0.1)
 		if why or at[0].data.get("out", {}).get(r.gives, 0) < r.get("count", 1):

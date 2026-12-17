@@ -11,6 +11,7 @@ var kind := ""                   # what we're placing, "" for nothing
 var why := ""                    # why it can't go here
 var target := 0                  # piece we're pointing at, for taking down
 var _turns := 0
+var _wire_from := 0
 var _cell := Vector3i.ZERO
 var _dir := 0
 var _pos := Vector3.ZERO
@@ -38,6 +39,8 @@ func _ready() -> void:
 
 func choose(piece: String) -> void:
 	kind = piece
+	_wire_from = 0
+	why = ""
 	_turns = 0
 	_look_left = 0.0
 
@@ -52,7 +55,11 @@ func run(aimed: Base.Piece) -> void:
 	var base := player.world.base
 	target = aimed.id if aimed != null else 0
 	if Controls.tapped("pick_piece"):
+		_wire_from = 0
 		player.hands.wants_panel.emit("build", 0)
+		return
+	if kind == "power_cable":
+		_cable(aimed)
 		return
 	if Controls.tapped("take_down"):
 		if target == 0:
@@ -88,6 +95,35 @@ func run(aimed: Base.Piece) -> void:
 			player.hands._say(why)
 			Sfx.play("tick", -4.0, 0.6)
 		_look_left = 0.0
+
+
+func _cable(aimed: Base.Piece) -> void:
+	_ghost.visible = false
+	var base := player.world.base
+	if Controls.tapped("take_down"):
+		_wire_from = 0
+	if _wire_from > 0 and not base.pieces.has(_wire_from):
+		_wire_from = 0
+	var hands := player.hands
+	hands.prompt = "LMB  Pick the first post or box" if _wire_from == 0 else "LMB  Pick the other end"
+	if _wire_from > 0 and Power.is_port(aimed) and aimed.id != _wire_from:
+		var cutting: bool = base.power.wires.has(Power.pair(_wire_from, aimed.id))
+		hands.prompt = "LMB  Take cable down" if cutting else "LMB  Hang cable"
+	if not Controls.tapped("reel"):
+		return
+	if not Power.is_port(aimed):
+		hands._say("Aim at a cable post or a power box")
+	elif _wire_from == 0:
+		_wire_from = aimed.id
+		Sfx.play("click", -6.0)
+	else:
+		var no: String = base.power.connect_ends(_wire_from, aimed.id)
+		if no:
+			hands._say(no)
+		else:
+			_wire_from = 0
+			player.swing()
+			Sfx.play("build", -7.0)
 
 
 func _facing() -> int:

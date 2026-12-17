@@ -41,7 +41,7 @@ static var LIST := {
 	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
 	"table": {"name": "Table", "tab": "Home", "slot": "free", "cost": {"plank": 3}, "size": Vector3(1.5, 0.8, 1.0)},
 	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5), "seat": 0.48},
-	"turbine": {"name": "Wind turbine", "tab": "Workshop", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Power for up to 5 machines within 18 m"},
+	"turbine": {"name": "Wind turbine", "tab": "Workshop", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Makes sparks when the wind blows"},
 	"solder_bench": {"name": "Electronics bench", "tab": "Workshop", "slot": "free", "cost": {"plank": 5, "copper": 2, "glass": 1}, "size": Vector3(1.7, 1.4, 0.75), "station": true, "dry": true, "about": "Circuit boards for the bigger machines"},
 	"winder": {"name": "Filament winder", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 2, "gear": 2}, "size": Vector3(1.3, 1.4, 0.7), "station": true, "power": true, "dry": true, "about": "Turns plant fibre into filament for the printer"},
 	"printer": {"name": "3D printer", "tab": "Workshop", "slot": "free", "cost": {"copper": 3, "gear": 3, "circuit": 2, "glass": 1}, "size": Vector3(1.1, 1.9, 0.8), "station": true, "power": true, "dry": true, "about": "Pots, vases, lamps, figurines of your fish"},
@@ -75,8 +75,23 @@ static var LIST := {
 	"trophy": {"name": "Trophy board", "tab": "Home", "slot": "free", "cost": {"plank": 2}, "size": Vector3(1.3, 2.1, 0.2), "dry": true, "about": "For the fish you're proudest of, with your name on it"},
 	"castle": {"name": "Sand castle", "slot": "free", "cost": {}, "size": Vector3(0.3, 0.3, 0.3)},
 	"tank": {"name": "Fish tank", "tab": "Home", "slot": "free", "cost": {"glass": 3, "copper": 1}, "size": Vector3(1.5, 1.3, 0.8), "dry": true, "about": "Show off your best catch"},
+	"hand_crank": {"name": "Hand crank", "tab": "Power", "slot": "free", "cost": {"plank": 8, "copper": 4, "gear": 2, "rope": 1}, "size": Vector3(1.15, 1.16, 1.1), "dry": true, "about": "Hold use to make sparks. Room for two friends"},
+	"sunflower_panel": {"name": "Sun flower", "tab": "Power", "slot": "free", "cost": {"plank": 6, "copper": 7, "glass": 8}, "size": Vector3(1.85, 2.25, 1.85), "dry": true, "about": "Follows the sun and folds its petals at night. Give it open sky"},
+	"sail_wheel": {"name": "Sail wheel", "tab": "Power", "slot": "free", "cost": {"plank": 12, "copper": 6, "gear": 3, "rope": 4, "fibre": 12}, "size": Vector3(2.45, 3.62, 1.4), "dry": true, "about": "Catches the breeze in five cloth sails"},
+	"tide_wheel": {"name": "Tide wheel", "tab": "Power", "slot": "free", "cost": {"plank": 10, "copper": 9, "gear": 4, "scrap": 2}, "size": Vector3(1.48, 1.92, 1.52), "wet": true, "about": "Steady sparks on the sea floor. Makes more in deeper water"},
+	"spark_jar": {"name": "Spark jar", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 4, "glass": 5}, "size": Vector3(0.82, 1.0, 0.82), "dry": true, "about": "Holds 180 sparks"},
+	"spark_bank": {"name": "Big spark jar", "tab": "Power", "slot": "free", "cost": {"plank": 8, "copper": 12, "glass": 12, "crystal": 2}, "size": Vector3(1.28, 1.22, 1.28), "dry": true, "about": "Holds 720 sparks for long nights"},
+	"wire_post": {"name": "Cable post", "tab": "Power", "slot": "free", "cost": {"plank": 4, "copper": 2}, "size": Vector3(0.72, 2.05, 0.72), "about": "Hang up to four cables on it"},
+	"power_cable": {"name": "Copper cable", "tab": "Power", "slot": "cable", "cost": {"rope": 1, "copper": 2}, "about": "Click one post or box, then another within 16 m"},
+	"shell_lamp": {"name": "Shell lamp", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 2, "glass": 2}, "size": Vector3(0.98, 0.82, 0.64), "dry": true, "small": true, "about": "A little pool of amber light"},
+	"petal_lamp": {"name": "Petal lamp", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 3, "glass": 3}, "size": Vector3(0.92, 1.82, 0.92), "dry": true, "about": "A warm lamp under pink petals"},
+	"string_lights": {"name": "String lights", "tab": "Power", "slot": "free", "cost": {"plank": 6, "copper": 4, "glass": 4, "rope": 2}, "size": Vector3(3.18, 2.42, 0.42), "dry": true, "about": "Seven little glass lanterns between two posts"},
+	"garden_pump": {"name": "Garden pump", "tab": "Power", "slot": "free", "cost": {"plank": 4, "copper": 6, "gear": 3, "rope": 2}, "size": Vector3(1.06, 1.04, 1.12), "dry": true, "about": "Waters planters within 4.5 m from a rain barrel within 9 m"},
+	"music_box": {"name": "Music box", "tab": "Power", "slot": "free", "cost": {"plank": 5, "copper": 5, "gear": 3, "glass": 2}, "size": Vector3(0.85, 0.97, 0.86), "dry": true, "small": true, "about": "Plays a quiet tune when it has sparks"},
+	"power_switch": {"name": "Switch", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 3, "gear": 1}, "size": Vector3(0.72, 0.98, 0.75), "dry": true, "about": "Turns the grid's appliances on or off"},
+	"dusk_sensor": {"name": "Dusk sensor", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 4, "glass": 3}, "size": Vector3(0.72, 0.91, 0.67), "dry": true, "about": "Turns the grid's electric lights on at dusk"},
 }
-const TABS := ["Structure", "Work", "Workshop", "Garden", "Home"]
+const TABS := ["Structure", "Work", "Workshop", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
 const PALE := Color("d9b483")
@@ -122,6 +137,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 
 ## A piece on its own, for icons and for the one you're about to place.
 static func sample(kind: String) -> ArrayMesh:
+	if kind in PowerLooks.NEW:
+		return PowerLooks.sample(kind)
 	match kind:
 		"pod": return pod(0)
 		"roof": return roof(0)
@@ -144,7 +161,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
-	if Workshop.build(k, kind):
+	if PowerLooks.build(k, kind) or Workshop.build(k, kind):
 		return
 	match kind:
 		"floor":

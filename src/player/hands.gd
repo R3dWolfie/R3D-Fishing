@@ -8,6 +8,8 @@ const ARM := 3.8
 
 var player: Player
 var prompt := ""
+var power_hint := ""
+var _crank_wait := 0.0
 var builder := Builder.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
@@ -44,9 +46,9 @@ func _say(text: String) -> void:
 	player.angler.message.emit(text)
 
 
-func aimed_piece() -> Base.Piece:
+func aimed_piece(reach := ARM) -> Base.Piece:
 	var eye := player.eye()
-	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * ARM, player.collision_mask | Trees.PICK_LAYER)
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * reach, player.collision_mask | Trees.PICK_LAYER)
 	ray.collide_with_areas = true
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or not hit.collider.has_meta("piece"):
@@ -56,6 +58,8 @@ func aimed_piece() -> Base.Piece:
 
 func _physics_process(delta: float) -> void:
 	prompt = ""
+	power_hint = ""
+	_crank_wait -= delta
 	_sand_ghost.visible = false
 	_cooldown -= delta
 	if _pending >= 0:
@@ -95,7 +99,12 @@ func _physics_process(delta: float) -> void:
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
+	if player.held == "hammer" and builder.kind == "power_cable":
+		builder.run(aimed_piece(Power.END_REACH))
+		return
 	var piece := aimed_piece()
+	if piece != null and Power.available():
+		power_hint = player.world.base.power.hint(piece)
 	if player.held == "bucket" and not player.swimming:
 		_sand()
 		return
@@ -338,6 +347,30 @@ func _use_piece(p: Base.Piece) -> bool:
 	var d := p.data
 	var go := Controls.tapped("interact")
 	match p.kind:
+		"hand_crank":
+			prompt = "Hold E to crank"
+			if Controls.held("interact") and _crank_wait <= 0.0:
+				_crank_wait = 0.34
+				base.power.crank(p.id)
+			return player.held != "hammer" or Controls.held("interact")
+		"power_switch":
+			prompt = "E  Turn grid off" if d.get("power_on", true) else "E  Turn grid on"
+			if go:
+				base.ask(p.id, "power_toggle")
+		"dusk_sensor":
+			prompt = "E  Let lights stay on by day" if d.get("power_on", true) else "E  Switch lights at dusk"
+			if go:
+				base.ask(p.id, "power_toggle")
+		"shell_lamp", "petal_lamp", "string_lights", "garden_pump", "music_box":
+			var on: bool = d.get("power_on", p.kind != "music_box")
+			if p.kind == "music_box":
+				prompt = "E  Stop music" if on else "E  Play music"
+			else:
+				prompt = "E  Turn off" if on else "E  Turn on"
+			if go:
+				base.ask(p.id, "power_toggle")
+		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post":
+			prompt = Pieces.LIST[p.kind].name
 		"door":
 			prompt = "E  Close" if d.get("open", false) else "E  Open"
 			if go:

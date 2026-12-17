@@ -48,6 +48,11 @@ func on_take_down(_player: int, _kind: String) -> String:
 	return ""
 
 
+## Return a reason to keep a power control or crank from being used.
+func on_power_use(_player: int, _piece: int, _kind: String) -> String:
+	return ""
+
+
 func on_catch(_player: int, _species: int, _weight: float) -> void:
 	pass
 

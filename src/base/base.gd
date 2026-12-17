@@ -68,10 +68,12 @@ class Progress extends Node:
 
 var world: World
 var pieces := {}                  # id -> Piece
-var strangers: Array = []         # saved pieces from mods that aren't loaded
+var strangers: Array = []         # saved pieces this copy cannot load
 var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volume, 2 +x edge, 3 +z edge
 var strength := {}                # slot -> cells away from solid support
-var unpowered := {}               # machines that need a wind turbine and have none
+var unpowered := {}               # animation in older hosts
+var power := Power.new()
+var _animated := {}
 var cleared := {}                 # cells where a floor is set into the ground
 var sleepers := {}                # host: peer -> bed
 var _next_id := 1
@@ -92,6 +94,9 @@ var _progress := Progress.new()
 func _ready() -> void:
 	_progress.name = "CharacterProgress"
 	add_child(_progress)
+	power.name = "Power"
+	add_child(power)
+	Net.left.connect(func(peer: int, _who: String) -> void: power.forget_peer(peer))
 	_wood = Scenery.material()
 	_pool = ShaderMaterial.new()
 	_pool.shader = preload("res://shaders/pool.gdshader")
@@ -116,9 +121,13 @@ func _clear_slots() -> void:
 
 func reset() -> void:
 	for p: Piece in pieces.values():
-		p.node.queue_free()
+		if p.node != null:
+			p.node.queue_free()
 	pieces.clear()
 	strangers.clear()
+	_animated.clear()
+	unpowered.clear()
+	power.clear()
 	sleepers.clear()
 	_next_id = 1
 	_clear_slots()
@@ -329,6 +338,10 @@ func _ground_max(at: Vector3, r: float) -> float:
 
 ## Why a piece can't go here, or "" if it can.
 func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.0) -> String:
+	if kind == "power_cable":
+		return "Hang the cable between two posts or boxes"
+	if kind in PowerLooks.NEW and not Power.available():
+		return "This world has no spark grid"
 	var idea := Ideas.for_piece(kind)
 	if not Ideas.has(idea):
 		return Ideas.price_text(idea)
@@ -455,6 +468,8 @@ static func is_machine(kind: String) -> bool:
 func idle(p: Piece) -> String:
 	if unpowered.has(p.id):
 		return "No power. Build a wind turbine close by"
+	if Power.available() and Pieces.LIST[p.kind].get("power", false) and Power.KINDS.has(p.kind) and power.speed(p) <= 0.0:
+		return "Work nearby by hand or give it sparks"
 	if Pieces.LIST[p.kind].get("sun", false):
 		if not under_sky(p.pos):
 			return "Needs open sky over it"
@@ -831,12 +846,17 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Digging takes a pickaxe"
 	if kind == "dug" and not Save.room_for({"stone": DUG_STONE}):
 		return "Your pack is full"
+	if kind in PowerLooks.NEW and not power.can_assemble(world.me.global_position):
+		return "Build this near a workbench or printer"
 	var level := c.y if Pieces.LIST[kind].slot != "free" else 0
 	var pay := split_cost(price(kind, level), world.me.global_position)
 	if pay.is_empty():
 		return "Not enough materials"
 	Save.take(pay[0])
-	_request_build.rpc_id(1, kind, c, dir, pos, yaw, pay[0], pay[1])
+	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
+	if result != OK and kind in PowerLooks.NEW:
+		Save.give(pay[0])
+		return "Could not reach the host"
 	return ""
 
 
@@ -847,7 +867,7 @@ func take_down(id: int) -> String:
 	var p: Piece = pieces[id]
 	if p.kind == "dug" and is_dug(Pieces.cell_of(world.me.global_position)) and Pieces.cell_of(world.me.global_position) == p.cell:
 		return "You're standing in it"
-	if not Save.room_for(price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)):
+	if not Save.room_for(_refund_cost(p)):
 		return "Your pack is full"
 	_request_remove.rpc_id(1, id)
 	return ""
@@ -922,8 +942,20 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	var peer := Net.sender()
 	var p: Player = world.players.get(peer)
-	if p == null or not Pieces.LIST.has(kind) or not pos.is_finite():
+	if p == null or not Pieces.LIST.has(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
 		return
+	var spark_piece := kind in PowerLooks.NEW
+	if spark_piece:
+		if (peer != 1 and not Net.people.get(peer, {}).get("power", false)) or not Power.paid_for(price(kind, 0), paid, from):
+			return
+		if power.limited(peer, "power build") or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+		if not power.can_assemble(p.global_position):
+			_refund.rpc_id(peer, paid, "Build this near a workbench or printer")
+			return
+		c = Vector3i.ZERO
+		yaw = fposmod(yaw, TAU)
 	dir = posmod(dir, 4)
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why.is_empty():
@@ -953,7 +985,14 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		data = {"items": {}}
 	var id := _next_id
 	_next_id += 1
-	_add.rpc(id, kind, c, dir, pos, yaw, data, true)
+	if spark_piece:
+		# Older guests can keep unknown pieces in snapshots. Live builds need a known kind.
+		_add(id, kind, c, dir, pos, yaw, data, true)
+		for other: int in multiplayer.get_peers():
+			if Net.people.get(other, {}).get("power", false):
+				_add.rpc_id(other, id, kind, c, dir, pos, yaw, data, true)
+	else:
+		_add.rpc(id, kind, c, dir, pos, yaw, data, true)
 	if Trees.SECONDS.has(kind):
 		_count_placement(peer, "planted")
 	elif kind == "castle":
@@ -969,19 +1008,35 @@ func _request_remove(id: int) -> void:
 	var peer := Net.sender()
 	var why := why_keep(id)
 	var p: Piece = pieces.get(id)
+	var wired := Power.is_port(p) and power.wire_count(id) > 0
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
 		if who == null or who.global_position.distance_to(p.pos) > 9.0:
 			why = "Too far away"
+	if why.is_empty() and (p.kind in PowerLooks.NEW or wired) and not power._near(peer, p, Builder.REACH):
+		why = "Too far away"
 	if why.is_empty():
 		var word: Variant = Net.ask_mods("on_take_down", [peer, p.kind])
+		why = word if word is String else ""
+	if why.is_empty() and wired:
+		var word: Variant = Net.ask_mods("on_take_down", [peer, "power_cable"])
 		why = word if word is String else ""
 	if why:
 		_refund.rpc_id(peer, {}, why)
 		return
-	var cost := price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
+	var cost := _refund_cost(p)
 	_remove.rpc(id)
 	_give.rpc_id(peer, cost)
+
+
+func _refund_cost(p: Piece) -> Dictionary:
+	var cost := price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
+	var wires := power.wire_count(p.id) if Power.is_port(p) else 0
+	if wires > 0:
+		var cable := price("power_cable", 0)
+		for item: String in cable:
+			cost[item] = cost.get(item, 0) + cable[item] * wires
+	return cost
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -1008,6 +1063,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if what == "power_toggle":
+		if p != null and who != null:
+			power.toggle(p, peer)
+		return
 	if what == "chop_tree":
 		if p != null and who != null and Trees.SECONDS.has(p.kind) and who.global_position.distance_to(p.pos) <= 9.0:
 			_chop_tree(p, peer, int(with.get("hits", 1)))
@@ -1016,6 +1075,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		_refund.rpc_id(peer, with.get("paid", {}), "It's gone")
 		return
 	if Trees.SECONDS.has(p.kind):
+		return
+	if p.kind in PowerLooks.NEW and what != "paint":
+		return
+	if p.kind in PowerLooks.NEW and not power._near(peer, p, Power.USE_REACH):
 		return
 	var d := p.data
 	match what:
@@ -1237,7 +1300,8 @@ func _check_sleep() -> void:
 	var skipped := world.clock.sleep()
 	world.harvest.skip(skipped)
 	world.beds.skip(skipped)
-	_run(skipped, true)
+	power.fast_forward(skipped)
+	_run(skipped, true, true)
 	_wake.rpc()
 
 
@@ -1246,19 +1310,22 @@ func _check_sleep() -> void:
 func _physics_process(delta: float) -> void:
 	if not Net.active or not multiplayer.is_server():
 		return
+	power.tick(delta)
 	_tick_left -= delta
 	if _tick_left <= 0.0:
 		_tick_left += 0.5
 		_run(0.5, false)
 
 
-func _run(seconds: float, tell_all: bool) -> void:
+func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 	seconds *= Rules.much("growth")
 	var sprinklers: Array[Piece] = []
 	var barrels: Array[Piece] = []
 	var dry: Array[Piece] = []
 	for p: Piece in pieces.values():
-		if _advance(p, seconds) or (tell_all and not p.data.is_empty() and not Trees.SECONDS.has(p.kind)):
+		var step: bool = not skip_grid or not Power.KINDS.get(p.kind, {}).has("speed")
+		var changed: bool = step and _advance(p, seconds)
+		if changed or (tell_all and not p.data.is_empty() and not Trees.SECONDS.has(p.kind)):
 			_tell(p)
 		match p.kind:
 			"sprinkler": sprinklers.append(p)
@@ -1314,6 +1381,7 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return false
 	match "machine" if is_machine(p.kind) else p.kind:
 		"machine":
+			seconds *= power.speed(p) if Power.available() else 1.0
 			var list: Array = d.get("queue", [])
 			var done := false
 			while not list.is_empty() and seconds > 0.0:
@@ -1376,6 +1444,8 @@ func is_dark(at: Vector3) -> bool:
 ## Which machines are in reach of a wind turbine that still has room for them.
 func _measure_power() -> void:
 	unpowered.clear()
+	if Power.available():
+		return
 	var turbines := pieces.values().filter(func(p: Piece) -> bool: return p.kind == "turbine")
 	var machines := pieces.values().filter(func(p: Piece) -> bool: return Pieces.LIST[p.kind].get("power", false))
 	machines.sort_custom(func(a: Piece, c: Piece) -> bool: return a.id < c.id)
@@ -1445,6 +1515,8 @@ func _set_data(id: int, data: Dictionary) -> void:
 	if data.get("tree_hit", false) and Trees.SECONDS.has(p.kind):
 		world.harvest.strike(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall, true)
 		return
+	if p.data.get("power_links") != data.get("power_links"):
+		power.invalidate()
 	p.data = data
 	_dress(p)
 	piece_changed.emit(id)
@@ -1452,9 +1524,14 @@ func _set_data(id: int, data: Dictionary) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float, data: Dictionary, loud: bool) -> void:
+	if not Pieces.LIST.has(kind) or Pieces.LIST[kind].slot == "cable":
+		strangers.append([id, kind, c, dir, pos, yaw, data])
+		_next_id = maxi(_next_id, id + 1)
+		return
 	_put(id, kind, c, dir, pos, yaw, data)
 	_measure()
 	_measure_power()
+	power.invalidate()
 	_model(pieces[id])
 	_refresh_around(pieces[id])
 	if loud:
@@ -1483,7 +1560,13 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 func _remove(id: int) -> void:
 	var p: Piece = pieces.get(id)
 	if p == null:
+		for i in strangers.size():
+			if strangers[i][0] == id:
+				strangers.remove_at(i)
+				break
 		return
+	power.forget_piece(p)
+	_animated.erase(id)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
 		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
 	else:
@@ -1547,6 +1630,7 @@ func _refund(items: Dictionary, why: String) -> void:
 
 func send_to(peer: int) -> void:
 	_load.rpc_id(peer, save_state())
+	power.send_to(peer)
 
 
 # ------------------------------------------------------------------ saving
@@ -1565,8 +1649,9 @@ func _load(list: Array) -> void:
 
 func load_state(list: Array) -> void:
 	reset()
+	var has_sparks := multiplayer.is_server() or Power.available()
 	for e: Array in list:
-		if Pieces.LIST.has(e[1]):
+		if Pieces.LIST.has(e[1]) and Pieces.LIST[e[1]].slot != "cable" and (has_sparks or not e[1] in PowerLooks.NEW):
 			_put(e[0], e[1], e[2], e[3], e[4], e[5], e[6])
 		else:
 			strangers.append(e)
@@ -1576,6 +1661,7 @@ func load_state(list: Array) -> void:
 	for p: Piece in pieces.values():
 		_model(p)
 	_update_holes()
+	power.rebuild()
 
 
 # ------------------------------------------------------------------ models
@@ -1804,6 +1890,11 @@ func _model(p: Piece) -> void:
 					_block(body, Vector3(0, 0.4, 0), Vector3(1.0, 0.8, 1.0))
 				"lamp", "stool", "turbine", "work_light":
 					_block(body, Vector3(0, size.y * 0.5, 0), Vector3(0.34, size.y, 0.34))
+				"sunflower_panel", "sail_wheel":
+					_block(body, Vector3(0, size.y * 0.43, 0), Vector3(0.53, size.y * 0.86, 0.53))
+				"string_lights":
+					for x: float in [-1.42, 1.42]:
+						_block(body, Vector3(x, 1.14, 0), Vector3(0.24, 2.28, 0.24))
 				"bunting":
 					for x: float in [-1.4, 1.4]:
 						_block(body, Vector3(x, 1.1, 0), Vector3(0.12, 2.2, 0.12))
@@ -1817,6 +1908,7 @@ func _model(p: Piece) -> void:
 				_:
 					_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94 + Vector3(0, size.y * 0.06, 0))
 			_furnish(p, root)
+			PowerLooks.furnish(self, p, root)
 	add_child(root)
 	_dress(p)
 
@@ -1972,8 +2064,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			_glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
 		"planter":
 			p.parts["soil"] = _mesh(root, Pieces.plain("soil_dry"))
-		"sprinkler":
-			p.parts["head"] = _mesh(root, Pieces.plain("sprinkler_head"))
+		"sprinkler", "garden_pump":
+			if p.kind == "sprinkler":
+				p.parts["head"] = _mesh(root, Pieces.plain("sprinkler_head"))
 			var drops := CPUParticles3D.new()
 			drops.position.y = 0.64
 			drops.emitting = false
@@ -2011,6 +2104,11 @@ func _dress(p: Piece) -> void:
 	_paint(p)
 	if is_machine(p.kind):
 		p.parts["busy"] = not d.get("queue", []).is_empty()
+	var old_turbine := p.kind == "turbine" and not Power.available()
+	if p.parts.get("busy", false) or old_turbine or p.kind in ["sunfurnace", "aquarium", "sprinkler", "cnc", "printer", "campfire", "kiln", "tank"]:
+		_animated[p.id] = p
+	else:
+		_animated.erase(p.id)
 	match p.kind:
 		"aquarium":
 			if d.get("w") == null:
@@ -2153,6 +2251,8 @@ func _dress(p: Piece) -> void:
 				f.position = Vector3(0, 0.88, 0)
 				f.rotation.y = PI / 2
 				p.parts["fish"] = f
+	if Power.KINDS.has(p.kind):
+		power.dress(p)
 
 
 ## Painted windows become coloured glass.
@@ -2207,7 +2307,7 @@ func _print(p: Piece, working: bool, t: float, delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
-	for p: Piece in pieces.values():
+	for p: Piece in _animated.values():
 		var working: bool = p.parts.get("busy", false) and idle(p).is_empty()
 		match p.kind:
 			"sunfurnace":
@@ -2234,7 +2334,8 @@ func _process(delta: float) -> void:
 			"sprinkler":
 				p.parts.head.rotation.y += delta * 1.4
 			"turbine":
-				p.parts.spin.rotation.z += delta * (2.2 + 0.8 * sin(t * 0.3 + p.id))
+				if not Power.available():
+					p.parts.spin.rotation.z += delta * (2.2 + 0.8 * sin(t * 0.3 + p.id))
 			"winder":
 				if working:
 					p.parts.spin.rotation.z += delta * 2.5
@@ -2267,5 +2368,6 @@ func _process(delta: float) -> void:
 					p.parts.fish.position.x = sin(t * 0.7 + p.id) * 0.25
 					p.parts.fish.rotation.y = PI / 2 + (0.0 if cos(t * 0.7 + p.id) < 0.0 else PI)
 		# Count down between messages from the host, so bars move smoothly.
-		if p.data.get("left", 0.0) > 0.0 and not multiplayer.is_server() and not unpowered.has(p.id):
-			p.data.left = maxf(0.0, p.data.left - delta)
+		if p.data.get("left", 0.0) > 0.0 and not multiplayer.is_server() and working:
+			var speed := power.speed(p) if Power.available() else 1.0
+			p.data.left = maxf(0.0, p.data.left - delta * speed * Rules.much("growth"))

@@ -66,6 +66,8 @@ Code in a mod can do anything a program can. Only use mods from people you trust
 - An item with `"crop"` is a seed, with `"place"` it puts down that piece.
 - Fish bodies: 0 sprat, 1 butterbelly, 2 grumpfish, 3 eel, 4 gob, 5 moonjaw, 6 loach. Or give it a `model`.
 
+Code mods can add an appliance or dock to the [spark grid](POWER.md#code-mods-and-docks).
+
 Models are lists of shapes: `box`, `blob`, `rod`, `flower`, each with a `color`, `turn` in degrees and `glow` from 0 to 1. See Strawberry Bay.
 
 If a mod is switched off, its things wait in the save and come back with it.
