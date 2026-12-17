@@ -288,9 +288,10 @@ func offline() -> void:
 	launcher.open_page("Versions")
 	var remove_buttons := launcher.body.find_children("*", "Button", true, false).filter(
 		func(button: Button) -> bool: return button.text == "Remove" and not button.disabled)
-	if not check(remove_buttons.size() == 1, "allowed removing the version that no server uses"):
+	# The newest one can be removed too once its game has closed. The older one is last.
+	if not check(not remove_buttons.is_empty(), "allowed removing the version that no server uses"):
 		return
-	remove_buttons[0].pressed.emit()
+	remove_buttons[-1].pressed.emit()
 	var confirm := find_button(launcher.body, "Really?")
 	if not check(confirm != null and launcher.library.installed("0.2.0"), "asked before removing the version"):
 		return

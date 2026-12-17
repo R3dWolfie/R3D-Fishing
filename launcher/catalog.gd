@@ -80,7 +80,7 @@ func download(release: String, asset: Dictionary, path: String) -> bool:
 func fetch(url: String, limit: int, destination := "") -> PackedByteArray:
 	var seconds := 15.0 if destination.is_empty() else 300.0
 	if not mirror.is_empty():
-		seconds = 3.0
+		seconds = 3.0 if OS.get_name() != "macOS" else 12.0      # GitHub's Macs are slow
 	var until := Time.get_ticks_msec() + int(seconds * 1000)
 	for _hop in 6:
 		var left := float(until - Time.get_ticks_msec()) / 1000.0
