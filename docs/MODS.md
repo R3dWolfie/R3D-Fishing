@@ -29,7 +29,7 @@ You need the game and a text editor. A mod is a folder with a `mod.json` in it.
 4. Play. Press T and type `/give YourName cookie 3` to look at it without growing a pumpkin first.
 5. Change something in the file, leave to the title screen, press **Look again** under Mods and play again to see it.
 
-If your mod doesn't show up, there's a mistake in the file, mostly a comma or bracket too many or too few. A JSON checker like [jsonlint.com](https://jsonlint.com) shows the line.
+If there's a mistake in the file, the Mods page says around which line. Mostly it's a comma or bracket too many or too few, often at the end of the line before. (Version 0.4.0 doesn't say yet, the mod just doesn't show up.)
 
 **More to copy from:** [examples/mods](../examples/mods) has this one, Strawberry Bay (a crop, a cake, a fish and a picnic table) and Party Server (code, with a command of its own). To get them all: the green **Code** button on GitHub, **Download ZIP**, then copy the folders from `examples/mods` into your mods folder.
 

@@ -12,6 +12,7 @@ const MOST_BYTES := 2_000_000
 const PARTS := ["items", "recipes", "pieces", "fish", "crops", "seeds", "rules"]
 
 var found := {}                  # id -> mod, everything in the mods folder
+var broken := {}                 # folder name -> what's wrong with it, for the Mods page
 var active: Array = []           # mods in use right now, in order
 var folder := "user://mods"
 var _plain := {}                 # the game's own lists, to go back to
@@ -33,7 +34,10 @@ func scan() -> void:
 	if Updates.relaunching:
 		return
 	found.clear()
+	broken.clear()
 	for dir in DirAccess.get_directories_at(folder):
+		if dir.begins_with("."):
+			continue
 		var mod := read(folder.path_join(dir))
 		if not mod.is_empty():
 			found[mod.id] = mod
@@ -49,14 +53,21 @@ func read(path: String) -> Dictionary:
 		return {}
 	var f := FileAccess.open(file, FileAccess.READ)
 	if f == null or f.get_length() > MOST_BYTES:
+		broken[path.get_file()] = "mod.json is too big or can't be read"
 		push_warning("%s is too big or can't be read" % file)
 		return {}
-	var raw: Variant = JSON.parse_string(f.get_as_text())
-	if raw is not Dictionary:
-		push_warning("%s isn't valid JSON" % file)
+	var json := JSON.new()
+	var trouble := json.parse(f.get_as_text()) != OK
+	var raw: Variant = json.data
+	if trouble or raw is not Dictionary:
+		# The mistake is often at the end of the line before: a missing comma.
+		var why := "there's a mistake in mod.json around line %d" % maxi(1, json.get_error_line() + 1) if trouble else "mod.json has to start with { and end with }"
+		broken[path.get_file()] = why
+		push_warning("%s: %s" % [file, why])
 		return {}
 	var mod := clean(raw)
 	if mod.is_empty():
+		broken[path.get_file()] = "it needs an \"id\" made of a-z, 0-9 and _"
 		push_warning("%s needs an id made of a-z, 0-9 and _" % file)
 		return {}
 	mod["path"] = path

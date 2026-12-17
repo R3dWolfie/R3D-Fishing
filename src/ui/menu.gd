@@ -655,7 +655,11 @@ func _installed(col: Control) -> void:
 			ModShop.remove(id)
 			_mods())
 		row.add_child(bin)
-	if Mods.found.is_empty():
+	for dir: String in Mods.broken:
+		var l := UiKit.label("%s: %s" % [dir, Mods.broken[dir]], 20, UiKit.bad(), false)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(l)
+	if Mods.found.is_empty() and Mods.broken.is_empty():
 		list.add_child(UiKit.label("No mods yet. Browse for some, or drop a folder in the mods folder", 21, UiKit.INK.lightened(0.15), false))
 	var foot := UiKit.row(col)
 	foot.add_child(_wide("Open mods folder", func() -> void: OS.shell_open(ProjectSettings.globalize_path(Mods.folder))))
