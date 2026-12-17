@@ -247,39 +247,6 @@ func _sea_plants() -> void:
 			kelp.fin(a, a + leaf + Vector3(0, 0.2, 0), a + leaf * 0.5 - Vector3(0, 0.14, 0), Color("6a9c42") if i % 2 else Color("55893c"))
 	_scatter(kelp.commit(), "Kelp Shelf", 1500, -18.0, -7.5, 0.9, Vector2(0.6, 1.25), material(0.012), 0.0, 0.9)
 
-	for kind in 3:
-		var coral := MeshKit.new()
-		var c: Color = [Color("ef7d8e"), Color("f3a552"), Color("b77be0")][kind]
-		if kind == 1:
-			coral.blob(Vector3(0, 0.25, 0), Vector3(0.8, 0.5, 0.75), c, 4, 8, 0.1, _rng)
-		else:
-			for i in 7:
-				var a := i * 0.9
-				var tip := Vector3(cos(a) * 0.6, 0.7 + 0.35 * (i % 3), sin(a) * 0.6)
-				coral.rod(Vector3.ZERO, tip * 0.6, 0.13, 0.1, 5, c)
-				coral.rod(tip * 0.6, tip + Vector3(0, 0.25, 0), 0.1, 0.05, 5, c.lightened(0.2))
-		var mesh := coral.commit()
-		_scatter(mesh, "Coral Steps", 1500, -40.0, -4.0, 2.2, Vector2(0.7, 2.6), _paint, 0.05, 0.86)
-		_scatter(mesh, "Home Island", 40, -18.0, -2.0, 1.6, Vector2(0.6, 1.5), _paint, 0.05)
-		_scatter(mesh, "Kelp Shelf", 50, -14.0, -2.0, 1.2, Vector2(0.5, 1.3), _paint, 0.05)
-		_scatter(mesh, "Lighthouse Isle", 50, -22.0, -2.0, 1.8, Vector2(0.6, 1.6), _paint, 0.05)
-
-	# Deep plants make their own light.
-	for kind in 2:
-		var plant := MeshKit.new()
-		var c: Color = [Color("49d6e8"), Color("a86bff")][kind]
-		for i in 4:
-			var a := i * 1.7 + kind
-			var tip := Vector3(cos(a) * 0.5, 1.0 + 0.5 * (i % 3), sin(a) * 0.5)
-			plant.rod(Vector3.ZERO, tip, 0.06, 0.03, 4, Color("2c3f63"))
-			plant.blob(tip, Vector3.ONE * (0.12 + 0.05 * (i % 2)), MeshKit.glow(c, 0.85), 4, 5)
-		var mesh := plant.commit()
-		var mat := material(0.02)
-		for plan: Array in [["Lantern Trench", 80, 9], ["Ferry Flats", 60, 6], ["Smoker Field", 70, 6], ["The Well", 110, 10], ["", 160, 0]]:
-			var spots := _scatter(mesh, plan[0], plan[1], -200.0, -24.0, 4.0, Vector2(0.7, 2.0), mat, 0.05)
-			for i in mini(spots.size(), plan[2]):
-				_deep_light(spots[i] + Vector3(0, 1.8, 0), c, 9.0, 1.2)
-
 
 func _deep_light(at: Vector3, color: Color, reach: float, energy: float) -> void:
 	var light := OmniLight3D.new()
@@ -294,6 +261,8 @@ func _deep_light(at: Vector3, color: Color, reach: float, energy: float) -> void
 
 
 func _smokers() -> void:
+	# Keep the chimney and cloud locations from before the reef.
+	_rng.state = -1557550173763482545
 	var kit := MeshKit.new()
 	for i in 4:
 		kit.rod(Vector3(0, i * 1.3, 0), Vector3(0.15 * i, (i + 1) * 1.3, 0), 1.1 - i * 0.2, 0.9 - i * 0.2, 7, Color("4a3b40").lightened(0.04 * (i % 2)))

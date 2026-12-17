@@ -64,6 +64,7 @@ func _ready() -> void:
 	await view("pods", Vector3(-9.5, -3.2, -59.5), Vector3(0.5, -2.8, -51.0), 0.3)
 	await view("pod_inside", Vector3(1.0, -1.15, -53.6), Vector3(5.0, -1.2, -49.0), 0.3)
 	await view("pool", Vector3(5.2, -1.15, -50.2), Vector3(6.3, -1.4, -54.4), 0.3)
+	await _reef()
 	# The map
 	await view("kelp", Vector3(0, -5, 110), Vector3(12, -7, 140), 0.3)
 	await view("coral", Vector3(135, -7, -20), Vector3(175, -16, -25), 0.3)
@@ -191,6 +192,32 @@ func _ready() -> void:
 		Settings.reset("Comfort")
 		Settings.reset("Controls")
 	finish()
+
+
+func _reef() -> void:
+	await view("reef_shallow", Vector3(32, -2.85, 49), Vector3(40, -6.2, 41), 0.30)
+	await _reef_arch("reef_arch", Vector2(80, 52), Vector2(-1.5, 10.5), 3.4)
+	await view("reef_steps", Vector3(156, -9.5, -5), Vector3(165, -16.0, -14), 0.30)
+	me().lamp = true
+	await _reef_arch("reef_deep", Vector2(-18, -417), Vector2(1.2, 8.4), 2.9)
+	me().lamp = false
+	await _reef_arch("reef_moss", Vector2(57, 93), Vector2(-3.3, -6.8), 2.3)
+
+
+func _reef_arch(title: String, site: Vector2, offset: Vector2, above_floor: float) -> void:
+	if not wanted(title):
+		return
+	var closest: Reef.Arch = world.reef.arches[0]
+	for arch: Reef.Arch in world.reef.arches:
+		var p := Vector2(arch.at.origin.x, arch.at.origin.z)
+		var q := Vector2(closest.at.origin.x, closest.at.origin.z)
+		if p.distance_squared_to(site) < q.distance_squared_to(site):
+			closest = arch
+	var from := closest.at * Vector3(offset.x, 0, offset.y)
+	from.y = maxf(closest.floor, world.terrain.height(from.x, from.z)) + above_floor - Player.EYE
+	var to := closest.at.origin
+	to.y = closest.floor + 2.5
+	await view(title, from, to, 0.30)
 
 
 func _hall(title: String) -> Dictionary:

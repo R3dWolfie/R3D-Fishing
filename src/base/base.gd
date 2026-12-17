@@ -334,6 +334,13 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
 		return "Leave some room here"
+	var rock_at := _edge_mid(k) if info.slot == "edge" else at - Vector3.UP * 0.14
+	var rock_size := Vector3(3.0, 0.3 if info.slot == "plane" else 2.5, 3.0)
+	if info.slot == "edge":
+		rock_size.x = 0.24 if k.w == 2 else 3.0
+		rock_size.z = 0.24 if k.w == 3 else 3.0
+	if world.reef.blocks_build(rock_at, rock_size, 0.0):
+		return "The rock is in the way"
 	var ground := _ground_max(at, 1.2)
 	var up := Vector3i(0, 1, 0)
 	var wet := is_wet(at + Vector3(0, 1.2, 0)) or is_wet(at + Vector3(0, 0.2, 0))
@@ -506,6 +513,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return "Leave some room here"
 	if absf(pos.y - _surface_under(pos)) > 0.35:
 		return "Needs a flat place to stand"
+	if world.reef.blocks_build(pos, size, yaw):
+		return "The rock is in the way"
 	var half := size * 0.5
 	var turn := Basis(Vector3.UP, yaw)
 	var c := Pieces.cell_of(pos + Vector3(0, 0.2, 0))

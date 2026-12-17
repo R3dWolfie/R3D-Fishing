@@ -21,6 +21,7 @@ var terrain := Terrain.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
 var scenery := Scenery.new()
+var reef := Reef.new()
 var mood := Mood.new()
 var clock := Clock.new()
 var harvest := Harvest.new()
@@ -57,6 +58,9 @@ func _ready() -> void:
 		n.set("world", self)
 	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife, sealife]:
 		add_child(n)
+	reef.name = "Reef"
+	reef.world = self
+	add_child(reef)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)

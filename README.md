@@ -97,6 +97,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh caves            # caves and building underground
+    tools/test.sh reef             # reef passages and building on the sea floor
     tools/coop_test.sh             # two copies over the network
     tools/server_test.py           # a real server with several players, bans, voice, mods
     tools/mods_test.sh             # mod lists, including ones that misbehave
