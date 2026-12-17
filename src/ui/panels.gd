@@ -36,6 +36,9 @@ func _ready() -> void:
 	Save.changed.connect(func() -> void:
 		if kind != "companion":
 			_stale = true)
+	world.isles.changed.connect(func() -> void:
+		if kind in ["letters", "map"]:
+			_stale = true)
 	world.ideas_changed.connect(func() -> void:
 		if kind in ["ideas", "build", "workbench", "pack", "station"]:
 			_stale = true)
@@ -161,6 +164,7 @@ func _show() -> void:
 		"companion": _companion()
 		"sand": _sand_shapes()
 		"map": _map()
+		"letters": IsleLetters.fill(_list(_window("Letters")), world.isles, id)
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
 
@@ -399,9 +403,10 @@ func _pack_and(title: String, fill: Callable) -> void:
 	_hot_row(middle)
 	if kind == "pack":
 		var foot := UiKit.row(right)
-		for more: Array in [["Fish", "log"], ["Map", "map"], ["Your rod", "rod"], ["Light %d/4" % world.goal.count(), "goal"]]:
+		for more: Array in [["Fish", "log"], ["Map", "map"], ["Rod", "rod"], ["Light %d/4" % world.goal.count(), "goal"], ["Letters", "letters"]]:
 			var b := UiKit.button(more[0])
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_size_override("font_size", 23)
 			b.pressed.connect(open.bind(more[1]))
 			foot.add_child(b)
 
@@ -646,7 +651,8 @@ func _build() -> void:
 		if info.get("tab", "") != tab or (ShipDock.is_dock(piece) and not Shipyard.supported()):
 			continue
 		var idea := Ideas.for_piece(piece)
-		var locked := not Ideas.has(idea)
+		var isle_lock := not world.isles.knows_plan(piece)
+		var locked := not Ideas.has(idea) or isle_lock
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(271, 104)
 		b.clip_contents = true
@@ -672,6 +678,11 @@ func _build() -> void:
 		row.add_child(words)
 		words.add_child(UiKit.label(info.name, 22, Color("5a5a51") if locked else UiKit.INK, false))
 		grid.add_child(b)
+		if isle_lock:
+			var hint := world.isles.need_plan(piece)
+			words.add_child(UiKit.label(hint, 17, UiKit.INK, false))
+			b.pressed.connect(_tell.bind(hint))
+			continue
 		if locked:
 			_locked_card(b, idea)
 			_idea_lock(words, idea)
@@ -960,6 +971,7 @@ func _draw_marks(chart: TextureRect) -> void:
 			chart.draw_circle(at, 4.5, Color("ffe9b0"))
 			chart.draw_string_outline(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
 			chart.draw_string(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
+	IsleLetters.chart(world.isles, chart)
 	for p: Base.Piece in world.base.pieces.values():
 		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
 			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)

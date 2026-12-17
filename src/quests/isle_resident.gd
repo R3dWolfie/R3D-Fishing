@@ -1,0 +1,165 @@
+class_name IsleResident
+extends Node3D
+## The host and every guest use the same walk and the same world time.
+
+const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Under cover", "Visiting"]
+const TIMES := [0.0, 0.11, 0.34, 0.54, 0.73, 1.0]
+var site: IsleSite
+var critter: Critter
+var speech: Speech
+var mark: Label3D
+var display_name: Label3D
+var rod: Node3D
+var tool: MeshInstance3D
+var job := 0
+var visiting := Vector3.INF
+var visit_peer := 0
+var _present := false
+var _wave := -10.0
+var _places: Array[Vector3] = []
+
+
+func _ready() -> void:
+	_places = [site.cover, site.work, site.fish, site.fire, site.cover]
+	if Net.dedicated:
+		set_process(false)
+		return
+	critter = Critter.new()
+	var person: Dictionary = IsleStories.PEOPLE[site.index]
+	var outfit := Wardrobe.of_animal(person.animal)
+	outfit.wear = person.wear.duplicate(true)
+	outfit.fur = person.fur
+	outfit.voice = person.voice
+	critter.look = outfit
+	add_child(critter)
+	speech = Speech.new()
+	speech.compact = true
+	speech.head = critter.head
+	speech.critter = critter
+	add_child(speech)
+	mark = _label("◆", 1.96, 34, Color("f7d89b"))
+	display_name = _label(person.name, 1.62, 26, Color("fff8df"))
+	mark.hide()
+	display_name.hide()
+	rod = Node3D.new()
+	var k := MeshKit.new()
+	var from := Vector3(0, 0.0, 0)
+	var mid := Vector3(0, 0.52, 0.84)
+	var tip := Vector3(0, 0.63, 1.48)
+	k.rod(from, mid, 0.046, 0.025, 7, Color("846348"))
+	k.rod(mid, tip, 0.025, 0.013, 6, Color("b79262"))
+	k.rod(tip, Vector3(0, -0.65, 2.72), 0.011, 0.010, 4, Color("edddbf"))
+	k.blob(Vector3(0, -0.65, 2.72), Vector3(0.045, 0.06, 0.045), Color("e69378"), 4, 7)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = k.commit()
+	mesh.material_override = Scenery.material()
+	rod.add_child(mesh)
+	critter.hand.add_child(rod)
+	rod.rotation.y = PI
+	rod.hide()
+	tool = MeshInstance3D.new()
+	tool.mesh = IsleModels.hand_prop(site.index)
+	tool.material_override = Scenery.material()
+	critter.hand.add_child(tool)
+	tool.hide()
+
+
+func _label(text: String, y: float, height: int, color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.position.y = y
+	label.font = UiKit.FONT
+	label.font_size = height
+	label.pixel_size = 0.009
+	label.modulate = color
+	label.outline_size = 5
+	label.outline_modulate = Color("403346")
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
+	return label
+
+
+func schedule(at: float) -> Dictionary:
+	if visiting.is_finite():
+		return {"at": visiting, "move": Vector3.ZERO, "job": 6}
+	var stops := _places
+	var part := fposmod(at / Clock.DAY, 1.0)
+	var block := 0
+	for i in range(1, TIMES.size() - 1):
+		if part >= TIMES[i]:
+			block = i
+	var stage := block
+	if site.world.isles.raining() and block != 4:
+		stage = 5
+		return {"at": site.cover, "move": Vector3.ZERO, "job": stage}
+	var to := stops[block]
+	var movement := Vector3.ZERO
+	if block > 0:
+		var from := stops[block - 1]
+		var length := maxf(0.013, from.distance_to(to) / (1.45 * Clock.DAY))
+		var weight := clampf((part - TIMES[block]) / length, 0.0, 1.0)
+		if weight < 1.0:
+			movement = to - from
+			to = from.lerp(to, weight)
+			to.y = site.world.terrain.height(to.x, to.z)
+			if stage == 4:
+				stage = 0
+	return {"at": to, "move": movement, "job": stage}
+
+
+func _process(_delta: float) -> void:
+	var player := site.world.me
+	var where := visiting if visiting.is_finite() else site.home
+	var near := player != null and player.global_position.distance_squared_to(where) < 73.0 * 73.0
+	if critter.visible != near:
+		critter.visible = near
+		critter.set_process(near)
+	if not near:
+		mark.hide()
+		display_name.hide()
+		_present = false
+		return
+	var pose := schedule(Clock.now)
+	position = pose.at
+	job = pose.job
+	var walking: Vector3 = pose.move
+	var to := player.global_position - position
+	var close := to.length_squared() < 8.0 * 8.0 and not player.swimming
+	if close and not _present and job != 4:
+		_wave = Clock.now
+	_present = close
+	var face := Vector3.BACK if walking.is_zero_approx() else walking
+	if job == 1:
+		face = Vector3(1.15, 0, 0.2) if walking.is_zero_approx() else walking
+	if job == 3:
+		face = Vector3(0.8, 0, 0.15) if walking.is_zero_approx() else walking
+	if job == 2 and site.index == 2 and walking.is_zero_approx():
+		face = Vector3.FORWARD
+	if close and job != 4:
+		face = to
+	if Vector2(face.x, face.z).length_squared() > 0.002:
+		rotation.y = atan2(-face.x, -face.z)
+	critter.pace = 2.0 if not walking.is_zero_approx() else 0.0
+	critter.asleep = job == 4
+	critter.sitting = job in [2, 3] and walking.is_zero_approx()
+	rod.visible = job == 2 and walking.is_zero_approx() and not close
+	tool.visible = job == 1 and walking.is_zero_approx() and not close
+	critter.working = 0.0
+	if tool.visible:
+		critter.working = 0.76 + sin(Clock.now * 2.6 + site.index) * 0.22
+	if rod.visible:
+		critter.working = 0.46 + sin(Clock.now * 1.38) * 0.12
+		rod.rotation.z = sin(Clock.now * 1.38) * 0.13
+	display_name.visible = close and not Controls.clean
+	mark.visible = close and job != 4 and not Controls.clean and site.world.isles.quests.has_news(site.index)
+	mark.position.y = 1.99 + sin(Clock.now * 2.4) * 0.055
+	var seconds := Clock.now - _wave
+	critter.wave = Vector2.ZERO
+	if close and seconds >= 0.0 and seconds < 1.15 and not critter.asleep:
+		var up := sin(seconds / 1.15 * PI)
+		critter.wave = Vector2(up, (0.62 + 0.36 * sin(seconds * 17.0)) * up)
+
+
+func say(line: String) -> void:
+	if speech != null:
+		speech.say(line, critter.look, -13.0)

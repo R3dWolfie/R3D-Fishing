@@ -5,6 +5,7 @@ extends Node
 var head: Node3D
 var critter: Critter
 var speaker: Player
+var compact := false
 var bubble: Label3D
 var _paper: Sprite3D
 var _line: Talk.Phrase
@@ -68,18 +69,18 @@ func _make_bubble() -> void:
 		return
 	_paper = Sprite3D.new()
 	_paper.texture = Talk.paper
-	_paper.pixel_size = 0.021
+	_paper.pixel_size = 0.013 if compact else 0.021
 	_paper.render_priority = -1
 	_paper.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_paper.position.y = 2.50
+	_paper.position.y = 2.19 if compact else 2.50
 	_paper.visible = false
 	get_parent().add_child(_paper)
 	bubble = Label3D.new()
 	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bubble.position.y = 2.59
+	bubble.position.y = 2.25 if compact else 2.59
 	bubble.font_size = 38
 	bubble.outline_size = 0
-	bubble.pixel_size = 0.005
+	bubble.pixel_size = 0.0035 if compact else 0.005
 	bubble.width = 460
 	bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bubble.modulate = Color("213345")

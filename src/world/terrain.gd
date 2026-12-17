@@ -10,6 +10,9 @@ const TILE := 25                  # cells along one tile
 
 var mat: ShaderMaterial
 var _grid := PackedFloat32Array()
+var _original: PackedFloat32Array
+var _height_texture: ImageTexture
+var _tiles: Dictionary = {}
 var _cut := PackedByteArray()     # 255 at ground points a cave has opened
 
 
@@ -19,6 +22,7 @@ func _init() -> void:
 	_grid.resize(N * N)
 	for i in N * N:
 		_grid[i] = raw.decode_s16(i * 2) * 0.01
+	_original = _grid.duplicate()
 	_cut.resize(N * N)
 	var caves: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/caves.json"))
 	for i: float in caves.cut:
@@ -63,7 +67,10 @@ func _ready() -> void:
 	collision_layer = World.ROCK
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://shaders/terrain.gdshader")
-	mat.set_shader_parameter("heights", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, _grid.to_byte_array())))
+	_height_texture = ImageTexture.create_from_image(_height_image())
+	mat.set_shader_parameter("heights", _height_texture)
+	mat.set_shader_parameter("isle_marks", IsleLand.new().colours())
+	mat.set_shader_parameter("isle_palettes", PackedVector3Array(IsleLand.PALETTES.map(func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b))))
 	mat.set_shader_parameter("cut", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_R8, _cut)))
 	var tint := FileAccess.get_file_as_bytes("res://assets/map/tint.bin")
 	mat.set_shader_parameter("tint", ImageTexture.create_from_image(Image.create_from_data(101, 101, false, Image.FORMAT_RGB8, tint)))
@@ -71,31 +78,56 @@ func _ready() -> void:
 	var size := TILE * CELL
 	for tj in (N - 1) / TILE:
 		for ti in (N - 1) / TILE:
-			var low := INF
-			var high := -INF
-			var part := PackedFloat32Array()
-			for j in TILE + 1:
-				for i in TILE + 1:
-					var h := _grid[(tj * TILE + j) * N + ti * TILE + i]
-					low = minf(low, h)
-					high = maxf(high, h)
-					# NAN leaves a hole in the ground for the cave to come through.
-					part.append(NAN if _cut[(tj * TILE + j) * N + ti * TILE + i] else h / CELL)
 			var mi := MeshInstance3D.new()
 			mi.mesh = tile
 			mi.material_override = mat
 			mi.position = Vector3(-HALF + ti * size, 0, -HALF + tj * size)
-			mi.custom_aabb = AABB(Vector3(0, low - 0.5, 0), Vector3(size, high - low + 1.0, size))
 			add_child(mi)
-			var shape := HeightMapShape3D.new()
-			shape.map_width = TILE + 1
-			shape.map_depth = TILE + 1
-			shape.map_data = part
 			var col := CollisionShape3D.new()
-			col.shape = shape
 			col.scale = Vector3.ONE * CELL
 			col.position = mi.position + Vector3(size, 0, size) * 0.5
 			add_child(col)
+			var key := Vector2i(ti, tj)
+			_tiles[key] = [mi, col]
+			_update_tile(key)
+
+
+func _height_image() -> Image:
+	return Image.create_from_data(N, N, false, Image.FORMAT_RF, _grid.to_byte_array())
+
+
+func apply_isles(land: IsleLand, before: Array[Vector2i]) -> void:
+	var changed := land.tiles()
+	for key: Vector2i in before:
+		if not changed.has(key):
+			changed.append(key)
+	if changed.is_empty():
+		return
+	_grid = land.put(_original)
+	_height_texture.update(_height_image())
+	mat.set_shader_parameter("isle_marks", land.colours())
+	for key: Vector2i in changed:
+		_update_tile(key)
+
+
+func _update_tile(key: Vector2i) -> void:
+	var low := INF
+	var high := -INF
+	var part := PackedFloat32Array()
+	for j in TILE + 1:
+		for i in TILE + 1:
+			var index := (key.y * TILE + j) * N + key.x * TILE + i
+			var h := _grid[index]
+			low = minf(low, h)
+			high = maxf(high, h)
+			part.append(NAN if _cut[index] else h / CELL)
+	var pair: Array = _tiles[key]
+	pair[0].custom_aabb = AABB(Vector3(0, low - 0.5, 0), Vector3(TILE * CELL, high - low + 1.0, TILE * CELL))
+	var shape := HeightMapShape3D.new()
+	shape.map_width = TILE + 1
+	shape.map_depth = TILE + 1
+	shape.map_data = part
+	pair[1].shape = shape
 
 
 func _tile_mesh() -> ArrayMesh:

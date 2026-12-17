@@ -9,7 +9,7 @@ signal changed
 
 const FILE := "mod.json"
 const MOST_BYTES := 2_000_000
-const PARTS := ["items", "recipes", "pieces", "fish", "crops", "seeds", "rules"]
+const PARTS := ["items", "recipes", "pieces", "fish", "crops", "seeds", "rules", "quests"]
 
 var found := {}                  # id -> mod, everything in the mods folder
 var broken := {}                 # folder name -> what's wrong with it, for the Mods page
@@ -21,6 +21,8 @@ var _plain := {}                 # the game's own lists, to go back to
 func _enter_tree() -> void:
 	if Updates.relaunching:
 		return
+	IsleCraft.install()
+	Wardrobe.CLOTHES.merge(IsleCraft.CLOTHES)
 	_plain = {"items": Items.LIST.duplicate(true), "recipes": Items.RECIPES.duplicate(true), "pieces": Pieces.LIST.duplicate(true), "fish": FishDB.LIST.duplicate(true), "crops": Items.CROPS.duplicate(true), "seeds": Items.SEED_PRICES.duplicate(true)}
 	StationJobs.index()
 	for arg in OS.get_cmdline_user_args():
@@ -121,6 +123,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 		for f: Variant in raw.fish:
 			if f is Dictionary and good_id(f.get("id")):
 				out.fish.append(_fish(f))
+	out.quests = IsleBook.clean_mod(raw.get("quests"), out.id)
 	return out
 
 

@@ -139,6 +139,18 @@ func tour(group: int, span_limit: float, outer := false) -> Track:
 	return t
 
 
+## Islands rise out of the sea after the tours are drawn. They bend round them like round a base.
+func land_changed() -> void:
+	for t in tracks:
+		t.points = PackedVector3Array()
+		t.starts = PackedFloat32Array()
+		for i in t.raw.size():
+			t.fixed_floors[i] = _fixed_limit(t, t.raw[i])
+			if t.arch != null:
+				t.over_arch[i] = _fixed_limit(t, t.raw[i], false)
+		_bake(t)
+
+
 static func _sample(anchors: PackedVector3Array) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for i in anchors.size():

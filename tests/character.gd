@@ -193,6 +193,7 @@ func _build_progress() -> void:
 		base._run(900.0, true)
 		var trapped: int = trap.data.fish.size()
 		var caught: int = Save.tally.caught
+		me().teleport(shelf + Vector3(0, 1.2, 1.0))
 		base.ask(trap.id, "empty")
 		base.ask(trap.id, "empty")
 		check(trapped == Base.TRAP_ROOM and Save.tally.caught == caught + trapped, "new fish in a trap count once when emptied")
@@ -216,14 +217,14 @@ func _explore_progress() -> void:
 		world.goal.request_lens.rpc_id(1, i)
 		world.goal.request_lens.rpc_id(1, i)
 	check(Save.tally.get("lens", 0) == 4 and won.count("lens") == 1, "the shared lens count comes from real pickups")
-	var beast: Sealife.Beast = world.sealife.beasts[13]
+	var beast: Sealife.Beast = world.sealife.beasts.filter(func(b: Sealife.Beast) -> bool: return b.can_ride())[0]
 	for i in 3:
 		Save.receive_fish(0, 0.2)
-	me().teleport(world.sealife.pose(beast, Clock.now).origin - Vector3.UP * Player.EYE)
-	me().swimming = true
-	for i in 3:
+	for i in 4:
+		me().teleport(world.sealife.pose(beast, Clock.now).origin - Vector3.UP * Player.EYE)
+		me().swimming = true
 		world.feed_wild(beast)
-	world.feed_wild(beast)
+		await wait(0.3)
 	check(me().companion != null and Save.tally.get("friend", 0) == 1 and won.count("friend") == 1, "making friends counts once after the host accepts the gift")
 
 

@@ -33,6 +33,8 @@ var swimming := false
 var riding := false
 var asleep := false
 var sitting := false
+var wave := Vector2.ZERO
+var working := 0.0
 var talking := 0.0       # 0 to 1, how far the mouth is open
 var seen := Seen.WHOLE
 var fig: Figure
@@ -797,8 +799,9 @@ func _process(delta: float) -> void:
 	_legs[1].rotation.x = 1.45 + flat if sitting or riding else -sin(_t) * swing + flat
 	for i in 2:
 		_legs[i].rotation.y = lerpf(_legs[i].rotation.y, (0.22 if i == 0 else -0.22) if sitting else 0.0, k)
-	_arms[0].rotation.x = -sin(_t) * swing * 0.9 + sin(_clock * 2.1) * 0.03
-	_arms[1].rotation.x = sin(_t) * swing * 0.12
+	_arms[0].rotation.x = -sin(_t) * swing * 0.9 + sin(_clock * 2.1) * 0.03 - wave.x * 1.68
+	_arms[0].rotation.z = wave.y
+	_arms[1].rotation.x = sin(_t) * swing * 0.12 - working
 	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
 	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
 	var wag: float = 0.65 if look.animal == "dog" else 0.35

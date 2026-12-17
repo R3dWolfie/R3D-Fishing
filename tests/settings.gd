@@ -141,6 +141,7 @@ func _keys() -> void:
 	check(works and not old and robbed == "Call your manta" and Controls.say("E  Open") == "H  Open", "use takes H from the call action and prompts say so")
 	robbed = Controls.bind("lamp", 0, "H")
 	check(robbed == "Use what you look at" and Controls.keys_of("interact").is_empty() and Controls.say("E  Open") == "(no key)  Open", "a key can only do one thing: taken from \"%s\"" % robbed)
+	check(InputMap.get_actions().all(func(a: StringName) -> bool: return not InputMap.action_get_events(a).any(func(e: InputEvent) -> bool: return e is InputEventJoypadMotion or e is InputEventJoypadButton)), "a stick that rests off the middle can't move through the menus")
 	Controls.bind("bait", 0, "J")
 	check(Controls.say("E  Hold on    B  Give it a fish") == "(no key)  Hold on    J  Give it a fish", "the feeding prompt follows the bait key")
 	Controls.bind("reel", 0, "Mouse4")

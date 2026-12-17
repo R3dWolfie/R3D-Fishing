@@ -86,6 +86,10 @@ static func rainbow(at: float, length: float, rule: float) -> float:
 	return 0.0
 
 
+func is_raining() -> bool:
+	return intensity(Clock.now) > 0.12
+
+
 static func rain_at(pos: Vector3, in_world: World = null, at := Clock.now) -> float:
 	var weather: Weather = in_world.weather if in_world != null else (_current.get_ref() if _current != null else null)
 	var rain := intensity(at)

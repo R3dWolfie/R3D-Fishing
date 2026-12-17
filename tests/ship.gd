@@ -57,6 +57,7 @@ func _solo() -> void:
 	await _remove_house()
 	await _reload()
 	await _acorn()
+	await _islands()
 
 
 func _build(free: bool) -> bool:
@@ -497,6 +498,45 @@ func _acorn() -> void:
 	var no := world.base.take_down(slip.id)
 	await wait(0.3)
 	check(no.is_empty() and not world.base.pieces.has(slip.id) and ship.berth == Ship.Berth.FREE, "taking the dock down leaves the boat afloat")
+
+
+## The boat's reason to be: sail up to every island and step ashore.
+func _islands() -> void:
+	ship = null
+	for s: Ship in yard.ships.values():
+		if s.kind == Ship.ACORN:
+			ship = s
+	check(world.isles.sites.size() == 5, "five islands in this world")
+	for site: IsleSite in world.isles.sites.values():
+		var middle := Vector3(site.center.x, 0, site.center.y)
+		var from := Vector3.INF
+		for i in 16:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0)
+			var at := middle + out * 46.0
+			if Vector2(at.x, at.z).length() < SeaMap.EDGE - 5.0 and world.terrain.height(at.x, at.z) < -2.5 and ship.fits(at, atan2(out.x, out.z)):
+				from = at
+				break
+		if not from.is_finite():
+			check(false, "open water off island %d" % site.index)
+			continue
+		var to := middle - from
+		if ship.rider(me().id) >= 0:
+			yard._clear_seat(ship, me().id)
+		yard._snap(ship, from, atan2(-to.x, -to.z))
+		me().teleport(from + Vector3(0.2, -0.4, 1.4))
+		await wait(0.4)
+		if not await _board():
+			check(false, "boarded off island %d" % site.index)
+			continue
+		press("forward")
+		press("sprint")
+		await wait(5.5)
+		press("sprint", false)
+		press("forward", false)
+		await wait(0.6)
+		await _get_out("landed at island %d (%v)" % [site.index, ship.global_position])
+		var feet := me().global_position
+		check(not me().swimming and feet.y > -0.75 and feet.distance_to(middle) < 34.0, "ashore on island %d, %.1f m from its middle at %.2f m" % [site.index, feet.distance_to(middle), feet.y])
 
 
 func _mark(stage: String) -> void:

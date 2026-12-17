@@ -28,6 +28,7 @@ var _hot_name: Label
 var _hot_left := 0.0
 var _build_hint: Label
 var _when: Label
+var _isle_line: Label
 var _pickups := {}              # item -> {n, label, left}
 var _pickup_box := VBoxContainer.new()
 
@@ -63,6 +64,8 @@ func _ready() -> void:
 
 	_when = UiKit.label("", 20)
 	left.add_child(_when)
+	_isle_line = UiKit.label("", 19, Color("fff0bb"))
+	left.add_child(_isle_line)
 	_hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -84,6 +87,11 @@ func _ready() -> void:
 	_root.add_child(panels)
 	chat.world = world
 	_root.add_child(chat)
+	var isle_dialog := IsleDialog.new()
+	isle_dialog.name = "IslandTalk"
+	isle_dialog.quests = world.isles.quests
+	_root.add_child(isle_dialog)
+	world.isles.notice.connect(note)
 	Voice.speaking.connect(func(id: int, on: bool) -> void:
 		_talkers.erase(id)
 		if on:
@@ -204,7 +212,7 @@ func finish() -> void:
 
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
-	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _talk] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
+	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
 
 
 func note(text: String, seconds := 2.0) -> void:
@@ -349,6 +357,7 @@ func _process(delta: float) -> void:
 	var part := Clock.part()
 	var names := ["Morning", "Noon", "Afternoon", "Evening", "Night"]
 	_when.text = "Day %d, %s" % [Clock.day(), names[4 if part > Clock.NIGHT_AT else mini(3, int(part / Clock.NIGHT_AT * 4.0))].to_lower()]
+	_isle_line.text = world.isles.quests.tracked_line
 	var me := world.me
 	var near := 1.0 - clampf((world.lurker.net_head.distance_to(me.global_position) - 8.0) / 22.0, 0.0, 1.0) if me.under and Rules.on("scary") else 0.0
 	var air := 1.0 - clampf(me.oxygen / (Save.tank_seconds() * 0.3), 0.0, 1.0) if me.under else 0.0

@@ -491,6 +491,11 @@ func keep_profile() -> void:
 func _profile(data: Dictionary, receipt := 0) -> void:
 	if not multiplayer.is_server() or settings.keep_packs != "server" or not people.has(sender()) or profile_folder.is_empty():
 		return
+	var book := _world.isles.quests.authoritative_book(sender()) if _world != null else {}
+	if book.is_empty():
+		var kept: Variant = _read_profile(people[sender()].token)
+		book = kept.get("islander_book", {}) if kept is Dictionary else {}
+	data["islander_book"] = book
 	data["companion"] = Companion.tidy(data.get("companion"))
 	if data.has("rods"):
 		data.rods = Save.tidy_rods(data.rods)

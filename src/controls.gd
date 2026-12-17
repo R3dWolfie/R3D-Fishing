@@ -19,6 +19,7 @@ const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mo
 ## How prompts in the code write a key, and the action that stands for.
 const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "F": "lamp", "H": "call", "Q": "last_tool", "W": "forward", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Ctrl": "down", "Shift": "sprint", "Tab": "log", "Wheel": "line_up"}
 
+signal photo_pressed
 signal photo_taken(path: String)
 signal menus_changed
 
@@ -34,9 +35,19 @@ var _find: RegEx
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_find = RegEx.create_from_string("(^|    |\\n)(%s)  (?=\\S)" % "|".join(WRITTEN.keys()))
+	_no_sticks()
 	InputMap.add_action("menu")
 	InputMap.action_add_event("menu", event_for("Escape"))
 	bind_all()
+
+
+## The engine lets any stick move through buttons and text fields. Knobs, wheels and
+## pedals rest off the middle, which took the focus away while typing.
+static func _no_sticks() -> void:
+	for action: StringName in InputMap.get_actions():
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventJoypadMotion or event is InputEventJoypadButton:
+				InputMap.action_erase_event(action, event)
 
 
 # Keys are kept by name, like "W", "Mouse4" or "WheelUp", by where they sit on the
@@ -169,8 +180,10 @@ func _input(event: InputEvent) -> void:
 		else:
 			_before_full = Settings.now.window
 			Settings.put("window", "full")
-	elif event.is_action_pressed("photo") and DisplayServer.get_name() != "headless":
-		take_photo()
+	elif event.is_action_pressed("photo"):
+		photo_pressed.emit()
+		if DisplayServer.get_name() != "headless":
+			take_photo()
 	elif event.is_action_pressed("hide"):
 		clean = not clean
 	elif event.is_action_pressed("sprint"):

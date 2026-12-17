@@ -37,6 +37,8 @@ class Beast:
 	var look: RayLook
 	var sting: StingRay
 	var offset := 0.0
+	var share := 0.0             # the same as a part of the whole tour
+	var behind := 0.0
 	var side := Vector3.ZERO
 	var node := Node3D.new()
 	var body: MeshInstance3D
@@ -68,6 +70,7 @@ var _left := 0.0
 var _shown := false
 var _watch: Dictionary = {}
 var _swimmers: Dictionary = {}
+var _rounds: Array = []
 var call_at := Vector3.ZERO
 var _called := -100.0
 
@@ -86,31 +89,66 @@ func _ready() -> void:
 			b.track = wide if i == 2 else small
 			b.other_track = wide_outer if i == 2 else small_outer
 			# Friends share a stretch of water, then separate around the circuit.
-			b.offset = (0.08 + group * 0.27) * b.track.nominal - i * 8.0
+			b.share = 0.08 + group * 0.27
+			b.behind = i * 8.0
 			b.side.x = (float(i) - 0.6) * 1.05
 	for i in 2:
 		var b := _animal("manta")
 		b.track = routes.tour(3, 14.0) if i == 0 else routes.tour(3, 7.0)
-		b.offset = b.track.nominal * (0.025 + i * 0.42)
+		b.share = 0.025 + i * 0.42
 	for plan: Array in [
-		["turtle", _round(Vector2(10, 165), 80.0, 6.0), 4.0, 2],
-		["turtle", _round(Vector2.ZERO, 50.0, 5.0), 3.5, 2],
-		["whale", _round(Vector2(20, -270), 120.0, 30.0), 15.0, 1]]:
-		var way := _way(plan[1], plan[2], KINDS[plan[0]][2])
+		["turtle", [Vector2(10, 165), 80.0, 6.0], 4.0, 2],
+		["turtle", [Vector2.ZERO, 50.0, 5.0], 3.5, 2],
+		["whale", [Vector2(20, -270), 120.0, 30.0], 15.0, 1]]:
+		var group: Array[Beast] = []
 		for i: int in plan[3]:
 			var b := _animal(plan[0])
-			b.way = way
-			b.offset = way.length * _rng.randf_range(0.0, 0.1) - i * 3.0
+			b.share = _rng.randf_range(0.0, 0.1)
+			b.behind = i * 3.0
 			b.side.x = 2.0 * i
+			group.append(b)
+		_rounds.append([plan, group])
+	_walk_rounds()
 	for i in RayRoutes.NURSERIES.size():
 		var b := _animal("stingray")
 		b.sting = StingRay.new()
 		b.sting.setup(routes, i)
+	_spread_out()
 	_day_look(Clock.day())
 	_sample(Clock.now)
 	if _shown:
 		_jellies()
 		_clouds()
+
+
+## Called when islands have come up, before anybody swims there.
+func land_changed() -> void:
+	if not is_node_ready():
+		return
+	routes.land_changed()
+	_walk_rounds()
+	_spread_out()
+	for i in range(STING_START, beasts.size()):
+		beasts[i].sting.setup(routes, i - STING_START)
+	_sample(Clock.now)
+
+
+## The turtles and the whale keep their old rounds, over the ground as it is now.
+func _walk_rounds() -> void:
+	for round_: Array in _rounds:
+		var plan: Array = round_[0]
+		var way := _way(_round.callv(plan[1]), plan[2], KINDS[plan[0]][2])
+		for b: Beast in round_[1]:
+			b.way = way
+
+
+## Where on its tour each one is depends on how long the tour has become.
+func _spread_out() -> void:
+	for b: Beast in beasts:
+		if b.track != null:
+			b.offset = b.share * b.track.nominal - b.behind
+		elif b.way != null:
+			b.offset = b.share * b.way.length - b.behind
 
 
 func _animal(kind: String) -> Beast:

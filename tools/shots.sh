@@ -3,6 +3,26 @@
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
+case "$2" in
+	isles)
+		for scene in threadwind kettle-bank wickwater velvet-brim bobbin-hill talk; do
+			tools/shots.sh "$1" "isles-$scene"
+		done
+		exit 0
+		;;
+	isles-*)
+		mkdir -p "$1"; out=$(realpath "$1")
+		log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+		only=${2#isles-}
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --rendering-method "${ISLE_RENDERER:-forward_plus}" --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/isle_stage.tscn -- --out="$out" --save="$saves/stage.json" --only="$only" >"$log" 2>&1 || { cat "$log"; exit 1; }
+		cat "$log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$log"; then exit 1; fi
+		exit 0
+		;;
+esac
 if [ "$2" = water ]; then
 	if [ -z "$3" ]; then
 		for group in pieces rain_outside rain_window rainbow; do

@@ -211,6 +211,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
 		return
+	if IsleCraft.build(k, kind):
+		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return

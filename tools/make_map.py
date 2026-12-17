@@ -254,3 +254,7 @@ from collections import Counter
 cave_plan.report(caves, ground)
 cave_plan.picture(caves, ground, im, ROOT)
 print(len(nodes), "nodes", dict(Counter(n[0] for n in nodes)), len(beds), "bait beds")
+
+# Optional later islands are separate from the original map and its node IDs.
+import make_isles
+make_isles.bake()
