@@ -12,6 +12,8 @@ Windows may say it protected your PC, because the program isn't signed. **More i
 
 The Mac download works on Apple silicon and Intel. If macOS blocks the app because it hasn't been notarized, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple's instructions](https://support.apple.com/en-us/102445)
 
+![Six round animals in little outfits standing on the beach](site/friends.webp)
+
 ![A manta ray gliding over the sea floor](site/manta.webp)
 
 ## Make mods

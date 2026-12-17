@@ -672,9 +672,12 @@ func _friends() -> void:
 		c.global_position = at
 		c.rotation.y = PI + 0.12 * (i - 2.5)
 		crew.append(c)
-	var eye := middle + Vector3(0, 0, 6.2)
+	var eye := middle + Vector3(0.4, 0, 5.0)
 	eye.y = world.terrain.height(eye.x, eye.z) + 0.1
+	Controls.clean = true
+	me().hold("axe")
 	await view("friends", eye, middle + Vector3(0, world.terrain.height(middle.x, middle.z) + 0.8, 0), 0.28)
+	Controls.clean = false
 	for c in crew:
 		c.queue_free()
 
