@@ -4,6 +4,18 @@ set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
 case "$2" in
+	cooking)
+		mkdir -p "$1"; out=$(realpath "$1")
+		log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/cooking_stage.tscn -- --out="$out" --save="$saves/stage.json" >"$log" 2>&1 || { cat "$log"; exit 1; }
+		cat "$log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$log"; then exit 1; fi
+		exit 0
+		;;
 	isles)
 		for scene in threadwind kettle-bank wickwater velvet-brim bobbin-hill talk; do
 			tools/shots.sh "$1" "isles-$scene"

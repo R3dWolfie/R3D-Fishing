@@ -55,6 +55,8 @@ var rod_paint: Array:
 		return rods[rod].paint
 	set(value):
 		rods[rod].paint = value
+var kitchen_learned := {}
+var kitchen_payment := {}
 var islander_book: Dictionary = {}
 var islander_payment: Dictionary = {}
 var islander_parcels: Dictionary = {}
@@ -212,12 +214,19 @@ func eat(id: String) -> bool:
 	if not it.has("food") or pack.get(id, 0) < 1:
 		return false
 	take({id: 1})
+	feed(id)
+	return true
+
+
+## A shared plate applies the same food effects as a meal from your pack.
+func feed(id: String) -> void:
+	var it: Dictionary = Items.LIST[id]
 	food = minf(100.0, food + it.food)
 	drink = minf(100.0, drink + float(it.get("drink", 0.0)))
 	if it.has("buff"):
-		buffs[it.buff] = Items.BUFF_SECONDS
+		var seconds: float = it.get("buff_seconds", Items.BUFF_SECONDS)
+		buffs[it.buff] = maxf(buffs.get(it.buff, 0.0), seconds) if it.has("buff_seconds") else seconds
 	ate.emit(id)
-	return true
 
 
 func buy_seeds(id: String) -> bool:
@@ -548,9 +557,9 @@ func change_bait(amount: int) -> void:
 
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS + Cookbook.FIELDS
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS
+const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS + Cookbook.FIELDS
 
 
 func profile() -> Dictionary:
@@ -661,6 +670,8 @@ func load_file() -> void:
 
 ## Reads the parts of a save that are about the player, whoever kept it.
 func _take_in(data: Dictionary) -> void:
+	kitchen_learned = {}
+	kitchen_payment = {}
 	missing_fish = []
 	missing_fish_log = {}
 	for f: String in PROFILE:
@@ -673,6 +684,7 @@ func _take_in(data: Dictionary) -> void:
 		var style := Net.tidy_rod_style({"charms": data.get("charms"), "paint": data.get("rod_paint")})
 		charms = style.charms
 		rod_paint = style.paint
+	kitchen_learned = Cookbook.tidy_book(kitchen_learned)
 	islander_book = IsleBook.tidy(data.get("islander_book", {}))
 	islander_payment = IsleBook.tidy_payments(data.get("islander_payment", {}))
 	islander_credit = IsleBook.number(data.get("islander_credit"), 0, 1_000_000_000)

@@ -58,6 +58,11 @@ environment/volumetric_fog/volume_depth=48
 
 [shader_globals]
 
+kitchen_time={
+"type": "float",
+"value": 0.0
+}
+
 wave_time={
 "type": "float",
 "value": 0.0

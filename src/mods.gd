@@ -231,6 +231,8 @@ func use(list: Array) -> void:
 			if _makes_sense(rec):
 				Items.RECIPES.append(StationJobs.from_mod(mod.id, rec))
 	Items.add_bait_recipes()
+	# Append after the existing order so old mod queues keep their recipe numbers.
+	Items.RECIPES.append(Cookbook.PAN_RECIPE)
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():

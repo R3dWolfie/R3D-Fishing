@@ -125,6 +125,7 @@ func _on_started() -> void:
 	_sync_players()
 	if hosting and me != null:
 		isles.quests.start_local()
+		base.kitchen.send_to(Net.my_id())
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
@@ -137,7 +138,9 @@ func _on_started() -> void:
 func on_rules() -> void:
 	var part := Clock.now / Clock.DAY
 	Clock.DAY = Rules.much("day_minutes") * 60.0
+	var before := Clock.now
 	Clock.now = part * Clock.DAY
+	base.kitchen.shift_times(base.save_state(), Clock.now - before)
 	lurker.on_rules()
 	ideas_changed.emit()
 
@@ -270,7 +273,7 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()})
+	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save(), "kitchen_receipts": base.kitchen.journal})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -292,7 +295,9 @@ func load_world() -> void:
 			if not data.get("garden_recipes", false):
 				Garden.shift_old_recipes(data.pieces)
 			isles.configure(data.get("isles", data))
+			base.kitchen.shift_times(data.pieces, Clock.now - float(data.now))
 			base.load_state(data.pieces)
+			base.kitchen.journal = data.get("kitchen_receipts", {})
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
@@ -524,6 +529,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
 		isles.send_to(peer)
 		isles.quests.join(peer, islander_book)
 		base.send_to(peer)
+		base.kitchen.send_to(peer)
 		shipyard.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)

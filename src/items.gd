@@ -183,6 +183,7 @@ static var first_new_recipe := RECIPES.size() - new_recipes
 
 static func _static_init() -> void:
 	LIST.merge(Larder.ITEMS)
+	Cookbook.register(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -226,6 +227,8 @@ static func is_gear(id: String) -> bool:
 
 
 static func name_of(id: String) -> String:
+	if id.begins_with("catch:"):
+		return Cookbook.name_of(id)
 	if id.begins_with("fish:"):
 		var kind := id.trim_prefix("fish:")
 		return "Any fish" if kind == "any" else str(FishDB.LIST[kind.to_int()].name)
@@ -264,6 +267,15 @@ static var _icons := {}
 
 ## A model of the item, about 1 unit across, for icons and for holding.
 static func mesh_of(id: String) -> Mesh:
+	if id.begins_with("catch:"):
+		return KitchenLooks.ingredient_mesh(id)
+	var food: Dictionary = LIST.get(id, {})
+	if food.has("dish"):
+		return DishLooks.mesh(food.dish)
+	if id == Cookbook.PREP_PAN or food.has("pan_load"):
+		return KitchenLooks.prep_mesh(food.get("ingredient", ""))
+	if food.has("ingredient"):
+		return KitchenLooks.chopped_mesh(food.ingredient, KitchenRules.CUTS)
 	if id.begins_with("fish:"):
 		var kind := id.trim_prefix("fish:")
 		return FishMesh.get_mesh(0 if kind == "any" else kind.to_int())

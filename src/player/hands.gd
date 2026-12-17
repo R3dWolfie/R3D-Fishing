@@ -13,6 +13,7 @@ var keys := ""                   # what the keys do for the thing you hold or ri
 var _crank_wait := 0.0
 var builder := Builder.new()
 var garden := GardenHands.new()
+var cooking := KitchenHands.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
 var _sand_turn := 0
@@ -33,6 +34,8 @@ func _ready() -> void:
 	add_child(builder)
 	garden.hands = self
 	add_child(garden)
+	cooking.hands = self
+	add_child(cooking)
 	var front := ShaderMaterial.new()
 	front.shader = preload("res://shaders/ghost_depth.gdshader")
 	var skin := ShaderMaterial.new()
@@ -58,6 +61,8 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 	if hit.is_empty() or not hit.collider.has_meta("piece"):
 		return null
 	var p: Base.Piece = player.world.base.pieces.get(hit.collider.get_meta("piece"))
+	if p != null:
+		cooking.aim(hit)
 	if p != null and p.kind == "planter":
 		garden.aim(p, hit)
 	return p
@@ -67,6 +72,7 @@ func _physics_process(delta: float) -> void:
 	prompt = ""
 	power_hint = ""
 	keys = ""
+	cooking.using_kitchen = false
 	_crank_wait -= delta
 	_sand_ghost.visible = false
 	garden.unpoint()
@@ -82,6 +88,7 @@ func _physics_process(delta: float) -> void:
 			player.shake = maxf(player.shake, 0.35)
 			_pending = -1
 	if player.frozen or Controls.menu_open:
+		cooking.pause()
 		return
 	if player.sitting:
 		prompt = "E  Stand up"
@@ -121,13 +128,15 @@ func _physics_process(delta: float) -> void:
 		prompt = island
 		if Controls.tapped("interact"):
 			return
+	var piece := aimed_piece()
+	if cooking.use(piece, delta):
+		return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
 	if player.building() and builder.kind == "power_cable":
 		builder.run(aimed_piece(Power.END_REACH))
 		return
-	var piece := aimed_piece()
 	if piece != null and Power.available():
 		power_hint = player.world.base.power.hint(piece)
 	if player.held == "bucket" and not player.swimming:
@@ -185,6 +194,8 @@ func _held_keys() -> String:
 		"brush":
 			return "LMB  Paint    RMB  Colours    X  Wash off"
 		"item":
+			if Cookbook.serving(player.held_item):
+				return "LMB  Eat or serve at a table"
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
 			if info.has("place"):
 				return "LMB  Place    R  Turn    X  Take away"

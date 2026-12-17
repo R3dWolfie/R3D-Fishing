@@ -225,6 +225,10 @@ func talk(isle: int) -> void:
 		var n := clampi(Save.count(item), 0, 3)
 		if n > 0:
 			stock[item] = n
+	var held := isles.world.me.held_item
+	var meal := held if Cookbook.serving(held) and Save.count(held) > 0 else Cookbook.gift_in(Save.pack)
+	if not meal.is_empty():
+		stock[meal] = 1
 	var fish := ""
 	for found: Dictionary in Save.bag:
 		fish = FishDB.get_species(int(found.species)).id
@@ -253,6 +257,9 @@ func _request_talk(isle: int, stock: Dictionary, fish: String) -> void:
 			var n := IsleBook.number(stock[item], 0, 3)
 			if n > 0 and Items.LIST.has(item):
 				have[item] = n
+	var meal := Cookbook.gift_in(stock)
+	if not meal.is_empty() and stock[meal] is int and stock[meal] == 1:
+		have[meal] = 1
 	_sync(peer)
 	var line: String = isles.what_they_saw(isle, at.visiting) if visit else _line(peer, isle, fish if FishDB.ids().has(fish) else "")
 	_page(peer, isle, "main", line, have)
@@ -351,6 +358,9 @@ func _page(peer: int, isle: int, page: String, line: String, stock: Dictionary) 
 				var likes: Array = IsleStories.PEOPLE[isle].likes
 				line = "I'm fond of %s and %s." % [Items.name_of(likes[0]).to_lower(), Items.name_of(likes[1]).to_lower()]
 				var gifts := likes.filter(func(item: String) -> bool: return stock.has(item))
+				var meal := Cookbook.gift_in(stock)
+				if not meal.is_empty():
+					gifts.push_front(meal)
 				var first := 2 if page == "gift_more" else 0
 				for item: String in gifts.slice(first, first + 2):
 					picks.append(_option(Items.name_of(item), "present", {item: 1}))
@@ -484,9 +494,14 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 		"present":
 			if not day_seen(book, "given", who):
 				_mark_day(book, "given", who)
-				IsleBook.add_hearts(book, who, 1)
+				var item: String = paid.keys()[0]
+				IsleBook.add_hearts(book, who, 2 if Items.LIST.get(item, {}).get("stars", 0) == 3 else 1)
 			_sync(peer, "", receipt, true)
-			_page(peer, isle, "main", "I'll put that somewhere good. Thank you.", stock)
+			var present: String = paid.keys()[0]
+			var thanks := "I'll put that somewhere good. Thank you."
+			if Cookbook.serving(present):
+				thanks = "Three stars. Will you make this again sometime?" if Items.LIST[present].stars == 3 else "Something you cooked. Thank you."
+			_page(peer, isle, "main", thanks, stock)
 
 
 func advance(peer: int, book: Dictionary, story: Dictionary, message: String) -> void:

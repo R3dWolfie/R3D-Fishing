@@ -240,8 +240,12 @@ func _list(col: Control) -> VBoxContainer:
 static func describe(item: String) -> String:
 	var text := Items.name_of(item)
 	var info: Dictionary = Items.TOOLS.get(item, Items.LIST.get(item, {}))
-	if info.has("food"):
+	if Cookbook.serving(item):
+		text += ". Click to hold for the table"
+	elif info.has("food"):
 		text += ". Click to eat"
+		if Cookbook.fresh(item):
+			text += ". Right click to hold"
 	if info.has("place"):
 		text += ". Click to take it in hand and place it"
 	if info.has("charm"):
@@ -280,6 +284,10 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		b.add_child(l)
 	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
 	b.pressed.connect(act)
+	if kind == "pack" and Cookbook.fresh(item) and Items.LIST[item].has("food"):
+		b.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and world.me.hold_item(item):
+				close())
 	_draggable(b, Items.TOOLS[item].get("better", item) if Items.TOOLS.has(item) else item)
 	return b
 
@@ -414,6 +422,9 @@ func _pack_and(title: String, fill: Callable) -> void:
 func _on_pack_click(item: String, n: int) -> void:
 	if kind in ["chest", "basket"]:
 		_put_in_store({item: n})
+	elif Cookbook.serving(item):
+		if world.me.hold_item(item):
+			close()
 	elif Items.LIST[item].has("food"):
 		if Save.food > 97.0 and not Items.LIST[item].has("buff"):
 			_tell("You're full")
@@ -941,6 +952,13 @@ func _log() -> void:
 		if seen:
 			where += "\n%d caught, best %s" % [seen.count, Hud.kilos(seen.best)]
 		r.add_child(UiKit.label(where, 18, UiKit.INK.lightened(0.15), false))
+		if Save.count("fish:%d" % i) > 0:
+			var hold := UiKit.button("Hold fish")
+			var ingredient := "catch:" + str(s.id)
+			hold.pressed.connect(func() -> void:
+				if world.me.hold_item(ingredient):
+					close())
+			r.add_child(hold)
 
 
 func _map() -> void:

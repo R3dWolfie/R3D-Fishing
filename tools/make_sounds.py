@@ -24,6 +24,44 @@ def save(name, x, peak=0.8, fade=True):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((x * 32767).astype("<i2").tobytes())
 
+def kitchen():
+    random = np.random.default_rng(3)
+    x = t(1.24)
+    crackle = band(random.uniform(-1, 1, len(x)), 1700, 7800) * (0.55 + 0.22 * np.sin(x * 54))
+    for _ in range(31):
+        spark = t(random.uniform(0.008, 0.038))
+        start = random.integers(0, len(x) - len(spark))
+        crackle[start:start + len(spark)] += 0.7 * band(random.uniform(-1, 1, len(spark)), 960, 8800) * env(spark, 0.001, 0.011)
+    save("kitchen_sizzle", crackle * np.minimum(1, x / 0.04), 0.43)
+
+    x = t(1.43)
+    bubbles = np.zeros(len(x))
+    for _ in range(12):
+        pop = t(random.uniform(0.045, 0.135))
+        start = random.integers(0, len(x) - len(pop))
+        pitch = random.uniform(170, 360)
+        body = sweep(pop, pitch, pitch * 2.6) + 0.22 * band(random.uniform(-1, 1, len(pop)), 420, 2300)
+        bubbles[start:start + len(pop)] += body * env(pop, 0.009, 0.035)
+    save("kitchen_bubble", bubbles, 0.46)
+
+    x = t(0.20)
+    wood = sweep(x, 410, 140) * env(x, 0.003, 0.033)
+    blade = band(random.uniform(-1, 1, len(x)), 1300, 8100) * env(x, 0.001, 0.017)
+    save("kitchen_chop", wood + blade * 0.62, 0.63)
+
+    x = t(0.76)
+    air = band(random.uniform(-1, 1, len(x)), 430, 5200) * env(x, 0.06, 0.15)
+    y = t(0.18)
+    land = band(random.uniform(-1, 1, len(y)), 1000, 6400) * env(y, 0.005, 0.048)
+    air[-len(y):] += land * 1.21
+    save("kitchen_flip", air, 0.54)
+
+
+if sys.argv[1:] == ["kitchen"]:
+    kitchen()
+    sys.exit()
+
+
 def wind_loops():
     random = np.random.default_rng(504)
     x = t(12)
@@ -226,3 +264,4 @@ save("heart", beat + 0.7 * np.roll(beat, int(0.28 * SR)), 0.9, fade=False)
 
 walnut()
 acorn()
+kitchen()

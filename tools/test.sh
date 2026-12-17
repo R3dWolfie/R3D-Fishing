@@ -150,6 +150,32 @@ if [ "$name" = ship ]; then
 	grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/solo.log"
 	exit "$bad"
 fi
+if [ "$name" = cooking ]; then
+	wait_memory() {
+		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+	}
+	run_kitchen() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/cooking.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles="solo"
+	wait_memory
+	run_kitchen solo --fixed-fps 60 || bad=1
+	if [ "$1" != --solo ]; then
+		roles="solo host guest"
+		wait_memory
+		run_kitchen host & host=$!
+		run_kitchen guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== cooking, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^FAIL|^SCRIPT ERROR' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = talk ] || [ "$name" = making ]; then
 	run_pair() {
 		role=$1; shift

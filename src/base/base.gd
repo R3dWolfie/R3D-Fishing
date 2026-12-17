@@ -73,6 +73,7 @@ var strength := {}                # slot -> cells away from solid support
 var unpowered := {}               # animation in older hosts
 var power := Power.new()
 var water := Waterworks.new()
+var kitchen := Kitchen.new()
 var _animated := {}
 var _making := Making.new()
 var cleared := {}                 # cells where a floor is set into the ground
@@ -108,6 +109,8 @@ func _ready() -> void:
 	add_child(power)
 	water.name = "Waterworks"
 	add_child(water)
+	kitchen.name = "Kitchen"
+	add_child(kitchen)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		garden_last.erase(peer))
@@ -150,6 +153,7 @@ func reset() -> void:
 	unpowered.clear()
 	power.clear()
 	water.clear()
+	kitchen.clear()
 	world.weather.invalidate()
 	sleepers.clear()
 	garden_last.clear()
@@ -648,7 +652,14 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		size = info.size
 	if info.get("small", false):
 		var table := table_at(pos)
+		if kind == "chopping_board":
+			if is_wet(pos + Vector3.UP * 0.12):
+				return "The board has to stay dry"
+			if table == null or not KitchenRules.surface_fits(self, table, pos, yaw):
+				return "Put the board on a table or counter"
 		if table != null:
+			if KitchenRules.clashes(self, table, kind, pos, yaw):
+				return "Leave room around the board and plates"
 			for p: Piece in pieces.values():
 				if Pieces.LIST[p.kind].get("small", false) and p.pos.distance_to(pos) < 0.28:
 					return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
@@ -750,6 +761,9 @@ func why_keep(id: int) -> String:
 	var p: Piece = pieces.get(id)
 	if p == null:
 		return "It's already gone"
+	var kitchen_why := KitchenRules.guarded(p)
+	if not kitchen_why.is_empty():
+		return kitchen_why
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
 		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
@@ -1019,7 +1033,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind)):
+	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1200,6 +1214,13 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if (not p.local and power.limited(peer, "garden build")) or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
+	if kind in Cookbook.PIECES:
+		if not Power.paid_for(cost, paid, from):
+			return
+		if p.frozen or p.asleep or p.swimming or p.eye().distance_to(pos) > Builder.REACH or power.limited(peer, "kitchen build", 0.18):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+		yaw = fposmod(yaw, TAU)
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why.is_empty() and not Power.paid_for(cost, paid, from):
 		why = "Check the materials"
@@ -1252,7 +1273,7 @@ func _request_remove(id: int) -> void:
 		return
 	var peer := Net.sender()
 	var p: Piece = pieces.get(id)
-	if p != null and p.kind in Homely.NEW and not Homely.near(world.players.get(peer), p, Builder.REACH):
+	if p != null and (p.kind in Homely.NEW or p.kind in Cookbook.PIECES) and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
 	var why := why_keep(id)
@@ -1343,6 +1364,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if Trees.SECONDS.has(p.kind) or ShipDock.is_dock(p.kind):
 		return
+	if p.kind in Cookbook.PIECES:
+		if what != "paint" or with.get("color") is not int or not Homely.near(who, p, Hands.ARM):
+			return
 	if p.kind in PowerLooks.NEW and what != "paint":
 		return
 	if p.kind in PowerLooks.NEW and not power._near(peer, p, Power.USE_REACH):
@@ -1899,6 +1923,7 @@ func _remove(id: int) -> void:
 	_animated.erase(id)
 	_homely_effects.erase(id)
 	_making.forget(id)
+	kitchen.forget_piece(id)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
 		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
 	else:
@@ -2234,6 +2259,11 @@ func _model(p: Piece) -> void:
 				light.distance_fade_length = 15.0
 				root.add_child(light)
 		_:
+			if p.kind in Cookbook.PIECES:
+				KitchenLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
 			if p.kind in Homely.NEW:
 				Homely.furnish(self, p, root, body)
 				add_child(root)
@@ -2517,6 +2547,10 @@ func _dress(p: Piece) -> void:
 	var was: Dictionary = p.parts.get("was", {})
 	p.parts["was"] = d.duplicate()
 	_paint(p)
+	if p.kind in Cookbook.PIECES or p.kind in Cookbook.SURFACES:
+		KitchenLooks.dress(self, p)
+		if p.kind in Cookbook.PIECES:
+			return
 	if p.kind in Homely.NEW:
 		Homely.dress(self, p)
 		return

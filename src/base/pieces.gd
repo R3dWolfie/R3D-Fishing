@@ -112,6 +112,9 @@ static var LIST := {
 	"hammock": {"name": "Hammock", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "fibre": 9, "rope": 3}, "size": Vector3(2.8, 1.42, 1.04), "seat": 0.69, "dry": true},
 	"porch_swing": {"name": "Porch swing", "tab": "Garden", "slot": "free", "cost": {"plank": 9, "rope": 5, "fibre": 6}, "size": Vector3(2.72, 2.29, 1.38), "seat": 0.59, "dry": true},
 	"tall_clock": {"name": "Tall clock", "tab": "Home", "slot": "free", "cost": {"plank": 6, "glass": 2, "gear": 2, "copper": 2}, "size": Vector3(0.82, 2.08, 0.52), "dry": true},
+	"stove": {"name": "Clay stove", "tab": "Home", "slot": "free", "cost": {"stone": 10, "copper": 3, "glass": 1}, "size": Vector3(2.1, 1.40, 1.36), "dry": true, "about": "Cook by hand over wood or charcoal"},
+	"chopping_board": {"name": "Chopping board", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.73, 0.14, 0.41), "small": true, "dry": true, "about": "Put it on a table or counter"},
+	"dinner_table": {"name": "Dinner table", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 2}, "size": Vector3(1.79, 0.92, 1.79), "dry": true, "about": "Room for four plates"},
 	"kitchen": {"name": "Kitchen counter", "tab": "Home", "slot": "free", "cost": {"plank": 7, "stone": 4, "copper": 2}, "size": Vector3(2.17, 1.25, 0.89), "top": 0.93, "dry": true},
 	"wall_lantern": {"name": "Wall lantern", "tab": "Home", "slot": "free", "cost": {"copper": 2, "glass": 2, "plank": 1}, "size": Vector3(0.49, 2.13, 0.49), "wall_prop": true},
 	"wall_shelf": {"name": "Wall shelf", "tab": "Home", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.64, 1.55, 0.51), "top": 1.43, "wall_prop": true},
@@ -215,6 +218,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
+		return
+	if KitchenLooks.build(k, kind):
 		return
 	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind):
 		return

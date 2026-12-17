@@ -410,7 +410,7 @@ func _tools(delta: float) -> void:
 	var now := "%d %s %d %s" % [Save.hot, world.me.held, world.me.can_water, Save.hotbar]
 	for entry: String in Save.hotbar:
 		if entry and not entry.begins_with("piece:"):
-			now += " %s%d" % [Hotbar.icon(entry), Save.count(entry) if not entry in Items.HOTBAR else 1]
+			now += " %s%d" % [Hotbar.icon(entry), Save.count(Cookbook.pack_id(entry)) if not entry in Items.HOTBAR else 1]
 	if now == _hotbar_state:
 		return
 	_hotbar_state = now
@@ -438,7 +438,7 @@ func hot_slot(i: int, side: float) -> PanelContainer:
 	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(place)
-	var many := str(world.me.can_water) if entry == "can" else ("" if entry.is_empty() or entry.begins_with("piece:") or entry in Items.HOTBAR or Save.count(entry) < 2 else str(Save.count(entry)))
+	var many := str(world.me.can_water) if entry == "can" else ("" if entry.is_empty() or entry.begins_with("piece:") or entry in Items.HOTBAR or Save.count(Cookbook.pack_id(entry)) < 2 else str(Save.count(Cookbook.pack_id(entry))))
 	if many:
 		var n := UiKit.label(many, 17)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

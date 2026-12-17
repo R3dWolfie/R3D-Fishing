@@ -17,6 +17,7 @@ static var LIST := {
 	"acorn": {"name": "Sailing boat", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
 	"walnut": {"name": "Submarine", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
 	"walnut_pool": {"name": "Submarine pool", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
+	"kitchen_craft": {"name": "Kitchen craft", "price": 120, "branch": "Home", "card": Vector2i(2, 1), "pieces": ["stove", "dinner_table"], "recipes": [Cookbook.PREP_PAN]},
 	"hearth": {"name": "A warm hearth", "price": 160, "branch": "Home", "card": Vector2i(3, 1), "pieces": ["fireplace", "tall_clock", "wall_lantern"]},
 	"glass_floor": {"name": "Floors of glass", "price": 105, "needs": "windows", "branch": "Home", "card": Vector2i(1, 2), "pieces": ["glass_floor"]},
 	"storage": {"name": "Big storage", "price": 40, "branch": "Home", "card": Vector2i(3, 0), "pieces": ["parts_shelf"], "recipes": ["big_pack"]},
