@@ -27,6 +27,9 @@ const KINDS := {
 	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
 }
 
+## These lie on the ground, so they lean with it. Trees and flowers grow straight up.
+const LYING := ["driftwood", "pebble", "scrap", "copper", "sandpile", "boulder"]
+
 var world: World
 var kinds := PackedStringArray()
 var spots := PackedVector3Array()
@@ -55,7 +58,10 @@ func _ready() -> void:
 		var cell := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
 		_near.get_or_add(cell, []).append(i)
 		var node := Node3D.new()
-		node.transform = Transform3D(Basis(Vector3.UP, n[3]).scaled(Vector3.ONE * float(n[4])), at)
+		var turn := Basis(Vector3.UP, n[3])
+		if kind in LYING and n.size() <= 5:
+			turn = world.terrain.lean(at.x, at.z, 0.5) * turn
+		node.transform = Transform3D(turn.scaled(Vector3.ONE * float(n[4])), at)
 		var mi := MeshInstance3D.new()
 		mi.mesh = meshes[kind]
 		mi.material_override = swaying if kind == "kelp" else (world.scenery.plants if kind in Items.FLOWERS else paint)

@@ -53,6 +53,12 @@ func slope(x: float, z: float) -> float:
 	return Vector2(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)).length() / 3.0
 
 
+## Turns something lying flat so it lies on the slope. `reach` is half its size.
+func lean(x: float, z: float, reach: float) -> Basis:
+	var up := Vector3(height(x - reach, z) - height(x + reach, z), reach * 2.0, height(x, z - reach) - height(x, z + reach)).normalized()
+	return Basis(Quaternion(Vector3.UP, up))
+
+
 func _ready() -> void:
 	collision_layer = World.ROCK
 	mat = ShaderMaterial.new()

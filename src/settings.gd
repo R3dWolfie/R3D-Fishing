@@ -156,6 +156,11 @@ func rows_on(page: String) -> Array:
 	return ROWS.filter(func(r: Dictionary) -> bool: return r.page == page and not options(r.key).is_empty() or r.page == page and r.kind != "choice")
 
 
+## Some devices come without a name. Nobody can pick those.
+static func _named(devices: PackedStringArray) -> Array:
+	return Array(devices).filter(func(d: String) -> bool: return not d.strip_edges().is_empty()).map(func(d: String) -> Array: return [d, d])
+
+
 ## The choices for a row. Monitors and sound devices depend on the computer.
 func options(key: String) -> Array:
 	match key:
@@ -169,9 +174,9 @@ func options(key: String) -> Array:
 				out.append(["%d: %d x %d" % [i + 1, size.x, size.y], i])
 			return out
 		"speaker":
-			return Array(AudioServer.get_output_device_list()).map(func(d: String) -> Array: return [d, d])
+			return _named(AudioServer.get_output_device_list())
 		"mic":
-			return Array(AudioServer.get_input_device_list()).map(func(d: String) -> Array: return [d, d])
+			return _named(AudioServer.get_input_device_list())
 		"window":
 			# Wayland has only one kind of fullscreen.
 			return _rows.window.options.filter(func(o: Array) -> bool: return o[1] != "exclusive" or DisplayServer.get_name() != "Wayland" or now.window == "exclusive")

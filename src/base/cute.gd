@@ -184,23 +184,136 @@ static func _tank_toy(k: MeshKit, kind: int, at: Vector3, s: float, n: int) -> v
 
 # ------------------------------------------------------------------ sand castles
 
-static func castle(bits: Dictionary) -> ArrayMesh:
+# What's in a cell is one number: the shape, how it's turned (0 to 3), whether it's
+# upside down, and for things that stick to sand, the side they stick to.
+
+const LOOSE := [9, 10, 11]       # shell, starfish, flag: they hold nothing up themselves
+const SIDES: Array[Vector3i] = [Vector3i(0, -1, 0), Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1), Vector3i(0, 1, 0)]
+
+
+static func bit(shape: int, turn := 0, flip := false, side := 0) -> int:
+	return shape + turn * 32 + (128 if flip else 0) + side * 256
+
+
+## The same, from numbers that came over the network.
+static func clean_bit(v: int) -> int:
+	return bit(clampi(v % 32, 0, BITS.size() - 1), (v / 32) % 4, (v / 128) % 2 == 1, clampi(v / 256, 0, SIDES.size() - 1)) if v >= 0 else 0
+
+
+static func is_solid(bits: Dictionary, c: Vector3i) -> bool:
+	return bits.has(c) and int(bits[c]) % 32 not in LOOSE
+
+
+## The side a loose thing really sticks to, or -1 when there's nothing left to hold it.
+static func held_by(bits: Dictionary, c: Vector3i, side: int) -> int:
+	for s: int in [side, 0, 1, 2, 3, 4, 5]:
+		if s == 0 and c.y == 0 or is_solid(bits, c + SIDES[s]):
+			return s
+	return -1
+
+
+## `ground` gives how far the sand outside lies above or below a ground cell.
+static func castle(bits: Dictionary, ground := Callable()) -> ArrayMesh:
 	var k := MeshKit.new()
 	for c: Vector3i in bits:
-		var v: int = bits[c]
-		_bit(k, v % 32, Vector3(c) * BIT, Basis(Vector3.UP, (v / 32) * PI / 2), posmod(c.x * 3 + c.y * 5 + c.z * 7, 3))
+		_bit(k, int(bits[c]), Vector3(c) * BIT, posmod(c.x * 3 + c.y * 5 + c.z * 7, 3), bits, c, ground)
 	return k.commit()
 
 
+## One shape by itself, for the picker.
 static func bit_sample(shape: int) -> ArrayMesh:
-	return Pieces._cached("bit%d" % shape, func(k: MeshKit) -> void: _bit(k, shape, Vector3.ZERO, Basis.IDENTITY, 0))
+	return Pieces._cached("bit%d" % shape, func(k: MeshKit) -> void: _bit(k, shape, Vector3.ZERO, 0))
+
+
+## What would appear in cell `c` of this castle, around its own origin.
+static func bit_preview(v: int, bits: Dictionary, c: Vector3i, ground := Callable()) -> ArrayMesh:
+	var k := MeshKit.new()
+	_bit(k, v, Vector3.ZERO, 0, bits, c, ground)
+	return k.commit()
+
+
+static func _facing(turn: int) -> Vector3i:
+	return [Vector3i(0, 0, -1), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(1, 0, 0)][turn]
+
+
+## Stairs that meet at a corner join up. Returns [0 straight, 1 outer corner, 2 inner
+## corner, which way the other one climbs].
+static func joins(bits: Dictionary, c: Vector3i, v: int) -> Array:
+	var mine := _facing((v / 32) % 4)
+	# Another stair in line with us there already continues ours, so no corner.
+	var same := func(at: Vector3i) -> bool: return bits.has(at) and int(bits[at]) % 256 == v % 256
+	for kind: int in [1, 2]:
+		var at := c + (mine if kind == 1 else -mine)
+		if not bits.has(at) or int(bits[at]) % 32 != 4 or (int(bits[at]) / 128) % 2 != (v / 128) % 2:
+			continue
+		var other := _facing((int(bits[at]) / 32) % 4)
+		if other.x * mine.x + other.z * mine.z == 0 and not same.call(c + (-other if kind == 1 else other)):
+			return [kind, Vector3(other)]
+	return [0, Vector3.ZERO]
+
+
+static func _stairs(k: MeshKit, at: Vector3, v: int, join: Array, sand: Color, dark: Color) -> void:
+	var f := Vector3(_facing((v / 32) % 4))
+	var n: Vector3 = join[1] if join[0] else Vector3(f.z, 0, -f.x)
+	var upside := (v / 128) % 2 == 1
+	# `along` and `across` are [from, to] on the way up and to the side, 0 to 1.
+	var slab := func(level: int, along: Vector2, across: Vector2, col: Color) -> void:
+		var y := (level + 0.5) * 0.25
+		var mid := f * ((along.x + along.y) * 0.5 - 0.5) + n * ((across.x + across.y) * 0.5 - 0.5) + Vector3(0, 1.0 - y if upside else y, 0)
+		var size := (f.abs() * (along.y - along.x) + n.abs() * (across.y - across.x)) + Vector3(0, 0.25, 0)
+		k.box(at + mid * BIT, size * BIT, col)
+	for i in 4:
+		var col := dark if i % 2 else sand
+		var from := i * 0.25
+		match int(join[0]):
+			0:
+				slab.call(i, Vector2(from, 1), Vector2(0, 1), col)
+			1:
+				slab.call(i, Vector2(from, 1), Vector2(from, 1), col)
+			2:
+				slab.call(i, Vector2(from, 1), Vector2(0, 1), col)
+				if i > 0:
+					slab.call(i, Vector2(0, from), Vector2(from, 1), col)
+
+
+## How far the surface of a shape lies inside its cell, seen from `side` of the thing
+## that sticks to it.
+static func _gap(v: int, side: int) -> float:
+	var shape := v % 32
+	if side == 0:
+		return 0.0 if v / 128 % 2 else float({3: 0.4, 4: 0.38, 6: 0.36}.get(shape, 0.0))
+	if side == 5:
+		return 0.0
+	match shape:
+		1: return 0.02
+		2: return 0.24
+		6: return 0.06
+		7: return 0.33 if absi(SIDES[side].x) == absi(_facing((v / 32) % 4).x) else 0.0
+	return 0.0
 
 
 ## One shape, standing in a cell whose floor centre is `at`.
-static func _bit(k: MeshKit, shape: int, at: Vector3, turn: Basis, tint: int) -> void:
+static func _bit(k: MeshKit, v: int, at: Vector3, tint: int, bits := {}, c := Vector3i.ZERO, ground := Callable()) -> void:
+	var shape := v % 32
 	var sand: Color = [Color("ecd39a"), Color("e6cb8e"), Color("f1dba8")][tint]
 	var dark := sand.darkened(0.14)
 	var u := BIT
+	var low: float = ground.call(c) if ground.is_valid() and c.y == 0 else 0.0
+	if shape in LOOSE:
+		_loose(k, shape, v, at, tint, bits, c, low)
+		return
+	if low < 0.02 and ground.is_valid() and c.y == 0:
+		low -= 0.16                  # well into the sand, the beach isn't flat inside a cell either
+		# The beach falls away here: fill up underneath.
+		var thin := 0.34 if shape == 7 else 1.0
+		k.box(at + Vector3(0, low * 0.5, 0), Vector3(u * (0.92 if shape in [1, 2, 6] else 1.0), -low, u * thin * (0.92 if shape in [1, 2, 6] else 1.0)), dark, Basis(Vector3.UP, (v / 32) % 4 * PI / 2))
+	if shape == 4:
+		_stairs(k, at, v, joins(bits, c, v), sand, dark)
+		return
+	var turn := Basis(Vector3.UP, (v / 32) % 4 * PI / 2)
+	if (v / 128) % 2:
+		at += Vector3(0, u, 0)
+		turn *= Basis(Vector3.BACK, PI)
 	var o := func(x: float, y: float, z: float) -> Vector3: return at + turn * Vector3(x, y, z) * u
 	match shape:
 		0:
@@ -214,9 +327,6 @@ static func _bit(k: MeshKit, shape: int, at: Vector3, turn: Basis, tint: int) ->
 			for x: float in [-0.36, 0.36]:
 				for z: float in [-0.36, 0.36]:
 					k.box(o.call(x, 0.78, z), Vector3(0.28, 0.4, 0.28) * u, sand, turn)
-		4:
-			for i in 4:
-				k.box(o.call(0, (i + 1) * 0.125, 0.375 - i * 0.25), Vector3(1, (i + 1) * 0.25, 0.25) * u, sand if i % 2 else dark, turn)
 		5:
 			for x: float in [-0.39, 0.39]:
 				k.box(o.call(x, 0.5, 0), Vector3(0.22, 1, 1) * u, sand, turn)
@@ -232,20 +342,60 @@ static func _bit(k: MeshKit, shape: int, at: Vector3, turn: Basis, tint: int) ->
 			for z: float in [-0.5, 0.5]:
 				k.box(o.call(0, 0.45, z), Vector3(0.36, 0.5, 0.05) * u, Color("7a5f42"), turn)
 				k.rod(o.call(0, 0.7, z - 0.025), o.call(0, 0.7, z + 0.025), 0.18 * u, 0.18 * u, 8, Color("7a5f42"))
+
+
+## Where a loose thing sits and which way is up for it: Y points away from the sand.
+static func loose_frame(v: int, bits: Dictionary, c: Vector3i, low := 0.0) -> Transform3D:
+	var asked := v / 256
+	var side := maxi(held_by(bits, c, asked), 0)
+	var out := -Vector3(SIDES[side])
+	var turns := (v / 32) % 4
+	var up := Vector3(0, 0, -1) if side in [0, 5] else Vector3.UP
+	if side == asked or side == 0:
+		up = up.rotated(out, turns * PI / 2)
+	if v % 32 == 11 and side in [1, 2, 3, 4]:
+		# A flag on a wall leans out from it.
+		var along := Vector3.UP.cross(out)
+		out = (out + Vector3.UP * 1.2).normalized()
+		up = along.cross(out)
+	var support := c + SIDES[side]
+	var gap := _gap(int(bits[support]), side) if bits.has(support) else 0.0
+	var at := Vector3(0, 0.5, 0) + Vector3(SIDES[side]) * (0.5 + gap)
+	if bits.has(support) and int(bits[support]) % 32 == 5 and side in [1, 2, 3, 4] and absi(SIDES[side].x) == absi(_facing((int(bits[support]) / 32) % 4).x):
+		at.y = 0.82                  # over the opening of an arch, not in it
+	return Transform3D(Basis(out.cross(-up), out, -up), at * BIT + Vector3(0, low if side == 0 else 0.0, 0))
+
+
+static func _loose(k: MeshKit, shape: int, v: int, at: Vector3, tint: int, bits: Dictionary, c: Vector3i, low: float) -> void:
+	var f := loose_frame(v, bits, c, low)
+	var u := BIT
+	var o := func(x: float, y: float, z: float) -> Vector3: return at + f * (Vector3(x, y, z) * u)
+	match shape:
 		9:
-			for i in 5:
-				var a := -1.1 + i * 0.44
-				var b := a + 0.44
-				k.fin(o.call(0, 0.05, 0.15), o.call(sin(a) * 0.48, 0.12 + cos(a) * 0.62, -0.1), o.call(sin(b) * 0.48, 0.12 + cos(b) * 0.62, -0.1), Color("f9c0c8") if i % 2 else Color("fbe3dc"))
+			# Lying on its back, a little domed, the rim in the sand.
+			var pink := Color("f9c0c8")
+			var pale := Color("fbe3dc")
+			for i in 6:
+				var a := -1.2 + i * 0.4
+				var b := a + 0.4
+				var col := pink if i % 2 else pale
+				var hinge: Vector3 = o.call(0, 0.02, 0.34)
+				var near_a: Vector3 = o.call(sin(a) * 0.3, 0.2, 0.3 - cos(a) * 0.36)
+				var near_b: Vector3 = o.call(sin(b) * 0.3, 0.2, 0.3 - cos(b) * 0.36)
+				var rim_a: Vector3 = o.call(sin(a) * 0.5, -0.02, 0.28 - cos(a) * 0.7)
+				var rim_b: Vector3 = o.call(sin(b) * 0.5, -0.02, 0.28 - cos(b) * 0.7)
+				k.fin(hinge, near_a, near_b, col.darkened(0.08))
+				k.fin(near_a, rim_a, rim_b, col)
+				k.fin(near_a, rim_b, near_b, col)
 		10:
 			for i in 5:
 				var a := TAU * i / 5.0
-				k.fin(o.call(cos(a + 0.6) * 0.16, 0.06, sin(a + 0.6) * 0.16), o.call(cos(a) * 0.52, 0.04, sin(a) * 0.52), o.call(cos(a - 0.6) * 0.16, 0.06, sin(a - 0.6) * 0.16), Color("ef8a5a"))
-				k.fin(o.call(0, 0.12, 0), o.call(cos(a + 0.6) * 0.17, 0.06, sin(a + 0.6) * 0.17), o.call(cos(a - 0.6) * 0.17, 0.06, sin(a - 0.6) * 0.17), Color("f5a070"))
+				k.fin(o.call(cos(a) * 0.52, -0.01, sin(a) * 0.52), o.call(cos(a + 0.6) * 0.17, -0.01, sin(a + 0.6) * 0.17), o.call(0, 0.15, 0), Color("ef8a5a"))
+				k.fin(o.call(cos(a) * 0.52, -0.01, sin(a) * 0.52), o.call(cos(a - 0.6) * 0.17, -0.01, sin(a - 0.6) * 0.17), o.call(0, 0.15, 0), Color("f5a070"))
 		11:
-			k.rod(o.call(0, 0, 0), o.call(0, 1.7, 0), 0.035 * u, 0.03 * u, 4, Color("a87a50"))
-			var c: Color = [Color("e2604f"), Color("f7c23a"), Color("4fa3a5")][tint]
-			k.fin(o.call(0.02, 1.68, 0), o.call(0.75, 1.45, 0), o.call(0.02, 1.2, 0), c)
+			k.rod(o.call(0, -0.05, 0), o.call(0, 1.7, 0), 0.035 * u, 0.03 * u, 4, Color("a87a50"))
+			var cloth: Color = [Color("e2604f"), Color("f7c23a"), Color("4fa3a5")][tint]
+			k.fin(o.call(0.02, 1.68, 0), o.call(0.75, 1.45, 0), o.call(0.02, 1.2, 0), cloth)
 
 
 # ------------------------------------------------------------------ charms

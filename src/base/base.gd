@@ -892,7 +892,10 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
-		"castle": data = {"bits": {Vector3i.ZERO: 0}}
+		"castle":
+			# The first shape comes along in `dir`, which means nothing for a castle.
+			data = {"bits": {Vector3i.ZERO: Cute.clean_bit(dir)}}
+			dir = 0
 	if is_store(kind) and data.is_empty():
 		data = {"items": {}}
 	var id := _next_id
@@ -1080,6 +1083,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			var c: Vector3i = with.at
 			if what == "scoop":
 				d.bits.erase(c)
+				# Shells and flags come off with what they were stuck to.
+				for other: Vector3i in d.bits.keys():
+					if int(d.bits[other]) % 32 in Cute.LOOSE and Cute.held_by(d.bits, other, int(d.bits[other]) / 256) < 0:
+						d.bits.erase(other)
 				if d.bits.is_empty():
 					_remove.rpc(id)
 					return
@@ -1088,7 +1095,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				if why:
 					_refund.rpc_id(peer, {}, why)
 					return
-				d.bits[c] = clampi(int(with.get("shape", 0)), 0, Cute.BITS.size() - 1) + posmod(int(with.get("turn", 0)), 4) * 32
+				d.bits[c] = Cute.clean_bit(int(with.get("shape", 0)))
 		"paint":
 			var color := int(with.get("color", -1))
 			if color < 0:
@@ -1236,6 +1243,16 @@ func _measure_power() -> void:
 			unpowered[m.id] = true
 
 
+## How far the beach lies above or below each ground cell of a castle. On a floor
+## that isn't the beach it's always 0.
+func sand_ground(pos: Vector3, yaw: float) -> Callable:
+	if absf(world.terrain.height(pos.x, pos.z) - pos.y) > 0.2:
+		return Callable()
+	return func(c: Vector3i) -> float:
+		var at := pos + (Vector3(c) * Cute.BIT).rotated(Vector3.UP, yaw)
+		return clampf(world.terrain.height(at.x, at.z) - pos.y, -0.8, 0.5)
+
+
 ## Sand needs something under it or beside it.
 static func why_not_sand(bits: Dictionary, c: Vector3i) -> String:
 	if bits.has(c):
@@ -1244,12 +1261,7 @@ static func why_not_sand(bits: Dictionary, c: Vector3i) -> String:
 		return "That's a big enough castle"
 	if absi(c.x) > Cute.WIDE or absi(c.z) > Cute.WIDE or c.y < 0 or c.y >= Cute.TALL:
 		return "Too far. Start another castle"
-	if c.y == 0 or bits.has(c - Vector3i(0, 1, 0)):
-		return ""
-	for d in Pieces.DIRS:
-		if bits.has(c + d):
-			return ""
-	return "It would fall down"
+	return "" if Cute.held_by(bits, c, 0) >= 0 else "It would fall down"
 
 
 static func stage_of(grown: float) -> int:
@@ -1813,11 +1825,19 @@ func _dress(p: Piece) -> void:
 		"castle":
 			if p.parts.has("sand"):
 				p.parts.sand.queue_free()
-			p.parts["sand"] = _mesh(p.node, Cute.castle(d.bits))
+			var ground := sand_ground(p.pos, p.yaw)
+			p.parts["sand"] = _mesh(p.node, Cute.castle(d.bits, ground))
 			for c in p.parts.body.get_children():
 				c.queue_free()
 			for c: Vector3i in d.bits:
-				_block(p.parts.body, (Vector3(c) + Vector3(0, 0.5, 0)) * Cute.BIT, Vector3.ONE * Cute.BIT)
+				var col: CollisionShape3D
+				if Cute.is_solid(d.bits, c):
+					col = _block(p.parts.body, (Vector3(c) + Vector3(0, 0.5, 0)) * Cute.BIT, Vector3.ONE * Cute.BIT)
+				else:
+					var f := Cute.loose_frame(int(d.bits[c]), d.bits, c, ground.call(c) if c.y == 0 and ground.is_valid() else 0.0)
+					var tall := 1.6 if int(d.bits[c]) % 32 == 11 else 0.14
+					col = _block(p.parts.body, Vector3(c) * Cute.BIT + f * Vector3(0, tall * 0.5 * Cute.BIT, 0), Vector3(0.2 if tall > 1.0 else 0.8, tall, 0.2 if tall > 1.0 else 0.8) * Cute.BIT, f.basis)
+				col.set_meta("cell", c)
 		"trophy":
 			if p.parts.has("fish"):
 				p.parts.fish.queue_free()

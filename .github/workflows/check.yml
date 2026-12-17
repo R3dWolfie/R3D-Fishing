@@ -1,0 +1,65 @@
+name: Check
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install Godot 4.8-stable
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=Godot_v4.8-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" \
+            --output "$archive"
+          sha512=3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+          printf '%s  %s\n' "$sha512" "$archive" | sha512sum --check
+          mkdir -p bin
+          unzip -q "$archive"
+          mv "${archive%.zip}" bin/godot
+          chmod +x bin/godot
+          # test.sh uses cores 16-19 on Red's computer. Use the runner's cores here.
+          cat > bin/taskset <<'SH'
+          #!/bin/sh
+          if [ "$1" = "-c" ] && [ "$2" = "16-19" ]; then
+            shift 2
+            set -- -c "$(awk '/^Cpus_allowed_list:/ {print $2}' /proc/self/status)" "$@"
+          fi
+          exec /usr/bin/taskset "$@"
+          SH
+          chmod +x bin/taskset
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "XDG_DATA_HOME=$GITHUB_WORKSPACE/.codex_home" >> "$GITHUB_ENV"
+      - name: Import
+        run: timeout 120 nice -n 19 taskset -c 16-19 godot --headless --audio-driver Dummy --path . --import
+      - name: Check scripts
+        run: |
+          problems=$(tools/check.sh)
+          if [[ -n "$problems" ]]; then
+            printf '%s\n' "$problems"
+            exit 1
+          fi
+      - name: Run gameplay tests
+        run: |
+          failed=0
+          for test in solo settings; do
+            log="$RUNNER_TEMP/$test.log"
+            if ! tools/test.sh "$test" | tee "$log" ||
+               ! grep -Fxq 'RESULT ok' "$log"; then
+              failed=1
+            fi
+            # Headless Godot reports these renderer leaks after a passing test.
+            if grep -E '^(SCRIPT ERROR|ERROR|FAIL  )' "$log" |
+               grep -Ev '^ERROR: (Pages in use exist at exit in PagedAllocator:|[0-9]+ RID allocations of type .* were leaked at exit\.$)'; then
+              failed=1
+            fi
+          done
+          exit "$failed"

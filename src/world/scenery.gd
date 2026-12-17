@@ -363,23 +363,82 @@ func _process(delta: float) -> void:
 		beam.rotate_y(delta * 0.5)
 
 
+## A planked hull, bow toward -Z, about 6 m long at size 1. A small one is a rowing
+## boat with everything in it; big ones are only the hull, for wrecks.
 static func boat(kit: MeshKit, hull: Color, trim: Color, size := 1.0) -> void:
-	## An open hull, bow toward -Z.
-	var cuts := [[-3.0, 0.15, 1.5], [-2.0, 0.9, 1.2], [0.0, 1.25, 1.0], [2.0, 1.1, 1.05], [2.8, 0.8, 1.15]]
-	var loops: Array = []
-	for c: Array in cuts:
-		loops.append([
-			Vector3(-c[1], c[2], c[0]) * size, Vector3(-c[1] * 0.75, 0.35, c[0] * 0.95) * size, Vector3(0, 0.0, c[0] * 0.85) * size,
-			Vector3(c[1] * 0.75, 0.35, c[0] * 0.95) * size, Vector3(c[1], c[2], c[0]) * size])
-	for i in loops.size() - 1:
-		for s in 4:
-			var col := trim if (s == 0 or s == 3) else hull
-			for tri: Array in [[loops[i][s], loops[i][s + 1], loops[i + 1][s + 1]], [loops[i][s], loops[i + 1][s + 1], loops[i + 1][s]]]:
-				kit.fin(tri[0], tri[1], tri[2], col)
-	for s in 3:
-		kit.fin(loops[4][0], loops[4][s + 1], loops[4][s + 2], trim)
-	for z: float in [-1.0, 0.9]:
-		kit.box(Vector3(0, 0.75, z) * size, Vector3(2.1, 0.1, 0.45) * size, trim.lightened(0.15))
+	var wood := Color("b98a58")
+	var small := size < 2.0
+	# Along the boat: z, half width, height of the edge, height of the keel.
+	var cuts := [[-3.0, 0.04, 1.62, 0.62], [-2.7, 0.36, 1.48, 0.3], [-2.2, 0.72, 1.32, 0.1], [-1.4, 1.04, 1.14, 0.02], [-0.3, 1.22, 1.03, 0.0], [0.9, 1.24, 1.0, 0.0], [2.0, 1.12, 1.06, 0.04], [2.8, 0.92, 1.18, 0.12]]
+	# Down the side, from the edge to the keel: how wide and how high.
+	var ribs := [Vector2(1.0, 1.0), Vector2(0.97, 0.7), Vector2(0.86, 0.42), Vector2(0.58, 0.16), Vector2(0.0, 0.0)]
+	var point := func(i: int, j: int, side: float, shrink: float) -> Vector3:
+		var c: Array = cuts[i]
+		var wide := maxf(0.0, c[1] - shrink)
+		return Vector3(side * wide * ribs[j].x, lerpf(c[3] + shrink * 0.7, c[2], ribs[j].y), c[0] + (shrink if i == 0 else (-shrink if i == cuts.size() - 1 else 0.0))) * size
+	var thick := 0.08
+	var lap := Vector3(0.035, 0, 0) * size
+	for side: float in [-1.0, 1.0]:
+		for i in cuts.size() - 1:
+			var middle := Vector3(0, 0.8, (cuts[i][0] + cuts[i + 1][0]) * 0.5) * size
+			for j in 4:
+				var a: Vector3 = point.call(i, j, side, 0.0)
+				var b: Vector3 = point.call(i + 1, j, side, 0.0)
+				# Every plank sticks out a little over the one below it.
+				var c: Vector3 = point.call(i + 1, j + 1, side, 0.0) + (lap * side if j < 3 else Vector3.ZERO)
+				var d: Vector3 = point.call(i, j + 1, side, 0.0) + (lap * side if j < 3 and i > 0 else Vector3.ZERO)
+				var paint := trim if j == 0 else hull.darkened(0.07 * (j % 2))
+				kit.quad_out(a, b, c, d, paint, middle)
+				if j < 3:
+					kit.quad_out(d, c, point.call(i + 1, j + 1, side, 0.0), point.call(i, j + 1, side, 0.0), paint.darkened(0.25), middle + Vector3(0, 3, 0) * size)
+				# The inside, seen from the middle.
+				var e: Vector3 = point.call(i, j, side, thick)
+				var f: Vector3 = point.call(i + 1, j, side, thick)
+				var g: Vector3 = point.call(i + 1, j + 1, side, thick)
+				var h: Vector3 = point.call(i, j + 1, side, thick)
+				var beyond := (e + g) * 0.5 + ((e + g) * 0.5 - middle) * 4.0
+				kit.quad_out(e, f, g, h, (wood if small else hull.darkened(0.3)).darkened(0.06 * (j % 2)), beyond)
+			# The rail on top.
+			var up := Vector3(0, 0.035, 0) * size
+			var out := Vector3(side * 0.06, 0, 0) * size
+			var p: Vector3 = point.call(i, 0, side, 0.0)
+			var q: Vector3 = point.call(i + 1, 0, side, 0.0)
+			var pi_: Vector3 = point.call(i, 0, side, thick)
+			var qi: Vector3 = point.call(i + 1, 0, side, thick)
+			var rail := wood.lightened(0.12) if small else trim.darkened(0.15)
+			kit.quad_out(p + out + up, q + out + up, qi + up, pi_ + up, rail, middle - Vector3(0, 9, 0) * size)
+			kit.quad_out(p + out + up, q + out + up, q + out - up, p + out - up, rail.darkened(0.12), middle)
+			kit.quad_out(pi_ + up, qi + up, qi - up, pi_ - up, rail.darkened(0.12), p + out * 20.0)
+	# The flat stern, inside and out.
+	var last := cuts.size() - 1
+	for back: Array in [[0.0, trim, Vector3(0, 0.6, 0)], [thick, wood if small else hull.darkened(0.3), Vector3(0, 0.6, 9)]]:
+		for j in 4:
+			kit.quad_out(point.call(last, j, -1.0, back[0]), point.call(last, j, 1.0, back[0]), point.call(last, j + 1, 1.0, back[0]), point.call(last, j + 1, -1.0, back[0]), back[1], back[2] * size)
+	kit.box(Vector3(0, 1.2, 2.77) * size, Vector3(1.96, 0.07, 0.16) * size, wood.lightened(0.12) if small else trim.darkened(0.15))
+	# Stem and keel.
+	var post := wood.darkened(0.12) if small else hull.darkened(0.2)
+	kit.rod(Vector3(0, 0.1, -2.35) * size, Vector3(0, 0.62, -3.02) * size, 0.07 * size, 0.07 * size, 5, post)
+	kit.rod(Vector3(0, 0.6, -3.0) * size, Vector3(0, 1.8, -3.08) * size, 0.07 * size, 0.06 * size, 5, post)
+	kit.box(Vector3(0, -0.02, 0.2) * size, Vector3(0.1, 0.12, 5.1) * size, post)
+	if not small:
+		return
+	# Floorboards, benches, and the oars laid across them.
+	for x in 5:
+		var off := (x - 2) * 0.26
+		kit.box(Vector3(off, 0.3, 0.35 + absf(off) * 0.3), Vector3(0.24, 0.05, 4.0 - absf(off) * 1.9), wood.darkened(0.1 + 0.05 * (x % 2)))
+	for seat: Array in [[-1.3, 2.0], [0.35, 2.34], [1.9, 2.14]]:
+		kit.box(Vector3(0, 0.74, seat[0]), Vector3(seat[1], 0.07, 0.42), wood.lightened(0.1))
+		for s: float in [-1.0, 1.0]:
+			kit.box(Vector3(s * seat[1] * 0.3, 0.52, seat[0]), Vector3(0.07, 0.4, 0.3), wood.darkened(0.05))
+	for s: float in [-1.0, 1.0]:
+		kit.rod(Vector3(s * 0.34, 0.83, -1.75), Vector3(s * 0.62, 0.83, 1.5), 0.035, 0.035, 5, wood.lightened(0.25))
+		kit.box(Vector3(s * 0.665, 0.83, 2.0), Vector3(0.2, 0.03, 0.95), trim, Basis(Vector3.UP, s * 0.085))
+		kit.rod(Vector3(s * 1.22, 1.05, -0.1), Vector3(s * 1.22, 1.2, -0.1), 0.03, 0.03, 5, Color("5d6876"))
+	# A coil of rope in the bow.
+	for i in 9:
+		var t := TAU * i / 9.0
+		var n := TAU * (i + 1) / 9.0
+		kit.rod(Vector3(cos(t) * 0.2, 0.4, -1.95 + sin(t) * 0.2), Vector3(cos(n) * 0.2, 0.4, -1.95 + sin(n) * 0.2), 0.045, 0.045, 5, Color("d9c492"))
 
 
 func _wrecks() -> void:

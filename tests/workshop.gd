@@ -299,6 +299,70 @@ func _castle() -> void:
 	b.ask(castle.id, "scoop", {"at": Vector3i(3, 0, 3)})
 	await wait(0.1)
 	check(castle.data.bits.size() == n + 23, "scooped one away")
+	await _sticking(castle)
+
+
+## Shells hold on to something, stairs join at corners, anything can be upside down.
+func _sticking(castle: Base.Piece) -> void:
+	var top := Vector3i(3, 1, 0)
+	for at: Array in [[top, 0], [Vector3i(4, 1, 0), Cute.bit(9, 0, false, 2)], [Vector3i(5, 1, 0), Cute.bit(10, 0, false, 2)]]:
+		b.ask(castle.id, "mold", {"at": at[0], "shape": at[1]})
+	await wait(0.2)
+	var bits: Dictionary = castle.data.bits
+	check(bits.has(Vector3i(4, 1, 0)) and not bits.has(Vector3i(5, 1, 0)), "a shell sticks to a wall, but nothing sticks to a shell")
+	var f := Cute.loose_frame(bits[Vector3i(4, 1, 0)], bits, Vector3i(4, 1, 0))
+	check(is_equal_approx(f.origin.x, -Cute.BIT * 0.5) and f.basis.y.is_equal_approx(Vector3.RIGHT), "flat against it, facing out")
+	# One from before they could stick: it stood in the air with nothing under it.
+	f = Cute.loose_frame(9 + 64, bits, Vector3i(4, 1, 0))
+	check(is_equal_approx(f.origin.x, -Cute.BIT * 0.5), "old ones hanging in the air move to the wall too")
+	b.ask(castle.id, "scoop", {"at": top})
+	await wait(0.2)
+	check(not castle.data.bits.has(top) and not castle.data.bits.has(Vector3i(4, 1, 0)), "take the wall away and the shell comes off")
+	# Pointing at things with the bucket.
+	b.ask(castle.id, "mold", {"at": Vector3i(-3, 1, 0), "shape": 0})
+	await wait(0.3)
+	me().hands.sand = 9
+	me().hands._sand_turn = 0
+	me().teleport(castle.pos + Vector3(-4.2, 0.3, 0).rotated(Vector3.UP, castle.yaw))
+	await wait(0.3)
+	var wall := castle.pos + (Vector3(-3.5, 1.5, 0) * Cute.BIT).rotated(Vector3.UP, castle.yaw)
+	face(wall)
+	await wait(0.15)
+	await tap("reel")
+	await wait(0.4)
+	var shell := Vector3i(-4, 1, 0)
+	check(int(castle.data.bits.get(shell, -1)) == Cute.bit(9, 0, false, 1), "click a wall with a shell and it goes on the wall (%s)" % [castle.data.bits.get(shell, -1)])
+	face(wall)
+	await wait(0.15)
+	await tap("take_down")
+	await wait(0.3)
+	check(not castle.data.bits.has(shell) and castle.data.bits.has(Vector3i(-3, 1, 0)), "scooping takes the shell, not the wall behind it")
+	me().hands.sand = 4
+	await tap("flip")
+	face(wall)
+	await wait(0.15)
+	await tap("reel")
+	await wait(0.3)
+	check(int(castle.data.bits.get(shell, 0)) / 128 == 1, "stairs upside down")
+	await tap("flip")
+	# Corners, the way they climb: 0 is away (-z), 1 is left (-x), 2 is towards us, 3 is right.
+	var two := func(turn: int, at: Vector3i, other: int) -> int: return Cute.joins({Vector3i.ZERO: Cute.bit(4, turn), at: Cute.bit(4, other)}, Vector3i.ZERO, Cute.bit(4, turn))[0]
+	check(two.call(0, Vector3i(0, 0, -1), 3) == 1 and two.call(0, Vector3i(0, 0, 1), 3) == 2 and two.call(0, Vector3i(1, 0, 0), 0) == 0 and two.call(0, Vector3i(0, 0, -1), 2) == 0, "stairs meet at outer and inner corners, and stay straight in a row")
+	check(Cute.joins({Vector3i(0, 0, -1): Cute.bit(4, 3, true)}, Vector3i.ZERO, Cute.bit(4, 0))[0] == 0, "upside down ones don't join with upright ones")
+	for v in [-5, 31, 4095, 99999]:
+		var clean := Cute.clean_bit(v)
+		if clean % 32 >= Cute.BITS.size() or clean / 256 >= Cute.SIDES.size() or clean < 0:
+			check(false, "a made-up shape gets through: %d became %d" % [v, clean])
+	# The first shape of a castle is the one you picked.
+	var inland := castle.pos - Vector3(castle.pos.x, 0, castle.pos.z).normalized() * 2.2
+	inland.y = world.terrain.height(inland.x, inland.z)
+	var why := b.build("castle", Vector3i.ZERO, Cute.bit(1), inland, 0.0)
+	await wait(0.3)
+	var newest: Base.Piece = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "castle")[-1]
+	check(why == "" and newest.id != castle.id and newest.data.bits == {Vector3i.ZERO: 1}, "a castle starts with the shape you picked %s" % why)
+	if newest.id != castle.id:
+		b.take_down(newest.id)
+		await wait(0.3)
 
 
 func _again() -> void:

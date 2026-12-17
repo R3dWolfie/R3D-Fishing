@@ -15,6 +15,7 @@ func _ready() -> void:
 	await _build_inside()
 	await _dig_from_cave()
 	await _dig_from_top()
+	await _climb_out()
 	await _swim_through()
 	await _long_dark()
 	await _cave_life()
@@ -260,6 +261,41 @@ func _water_adds_up() -> void:
 					wrong += 1
 					break
 	check(wrong == 0, "air and water agree in every cave (%d rays hit hidden water)" % wrong)
+
+
+## Out of the water at every pool in every cave, by swimming at the edge like anyone would.
+func _climb_out() -> void:
+	var stuck := PackedStringArray()
+	var pools := 0
+	for room: Dictionary in world.caves.halls:
+		var seen: Array[Vector2] = []
+		for run: PackedVector3Array in world.caves.runs:
+			for p: Vector3 in [run[0], run[run.size() - 1]]:
+				var flat := Vector2(p.x, p.z)
+				if absf(p.y - (room.water - 4.4)) > 0.6 or absf(p.x - room.at.x) > room.r.x or absf(p.z - room.at.z) > room.r.z or seen.any(func(q: Vector2) -> bool: return q.distance_to(flat) < 1.0):
+					continue
+				seen.append(flat)
+				pools += 1
+				var out := 0
+				var ways := ""
+				for i in 8:
+					press("forward", false)
+					me().teleport(Vector3(p.x, room.water - 1.0, p.z))
+					me().oxygen = 60.0
+					await wait(0.15)
+					if not me().swimming:
+						ways += " (not in water)"
+						break
+					me().yaw = i * TAU / 8.0
+					me().pitch = 0.0
+					press("forward")
+					var ok := await until(func() -> bool: return not me().swimming and me().is_on_floor() and me().global_position.y > room.water - 0.3, 2.5)
+					press("forward", false)
+					out += int(ok)
+					ways += "" if ok else " %d" % (i * 45)
+				if out < 6:      # one or two ways can be the cave wall
+					stuck.append("%s at %v: %d of 8, not%s" % [room.name, p, out, ways])
+	check(pools >= 12 and stuck.is_empty(), "climb out of every pool, %d of them %s" % [pools, stuck])
 
 
 func _swim_through() -> void:
