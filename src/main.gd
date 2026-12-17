@@ -1,17 +1,22 @@
 extends Node
 ## Puts the world and the screens together.
 
-var world := World.new()
-var hud := Hud.new()
-var menu := Menu.new()
+var world: World
+var hud: Hud
+var menu: Menu
 
 
 func _enter_tree() -> void:
+	if Updates.relaunching:
+		return
 	if GameServer.wanted():
 		GameServer.prepare(GameServer.wanted())
 
 
 func _ready() -> void:
+	if Updates.relaunching:
+		return
+	world = World.new()
 	Net.set_world(world)
 	if GameServer.wanted():
 		world.name = "World"
@@ -32,6 +37,8 @@ func _ready() -> void:
 		elif key == "pause":
 			_stop_time())
 	Controls.menus_changed.connect(_stop_time)
+	hud = Hud.new()
+	menu = Menu.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	world.name = "World"

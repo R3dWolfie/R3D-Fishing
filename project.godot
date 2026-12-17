@@ -12,6 +12,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+Updates="*res://src/updater.gd"
 Settings="*res://src/settings.gd"
 Controls="*res://src/controls.gd"
 Mods="*res://src/mods.gd"

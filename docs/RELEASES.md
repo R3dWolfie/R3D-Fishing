@@ -33,8 +33,8 @@ The game looks in `https://github.com/R3dWolfie/R3D-Fishing/releases/latest/down
 ## How the game updates itself
 
 1. On the title screen it fetches `latest.json` and its signature. Wrong signature: it stops there.
-2. A newer version with the same engine: it downloads the pack to `user://updates/`, checks size and SHA-256, and writes `user://updates/ready.json`.
-3. The next start sees `ready.json`, checks the pack again and starts itself with `--main-pack`. If a new version doesn't make it past its first seconds, the next start goes back to the old one and leaves that version alone.
+2. For a newer version with the same engine, it downloads the pack and checks its size and SHA-256. It copies the running executable next to the pack in `user://updates/<version>/`, names the pack after the executable, and writes `ready.json` last.
+3. The next start picks the newest usable version newer than the installed copy. It checks the pack again and compares the executable sizes, then starts the copied executable with the original arguments. Godot loads the pack beside it. The game keeps a working version to go back to and skips a version that crashes during its first eight seconds. An updated copy can install the next update the same way. Delete `user://updates/` to return to the installed copy.
 4. A newer version with another engine can't be patched in. The game says so and opens the download page.
 
 It does none of this when run from source, as a server, without a window, or from Steam (Steam updates it there).
@@ -45,8 +45,6 @@ Install the Linux and Windows x86_64 export templates for your version of Godot.
 
     mkdir -p .codex_home/godot/export_templates
     ln -s ~/.local/share/godot/export_templates/4.8.stable .codex_home/godot/export_templates/4.8.stable
-
-Pack updates through `--main-pack` require release templates compiled with `disable_path_overrides=no`. The official Godot 4.8-stable release templates have path overrides disabled.
 
 Run `tools/release.py version 0.2.1` and commit and push the release changes. Leave the `v0.2.1` tag free for GitHub to create.
 

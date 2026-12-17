@@ -45,6 +45,8 @@ var _flush_left := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if Updates.relaunching:
+		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--save="):
 			path = arg.trim_prefix("--save=")
@@ -283,6 +285,8 @@ func come_home() -> void:
 
 func store(tell := true) -> void:
 	_dirty = false
+	if Updates.relaunching:
+		return
 	if tell:
 		changed.emit()
 	if guest:
@@ -301,7 +305,7 @@ func store(tell := true) -> void:
 
 
 func load_file() -> void:
-	if not FileAccess.file_exists(path):
+	if Updates.relaunching or not FileAccess.file_exists(path):
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if data is not Dictionary:
