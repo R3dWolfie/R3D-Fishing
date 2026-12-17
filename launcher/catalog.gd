@@ -123,11 +123,15 @@ static func redirect(url: String, headers: PackedStringArray) -> String:
 
 
 static func valid_game(data: Variant) -> bool:
-	return data is Dictionary and valid_version(data.get("version")) 		and data.get("engine") is String and not data.engine.is_empty() 		and data.get("date") is String and data.get("notes") is String 		and whole_number(data.get("net"), 0, 2147483647) and asset_ok(data.get("pck")) 		and asset_ok(data.get("linux")) and asset_ok(data.get("windows"))
+	return valid_launcher(data) and data.get("engine") is String and not data.engine.is_empty() \
+		and data.get("date") is String and data.get("notes") is String \
+		and whole_number(data.get("net"), 0, 2147483647) and asset_ok(data.get("pck"))
 
 
 static func valid_launcher(data: Variant) -> bool:
-	return data is Dictionary and valid_version(data.get("version")) 		and asset_ok(data.get("linux")) and asset_ok(data.get("windows"))
+	return data is Dictionary and valid_version(data.get("version")) \
+		and asset_ok(data.get("linux")) and asset_ok(data.get("windows")) \
+		and (not data.has("macos") or asset_ok(data.macos))
 
 
 static func asset_ok(asset: Variant) -> bool:

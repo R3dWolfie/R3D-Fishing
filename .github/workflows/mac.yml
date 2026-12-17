@@ -1,0 +1,102 @@
+name: Mac
+
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install Godot and templates
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          download() {
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$1" --output "$1"
+            printf '%s  %s\n' "$2" "$1" | sha512sum --check
+          }
+          editor=Godot_v4.8-stable_linux.x86_64
+          templates=Godot_v4.8-stable_export_templates.tpz
+          download "$editor.zip" 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+          download "$templates" 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+          mkdir -p bin "$GITHUB_WORKSPACE/.test_home/godot/export_templates/4.8.stable"
+          unzip -q "$editor.zip"
+          mv "$editor" bin/godot
+          chmod +x bin/godot
+          unzip -jq "$templates" templates/macos.zip templates/linux_release.x86_64 \
+            templates/windows_release_x86_64.exe -d "$GITHUB_WORKSPACE/.test_home/godot/export_templates/4.8.stable"
+          # Use the runner's cores in scripts that use cores 16-19 locally.
+          cat > bin/taskset <<'SH'
+          #!/bin/sh
+          if [ "$1" = "-c" ] && [ "$2" = "16-19" ]; then
+            shift 2
+            set -- -c "$(awk '/^Cpus_allowed_list:/ {print $2}' /proc/self/status)" "$@"
+          fi
+          exec /usr/bin/taskset "$@"
+          SH
+          chmod +x bin/taskset
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Build signed test releases
+        run: tools/launcher_test.sh --mac-fixture "$RUNNER_TEMP/mac-fixture"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mac-fixture
+          path: ${{ runner.temp }}/mac-fixture
+          compression-level: 0
+          if-no-files-found: error
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            sha512: 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
+          - runner: macos-15-intel
+            arch: x86_64
+            sha512: 17bfb243272f764d2b29e3748f102ea9a4115b8f2dd40d88b951415b996d158b70dd79f9df3236bab06084ae06123e5374b098a4f84e6b070904f17c9e9eb5f8
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mac-fixture
+          path: ${{ runner.temp }}/mac-fixture
+      - name: Install the native Godot editor
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        env:
+          GODOT_ARCH: ${{ matrix.arch }}
+          GODOT_SHA512: ${{ matrix.sha512 }}
+        run: |
+          test "$(uname -m)" = "$GODOT_ARCH"
+          archive="Godot_v4.8-stable_macos.$GODOT_ARCH.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" \
+            --output "$archive"
+          printf '%s  %s\n' "$GODOT_SHA512" "$archive" | shasum -a 512 -c
+          /usr/bin/ditto -x -k "$archive" "$RUNNER_TEMP/editor"
+      - name: Test the launcher and game and capture their windows
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/mac-logs"
+          tools/mac_test.sh "$RUNNER_TEMP/mac-fixture" "$RUNNER_TEMP/mac-logs" \
+            --editor "$RUNNER_TEMP/editor/Godot.app/Contents/MacOS/Godot" --screenshots \
+            2>&1 | tee "$RUNNER_TEMP/mac-logs/test.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: mac-logs-${{ matrix.arch }}
+          path: ${{ runner.temp }}/mac-logs
+          if-no-files-found: warn

@@ -92,19 +92,38 @@ func newest() -> String:
 		var installed_list := installed_versions()
 		if not installed_list.is_empty():
 			return installed_list[0]
-	var rows: Array = listing.get("versions", [])
-	return str(rows[0].version) if not rows.is_empty() else ""
+	for row: Dictionary in listing.get("versions", []):
+		if supported_release(row):
+			return row.version
+	return ""
 
 
 func newest_net() -> int:
-	var rows: Array[Dictionary] = versions()
-	return int(rows[0].net) if not rows.is_empty() else 0
+	for row: Dictionary in versions():
+		if supported_release(row):
+			return int(row.net)
+	return 0
+
+
+static func platform() -> String:
+	match OS.get_name():
+		"macOS":
+			return "macos"
+		"Windows":
+			return "windows"
+	return "linux"
+
+
+static func supported_release(release: Dictionary) -> bool:
+	return platform() != "macos" or release.has("macos")
 
 
 func asset_for(release: Dictionary, launcher := false) -> Dictionary:
+	if release.is_empty() or not supported_release(release):
+		return {}
 	if not launcher and release.engine == engine and OS.has_feature("template"):
 		return release.pck
-	return release.get("windows" if OS.get_name() == "Windows" else "linux", {})
+	return release.get(platform(), {})
 
 
 func progress() -> float:
@@ -129,7 +148,10 @@ func install(version: String, self_update := false) -> bool:
 		error = "This version is not available offline"
 		return false
 	var asset := asset_for(offer, self_update)
-	if asset.is_empty() or not make_root(root):
+	if asset.is_empty():
+		error = "Not made for Macs" if platform() == "macos" else "No download for this system"
+		return false
+	if not make_root(root):
 		error = "Could not make the install folder"
 		return false
 	var id := Crypto.new().generate_random_bytes(12).hex_encode()
@@ -189,7 +211,11 @@ func clear_partial() -> void:
 		DirAccess.remove_absolute(partial)
 		partial = ""
 	if not stage.is_empty():
-		remove_install(stage, LAUNCHER if stage.begins_with(LAUNCHERS + "/") else GAME)
+		if platform() == "macos":
+			if safe_folder(stage) != null:
+				LauncherMacBundle.discard(stage)
+		else:
+			remove_install(stage, LAUNCHER if stage.begins_with(LAUNCHERS + "/") else GAME)
 		stage = ""
 
 
@@ -202,7 +228,13 @@ func _exit_tree() -> void:
 
 
 static func program_name(title: String) -> String:
+	if platform() == "macos":
+		return LauncherMacBundle.program_name(title)
 	return title + (".exe" if OS.get_name() == "Windows" else ".x86_64")
+
+
+static func pack_name(title: String) -> String:
+	return LauncherMacBundle.pack_name(title) if platform() == "macos" else title + ".pck"
 
 
 static func absolute(path: String) -> String:
@@ -228,27 +260,44 @@ static func record(root: String, version: String) -> Dictionary:
 	var folder := root.path_join(version)
 	var dir := safe_folder(folder)
 	var title := LAUNCHER if root == LAUNCHERS else GAME
-	if dir == null or dir.is_link(READY) or dir.is_link(program_name(title)) or dir.is_link(title + ".pck"):
+	if dir == null or dir.is_link(READY) or not LauncherMacBundle.plain_path(folder, program_name(title)) \
+			or not LauncherMacBundle.plain_path(folder, pack_name(title)):
 		return {}
 	var saved := LauncherCatalog.read_json(folder.path_join(READY))
 	var release: Variant = saved.get("release")
 	var valid := LauncherCatalog.valid_launcher(release) if root == LAUNCHERS else LauncherCatalog.valid_game(release)
-	if not valid or release.version != version or not LauncherCatalog.asset_ok(saved.get("pack")) 			or not LauncherCatalog.asset_ok(saved.get("program")):
+	if not valid or not supported_release(release) or release.version != version \
+			or not LauncherCatalog.asset_ok(saved.get("pack")) or not LauncherCatalog.asset_ok(saved.get("program")):
 		return {}
-	if not LauncherCatalog.right_size(folder.path_join(program_name(title)), int(saved.program.size)) 			or not LauncherCatalog.right_size(folder.path_join(title + ".pck"), int(saved.pack.size)):
+	if not LauncherCatalog.right_size(folder.path_join(program_name(title)), int(saved.program.size)) \
+			or not LauncherCatalog.right_size(folder.path_join(pack_name(title)), int(saved.pack.size)):
 		return {}
 	return saved
 
 
 static func verify_files(folder: String, title: String, saved: Dictionary, self_update: bool) -> bool:
-	return LauncherCatalog.matches(folder.path_join(title + ".pck"), saved.pack) 		and (not self_update or LauncherCatalog.matches(folder.path_join(program_name(title)), saved.program))
+	return LauncherCatalog.matches(folder.path_join(pack_name(title)), saved.pack) \
+		and (not self_update or LauncherCatalog.matches(folder.path_join(program_name(title)), saved.program))
 
 
 static func remove_install(folder: String, title: String) -> bool:
 	var dir := safe_folder(folder)
 	if dir == null:
 		return false
-	for file: String in [program_name(title), title + ".pck", READY, GAME_OVERRIDE]:
+	var files := PackedStringArray([program_name(title), pack_name(title), READY, GAME_OVERRIDE])
+	if platform() == "macos":
+		var app_name := LauncherMacBundle.app_name(title)
+		var app := folder.path_join(app_name)
+		if dir.is_link(app_name):
+			return false
+		if dir.dir_exists(app_name):
+			var saved := {} if dir.is_link(READY) else LauncherCatalog.read_json(folder.path_join(READY))
+			var items: Variant = saved.get("bundle")
+			if items is not Dictionary or not LauncherMacBundle.matches_tree(app, items) \
+					or not LauncherMacBundle.erase_tree(app, items):
+				return false
+		files = [READY]
+	for file: String in files:
 		if (dir.file_exists(file) or dir.is_link(file)) and dir.remove(file) != OK:
 			return false
 	return DirAccess.remove_absolute(folder) == OK
@@ -261,22 +310,39 @@ static func prepare(download: String, folder: String, title: String, offer: Dict
 	if DirAccess.make_dir_absolute(folder) != OK:
 		return "Could not make a folder for the download"
 	var program := folder.path_join(program_name(title))
-	var pack := folder.path_join(title + ".pck")
+	var pack := folder.path_join(pack_name(title))
+	var mac := platform() == "macos"
 	if use_pack:
-		if DirAccess.copy_absolute(OS.get_executable_path(), program, 493) != OK 				or DirAccess.rename_absolute(download, pack) != OK:
+		var copied := false
+		if mac:
+			copied = LauncherMacBundle.make_game(download, absolute(folder), title, offer.version)
+		else:
+			copied = DirAccess.copy_absolute(OS.get_executable_path(), program, 493) == OK \
+				and DirAccess.rename_absolute(download, pack) == OK
+		if not copied:
 			return "Could not copy the game program"
-	elif not unpack(download, title, program, pack):
-		return "Could not open the downloaded version"
-	if not self_update:
-		if not LauncherCatalog.matches(pack, offer.pck):
-			return "The game pack did not pass its check"
+	else:
+		var unpacked := LauncherMacBundle.unpack(absolute(download), folder, title) if mac \
+			else unpack(download, title, program, pack)
+		if not unpacked:
+			return "Could not open the downloaded version"
+	if mac and (not LauncherMacBundle.plain_path(folder, program_name(title)) \
+			or not LauncherMacBundle.plain_path(folder, pack_name(title)) \
+			or (FileAccess.get_unix_permissions(program) & 0x49) == 0):
+		return "The game app is missing files"
+	if not self_update and not LauncherCatalog.matches(pack, offer.pck):
+		return "The game pack did not pass its check"
+	if not self_update and not mac:
 		# A dedicated server closes itself after saving. Keep its last log lines.
 		var config := ConfigFile.new()
 		config.set_value("application", "run/flush_stdout_on_print", true)
 		if config.save(folder.path_join(GAME_OVERRIDE)) != OK:
 			return "Could not save the game log settings"
-	if not LauncherCatalog.write_json(folder.path_join(READY),
-			{"release": offer, "pack": describe(pack), "program": describe(program)}):
+	var saved := {"release": offer, "pack": describe(pack), "program": describe(program)}
+	if mac:
+		saved.bundle = LauncherMacBundle.tree(folder.path_join(LauncherMacBundle.app_name(title)))
+	if not LauncherCatalog.asset_ok(saved.pack) or not LauncherCatalog.asset_ok(saved.program) \
+			or not LauncherCatalog.write_json(folder.path_join(READY), saved):
 		return "Could not save the install information"
 	return ""
 

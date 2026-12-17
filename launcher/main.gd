@@ -82,8 +82,10 @@ func boot() -> void:
 		elif arg.begins_with("--join="):
 			address = arg.trim_prefix("--join=")
 	var offer: Dictionary = library.listing.get("launcher", {})
-	var installed_here := LauncherLibrary.absolute(LauncherLibrary.LAUNCHERS.path_join(current))
-	if OS.get_executable_path().replace("\\", "/").get_base_dir() == installed_here 			and "--launcher-update-trial=" + current in OS.get_cmdline_user_args():
+	var installed_here := LauncherLibrary.absolute(LauncherLibrary.LAUNCHERS.path_join(current).path_join(
+		LauncherLibrary.program_name(LauncherLibrary.LAUNCHER)))
+	if OS.get_executable_path().replace("\\", "/") == installed_here \
+			and "--launcher-update-trial=" + current in OS.get_cmdline_user_args():
 		_trial = current
 		_confirm_at = Time.get_ticks_msec() + 8000
 	if not has_request and not offer.is_empty() \
@@ -261,7 +263,10 @@ func restart_launcher(version: String) -> bool:
 
 func check_update() -> void:
 	var offer: Dictionary = library.listing.get("launcher", {})
-	if offer.is_empty() or not LauncherCatalog.newer(offer.version, current) 			or offer.version == LauncherCatalog.read_json(TRIAL).get("version") 			or not LauncherLibrary.record(LauncherLibrary.LAUNCHERS, offer.version).is_empty():
+	if offer.is_empty() or not LauncherLibrary.supported_release(offer) \
+			or not LauncherCatalog.newer(offer.version, current) \
+			or offer.version == LauncherCatalog.read_json(TRIAL).get("version") \
+			or not LauncherLibrary.record(LauncherLibrary.LAUNCHERS, offer.version).is_empty():
 		return
 	var ok := await library.install(offer.version, true)
 	if not ok and task.is_empty():
@@ -336,7 +341,7 @@ func _process(_delta: float) -> void:
 	if _prefetch:
 		_prefetch = false
 		var newest := library.newest()
-		if library.online and not library.installed(newest) and not library.has_install_folder(newest):
+		if not newest.is_empty() and library.online and not library.installed(newest) and not library.has_install_folder(newest):
 			prefetch(newest)
 			return
 	if _close_after_prefetch:
@@ -499,7 +504,7 @@ func can_play(version: String) -> bool:
 	if version.is_empty() or not task.is_empty() or processes.playing_version(version):
 		return false
 	return library.installed(version) or (library.online and not library.has_install_folder(version)
-		and not library.entry(version).is_empty())
+		and not library.asset_for(library.entry(version)).is_empty())
 
 
 func show_starting(can_wait: bool) -> void:
@@ -582,7 +587,8 @@ func draw_versions() -> void:
 		var installed := library.installed(version)
 		var has_files := library.has_install_folder(version)
 		var playing := processes.playing_version(version)
-		var size := String.humanize_size(int(library.asset_for(release).size))
+		var asset := library.asset_for(release)
+		var size := "Not made for Macs" if asset.is_empty() else String.humanize_size(int(asset.size))
 		var line := "%s  ·  %s" % [release.date, size]
 		if playing or installed:
 			line += "  ·  " + ("Playing" if playing else "Installed")
@@ -590,7 +596,7 @@ func draw_versions() -> void:
 			line += "  ·  Files need reinstalling"
 		words.add_child(text_label(line, 19, QUIET))
 		var install_button := action(row, "Install", install.bind(version), BROWN)
-		install_button.disabled = has_files or not library.online or not task.is_empty()
+		install_button.disabled = asset.is_empty() or has_files or not library.online or not task.is_empty()
 		action(row, "Play", play.bind(version)).disabled = not can_play(version)
 		var remove := action(row, "Really?" if removing == version else "Remove", func() -> void:
 			if removing == version:
@@ -617,7 +623,7 @@ func draw_servers() -> void:
 	top.add_child(heading)
 	action(top, "New server", func() -> void:
 		making_server = true
-		draw_page(false)).disabled = library.versions().is_empty()
+		draw_page(false)).disabled = library.newest().is_empty()
 	var list := scroll_list(body)
 	for server: Dictionary in servers.servers:
 		var details := card(list)
@@ -759,7 +765,7 @@ func draw_settings() -> void:
 
 
 func offer_programs() -> bool:
-	if OS.get_name() != "Linux" or not LauncherPrograms.supported() or prefs.programs_asked:
+	if OS.get_name() not in ["Linux", "macOS"] or not LauncherPrograms.supported() or prefs.programs_asked:
 		return false
 	prefs.programs_asked = true
 	save_prefs()
@@ -872,6 +878,8 @@ func version_picker(parent: Control, value: String, newest_option: bool, choose:
 		picker.add_item("Newest")
 		picker.set_item_metadata(0, "")
 	for row: Dictionary in library.versions():
+		if not LauncherLibrary.supported_release(row):
+			continue
 		var index := picker.item_count
 		picker.add_item(str(row.version))
 		picker.set_item_metadata(index, row.version)
@@ -884,7 +892,11 @@ func version_picker(parent: Control, value: String, newest_option: bool, choose:
 	if not found and not value.is_empty():
 		picker.add_item(value)
 		picker.set_item_metadata(picker.item_count - 1, value)
-		picker.select(picker.item_count - 1)
+		if LauncherLibrary.supported_release(library.entry(value)):
+			picker.select(picker.item_count - 1)
+		else:
+			picker.set_item_text(picker.item_count - 1, "%s (Not made for Macs)" % value)
+			picker.set_item_disabled(picker.item_count - 1, true)
 	picker.item_selected.connect(func(index: int) -> void: choose.call(str(picker.get_item_metadata(index))))
 	parent.add_child(picker)
 	return picker

@@ -4,11 +4,13 @@ Fish from the pier, dive under it, build in between. Alone or with friends.
 
 ## Download
 
-1. Get the launcher: **[Windows](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-windows.zip)** or **[Linux](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-linux.zip)**.
+1. Get the launcher for **[Windows](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-windows.zip)**, **[Linux](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-linux.zip)**, or **[Mac](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-macos.zip)**.
 2. Unpack the zip.
 3. Start **R3D Fishing Launcher** and press **Play**. It gets the game and keeps it up to date.
 
 Windows may say it protected your PC, because the program isn't signed. **More info**, then **Run anyway**.
+
+The Mac download works on Apple silicon and Intel. If macOS blocks the app because it hasn't been notarized, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple's instructions](https://support.apple.com/en-us/102445)
 
 ![A manta ray gliding over the sea floor](site/manta.webp)
 
