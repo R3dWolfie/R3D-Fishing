@@ -10,7 +10,7 @@ signal joined(id: int, who: String)
 signal left(id: int, who: String)
 
 const PORT := 9894
-const VERSION := 4
+const VERSION := 5
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
 
@@ -337,6 +337,7 @@ func keep_profile() -> void:
 func _profile(data: Dictionary) -> void:
 	if not multiplayer.is_server() or settings.keep_packs != "server" or not people.has(sender()) or profile_folder.is_empty():
 		return
+	data["companion"] = Companion.tidy(data.get("companion"))
 	var words := JSON.stringify(data)
 	if words.length() > 400_000:
 		return

@@ -17,6 +17,9 @@ var money := 0
 var line_level := 0
 var tank_level := 0
 var glow_bait := 0
+var companion := {}
+var fish_gifts := 0
+var fish_on_offer := {}      # the last gift still waiting for the host
 var bag: Array = []       # [{species, weight, value}]
 var log_book := {}        # species index as text -> {count, best}
 var pack := {}            # item -> how many
@@ -251,15 +254,16 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
 
 
 func profile() -> Dictionary:
 	var out := {"fish_ids": FishDB.ids()}
 	for f: String in PROFILE:
 		out[f] = get(f)
+	out["bag"] = _bag_for_save()
 	return out.duplicate(true)
 
 
@@ -294,6 +298,8 @@ func store(tell := true) -> void:
 	var data := {"fish_ids": _home.get("fish_ids", FishDB.ids())}
 	for f: String in FIELDS:
 		data[f] = _home[f] if guest and _home.has(f) else get(f)
+	if not guest:
+		data["bag"] = _bag_for_save()
 	var tmp := path + ".tmp"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
@@ -302,6 +308,10 @@ func store(tell := true) -> void:
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
 	DirAccess.rename_absolute(tmp, path)
+
+
+func _bag_for_save() -> Array:
+	return bag if fish_on_offer.is_empty() else bag + [fish_on_offer]
 
 
 func load_file() -> void:
@@ -330,6 +340,8 @@ func _take_in(data: Dictionary) -> void:
 	for f: String in PROFILE:
 		if data.has(f):
 			set(f, type_convert(data[f], typeof(get(f))))
+	companion = Companion.tidy(companion)
+	fish_gifts = clampi(fish_gifts, 0, 2)
 	line_level = clampi(line_level, 0, LINES.size() - 1)
 	tank_level = clampi(tank_level, 0, TANKS.size() - 1)
 	tools = tools.filter(func(t: Variant) -> bool: return t is String)

@@ -8,7 +8,7 @@ const ACTIONS := {
 	"reel": ["Use what you hold", ["Mouse1"]], "interact": ["Use, pick up", ["E"]],
 	"pick_piece": ["Pieces, colours, shapes", ["Mouse2"]], "take_down": ["Take down", ["X"]], "turn": ["Turn piece", ["R"]], "flip": ["Flip upside down", ["G"]],
 	"line_up": ["Line in, turn piece back", ["WheelUp"]], "line_down": ["Line out, turn piece", ["WheelDown"]],
-	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]],
+	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your manta", ["H"]],
 	"slot1": ["Rod", ["1"]], "slot2": ["Axe", ["2"]], "slot3": ["Pickaxe", ["3"]], "slot4": ["Hammer", ["4"]], "slot5": ["Watering can", ["5"]], "slot6": ["Paint brush", ["6"]], "slot7": ["Bucket", ["7"]],
 	"last_tool": ["Last tool", ["Q"]],
 	"log": ["Pack, crafting", ["Tab"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]], "voice": ["Talk", ["V"]],
@@ -17,7 +17,7 @@ const ACTIONS := {
 const MOUSE := {"Mouse1": MOUSE_BUTTON_LEFT, "Mouse2": MOUSE_BUTTON_RIGHT, "Mouse3": MOUSE_BUTTON_MIDDLE, "Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2, "WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN}
 const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mouse 4", "Mouse5": "Mouse 5", "WheelUp": "Wheel up", "WheelDown": "Wheel down", "Escape": "Esc"}
 ## How prompts in the code write a key, and the action that stands for.
-const WRITTEN := {"E": "interact", "X": "take_down", "R": "turn", "G": "flip", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Tab": "log", "Wheel": "line_up"}
+const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Tab": "log", "Wheel": "line_up"}
 
 signal photo_taken(path: String)
 signal menus_changed
@@ -32,7 +32,7 @@ var _find: RegEx
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_find = RegEx.create_from_string("(^|    |\\n)(E|X|R|G|LMB|RMB|Space|Tab|Wheel)  (?=\\S)")
+	_find = RegEx.create_from_string("(^|    |\\n)(E|B|X|R|G|LMB|RMB|Space|Tab|Wheel)  (?=\\S)")
 	InputMap.add_action("menu")
 	InputMap.action_add_event("menu", event_for("Escape"))
 	bind_all()
@@ -66,6 +66,11 @@ static func name_of(event: InputEvent) -> String:
 
 
 func keys_of(action: String) -> Array:
+	if action == "call" and not Settings.keys.has(action):
+		# A binding saved before the call action keeps its key.
+		for other: String in Settings.keys:
+			if ACTIONS.has(other) and Settings.keys[other].has("H"):
+				return []
 	return Settings.keys.get(action, ACTIONS[action][1])
 
 

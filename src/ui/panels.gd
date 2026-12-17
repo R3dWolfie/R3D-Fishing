@@ -28,7 +28,9 @@ var _ideas_shop := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	Save.changed.connect(func() -> void: _stale = true)
+	Save.changed.connect(func() -> void:
+		if kind != "companion":
+			_stale = true)
 	world.ideas_changed.connect(func() -> void:
 		if kind in ["ideas", "build", "workbench", "pack", "station"]:
 			_stale = true)
@@ -119,6 +121,7 @@ func _show() -> void:
 		"sign": _sign()
 		"aquarium": _aquarium()
 		"rod": _rod()
+		"companion": _companion()
 		"sand": _sand_shapes()
 		"map": _map()
 	if is_instance_valid(_scroll) and at > 0:
@@ -287,6 +290,10 @@ func _pack_and(title: String, fill: Callable) -> void:
 		left.add_child(worn)
 		for t: String in Save.tools:
 			worn.add_child(_slot(t, 1, func() -> void: pass, 42.0))
+		if not Save.companion.is_empty():
+			var friend := UiKit.button("Your %s" % Save.companion.kind)
+			friend.pressed.connect(open.bind("companion"))
+			left.add_child(friend)
 	fill.call(right)
 	if kind == "pack":
 		var foot := UiKit.row(right)
@@ -990,6 +997,61 @@ func _fish_row(list: Control, f: Dictionary, verb: String, act: Callable) -> voi
 	b.custom_minimum_size = Vector2(80, 36)
 	b.pressed.connect(act)
 	row.add_child(b)
+
+
+func _companion() -> void:
+	if Save.companion.is_empty():
+		open("pack")
+		return
+	var info := Save.companion
+	var col := _window("Your %s" % info.kind)
+	col.add_child(UiKit.label("Name", 24, UiKit.INK, false))
+	var row := UiKit.row(col)
+	var field := UiKit.field(info.name)
+	field.max_length = 16
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(field)
+	var save_name := UiKit.button("Save name")
+	row.add_child(save_name)
+	var rename := func() -> void:
+		_change_companion(field.text, "name")
+		_tell("Name saved")
+	save_name.pressed.connect(rename)
+	field.text_submitted.connect(func(_line: String) -> void: rename.call())
+	col.add_child(UiKit.label("Body colour", 24, UiKit.INK, false))
+	var swatches := Companion.BODY.map(func(c: Color) -> Color: return c.lerp(Color.WHITE, 0.52))
+	if info.kind == "turtle":
+		swatches[0] = Color("7a8b3f").lerp(Color.WHITE, 0.52)
+	_choices(col, Companion.BODY_NAMES, info.body, _change_companion.bind("body", field), swatches)
+	col.add_child(UiKit.label("Light colour", 24, UiKit.INK, false))
+	_choices(col, Companion.LIGHT_NAMES, info.lights, _change_companion.bind("lights", field), Companion.LIGHTS)
+	var space := Control.new()
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(space)
+	var foot := UiKit.row(col)
+	var back := UiKit.button("Back to pack")
+	foot.add_child(back)
+	back.pressed.connect(open.bind("pack"))
+	var release := UiKit.button("Let it go free", UiKit.CORAL)
+	foot.add_child(release)
+	release.pressed.connect(func() -> void:
+		if release.text != "Really?":
+			release.text = "Really?"
+			return
+		Save.companion = {}
+		world.share_companion()
+		Save.store()
+		open("pack"))
+
+
+func _change_companion(value: Variant, key: String, field: LineEdit = null) -> void:
+	Save.companion[key] = value
+	if field != null:
+		Save.companion.name = field.text
+	Save.companion = Companion.tidy(Save.companion)
+	world.share_companion()
+	Save.store()
+	_show()
 
 
 func _rod() -> void:
