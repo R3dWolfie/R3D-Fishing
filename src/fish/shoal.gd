@@ -6,6 +6,7 @@ extends Node3D
 signal fish_hooked(peer: int, id: int, depth: float)
 signal caught(species: int, weight: float)                       # this player
 signal someone_caught(who: String, species: int, weight: float)
+signal came_twice(species: int, weight: float)                   # and another one
 signal stolen_from_me()
 signal someone_robbed(who: String)
 signal followed()
@@ -367,6 +368,7 @@ func _process(_delta: float) -> void:
 		v.pinned = mine
 		if mine:
 			v.target = world.me.hook
+			a.in_two = v.split > 0.5
 
 
 # Host to everyone
@@ -376,6 +378,7 @@ func _spawn(id: int, species: int, weight: float, at: Vector3) -> void:
 	if views.has(id):
 		return
 	var v := FishView.new()
+	v.world = world
 	add_child(v)
 	v.setup(species, weight, at)
 	views[id] = v
@@ -425,9 +428,14 @@ func _lost(id: int) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _caught(id: int, species: int, weight: float) -> void:
+	var both := false
 	if world.me.angler.fish == id:
+		both = world.me.angler.in_two and FishDB.get_species(species).get("twice", false)
 		world.me.angler.landed()
 	caught.emit(species, weight)
+	if both:
+		# Landed while it was in two: each half is a whole fish again by now.
+		came_twice.emit(species, weight * 0.8)
 
 
 @rpc("authority", "reliable", "call_local")

@@ -65,6 +65,7 @@ var last_heard := 0
 var _critter: Critter
 var _rod: RodModel
 var _lamp := SpotLight3D.new()
+var _lamp_was := false
 var _name_tag: Label3D
 var _bubble := Label3D.new()
 var _bubble_left := 0.0
@@ -600,6 +601,10 @@ func _process(delta: float) -> void:
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 	_lamp.visible = lamp
+	if lamp != _lamp_was:
+		_lamp_was = lamp
+		if swimming and global_position.y < -1.5:
+			world.sealife.call_out(eye())
 	_draw_line()
 
 

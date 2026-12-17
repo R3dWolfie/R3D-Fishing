@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 // Lifts a flat tile to the height texture, then paints each face one colour.
-global uniform float wave_time;
+#include "answer.gdshaderinc"
 global uniform float daylight;
 #include "rock.gdshaderinc"
 uniform sampler2D heights : filter_nearest, repeat_disable;
@@ -53,4 +53,5 @@ void fragment() {
 	if (light > 0.01) {
 		EMISSION = vec3(0.55, 0.85, 0.8) * caustic(world.xz * 0.55) * light * 0.55 * (ALBEDO + 0.15);
 	}
+	EMISSION += answer_light(world, ALBEDO);
 }

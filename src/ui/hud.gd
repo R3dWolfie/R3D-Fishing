@@ -103,6 +103,10 @@ func _ready() -> void:
 	Sfx.captioned.connect(func(t: String) -> void: feed("[%s]" % t))
 	Controls.photo_taken.connect(func(_path: String) -> void: feed("Picture saved"))
 	world.shoal.caught.connect(_on_caught)
+	world.shoal.came_twice.connect(func(species: int, weight: float) -> void:
+		Save.add_fish(species, weight)
+		Sfx.play("jingle", -10.0, 1.3)
+		note("Landed in two halves, so now you have two of them", 4.0))
 	world.shoal.stolen_from_me.connect(func() -> void: note("Something took it" if Rules.on("scary") else "Your big friend took the fish, and left you a present", 4.5))
 	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish" if Rules.on("scary") else "Your big friend is after that fish too. Race you!", 3.5))
 	world.shoal.someone_caught.connect(func(who: String, s: int, w: float) -> void:

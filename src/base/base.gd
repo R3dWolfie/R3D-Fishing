@@ -2195,6 +2195,7 @@ func _process(delta: float) -> void:
 					if Vector2(way.x, way.z).length() > 0.0004:
 						f.basis = Basis(Vector3.UP, lerp_angle(f.rotation.y, atan2(-way.x, -way.z), minf(1.0, delta * 5.0))).scaled(f.scale)
 					f.set_instance_shader_parameter("swim_phase", t * 6.0 + i)
+					FishMesh.show_off(f, int(p.data.fish[i].species) if i < p.data.fish.size() else 0, t + i * 3.0)
 			"sprinkler":
 				p.parts.head.rotation.y += delta * 1.4
 			"turbine":

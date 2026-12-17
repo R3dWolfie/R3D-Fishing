@@ -160,6 +160,48 @@ func _ready() -> void:
 			await wait(0.5)
 			await snap("ui_build_locked")
 			panels.close()
+	for plan: Array in [["alien_twain", "twain", 1.5, 0.3], ["alien_bloom", "nightbloom", 1.7, 0.82], ["alien_prismit", "prismit", 2.2, 0.3], ["alien_beadle", "beadle", 2.0, 0.82], ["alien_lampion", "lampion", 1.2, 0.82], ["alien_echo", "echo", 3.4, 0.3]]:
+		if not wanted(plan[0]):
+			continue
+		var n := FishDB.ids().find(plan[1])
+		var band: Vector2 = FishDB.get_species(n).depth
+		var spot := Vector3(0, -lerpf(band.x, band.y, 0.3), -105) if band.x < 60 else Vector3(10, -85, -380)
+		me().hold("hammer")
+		me().set_physics_process(false)
+		world.shoal.set_physics_process(false)
+		Clock.now = Clock.DAY * plan[3]
+		var i := 0
+		for f: Shoal.Fish in world.shoal.fish.values():
+			if f.species == n and i < 3:
+				f.pos = spot + Vector3([0.0, 2.6, -2.4][i], [0.0, 0.7, 0.5][i], [0.0, -2.2, -1.6][i]) * maxf(1.0, plan[2] * 0.6)
+				var v: FishView = world.shoal.views[f.id]
+				v.position = f.pos
+				v.target = f.pos
+				v.basis = Basis.looking_at(Vector3(-0.8, 0.05, 0.55)).scaled(v.scale)
+				i += 1
+		me().swimming = true
+		me().teleport(spot + Vector3(-0.6, -0.8, 1.0) * float(plan[2]))
+		face(spot)
+		await wait(1.2)
+		await snap(plan[0])
+	if wanted("alien_call"):
+		# The same view before the light and while it passes.
+		var from := Vector3(150, -9.5, 8)
+		from.y = world.terrain.height(from.x, from.z) + 3.0
+		for step in 3:
+			Clock.now = Clock.DAY * 0.84 + step * 0.01
+			me().set_physics_process(false)
+			me().hold("hammer")
+			me().teleport(from)
+			face(from + Vector3(8, -2.0, -8))
+			await wait(0.6)
+			if step:
+				world.sealife._called = -100.0
+				world.sealife.call_out(from)
+				await wait(0.55 * step)
+			await snap("alien_call_%d" % step)
+	me().set_physics_process(true)
+	world.shoal.set_physics_process(true)
 	for page: String in Settings.PAGES:
 		var title := "set_" + page.to_lower()
 		if wanted(title):

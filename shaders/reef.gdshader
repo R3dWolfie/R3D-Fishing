@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
-global uniform float wave_time;
+#include "answer.gdshaderinc"
 uniform int motion = 0;
 varying vec3 wash;
 varying float deep;
+varying vec3 where;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -30,6 +31,7 @@ void vertex() {
 	if (INSTANCE_CUSTOM.a > 0.5) {
 		VERTEX = vec3(0.0);
 	}
+	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -40,5 +42,6 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	EMISSION = c * (glow * 2.3 + (motion == 4 ? 0.0 : 0.11 * (1.0 - deep)));
+	float lit = answer(where);
+	EMISSION = c * ((1.0 - COLOR.a) * lit * 6.0 + glow * 2.3 + (motion == 4 ? 0.0 : 0.11 * (1.0 - deep))) + answer_light(where, c);
 }

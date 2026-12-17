@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // Cave walls, and the bit of ground around each mouth. Goes dark with the
 // amount of rock overhead, so mouths look like holes from outside too.
-global uniform float wave_time;
+#include "answer.gdshaderinc"
 #include "rock.gdshaderinc"
 uniform sampler2D heights : filter_linear, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
@@ -35,4 +35,5 @@ void fragment() {
 	ROUGHNESS = 0.95;
 	AO = mix(1.0, 0.45, smoothstep(0.8, 7.0, over));
 	AO_LIGHT_AFFECT = 0.0;
+	EMISSION += answer_light(world, ALBEDO);
 }

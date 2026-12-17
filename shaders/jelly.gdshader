@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 // A bell that squeezes and drifts, arms trailing behind. Nothing here needs a script.
-global uniform float wave_time;
+#include "answer.gdshaderinc"
 varying vec3 tint;
+varying vec3 where;
 
 void vertex() {
 	float me = INSTANCE_CUSTOM.x * 6.283;
@@ -20,11 +21,12 @@ void vertex() {
 	VERTEX.x += sin(wave_time * 0.13 + me * 3.0) * 1.8;
 	VERTEX.z += cos(wave_time * 0.11 + me) * 1.8;
 	tint = COLOR.rgb;
+	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec3 c = pow(tint, vec3(2.2));
 	ALBEDO = c * 0.7;
 	ROUGHNESS = 1.0;
-	EMISSION = c * (0.25 + (1.0 - COLOR.a) * 1.6);
+	EMISSION = c * (1.0 + 5.0 * answer(where)) * (0.25 + (1.0 - COLOR.a) * 1.6);
 }

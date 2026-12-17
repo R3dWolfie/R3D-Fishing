@@ -51,6 +51,8 @@ var beasts: Array[Beast] = []
 var _swarms: Array[MultiMeshInstance3D] = []
 var _rng := RandomNumberGenerator.new()
 var _song_left := 20.0
+var call_at := Vector3.ZERO      # where a lamp was last flicked
+var _called := -100.0
 
 
 func _ready() -> void:
@@ -196,6 +198,22 @@ func _process(delta: float) -> void:
 		for b in beasts:
 			if b.kind == "whale" and world.mood.depth > 2.0:
 				Sfx.play_at("song", b.node.global_position, -2.0, 0.42, 260.0)
+
+
+# ------------------------------------------------------------------ answering
+
+## Somebody flicked their lamp under water. Everything that glows answers, outward.
+func call_out(from: Vector3) -> void:
+	if since_call() < 0.6:
+		return
+	call_at = from
+	_called = world.ocean.clock
+	RenderingServer.global_shader_parameter_set("lamp_call", Vector4(from.x, from.y, from.z, _called))
+	Sfx.play_at("jingle", from, -13.0, 0.45, 60.0)
+
+
+func since_call() -> float:
+	return world.ocean.clock - _called
 
 
 # ------------------------------------------------------------------ holding on

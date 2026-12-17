@@ -37,6 +37,7 @@ var _hook_drop := 0.0
 var _bottom := 0.0
 var _bottom_for := INF
 var _tapped_on := false          # with tap to reel
+var in_two := false              # our fish has come apart just now
 var _caved := false
 var _entry := Vector3.ZERO
 var _was := Vector3.ZERO

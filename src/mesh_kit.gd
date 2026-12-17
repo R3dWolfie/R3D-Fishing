@@ -7,6 +7,13 @@ var verts := PackedVector3Array()
 var norms := PackedVector3Array()
 var cols := PackedColorArray()
 
+## For bodies that come apart: switch `parts` on first, then say before each part where
+## it goes and give it a number between 0 and 1. The fish shader does the rest.
+var parts := false
+var away := Vector3.ZERO
+var part := 0.0
+var _moves := PackedFloat32Array()
+
 
 static func glow(c: Color, amount := 1.0) -> Color:
 	return Color(c.r, c.g, c.b, 1.0 - amount)
@@ -20,6 +27,21 @@ func tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	verts.append_array([a, b, c])
 	norms.append_array([n, n, n])
 	cols.append_array([col, col, col])
+	if parts:
+		for i in 3:
+			_moves.append_array([away.x, away.y, away.z, part])
+
+
+## A triangle whose corners each go somewhere else: a, b, c when closed and a2, b2, c2 open.
+func tri_to(a: Vector3, b: Vector3, c: Vector3, a2: Vector3, b2: Vector3, c2: Vector3, col: Color) -> void:
+	var before := verts.size()
+	tri(a, b, c, col)
+	if not parts or verts.size() == before:
+		return
+	for i in 3:
+		var d: Vector3 = [a2 - a, b2 - b, c2 - c][i]
+		for j in 3:
+			_moves[(before + i) * 4 + j] = d[j]
 
 
 ## Same, but flipped if needed so it faces away from `inside`.
@@ -120,5 +142,7 @@ func commit() -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if parts:
+		arrays[Mesh.ARRAY_CUSTOM0] = _moves
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if parts else 0)
 	return mesh

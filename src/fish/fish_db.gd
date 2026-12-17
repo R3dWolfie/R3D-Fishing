@@ -38,25 +38,37 @@ static var LIST := [
 		"weight": Vector2(1.0, 6.0), "value": Vector2(55, 120), "speed": 1.9, "strength": 1.1,
 		"length": 1.1, "top": Color("e3b7b4"), "belly": Color("f6e3dd"), "fin": Color("d88f95"),
 	},
+	# These do something. `act` is when they come apart or open: "scare" when startled,
+	# hooked or called, "night" in the dark, "always" now and then by themselves.
 	{
-		"id": "pinwheel", "name": "Pinwheel", "depth": Vector2(6, 20), "count": 9, "school": false, "glow": false,
-		"weight": Vector2(0.8, 3.5), "value": Vector2(14, 30), "speed": 1.6, "strength": 0.6,
-		"length": 0.85, "top": Color("a8404f"), "belly": Color("f6e3c4"), "fin": Color("d8495c"), "sway": 0.04, "spin": 0.22,
+		"id": "twain", "name": "Twain", "depth": Vector2(4, 18), "count": 10, "school": false, "glow": false, "act": "scare", "twice": true,
+		"weight": Vector2(0.6, 2.6), "value": Vector2(12, 24), "speed": 2.6, "strength": 0.6, "shine": Color("ffc98a"),
+		"length": 0.85, "top": Color("2c4a5e"), "belly": Color("ffb067"), "fin": Color("3d6b7a"), "sway": 0.07,
 	},
 	{
-		"id": "saucer", "name": "Saucer", "depth": Vector2(3, 16), "count": 11, "school": false, "glow": false,
-		"weight": Vector2(0.4, 1.6), "value": Vector2(8, 16), "speed": 3.2, "strength": 0.45,
-		"length": 0.7, "top": Color("3f6fd0"), "belly": Color("c9b8f0"), "fin": Color("2f4796"), "sway": 0.14,
+		"id": "nightbloom", "name": "Nightbloom", "depth": Vector2(6, 26), "count": 9, "school": false, "glow": false, "act": "night",
+		"weight": Vector2(0.8, 3.2), "value": Vector2(18, 36), "speed": 1.5, "strength": 0.55, "shine": Color("ff9fd0"),
+		"length": 1.0, "top": Color("3c4a3a"), "belly": Color("ffe08a"), "fin": Color("ff7fc0"), "sway": 0.05,
 	},
 	{
-		"id": "veinwing", "name": "Veinwing", "depth": Vector2(22, 42), "count": 8, "school": false, "glow": false,
-		"weight": Vector2(4.0, 13.0), "value": Vector2(60, 110), "speed": 3.3, "strength": 1.35,
-		"length": 1.3, "top": Color("8a3b46"), "belly": Color("b9c3d4"), "fin": Color("6b2a44"), "sway": 0.06, "flap": 0.5,
+		"id": "prismit", "name": "Prismit", "depth": Vector2(22, 44), "count": 8, "school": false, "glow": false, "act": "scare",
+		"weight": Vector2(4.0, 14.0), "value": Vector2(60, 110), "speed": 3.0, "strength": 1.3, "shine": Color("b9a0ff"),
+		"length": 1.25, "top": Color("7b5bd6"), "belly": Color("f4d8ff"), "fin": Color("4fd0d8"), "sway": 0.05,
 	},
 	{
-		"id": "puffling", "name": "Puffling", "depth": Vector2(2, 11), "count": 10, "school": false, "glow": false,
-		"weight": Vector2(0.2, 0.9), "value": Vector2(6, 13), "speed": 1.5, "strength": 0.3,
-		"length": 0.42, "top": Color("6fcfb0"), "belly": Color("fdf3da"), "fin": Color("f58f6a"), "sway": 0.05,
+		"id": "beadle", "name": "Beadle", "depth": Vector2(12, 32), "count": 9, "school": false, "glow": false, "act": "scare",
+		"weight": Vector2(1.0, 4.5), "value": Vector2(26, 52), "speed": 2.4, "strength": 0.8, "shine": Color("a8ffb0"),
+		"length": 1.3, "top": Color("24525a"), "belly": Color("c9ff8a"), "fin": Color("5fe0c0"), "sway": 0.12,
+	},
+	{
+		"id": "lampion", "name": "Lampion", "depth": Vector2(2, 12), "count": 11, "school": false, "glow": false, "act": "scare",
+		"weight": Vector2(0.2, 0.9), "value": Vector2(6, 13), "speed": 1.3, "strength": 0.3, "shine": Color("ffd08a"),
+		"length": 0.6, "top": Color("7a3b4a"), "belly": Color("ffd98a"), "fin": Color("ff8a5c"), "sway": 0.02,
+	},
+	{
+		"id": "echo", "name": "Echo", "depth": Vector2(70, 135), "count": 7, "school": false, "glow": true, "act": "always",
+		"weight": Vector2(18.0, 60.0), "value": Vector2(300, 520), "speed": 3.4, "strength": 2.3, "shine": Color("9fe0ff"),
+		"length": 2.6, "top": Color("0c1830"), "belly": Color("bff2ff"), "fin": Color("6a7dff"), "sway": 0.08,
 	},
 ]
 

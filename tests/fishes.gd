@@ -43,6 +43,8 @@ func _ready() -> void:
 				mi.position = Vector3(-2.7 + n * 2.7, 1.1 if side else -1.2, 0)
 				mi.basis = (Basis(Vector3.RIGHT, 0.9) * Basis(Vector3.UP, PI * 0.75) if side else Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.UP, PI * 0.62)).scaled(Vector3.ONE * (1.1 if n != 2 else 2.0))
 				add_child(mi)
+	if first == 7:
+		env.background_color = Color("123a52")
 	for i in range(first, mini(first + 8, FishDB.LIST.size())):
 		var n := i - first
 		var at := Vector3(-3.45 + (n % 4) * 2.3, 1.55 - (n / 4) * 2.6, 0)
@@ -51,6 +53,8 @@ func _ready() -> void:
 			mi.mesh = FishMesh.get_mesh(i)
 			mi.material_override = mat
 			FishMesh.animate(mi, i)
+			if i >= 7:
+				mi.set_instance_shader_parameter("split", float(1 - side))
 			mi.position = at + Vector3(0, 0.0 if side else -1.05, 0)
 			mi.basis = Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, PI * 0.5 - 0.75 if side else PI * 0.5) * Basis().scaled(Vector3.ONE * 1.25)
 			if side == 1:

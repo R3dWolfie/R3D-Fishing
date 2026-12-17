@@ -59,6 +59,10 @@ daylight={
 "type": "float",
 "value": 1.0
 }
+lamp_call={
+"type": "vec4",
+"value": Vector4(0, 0, 0, -100)
+}
 
 [audio]
 
