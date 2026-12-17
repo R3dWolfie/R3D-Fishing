@@ -23,6 +23,7 @@ var _lists := {}                 # mod list address -> what it said
 var _play_tab := "Singleplayer"
 var _tab := "Installed"
 var _update_seen := -1
+var _portraits := CharacterPage.Portraits.new()
 
 
 func _ready() -> void:
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	add_child(shop)
+	add_child(_portraits)
 	Net.started.connect(_on_started)
 	Net.ended.connect(_on_ended)
 	Net.roster_changed.connect(func() -> void:
@@ -90,7 +92,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _page != "title":
 			_title()
 		return
-	if _root.visible and _page == "settings":
+	if _root.visible and _page in ["settings", "character"]:
 		_pause()
 		get_viewport().set_input_as_handled()
 	elif _root.visible:
@@ -163,13 +165,7 @@ func _title() -> void:
 		Save.player_name = t.strip_edges()
 		Save.touch())
 	who.add_child(field)
-	var swatch := UiKit.button("", Critter.COLORS[Save.color % Critter.COLORS.size()])
-	swatch.custom_minimum_size = Vector2(46, 46)
-	swatch.pressed.connect(func() -> void:
-		Save.color = (Save.color + 1) % Critter.COLORS.size()
-		Save.store()
-		_title())
-	who.add_child(swatch)
+	who.add_child(_character_button())
 	var where := _last_place()
 	if where:
 		var b := _wide("Resume", _resume, Color("d08a4a"))
@@ -197,6 +193,44 @@ func _title() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	both.add_child(right)
 	_keys(right, 1)
+
+
+func _character_button() -> Button:
+	var b := UiKit.button("Character")
+	b.icon = _portraits.head(Save.look_of_me)
+	b.add_theme_constant_override("icon_max_width", 34)
+	b.add_theme_constant_override("h_separation", 7)
+	b.pressed.connect(_character)
+	var dot := UiKit.label("", 16, UiKit.INK, false)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var circle := UiKit.box(UiKit.GOLD, UiKit.INK, 0)
+	circle.set_border_width_all(2)
+	circle.set_corner_radius_all(12)
+	dot.add_theme_stylebox_override("normal", circle)
+	b.add_child(dot)
+	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dot.offset_left = -23
+	dot.offset_top = -5
+	dot.offset_right = 1
+	dot.offset_bottom = 19
+	var refresh := func() -> void:
+		var count := Save.unseen_clothes.size()
+		dot.visible = count > 0
+		dot.text = str(count)
+	refresh.call()
+	Save.changed.connect(refresh)
+	b.tree_exiting.connect(func() -> void: Save.changed.disconnect(refresh))
+	return b
+
+
+func _character() -> void:
+	var back := _pause if Net.active else _title
+	var col := _frame("character", "Character", back)
+	var page := CharacterPage.new()
+	page.portraits = _portraits
+	col.add_child(page)
 
 
 ## Only there when a new version wants something from you.
@@ -776,6 +810,7 @@ func _pause() -> void:
 	left.add_theme_constant_override("separation", 10)
 	both.add_child(left)
 	left.add_child(_wide("Back to it", close))
+	left.add_child(_character_button())
 	left.add_child(_wide("Settings", _settings))
 	left.add_child(_wide("Take a picture", func() -> void:
 		close()

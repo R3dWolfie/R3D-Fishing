@@ -92,6 +92,10 @@ Sell fish at the shop and spend the money on ideas. An idea opens pieces or reci
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
+## Character
+
+Open **Character** on the title or pause screen to choose your animal and its colours. Point at clothes to try them on, then click to wear the ones you own. Buy clothes with fish money or earn them through **Achievements**. Your outfit, clothes and achievements travel with you to other worlds and servers. Friends see changes as you make them.
+
 ## Numbers worth tuning
 
 - Items, recipes, crops, food: `src/items.gd`
@@ -115,6 +119,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
+    tools/test.sh character        # outfits, achievements, and the Character page
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh caves            # caves and building underground

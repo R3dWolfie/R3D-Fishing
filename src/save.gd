@@ -3,6 +3,7 @@ extends Node
 
 signal changed
 signal ate(what: String)
+signal trophy_won(id: String)
 
 const LINES := [15.0, 35.0, 65.0]
 const LINE_COSTS := [0, 80, 320]
@@ -12,6 +13,11 @@ const TANK_COSTS := [0, 100, 380]
 var path := "user://save.json"
 var player_name := ""
 var color := 0
+var look_of_me: Dictionary = Wardrobe.plain()
+var owned: Array = []
+var trophies: Array = []
+var tally: Dictionary = {}
+var unseen_clothes: Array = []
 var last_address := ""
 var money := 0
 var line_level := 0
@@ -178,9 +184,108 @@ func buy_seeds(id: String) -> bool:
 	return true
 
 
-## How this player's rod looks, for everyone else to see.
+## How this player and their rod look to everyone else.
 func look() -> Dictionary:
-	return {"charms": charms.duplicate(), "paint": rod_paint.duplicate()}
+	return {"charms": charms.duplicate(), "paint": rod_paint.duplicate(), "character": _wearable_look(look_of_me)}
+
+
+func can_wear(id: String) -> bool:
+	if id.is_empty():
+		return true
+	var piece: Dictionary = Wardrobe.CLOTHES.get(id, {})
+	if piece.is_empty():
+		return false
+	if piece.has("trophy"):
+		return trophies.has(piece.trophy)
+	return not piece.has("price") or owned.has(id)
+
+
+func _wearable_look(raw: Variant) -> Dictionary:
+	var clean := Wardrobe.tidy(raw)
+	for slot: String in clean.wear.keys():
+		if not can_wear(clean.wear[slot][0]):
+			clean.wear.erase(slot)
+	return clean
+
+
+func set_look(raw: Dictionary) -> void:
+	var clean := _wearable_look(raw)
+	if clean == look_of_me:
+		return
+	look_of_me = clean
+	color = look_of_me.fur
+	store()
+	Net.show_look()
+
+
+func buy_clothes(id: String, dye: int) -> bool:
+	var piece: Dictionary = Wardrobe.CLOTHES.get(id, {})
+	if not piece.has("price") or can_wear(id) or money < int(piece.price):
+		return false
+	tally["money"] = maxf(tally.get("money", 0), money)
+	money -= int(piece.price)
+	owned.append(id)
+	var next := look_of_me.duplicate(true)
+	next.wear[piece.slot] = [id, dye]
+	set_look(next)
+	return true
+
+
+func see_clothes() -> void:
+	if not unseen_clothes.is_empty():
+		unseen_clothes.clear()
+		touch()
+
+
+func tally_up(what: String, by := 1) -> void:
+	if by <= 0:
+		return
+	tally[what] = float(tally.get(what, 0)) + by
+	_check_trophies()
+	touch()
+
+
+func tally_most(what: String, value: float) -> void:
+	if not is_finite(value) or value <= float(tally.get(what, 0)):
+		return
+	tally[what] = value
+	_check_trophies()
+	touch()
+
+
+func _check_trophies() -> void:
+	for id: String in Wardrobe.TROPHIES:
+		var trophy: Dictionary = Wardrobe.TROPHIES[id]
+		if not trophies.has(id) and tally.get(trophy.count, 0) >= trophy.goal:
+			trophies.append(id)
+			unseen_clothes.append_array(Wardrobe.rewards(id))
+			trophy_won.emit(id)
+
+
+func _count_fish(id: String, weight: float, amount: int) -> void:
+	var key := "caught:" + id
+	tally[key] = float(tally.get(key, 0)) + amount
+	tally["caught"] = float(tally.get("caught", 0)) + amount
+	tally["kilos"] = maxf(tally.get("kilos", 0), weight)
+
+
+func _count_kinds() -> void:
+	var kinds := 0
+	for fish: Dictionary in FishDB.LIST.slice(0, int(Wardrobe.TROPHIES.all_kinds.goal)):
+		if tally.get("caught:" + str(fish.id), 0) > 0:
+			kinds += 1
+	tally["kinds"] = float(kinds)
+
+
+func _old_catches(data: Dictionary) -> void:
+	var ids: Array = data.get("fish_ids", FishDB.ids())
+	for key: String in data.get("log_book", {}):
+		if not key.is_valid_int() or key.to_int() < 0 or key.to_int() >= ids.size():
+			continue
+		var entry: Variant = data.log_book[key]
+		if entry is Dictionary and int(entry.get("count", 0)) > 0:
+			_count_fish(str(ids[key.to_int()]), float(entry.get("best", 0)), int(entry.count))
+	_count_kinds()
 
 
 ## For things that change often: tells the screen now, writes the file soon.
@@ -205,15 +310,29 @@ func _exit_tree() -> void:
 
 func add_fish(species: int, weight: float) -> bool:
 	## Returns true the first time a species is caught.
-	bag.append({"species": species, "weight": weight, "value": FishDB.value_of(species, weight)})
+	_bag_fish(species, weight)
 	var key := str(species)
 	var first := not log_book.has(key)
 	if first:
 		log_book[key] = {"count": 0, "best": 0.0}
 	log_book[key]["count"] += 1
 	log_book[key]["best"] = maxf(log_book[key]["best"], weight)
+	var id: String = FishDB.get_species(species).id
+	var new_kind := not tally.has("caught:" + id)
+	_count_fish(id, weight, 1)
+	if new_kind:
+		_count_kinds()
 	store()
 	return first
+
+
+func receive_fish(species: int, weight: float) -> void:
+	_bag_fish(species, weight)
+	store()
+
+
+func _bag_fish(species: int, weight: float) -> void:
+	bag.append({"species": species, "weight": weight, "value": FishDB.value_of(species, weight)})
 
 
 func bag_value() -> int:
@@ -227,6 +346,8 @@ func sell_all() -> int:
 	var total := bag_value()
 	money += total
 	bag.clear()
+	if total > 0:
+		tally["sold"] = float(tally.get("sold", 0)) + total
 	store()
 	return total
 
@@ -254,7 +375,7 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
 
@@ -276,6 +397,7 @@ func lend(given: Dictionary) -> void:
 		set(f, fresh.get(f))
 	fresh.free()
 	_take_in(given)
+	tally_most("money", money)
 	changed.emit()
 
 
@@ -291,6 +413,8 @@ func store(tell := true) -> void:
 	_dirty = false
 	if Updates.relaunching:
 		return
+	tally["money"] = maxf(tally.get("money", 0), money)
+	_check_trophies()
 	if tell:
 		changed.emit()
 	if guest:
@@ -324,7 +448,7 @@ func load_file() -> void:
 		return
 	Settings.adopt(data)
 	for f: String in FIELDS:
-		if data.has(f) and f not in PROFILE:
+		if data.has(f) and f not in PROFILE and f != "look_of_me":
 			set(f, type_convert(data[f], typeof(get(f))))
 	world_slot = clampi(world_slot, 1, 3)
 	if world_names.size() != 3 or not world_names.all(func(n: Variant) -> bool: return n is String):
@@ -333,6 +457,24 @@ func load_file() -> void:
 		world_rules = [{}, {}, {}]
 	host_with = {"max_players": clampi(int(host_with.get("max_players", 4)), 2, 32), "password": str(host_with.get("password", ""))}
 	_take_in(data)
+	if not data.has("tally"):
+		tally = {}
+		_old_catches(data)
+	for key: Variant in tally.keys():
+		var value: Variant = tally[key]
+		if key is String and (value is int or value is float) and is_finite(float(value)):
+			tally[key] = maxf(0.0, value)
+		else:
+			tally.erase(key)
+	tally["money"] = maxf(tally.get("money", 0), money)
+	var old_trophy_count := trophies.size()
+	_check_trophies()
+	var old_look := Wardrobe.plain()
+	old_look.fur = posmod(color, 6)
+	look_of_me = _wearable_look(data.get("look_of_me", old_look))
+	color = look_of_me.fur
+	if is_inside_tree() and (not data.has("tally") or not data.has("look_of_me") or trophies.size() != old_trophy_count):
+		touch()
 
 
 ## Reads the parts of a save that are about the player, whoever kept it.

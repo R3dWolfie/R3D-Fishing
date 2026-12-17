@@ -97,6 +97,7 @@ func _on_started() -> void:
 		Clock.now = Clock.DAY * 0.08
 		load_world()
 		shoal.start()
+	clock.begin(hosting)
 	_sync_players()
 	_load_companion.call_deferred()
 	if not hosting:
@@ -335,6 +336,8 @@ func _sync_players() -> void:
 
 
 func _tell_day(day: int) -> void:
+	if me != null:
+		Save.tally_up("days")
 	if multiplayer.is_server():
 		Net.ask_mods("on_day", [day])
 
@@ -540,6 +543,7 @@ func _friend_made(id: int, peer: int, at: Vector3, forward: Vector3) -> void:
 		Save.fish_on_offer = {}
 		Save.fish_gifts = 0
 		Save.companion = details
+		Save.tally_most("friend", 1)
 		Save.store()
 		p.angler.message.emit("It wants to come along")
 

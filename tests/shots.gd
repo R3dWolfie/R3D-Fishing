@@ -16,8 +16,13 @@ func _ready() -> void:
 	await start()
 	b = world.base
 	if wanted("menu"):
+		Save.tally_most("caught", 10)
 		await wait(0.5)
 		await snap("menu")
+	await _character_shots()
+	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title == "menu" or title.begins_with("character_")):
+		finish()
+		return
 	if wanted("menu_servers"):
 		var menu: Menu = main.menu
 		Save.servers = [{"address": "fish.example.com:9894", "name": "Akira's Cove"}, {"address": "192.168.1.20", "name": "Red's Bay"}, {"address": "old.example.com", "name": "Old place"}]
@@ -274,6 +279,32 @@ func _ready() -> void:
 		Settings.reset("Comfort")
 		Settings.reset("Controls")
 	finish()
+
+
+func _character_shots() -> void:
+	var shots := {"animal": "character_animal", "top": "character_tops", "feet": "character_feet", "achievements": "character_achievements"}
+	if not shots.values().any(func(title: String) -> bool: return wanted(title)):
+		return
+	Save.money = 64
+	Save.tally_most("caught", 10)
+	Save.tally_up("caught:nightbloom", 2)
+	Save.tally_up("days", 3)
+	Save.tally_most("depth", 42)
+	var menu: Menu = main.menu
+	menu._character()
+	var page: CharacterPage = menu._root.find_children("*", "CharacterPage", true, false)[0]
+	for tab: String in shots:
+		if not wanted(shots[tab]):
+			continue
+		page.select_tab(tab)
+		if tab == "top":
+			page._pick("hoodie")
+		elif tab == "feet":
+			page._pick("rain_boots")
+		page._still = 10.0
+		await wait(0.35)
+		await snap(shots[tab])
+	menu._title()
 
 
 func _reef() -> void:

@@ -10,6 +10,7 @@ static var now := 67.0
 signal new_day(day: int)
 
 var _send_left := 0.0
+var _seen_day := 0
 
 
 static func day() -> int:
@@ -36,15 +37,17 @@ static func sun() -> float:
 func _process(delta: float) -> void:
 	if not Net.active:
 		return
-	var before := day()
 	now += delta
 	if multiplayer.is_server():
 		_send_left -= delta
-		if _send_left <= 0.0:
+		if _send_left <= 0.0 or day() > _seen_day:
 			_send_left = 5.0
 			_set_now.rpc(now)
-	if day() != before:
-		new_day.emit(day())
+
+
+func begin(host: bool) -> void:
+	_seen_day = day() if host else 0
+	_send_left = 0.0
 
 
 ## Host: jump ahead to morning. Returns how many seconds were skipped.
@@ -52,7 +55,6 @@ func sleep() -> float:
 	var to := (floorf(now / DAY) + 1.0 + MORNING) * DAY
 	var skipped := to - now
 	_set_now.rpc(to)
-	new_day.emit(day())
 	return skipped
 
 
@@ -69,3 +71,9 @@ func send_to(peer: int) -> void:
 @rpc("authority", "reliable", "call_local")
 func _set_now(value: float) -> void:
 	now = value
+	var morning := day()
+	if morning > _seen_day:
+		var had_time := _seen_day > 0
+		_seen_day = morning
+		if had_time:
+			new_day.emit(morning)

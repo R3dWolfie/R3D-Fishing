@@ -804,7 +804,7 @@ func _map() -> void:
 	var side := VBoxContainer.new()
 	row.add_child(side)
 	for id_: int in Net.roster:
-		var who := UiKit.label(Net.name_of(id_), 22, Critter.COLORS[int(Net.roster[id_].get("color", 0)) % Critter.COLORS.size()].darkened(0.35), false)
+		var who := UiKit.label(Net.name_of(id_), 22, Wardrobe.color(int(Net.roster[id_].get("color", 0))).darkened(0.35), false)
 		side.add_child(who)
 	side.add_child(UiKit.label("Caves found %d/%d" % [Save.halls.size(), world.caves.halls.size()], 22, UiKit.INK, false))
 	for h: String in Save.halls:
@@ -829,7 +829,7 @@ func _draw_marks(chart: TextureRect) -> void:
 		var at: Vector2 = spot.call(p.global_position)
 		var ahead := Vector2(-sin(p.yaw), -cos(p.yaw))
 		var side := ahead.orthogonal()
-		var color: Color = UiKit.CORAL if p.local else Critter.COLORS[int(Net.roster.get(id, {}).get("color", 0)) % Critter.COLORS.size()]
+		var color := UiKit.CORAL if p.local else Wardrobe.color(int(Net.roster.get(id, {}).get("color", 0)))
 		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 14.0, at - ahead * 8.0 + side * 9.0, at - ahead * 8.0 - side * 9.0]), UiKit.INK)
 		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 9.0, at - ahead * 5.0 + side * 5.5, at - ahead * 5.0 - side * 5.5]), color)
 

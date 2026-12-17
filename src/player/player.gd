@@ -147,8 +147,11 @@ func _ready() -> void:
 		oxygen = Save.tank_seconds()
 	else:
 		_critter = Critter.new()
-		_critter.fur = Critter.COLORS[int(Net.roster.get(id, {}).get("color", 0)) % Critter.COLORS.size()]
+		var character := Net.character_of(Net.roster.get(id, {}))
+		_critter.fur = Wardrobe.color(character.fur)
+		_critter.look = character
 		add_child(_critter)
+		_critter.dress(character)
 		_rod = RodModel.new()
 		_rod.rotation_degrees.x = 40
 		_critter.hand.add_child(_rod)
@@ -183,7 +186,13 @@ func _ready() -> void:
 
 
 func _dress_rod() -> void:
-	(view_rod if local else _rod).dress(Save.look() if local else Net.roster.get(id, {}).get("look", {}))
+	var card: Dictionary = Net.roster.get(id, {})
+	var look: Dictionary = Save.look() if local else card.get("look", {})
+	(view_rod if local else _rod).dress({"charms": look.get("charms", []), "paint": look.get("paint", ["", ""])})
+	if _critter != null:
+		var character := Net.character_of(card)
+		if character != _critter.look:
+			_critter.dress(character)
 
 
 func _make_line() -> void:
@@ -651,6 +660,7 @@ func _breathe(delta: float) -> void:
 			haul = 0
 	var full := Save.tank_seconds()
 	if under and not frozen:
+		Save.tally_most("depth", depth)
 		var rate := 1.0 + depth / (34.0 if Save.tools.has("rebreather") else 20.0)
 		if can_rush() and velocity.length() > 2.0:
 			rate *= 1.4

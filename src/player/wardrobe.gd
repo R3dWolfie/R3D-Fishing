@@ -100,6 +100,18 @@ static func plain() -> Dictionary:
 	return {"animal": "otter", "fur": 0, "mark": 5, "eyes": 6, "wear": {"neck": ["scarf", 10]}}
 
 
+static func rewards(trophy: String) -> PackedStringArray:
+	var ids := PackedStringArray()
+	for id: String in CLOTHES:
+		if CLOTHES[id].get("trophy", "") == trophy:
+			ids.append(id)
+	return ids
+
+
+static func _color_index(value: Variant) -> bool:
+	return value is int or (value is float and is_finite(value))
+
+
 ## Makes a proper look out of whatever came over the network or out of a file.
 static func tidy(raw: Variant) -> Dictionary:
 	var out := plain()
@@ -108,12 +120,12 @@ static func tidy(raw: Variant) -> Dictionary:
 	if raw.get("animal") is String and ANIMALS.has(raw.animal):
 		out.animal = raw.animal
 	for key: String in ["fur", "mark", "eyes"]:
-		if raw.get(key) is int or raw.get(key) is float:
-			out[key] = clampi(int(raw[key]), 0, COLORS.size() - 1)
+		if _color_index(raw.get(key)):
+			out[key] = int(clampf(raw[key], 0, COLORS.size() - 1))
 	if raw.get("wear") is Dictionary:
 		out.wear = {}
 		for slot: String in SLOTS:
 			var worn: Variant = raw.wear.get(slot)
-			if worn is Array and worn.size() == 2 and worn[0] is String and CLOTHES.has(worn[0]) and CLOTHES[worn[0]].slot == slot and (worn[1] is int or worn[1] is float):
-				out.wear[slot] = [worn[0], clampi(int(worn[1]), 0, COLORS.size() - 1)]
+			if worn is Array and worn.size() == 2 and worn[0] is String and CLOTHES.has(worn[0]) and CLOTHES[worn[0]].slot == slot and _color_index(worn[1]):
+				out.wear[slot] = [worn[0], int(clampf(worn[1], 0, COLORS.size() - 1))]
 	return out
