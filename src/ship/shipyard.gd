@@ -13,6 +13,9 @@ const UPGRADES := {
 	"shell": {"name": "Thicker shell", "detail": "Dive to 120 m", "cost": {"plank": 14, "copper": 12, "scrap": 6}},
 	"bright": {"name": "Stronger lantern", "detail": "Light farther ahead", "cost": {"glass": 5, "copper": 5, "crystal": 4}},
 	"roomy": {"name": "Bigger basket", "detail": "Carry 24 stacks", "cost": {"plank": 8, "fibre": 16, "rope": 4}},
+	"arm": {"name": "Claw arm", "detail": "Picks up rocks, ore, chests, pots and bottles", "cost": {"plank": 6, "copper": 10, "gear": 2, "rope": 3}},
+	"drill": {"name": "Brass drill", "detail": "Mines twice as fast and digs at a chart's cross", "cost": {"copper": 12, "gear": 3, "glass": 2, "crystal": 2}},
+	"bowl": {"name": "Fish bowl", "detail": "Keeps three small fish alive", "cost": {"glass": 6, "copper": 3, "rope": 2}},
 }
 
 var world: World
@@ -32,9 +35,12 @@ var _time := 0.0
 var _helper_left := 0.0
 var _exit_shape := CapsuleShape3D.new()
 var _take_power: Callable = Power.take
+var tools: SubTools                         # the Walnut's arm, drill and fish bowl
 
 
 func _ready() -> void:
+	tools = SubTools.new(self)
+	add_child(tools)
 	_exit_shape.radius = 0.34
 	_exit_shape.height = 1.48
 	Net.left.connect(_peer_left)
@@ -252,7 +258,7 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_dock_action(peer, player, receipt, id, action, data)
 		"board", "leave", "detach", "helm", "launch", "lamp", "dock", "sit":
 			_crew_action(peer, player, id, action, data)
-		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get", "looks":
+		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get", "looks", "arm", "drill", "bowl":
 			_manage(peer, player, receipt, id, action, data)
 
 
@@ -460,7 +466,7 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 		if not _dress(peer, player, receipt, ship, data):
 			return
 	else:
-		if ship.get(action) or not action in ship.spec.upgrades:
+		if ship.get(action) or not (action in ship.spec.upgrades or SubTools.can_fit(ship, action)):
 			_result(peer, receipt, "That upgrade is already fitted")
 			return
 		if not _pay(peer, receipt, price(UPGRADES[action].cost), data, player.global_position):
@@ -1079,10 +1085,12 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 	var cargo := ship.items.duplicate()
 	if for_save:
 		cargo.merge(ship.missing_cargo)
-	return {"id": ship.id, "kind": ship.kind, "fast": ship.fast, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
+	var card := {"id": ship.id, "kind": ship.kind, "fast": ship.fast, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
 		"paint": ship.paint, "items": cargo, "reserved": ship.cargo_reserved, "shell": ship.shell, "bright": ship.bright,
 		"roomy": ship.roomy, "scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
 		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left, "looks": ship.looks}
+	card.merge(SubTools.card(ship))
+	return card
 
 
 func _publish(ship: Ship) -> void:
@@ -1157,6 +1165,7 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 		homes[ship.home] = ship
 	if ship.dock > 0:
 		berths[ship.dock] = ship
+	SubTools.apply(ship, data)
 	ship.look_finished()
 
 

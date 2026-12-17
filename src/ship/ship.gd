@@ -51,6 +51,10 @@ var shell := false
 var bright := false
 var roomy := false
 var fast := false
+var arm := false                   # the Walnut's tools, see SubTools
+var drill := false
+var bowl := false
+var rig: SubToolRig
 var scuffed := false
 var lamp := false
 var jar := 1.0
@@ -124,6 +128,9 @@ func _ready() -> void:
 		_bubbles = _spray(WalnutModel.STACK + Vector3.UP * 0.02, true)
 		_drops = _spray(Vector3(0, -0.28, 0), false)
 	_wake = _foam()
+	if kind == WALNUT:
+		rig = SubToolRig.new(self)
+		_body.add_child(rig)
 	look_finished()
 
 
@@ -460,6 +467,8 @@ func look_finished() -> void:
 	_spot.light_energy = (13.0 if bright else 8.0) * (1.0 + 0.12 * jar)
 	_spot.visible = lamp and berth != Berth.BUILDING
 	_model.wick.visible = _spot.visible
+	if rig != null:
+		rig.refresh()
 
 
 func _process(delta: float) -> void:

@@ -49,6 +49,7 @@ var _receipt := 0
 var _latest_payment := 0
 var _client_wait := 0.0
 var _lift_candidates := PackedVector4Array()
+var claws: Dictionary = {}              # peer -> the find their submarine's claw holds on to
 
 
 func _ready() -> void:
@@ -383,6 +384,9 @@ func position(r: Dictionary) -> Vector3:
 func near(p: Player, at: Vector3, reach: float, aim: float = AHEAD) -> bool:
 	if p == null or p.frozen or p.asleep or not at.is_finite():
 		return false
+	# The Walnut's claw has already been checked for reach, and holds it now.
+	if claws.has(p.id) and at.distance_squared_to(claws[p.id]) < 1.0:
+		return true
 	var eye := FindGear.eye(world, p)
 	var offset := at - eye
 	if not eye.is_finite() or offset.length_squared() > reach * reach:
