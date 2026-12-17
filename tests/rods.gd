@@ -149,7 +149,7 @@ func _models() -> void:
 		max_tris = maxi(max_tris, tris)
 		var straight := model.tip.position
 		model.bend = 0.95
-		model._process(0.5)
+		model.flex(0.5)
 		check(model._joints.size() == RodModel.PARTS and model.tip.position == straight and model.tip.global_position.y < -0.2, "%s bends with a moving tip" % spec.name)
 	var heaviest_charm := 0
 	for charm: String in Cute.CHARMS:

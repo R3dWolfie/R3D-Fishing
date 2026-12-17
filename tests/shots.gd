@@ -58,6 +58,7 @@ func _ready() -> void:
 	await wait(0.4)
 	Save.line_level = 1
 	# Above water
+	await _friends()
 	await view("base", Vector3(-9, 4.2, -62), Vector3(5, 2.6, -46), 0.12)
 	await view("house", Vector3(1.0, 1.4, -34.5), Vector3(9, 2.6, -46), 0.2)
 	await view("inside", Vector3(8.2, 1.35, -42.6), Vector3(11.5, 1.9, -38.4), 0.3, "axe")
@@ -644,6 +645,38 @@ func showcase() -> void:
 	stand("planter", Vector3(5.5, 1.3, -52.25), 0.0, {"crop": "flax", "grown": 0.8, "water": 100.0})
 	stand("barrel", Vector3(7.5, 1.3, -54.25), 0.0, {"water": 9})
 	stand("stool", Vector3(6.0, 1.3, -49.0))
+
+
+## A few friends on the beach.
+func _friends() -> void:
+	if not wanted("friends"):
+		return
+	var middle := Vector3(-6, 0, -27)
+	var looks := [
+		["cat", {"eyes": 2, "eye_style": "sparkly", "wear": {"top": ["big_hoodie", 9], "bottom": ["pleated_skirt", 6], "feet": ["long_socks", 9], "hat": ["big_bow", 27]}}],
+		["fox", {"eyes": 3, "wear": {"top": ["short_sweater", 16], "bottom": ["plaid_skirt", 17], "feet": ["long_socks", 6], "neck": ["heart_choker", 6]}}],
+		["dragon", {"eyes": 10, "body": "rounder", "wear": {"neck": ["bandana", 1], "hat": ["straw_hat", 10]}}],
+		["sheep", {"wear": {"top": ["raincoat", 10], "feet": ["rain_boots", 1]}}],
+		["otter", {"eyes": 13, "body": "ball", "wear": {"hat": ["bucket_hat", 3], "neck": ["scarf", 1]}}],
+		["human", {"hair": "twin", "hair_color": 27, "eyes": 2, "eye_style": "big", "wear": {"top": ["overalls", 13], "bottom": ["shorts", 13]}}],
+	]
+	var crew: Array[Critter] = []
+	for i in looks.size():
+		var c := Critter.new()
+		var look := Wardrobe.of_animal(looks[i][0])
+		look.merge(looks[i][1], true)
+		c.look = look
+		world.add_child(c)
+		var at := middle + Vector3((i - 2.5) * 1.25, 0, 0.5 * absf(i - 2.5))
+		at.y = world.terrain.height(at.x, at.z)
+		c.global_position = at
+		c.rotation.y = PI + 0.12 * (i - 2.5)
+		crew.append(c)
+	var eye := middle + Vector3(0, 0, 6.2)
+	eye.y = world.terrain.height(eye.x, eye.z) + 0.1
+	await view("friends", eye, middle + Vector3(0, world.terrain.height(middle.x, middle.z) + 0.8, 0), 0.28)
+	for c in crew:
+		c.queue_free()
 
 
 func wanted(title: String) -> bool:

@@ -15,7 +15,11 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 		var id: String = wear[slot][0]
 		var c := Wardrobe.color(wear[slot][1])
 		match slot:
-			"top": _top(kits, fig, id, c)
+			"top":
+				if id == "overalls" and look.animal == "human":
+					_wrap(kits.torso, fig, 0.35, 0.64, 0.013, func(_i: int, _j: int) -> Color: return WHITE)
+					_sleeves(kits, fig, 0.45, 0.012, WHITE)
+				_top(kits, fig, id, c)
 			"bottom": _bottom(kits, fig, id, c, wear.has("top") and wear.top[0] != "short_sweater")
 			"feet": _feet([kits.leg0, kits.leg1], id, c)
 			"hands": _hands([kits.arm0, kits.arm1], fig, id, c)
