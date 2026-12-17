@@ -40,23 +40,27 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 
 | Key | Does |
 |---|---|
-| Left mouse | Use what you're holding: cast and reel, chop, dig, build, water |
-| Mouse wheel | Rod: how deep the hook hangs. Hammer: turn the piece |
-| Right mouse | Pick a rod or hammer piece |
-| X | Hammer: take a piece down (gives everything back) |
-| 1 to 7, Q | Rod, axe, pickaxe, hammer, watering can, paint brush, bucket. Q is the last one |
-| E | Pick up, open, use |
+| Left mouse | Use what's in your hand: cast and reel, chop, dig, place, eat, plant, water |
+| Right mouse | Choices for what's in your hand: rods, pieces, colours, shapes. On a ship its basket |
+| E | Use or pick up what you look at. Get on and off, dock |
+| Mouse wheel, 1 to 9 | Move along the hotbar. With a line in the water the wheel moves the hook |
+| Q | Back to what you held before |
+| R, G | Turn it, flip it |
+| X | Take it away: pieces, sand, paint (pieces give everything back) |
 | Tab | Pack, hand crafting, fish log, the goal |
 | M | Map |
 | T or Enter | Chat, `/help` for commands |
 | V | Hold to talk to people nearby |
 | B | Glow bait on or off, or give a fish to a nearby manta or turtle |
 | H | Call your sea companion |
-| F | Lamp |
-| Space / Ctrl | Jump, climb, swim up / swim down |
+| F | Lamp, on a ship its lantern |
+| Space / Ctrl | Up and down: jump, climb, swim, dive |
+| Shift | Faster: run, swim, sail |
 | F12 | Take a picture |
 | F10 | Hide everything on screen |
 | F11 | Fullscreen |
+
+The hotbar has nine places for tools, food, seeds, things to put down and building pieces. Drag things onto it in the pack, or point at something there and press a number. The same works for pieces in the hammer's window. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
 
 Every key can be changed under Settings, Controls, and prompts follow along.
 
@@ -70,7 +74,7 @@ On the title and pause screens. They belong to this computer, not to a world, an
 - **Game**: relaxed or tricky fishing, when time stops, saving, what's on screen
 - **Comfort**: size of menus, shaking, blinking, colour-blind colours, captions, tap instead of hold
 - **Online**: microphone with a test, how loud each person is, hiding addresses
-- **Rules**: what one world plays by: the creature, hunger, air, growth, days, prices, free building, free ideas
+- **Rules**: what one world plays by: the creature, hunger, thirst, air, growth, days, prices, free building, free ideas
 
 A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.now.<key>`. `tests/settings.gd` fails if nothing reads it.
 
@@ -82,7 +86,15 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 4. Planters and a rain barrel for food, a campfire to cook it. Good meals give bonuses.
 5. With the Rooms under water idea, a hatch in a deck and pods below it make dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
 
-The Walnut idea opens the boathouse. Place it over water with the walkway facing a pier or floor, then build the ship at the dock. Use the movement keys to pedal and steer, Space and Ctrl to rise and dive, and F for the lantern. Use Ctrl to lower the cradle and back out. Ease into the boathouse bow first to dock again. The Round pool idea opens a cradle in a pod floor. Approach from below and rise into the opening. Use the dock to rename, paint, or upgrade the Walnut, open its basket, or ring for it when nobody is aboard.
+## Boats and docks
+
+The **Docks** tab of the hammer has three. Two go on the water right beside a floor or the pier, with open water in front:
+
+- **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still).
+- **Submarine dock** for the Walnut. It lifts the ship out of the water.
+- **Submarine pool** replaces the floor of a pod that has water under it, so the Walnut comes up inside your base.
+
+Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
 
 Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
 

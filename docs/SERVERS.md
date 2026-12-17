@@ -33,7 +33,7 @@ Then the address to join is `wss://fish.example.com/play`. No open ports, and yo
 - `keep_packs`: `"server"` gives everyone a separate pack here, `"player"` lets them bring their own.
 - `pause_when_empty`: time stands still while nobody is on.
 - `mods`: `["*"]` for everything in `mods/`, or a list of ids.
-- `rules`: `scary`, `hunger`, `air`, `growth`, `day_minutes`, `prices`, `free_building`, `free_ideas`. Set `free_ideas` to `true` to open every idea for everyone. `free_building` opens them too.
+- `rules`: `scary`, `hunger`, `thirst`, `air`, `growth`, `day_minutes`, `prices`, `free_building`, `free_ideas`. Set `free_ideas` to `true` to open every idea for everyone. `free_building` opens them too.
 
 ## Commands
 
