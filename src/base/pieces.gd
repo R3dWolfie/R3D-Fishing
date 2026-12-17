@@ -54,6 +54,8 @@ static var LIST := {
 	"flower_bed": {"name": "Flower bed", "tab": "Garden", "slot": "free", "cost": {"stone": 4, "daisy": 1, "poppy": 1, "tulip": 1}, "size": Vector3(2.7, 0.6, 1.4), "dry": true},
 	"arch": {"name": "Flower arch", "tab": "Garden", "slot": "edge", "cost": {"plank": 4, "tulip": 2, "daisy": 2}},
 	"pot": {"name": "Flower pot", "slot": "free", "cost": {"pot": 1}, "size": Vector3(0.4, 0.6, 0.4), "small": true},
+	"tree_palm": {"name": "Palm sapling", "slot": "free", "cost": {"sapling_palm": 1}, "size": Vector3(0.6, 0.6, 0.6), "small": true},
+	"tree_pine": {"name": "Pine sapling", "slot": "free", "cost": {"sapling_pine": 1}, "size": Vector3(0.6, 0.6, 0.6), "small": true},
 	"vase": {"name": "Vase", "slot": "free", "cost": {"vase": 1}, "size": Vector3(0.3, 0.6, 0.3), "small": true},
 	"moon_lamp": {"name": "Moon lamp", "slot": "free", "cost": {"moon_lamp": 1}, "size": Vector3(0.5, 0.7, 0.5), "small": true},
 	"tugboat": {"name": "Little tugboat", "slot": "free", "cost": {"tugboat": 1}, "size": Vector3(0.3, 0.4, 0.5), "small": true},
@@ -283,6 +285,21 @@ static func _build(k: MeshKit, kind: String) -> void:
 				k.rod(Vector3(p, 0.74, -0.55), Vector3(p, 0.74, 0.55), 0.02, 0.02, 4, Color("d8c27a"))
 			k.rod(Vector3(0, 0.74, 0), Vector3(0, 2.4, 0), 0.02, 0.02, 4, Color("d8c27a"))
 			k.blob(Vector3(0, 2.5, 0), Vector3.ONE * 0.16, Color("ff4b3e"), 4, 7, 0.0, null, Color("ffffff"))
+		"tree_palm", "tree_pine":
+			k.blob(Vector3(0, 0.06, 0), Vector3(0.29, 0.11, 0.24), Color("79563e"), 4, 7)
+			if kind == "tree_palm":
+				var tip := Vector3(0, 0.43, 0)
+				k.rod(Vector3(0, 0.08, 0), tip, 0.036, 0.022, 5, Color("639645"))
+				for side: float in [-1.0, 1.0]:
+					var mid := tip + Vector3(side * 0.16, 0.075, 0)
+					var end := tip + Vector3(side * 0.31, 0.055, 0)
+					k.fin(tip, mid + Vector3(0, 0, 0.09), mid - Vector3(0, 0, 0.09), Color("82b84c"))
+					k.fin(mid + Vector3(0, 0, 0.09), end, mid - Vector3(0, 0, 0.09), Color("70a245"))
+			else:
+				k.rod(Vector3(0, 0.07, 0), Vector3(0, 0.39, 0), 0.055, 0.035, 5, DARK)
+				for i in 3:
+					var y := 0.26 + i * 0.13
+					k.rod(Vector3(0, y, 0), Vector3(0, y + 0.24, 0), 0.22 - i * 0.05, 0.01, 7, Color("4d8a54").lightened(0.07 * i))
 		"planter":
 			k.box(Vector3(0, 0.2, 0), Vector3(1.8, 0.4, 1.0), WOOD)
 			for s: float in [-0.46, 0.46]:

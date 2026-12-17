@@ -50,6 +50,8 @@ static var LIST := {
 	"charm_shell": {"name": "Shell charm", "charm": "shell"},
 	"charm_flower": {"name": "Flower charm", "charm": "flower"},
 	"coconut": {"name": "Coconut", "food": 10},
+	"sapling_palm": {"name": "Palm sapling", "place": "tree_palm"},
+	"sapling_pine": {"name": "Pine sapling", "place": "tree_pine"},
 	"potato": {"name": "Potato", "food": 6},
 	"tomato": {"name": "Tomato", "food": 9},
 	"pumpkin": {"name": "Pumpkin", "food": 14},

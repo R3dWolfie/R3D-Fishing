@@ -121,9 +121,9 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 	return key(c + Vector3i(0, 0, -1), 3)
 
 
-## What a piece costs here. Nothing, if the world says so.
+## Free building still uses the sapling that goes in the ground.
 static func price(kind: String, level: int) -> Dictionary:
-	return {} if Rules.on("free_building") else Pieces.cost_of(kind, level)
+	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) else Pieces.cost_of(kind, level)
 
 
 static func slot_key(kind: String, c: Vector3i, dir: int) -> Vector4i:
@@ -314,6 +314,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if pieces.size() >= MAX_PIECES:
 		return "This base is as big as it gets"
 	var info: Dictionary = Pieces.LIST[kind]
+	if Trees.SECONDS.has(kind):
+		return Trees.why_not(self, pos)
 	if info.slot == "free":
 		return _why_not_free(kind, pos, yaw)
 	if c.y > TOP_LEVEL:
@@ -343,6 +345,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 				return "The stairs come up here"
 			if world.harvest.covers(at, 1.9):
 				return "Something is growing here"
+			for p: Piece in pieces.values():
+				if Trees.SECONDS.has(p.kind) and Trees.blocks_floor(p, at):
+					return "A tree is in the way"
 		"volume":
 			if kind == "dug":
 				return _why_not_dug(c)
@@ -563,7 +568,10 @@ func covers(at: Vector3, r: float) -> bool:
 				if slots.has(Vector4i(c.x, l, c.z, 0)) or slots.has(Vector4i(c.x, l, c.z, 1)):
 					return true
 	for p: Piece in pieces.values():
-		if Pieces.LIST[p.kind].slot == "free" and p.pos.distance_to(at) < r + 0.6:
+		if Trees.SECONDS.has(p.kind):
+			if Trees.near(p.pos, at, r):
+				return true
+		elif Pieces.LIST[p.kind].slot == "free" and p.pos.distance_to(at) < r + 0.6:
 			return true
 	return false
 
@@ -573,6 +581,8 @@ func why_keep(id: int) -> String:
 	var p: Piece = pieces.get(id)
 	if p == null:
 		return "It's already gone"
+	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
+		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
 		return "Empty it first"
 	if not p.data.get("out", {}).is_empty() or not p.data.get("queue", []).is_empty():
@@ -889,6 +899,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"sign": data = {"text": ""}
 		"figurine": data = {"species": 0}
 		"barrel": data = {"water": 4}
+		"tree_palm", "tree_pine": data = {"grown": 0.0}
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
@@ -911,13 +922,17 @@ func _request_remove(id: int) -> void:
 		return
 	var peer := Net.sender()
 	var why := why_keep(id)
+	var p: Piece = pieces.get(id)
+	if why.is_empty() and Trees.SECONDS.has(p.kind):
+		var who: Player = world.players.get(peer)
+		if who == null or who.global_position.distance_to(p.pos) > 9.0:
+			why = "Too far away"
 	if why.is_empty():
-		var word: Variant = Net.ask_mods("on_take_down", [peer, pieces[id].kind])
+		var word: Variant = Net.ask_mods("on_take_down", [peer, p.kind])
 		why = word if word is String else ""
 	if why:
 		_refund.rpc_id(peer, {}, why)
 		return
-	var p: Piece = pieces[id]
 	var cost := price(p.kind, p.cell.y if Pieces.LIST[p.kind].slot != "free" else 0)
 	_remove.rpc(id)
 	_give.rpc_id(peer, cost)
@@ -942,8 +957,14 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if what == "chop_tree":
+		if p != null and who != null and Trees.SECONDS.has(p.kind) and who.global_position.distance_to(p.pos) <= 9.0:
+			_chop_tree(p, peer, int(with.get("hits", 1)))
+		return
 	if p == null or who == null:
 		_refund.rpc_id(peer, with.get("paid", {}), "It's gone")
+		return
+	if Trees.SECONDS.has(p.kind):
 		return
 	var d := p.data
 	match what:
@@ -1128,6 +1149,20 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	_tell(p)
 
 
+func _chop_tree(p: Piece, peer: int, hits: int) -> void:
+	if Trees.stage(p) < 3:
+		_request_remove(p.id)
+		return
+	var kind := Trees.species(p.kind)
+	p.parts["hp"] = p.parts.get("hp", Harvest.KINDS[kind].hp) - clampi(hits, 1, 3)
+	if p.parts.hp > 0:
+		_set_data.rpc(p.id, {"tree_hit": true})
+		return
+	_remove.rpc(p.id)
+	_give.rpc_id(peer, Harvest.loot(kind))
+	Net.ask_mods("on_harvest", [peer, kind])
+
+
 func _check_sleep() -> void:
 	for peer: int in sleepers.keys():
 		if not world.players.has(peer):
@@ -1160,7 +1195,7 @@ func _physics_process(delta: float) -> void:
 func _run(seconds: float, tell_all: bool) -> void:
 	seconds *= Rules.much("growth")
 	for p: Piece in pieces.values():
-		if _advance(p, seconds) or (tell_all and not p.data.is_empty()):
+		if _advance(p, seconds) or (tell_all and not p.data.is_empty() and not Trees.SECONDS.has(p.kind)):
 			_tell(p)
 
 
@@ -1184,6 +1219,10 @@ func _advance(p: Piece, seconds: float) -> bool:
 					d.left = Items.RECIPES[list[0]].seconds if not list.is_empty() else 0.0
 					done = true
 			return done
+		"tree_palm", "tree_pine":
+			var before := Trees.stage(p)
+			d["grown"] = minf(1.0, d.get("grown", 0.0) + seconds / Trees.SECONDS[p.kind])
+			return Trees.stage(p) != before
 		"planter":
 			if not d.has("crop") or d.grown >= 1.0:
 				return false
@@ -1294,6 +1333,10 @@ func _set_data(id: int, data: Dictionary) -> void:
 	var p: Piece = pieces.get(id)
 	if p == null:
 		return
+	# A hit plays here without putting temporary hit points in the save.
+	if data.get("tree_hit", false) and Trees.SECONDS.has(p.kind):
+		world.harvest.strike(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall, true)
+		return
 	p.data = data
 	_dress(p)
 	piece_changed.emit(id)
@@ -1333,8 +1376,11 @@ func _remove(id: int) -> void:
 	var p: Piece = pieces.get(id)
 	if p == null:
 		return
-	Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
-	world.harvest.chips(p.at() + Vector3(0, 0.6, 0), Pieces.PALE, 10)
+	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
+		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
+	else:
+		Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
+		world.harvest.chips(p.at() + Vector3(0, 0.6, 0), Pieces.PALE, 10)
 	if p.node != null:
 		p.node.queue_free()
 	pieces.erase(id)
@@ -1470,6 +1516,9 @@ func _model(p: Piece) -> void:
 			root.position = Pieces.center(p.cell)
 	var up := Vector3i(0, 1, 0)
 	match p.kind:
+		"tree_palm", "tree_pine":
+			body.set_meta("tree", true)
+			p.parts["body"] = body
 		"floor":
 			_mesh(root, Pieces.plain("floor"))
 			_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
@@ -1790,6 +1839,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 
 ## Brings the changing parts in line with the data.
 func _dress(p: Piece) -> void:
+	if Trees.SECONDS.has(p.kind):
+		Trees.dress(self, p)
+		return
 	var d := p.data
 	var was: Dictionary = p.parts.get("was", {})
 	p.parts["was"] = d.duplicate()

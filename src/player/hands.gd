@@ -20,6 +20,7 @@ var _sand_ghost := MeshInstance3D.new()
 var _sand_shown: Array = []
 var _cooldown := 0.0
 var _pending := -1               # node waiting for the swing to land
+var _pending_tree := false
 var _pending_left := 0.0
 
 
@@ -45,7 +46,8 @@ func _say(text: String) -> void:
 
 func aimed_piece() -> Base.Piece:
 	var eye := player.eye()
-	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * ARM, player.collision_mask)
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * ARM, player.collision_mask | Trees.PICK_LAYER)
+	ray.collide_with_areas = true
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or not hit.collider.has_meta("piece"):
 		return null
@@ -59,8 +61,11 @@ func _physics_process(delta: float) -> void:
 	if _pending >= 0:
 		_pending_left -= delta
 		if _pending_left <= 0.0:
-			var tool: String = Harvest.KINDS[player.world.harvest.kinds[_pending]].tool
-			player.world.harvest.request_hit.rpc_id(1, _pending, Items.TOOLS[Save.tool_for(tool)].hits)
+			if _pending_tree:
+				player.world.base.ask(_pending, "chop_tree", {"hits": Items.TOOLS[Save.tool_for("axe")].hits})
+			else:
+				var tool: String = Harvest.KINDS[player.world.harvest.kinds[_pending]].tool
+				player.world.harvest.request_hit.rpc_id(1, _pending, Items.TOOLS[Save.tool_for(tool)].hits)
 			player.shake = maxf(player.shake, 0.35)
 			_pending = -1
 	if player.frozen or Controls.menu_open:
@@ -82,11 +87,12 @@ func _physics_process(delta: float) -> void:
 	if player.held == "brush":
 		_brush(piece)
 		return
-	if piece != null and _use_piece(piece):
+	var tree := piece != null and Trees.SECONDS.has(piece.kind)
+	if piece != null and (_use_tree(piece) if tree else _use_piece(piece)):
 		return
 	if player.held == "hammer":
 		builder.run(piece)
-		if builder.kind:
+		if builder.kind or tree:
 			return
 	if _harvest():
 		return
@@ -206,7 +212,7 @@ func _brush(piece: Base.Piece) -> void:
 		wants_panel.emit("paint", 0)
 		return
 	prompt = "LMB  Paint with %s (%d)    RMB  Colours" % [Items.name_of(paint).to_lower(), Save.count(paint)] if paint else "LMB  Wash off    RMB  Colours"
-	if piece == null or not Controls.held("reel") or _cooldown > 0.0:
+	if piece == null or Trees.SECONDS.has(piece.kind) or not Controls.held("reel") or _cooldown > 0.0:
 		return
 	var color := Items.FLOWERS.find(paint)
 	if piece.data.get("paint", -1) == color:
@@ -240,26 +246,51 @@ func _harvest() -> bool:
 			else:
 				_say("Your pack is full")
 		return true
+	return _use_harvest(i, kind, false)
+
+
+func _use_tree(p: Base.Piece) -> bool:
+	var stage := Trees.stage(p)
+	if stage == 3:
+		if player.held == "hammer" and Controls.tapped("take_down"):
+			return false
+		return _use_harvest(p.id, Harvest.KINDS[Trees.species(p.kind)], true)
+	prompt = "%s, %s" % [Pieces.LIST[p.kind].name, Trees.YOUNG[stage]]
+	if player.held == "axe":
+		prompt += "    LMB  Take out"
+		_swing_at(p.id, Pieces.LIST[p.kind].cost, true)
+	elif player.held == "hammer":
+		prompt += "    X  Take out"
+		return false
+	return true
+
+
+func _use_harvest(id: int, kind: Dictionary, planted: bool) -> bool:
 	var mine := Save.tool_for(kind.tool)
 	if mine.is_empty():
 		prompt = "%s: needs %s" % [kind.name, "an axe" if kind.tool == "axe" else "a pickaxe"]
-		return true
+		return not planted or player.held != "hammer"
 	if player.held != kind.tool:
 		prompt = "E  %s" % Items.TOOLS[mine].name
 		if Controls.tapped("interact"):
 			player.hold(kind.tool)
-		return true
+		return not planted or player.held != "hammer"
 	prompt = "LMB  %s" % ("Chop" if kind.tool == "axe" else "Dig")
+	_swing_at(id, kind.gives, planted)
+	return true
+
+
+func _swing_at(id: int, gives: Dictionary, planted: bool) -> void:
 	if Controls.held("reel") and _cooldown <= 0.0:
-		if not Save.room_for(kind.gives):
+		if not Save.room_for(gives):
 			_say("Your pack is full")
 			_cooldown = 1.0
-			return true
+			return
 		_cooldown = 0.55
 		player.swing()
-		_pending = i
+		_pending = id
+		_pending_tree = planted
 		_pending_left = 0.17
-	return true
 
 
 func _use_piece(p: Base.Piece) -> bool:
