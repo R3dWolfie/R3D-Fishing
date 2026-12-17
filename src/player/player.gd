@@ -15,6 +15,8 @@ const SWIM_FAST := 5.2
 const JUMP := 6.2
 const GRAVITY := 16.0
 const FLOAT_AT := 1.0        # feet this far under the surface when floating
+const EDGE_MOST := 1.45          # how far above the water we can pull ourselves out
+const PULL_TIME := 0.5
 const CAN_HOLDS := 8
 
 var id := 1
@@ -43,6 +45,9 @@ var haul := 0
 var under := false           # eyes below the surface
 var depth := 0.0             # metres from surface to eyes
 var climbing := false
+var _pull := 0.0                 # seconds left of pulling ourselves out of the water
+var _pull_from := Vector3.ZERO
+var _pull_to := Vector3.ZERO
 var frozen := false
 var shake := 0.0
 var kick := Vector2.ZERO
@@ -216,6 +221,7 @@ func look_basis() -> Basis:
 func teleport(to: Vector3) -> void:
 	global_position = to
 	velocity = Vector3.ZERO
+	_pull = 0.0
 	reset_physics_interpolation()
 
 
@@ -245,6 +251,11 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("splash", -4.0)
 		angler.cancel()
 	var move := Vector2.ZERO if frozen else Controls.move_vector()
+	if _pull > 0.0 or swimming and not frozen and _grab_edge(move, surface):
+		_pull_up(delta)
+		_breathe(delta)
+		_get_hungry(delta)
+		return
 	climbing = not frozen and _climb(move)
 	if climbing:
 		pass
@@ -297,6 +308,57 @@ func _step_up(delta: float) -> void:
 		var rise := 0.45 - hit.get_travel().length()
 		if rise > 0.02:
 			global_position += Vector3(0, rise + 0.01, 0) + ahead * 0.3
+
+
+## At the surface, swimming against an edge that isn't too high: find where we'd stand.
+func _grab_edge(move: Vector2, surface: float) -> bool:
+	if move.y > -0.1 or surface - global_position.y > FLOAT_AT + 0.7:
+		return false
+	var dir := (Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y)).normalized()
+	if not test_move(global_transform, dir * 0.35):
+		return false
+	var hit := KinematicCollision3D.new()
+	# An edge can stick out over the water, so also try from a little further back.
+	for back: float in [0.0, 0.35, 0.7]:
+		var from := global_transform
+		if back > 0.0:
+			if test_move(from, -dir * back):
+				break
+			from = from.translated_local(from.basis.inverse() * (-dir * back))
+		var up := Vector3(0, surface + EDGE_MOST + 0.1 - global_position.y, 0)
+		if test_move(from, up, hit):
+			up = hit.get_travel()
+		from.origin += up
+		var over := dir * (0.75 + back)
+		if test_move(from, over, hit):
+			over = hit.get_travel()
+		if over.length() < back + 0.4:
+			continue
+		from.origin += over
+		if not test_move(from, -up, hit) or hit.get_normal().y < 0.5:
+			continue
+		var to := from.origin + hit.get_travel()
+		if to.y < surface - 0.6 or to.y > surface + EDGE_MOST or to.y < global_position.y + 0.25:
+			continue
+		_pull = PULL_TIME
+		_pull_from = global_position
+		_pull_to = to + Vector3(0, 0.02, 0)
+		angler.cancel()
+		Sfx.play("splash", -12.0, 1.25)
+		return true
+	return false
+
+
+## Up first, then over the edge.
+func _pull_up(delta: float) -> void:
+	_pull = maxf(0.0, _pull - delta)
+	var t := 1.0 - _pull / PULL_TIME
+	var at := _pull_from.lerp(_pull_to, smoothstep(0.45, 1.0, t))
+	at.y = lerpf(_pull_from.y, _pull_to.y, smoothstep(0.0, 0.7, t))
+	global_position = at
+	velocity = Vector3.ZERO
+	if _pull <= 0.0:
+		swimming = false
 
 
 func _climb(move: Vector2) -> bool:

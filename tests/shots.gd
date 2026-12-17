@@ -263,6 +263,16 @@ func _workshop() -> void:
 	await view("shop_printer", Vector3(-19.2, 1.0, -49.9), Vector3(-19.5, 2.1, -51.7), 0.2, "pick")
 	await view("shop_aquarium", Vector3(-16.4, 1.35, -43.3), Vector3(-19.8, 2.2, -44.2), 0.2, "pick")
 	await view("shop_castle", beach - Vector3(beach.x, 0, beach.z).normalized() * 3.2 + Vector3(0, 0.5, 0), beach + Vector3(0, 0.6, 0), 0.25, "axe")
+	if wanted("boat"):
+		var at := Vector3(15, world.terrain.height(15, -29), -29)
+		await view("boat", at + Vector3(3.6, 1.0, -4.4), at + Vector3(0, 0.5, 0), 0.2, "bucket")
+		await view("boat_in", at + Vector3(-2.2, 1.9, 2.6), at + Vector3(0.3, 0.3, -0.4), 0.2, "bucket")
+		await view("boat_low", at + Vector3(-1.2, 0.1, -5.0), at + Vector3(0, 0.8, 0), 0.75, "bucket")
+		for i in world.harvest.spots.size():
+			if world.harvest.kinds[i] == "driftwood" and world.terrain.slope(world.harvest.spots[i].x, world.harvest.spots[i].z) > 0.28:
+				var d: Vector3 = world.harvest.spots[i]
+				await view("driftwood", d + Vector3(1.6, 0.6, 1.6), d, 0.2, "bucket")
+				break
 	if wanted("castle_close"):
 		var by := Transform3D(Basis(Vector3.UP, 0.5), beach)
 		var tall := func(x: float, z: float) -> Vector3:
