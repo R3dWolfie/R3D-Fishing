@@ -59,6 +59,9 @@ var islander_book: Dictionary = {}
 var islander_payment: Dictionary = {}
 var islander_parcels: Dictionary = {}
 var islander_credit := 0
+var race_bests: Dictionary = {}
+var contest_receipts: Dictionary = {}
+var contest_ribbons: Dictionary = {}
 var halls: Array = []     # caves we've set foot in, for the map
 var servers: Array = []          # [{name, address}]
 var mod_sources: Array = []      # addresses of mod lists
@@ -548,9 +551,9 @@ func change_bait(amount: int) -> void:
 
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS + RaceProfile.FIELDS
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS
+const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + FISH_FIELDS + RaceProfile.FIELDS
 
 
 func profile() -> Dictionary:
@@ -661,6 +664,7 @@ func load_file() -> void:
 
 ## Reads the parts of a save that are about the player, whoever kept it.
 func _take_in(data: Dictionary) -> void:
+	RaceProfile.tidy(data)
 	missing_fish = []
 	missing_fish_log = {}
 	for f: String in PROFILE:

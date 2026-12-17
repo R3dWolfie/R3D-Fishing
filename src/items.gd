@@ -183,6 +183,7 @@ static var first_new_recipe := RECIPES.size() - new_recipes
 
 static func _static_init() -> void:
 	LIST.merge(Larder.ITEMS)
+	LIST.merge(RacePieces.ITEMS)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -195,6 +196,7 @@ static func add_bait_recipes() -> void:
 		if spec[2] != "workbench":
 			recipe["seconds"] = 12.0
 		RECIPES.append(recipe)
+	RECIPES.append(RacePieces.CUP_RECIPE) # Keep the indices of the earlier recipes.
 
 
 ## Garden days in good conditions. Mods may still give a duration in seconds.

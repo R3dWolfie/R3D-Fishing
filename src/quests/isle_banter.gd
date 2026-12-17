@@ -223,3 +223,21 @@ const LINES := [
 		"I didn't nail that bit down. It has plans to expand in spring.",
 	],
 ]
+
+const FISHING_LINES := [
+	"I use the whole length of the line. It gives me time to think.",
+	"A fat one is best. I can get two suppers out of a Butterbelly.",
+	"I mark the deep holes by the lights I can see from them.",
+	"Nightblooms shine through the water. Wait till the light is gone.",
+	"Small fish count too. I brought the short ruler.",
+]
+
+
+static func contest_line(isle: int, event: Dictionary) -> String:
+	if event.is_empty():
+		return FISHING_LINES[isle]
+	var portion := fposmod(Clock.now / Clock.DAY + 1.0 - Clock.NIGHT_AT, 1.0)
+	var row := FishingContest.islander(event, portion, isle)
+	if row.is_empty():
+		return FISHING_LINES[isle]
+	return "%s The board has me down for %s." % [FISHING_LINES[isle], FishingContest.result(event.kind, row)]

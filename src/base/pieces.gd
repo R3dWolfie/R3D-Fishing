@@ -126,6 +126,12 @@ static var LIST := {
 	"stepping_stones": {"name": "Stepping stones", "tab": "Garden", "slot": "free", "cost": {"stone": 5}, "size": Vector3(1.19, 0.09, 2.6), "flat": true},
 	"frog_pond": {"name": "Frog pond", "tab": "Garden", "slot": "free", "cost": {"stone": 10, "sand": 3, "fibre": 3}, "size": Vector3(2.19, 0.35, 1.9), "dry": true},
 }
+
+
+static func _static_init() -> void:
+	LIST.merge(RacePieces.LIBRARY)
+
+
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
@@ -208,6 +214,8 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if RaceLooks.build(k, kind):
+		return
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
 		return

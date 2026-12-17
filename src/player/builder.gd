@@ -58,7 +58,7 @@ func take(piece: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not player.building() or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null:
+	if not player.building() or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null and not kind in RacePieces.FLOATS:
 		_ghost.visible = false
 
 
@@ -203,6 +203,16 @@ func _aim_free() -> void:
 	var space := player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, player.collision_mask))
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
+	if kind in RacePieces.FLOATS:
+		RacePieces.aim(self, eye, look, hit)
+		return
+	if kind in RacePieces.RIBBONS and not hit.is_empty() and absf(hit.normal.y) < 0.18 and hit.collider.has_meta("piece"):
+		var wall: Base.Piece = player.world.base.pieces.get(hit.collider.get_meta("piece"))
+		if wall != null and Pieces.role(wall.kind) == "wall":
+			_pos = at + hit.normal * 0.09 - Vector3.UP * 0.25
+			_yaw = atan2(hit.normal.x, hit.normal.z)
+			why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+			return
 	if Trees.SECONDS.has(kind):
 		_aim_tree(hit, at)
 		return
@@ -220,8 +230,9 @@ func _aim_free() -> void:
 		_pos.z = snappedf(at.z, 0.1)
 		var table := player.world.base.table_at(Vector3(_pos.x, at.y, _pos.z))
 		if table != null:
-			_pos.y = Base.top_of(table)
-	_yaw = snappedf(player.yaw + PI, PI / 4) + _turns * PI / 4
+			_pos.y = RacePieces.shelf_level(table, at.y) if table.kind == "trophy_shelf" else Base.top_of(table)
+	var facing := player.yaw if kind in RacePieces.RIBBONS else player.yaw + PI
+	_yaw = snappedf(facing, PI / 4) + _turns * PI / 4
 	var base := player.world.base
 	why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 	if why.is_empty():

@@ -77,6 +77,7 @@ var _slot := "?"                 # the hotbar entry we last took up
 
 var net_position := Vector3.ZERO
 var last_heard := 0
+var net_race_ray := 0
 var _critter: Critter
 var _rod: RodModel
 var _lamp := SpotLight3D.new()
@@ -98,8 +99,8 @@ var _float := MeshInstance3D.new()
 var _second_float: MeshInstance3D
 var _hook_node := MeshInstance3D.new()
 var _hook_glow := OmniLight3D.new()
-var _view_tool := MeshInstance3D.new()
-var _tool := MeshInstance3D.new()
+var _view_tool: MeshInstance3D
+var _tool: MeshInstance3D
 var _shown_tool := ""
 var _swing := 0.0
 var _stride := 0.0
@@ -158,6 +159,7 @@ func _ready() -> void:
 		_grip = Node3D.new()
 		camera.add_child(_grip)
 		_grip.add_child(view_rod)
+		_view_tool = MeshInstance3D.new()
 		_view_tool.layers = RodModel.HELD_LAYER
 		_view_tool.material_override = Scenery.material()
 		_view_tool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -183,6 +185,7 @@ func _ready() -> void:
 		_rod = RodModel.new()
 		_rod.rotation_degrees.x = 40
 		_critter.hand.add_child(_rod)
+		_tool = MeshInstance3D.new()
 		_tool.material_override = Scenery.material()
 		_tool.scale = Vector3.ONE * 0.75
 		_tool.rotation_degrees = Vector3(-25, 90, 0)

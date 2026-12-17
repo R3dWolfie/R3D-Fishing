@@ -26,6 +26,8 @@ var _cooldown := 0.0
 var _pending := -1               # node waiting for the swing to land
 var _pending_tree := false
 var _pending_left := 0.0
+var _race_peek := 0.0
+var _buoy_bell := 0
 
 
 func _ready() -> void:
@@ -83,18 +85,22 @@ func _physics_process(delta: float) -> void:
 			_pending = -1
 	if player.frozen or Controls.menu_open:
 		return
+	if _race_hands(delta):
+		return
 	if player.sitting:
 		prompt = "E  Stand up"
 		if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
 			player.stand_up()
 		return
 	if player.riding != null:
-		prompt = "E  Let go"
+		if prompt.is_empty():
+			prompt = "E  Let go"
 		if Controls.tapped("interact") or Controls.tapped("up"):
 			player.let_go()
 		return
 	if player.companion != null and player.companion.mounted:
-		prompt = "E  Get off"
+		if prompt.is_empty():
+			prompt = "E  Get off"
 		keys = "Space  Up    Ctrl  Down    Shift  Faster    F  Lamp"
 		if Controls.tapped("interact"):
 			player.dismount()
@@ -227,10 +233,11 @@ func _ship() -> bool:
 		keys = _ship_keys(ship)
 		var helm: bool = ship.crew[0] == player.id
 		var near: Base.Piece = yard.dock_for(ship) if helm else null
-		if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
-			prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
-		else:
-			prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
+		if prompt.is_empty():
+			if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
+				prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
+			else:
+				prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
 		if helm:
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
@@ -477,6 +484,9 @@ func _use_piece(p: Base.Piece) -> bool:
 	var base := player.world.base
 	var d := p.data
 	var go := Controls.tapped("interact")
+	if p.kind in RacePieces.RIBBONS:
+		prompt = str(d.get("inscription", Pieces.LIST[p.kind].name)).replace("\n", "  ")
+		return not player.building()
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
 	match p.kind:
@@ -646,3 +656,27 @@ func _place_things() -> void:
 		prompt = "E  Lighthouse"
 		if Controls.tapped("interact"):
 			wants_panel.emit("goal", 0)
+
+
+func _race_hands(delta: float) -> bool:
+	var meet := player.world.racing
+	var bell := meet.aim(player, delta)
+	_race_peek -= delta
+	if _race_peek <= 0.0:
+		_race_peek = 0.10
+		var piece := aimed_piece()
+		_buoy_bell = int(piece.data.get("race_bell", 0)) if piece != null and piece.kind == "race_buoy" else 0
+	meet.preview(bell if bell != 0 else _buoy_bell)
+	if player.angler.state == Angler.State.FIGHT or player.sitting or player.asleep:
+		return false
+	if bell != 0:
+		prompt = "E  Ring the start bell"
+		if Controls.tapped("interact"):
+			meet.ring.rpc_id(1, bell)
+			return true
+	var aboard := player.world.shipyard.aboard(player.id) != null
+	if player.building() and builder.kind in RacePieces.FLOATS and aboard:
+		builder.run(aimed_piece())
+		return true
+	var on_ray := player.riding != null or player.companion != null and player.companion.mounted
+	return bell != 0 and not player.building() and not aboard and not on_ray
