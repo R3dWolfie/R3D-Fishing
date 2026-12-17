@@ -75,6 +75,8 @@ func _enter_tree() -> void:
 
 
 func allowed() -> bool:
+	if OS.get_name() == "macOS":
+		return false
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--launcher" or arg.begins_with("--launcher=") or arg.begins_with("--server="):
 			return false

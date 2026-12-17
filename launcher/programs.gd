@@ -2,24 +2,32 @@ class_name LauncherPrograms
 
 const FOLDER := "r3d-fishing"
 const RECEIPT := "programs.json"
+const MAC_RECEIPT := "user://programs.json"
 const ICON := "res://icon.svg"
 
 static var removing := false
 
 
 static func supported() -> bool:
-	return OS.has_feature("template") and OS.get_name() in ["Linux", "Windows"]
+	return OS.has_feature("template") and OS.get_name() in ["Linux", "Windows", "macOS"]
 
 
 static func added() -> bool:
 	var folder := install_folder()
 	var parent := DirAccess.open(folder.get_base_dir())
 	var dir := DirAccess.open(folder)
+	if OS.get_name() == "macOS":
+		return parent != null and not parent.is_link(folder.get_file()) and dir != null \
+			and not DirAccess.open("user://").is_link(MAC_RECEIPT.get_file()) \
+			and LauncherCatalog.read_json(MAC_RECEIPT).get("owner") == LauncherLibrary.LAUNCHER
 	return parent != null and not parent.is_link(FOLDER) and dir != null and not dir.is_link(RECEIPT) \
 		and LauncherCatalog.read_json(folder.path_join(RECEIPT)).get("owner") == LauncherLibrary.LAUNCHER
 
 
 static func install_folder() -> String:
+	if OS.get_name() == "macOS":
+		return OS.get_environment("HOME").path_join("Applications").path_join(
+			LauncherMacBundle.app_name(LauncherLibrary.LAUNCHER))
 	var data := OS.get_data_dir() if OS.get_name() == "Windows" else OS.get_environment("HOME").path_join(".local/share")
 	return data.path_join(FOLDER).replace("\\", "/").simplify_path()
 
@@ -41,6 +49,8 @@ static func files() -> PackedStringArray:
 
 static func add() -> bool:
 	var folder := install_folder()
+	if OS.get_name() == "macOS":
+		return add_mac(folder)
 	var shortcut := shortcut_path()
 	if not folder.is_absolute_path() or shortcut.is_empty() or occupied(shortcut):
 		return false
@@ -69,6 +79,23 @@ static func add() -> bool:
 		DirAccess.remove_absolute(folder.path_join(RECEIPT))
 		DirAccess.remove_absolute(folder)
 	return made
+
+
+static func add_mac(app: String) -> bool:
+	var applications := app.get_base_dir()
+	var home := DirAccess.open(applications.get_base_dir())
+	if not app.is_absolute_path() or home == null or home.is_link(applications.get_file()) \
+			or DirAccess.open("user://").is_link(MAC_RECEIPT.get_file()) \
+			or DirAccess.make_dir_recursive_absolute(applications) != OK or occupied(app) \
+			or DirAccess.make_dir_absolute(app) != OK:
+		return false
+	if LauncherMacBundle.copy(LauncherMacBundle.source_app().path_join(LauncherMacBundle.CONTENTS),
+			app.path_join(LauncherMacBundle.CONTENTS)) \
+			and LauncherCatalog.write_json(MAC_RECEIPT, {"owner": LauncherLibrary.LAUNCHER,
+				"files": LauncherMacBundle.tree(app, true)}):
+		return true
+	LauncherMacBundle.discard(app)
+	return false
 
 
 static func install_files(folder: String, names: PackedStringArray, source: String) -> bool:
@@ -124,6 +151,10 @@ static func remove() -> bool:
 	if not added():
 		return false
 	var folder := install_folder()
+	if OS.get_name() == "macOS":
+		var items: Variant = LauncherCatalog.read_json(MAC_RECEIPT).get("files")
+		return items is Dictionary and LauncherMacBundle.matches_tree(folder, items, true) \
+			and LauncherMacBundle.erase_tree(folder, items) and DirAccess.remove_absolute(MAC_RECEIPT) == OK
 	var receipt := LauncherCatalog.read_json(folder.path_join(RECEIPT))
 	var shortcut := shortcut_path()
 	if shortcut.is_empty() or shortcut != receipt.get("shortcut") or receipt.get("files") is not Dictionary:

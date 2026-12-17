@@ -6,9 +6,13 @@ from datetime import date, datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import plistlib
+import posixpath
 import re
 import shutil
+import stat
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -30,9 +34,15 @@ HOST = os.environ.get("R3D_FISHING_HOST", "foofpc")
 WWW = os.environ.get("R3D_FISHING_WWW", "/data/r3d-fishing/www")
 GAME = "R3D Fishing"
 LAUNCHER = "R3D Fishing Launcher"
-PACK = f"{GAME}.pck"
-PROGRAMS = {"linux": f"{GAME}.x86_64", "windows": f"{GAME}.exe"}
-LAUNCHER_PROGRAMS = {"linux": f"{LAUNCHER}.x86_64", "windows": f"{LAUNCHER}.exe"}
+
+
+def programs(title):
+    return {"linux": f"{title}.x86_64", "windows": f"{title}.exe",
+            "macos": f"{title}.app/Contents/MacOS/{title}"}
+
+
+PROGRAMS = programs(GAME)
+LAUNCHER_PROGRAMS = programs(LAUNCHER)
 LAUNCHER_ZIPS = {system: f"R3D-Fishing-Launcher-{system}.zip" for system in PROGRAMS}
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 VERSION_LINE = re.compile(rb'^config/version="([^"\r\n]+)"(?=\r?$)', re.M)
@@ -146,7 +156,10 @@ def read_catalog(path):
         stamp = entry.get("date")
         if not isinstance(stamp, str) or date.fromisoformat(stamp).isoformat() != stamp:
             raise ReleaseError(f"Invalid release date for {version}.")
-        for platform in ("pck", *PROGRAMS):
+        platforms = ("pck", "linux", "windows")
+        if "macos" in entry:
+            platforms += ("macos",)
+        for platform in platforms:
             asset = entry.get(platform)
             if (not isinstance(asset, dict) or not isinstance(asset.get("name"), str)
                     or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", asset["name"])
@@ -184,11 +197,33 @@ def previous_versions(args, stage):
 
 def make_zips(stage, title, programs, zip_names, pack, linux, windows):
     linux.chmod(0o755)
-    # Both official templates load the same pack.
+    # All three templates load the same pack.
     for system, program in (("linux", linux), ("windows", windows)):
         with ZipFile(stage / zip_names[system], "w", ZIP_DEFLATED) as archive:
             archive.write(program, f"{title}/{programs[system]}")
             archive.write(pack, f"{title}/{title}.pck")
+
+
+def build_archives(wrapper, env, stage, project, title, programs, zips, windows):
+    linux = stage / programs["linux"]
+    godot_step(wrapper, env, "--export-release", "Linux", linux, project=project)
+    mac_zip = stage / zips["macos"]
+    godot_step(wrapper, env, "--export-release", "macOS", mac_zip, project=project)
+    pack = stage / f"{title}.pck"
+    with ZipFile(mac_zip) as archive, archive.open(mac_pack(title)) as bundled:
+        if sha256(bundled) != describe(pack)["sha256"]:
+            # Keep the signed bundle intact and use its shared pack in the other zips.
+            bundled.seek(0)
+            with pack.open("wb") as file:
+                shutil.copyfileobj(bundled, file)
+            print(f"Using the macOS export's pack for all systems for {title}.")
+    make_zips(stage, title, programs, zips, pack, linux, windows)
+    check_zips(zips, title, programs, describe(pack)["sha256"], folder=stage)
+    return pack
+
+
+def mac_pack(title):
+    return f"{title}.app/Contents/Resources/{title}.pck"
 
 
 def write_manifest(stage, name, data, key):
@@ -252,8 +287,9 @@ def build(args):
         engine = match[1]
         templates = data_home / "godot/export_templates" / engine
         windows = templates / "windows_release_x86_64.exe"
-        if not windows.is_file() or not (templates / "linux_release.x86_64").is_file():
-            raise ReleaseError(f"Install Godot {engine} export templates in {templates}.")
+        if not all(path.is_file() for path in
+                   (windows, templates / "linux_release.x86_64", templates / "macos.zip")):
+            raise ReleaseError(f"Install Godot {engine} Linux, Windows and macOS templates in {templates}.")
 
         problems = run(ROOT / "tools/check.sh", capture=True, env=env)
         if problems.strip():
@@ -261,20 +297,15 @@ def build(args):
         godot_step(wrapper, env, "--import")
         godot_step(wrapper, env, "--import", project=LAUNCHER_PROJECT)
 
-        linux = stage / PROGRAMS["linux"]
-        godot_step(wrapper, env, "--export-release", "Linux", linux)
-        pack = stage / PACK
-        make_zips(stage, GAME, PROGRAMS, full, pack, linux, windows)
+        pack = build_archives(wrapper, env, stage, ROOT, GAME, PROGRAMS, full, windows)
         pack = pack.rename(stage / pack_name)
 
         manifest = {"version": version, "engine": engine, "notes": args.notes,
                     "pck": describe(pack), "full": full}
         write_manifest(stage, "latest.json", manifest, key)
 
-        launcher_linux = stage / LAUNCHER_PROGRAMS["linux"]
-        godot_step(wrapper, env, "--export-release", "Linux", launcher_linux, project=LAUNCHER_PROJECT)
-        make_zips(stage, LAUNCHER, LAUNCHER_PROGRAMS, LAUNCHER_ZIPS,
-                  stage / f"{LAUNCHER}.pck", launcher_linux, windows)
+        build_archives(wrapper, env, stage, LAUNCHER_PROJECT, LAUNCHER,
+                       LAUNCHER_PROGRAMS, LAUNCHER_ZIPS, windows)
         release = {
             "version": version, "date": datetime.now(timezone.utc).date().isoformat(),
             "engine": engine, "net": net, "notes": args.notes, "pck": manifest["pck"],
@@ -326,15 +357,22 @@ def release_files(version):
                                            "latest.json", "latest.json.sig", "versions.json", "versions.json.sig")]
 
 
-def check_zips(zips, title, programs, pack_hash=None):
+def check_zips(zips, title, programs, pack_hash=None, folder=None):
+    if folder is None:
+        folder = OUT
     for system, name in zips.items():
-        with ZipFile(OUT / name) as archive:
-            program = f"{title}/{programs[system]}"
-            packed = f"{title}/{title}.pck"
-            if sorted(archive.namelist()) != sorted([program, packed]):
+        with ZipFile(folder / name) as archive:
+            if system == "macos":
+                program = programs[system]
+                packed = mac_pack(title)
+                check_mac_zip(archive, name, title, program, packed)
+            else:
+                program = f"{title}/{programs[system]}"
+                packed = f"{title}/{title}.pck"
+            if system != "macos" and sorted(archive.namelist()) != sorted([program, packed]):
                 raise ReleaseError(f"Unexpected files in {name}.")
             mode = archive.getinfo(program).external_attr >> 16
-            if system == "linux" and (mode & 0o111) == 0:
+            if system != "windows" and (mode & 0o111) == 0:
                 raise ReleaseError(f"The program in {name} is missing its executable bit.")
             with archive.open(packed) as file:
                 digest = sha256(file)
@@ -344,6 +382,49 @@ def check_zips(zips, title, programs, pack_hash=None):
                     raise ReleaseError(f"The pack in {name} does not match the release.")
             if archive.testzip() is not None:
                 raise ReleaseError(f"Damaged file in {name}.")
+
+
+def check_mac_zip(archive, name, title, program, packed):
+    bundle = f"{title}.app"
+    contents = f"{bundle}/Contents"
+    plist_path = contents + "/Info.plist"
+    files = {}
+    for info in archive.infolist():
+        path = info.filename.rstrip("/")
+        parts = PurePosixPath(path).parts
+        if (not parts or parts[0] != bundle or str(PurePosixPath(path)) != path
+                or ".." in parts or "\\" in path or path in files):
+            raise ReleaseError(f"Unexpected path in {name}: {path}")
+        files[path] = info
+        if stat.S_ISLNK(info.external_attr >> 16):
+            target = archive.read(info).decode("utf-8")
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+            if not resolved.startswith(contents + "/"):
+                raise ReleaseError(f"Link outside the app in {name}: {path}")
+    for path in (program, packed, plist_path, contents + "/_CodeSignature/CodeResources"):
+        if path not in files or not stat.S_ISREG(files[path].external_attr >> 16):
+            raise ReleaseError(f"Missing {path} in {name}.")
+    plist = plistlib.loads(archive.read(plist_path))
+    identifier = "com.r3dwolfie.r3dfishing" + (".launcher" if title == LAUNCHER else "")
+    icon = plist.get("CFBundleIconFile", "")
+    if (plist.get("CFBundleExecutable") != title or plist.get("CFBundleIdentifier") != identifier
+            or plist.get("NSMicrophoneUsageDescription") != "So people near you in the game can hear you"
+            or f"{contents}/Resources/{icon}" not in files):
+        raise ReleaseError(f"Unexpected app information in {name}.")
+    with archive.open(program) as executable:
+        header = executable.read(8)
+        if len(header) != 8:
+            raise ReleaseError(f"Missing Mach-O header in {name}.")
+        magic, count = struct.unpack(">II", header)
+        record_size = 32 if magic == 0xCAFEBABF else 20
+        if magic not in (0xCAFEBABE, 0xCAFEBABF) or count != 2:
+            raise ReleaseError(f"The program in {name} must be universal.")
+        slices = executable.read(count * record_size)
+        if len(slices) != count * record_size:
+            raise ReleaseError(f"Incomplete Mach-O header in {name}.")
+        cpus = {struct.unpack_from(">I", slices, offset)[0] for offset in range(0, len(slices), record_size)}
+        if cpus != {0x01000007, 0x0100000C}:
+            raise ReleaseError(f"The program in {name} must contain Intel and Apple silicon.")
 
 
 def publish(args):

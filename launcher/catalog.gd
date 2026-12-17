@@ -80,7 +80,7 @@ func download(release: String, asset: Dictionary, path: String) -> bool:
 func fetch(url: String, limit: int, destination := "") -> PackedByteArray:
 	var seconds := 15.0 if destination.is_empty() else 300.0
 	if not mirror.is_empty():
-		seconds = 3.0
+		seconds = 3.0 if OS.get_name() != "macOS" else 12.0      # GitHub's Macs are slow
 	var until := Time.get_ticks_msec() + int(seconds * 1000)
 	for _hop in 6:
 		var left := float(until - Time.get_ticks_msec()) / 1000.0
@@ -123,11 +123,15 @@ static func redirect(url: String, headers: PackedStringArray) -> String:
 
 
 static func valid_game(data: Variant) -> bool:
-	return data is Dictionary and valid_version(data.get("version")) 		and data.get("engine") is String and not data.engine.is_empty() 		and data.get("date") is String and data.get("notes") is String 		and whole_number(data.get("net"), 0, 2147483647) and asset_ok(data.get("pck")) 		and asset_ok(data.get("linux")) and asset_ok(data.get("windows"))
+	return valid_launcher(data) and data.get("engine") is String and not data.engine.is_empty() \
+		and data.get("date") is String and data.get("notes") is String \
+		and whole_number(data.get("net"), 0, 2147483647) and asset_ok(data.get("pck"))
 
 
 static func valid_launcher(data: Variant) -> bool:
-	return data is Dictionary and valid_version(data.get("version")) 		and asset_ok(data.get("linux")) and asset_ok(data.get("windows"))
+	return data is Dictionary and valid_version(data.get("version")) \
+		and asset_ok(data.get("linux")) and asset_ok(data.get("windows")) \
+		and (not data.has("macos") or asset_ok(data.macos))
 
 
 static func asset_ok(asset: Variant) -> bool:

@@ -14,6 +14,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import threading
 import time
@@ -41,10 +42,20 @@ func _ready() -> void:
 	if version != "0.2.0":
 		OS.unset_environment("SteamGameId")
 		OS.unset_environment("SteamAppId")
+	var world_ready := false
+	if OS.get_name() == "macOS":
+		await get_tree().process_frame
+		Net.play_solo()
+		await get_tree().physics_frame
+		var world: World = get_tree().current_scene.world
+		world_ready = Net.active and world.me != null and world.terrain != null
+		print("PROBE world ready: ", world_ready)
+		await get_tree().process_frame
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({
 		"version": version,
-		"args": Array(args), "updates": Updates.allowed(), "program": OS.get_executable_path()
+		"args": Array(args), "updates": Updates.allowed(), "program": OS.get_executable_path(),
+		"world_ready": world_ready
 	}))
 	file.close()
 	await get_tree().create_timer(0.7).timeout
@@ -173,6 +184,7 @@ func run() -> void:
 
 
 func online() -> void:
+	var mac := OS.get_name() == "macOS"
 	if not check(launcher.library.loading and not launcher.play_button.disabled,
 			"one click is enough before the first version check finishes"):
 		return
@@ -182,7 +194,7 @@ func online() -> void:
 			"one download bar on the Play button"):
 		return
 	var versions := launcher.library.versions()
-	if not check(launcher.library.online and versions.size() == 2 and versions[0].version == "0.2.1"
+	if not check(launcher.library.online and versions.size() == (3 if mac else 2) and versions[0].version == "0.2.1"
 			and versions[1].version == "0.2.0" and launcher.picked() == "0.2.1", "signed versions listed newest first"):
 		return
 	if not check(launcher.confirmation == null, "did not repeat the first start offer"):
@@ -190,14 +202,27 @@ func online() -> void:
 	if not check(await probe_ok() and launcher.library.installed("0.2.1"),
 			"one click on Newest installed its pack and played with the original arguments and game updates disabled"):
 		return
-	var exe := LauncherProcesses.game_program("0.2.1")
-	if not check(FileAccess.get_sha256(exe) == FileAccess.get_sha256(OS.get_executable_path()), "same engine reused the launcher executable"):
-		return
-	if not check(not await launcher.install("0.2.0") and "did not pass" in launcher.library.error
-			and not launcher.library.installed("0.2.0"), "rejected a tampered pack of the right size"):
-		return
-	if not check(await launcher.install("0.2.0"), "installed 0.2.0 after retry"):
-		return
+	if mac:
+		launcher.open_page("Versions")
+		var unavailable := false
+		for label: Label in launcher.body.find_children("*", "Label", true, false):
+			unavailable = unavailable or "Not made for Macs" in label.text
+		if not check(unavailable and not launcher.can_play("0.1.9") and not await launcher.install("0.1.9"),
+				"showed the older release as unavailable on Mac"):
+			return
+		if not check(launcher.library.asset_for(launcher.library.entry("0.2.0")).name.ends_with("-macos.zip")
+				and await launcher.install("0.2.0") and await launcher.play("0.2.0") and await probe_ok("0.2.0"),
+				"switched to the older game from its full Mac archive and opened its world"):
+			return
+	else:
+		var exe := LauncherProcesses.game_program("0.2.1")
+		if not check(FileAccess.get_sha256(exe) == FileAccess.get_sha256(OS.get_executable_path()), "same engine reused the launcher executable"):
+			return
+		if not check(not await launcher.install("0.2.0") and "did not pass" in launcher.library.error
+				and not launcher.library.installed("0.2.0"), "rejected a tampered pack of the right size"):
+			return
+		if not check(await launcher.install("0.2.0"), "installed 0.2.0 after retry"):
+			return
 	var server := launcher.servers.make_server("Test / Cove", "0.2.1", port, 12, "test-password")
 	if not check(not server.is_empty() and str(server.folder).begins_with("user://servers/")
 			and server.config.password == "test-password", "created a server folder and config"):
@@ -206,6 +231,15 @@ func online() -> void:
 			and int(server.card.players) == 0 and int(server.card.max) == 12 and int(server.card.day) >= 1,
 			"started the game server and read players and day over TCP"):
 		return
+	if mac:
+		var program := LauncherProcesses.game_program("0.2.1")
+		var folder := LauncherLibrary.absolute(server.folder)
+		var wrong := {"pid": server.run.pid, "token": "f".repeat(32)}
+		if not check(not LauncherProcesses.alive(wrong, program, folder)
+				and not LauncherProcesses.alive(server.run, program + " other", folder)
+				and not LauncherProcesses.alive(server.run, program, folder + " other"),
+				"rejected the wrong process token, executable and server folder"):
+			return
 	if not check(launcher.servers.stop(server) and await until(func() -> bool: return not launcher.servers.active(server))
 			and FileAccess.file_exists(server.folder.path_join(".closed"))
 			and FileAccess.file_exists(server.folder.path_join("world.sav"))
@@ -217,7 +251,7 @@ func online() -> void:
 	if not check(await launcher.start_server(server) and await until(func() -> bool: return server.phase == "Running"),
 			"started the server again"):
 		return
-	launcher.close_requested()
+	launcher.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	if not check(is_instance_valid(launcher.confirmation), "asked what to do with the running server on close"):
 		return
 	var keep := find_button(launcher.confirmation, "Keep it running")
@@ -254,9 +288,10 @@ func offline() -> void:
 	launcher.open_page("Versions")
 	var remove_buttons := launcher.body.find_children("*", "Button", true, false).filter(
 		func(button: Button) -> bool: return button.text == "Remove" and not button.disabled)
-	if not check(remove_buttons.size() == 1, "allowed removing the version that no server uses"):
+	# The newest one can be removed too once its game has closed. The older one is last.
+	if not check(not remove_buttons.is_empty(), "allowed removing the version that no server uses"):
 		return
-	remove_buttons[0].pressed.emit()
+	remove_buttons[-1].pressed.emit()
 	var confirm := find_button(launcher.body, "Really?")
 	if not check(confirm != null and launcher.library.installed("0.2.0"), "asked before removing the version"):
 		return
@@ -364,8 +399,9 @@ func update_fetch() -> void:
 
 
 func update_reopen() -> void:
-	var update := LauncherLibrary.absolute(LauncherLibrary.LAUNCHERS.path_join("1.0.1"))
-	if not check(launcher.current == "1.0.1" and OS.get_executable_path().get_base_dir() == update,
+	var update := LauncherLibrary.absolute(LauncherLibrary.LAUNCHERS.path_join("1.0.1").path_join(
+		LauncherLibrary.program_name(LauncherLibrary.LAUNCHER)))
+	if not check(launcher.current == "1.0.1" and OS.get_executable_path() == update,
 			"reopened using the updated launcher copy"):
 		return
 	if not check(await until(func() -> bool: return not FileAccess.file_exists(launcher.TRIAL)),
@@ -385,7 +421,8 @@ func probe_ok(version := "0.2.1") -> bool:
 	DirAccess.remove_absolute(probe)
 	return result.get("version") == version and result.get("program") == LauncherProcesses.game_program(version) \
 		and result.get("updates") == false and "--keep=fish with spaces" in result.get("args", []) \
-		and "--launcher=" + OS.get_executable_path() in result.get("args", [])
+		and "--launcher=" + OS.get_executable_path() in result.get("args", []) \
+		and (OS.get_name() != "macOS" or result.get("world_ready") == true)
 
 
 func until(condition: Callable) -> bool:
@@ -485,6 +522,11 @@ def replace_version(path, version):
 
 
 root = Path.cwd()
+mac_fixture = None
+if len(sys.argv) != 1:
+    if len(sys.argv) != 3 or sys.argv[1] != "--mac-fixture":
+        raise SystemExit("Usage: tools/launcher_test.sh [--mac-fixture FOLDER]")
+    mac_fixture = Path(sys.argv[2]).resolve()
 require(ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) == 0, "Could not track test descendants.")
 with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
     work = Path(temporary)
@@ -551,6 +593,8 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
                                  "--versions", history, "--out", release, "--notes", f"Changes in {version}"],
                                 cwd=project, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         require(result.returncode == 0, result.stdout)
+        if mac_fixture:
+            print(result.stdout, end="", flush=True)
         require("versions.json.sig" in result.stdout and "R3D-Fishing-Launcher-windows.zip" in result.stdout,
                 result.stdout)
         history = release / "versions.json"
@@ -559,8 +603,8 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
                 "import runpy, sys; from pathlib import Path; "
                 "module = runpy.run_path('tools/release.py'); "
                 "check = module['release_files']; check.__globals__['OUT'] = Path(sys.argv[1]); "
-                "assert len(check('0.2.1')[1]) == 9; "
-                "print('PASS verified the Linux and Windows release files for publishing')"
+                "assert len(check('0.2.1')[1]) == 11; "
+                "print('PASS verified the Linux, Windows and macOS release files for publishing')"
             )
             subprocess.run(["python3", "-c", validation, str(release)], cwd=project, env=env, check=True)
 
@@ -571,6 +615,19 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
     catalog = json.loads(history.read_text())
     require([row["version"] for row in catalog["versions"]] == ["0.2.1", "0.2.0"],
             "Release build did not preserve the previous version.")
+    if mac_fixture:
+        older = catalog["versions"][1]
+        catalog["versions"].append({key: value for key, value in older.items() if key != "macos"}
+                                   | {"version": "0.1.9"})
+        older["engine"] = "4.7.stable"
+        (latest / "versions.json").write_text(json.dumps(catalog))
+        subprocess.run(["openssl", "dgst", "-sha256", "-sign", private, "-out",
+                        latest / "versions.json.sig", latest / "versions.json"], check=True)
+        shutil.copytree(site, mac_fixture, ignore=shutil.ignore_patterns("*-linux.zip", "*-windows.zip"))
+        shutil.copy2(public, mac_fixture / "test-key.pub")
+        print("RESULT Mac test releases ready", flush=True)
+        sys.exit(0)
+
     def extract_launcher(version):
         installed = work / f"downloaded launcher {version}"
         with ZipFile(site / "download" / f"v{version}" / "R3D-Fishing-Launcher-linux.zip") as archive:

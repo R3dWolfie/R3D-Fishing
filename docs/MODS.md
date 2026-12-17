@@ -4,7 +4,7 @@ You need the game and a text editor. A mod is a folder with a `mod.json` in it.
 
 ## Your first mod
 
-1. In the game: **Mods**, then **Open mods folder**. (It's `%APPDATA%\R3D Fishing\mods` on Windows and `~/.local/share/R3D Fishing/mods` on Linux.)
+1. In the game, choose **Mods**, then **Open mods folder**. It's `%APPDATA%\R3D Fishing\mods` on Windows, `~/.local/share/R3D Fishing/mods` on Linux, and `~/Library/Application Support/R3D Fishing/mods` on Mac.
 2. Make a folder in there called `cookies`, and in that a file called `mod.json` with this inside:
 
        {

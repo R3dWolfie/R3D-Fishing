@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="R3D Fishing Launcher"
-config/version="1.0.1"
+config/version="1.1.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="R3D Fishing"
 run/main_scene="res://main.tscn"
@@ -19,6 +19,7 @@ window/stretch/aspect="expand"
 
 [rendering]
 
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0

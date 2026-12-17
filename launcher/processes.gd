@@ -20,7 +20,7 @@ func _ready() -> void:
 	for token: String in saved:
 		var run: Variant = saved[token]
 		if run is Dictionary and run.get("token") == token and LauncherCatalog.valid_version(run.get("version")):
-			if OS.get_name() != "Linux" or alive(run, game_program(run.version)):
+			if OS.get_name() == "Windows" or alive(run, game_program(run.version)):
 				playing[token] = run
 	if saved.size() != playing.size():
 		LauncherCatalog.write_json(PLAYING, playing)
@@ -166,6 +166,20 @@ static func alive(run: Variant, program: String, folder := "") -> bool:
 			else:
 				item.append(byte)
 		return token_found and folder_found
+	if OS.get_name() == "macOS":
+		var output: Array = []
+		if OS.execute("/bin/ps", ["-ww", "-o", "command=", "-p", str(pid)], output) != 0 or output.is_empty():
+			return false
+		var command := str(output[0]).strip_edges()
+		if folder.is_empty():
+			var token_arg := " " + TOKEN + str(token)
+			return (command.begins_with(program + " -- --launcher=") \
+				or command.begins_with(program + " --headless --audio-driver Dummy -- --launcher=")) \
+				and (command.ends_with(token_arg) or command.contains(token_arg + " "))
+		# ps joins arguments with spaces. Match the whole server command to keep paths with spaces intact.
+		var args := " --headless --audio-driver Dummy --log-file " + folder.path_join("server.log") \
+			+ " -- --launcher " + TOKEN + str(token) + " --server=" + folder
+		return command == program + args or command == program + " --headless --audio-driver Dummy" + args
 	if OS.get_name() == "Windows":
 		var output: Array = []
 		var code := '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $p=Get-CimInstance Win32_Process -Filter "ProcessId=%d"; ' % pid 			+ 'if($p){[Console]::WriteLine($p.ExecutablePath);[Console]::WriteLine($p.CommandLine)}'
