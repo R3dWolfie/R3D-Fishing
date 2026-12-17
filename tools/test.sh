@@ -44,17 +44,22 @@ if [ "$name" = ship ]; then
 	grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/solo.log"
 	exit "$bad"
 fi
-if [ "$name" = talk ]; then
-	run_talk() {
+if [ "$name" = talk ] || [ "$name" = making ]; then
+	run_pair() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/talk.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
-	run_talk host "$@" & host=$!
-	run_talk guest "$@" || bad=1
+	roles="host guest"
+	if [ "$name" = making ]; then
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/making.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+		roles="solo $roles"
+	fi
+	run_pair host "$@" & host=$!
+	run_pair guest "$@" || bad=1
 	wait "$host" || bad=1
-	for role in host guest; do
-		echo "== talk, $role"
+	for role in $roles; do
+		echo "== $name, $role"
 		grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
 	done
 	exit "$bad"

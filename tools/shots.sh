@@ -1,8 +1,19 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|making]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
+if [ "$2" = making ]; then
+	mkdir -p "$1"; out=$(realpath "$1")
+	log=$(mktemp); trap 'rm -f "$log"' EXIT
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 900x600x24 -noreset -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 \
+		godot --path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed \
+		res://tests/making_stage.tscn -- --out="$out" ${3:+--only=$3} >"$log" 2>&1 || { cat "$log"; exit 1; }
+	cat "$log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$log"; then exit 1; fi
+	exit 0
+fi
 if [ "$2" = power ]; then
 	export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 	mkdir -p "$1"; out=$(realpath "$1")

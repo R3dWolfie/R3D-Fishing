@@ -453,10 +453,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				player.sit(p)
 		"campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing":
-			var ready := 0
-			for n: int in d.get("out", {}).values():
-				ready += n
-			prompt = "E  %s" % Pieces.LIST[p.kind].name + (", %d ready" % ready if ready else (", " + base.idle(p).get_slice(".", 0).to_lower() if base.idle(p) else ""))
+			prompt = "E  %s" % Making.prompt(p, base)
 			if go:
 				wants_panel.emit("station", p.id)
 		"planter":
@@ -513,7 +510,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			var info: Dictionary = Pieces.LIST[p.kind]
 			if not (Base.is_machine(p.kind) or Base.is_store(p.kind) or info.has("seat")):
 				return false
-			prompt = "E  %s" % ("Sit" if info.has("seat") else info.name)
+			prompt = "E  %s" % ("Sit" if info.has("seat") else Making.prompt(p, base) if Base.is_machine(p.kind) else info.name)
 			if go and info.has("seat"):
 				player.sit(p)
 			elif go:
