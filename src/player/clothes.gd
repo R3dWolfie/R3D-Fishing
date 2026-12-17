@@ -1,670 +1,709 @@
 class_name Clothes
-## How everything in Wardrobe.CLOTHES looks. Measured around Critter's body: the belly is
-## widest at 0.62, the neck is at 0.95, heads are in head space and legs in leg space.
+## How everything in Wardrobe.CLOTHES looks. Cloth lies on the Figure underneath, so it
+## fits slim and round people alike. Arms, legs and the head have kits of their own.
 
 const WHITE := Color("f8f4ec")
 const GOLD := Color("f2c14e")
-const DARK := Color("2a2233")
+const DARK := Color("2b2230")
+const LEATHER := Color("8a5f3f")
 
 
-static func put_on(wear: Dictionary, animal: String, body: MeshKit, head: MeshKit, legs: Array[MeshKit], skirt: MeshKit) -> void:
-	for slot: String in ["bottom", "feet", "top", "neck", "back", "face", "hat"]:
+static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictionary) -> void:
+	for slot: String in ["bottom", "feet", "top", "hands", "neck", "back", "face", "hat"]:
 		if not wear.has(slot):
 			continue
+		var id: String = wear[slot][0]
 		var c := Wardrobe.color(wear[slot][1])
 		match slot:
-			"top": _top(body, legs, skirt, wear[slot][0], c)
-			"bottom": _bottom(body, legs, skirt, wear[slot][0], c, wear.has("top") and wear.top[0] != "short_sweater")
-			"feet": _feet(legs, wear[slot][0], c)
-			"neck": _neck(body, wear[slot][0], c)
-			"back": _back(body, wear[slot][0], c)
-			"face": _glasses(head, wear[slot][0], c, animal)
-			"hat": _hat(head, wear[slot][0], c, animal)
+			"top": _top(kits, fig, id, c)
+			"bottom": _bottom(kits, fig, id, c, wear.has("top") and wear.top[0] != "short_sweater")
+			"feet": _feet([kits.leg0, kits.leg1], id, c)
+			"hands": _hands([kits.arm0, kits.arm1], fig, id, c)
+			"neck": _neck(kits.torso, fig, id, c)
+			"back": _back(kits.torso, fig, id, c)
+			"face": _glasses(kits.face, fig, look, id, c)
+			"hat": _hat(kits.face, fig, look, id, c)
 
 
-## Cloth around the body from one height to another, `out` away from it. `flare` widens
-## the lower end.
-static func _wrap(k: MeshKit, from: float, to: float, out: float, paint: Callable, flare := 0.0, steps := 6) -> void:
-	var rings := []
+## Cloth around the body between two heights, `out` away from it, wider below with `flare`.
+static func _wrap(k: Soft, fig: Figure, from: float, to: float, out: float, paint: Callable, flare := 0.0, steps := 7, inside := true) -> void:
+	var rows: Array = []
 	for i in steps + 1:
 		var t := float(i) / steps
-		var y := lerpf(from, to, t)
-		# Below the belly cloth hangs straight down, it doesn't tuck back in.
-		var g := Critter.girth(maxf(y, 0.5))
-		rings.append([Vector3(0, y, 0), g.x + out + flare * (1.0 - t), g.y + out + flare * (1.0 - t)])
-	Critter.tube(k, rings, 14, paint, true)
+		var row: Array[Vector3] = []
+		for j in 22:
+			row.append(fig.body_at(TAU * (j + 0.5) / 22.0, lerpf(from, to, t), out + flare * pow(1.0 - t, 1.4), 0.31))
+		rows.append(row)
+	k.sheet(rows, paint, Figure.MIDDLE, true, inside)
 
 
-## Both sleeves, down to `far` along the arm (1 is the hand).
-static func _sleeves(k: MeshKit, far: float, fat: float, c: Color, cuff := Color(0, 0, 0, 0), bands := Color(0, 0, 0, 0)) -> void:
-	for arm: Array in [[Vector3(-0.255, 0.845, 0), Vector3(-0.44, 0.51, -0.07)], [Vector3(0.255, 0.845, 0), Vector3(0.38, 0.63, -0.3)]]:
-		var end: Vector3 = arm[0].lerp(arm[1], far)
-		var steps := 5 if bands.a > 0.0 else 2
-		for i in steps:
-			k.rod(arm[0].lerp(end, float(i) / steps), arm[0].lerp(end, float(i + 1) / steps), 0.088 + fat, 0.084 + fat * 1.15, 8, bands if bands.a > 0.0 and i % 2 else c)
+static func _hem(k: Soft, fig: Figure, y: float, out: float, thick: float, c: Color) -> void:
+	k.ring(Vector3(0, y, 0), fig.girth(maxf(y, 0.31)) + Vector2.ONE * out, thick, c)
+
+
+## Down both arms, `far` 1 is the wrist.
+static func _sleeves(kits: Dictionary, fig: Figure, far: float, fat: float, c: Color, cuff := Color(0, 0, 0, 0), bands := Color(0, 0, 0, 0)) -> void:
+	for i in 2:
+		var k: Soft = kits["arm%d" % i]
+		var end := fig.hands[i] * far
+		k.ball(Vector3.ZERO, Vector3.ONE * (0.09 + fat), c, Basis.IDENTITY, 7)
+		var steps := 4 if bands.a > 0.0 else 1
+		for j in steps:
+			k.limb(end * (float(j) / steps), end * (float(j + 1) / steps), 0.09 + fat, 0.088 + fat * 1.2, bands if bands.a > 0.0 and j % 2 else c, false)
 		if cuff.a > 0.0:
-			k.rod(arm[0].lerp(end, 0.86), end + (end - arm[0]).normalized() * 0.012, 0.092 + fat, 0.094 + fat, 8, cuff)
+			k.limb(end - end.normalized() * 0.035, end + end.normalized() * 0.012, 0.094 + fat * 1.2, 0.094 + fat * 1.2, cuff, false)
 
 
-static func _ring(k: MeshKit, y: float, r: Vector2, thick: float, c: Color, sides := 14) -> void:
-	for i in sides:
-		var a := TAU * i / sides
-		var b := TAU * (i + 1) / sides
-		k.rod(Vector3(sin(a) * r.x, y, cos(a) * r.y), Vector3(sin(b) * r.x, y, cos(b) * r.y), thick, thick, 5, c, false)
+static func _button(k: Soft, fig: Figure, a: float, y: float, out: float, c: Color, size := 0.016) -> void:
+	k.ball(fig.body_at(a, y, out, 0.31), Vector3(size, size, size * 0.7), c, Basis.IDENTITY, 5)
 
 
-static func _bow(k: MeshKit, at: Vector3, size: float, c: Color, turn := Basis.IDENTITY) -> void:
-	for s: float in [-1.0, 1.0]:
-		k.rod(at, at + turn * Vector3(size * s, size * 0.12, 0), size * 0.16, size * 0.46, 6, c)
-		k.rod(at, at + turn * Vector3(size * 0.45 * s, -size * 0.95, 0), size * 0.1, size * 0.2, 4, c.darkened(0.12))
-	k.blob(at + turn * Vector3(0, 0, -size * 0.1), Vector3.ONE * size * 0.24, c.darkened(0.15), 4, 6)
-
-
-static func _heart(k: MeshKit, at: Vector3, size: float, c: Color) -> void:
-	for s: float in [-1.0, 1.0]:
-		k.blob(at + Vector3(size * 0.34 * s, size * 0.2, 0), Vector3(size * 0.42, size * 0.42, size * 0.24), c, 4, 7)
-	k.rod(at + Vector3(0, size * 0.12, 0), at + Vector3(0, -size * 0.72, 0), size * 0.58, 0.0, 7, c)
+static func _patch(k: Soft, fig: Figure, at: Vector2, size: Vector2, out: float, c: Color, shape := Soft.OVAL, turn := 0.0) -> void:
+	k.stamp(func(a: float, y: float) -> Vector3: return fig.body_at(a, y, out, 0.31) if y < Figure.MIDDLE.y else fig.on_body(a, y, out, true), at, size, c, Figure.MIDDLE, shape, turn)
 
 
 # ------------------------------------------------------------------ tops
 
-static func _top(k: MeshKit, legs: Array[MeshKit], skirt: MeshKit, id: String, c: Color) -> void:
-	var plain := func(i: int, s: int) -> Color: return c.darkened(0.035 * ((i + s) % 2))
-	var dark := c.darkened(0.22)
+static func _top(kits: Dictionary, fig: Figure, id: String, c: Color) -> void:
+	var k: Soft = kits.torso
+	var dark := c.darkened(0.16)
+	var plain := func(_i: int, _j: int) -> Color: return c
 	match id:
 		"tshirt":
-			_wrap(k, 0.4, 0.95, 0.022, plain)
-			_sleeves(k, 0.42, 0.016, c, dark)
-			_ring(k, 0.945, Vector2(0.2, 0.175), 0.02, dark)
+			_wrap(k, fig, 0.24, 0.64, 0.022, plain)
+			_hem(k, fig, 0.24, 0.022, 0.012, dark)
+			_sleeves(kits, fig, 0.5, 0.014, c, dark)
 		"striped_shirt":
-			_wrap(k, 0.4, 0.95, 0.022, func(i: int, _s: int) -> Color: return WHITE if i % 2 else c, 0.0, 9)
-			_sleeves(k, 0.92, 0.014, c, Color(0, 0, 0, 0), WHITE)
-			_ring(k, 0.945, Vector2(0.2, 0.175), 0.02, dark)
+			_wrap(k, fig, 0.24, 0.64, 0.022, func(i: int, _j: int) -> Color: return WHITE if i % 2 else c, 0.0, 9)
+			_sleeves(kits, fig, 0.9, 0.012, c, Color(0, 0, 0, 0), WHITE)
 		"flannel":
-			var line := c.darkened(0.42)
-			_wrap(k, 0.36, 0.95, 0.026, func(i: int, s: int) -> Color:
-				if s in [0, 13]:
-					return c.lightened(0.16)
-				return line if i % 3 == 0 and s % 3 == 0 else (dark if i % 3 == 0 or s % 3 == 0 else c), 0.0, 9)
-			_sleeves(k, 0.9, 0.018, c, dark, dark)
+			var line := c.darkened(0.35)
+			_wrap(k, fig, 0.21, 0.64, 0.026, func(i: int, j: int) -> Color:
+				if j in [0, 21]:
+					return c.lightened(0.14)
+				return line if i % 3 == 0 and j % 4 == 0 else (dark if i % 3 == 0 or j % 4 == 0 else c), 0.012, 10)
+			_sleeves(kits, fig, 0.92, 0.016, c, dark, dark)
 			for i in 4:
-				k.blob(Vector3(0, 0.46 + i * 0.12, -Critter.girth(0.46 + i * 0.12).y - 0.032), Vector3.ONE * 0.014, WHITE, 3, 5)
+				_button(k, fig, 0.0, 0.27 + i * 0.08, 0.034, WHITE)
 			for s: float in [-1.0, 1.0]:
-				k.fin(Vector3(0.02 * s, 0.93, -0.2), Vector3(0.17 * s, 0.97, -0.14), Vector3(0.13 * s, 0.85, -0.24), c.lightened(0.1))
+				k.drop(fig.body_at(0.5 * s, 0.6, 0.03), fig.body_at(0.16 * s, 0.53, 0.035), 0.05, 0.02, c.lightened(0.08))
 		"hoodie", "big_hoodie":
 			var big := id == "big_hoodie"
-			var low := 0.25 if big else 0.4
-			_wrap(k, low, 0.95, 0.055 if big else 0.034, plain, 0.05 if big else 0.0)
-			_ring(k, low + 0.01, Critter.girth(0.5) + Vector2.ONE * (0.09 if big else 0.02), 0.026, dark)
-			_sleeves(k, 1.1 if big else 0.95, 0.044 if big else 0.024, c, dark)
+			var low := 0.15 if big else 0.24
+			var out := 0.048 if big else 0.03
+			_wrap(k, fig, low, 0.64, out, plain, 0.03 if big else 0.0)
+			_hem(k, fig, low + 0.005, out + (0.03 if big else 0.0), 0.022, dark)
+			_sleeves(kits, fig, 1.12 if big else 0.95, 0.036 if big else 0.02, c, dark)
 			# The hood lies on the shoulders.
-			for i in 7:
-				var a := -1.5 + i * 0.5
-				k.blob(Vector3(sin(a) * 0.2, 0.95 - cos(a) * 0.015, cos(a) * 0.185 + 0.03), Vector3(0.095, 0.07, 0.085) * (1.15 if big else 1.0), c.darkened(0.06 * (i % 2)), 4, 6)
-			Critter.patch(k, 0.5 if big else 0.53, 0.085, 0.62, 0.082 if big else 0.05, dark)
+			for i in 9:
+				var a := PI - 1.7 + i * 0.425
+				k.ball(fig.body_at(a, 0.6 - 0.02 * absf(i - 4) / 4.0, 0.02), Vector3(0.085, 0.062, 0.08), c.darkened(0.05), Basis.IDENTITY, 6)
+			_patch(k, fig, Vector2(0, 0.29 if big else 0.31), Vector2(0.52, 0.07), out + (0.018 if big else 0.008), dark)
 			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.06 * s, 0.92, -0.24), Vector3(0.07 * s, 0.76, -0.315), 0.011, 0.011, 4, WHITE)
-				k.blob(Vector3(0.07 * s, 0.75, -0.32), Vector3.ONE * 0.018, WHITE, 3, 5)
+				k.limb(fig.body_at(0.2 * s, 0.57, out), fig.body_at(0.24 * s, 0.45, out + 0.008), 0.009, 0.009, WHITE, true, 6)
+				k.ball(fig.body_at(0.24 * s, 0.44, out + 0.008), Vector3.ONE * 0.015, WHITE, Basis.IDENTITY, 5)
 			if big:
-				_heart(k, Vector3(0.13, 0.73, -0.3), 0.045, WHITE)
+				_patch(k, fig, Vector2(0.45, 0.46), Vector2(0.11, 0.032), out + 0.008, WHITE, Soft.HEART)
 		"short_sweater":
-			_wrap(k, 0.6, 0.95, 0.036, func(i: int, s: int) -> Color: return c if s % 2 else c.darkened(0.08 + 0.01 * i), 0.012, 5)
-			_ring(k, 0.605, Critter.girth(0.6) + Vector2.ONE * 0.04, 0.028, dark)
-			_sleeves(k, 1.02, 0.034, c, dark)
-			_ring(k, 0.95, Vector2(0.19, 0.165), 0.04, dark)
+			_wrap(k, fig, 0.385, 0.64, 0.03, func(_i: int, j: int) -> Color: return c if j % 2 else c.darkened(0.06), 0.008, 5)
+			_hem(k, fig, 0.39, 0.032, 0.022, dark)
+			_sleeves(kits, fig, 1.02, 0.028, c, dark)
+			k.ring(Vector3(0, 0.615, 0), fig.girth(0.615) + Vector2.ONE * 0.015, 0.035, dark)
 		"sailor_top":
-			_wrap(k, 0.44, 0.95, 0.024, func(i: int, s: int) -> Color: return WHITE.darkened(0.035 * ((i + s) % 2)))
-			_sleeves(k, 0.5, 0.024, WHITE, c)
-			_ring(k, 0.45, Critter.girth(0.5) + Vector2.ONE * 0.022, 0.018, c)
+			_wrap(k, fig, 0.26, 0.64, 0.022, func(i: int, _j: int) -> Color: return c if i == 0 else WHITE, 0.01, 9)
+			_sleeves(kits, fig, 0.55, 0.02, WHITE, c)
+			# The collar: two points in front, a square behind.
 			for s: float in [-1.0, 1.0]:
-				# The collar: a V in front, a square behind.
-				k.fin(Vector3(0.18 * s, 0.965, -0.06), Vector3(0.29 * s, 0.86, -0.12), Vector3(0.0, 0.72, -0.315), c)
-				k.fin(Vector3(0.18 * s, 0.965, -0.06), Vector3(0.0, 0.72, -0.315), Vector3(0.05 * s, 0.93, -0.22), c)
-				k.fin(Vector3(0.19 * s, 0.96, 0.05), Vector3(0.25 * s, 0.7, 0.29), Vector3(0, 0.7, 0.315), c)
-				k.fin(Vector3(0.19 * s, 0.96, 0.05), Vector3(0, 0.7, 0.315), Vector3(0, 0.955, 0.2), c)
-				k.rod(Vector3(0.235 * s, 0.725, 0.3), Vector3(0, 0.725, 0.325), 0.008, 0.008, 4, WHITE)
-			_bow(k, Vector3(0, 0.72, -0.335), 0.11, Color("e2604f") if c.r < 0.6 else Color("3a5f8f"))
-		"raincoat":
-			_wrap(k, 0.24, 0.95, 0.042, func(i: int, s: int) -> Color: return c.darkened(0.16) if s in [0, 13] else c.lightened(0.04 * ((i + s) % 2)), 0.08, 7)
-			_sleeves(k, 0.95, 0.03, c, dark)
+				k.sheet([[fig.body_at(1.3 * s, 0.625, 0.02), fig.body_at(0.5 * s, 0.625, 0.03)], [fig.body_at(1.25 * s, 0.54, 0.034), fig.body_at(0.28 * s, 0.53, 0.036)], [fig.body_at(0.5 * s, 0.48, 0.034), fig.body_at(0.02 * s, 0.45, 0.034)]],
+					func(_i: int, _j: int) -> Color: return c, Figure.MIDDLE, false, true)
+			var flap: Array = []
 			for i in 4:
-				k.blob(Vector3(0.0, 0.36 + i * 0.145, -Critter.girth(maxf(0.36 + i * 0.145, 0.5)).y - 0.07), Vector3.ONE * 0.02, WHITE, 3, 6)
-			for i in 6:
-				var a := -1.4 + i * 0.56
-				k.blob(Vector3(sin(a) * 0.21, 0.96, cos(a) * 0.19 + 0.03), Vector3(0.1, 0.075, 0.09), c.darkened(0.05 * (i % 2)), 4, 6)
+				var row: Array[Vector3] = []
+				for j in 7:
+					row.append(fig.body_at(PI + (j - 3) * 0.33, 0.63 - i * 0.065, 0.034))
+				flap.append(row)
+			k.sheet(flap, func(i: int, _j: int) -> Color: return WHITE if i == 5 else c, Figure.MIDDLE, false, true)
+			k.bow(fig.body_at(0, 0.45, 0.05), 0.085, Color("e2604f") if c.r < 0.6 else Color("3a5f8f"))
+		"raincoat":
+			_wrap(k, fig, 0.15, 0.64, 0.036, plain, 0.05, 8)
+			_hem(k, fig, 0.15, 0.082, 0.012, dark)
+			_sleeves(kits, fig, 0.95, 0.026, c, dark)
+			for i in 3:
+				_button(k, fig, 0.0, 0.28 + i * 0.1, 0.05, WHITE, 0.022)
+			for i in 7:
+				k.ball(fig.body_at(PI - 1.5 + i * 0.5, 0.6, 0.02), Vector3(0.085, 0.062, 0.08), dark, Basis.IDENTITY, 6)
 		"overalls":
-			_wrap(k, 0.3, 0.68, 0.03, plain, 0.0, 5)
-			k.blob(Vector3(0, 0.36, 0), Vector3(0.335, 0.17, 0.295), c, 5, 10)
-			Critter.patch(k, 0.75, 0.1, 0.62, 0.03, c, true)
-			Critter.patch(k, 0.75, 0.05, 0.3, 0.045, dark, true)
+			_seat(k, fig, c, 0.026, 0.4)
+			_patch(k, fig, Vector2(0, 0.46), Vector2(0.62, 0.11), 0.026, c)
+			_patch(k, fig, Vector2(0, 0.45), Vector2(0.3, 0.05), 0.033, dark)
 			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.12 * s, 0.82, -0.245), Vector3(0.17 * s, 0.955, -0.05), 0.028, 0.028, 5, c)
-				k.rod(Vector3(0.17 * s, 0.955, -0.05), Vector3(0.1 * s, 0.7, 0.29), 0.028, 0.028, 5, c)
-				k.blob(Vector3(0.12 * s, 0.82, -0.27), Vector3.ONE * 0.024, GOLD, 3, 6)
-			for leg in legs:
-				leg.rod(Vector3(0, 0.07, 0), Vector3(0, -0.19, 0), 0.142, 0.13, 8, c)
-				leg.rod(Vector3(0, -0.2, 0), Vector3(0, -0.15, 0), 0.142, 0.142, 8, c.lightened(0.2))
+				var strap: Array = []
+				for i in 9:
+					strap.append(fig.body_at(lerpf(0.4, PI - 0.35, i / 8.0) * s, 0.52 + 0.12 * sin(PI * i / 8.0), 0.02))
+				k.chain(strap, [0.024, 0.024, 0.024, 0.024, 0.024, 0.024, 0.024, 0.024, 0.024], func(_i: int) -> Color: return c)
+				_button(k, fig, 0.4 * s, 0.52, 0.045, GOLD, 0.02)
+			for leg: String in ["leg0", "leg1"]:
+				kits[leg].limb(Vector3(0, 0.03, 0), Vector3(0, -0.12, 0), 0.128, 0.126, c, false)
+				kits[leg].limb(Vector3(0, -0.125, 0), Vector3(0, -0.095, 0), 0.134, 0.134, c.lightened(0.25), false)
 		"cafe_apron":
-			_wrap(k, 0.4, 0.95, 0.022, func(i: int, s: int) -> Color: return c.darkened(0.035 * ((i + s) % 2)))
-			_sleeves(k, 0.4, 0.04, c, WHITE)
-			_shorts(k, legs, dark, 0.03)
-			_wrap(skirt, 0.3, 0.52, 0.045, plain, 0.12, 3)
-			# The white part in front, with a frill around it.
+			_wrap(k, fig, 0.26, 0.64, 0.022, plain)
+			_sleeves(kits, fig, 0.42, 0.034, c, WHITE)
+			_seat(k, fig, dark, 0.012, 0.34)
+			_flared(kits.skirt, fig, 0.15, 0.1, func(_i: int, _j: int) -> Color: return c, 0.0, 24, 4)
+			var front: Array = []
 			for i in 5:
-				var a0 := -0.75 + i * 0.3
-				var a1 := a0 + 0.3
-				var low := 0.335 - 0.03 * cos(a0 + 0.15)
-				var p := Vector3(sin(a0) * 0.36, 0.53, -cos(a0) * 0.325)
-				var q := Vector3(sin(a1) * 0.36, 0.53, -cos(a1) * 0.325)
-				var r := Vector3(sin(a1) * 0.47, low, -cos(a1) * 0.435)
-				var w := Vector3(sin(a0) * 0.47, low, -cos(a0) * 0.435)
-				skirt.fin(p, q, r, WHITE)
-				skirt.fin(p, r, w, WHITE)
-				skirt.blob((r + w) * 0.5, Vector3(0.075, 0.035, 0.03), WHITE.darkened(0.05), 3, 6)
-			Critter.patch(k, 0.69, 0.155, 0.6, 0.04, WHITE, true)
+				var row: Array[Vector3] = []
+				for j in 9:
+					var t := i / 4.0
+					row.append(fig.body_at((j - 4) * 0.2, lerpf(0.37, 0.165 - 0.012 * cos(j * PI), t), 0.034 + 0.1 * pow(t, 0.8), 0.31))
+				front.append(row)
+			kits.skirt.sheet(front, func(_i: int, _j: int) -> Color: return WHITE, Figure.MIDDLE, false, true)
+			_patch(k, fig, Vector2(0, 0.47), Vector2(0.52, 0.11), 0.03, WHITE)
 			for s: float in [-1.0, 1.0]:
 				for i in 3:
-					k.blob(Vector3((0.17 + 0.02 * i) * s, 0.83 + 0.055 * i, -0.2 + 0.085 * i), Vector3(0.05, 0.045, 0.045), WHITE.darkened(0.04 * i), 3, 6)
-			_bow(k, Vector3(0, 0.56, 0.345), 0.2, WHITE)
+					k.ball(fig.body_at((0.62 + 0.28 * i) * s, 0.53 + 0.03 * i, 0.03), Vector3(0.045, 0.035, 0.035), WHITE.darkened(0.03 * i), Basis.IDENTITY, 5)
+			k.bow(fig.body_at(PI, 0.37, 0.05), 0.15, WHITE, Basis(Vector3.UP, PI))
 		"fish_sweater":
-			_wrap(k, 0.38, 0.95, 0.034, func(i: int, s: int) -> Color: return c.lightened(0.3) if i in [1, 6] and s % 2 else c.darkened(0.06 * (s % 2)), 0.01, 8)
-			_sleeves(k, 0.98, 0.03, c, c.lightened(0.25))
-			_ring(k, 0.95, Vector2(0.19, 0.165), 0.036, c.lightened(0.25))
-			k.blob(Vector3(-0.02, 0.66, -0.31), Vector3(0.115, 0.07, 0.03), WHITE, 4, 9)
-			k.fin(Vector3(0.07, 0.66, -0.325), Vector3(0.165, 0.73, -0.3), Vector3(0.165, 0.59, -0.3), WHITE)
-			k.blob(Vector3(-0.085, 0.675, -0.335), Vector3.ONE * 0.013, DARK, 3, 5)
+			_wrap(k, fig, 0.23, 0.64, 0.03, func(i: int, j: int) -> Color: return c.lightened(0.3) if i in [1, 7] and j % 2 else c, 0.006, 9)
+			_hem(k, fig, 0.235, 0.034, 0.02, c.lightened(0.25))
+			_sleeves(kits, fig, 0.98, 0.026, c, c.lightened(0.25))
+			k.ring(Vector3(0, 0.615, 0), fig.girth(0.615) + Vector2.ONE * 0.015, 0.032, c.lightened(0.25))
+			_patch(k, fig, Vector2(-0.06, 0.4), Vector2(0.36, 0.058), 0.04, WHITE)
+			_patch(k, fig, Vector2(0.4, 0.4), Vector2(0.14, 0.05), 0.04, WHITE, Soft.HEART, -PI / 2)
+			_button(k, fig, -0.26, 0.412, 0.044, DARK, 0.012)
 		"suit":
-			_wrap(k, 0.36, 0.95, 0.028, func(i: int, s: int) -> Color: return c.darkened(0.04 * ((i + s) % 2)))
-			_sleeves(k, 0.94, 0.02, c, WHITE)
-			k.fin(Vector3(-0.1, 0.945, -0.21), Vector3(0.1, 0.945, -0.21), Vector3(0, 0.62, -0.318), WHITE)
+			_wrap(k, fig, 0.21, 0.64, 0.028, plain, 0.006)
+			_sleeves(kits, fig, 0.92, 0.018, c, WHITE)
+			_patch(k, fig, Vector2(0, 0.55), Vector2(0.3, 0.1), 0.034, WHITE, Soft.HEART, 0.0)
 			for s: float in [-1.0, 1.0]:
-				k.fin(Vector3(0.1 * s, 0.95, -0.2), Vector3(0.19 * s, 0.82, -0.25), Vector3(0, 0.6, -0.33), c.lightened(0.14))
-			k.rod(Vector3(0, 0.9, -0.255), Vector3(0, 0.66, -0.33), 0.018, 0.036, 5, Color("8f2f45") if c.r < 0.5 else DARK)
+				k.drop(fig.body_at(0.5 * s, 0.6, 0.035), fig.body_at(0.04 * s, 0.39, 0.036), 0.06, 0.02, c.lightened(0.12))
+			k.drop(fig.body_at(0, 0.42, 0.042), fig.body_at(0, 0.6, 0.04), 0.034, 0.016, Color("c9485b") if c.r < 0.5 else DARK)
 			for i in 2:
-				k.blob(Vector3(0, 0.46 + i * 0.09, -0.305), Vector3.ONE * 0.016, GOLD, 3, 6)
+				_button(k, fig, 0.0, 0.27 + i * 0.07, 0.036, GOLD)
 
 
 # ------------------------------------------------------------------ bottoms
 
-static func _shorts(k: MeshKit, legs: Array[MeshKit], c: Color, length: float, fat := 0.0) -> void:
-	_wrap(k, 0.28, 0.5, 0.016 + fat, func(i: int, s: int) -> Color: return c.darkened(0.035 * ((i + s) % 2)), 0.0, 3)
-	k.blob(Vector3(0, 0.4, 0), Vector3(0.318 + fat, 0.2, 0.28 + fat), c.darkened(0.04), 5, 10)
-	for leg in legs:
-		leg.rod(Vector3(0, 0.06, 0), Vector3(0, -length, 0), 0.135 + fat, 0.128 + fat, 8, c)
+## The part of trousers around the body, up to `high`.
+static func _seat(k: Soft, fig: Figure, c: Color, out: float, high := 0.34) -> void:
+	var rows: Array = []
+	for i in 9:
+		var row: Array[Vector3] = []
+		for j in 20:
+			var y := lerpf(0.1151, high, i / 8.0)
+			row.append(Vector3(0, 0.105, 0) if i == 0 else fig.body_at(TAU * j / 20.0, y, out))
+		rows.append(row)
+	k.sheet(rows, func(_i: int, _j: int) -> Color: return c, Figure.MIDDLE, true, false)
 
 
-static func _skirt(k: MeshKit, low: float, flare: float, sides: int, paint: Callable, pleat := 0.0, steps := 4) -> void:
-	var rings := []
+static func _shorts(kits: Dictionary, fig: Figure, c: Color, long: float, fat := 0.0) -> void:
+	_seat(kits.torso, fig, c, 0.014 + fat)
+	for leg: String in ["leg0", "leg1"]:
+		kits[leg].limb(Vector3(0, 0.03, 0), Vector3(0, -long, 0), 0.124 + fat, 0.128 + fat, c, false)
+		kits[leg].limb(Vector3(0, -long - 0.004, 0), Vector3(0, -long + 0.018, 0), 0.13 + fat, 0.13 + fat, c.darkened(0.12), false)
+
+
+static func _flared(k: Soft, fig: Figure, low: float, flare: float, paint: Callable, pleat := 0.0, sides := 32, steps := 5) -> void:
+	var rows: Array = []
 	for i in steps + 1:
 		var t := float(i) / steps
-		rings.append([lerpf(0.52, low, t), Critter.girth(0.5) + Vector2.ONE * (0.028 + flare * pow(t, 0.8)), pleat * t])
-	for i in steps:
-		for s in sides:
-			var point := func(ring: Array, n: int) -> Vector3:
-				var a := TAU * n / sides
-				var out: float = ring[2] if n % 2 else -ring[2]
-				return Vector3(sin(a) * (ring[1].x + out), ring[0], -cos(a) * (ring[1].y + out))
-			var c: Color = paint.call(i, s)
-			k.fin(point.call(rings[i], s), point.call(rings[i], s + 1), point.call(rings[i + 1], s + 1), c)
-			k.fin(point.call(rings[i], s), point.call(rings[i + 1], s + 1), point.call(rings[i + 1], s), c)
+		var row: Array[Vector3] = []
+		for j in sides:
+			row.append(fig.body_at(TAU * j / sides, lerpf(0.37, low, t), 0.024 + flare * pow(t, 0.75) + (pleat * t if j % 2 else -pleat * t), 0.31))
+		rows.append(row)
+	k.sheet(rows, paint, Figure.MIDDLE, true, true, pleat > 0.0)
 
 
-static func _bottom(k: MeshKit, legs: Array[MeshKit], skirt: MeshKit, id: String, c: Color, under_a_top: bool) -> void:
-	var dark := c.darkened(0.25)
+static func _bottom(kits: Dictionary, fig: Figure, id: String, c: Color, under_a_top: bool) -> void:
+	var k: Soft = kits.torso
+	var dark := c.darkened(0.2)
+	var waist := func(color: Color) -> void: _hem(k, fig, 0.37, 0.018, 0.018, color)
 	match id:
-		"shorts":
-			_shorts(k, legs, c, 0.09)
+		"shorts": _shorts(kits, fig, c, 0.05)
 		"swim_trunks":
-			_shorts(k, legs, c, 0.1, 0.008)
+			_shorts(kits, fig, c, 0.06, 0.004)
 			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.335 * s, 0.5, 0), Vector3(0.335 * s, 0.29, 0), 0.024, 0.024, 4, WHITE)
-				k.rod(Vector3(0.0, 0.48, -0.3), Vector3(0.04 * s, 0.4, -0.315), 0.01, 0.008, 4, WHITE)
+				k.chain([fig.body_at(PI / 2 * s, 0.34, 0.018), fig.body_at(PI / 2 * s, 0.26, 0.02), fig.body_at(PI / 2 * s, 0.19, 0.02)], [0.018, 0.018, 0.018], func(_i: int) -> Color: return WHITE)
+				if not under_a_top:
+					k.limb(fig.body_at(0, 0.33, 0.022), fig.body_at(0.12 * s, 0.28, 0.024), 0.008, 0.007, WHITE, true, 6)
 		"jeans":
-			_shorts(k, legs, c, 0.2)
-			for leg in legs:
-				leg.rod(Vector3(0, -0.225, 0), Vector3(0, -0.165, 0), 0.142, 0.138, 8, c.lightened(0.28))
+			_shorts(kits, fig, c, 0.11)
+			for leg: String in ["leg0", "leg1"]:
+				kits[leg].limb(Vector3(0, -0.118, 0), Vector3(0, -0.085, 0), 0.136, 0.134, c.lightened(0.26), false)
 			if not under_a_top:
-				_ring(k, 0.495, Critter.girth(0.5) + Vector2.ONE * 0.02, 0.022, Color("7a5638"))
-				k.box(Vector3(0, 0.495, -0.305), Vector3(0.05, 0.05, 0.02), GOLD)
+				_hem(k, fig, 0.335, 0.016, 0.018, LEATHER)
+				k.ball(fig.body_at(0, 0.335, 0.032), Vector3(0.03, 0.026, 0.014), GOLD, Basis.IDENTITY, 5)
 		"cargo_pants":
-			_shorts(k, legs, c, 0.21, 0.014)
+			_shorts(kits, fig, c, 0.115, 0.012)
 			for i in 2:
 				var s := -1.0 if i == 0 else 1.0
-				legs[i].box(Vector3(0.14 * s, -0.06, 0), Vector3(0.05, 0.1, 0.13), dark)
-				legs[i].box(Vector3(0.15 * s, -0.025, 0), Vector3(0.05, 0.03, 0.14), c.lightened(0.1))
+				kits["leg%d" % i].ball(Vector3(0.132 * s, -0.04, 0), Vector3(0.028, 0.045, 0.055), dark, Basis.IDENTITY, 6)
 			if not under_a_top:
-				_ring(k, 0.495, Critter.girth(0.5) + Vector2.ONE * 0.034, 0.02, dark)
+				_hem(k, fig, 0.335, 0.026, 0.016, dark)
 		"pleated_skirt":
-			_shorts(k, legs, dark, 0.03)
-			_skirt(skirt, 0.265, 0.15, 28, func(i: int, s: int) -> Color: return WHITE if i == 2 else (c if s % 2 else c.darkened(0.13)), 0.018, 5)
-			_ring(k, 0.52, Critter.girth(0.52) + Vector2.ONE * 0.02, 0.02, dark)
+			_shorts(kits, fig, dark, 0.02)
+			_flared(kits.skirt, fig, 0.165, 0.12, func(i: int, j: int) -> Color: return WHITE if i == 4 else (c if j % 2 else c.darkened(0.1)), 0.014, 36, 6)
+			waist.call(dark)
 		"plaid_skirt":
-			_shorts(k, legs, dark, 0.03)
-			_skirt(skirt, 0.255, 0.14, 28, func(i: int, s: int) -> Color:
+			_shorts(kits, fig, dark, 0.02)
+			_flared(kits.skirt, fig, 0.16, 0.115, func(i: int, j: int) -> Color:
 				var across := i in [1, 4]
-				var down := s % 4 == 0
-				return GOLD.lerp(c, 0.35) if across and down else (c.darkened(0.4) if across or down else c.darkened(0.05 * (s % 2))), 0.012, 6)
-			_ring(k, 0.52, Critter.girth(0.52) + Vector2.ONE * 0.02, 0.02, c.darkened(0.4))
+				var down := j % 6 in [0, 1]
+				return GOLD.lerp(c, 0.35) if across and down else (c.darkened(0.35) if across or down else c), 0.011, 36, 6)
+			waist.call(c.darkened(0.35))
 		"long_skirt":
-			_shorts(k, legs, dark, 0.03)
-			_skirt(skirt, 0.09, 0.15, 20, func(i: int, s: int) -> Color: return c.lightened(0.2) if i == 5 else c.darkened(0.07 * (s % 2) + 0.02 * i), 0.01, 7)
-			_ring(k, 0.52, Critter.girth(0.52) + Vector2.ONE * 0.02, 0.022, dark)
+			_shorts(kits, fig, dark, 0.02)
+			_flared(kits.skirt, fig, 0.05, 0.14, func(i: int, _j: int) -> Color: return c.lightened(0.25) if i == 6 else c, 0.0, 26, 7)
+			waist.call(dark)
 		"tutu":
-			_shorts(k, legs, c, 0.03)
-			for layer in 4:
-				var y := 0.5 - layer * 0.035
-				var n := 22
-				for s in n:
-					var a := TAU * s / n + layer * 0.1
-					var b := TAU * (s + 1) / n + layer * 0.1
-					var g := Critter.girth(0.5)
-					var r := 0.23 - 0.02 * layer
-					var tone := c.lightened(0.28 - 0.07 * layer)
-					var p := Vector3(sin(a) * g.x, y, cos(a) * g.y)
-					var q := Vector3(sin(b) * g.x, y, cos(b) * g.y)
-					var u := Vector3(sin(a) * (g.x + r), y + (0.03 if s % 2 else -0.035) - 0.02 * layer, cos(a) * (g.y + r))
-					var v := Vector3(sin(b) * (g.x + r), y + (-0.035 if s % 2 else 0.03) - 0.02 * layer, cos(b) * (g.y + r))
-					skirt.fin(p, q, v, tone)
-					skirt.fin(p, v, u, tone.darkened(0.05))
-			_ring(k, 0.51, Critter.girth(0.51) + Vector2.ONE * 0.02, 0.026, c.darkened(0.12))
+			_shorts(kits, fig, c, 0.02)
+			for layer in 3:
+				var rows: Array = []
+				for i in 3:
+					var row: Array[Vector3] = []
+					for j in 36:
+						var t := i / 2.0
+						row.append(fig.body_at(TAU * (j + layer * 0.5) / 36.0, 0.36 - layer * 0.03 - t * (0.03 + 0.03 * layer) + (0.022 * t if j % 2 else -0.022 * t), 0.02 + t * (0.19 - 0.025 * layer), 0.31))
+					rows.append(row)
+				kits.skirt.sheet(rows, func(_i: int, j: int) -> Color: return c.lightened(0.34 - 0.11 * layer + 0.05 * (j % 2)), Vector3(0, -1, 0), true, true, true)
+			waist.call(c.darkened(0.08))
 
 
-# ------------------------------------------------------------------ feet
+# ------------------------------------------------------------------ feet and hands
 
-static func _sock(leg: MeshKit, up: float, fat: float, stripes: Array, foot: Color) -> void:
+static func _sock(leg: Soft, up: float, fat: float, stripes: Array, foot: Color) -> void:
 	var n := stripes.size()
 	for i in n:
-		var y0 := lerpf(-0.25, up, float(i) / n)
-		var y1 := lerpf(-0.25, up, float(i + 1) / n)
-		leg.rod(Vector3(0, y0, 0), Vector3(0, y1 + 0.002, 0), 0.106 + fat, 0.11 + fat, 9, stripes[i])
-	leg.blob(Vector3(0, -0.282, -0.055), Vector3(0.118, 0.067, 0.165), foot, 4, 9)
+		leg.limb(Vector3(0, lerpf(-0.17, up, float(i) / n), 0), Vector3(0, lerpf(-0.17, up, float(i + 1) / n) + 0.002, 0), 0.107 + fat, 0.109 + fat, stripes[i], false)
+	leg.ball(Vector3(0, -0.168, -0.04), Vector3(0.119, 0.087, 0.152), foot)
 
 
-static func _shoe(leg: MeshKit, c: Color, sole: Color, high: float) -> void:
-	leg.blob(Vector3(0, -0.262, -0.055), Vector3(0.125, 0.085, 0.172), c, 5, 9)
-	leg.blob(Vector3(0, -0.31, -0.058), Vector3(0.132, 0.032, 0.183), sole, 4, 10)
-	if high > -0.2:
-		leg.rod(Vector3(0, -0.27, 0), Vector3(0, high, 0), 0.118, 0.128, 9, c)
+static func _shoe(leg: Soft, c: Color, sole: Color, high: float) -> void:
+	leg.ball(Vector3(0, -0.16, -0.045), Vector3(0.127, 0.09, 0.165), c)
+	leg.ball(Vector3(0, -0.215, -0.047), Vector3(0.134, 0.034, 0.174), sole)
+	if high > -0.14:
+		leg.limb(Vector3(0, -0.16, 0), Vector3(0, high, 0), 0.118, 0.124, c, false)
+		leg.ring(Vector3(0, high, 0), Vector2.ONE * 0.122, 0.018, c.lightened(0.2))
 
 
-static func _feet(legs: Array[MeshKit], id: String, c: Color) -> void:
-	var dark := c.darkened(0.25)
-	for leg in legs:
+static func _feet(legs: Array, id: String, c: Color) -> void:
+	var dark := c.darkened(0.18)
+	var pale := c.get_luminance() > 0.7
+	for leg: Soft in legs:
 		match id:
 			"sneakers":
-				_shoe(leg, c, WHITE if c.get_luminance() < 0.75 else Color("8d8a94"), -0.2)
-				leg.blob(Vector3(0, -0.262, -0.2), Vector3(0.085, 0.05, 0.045), WHITE.darkened(0.06), 4, 8)
-				for i in 3:
-					leg.box(Vector3(0, -0.188 - i * 0.016, -0.1 - i * 0.03), Vector3(0.1, 0.014, 0.02), WHITE if c.get_luminance() < 0.75 else DARK)
+				_shoe(leg, c, WHITE if not pale else Color("b7b3bd"), -0.2)
+				leg.ball(Vector3(0, -0.175, -0.17), Vector3(0.085, 0.055, 0.05), WHITE.darkened(0.05), Basis.IDENTITY, 6)
+				for i in 2:
+					leg.limb(Vector3(-0.045, -0.085 - i * 0.022, -0.105 - i * 0.035), Vector3(0.045, -0.085 - i * 0.022, -0.105 - i * 0.035), 0.01, 0.01, WHITE if not pale else DARK, true, 6)
 			"boots":
-				_shoe(leg, c, DARK, -0.1)
-				leg.rod(Vector3(0, -0.125, 0), Vector3(0, -0.085, 0), 0.138, 0.14, 9, c.lightened(0.25))
-				for i in 3:
-					leg.box(Vector3(0, -0.15 - i * 0.035, -0.125 - i * 0.012), Vector3(0.075, 0.012, 0.02), GOLD)
+				_shoe(leg, c, DARK, -0.04)
+				for i in 2:
+					leg.limb(Vector3(-0.035, -0.07 - i * 0.034, -0.12 - i * 0.015), Vector3(0.035, -0.07 - i * 0.034, -0.12 - i * 0.015), 0.009, 0.009, GOLD, true, 6)
 			"rain_boots":
-				_shoe(leg, c, dark, -0.06)
-				leg.rod(Vector3(0, -0.08, 0), Vector3(0, -0.045, 0), 0.137, 0.141, 9, WHITE)
-				leg.blob(Vector3(-0.05, -0.23, -0.185), Vector3(0.03, 0.02, 0.02), MeshKit.glow(Color.WHITE, 0.3), 3, 5)
+				_shoe(leg, c, dark, -0.02)
+				leg.ball(Vector3(0.05, -0.115, -0.155), Vector3(0.026, 0.016, 0.014), MeshKit.glow(Color.WHITE, 0.2), Basis.IDENTITY, 5)
 			"slippers":
-				leg.blob(Vector3(0, -0.265, -0.07), Vector3(0.135, 0.085, 0.185), c, 5, 9)
+				leg.ball(Vector3(0, -0.165, -0.05), Vector3(0.135, 0.088, 0.172), c)
 				for s: float in [-1.0, 1.0]:
-					leg.rod(Vector3(0.045 * s, -0.2, -0.13), Vector3(0.075 * s, -0.08, -0.1), 0.028, 0.022, 5, c.lightened(0.15))
-					leg.blob(Vector3(0.05 * s, -0.235, -0.225), Vector3.ONE * 0.015, DARK, 3, 5)
-				leg.blob(Vector3(0, -0.262, -0.252), Vector3(0.02, 0.015, 0.012), Color("f2a3ad"), 3, 5)
-			"knee_socks":
-				_sock(leg, -0.06, 0.006, [c, c, c, c, dark, c, dark], c)
+					leg.drop(Vector3(0.045 * s, -0.1, -0.1), Vector3(0.075 * s, 0.025, -0.07), 0.032, 0.022, c.lightened(0.12), true)
+					leg.ball(Vector3(0.045 * s, -0.135, -0.197), Vector3.ONE * 0.014, DARK, Basis.IDENTITY, 5)
+				leg.ball(Vector3(0, -0.16, -0.22), Vector3(0.017, 0.012, 0.01), Color("ff9aa8"), Basis.IDENTITY, 5)
+			"knee_socks": _sock(leg, -0.015, 0.006, [c, c, c, dark, c, dark], c)
 			"long_socks":
 				var other := WHITE if c.get_luminance() < 0.8 else Color("f4a6c0")
-				_sock(leg, 0.06, 0.008, [c, other, c, other, c, other, c, other, c], c)
-				leg.rod(Vector3(0, 0.045, 0), Vector3(0, 0.07, 0), 0.128, 0.128, 9, c.darkened(0.12))
+				_sock(leg, 0.045, 0.008, [c, other, c, other, c, other, c], c)
+				leg.ring(Vector3(0, 0.03, 0), Vector2.ONE * 0.116, 0.014, dark)
 			"leg_warmers":
-				for i in 6:
-					var y := -0.235 + i * 0.034
-					leg.rod(Vector3(0, y, 0), Vector3(0, y + 0.034, 0), 0.136 if i % 2 else 0.146, 0.146 if i % 2 else 0.136, 10, c if i % 2 else c.darkened(0.08))
+				for i in 4:
+					leg.ring(Vector3(0, -0.135 + i * 0.036, 0), Vector2.ONE * 0.117, 0.026, c if i % 2 else c.darkened(0.06))
+
+
+static func _hands(arms: Array, fig: Figure, id: String, c: Color) -> void:
+	var dark := c.darkened(0.16)
+	for i in 2:
+		var k: Soft = arms[i]
+		var end := fig.hands[i]
+		var along := end.normalized()
+		var wrist := end - along * 0.045
+		match id:
+			"arm_warmers":
+				var other := WHITE if c.get_luminance() < 0.8 else Color("f4a6c0")
+				for j in 5:
+					k.limb(end * (0.28 + 0.14 * j), end * (0.42 + 0.14 * j), 0.098, 0.097, other if j % 2 else c, false)
+				k.limb(end * 0.94, end * 1.02, 0.102, 0.102, dark, false)
+			"mittens":
+				k.ball(end * 1.06, Vector3.ONE * 0.099, c)
+				k.ball(end * 1.0 + Vector3(0.07 if i == 0 else -0.07, 0.03, -0.03), Vector3.ONE * 0.036, c, Basis.IDENTITY, 6)
+				k.limb(wrist - along * 0.02, wrist + along * 0.02, 0.1, 0.1, WHITE, false)
+			"paw_gloves":
+				k.ball(end * 1.08, Vector3(0.125, 0.12, 0.125), c)
+				var palm := Vector3(0, -0.4, -1).normalized()
+				k.ball(end * 1.08 + palm * 0.105, Vector3(0.05, 0.042, 0.024), Color("ff9aa8"), Basis.IDENTITY, 6)
+				for x: float in [-0.055, 0.0, 0.055]:
+					k.ball(end * 1.08 + palm * 0.1 + Vector3(x, 0.07 - absf(x) * 0.5, 0.0), Vector3(0.019, 0.019, 0.015), Color("ff9aa8"), Basis.IDENTITY, 5)
+			"wrist_bow":
+				k.limb(wrist - along * 0.016, wrist + along * 0.016, 0.092, 0.092, c, false)
+				k.bow(wrist + Vector3(0, 0.1, -0.01), 0.06, c, Basis(Vector3.RIGHT, -1.0))
+			"work_gloves":
+				k.ball(end * 1.06, Vector3.ONE * 0.097, c)
+				k.limb(wrist - along * 0.05, wrist, 0.112, 0.1, LEATHER, false)
+			"bracelets":
+				for j in 3:
+					k.limb(wrist - along * (0.005 + 0.03 * j), wrist - along * (0.027 + 0.03 * j), 0.092, 0.092, [c, Color("ffb3c8"), GOLD][j], false)
 
 
 # ------------------------------------------------------------------ necks
 
-static func _neck(k: MeshKit, id: String, c: Color) -> void:
-	var r := Vector2(0.235, 0.21)
-	var dark := c.darkened(0.2)
+static func _neck(k: Soft, fig: Figure, id: String, c: Color) -> void:
+	var y := 0.6
+	var r := fig.girth(y) + Vector2.ONE * 0.02
+	var at := Vector3(0, y, 0)
+	var dark := c.darkened(0.14)
 	match id:
 		"scarf":
-			_ring(k, 0.955, r, 0.062, c, 11)
-			_ring(k, 0.985, r * 0.96, 0.045, c.darkened(0.08), 11)
-			k.rod(Vector3(0.11, 0.93, -0.22), Vector3(0.15, 0.66, -0.33), 0.055, 0.07, 5, c)
+			k.ring(at, r, 0.058, c)
+			k.ring(at + Vector3(0, -0.045, -0.01), r + Vector2.ONE * 0.012, 0.048, dark)
+			k.drop(fig.body_at(0.42, 0.36, 0.06), fig.body_at(0.34, 0.6, 0.05), 0.07, 0.035, c)
 			for i in 3:
-				k.rod(Vector3(0.11 + i * 0.035, 0.67, -0.33), Vector3(0.105 + i * 0.045, 0.6, -0.335), 0.014, 0.01, 4, dark)
+				k.limb(fig.body_at(0.28 + 0.13 * i, 0.375, 0.062), fig.body_at(0.28 + 0.13 * i, 0.325, 0.062), 0.016, 0.012, dark, true, 6)
 		"bandana":
-			_ring(k, 0.95, r, 0.034, c)
-			for s: float in [-1.0, 1.0]:
-				k.fin(Vector3(0.22 * s, 0.955, -0.12), Vector3(0, 0.95, -0.25), Vector3(0, 0.71, -0.325), c if s > 0.0 else dark)
-				k.rod(Vector3(0, 0.95, 0.22), Vector3(0.1 * s, 0.87, 0.31), 0.02, 0.035, 4, dark)
-			for p: Array in [[-0.06, 0.88], [0.06, 0.88], [0.0, 0.8]]:
-				k.blob(Vector3(p[0], p[1], -0.285 + (p[1] - 0.8) * -0.35 + 0.02), Vector3(0.015, 0.015, 0.012), WHITE, 3, 5)
+			k.ring(at, r, 0.03, c)
+			_patch(k, fig, Vector2(0, 0.55), Vector2(0.62, 0.11), 0.04, c, Soft.HEART)
+			for p: Array in [[-0.25, 0.56], [0.25, 0.56], [0.0, 0.5]]:
+				_button(k, fig, p[0], p[1], 0.044, WHITE, 0.013)
+			k.bow(fig.body_at(PI, y, 0.04), 0.07, dark, Basis(Vector3.UP, PI))
 		"bow_tie":
-			_ring(k, 0.95, r * 0.95, 0.02, dark)
+			k.ring(at, r, 0.016, dark)
 			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0, 0.93, -0.24), Vector3(0.12 * s, 0.93, -0.235), 0.02, 0.062, 5, c)
-			k.blob(Vector3(0, 0.93, -0.255), Vector3.ONE * 0.03, dark, 4, 6)
+				k.drop(fig.body_at(0, 0.575, 0.05) + Vector3(0.105 * s, 0, 0.005), fig.body_at(0, 0.575, 0.05), 0.056, 0.026, c)
+			k.ball(fig.body_at(0, 0.575, 0.06), Vector3(0.022, 0.026, 0.018), dark, Basis.IDENTITY, 5)
 		"bell_ribbon":
-			_ring(k, 0.95, r, 0.032, c)
-			k.blob(Vector3(0, 0.895, -0.255), Vector3.ONE * 0.05, GOLD, 5, 8)
-			k.box(Vector3(0, 0.878, -0.3), Vector3(0.06, 0.01, 0.02), DARK)
-			_bow(k, Vector3(0, 0.95, 0.23), 0.11, c)
+			k.ring(at, r, 0.028, c)
+			k.ball(fig.body_at(0, 0.555, 0.055), Vector3.ONE * 0.044, GOLD)
+			k.limb(fig.body_at(0, 0.545, 0.1) + Vector3(-0.022, 0, 0), fig.body_at(0, 0.545, 0.1) + Vector3(0.022, 0, 0), 0.006, 0.006, DARK, true, 5)
+			k.bow(fig.body_at(PI, y, 0.04), 0.09, c, Basis(Vector3.UP, PI))
 		"heart_choker":
-			_ring(k, 0.95, r * 0.97, 0.022, c)
-			_heart(k, Vector3(0, 0.9, -0.25), 0.05, Color("e2604f") if c.r < 0.7 else DARK)
+			k.ring(at, r, 0.018, c)
+			k.heart(fig.body_at(0, 0.56, 0.05), 0.04, Color("ff6f86") if c.r < 0.7 else DARK)
 		"shell_necklace":
-			for i in 14:
-				var a := TAU * i / 14.0
-				k.blob(Vector3(sin(a) * 0.25, 0.94 - 0.045 * maxf(0.0, cos(a)), -cos(a) * 0.235), Vector3.ONE * 0.026, c if i % 2 else WHITE, 3, 6)
+			for i in 18:
+				var a := TAU * i / 18.0
+				k.ball(fig.body_at(a, 0.59 - 0.035 * maxf(0.0, cos(a)), 0.035), Vector3.ONE * 0.02, c if i % 2 else WHITE, Basis.IDENTITY, 5)
 			for i in 5:
-				var a := -1.0 + i * 0.4
-				k.fin(Vector3(0, 0.845, -0.285), Vector3(sin(a) * 0.065, 0.845 + cos(a) * 0.085, -0.29), Vector3(sin(a + 0.4) * 0.065, 0.845 + cos(a + 0.4) * 0.085, -0.29), Color("f9c0c8") if i % 2 else WHITE)
+				var a := -0.9 + i * 0.45
+				var p := fig.body_at(0, 0.49, 0.045)
+				k.drop(p, p + Vector3(sin(a), cos(a), 0) * 0.075, 0.018, 0.014, Color("ffc3cd") if i % 2 else WHITE, true)
 
 
 # ------------------------------------------------------------------ backs
 
-static func _back(k: MeshKit, id: String, c: Color) -> void:
-	var dark := c.darkened(0.22)
+static func _back(k: Soft, fig: Figure, id: String, c: Color) -> void:
+	var dark := c.darkened(0.18)
+	var behind := fig.body_at(PI, 0.42)
 	match id:
 		"backpack":
-			k.blob(Vector3(0, 0.67, 0.35), Vector3(0.22, 0.25, 0.14), c, 6, 9)
-			k.blob(Vector3(0, 0.57, 0.46), Vector3(0.15, 0.11, 0.07), dark, 4, 8)
-			k.rod(Vector3(-0.14, 0.89, 0.36), Vector3(0.14, 0.89, 0.36), 0.065, 0.065, 7, Color("8fb58a"))
+			k.ball(behind + Vector3(0, 0, 0.08), Vector3(0.19, 0.19, 0.13), c)
+			k.ball(behind + Vector3(0, -0.07, 0.175), Vector3(0.12, 0.08, 0.055), dark)
+			k.limb(behind + Vector3(-0.12, 0.17, 0.09), behind + Vector3(0.12, 0.17, 0.09), 0.055, 0.055, Color("8fb58a"))
+			k.ball(behind + Vector3(0, -0.05, 0.23), Vector3.ONE * 0.02, GOLD, Basis.IDENTITY, 5)
 			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.16 * s, 0.94, 0.12), Vector3(0.2 * s, 0.84, -0.22), 0.028, 0.028, 5, dark)
-				k.rod(Vector3(0.2 * s, 0.84, -0.22), Vector3(0.27 * s, 0.56, -0.16), 0.028, 0.028, 5, dark)
-			k.blob(Vector3(0, 0.575, 0.53), Vector3.ONE * 0.022, GOLD, 3, 6)
+				var strap: Array = []
+				for i in 7:
+					strap.append(fig.body_at((0.55 + 0.28 * absf(i - 3)) * s, 0.6 - 0.055 * i + 0.01 * i, 0.035))
+				k.chain(strap, [0.022, 0.022, 0.022, 0.022, 0.022, 0.022, 0.022], func(_i: int) -> Color: return dark)
 		"cape":
+			var rows: Array = []
 			for i in 7:
-				var x0 := -0.5 + i / 7.0
-				var x1 := x0 + 1.0 / 7.0
-				for j in 4:
-					var point := func(x: float, t: float) -> Vector3:
-						return Vector3(x * (0.42 + 0.42 * t), 0.95 - 0.82 * t, 0.215 + 0.17 * sin(t * 1.9) + 0.05 * cos(x * 12.0) * t - absf(x) * 0.14 * (1.0 - t))
-					var tone := c if i % 2 else c.darkened(0.09)
-					var t0 := j / 4.0
-					var t1 := (j + 1) / 4.0
-					k.fin(point.call(x0, t0), point.call(x1, t0), point.call(x1, t1), tone)
-					k.fin(point.call(x0, t0), point.call(x1, t1), point.call(x0, t1), tone)
-			_ring(k, 0.95, Vector2(0.23, 0.205), 0.034, dark)
-			k.blob(Vector3(0, 0.94, -0.22), Vector3.ONE * 0.036, GOLD, 4, 7)
+				var t := i / 6.0
+				var row: Array[Vector3] = []
+				for j in 15:
+					var a := PI + (j - 7) * (0.2 + 0.01 * t)
+					row.append(fig.body_at(a, lerpf(0.61, 0.07, t), 0.045 + 0.13 * t + 0.018 * t * cos(j * 1.8), 0.36))
+				rows.append(row)
+			k.sheet(rows, func(_i: int, _j: int) -> Color: return c, Figure.MIDDLE, false, true)
+			k.ring(Vector3(0, 0.605, 0), fig.girth(0.605) + Vector2.ONE * 0.025, 0.03, dark)
+			k.ball(fig.body_at(0, 0.59, 0.05), Vector3.ONE * 0.032, GOLD, Basis.IDENTITY, 6)
 		"fish_bag":
 			# A fish nearly as big as you, on a strap.
-			var rings := [[-0.42, 0.04], [-0.3, 0.14], [-0.05, 0.19], [0.2, 0.12], [0.36, 0.04]]
-			var lean := Basis(Vector3.BACK, 0.5)
-			for i in 4:
-				k.rod(Vector3(0, 0.68, 0.38) + lean * Vector3(0, -rings[i][0], 0), Vector3(0, 0.68, 0.38) + lean * Vector3(0, -rings[i + 1][0], 0), rings[i][1], rings[i + 1][1], 9, c.darkened(0.05 * (i % 2)))
+			var lean := Basis(Vector3.BACK, 0.45)
+			var at := behind + Vector3(0, 0.02, 0.13)
+			k.drop(at + lean * Vector3(0, 0.3, 0), at + lean * Vector3(0, -0.36, 0), 0.15, 0.12, c, true)
+			k.drop(at + lean * Vector3(0, 0.27, 0.035), at + lean * Vector3(0, -0.2, 0.06), 0.1, 0.085, c.lightened(0.35), true)
 			for s: float in [-1.0, 1.0]:
-				k.fin(Vector3(0, 0.68, 0.38) + lean * Vector3(0, -0.34, 0), Vector3(0, 0.68, 0.38) + lean * Vector3(0.15 * s, -0.56, 0), Vector3(0, 0.68, 0.38) + lean * Vector3(0, -0.45, 0), dark)
-				k.blob(Vector3(0, 0.68, 0.38) + lean * Vector3(0.1 * s, 0.31, 0.045), Vector3(0.04, 0.04, 0.03), WHITE, 4, 7)
-				k.blob(Vector3(0, 0.68, 0.38) + lean * Vector3(0.11 * s, 0.31, 0.07), Vector3.ONE * 0.02, DARK, 3, 6)
-			k.rod(Vector3(0.2, 0.93, 0.1), Vector3(0.05, 0.72, -0.315), 0.026, 0.026, 5, Color("7a5638"))
-			k.rod(Vector3(0.05, 0.72, -0.315), Vector3(-0.28, 0.48, -0.12), 0.026, 0.026, 5, Color("7a5638"))
+				k.drop(at + lean * Vector3(0, -0.3, 0), at + lean * Vector3(0.13 * s, -0.46, 0), 0.05, 0.02, dark, true)
+				k.ball(at + lean * Vector3(0.09 * s, 0.17, 0.08), Vector3(0.034, 0.034, 0.02), WHITE, Basis.IDENTITY, 6)
+				k.ball(at + lean * Vector3(0.094 * s, 0.17, 0.097), Vector3.ONE * 0.017, DARK, Basis.IDENTITY, 5)
+			var strap: Array = []
+			for i in 7:
+				strap.append(fig.body_at(1.5 - i * 0.5, 0.58 - i * 0.05, 0.036))
+			k.chain(strap, [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02], func(_i: int) -> Color: return LEATHER)
 		"leaf_wings", "moth_wings", "light_wings":
 			for s: float in [-1.0, 1.0]:
-				var up := Vector3(0.05 * s, 0.8, 0.27)
-				var low := Vector3(0.05 * s, 0.68, 0.28)
+				var up := fig.body_at(PI - 0.15 * s, 0.5, 0.01)
+				var low := fig.body_at(PI - 0.15 * s, 0.4, 0.01)
 				match id:
 					"leaf_wings":
-						_petal(k, up, Vector3(0.62 * s, 1.14, 0.46), 0.17, c, c.darkened(0.22), c.lightened(0.35))
-						_petal(k, low, Vector3(0.46 * s, 0.36, 0.44), 0.13, c.darkened(0.08), c.darkened(0.28), c.lightened(0.3))
+						_petal(k, up, up + Vector3(0.48 * s, 0.3, 0.16), 0.14, c, c.darkened(0.16), c.lightened(0.35))
+						_petal(k, low, low + Vector3(0.36 * s, -0.22, 0.14), 0.11, c.darkened(0.05), c.darkened(0.2), c.lightened(0.3))
 					"moth_wings":
-						var brown := Color("6b4630")
-						_petal(k, up, Vector3(0.64 * s, 1.08, 0.46), 0.25, c, brown, c.darkened(0.12))
-						_petal(k, low, Vector3(0.44 * s, 0.32, 0.44), 0.19, c.darkened(0.06), brown, c.darkened(0.16))
-						for spot: Array in [[up.lerp(Vector3(0.64 * s, 1.08, 0.46), 0.6), 1.0], [low.lerp(Vector3(0.44 * s, 0.32, 0.44), 0.6), 0.75]]:
-							for ring: Array in [[0.085, 0.012, brown], [0.06, 0.016, GOLD], [0.032, 0.02, DARK]]:
-								var n := Vector3(-0.3 * s, 0, 1).normalized()
-								k.rod(spot[0] - n * ring[1], spot[0] + n * ring[1], ring[0] * spot[1], ring[0] * spot[1], 9, ring[2])
+						var brown := Color("8a5f3f")
+						for w: Array in [[up, up + Vector3(0.48 * s, 0.26, 0.16), 0.2, 1.0], [low, low + Vector3(0.33 * s, -0.22, 0.13), 0.15, 0.75]]:
+							_petal(k, w[0], w[1], w[2], c, brown, c.darkened(0.12))
+							var spot: Vector3 = w[0].lerp(w[1], 0.6)
+							for ring: Array in [[0.07, 0.012, brown], [0.048, 0.018, GOLD], [0.026, 0.023, DARK]]:
+								k.ball(spot, Vector3(ring[0] * w[3], ring[0] * w[3], ring[1]), ring[2], Basis(Vector3.UP, -0.3 * s), 6)
 					"light_wings":
-						var main := MeshKit.glow(c.lightened(0.25), 0.55)
-						var edge := MeshKit.glow(Color.WHITE, 0.9)
-						_petal(k, up, Vector3(0.7 * s, 1.12, 0.48), 0.085, main, edge, edge)
-						_petal(k, up.lerp(low, 0.5), Vector3(0.7 * s, 0.8, 0.5), 0.075, main, edge, edge)
-						_petal(k, low, Vector3(0.5 * s, 0.46, 0.46), 0.06, main, edge, edge)
+						var main := MeshKit.glow(c.lightened(0.3), 0.5)
+						var edge := MeshKit.glow(Color.WHITE, 0.8)
+						_petal(k, up, up + Vector3(0.52 * s, 0.3, 0.17), 0.075, main, edge, edge)
+						_petal(k, up.lerp(low, 0.5), up + Vector3(0.54 * s, 0.02, 0.18), 0.065, main, edge, edge)
+						_petal(k, low, low + Vector3(0.38 * s, -0.17, 0.14), 0.055, main, edge, edge)
 
 
 ## A flat wing shaped like a petal, with an edge and a vein in other colours.
-static func _petal(k: MeshKit, root: Vector3, tip: Vector3, wide: float, c: Color, edge: Color, vein: Color) -> void:
+static func _petal(k: Soft, root: Vector3, tip: Vector3, wide: float, c: Color, edge: Color, vein: Color) -> void:
 	var along := tip - root
 	var side := along.cross(Vector3(0, 0, 1)).normalized()
-	var n := 8
-	for i in n:
-		var t0 := float(i) / n
-		var t1 := float(i + 1) / n
-		var w0 := wide * sin(PI * pow(t0, 1.25)) + 0.015 * (1.0 - t0)
-		var w1 := wide * sin(PI * pow(t1, 1.25)) + 0.015 * (1.0 - t1)
-		var p := root + along * t0
-		var q := root + along * t1
-		for s: float in [-1.0, 1.0]:
-			for band: Array in [[0.0, 0.74, c.darkened(0.05 * (i % 2))], [0.74, 1.0, edge]]:
-				var a: Vector3 = p + side * s * w0 * band[0]
-				var b: Vector3 = q + side * s * w1 * band[0]
-				var d: Vector3 = q + side * s * w1 * band[1]
-				var e: Vector3 = p + side * s * w0 * band[1]
-				k.fin(a, b, d, band[2])
-				k.fin(a, d, e, band[2])
-	k.rod(root, root + along * 0.86, 0.012, 0.004, 4, vein)
+	var rows: Array = []
+	for i in 11:
+		var t := i / 10.0
+		var w := wide * sin(PI * pow(t, 1.2)) + 0.012 * (1.0 - t)
+		var row: Array[Vector3] = []
+		for x: float in [-1.0, -0.78, 0.0, 0.78, 1.0]:
+			row.append(root + along * t + side * w * x + Vector3(0, 0, -0.03 * (1.0 - x * x) * sin(PI * t)))
+		rows.append(row)
+	k.sheet(rows, func(i: int, j: int) -> Color: return edge if j in [0, 3] or i == 9 else c, root - Vector3(0, 0, 1), false, true)
+	k.limb(root, root + along * 0.85 + Vector3(0, 0, -0.01), 0.013, 0.005, vein, true, 6)
 
 
 # ------------------------------------------------------------------ faces
 
-static func _glasses(k: MeshKit, id: String, c: Color, animal: String) -> void:
-	var at := Vector3(0.15, 0.275, -0.335)
-	match animal:
-		"rhino": at = Vector3(0.2, 0.3, -0.3)
-		"sheep": at = Vector3(0.13, 0.25, -0.34)
-		"human": at = Vector3(0.125, 0.255, -0.31)
-	var frame := func(r: float) -> void:
+static func _glasses(k: Soft, fig: Figure, look: Dictionary, id: String, c: Color) -> void:
+	var wide := 0.5 if look.animal == "rhino" else 0.42
+	var arms := func(color: Color) -> void:
 		for s: float in [-1.0, 1.0]:
-			for i in 10:
-				var a := TAU * i / 10.0
-				var b := TAU * (i + 1) / 10.0
-				var p := Vector3(at.x * s, at.y, at.z)
-				k.rod(p + Vector3(cos(a) * r, sin(a) * r, 0), p + Vector3(cos(b) * r, sin(b) * r, 0), 0.012, 0.012, 4, c, false)
-			k.rod(Vector3((at.x + r) * s, at.y + 0.01, at.z), Vector3(0.335 * s, at.y + 0.04, 0.02), 0.011, 0.011, 4, c)
-		k.rod(Vector3(-at.x + r, at.y + 0.01, at.z), Vector3(at.x - r, at.y + 0.01, at.z), 0.011, 0.011, 4, c)
-	match id:
-		"round_glasses":
-			frame.call(0.098)
-		"sunglasses", "heart_glasses", "star_glasses":
-			for s: float in [-1.0, 1.0]:
-				var p := Vector3(at.x * s, at.y, at.z)
-				if id == "sunglasses":
-					k.blob(p, Vector3(0.11, 0.08, 0.022), c, 4, 8)
-					k.blob(p + Vector3(-0.035, 0.028, -0.02), Vector3(0.025, 0.014, 0.008), MeshKit.glow(Color.WHITE, 0.4), 3, 5)
-				elif id == "heart_glasses":
-					_heart(k, p + Vector3(0, 0.02, 0), 0.13, c)
-					k.blob(p + Vector3(-0.04, 0.055, -0.035), Vector3(0.02, 0.014, 0.008), MeshKit.glow(Color.WHITE, 0.4), 3, 5)
-				else:
-					for i in 5:
-						var a := TAU * i / 5.0 + PI / 2
-						for z: float in [-0.018, 0.018]:
-							for turn: float in [0.63, -0.63]:
-								k.fin(p + Vector3(cos(a), sin(a), 0) * 0.125, p + Vector3(cos(a + turn) * 0.058, sin(a + turn) * 0.058, 0), p + Vector3(0, 0, z), c.lightened(0.08 if turn > 0.0 else 0.0))
-				k.rod(Vector3((at.x + 0.08) * s, at.y + 0.02, at.z), Vector3(0.335 * s, at.y + 0.04, 0.02), 0.011, 0.011, 4, c.darkened(0.2))
-			k.rod(Vector3(-at.x + 0.08, at.y + 0.015, at.z), Vector3(at.x - 0.08, at.y + 0.015, at.z), 0.012, 0.012, 4, c.darkened(0.2))
-		"eye_patch":
-			k.blob(Vector3(at.x, at.y, at.z + 0.01), Vector3(0.085, 0.095, 0.03), c, 4, 8)
-			k.rod(Vector3(at.x + 0.06, at.y + 0.05, at.z + 0.02), Vector3(0.33, 0.38, 0.05), 0.014, 0.014, 4, c)
-			k.rod(Vector3(at.x - 0.05, at.y + 0.06, at.z + 0.01), Vector3(-0.16, 0.47, -0.2), 0.014, 0.014, 4, c)
-			k.rod(Vector3(-0.16, 0.47, -0.2), Vector3(-0.32, 0.42, 0.05), 0.014, 0.014, 4, c)
-		"blush":
-			for s: float in [-1.0, 1.0]:
-				k.blob(Vector3((at.x + 0.075) * s, at.y - 0.115, at.z + 0.085), Vector3(0.062, 0.034, 0.045), c, 4, 8)
-				for i in 2:
-					k.box(Vector3((at.x + 0.06 + i * 0.032) * s, at.y - 0.112, at.z + 0.035 + 0.012 * i), Vector3(0.011, 0.035, 0.012), c.darkened(0.18), Basis(Vector3.BACK, -0.3))
-		"goggles":
-			for s: float in [-1.0, 1.0]:
-				var p := Vector3(0.125 * s, 0.43, -0.265)
-				k.rod(p + Vector3(0, -0.01, 0.03), p + Vector3(0, 0.03, -0.045), 0.105, 0.095, 10, Color("7a5638"))
-				k.rod(p + Vector3(0, 0.028, -0.04), p + Vector3(0, 0.034, -0.052), 0.074, 0.07, 10, MeshKit.glow(c, 0.25))
-				k.rod(Vector3(0.21 * s, 0.44, -0.22), Vector3(0.34 * s, 0.38, 0.06), 0.028, 0.028, 4, DARK)
-		"monocle":
-			for i in 12:
-				var a := TAU * i / 12.0
-				var b := TAU * (i + 1) / 12.0
-				var p := Vector3(at.x, at.y, at.z)
-				k.rod(p + Vector3(cos(a), sin(a), 0) * 0.1, p + Vector3(cos(b), sin(b), 0) * 0.1, 0.013, 0.013, 4, c, false)
-			for i in 5:
-				k.blob(Vector3(at.x + 0.1 + 0.012 * i, at.y - 0.08 - 0.045 * i, at.z + 0.02 + 0.02 * i), Vector3.ONE * 0.011, c, 3, 5)
+			k.chain([fig.head_at((wide + 0.2) * s, 0.0, 0.03), fig.head_at(1.0 * s, 0.05, 0.016), fig.head_at(1.4 * s, 0.1, 0.012)], [0.011, 0.011, 0.011], func(_i: int) -> Color: return color)
+		k.chain([fig.head_at(-wide + 0.2, 0.0, 0.045), fig.head_at(0.0, 0.03, 0.05), fig.head_at(wide - 0.2, 0.0, 0.045)], [0.011, 0.011, 0.011], func(_i: int) -> Color: return color)
+	for s: float in [-1.0, 1.0]:
+		var t := fig.on_head(wide * s, -0.03, 0.03)
+		match id:
+			"round_glasses": k.arc(t, Vector2(0.092, 0.092), 0.0, TAU, 0.011, c, 16)
+			"sunglasses":
+				Critter._disc(k, t, 0, 0, 0.098, 0.075, 0.0, c, 0.02)
+				Critter._disc(k, t, 0.035, 0.028, 0.024, 0.012, 0.018, MeshKit.glow(Color.WHITE, 0.3), 0.006, 0.4, 5)
+			"heart_glasses":
+				k.heart(t * Vector3(0, -0.005, 0.01), 0.096, c, t.basis)
+				Critter._disc(k, t, 0.045, 0.045, 0.018, 0.012, 0.03, MeshKit.glow(Color.WHITE, 0.3), 0.006, 0.4, 5)
+			"star_glasses": k.star(t * Vector3(0, 0, 0.012), 0.115, c, t.basis)
+			"eye_patch":
+				if s > 0.0:
+					Critter._disc(k, t, 0, 0, 0.082, 0.09, -0.005, c, 0.024)
+					for way: Array in [[wide, 0.0, 1.4, 0.35], [wide, 0.0, -0.9, 0.62]]:
+						var line: Array = []
+						var thick: Array = []
+						for i in 7:
+							line.append(fig.head_at(lerpf(way[0], way[2], i / 6.0), lerpf(way[1], way[3], i / 6.0), 0.012))
+							thick.append(0.012)
+						k.chain(line, thick, func(_i: int) -> Color: return c)
+			"blush":
+				var cheek := fig.on_head(0.66 * s, -0.31, 0.008)
+				Critter._disc(k, cheek, 0, 0, 0.072, 0.045, 0.0, c, 0.008)
+				for i in 3:
+					k.limb(cheek * Vector3(0.028 * (i - 1) + 0.008, 0.016, -0.01), cheek * Vector3(0.028 * (i - 1) - 0.008, -0.016, -0.01), 0.006, 0.006, c.darkened(0.2), true, 5)
+			"goggles":
+				var up := fig.on_head(0.33 * s, 0.5, 0.02)
+				Critter._disc(k, up, 0, 0, 0.1, 0.1, 0.0, LEATHER, 0.045)
+				Critter._disc(k, up, 0, 0, 0.074, 0.074, 0.03, MeshKit.glow(c, 0.2), 0.022)
+				Critter._disc(k, up, 0.025, 0.028, 0.018, 0.014, 0.05, MeshKit.glow(Color.WHITE, 0.4), 0.006, 0.3, 5)
+			"monocle":
+				if s > 0.0:
+					k.arc(t, Vector2(0.088, 0.088), 0.0, TAU, 0.013, c, 16)
+					for i in 6:
+						k.ball(fig.head_at(wide + 0.22 + 0.05 * i, -0.2 - 0.1 * i, 0.03), Vector3.ONE * 0.01, c, Basis.IDENTITY, 5)
+	if id in ["round_glasses", "sunglasses", "heart_glasses", "star_glasses"]:
+		arms.call(c if id == "round_glasses" else c.darkened(0.18))
+	elif id == "goggles":
+		var strap: Array = []
+		var thick: Array = []
+		for i in 13:
+			strap.append(fig.head_at(0.6 + (TAU - 1.2) * i / 12.0, 0.42, 0.014))
+			thick.append(0.024)
+		k.chain(strap, thick, func(_i: int) -> Color: return DARK)
 
 
 # ------------------------------------------------------------------ hats
 
-static func _hat(k: MeshKit, id: String, c: Color, animal: String) -> void:
-	var dark := c.darkened(0.22)
-	# Wool and manes are higher than bare heads.
-	var up := 0.05 if animal == "sheep" else (0.02 if animal == "human" else 0.0)
-	var top := Vector3(0, 0.47 + up, 0)
-	var dome := func(r: float, high: float, at: Vector3, paint: Callable) -> void:
-		var rings := []
-		for i in 5:
-			var t := i / 4.0
-			rings.append([at + Vector3(0, high * sin(t * PI / 2), 0), r * cos(t * PI / 2) + 0.004, r * cos(t * PI / 2) + 0.004])
-		Critter.tube(k, rings, 12, paint)
-	var brim := func(at: Vector3, r0: float, r1: float, droop: float, paint: Callable) -> void:
-		Critter.tube(k, [[at, r0, r0], [at + Vector3(0, -droop, 0), r1, r1]], 14, paint, true)
-	var plain := func(i: int, s: int) -> Color: return c.darkened(0.04 * ((i + s) % 2))
+static func _hat(k: Soft, fig: Figure, look: Dictionary, id: String, c: Color) -> void:
+	var dark := c.darkened(0.16)
+	var hair := Critter.shape_of(look, "hair")
+	# Hats sit on the hair, not in it.
+	var puff := 0.1 if hair in ["wool", "curls"] else (0.052 if hair in ["bob", "long", "ponytail", "twin", "braid", "buns", "spiky", "fringe"] else 0.03)
+	if puff == 0.052 and id not in ["flower_crown", "headphones", "big_bow", "crown", "party_hat"]:
+		puff = 0.078
+	var top := Vector3(0, 0.34 + fig.skull.y + puff, 0.01)
+	var dome := func(low: float, color: Color, out := 0.0) -> void:
+		Critter.cap(k, fig, func(_yaw: float) -> float: return low, puff + out, color, 7, 26, true)
+	var band := func(pitch: float, thick: float, color: Color, out := 0.0) -> void:
+		var p := fig.head_at(PI / 2, pitch, puff + out)
+		var z := fig.head_at(PI, pitch, puff + out).z
+		k.ring(Vector3(0, p.y, 0), Vector2(p.x, z), thick, color)
+	var brim := func(pitch: float, wide: float, droop: float, color: Color, two := Color(0, 0, 0, 0)) -> void:
+		var rows: Array = []
+		for i in 4:
+			var row: Array[Vector3] = []
+			for j in 30:
+				var a := TAU * j / 30.0
+				var p := fig.head_at(a, pitch, puff)
+				var t := i / 3.0
+				row.append(p + Vector3(sin(a), 0, -cos(a)) * wide * t + Vector3(0, -droop * t * t + 0.006 * cos(a * 3.0) * t, 0))
+			rows.append(row)
+		k.sheet(rows, func(i: int, j: int) -> Color: return two if two.a > 0.0 and (i == 2 or j % 2) else color, Vector3(0, -2, 0), true, true)
+	# Things that stand on top of the head.
 	match id:
 		"cap":
-			dome.call(0.265, 0.2, top - Vector3(0, 0.03, 0), func(_i: int, s: int) -> Color: return WHITE if s in [0, 11] else plain.call(0, s))
-			k.blob(top + Vector3(0, -0.015, -0.3), Vector3(0.18, 0.022, 0.15), dark, 4, 10)
-			k.blob(top + Vector3(0, 0.175, 0), Vector3.ONE * 0.025, dark, 3, 6)
+			dome.call(0.5, c)
+			k.ball(top, Vector3(0.03, 0.02, 0.03), dark, Basis.IDENTITY, 5)
+			var peak: Array = []
+			for i in 4:
+				var row: Array[Vector3] = []
+				for j in 11:
+					var yaw := (j - 5) * 0.16
+					var p := fig.head_at(yaw, 0.48, puff)
+					row.append(p + Vector3(sin(yaw) * 0.3, -0.02 * i, -0.2 * cos(yaw * 1.5)) * (i / 3.0))
+				peak.append(row)
+			k.sheet(peak, func(_i: int, _j: int) -> Color: return dark, Vector3(0, -2, 0), false, true)
+			Critter._disc(k, fig.on_head(0, 0.78, puff), 0, 0, 0.075, 0.07, 0.0, WHITE, 0.01)
 		"straw_hat":
-			dome.call(0.23, 0.2, top, func(i: int, s: int) -> Color: return Color("8f2f45") if i == 0 else c.darkened(0.06 * ((i + s) % 2)))
-			brim.call(top + Vector3(0, 0.005, 0), 0.22, 0.46, 0.045, func(_i: int, s: int) -> Color: return c.darkened(0.08 * (s % 2)))
+			dome.call(0.72, c)
+			brim.call(0.72, 0.25, 0.05, c, c.darkened(0.07))
+			band.call(0.76, 0.028, Color("c9485b"))
 		"beanie":
-			dome.call(0.285, 0.24, top - Vector3(0, 0.03, 0), func(_i: int, s: int) -> Color: return c if s % 2 else c.darkened(0.1))
-			for i in 12:
-				var a := TAU * i / 12.0
-				var b := TAU * (i + 1) / 12.0
-				k.rod(top + Vector3(sin(a) * 0.285, -0.02, cos(a) * 0.285), top + Vector3(sin(b) * 0.285, -0.02, cos(b) * 0.285), 0.045, 0.045, 5, dark, false)
-			k.blob(top + Vector3(0, 0.25, 0), Vector3.ONE * 0.075, WHITE, 4, 7)
+			dome.call(0.52, c)
+			band.call(0.54, 0.045, dark)
+			k.ball(top + Vector3(0, 0.045, 0), Vector3.ONE * 0.08, WHITE)
 		"beret":
-			k.blob(top + Vector3(0.04, 0.06, 0.02), Vector3(0.31, 0.085, 0.29), c, 5, 11)
-			k.rod(top + Vector3(0.05, 0.13, 0.02), top + Vector3(0.07, 0.19, 0.02), 0.014, 0.008, 4, dark)
+			k.ball(top + Vector3(0.05, -0.035, 0.0), Vector3(0.34, 0.095, 0.32), c, Basis(Vector3.BACK, -0.14), 9)
+			k.limb(top + Vector3(0.06, 0.04, 0), top + Vector3(0.075, 0.1, 0), 0.016, 0.011, dark)
 		"big_bow":
-			_bow(k, top + Vector3(0.0, 0.1, 0.02), 0.2, c)
+			k.bow(top + Vector3(0, 0.03, -0.04), 0.2, c, Basis(Vector3.RIGHT, 0.15))
 		"flower_crown":
-			for i in 11:
-				var a := TAU * i / 11.0
-				var p := top + Vector3(sin(a) * 0.275, 0.005 + 0.015 * (i % 2), cos(a) * 0.26)
-				k.rod(p, top + Vector3(sin(a + 0.57) * 0.275, 0.0, cos(a + 0.57) * 0.26), 0.018, 0.018, 4, Color("5f9c48"), false)
-				var petal: Color = [c, WHITE, c.lightened(0.25)][i % 3]
-				for j in 5:
-					var b := TAU * j / 5.0
-					k.blob(p + Vector3(cos(b) * 0.034, 0.03 + sin(b) * 0.034, 0).rotated(Vector3.UP, a + PI), Vector3(0.026, 0.026, 0.018), petal, 3, 5)
-				k.blob(p + Vector3(sin(a) * 0.014, 0.03, cos(a) * 0.014), Vector3.ONE * 0.02, GOLD, 3, 5)
+			for i in 12:
+				var yaw := TAU * i / 12.0
+				var t := fig.on_head(yaw, 0.66, puff)
+				k.ball(t.origin, Vector3(0.06, 0.03, 0.03), Color("7cb461"), t.basis, 5)
+				k.flower(t * Vector3(0, 0.012, -0.02), 0.062 if i % 2 else 0.05, [c, WHITE, c.lightened(0.3)][i % 3], GOLD, t.basis)
 		"frog_hat":
-			dome.call(0.29, 0.2, top - Vector3(0, 0.03, 0), plain)
-			_ring_at(k, top - Vector3(0, 0.03, 0), 0.285, 0.026, dark)
+			dome.call(0.44, c)
+			band.call(0.45, 0.026, dark)
 			for s: float in [-1.0, 1.0]:
-				k.blob(top + Vector3(0.12 * s, 0.17, -0.13), Vector3.ONE * 0.075, c, 5, 8)
-				k.blob(top + Vector3(0.125 * s, 0.18, -0.175), Vector3(0.05, 0.05, 0.035), WHITE, 4, 7)
-				k.blob(top + Vector3(0.125 * s, 0.18, -0.205), Vector3(0.024, 0.03, 0.016), DARK, 3, 6)
-				k.blob(top + Vector3(0.17 * s, 0.055, -0.225), Vector3(0.035, 0.02, 0.02), Color("f2a3ad"), 3, 6)
-			k.box(top + Vector3(0, 0.07, -0.262), Vector3(0.13, 0.014, 0.02), dark)
+				var eye := fig.head_at(0.45 * s, 0.98, puff + 0.04)
+				k.ball(eye, Vector3.ONE * 0.085, c)
+				k.ball(eye + Vector3(0, 0.005, -0.045), Vector3(0.055, 0.055, 0.045), WHITE)
+				k.ball(eye + Vector3(0, 0.005, -0.083), Vector3(0.028, 0.034, 0.014), DARK, Basis.IDENTITY, 6)
+				Critter._disc(k, fig.on_head(0.55 * s, 0.6, puff), 0, 0, 0.036, 0.022, 0.0, Color("ff9fae"), 0.008, 0.0, 5)
+			var m := fig.on_head(0, 0.66, puff + 0.004)
+			k.arc(m * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)), Vector2(0.085, 0.036), PI * 1.05, PI * 1.95, 0.009, c.darkened(0.45))
 		"headphones":
-			var w := 0.12 if animal == "sheep" else (0.05 if animal == "lion" else 0.0)
-			for i in 9:
-				var a := -1.45 + i * 0.3222
-				var b := a + 0.3222
-				k.rod(Vector3(sin(a) * (0.375 + w), 0.24 + cos(a) * (0.34 + w), 0.02), Vector3(sin(b) * (0.375 + w), 0.24 + cos(b) * (0.34 + w), 0.02), 0.026, 0.026, 5, dark, false)
+			var line: Array = []
+			var thick: Array = []
+			for i in 13:
+				var a := -PI / 2 + PI * i / 12.0
+				line.append(Figure.HEAD + Vector3(sin(a) * (fig.skull.x + puff + 0.05), cos(a) * (fig.skull.y + puff + 0.025), 0.02))
+				thick.append(0.027)
+			k.chain(line, thick, func(_i: int) -> Color: return dark)
 			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.34 * s, 0.26, 0.02), Vector3((0.43 + w) * s, 0.26, 0.02), 0.1, 0.085, 9, c)
-				k.rod(Vector3((0.43 + w) * s, 0.26, 0.02), Vector3((0.44 + w) * s, 0.26, 0.02), 0.05, 0.045, 8, MeshKit.glow(WHITE, 0.4))
+				var at := Vector3((fig.skull.x + puff + 0.045) * s, 0.33, 0.02)
+				k.ball(at, Vector3(0.06, 0.12, 0.12), c)
+				k.ball(at + Vector3(0.03 * s, 0, 0), Vector3(0.045, 0.07, 0.07), MeshKit.glow(c.lightened(0.5), 0.25))
 		"bucket_hat":
-			Critter.tube(k, [[top - Vector3(0, 0.02, 0), 0.29, 0.28], [top + Vector3(0, 0.15, 0), 0.23, 0.22], [top + Vector3(0, 0.16, 0), 0.0, 0.0]], 12, plain)
-			brim.call(top - Vector3(0, 0.015, 0), 0.28, 0.4, 0.085, func(_i: int, s: int) -> Color: return dark if s % 2 else c.darkened(0.14))
+			dome.call(0.52, c)
+			brim.call(0.54, 0.12, 0.085, dark)
+			band.call(0.6, 0.014, dark, 0.004)
 			# A fly and a hook in the band.
-			k.rod(top + Vector3(0.14, 0.05, -0.255), top + Vector3(0.21, 0.08, -0.225), 0.012, 0.004, 4, Color("c8ccd4"))
-			k.blob(top + Vector3(0.13, 0.05, -0.265), Vector3(0.03, 0.018, 0.018), Color("e2604f"), 3, 6)
-			k.fin(top + Vector3(0.13, 0.05, -0.27), top + Vector3(0.1, 0.12, -0.28), top + Vector3(0.16, 0.12, -0.27), GOLD)
-		"party_hat":
-			k.rod(top + Vector3(0, 0.0, 0), top + Vector3(0.03, 0.42, 0.02), 0.17, 0.01, 10, c)
-			for i in 9:
-				var t := 0.08 + i * 0.09
-				var a := i * 2.4
-				var r := 0.17 * (1.0 - t) + 0.012
-				k.blob(top + Vector3(sin(a) * r + 0.03 * t, 0.42 * t, cos(a) * r), Vector3.ONE * 0.024, [WHITE, GOLD, Color("f4a6c0")][i % 3], 3, 5)
-			k.blob(top + Vector3(0.03, 0.44, 0.02), Vector3.ONE * 0.055, WHITE, 4, 7)
-		"witch_hat":
-			brim.call(top + Vector3(0, 0.0, 0), 0.2, 0.47, 0.03, func(_i: int, s: int) -> Color: return c.darkened(0.06 * (s % 2)))
-			k.rod(top - Vector3(0, 0.01, 0), top + Vector3(0.0, 0.22, 0.03), 0.245, 0.15, 10, c)
-			k.rod(top + Vector3(0, 0.22, 0.03), top + Vector3(0.05, 0.41, 0.09), 0.15, 0.07, 9, c.darkened(0.04))
-			k.rod(top + Vector3(0.05, 0.41, 0.09), top + Vector3(0.19, 0.49, 0.15), 0.07, 0.005, 7, c.darkened(0.08))
-			k.rod(top + Vector3(0, 0.005, 0), top + Vector3(0, 0.06, 0.008), 0.253, 0.235, 10, Color("a77bd1"))
-			k.box(top + Vector3(0, 0.035, -0.245), Vector3(0.075, 0.065, 0.03), GOLD)
-		"pirate_hat":
-			dome.call(0.25, 0.16, top - Vector3(0, 0.01, 0), plain)
+			var t := fig.on_head(0.5, 0.6, puff + 0.03)
+			k.ball(t.origin, Vector3(0.026, 0.018, 0.018), Color("e2604f"), Basis.IDENTITY, 5)
 			for s: float in [-1.0, 1.0]:
-				k.fin(top + Vector3(0.36 * s, 0.03, -0.16), top + Vector3(0, -0.02, -0.29), top + Vector3(0, 0.3, -0.24), c)
-				k.fin(top + Vector3(0.36 * s, 0.03, -0.16), top + Vector3(0, 0.3, -0.24), top + Vector3(0.22 * s, 0.22, -0.2), c.darkened(0.06))
-				k.fin(top + Vector3(0.36 * s, 0.03, -0.16), top + Vector3(0, -0.01, 0.29), top + Vector3(0.12 * s, 0.18, 0.24), dark)
-				k.rod(top + Vector3(0.36 * s, 0.035, -0.165), top + Vector3(0.22 * s, 0.225, -0.205), 0.014, 0.014, 4, GOLD)
-				k.rod(top + Vector3(0.22 * s, 0.225, -0.205), top + Vector3(0, 0.305, -0.245), 0.014, 0.014, 4, GOLD)
-				k.blob(top + Vector3(0.028 * s, 0.135, -0.285), Vector3(0.018, 0.02, 0.012), DARK, 3, 5)
-				k.rod(top + Vector3(-0.08 * s, 0.03, -0.29), top + Vector3(0.08 * s, 0.085, -0.28), 0.014, 0.014, 4, WHITE)
-			k.blob(top + Vector3(0, 0.125, -0.265), Vector3(0.058, 0.055, 0.025), WHITE, 4, 8)
+				k.drop(t.origin, t * Vector3(0.03 * s, 0.065, -0.012), 0.015, 0.008, GOLD if s > 0.0 else Color("a9d8f5"), true)
+		"party_hat":
+			k.drop(top + Vector3(0, -0.09, -0.02), top + Vector3(0.03, 0.33, -0.01), 0.15, 0.15, c)
+			for i in 8:
+				var t := 0.28 + i * 0.075
+				var a := i * 2.4
+				var r := 0.15 * sin(PI * pow(t, 0.52)) + 0.004
+				k.ball(top + Vector3(sin(a) * r + 0.03 * t, -0.09 + 0.42 * t, -0.02 - cos(a) * r), Vector3.ONE * 0.021, [WHITE, GOLD, Color("ffb3c8")][i % 3], Basis.IDENTITY, 5)
+			k.ball(top + Vector3(0.03, 0.33, -0.01), Vector3.ONE * 0.052, WHITE, Basis.IDENTITY, 6)
+		"witch_hat":
+			brim.call(0.66, 0.26, 0.02, c)
+			dome.call(0.64, c, 0.01)
+			k.limb(top + Vector3(0, -0.06, 0), top + Vector3(0.0, 0.14, 0.02), 0.2, 0.12, c, false, 16)
+			k.limb(top + Vector3(0, 0.14, 0.02), top + Vector3(0.05, 0.28, 0.05), 0.12, 0.065, c)
+			k.drop(top + Vector3(0.045, 0.25, 0.05), top + Vector3(0.22, 0.36, 0.1), 0.06, 0.06, c)
+			band.call(0.72, 0.03, Color("a77bd1"), 0.012)
+			k.star(fig.on_head(0, 0.76, puff + 0.06).origin, 0.052, GOLD)
+		"pirate_hat":
+			dome.call(0.6, c)
+			var rows: Array = []
+			for i in 4:
+				var row: Array[Vector3] = []
+				for j in 13:
+					var yaw := (j - 6) * 0.22
+					var t := i / 3.0
+					var p := fig.head_at(yaw, 0.56, puff + 0.012)
+					row.append(p + Vector3(sin(yaw) * 0.1, (0.11 + 0.15 * cos(yaw * 1.15)), -0.05) * t)
+				rows.append(row)
+			k.sheet(rows, func(i: int, _j: int) -> Color: return GOLD if i == 2 else c, Figure.HEAD, false, true)
+			var skull := fig.head_at(0, 0.56, puff) + Vector3(0, 0.12, -0.06)
+			k.ball(skull, Vector3(0.056, 0.05, 0.022), WHITE, Basis.IDENTITY, 7)
+			k.ball(skull + Vector3(0, -0.045, 0), Vector3(0.03, 0.022, 0.018), WHITE, Basis.IDENTITY, 5)
+			for s: float in [-1.0, 1.0]:
+				k.ball(skull + Vector3(0.022 * s, 0, -0.018), Vector3(0.014, 0.017, 0.01), DARK, Basis.IDENTITY, 5)
 		"lantern_hat":
-			dome.call(0.28, 0.2, top - Vector3(0, 0.03, 0), plain)
-			_ring_at(k, top - Vector3(0, 0.03, 0), 0.28, 0.026, dark)
-			var arm := [top + Vector3(0, 0.16, -0.06), top + Vector3(0, 0.32, -0.12), top + Vector3(0, 0.38, -0.28), top + Vector3(0, 0.31, -0.4)]
-			for i in 3:
-				k.rod(arm[i], arm[i + 1], 0.02, 0.016, 5, dark)
-			k.blob(top + Vector3(0, 0.24, -0.41), Vector3.ONE * 0.07, MeshKit.glow(Color("7dffcf"), 1.0), 5, 8)
+			dome.call(0.46, c)
+			band.call(0.47, 0.028, dark)
+			k.chain([top + Vector3(0, -0.02, -0.02), top + Vector3(0, 0.15, -0.06), top + Vector3(0, 0.22, -0.2), top + Vector3(0, 0.17, -0.33)], [0.026, 0.021, 0.018, 0.016], func(_i: int) -> Color: return dark)
+			k.ball(top + Vector3(0, 0.1, -0.35), Vector3.ONE * 0.075, MeshKit.glow(Color("9dffd6"), 0.9))
 		"diving_helmet":
 			# Open in front, so the face is still there.
-			for i in 11:
-				var a := 0.62 + i * (TAU - 1.24) / 11.0
-				var b := a + (TAU - 1.24) / 11.0
-				for j in 5:
-					var t0 := -0.18 + j * 0.2
-					var t1 := t0 + 0.2
-					var point := func(u: float, t: float) -> Vector3:
-						var r := 0.44 * cos(clampf(t - 0.2, 0.0, 1.0) * PI / 2)
-						return Vector3(sin(u) * r, 0.16 + 0.48 * sin(t * PI / 2 * 0.98) + up, -cos(u) * r)
-					var tone := c.darkened(0.07 * ((i + j) % 2))
-					k.fin(point.call(a, t0), point.call(b, t0), point.call(b, t1), tone)
-					k.fin(point.call(a, t0), point.call(b, t1), point.call(a, t1), tone)
-			for i in 14:
-				var a := TAU * i / 14.0
-				var b := TAU * (i + 1) / 14.0
-				k.rod(Vector3(sin(a) * 0.27, 0.27 + cos(a) * 0.25, -0.37), Vector3(sin(b) * 0.27, 0.27 + cos(b) * 0.25, -0.37), 0.03, 0.03, 5, GOLD, false)
-				if i % 2 == 0:
-					k.blob(Vector3(sin(a) * 0.27, 0.27 + cos(a) * 0.25, -0.4), Vector3.ONE * 0.022, dark, 3, 5)
-			_ring_at(k, Vector3(0, 0.0, 0), 0.36, 0.045, GOLD)
-			k.rod(Vector3(0, 0.62 + up, 0.06), Vector3(0, 0.72 + up, 0.08), 0.05, 0.05, 7, GOLD)
+			var rows: Array = []
+			for i in 9:
+				var row: Array[Vector3] = []
+				for j in 25:
+					var yaw := lerpf(0.78, TAU - 0.78, j / 24.0)
+					row.append(Figure.HEAD + (fig.head_at(yaw, lerpf(-0.75, 1.5, i / 8.0)) - Figure.HEAD) * Vector3(1.22, 1.2, 1.22))
+				rows.append(row)
+			k.sheet(rows, func(_i: int, _j: int) -> Color: return c, Figure.HEAD, false, true)
+			var ring: Array = []
+			var thick: Array = []
+			for i in 21:
+				var a := TAU * i / 20.0
+				ring.append(Figure.HEAD + (fig.head_at(sin(a) * 0.8, cos(a) * 0.78 + 0.02) - Figure.HEAD) * 1.235)
+				thick.append(0.034)
+			k.chain(ring, thick, func(_i: int) -> Color: return GOLD)
+			for i in 8:
+				k.ball(ring[i * 20 / 8] * 1.0 + (ring[i * 20 / 8] - Figure.HEAD).normalized() * 0.03, Vector3.ONE * 0.02, dark, Basis.IDENTITY, 5)
+			k.ring(Vector3(0, 0.02, 0), Vector2(0.4, 0.37), 0.05, GOLD)
+			k.limb(Vector3(0, 0.76, 0.02), Vector3(0, 0.86, 0.03), 0.055, 0.055, GOLD)
 		"manta_hood":
-			dome.call(0.3, 0.2, top - Vector3(0, 0.03, 0), plain)
+			dome.call(0.5, c)
 			for s: float in [-1.0, 1.0]:
-				FishMesh.blade(k, top + Vector3(0.2 * s, 0.08, -0.14), top + Vector3(0.2 * s, 0.04, 0.16), top + Vector3(0.58 * s, -0.1, 0.06), Vector3(0.05 * s, 0.11, 0), c, WHITE, 5)
-				k.rod(top + Vector3(0.1 * s, 0.06, -0.27), top + Vector3(0.13 * s, 0.08, -0.38), 0.035, 0.008, 5, dark)
-				k.blob(top + Vector3(0.17 * s, 0.075, -0.225), Vector3.ONE * 0.028, WHITE, 4, 6)
-				k.blob(top + Vector3(0.175 * s, 0.075, -0.25), Vector3.ONE * 0.015, DARK, 3, 5)
-				k.blob(top + Vector3(0.1 * s, 0.15, 0.02), Vector3(0.06, 0.035, 0.1), WHITE, 4, 7)
-			k.rod(top + Vector3(0, 0.03, 0.27), top + Vector3(0, -0.06, 0.62), 0.03, 0.006, 5, dark)
+				k.drop(fig.head_at(0.9 * s, 0.75, puff - 0.06), fig.head_at(1.35 * s, 0.45, puff + 0.32), 0.15, 0.05, c, false, Vector3(0, 1, 0.2))
+				k.drop(fig.head_at(0.2 * s, 0.62, puff - 0.01), fig.head_at(0.26 * s, 0.5, puff + 0.12), 0.035, 0.03, dark, true)
+				k.ball(fig.head_at(0.5 * s, 0.7, puff + 0.005), Vector3.ONE * 0.03, WHITE, Basis.IDENTITY, 6)
+				k.ball(fig.head_at(0.5 * s, 0.7, puff + 0.027), Vector3.ONE * 0.016, DARK, Basis.IDENTITY, 5)
+				k.ball(fig.head_at(1.2 * s, 1.15, puff - 0.004), Vector3(0.05, 0.02, 0.07), WHITE, Basis.IDENTITY, 6)
+			k.chain([fig.head_at(PI, 0.55, puff), fig.head_at(PI, 0.45, puff + 0.15), fig.head_at(PI, 0.3, puff + 0.32)], [0.035, 0.024, 0.012], func(_i: int) -> Color: return dark)
 		"crown":
-			for i in 10:
-				var a := TAU * i / 10.0
-				var b := TAU * (i + 1) / 10.0
-				var m := (a + b) * 0.5
-				var p := top + Vector3(sin(a) * 0.2, 0.0, cos(a) * 0.2)
-				var q := top + Vector3(sin(b) * 0.2, 0.0, cos(b) * 0.2)
-				var lift := Vector3(0, 0.085, 0)
-				k.fin(p, q, q + lift, c)
-				k.fin(p, q + lift, p + lift, c)
-				k.fin(p + lift, q + lift, top + Vector3(sin(m) * 0.215, 0.2, cos(m) * 0.215), c.lightened(0.12))
-				k.blob(top + Vector3(sin(m) * 0.215, 0.205, cos(m) * 0.215), Vector3.ONE * 0.02, WHITE, 3, 5)
-				k.blob(top + Vector3(sin(m) * 0.205, 0.045, cos(m) * 0.205), Vector3.ONE * 0.024, [Color("e2604f"), Color("5a9bd4"), Color("7fb34f")][i % 3], 3, 6)
-
-
-static func _ring_at(k: MeshKit, at: Vector3, r: float, thick: float, c: Color) -> void:
-	for i in 12:
-		var a := TAU * i / 12.0
-		var b := TAU * (i + 1) / 12.0
-		k.rod(at + Vector3(sin(a) * r, 0, cos(a) * r), at + Vector3(sin(b) * r, 0, cos(b) * r), thick, thick, 5, c, false)
+			var rows: Array = []
+			for i in 3:
+				var row: Array[Vector3] = []
+				for j in 20:
+					var a := TAU * j / 20.0
+					row.append(top + Vector3(sin(a) * (0.18 + 0.02 * i), -0.07 + 0.085 * i + (0.075 if i == 2 and j % 4 == 0 else (-0.03 if i == 2 and j % 4 == 2 else 0.0)), -cos(a) * (0.18 + 0.02 * i)))
+				rows.append(row)
+			k.sheet(rows, func(_i: int, _j: int) -> Color: return c, top, true, true)
+			k.ring(top + Vector3(0, -0.06, 0), Vector2(0.185, 0.185), 0.022, dark)
+			for i in 5:
+				var a := TAU * i / 5.0
+				k.ball(top + Vector3(sin(a) * 0.222, 0.185, -cos(a) * 0.222), Vector3.ONE * 0.024, WHITE, Basis.IDENTITY, 5)
+				k.ball(top + Vector3(sin(a) * 0.2, 0.01, -cos(a) * 0.2), Vector3(0.026, 0.03, 0.026), [Color("ff6f86"), Color("5fb8ef"), Color("7fd08a")][i % 3], Basis.IDENTITY, 6)

@@ -1,10 +1,24 @@
 class_name Critter
 extends Node3D
-## Whoever you decided to be. Feet at the origin, facing -Z, a little over a metre
-## tall without ears. What there is to choose from is in wardrobe.gd, the clothes
-## themselves are in clothes.gd.
+## Whoever you decided to be: small, round and soft. Feet at the origin, facing -Z,
+## about a metre and a half without ears. What there is to choose from is in
+## wardrobe.gd, the shape underneath in figure.gd, the clothes in clothes.gd.
 
-const DARK := Color("2a2233")
+const DARK := Color("2b2230")
+const SCALE := 1.15
+
+## Parts that belong to an animal when you choose "Its own".
+const OWN := {
+	"otter": {"ears": "round", "tail": "otter", "pattern": "cheeks"}, "cat": {"ears": "cat", "tail": "cat", "pattern": "tabby"},
+	"dog": {"ears": "floppy", "tail": "puppy", "pattern": "patches"}, "fox": {"ears": "fox", "tail": "fox", "pattern": "cheeks"},
+	"wolf": {"ears": "wolf", "tail": "wolf", "pattern": "cheeks"}, "coyote": {"ears": "fox", "tail": "wolf", "pattern": "cheeks"},
+	"sheep": {"ears": "side", "tail": "bunny", "pattern": "plain", "hair": "wool"}, "rabbit": {"ears": "rabbit", "tail": "bunny", "pattern": "belly"},
+	"lion": {"ears": "round", "tail": "lion", "pattern": "belly", "hair": "mane"}, "cheetah": {"ears": "round", "tail": "ringed", "pattern": "spots"},
+	"rhino": {"ears": "small", "tail": "cat", "pattern": "belly", "horns": "nose"}, "dragon": {"ears": "fins", "tail": "dragon", "pattern": "belly", "horns": "dragon"},
+	"human": {"ears": "human", "tail": "none", "pattern": "plain", "hair": "bob"},
+}
+## Heads that are a little different.
+const HEADS := {"rabbit": Vector3(0.95, 1.0, 1.0), "fox": Vector3(1.03, 0.97, 1.0), "human": Vector3(0.94, 1.0, 0.96), "rhino": Vector3(1.0, 1.0, 1.04), "lion": Vector3(0.97, 0.98, 1.0)}
 
 var look := Wardrobe.plain()       # set before adding it, or call dress() later
 var head := Node3D.new()
@@ -15,28 +29,45 @@ var riding := false
 var asleep := false
 var sitting := false
 var talking := 0.0       # 0 to 1, how far the mouth is open
+var fig: Figure
 var _body := Node3D.new()
 var _legs: Array[Node3D] = []
+var _arms: Array[Node3D] = []
+var _ears: Array[Node3D] = []
 var _tail := Node3D.new()
+var _eyes := Node3D.new()
+var _mouth := Node3D.new()
 var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
 var _made: Array[MeshInstance3D] = []
+var _eye_line := 0.0
 var _t := 0.0
+var _clock := 0.0
+var _blink := 2.0
+var _bounce := 0.0
+var _lag := 0.0
+
+static var _felt: ShaderMaterial
 
 
 func _ready() -> void:
+	_body.scale = Vector3.ONE * SCALE
 	add_child(_body)
-	hand.position = Vector3(0.38, 0.64, -0.36)
-	_body.add_child(hand)
-	head.position = Vector3(0, 1.0, 0)
-	_body.add_child(head)
-	_tail.position = Vector3(0, 0.42, 0.2)
-	_body.add_child(_tail)
-	_body.add_child(_skirt)
-	for x: float in [-0.145, 0.145]:
-		var leg := Node3D.new()
-		leg.position = Vector3(x, 0.34, 0)
-		_body.add_child(leg)
-		_legs.append(leg)
+	head.position = Vector3(0, 0.64, 0)
+	for n: Node3D in [head, _tail, _skirt]:
+		_body.add_child(n)
+	head.add_child(_eyes)
+	head.add_child(_mouth)
+	for i in 2:
+		_legs.append(Node3D.new())
+		_arms.append(Node3D.new())
+		_ears.append(Node3D.new())
+		_body.add_child(_legs[i])
+		_body.add_child(_arms[i])
+		head.add_child(_ears[i])
+	hand.scale = Vector3.ONE / SCALE
+	_arms[1].add_child(hand)
+	_blink = randf_range(1.0, 4.0)
+	_clock = randf() * 20.0
 	_build()
 
 
@@ -50,417 +81,703 @@ func dress(with: Dictionary) -> void:
 		_build()
 
 
+## What they really have where it says "Its own".
+static func shape_of(with: Dictionary, key: String) -> String:
+	return OWN[with.animal].get(key, "none") if with[key] == "own" else with[key]
+
+
 func _build() -> void:
 	for mi in _made:
 		mi.queue_free()
 	_made.clear()
-	var torso := MeshKit.new()
-	var face := MeshKit.new()
-	var tail := MeshKit.new()
-	var skirt := MeshKit.new()
-	var legs: Array[MeshKit] = [MeshKit.new(), MeshKit.new()]
-	var animal: String = look.animal
-	var fur := Wardrobe.color(look.fur)
-	var mark := Wardrobe.color(look.mark)
-	_bare(torso, legs, animal, fur, mark, look.wear.has("top"), look.wear.has("bottom"))
-	_face(face, animal, fur, mark, Wardrobe.color(look.eyes))
-	if not look.wear.has("back") or animal != "dragon":
-		_behind(tail, torso, animal, fur, mark)
-	else:
-		_behind(tail, null, animal, fur, mark)
+	fig = Figure.new(look.body, HEADS.get(look.animal, Vector3.ONE))
+	var kits := {}
+	for part: String in ["torso", "face", "eyes", "mouth", "tail", "skirt", "leg0", "leg1", "arm0", "arm1", "ear0", "ear1"]:
+		kits[part] = Soft.new()
 	var wear: Dictionary = look.wear.duplicate()
-	if animal == "human":
+	if look.animal == "human":
 		# People don't have fur to fall back on.
 		if not wear.has("top"):
 			wear["top"] = ["tshirt", 7]
 		if not wear.has("bottom"):
 			wear["bottom"] = ["shorts", 13]
-	Clothes.put_on(wear, animal, torso, face, legs, skirt)
-	for pair: Array in [[torso, _body], [face, head], [tail, _tail], [skirt, _skirt], [legs[0], _legs[0]], [legs[1], _legs[1]]]:
-		if pair[0].verts.is_empty():
+	var colors := {}
+	for key: String in Wardrobe.PAINTS:
+		colors[key] = Wardrobe.color(look[key])
+	for i in 2:
+		_arms[i].position = fig.shoulders[i]
+		_legs[i].position = Vector3(fig.hip * (-1.0 if i == 0 else 1.0), 0.25, 0)
+	hand.position = fig.hands[1] + Vector3(0, 0.02, -0.05)
+	_tail.position = Vector3(0, 0.27, fig.girth(0.27).y - 0.04)
+	_bare(kits, colors, wear)
+	_head(kits, colors)
+	Clothes.put_on(wear, look, fig, kits)
+	var homes := {"torso": _body, "face": head, "eyes": _eyes, "mouth": _mouth, "tail": _tail, "skirt": _skirt, "leg0": _legs[0], "leg1": _legs[1], "arm0": _arms[0], "arm1": _arms[1], "ear0": _ears[0], "ear1": _ears[1]}
+	for part: String in kits:
+		if kits[part].verts.is_empty():
 			continue
 		var mi := MeshInstance3D.new()
-		mi.mesh = pair[0].commit()
-		mi.material_override = Scenery.material()
-		pair[1].add_child(mi)
+		mi.mesh = kits[part].commit()
+		mi.material_override = felt()
+		homes[part].add_child(mi)
 		_made.append(mi)
+
+
+static func felt() -> ShaderMaterial:
+	if _felt == null:
+		_felt = ShaderMaterial.new()
+		_felt.shader = preload("res://shaders/plush.gdshader")
+	return _felt
 
 
 # ------------------------------------------------------------------ the body
 
-## Half width and half depth of the body at a height.
-static func girth(y: float) -> Vector2:
-	var t := clampf((y - 0.62) / 0.41, -1.0, 1.0)
-	return Vector2(0.315, 0.275) * sqrt(1.0 - t * t)
+func _bare(kits: Dictionary, c: Dictionary, wear: Dictionary) -> void:
+	var k: Soft = kits.torso
+	var pattern := shape_of(look, "pattern")
+	var woolly: bool = look.animal == "sheep"
+	var skin: Color = c.mark if woolly else c.fur
+	var light: Color = _light(c)
+	var dark: Color = c.fur.lerp(DARK, 0.6)
+	k.add(_kept_body(fig), Transform3D.IDENTITY, c.fur)
+	var on := func(a: float, y: float) -> Vector3: return fig.on_body(a, y, 0.006)
+	var paint := func(a: float, y: float, w: float, h: float, color: Color, shape := Soft.OVAL, turn := 0.0) -> void:
+		k.stamp(on, Vector2(a, y), Vector2(w, h), color, Figure.MIDDLE, shape, turn)
 
-
-## A tube around upright rings [middle, half width, half depth]. `paint` gets the ring and
-## the side and gives a colour. Thin ones are seen from inside as well.
-static func tube(k: MeshKit, rings: Array, sides: int, paint: Callable, thin := false) -> void:
-	for i in rings.size() - 1:
-		var a: Array = rings[i]
-		var b: Array = rings[i + 1]
-		var inside: Vector3 = (a[0] + b[0]) * 0.5
-		for s in sides:
-			var u := TAU * s / sides
-			var v := TAU * (s + 1) / sides
-			var p := Vector3(a[0].x + sin(u) * a[1], a[0].y, a[0].z - cos(u) * a[2])
-			var q := Vector3(a[0].x + sin(v) * a[1], a[0].y, a[0].z - cos(v) * a[2])
-			var r := Vector3(b[0].x + sin(v) * b[1], b[0].y, b[0].z - cos(v) * b[2])
-			var w := Vector3(b[0].x + sin(u) * b[1], b[0].y, b[0].z - cos(u) * b[2])
-			var c: Color = paint.call(i, s)
-			if thin:
-				k.fin(p, q, r, c)
-				k.fin(p, r, w, c)
-			else:
-				k.quad_out(p, q, r, w, c, inside)
-
-
-## A piece that lies on the body: an oval, or a square one. `wide` is how far it goes
-## around from the front, `floor_y` where cloth begins to hang straight down.
-static func patch(k: MeshKit, mid: float, high: float, wide: float, out: float, c: Color, square := false, floor_y := 0.0, behind := false) -> void:
-	var point := func(i: int, j: int) -> Vector3:
-		var t := lerpf(-1.0, 1.0, i / 8.0)
-		var a := wide * (1.0 if square else sqrt(maxf(0.0, 1.0 - t * t))) * lerpf(-1.0, 1.0, j / 6.0)
-		var y := mid + high * t
-		var g := girth(maxf(y, floor_y)) + Vector2.ONE * out
-		return Vector3(sin(a) * g.x, y, -cos(a) * g.y * (-1.0 if behind else 1.0))
-	for i in 8:
-		for j in 6:
-			k.quad_out(point.call(i, j), point.call(i, j + 1), point.call(i + 1, j + 1), point.call(i + 1, j), c, Vector3(0, mid, 0))
-
-
-static func _bare(k: MeshKit, legs: Array[MeshKit], animal: String, fur: Color, mark: Color, top: bool, bottom: bool) -> void:
-	var woolly := animal == "sheep"
-	var skin := mark if woolly else fur
-	k.blob(Vector3(0, 0.62, 0), Vector3(0.315, 0.41, 0.275), fur, 6, 10)
-	if woolly:
-		for i in (0 if top else 26):
+	if woolly and not wear.has("top"):
+		for i in 30:
 			var a := i * 2.4
-			var y := 0.36 + 0.54 * (i / 25.0)
-			var g := girth(y)
-			if bottom and y < 0.6:
+			var y := 0.2 + 0.4 * (i / 29.0)
+			if wear.has("bottom") and y < 0.36:
 				continue
-			k.blob(Vector3(sin(a) * g.x, y, cos(a) * g.y), Vector3.ONE * (0.1 + 0.012 * (i % 3)), fur.darkened(0.035 * (i % 3)), 4, 6)
-	elif animal == "dragon":
-		# Plates down the belly.
-		for i in (0 if top else 5):
-			if bottom and i < 2:
-				continue
-			var y := 0.4 + i * 0.1
-			k.blob(Vector3(0, y, -0.1 - girth(y).y * 0.42), Vector3(girth(y).x * 0.66, 0.062, 0.12), mark.darkened(0.06 * (i % 2)), 4, 9)
-	elif animal == "rhino":
-		patch(k, 0.57, 0.27, 0.8, 0.008, mark.lerp(fur, 0.5))
-		for i in (0 if top else 3):
-			k.blob(Vector3(0, 0.9 - i * 0.16, 0.12), Vector3(0.28 + 0.02 * i, 0.1, 0.2), fur.darkened(0.06 + 0.03 * i), 4, 9)
-	elif animal != "human":
-		var belly := fur.lerp(Color("fff6e6"), 0.75) if animal in ["lion", "cheetah"] else mark
-		patch(k, 0.58, 0.31, 0.88, 0.008, belly)
-	if animal == "cheetah":
-		for i in 22:
-			var a := 0.75 + (i % 11) * 0.48
-			var y := 0.42 + 0.085 * (i % 5) + 0.02 * (i / 11)
-			_spot(k, a, y, 0.036, mark.lerp(DARK, 0.7))
-	if animal in ["cat", "coyote", "wolf"]:
-		for i in 3:
-			k.box(Vector3(0, 0.6 + i * 0.12, 0.262 - 0.02 * absf(i - 0.3)), Vector3(0.3 - i * 0.04, 0.035, 0.05), fur.darkened(0.22))
-	# Arms: one hangs, the other holds whatever you hold.
-	k.rod(Vector3(-0.27, 0.83, 0), Vector3(-0.44, 0.51, -0.07), 0.085, 0.075, 7, skin)
-	k.rod(Vector3(0.27, 0.83, 0), Vector3(0.38, 0.63, -0.3), 0.085, 0.075, 7, skin)
+			k.ball(fig.body_at(a, y, 0.0), Vector3.ONE * (0.085 + 0.012 * (i % 3)), c.fur.darkened(0.03 * (i % 2)), Basis.IDENTITY, 5)
+	elif look.animal == "dragon" and pattern == "belly":
+		for i in 5:
+			paint.call(0.0, 0.185 + i * 0.085, 0.62 - 0.05 * absf(i - 1.5), 0.037, c.mark)
+	elif pattern not in ["plain", "points", "hood"] and look.animal != "human":
+		k.stamp(func(a: float, y: float) -> Vector3: return fig.on_body(a, y, 0.006, true), Vector2(0.0, 0.355), Vector2(0.74, 0.2), light, Figure.MIDDLE)
+
 	var paw := skin
-	if animal in ["fox", "coyote"]:
-		paw = DARK.lerp(fur, 0.25)
-	elif animal in ["cat", "dog", "rabbit", "wolf"]:
-		paw = mark
-	k.blob(Vector3(-0.45, 0.48, -0.08), Vector3.ONE * 0.088, paw, 4, 7)
-	k.blob(Vector3(0.385, 0.62, -0.325), Vector3.ONE * 0.088, paw, 4, 7)
+	match pattern:
+		"cheeks": paw = dark if look.animal in ["fox", "coyote"] else c.fur.darkened(0.12)
+		"socks", "patches": paw = c.mark
+		"points": paw = c.mark.lerp(DARK, 0.35) if look.pattern == "own" else c.mark
+		"tabby", "tiger": paw = light
+		"hood": paint.call(PI, 0.4, 1.5, 0.24, c.mark)
+		"heart": paint.call(0.0, 0.4, 0.3, 0.1, c.mark if c.mark != light else c.inner, Soft.HEART)
+		"stars":
+			for p: Array in [[1.3, 0.3], [-1.5, 0.45], [2.6, 0.38], [-2.4, 0.25], [1.9, 0.52], [3.6, 0.5]]:
+				paint.call(p[0], p[1], 0.2, 0.06, c.mark, Soft.STAR, p[0])
+	if pattern == "patches":
+		paint.call(1.7, 0.44, 0.5, 0.12, c.mark, Soft.BLOTCH)
+		paint.call(-2.3, 0.3, 0.6, 0.11, c.mark, Soft.BLOTCH, 1.0)
+	if pattern in ["tabby", "tiger"]:
+		var stripe: Color = c.fur.darkened(0.2) if pattern == "tabby" else c.fur.lerp(DARK, 0.7)
+		for s: float in [-1.0, 1.0]:
+			for i in 3:
+				paint.call(1.75 * s, 0.24 + i * 0.12, 0.6, 0.032 if pattern == "tiger" else 0.026, stripe, Soft.LENS, 0.0)
+		paint.call(PI, 0.4, 0.14, 0.2, stripe, Soft.OVAL)
+	if pattern == "spots":
+		for i in 18:
+			var a := 1.0 + (i % 9) * 0.53
+			paint.call(a, 0.2 + 0.1 * (i % 5) + 0.02 * (i / 9), 0.11, 0.032, c.mark)
+
+	# Short arms that end in paws, and feet with beans underneath.
 	for i in 2:
-		legs[i].rod(Vector3(0, 0.05, 0), Vector3(0, -0.26, 0), 0.115, 0.095, 8, skin)
-		if animal in ["sheep", "rhino"]:
-			legs[i].rod(Vector3(0, -0.34, 0), Vector3(0, -0.24, 0), 0.118, 0.1, 8, DARK if woolly else fur.darkened(0.25))
-		elif animal == "human":
-			legs[i].blob(Vector3(0, -0.29, -0.05), Vector3(0.09, 0.055, 0.14), skin, 4, 8)
-		else:
-			legs[i].blob(Vector3(0, -0.285, -0.055), Vector3(0.11, 0.06, 0.155), paw, 4, 8)
-			for t: float in [-0.05, 0.0, 0.05]:
-				legs[i].box(Vector3(t, -0.275, -0.195), Vector3(0.012, 0.035, 0.03), paw.darkened(0.3))
-
-
-## A flat round spot on the body. `a` is how far around from the front.
-static func _spot(k: MeshKit, a: float, y: float, r: float, c: Color) -> void:
-	var g := girth(y)
-	var at := Vector3(sin(a) * g.x, y, -cos(a) * g.y)
-	var n := Vector3(sin(a) / g.x, (y - 0.62) / 0.17, -cos(a) / g.y).normalized()
-	k.rod(at - n * 0.02, at + n * 0.012, r, r * 0.8, 6, c)
-
-
-# ------------------------------------------------------------------ tails and wings
-
-static func _behind(k: MeshKit, back: MeshKit, animal: String, fur: Color, mark: Color) -> void:
-	var chain := func(points: Array, radii: Array, paint: Callable) -> void:
-		for i in points.size() - 1:
-			k.rod(points[i], points[i + 1], radii[i], radii[i + 1], 7, paint.call(i))
-	match animal:
-		"otter": chain.call([Vector3.ZERO, Vector3(0, 0.03, 0.26), Vector3(0, 0.14, 0.5), Vector3(0, 0.3, 0.66)], [0.12, 0.11, 0.075, 0.02], func(i: int) -> Color: return fur.darkened(0.06 * i))
-		"cat": chain.call([Vector3.ZERO, Vector3(0, 0.02, 0.24), Vector3(0.02, 0.2, 0.42), Vector3(0.05, 0.46, 0.44), Vector3(0.02, 0.62, 0.34)], [0.055, 0.052, 0.05, 0.048, 0.03], func(i: int) -> Color: return fur.darkened(0.22) if i % 2 else (mark if i == 4 else fur))
-		"dog": chain.call([Vector3.ZERO, Vector3(0, 0.12, 0.16), Vector3(0, 0.34, 0.2), Vector3(0, 0.46, 0.1)], [0.07, 0.075, 0.06, 0.02], func(i: int) -> Color: return mark if i == 2 else fur)
-		"fox": chain.call([Vector3.ZERO, Vector3(0, 0.05, 0.2), Vector3(0, 0.18, 0.42), Vector3(0, 0.36, 0.58), Vector3(0, 0.52, 0.62)], [0.05, 0.12, 0.165, 0.12, 0.01], func(i: int) -> Color: return mark if i == 3 else fur.darkened(0.04 * i))
-		"wolf": chain.call([Vector3.ZERO, Vector3(0, -0.02, 0.2), Vector3(0, -0.06, 0.4), Vector3(0, -0.02, 0.6)], [0.06, 0.12, 0.115, 0.01], func(i: int) -> Color: return fur.darkened(0.1 + 0.08 * i))
-		"coyote": chain.call([Vector3.ZERO, Vector3(0, -0.04, 0.18), Vector3(0, -0.1, 0.36), Vector3(0, -0.1, 0.54)], [0.05, 0.095, 0.09, 0.01], func(i: int) -> Color: return DARK.lerp(fur, 0.3) if i == 2 else fur)
-		"sheep": k.blob(Vector3(0, 0.04, 0.12), Vector3(0.11, 0.1, 0.11), fur, 4, 7)
-		"rabbit": k.blob(Vector3(0, 0.0, 0.12), Vector3.ONE * 0.125, mark, 5, 8)
-		"lion":
-			chain.call([Vector3.ZERO, Vector3(0, -0.02, 0.22), Vector3(0.03, 0.1, 0.42), Vector3(0.05, 0.3, 0.5)], [0.045, 0.04, 0.036, 0.034], func(_i: int) -> Color: return fur)
-			k.blob(Vector3(0.05, 0.38, 0.51), Vector3(0.08, 0.12, 0.08), mark, 5, 7)
-		"cheetah": chain.call([Vector3.ZERO, Vector3(0, -0.02, 0.2), Vector3(0.02, 0.06, 0.36), Vector3(0.05, 0.2, 0.46), Vector3(0.07, 0.36, 0.5), Vector3(0.06, 0.5, 0.46)], [0.052, 0.048, 0.046, 0.046, 0.046, 0.036], func(i: int) -> Color: return DARK.lerp(mark, 0.2) if i in [2, 4] else fur)
-		"rhino":
-			k.rod(Vector3(0, 0.02, 0.06), Vector3(0, -0.18, 0.18), 0.035, 0.025, 5, fur.darkened(0.1))
-			k.blob(Vector3(0, -0.2, 0.19), Vector3(0.035, 0.05, 0.035), DARK, 3, 5)
-		"dragon":
-			var way := [Vector3.ZERO, Vector3(0, -0.06, 0.22), Vector3(0, -0.06, 0.44), Vector3(0, 0.04, 0.64), Vector3(0, 0.2, 0.78)]
-			chain.call(way, [0.14, 0.11, 0.08, 0.05, 0.02], func(i: int) -> Color: return fur.darkened(0.05 * (i % 2)))
-			for i in 4:
-				var p: Vector3 = way[i].lerp(way[i + 1], 0.5) + Vector3(0, 0.1 - i * 0.018, 0)
-				k.rod(p, p + Vector3(0, 0.1 - i * 0.012, 0.03), 0.035, 0.002, 4, mark)
-			for s: float in [-1.0, 1.0]:
-				k.fin(Vector3(0, 0.18, 0.76), Vector3(0.14 * s, 0.22, 0.8), Vector3(0, 0.42, 0.9), mark)
-			if back != null:
-				for s: float in [-1.0, 1.0]:
-					# Skin between four fingers.
-					var root := Vector3(0.08 * s, 0.78, 0.24)
-					var tips := [Vector3(0.5 * s, 1.16, 0.42), Vector3(0.64 * s, 0.9, 0.5), Vector3(0.54 * s, 0.64, 0.48), Vector3(0.3 * s, 0.5, 0.36)]
-					for i in 4:
-						back.rod(root, tips[i], 0.026, 0.008, 5, fur.darkened(0.15))
-						if i < 3:
-							var dip: Vector3 = ((tips[i] + tips[i + 1]) * 0.5).lerp(root, 0.24)
-							back.fin(root, tips[i], dip, mark.darkened(0.06 * i))
-							back.fin(root, dip, tips[i + 1], mark.darkened(0.06 * i + 0.05))
-	if animal == "dragon" and back != null:
-		for i in 3:
-			var y := 0.62 + i * 0.12
-			back.rod(Vector3(0, y, 0.24), Vector3(0, y + 0.1, 0.37), 0.045, 0.002, 4, mark)
-
-
-# ------------------------------------------------------------------ faces
-
-static func _eye(k: MeshKit, at: Vector3, s: float, size: float, iris: Color, sleepy := false) -> void:
-	var p := Vector3(at.x * s, at.y, at.z)
-	var out := Vector3(0.32 * s, 0.06, -1).normalized()
-	k.blob(p, Vector3(size * 0.62, size * (0.6 if sleepy else 0.95), size * 0.4), DARK, 5, 9)
-	k.blob(p + out * size * 0.24 + Vector3(0, -size * 0.26, 0), Vector3(size * 0.42, size * 0.46, size * 0.26), iris.lightened(0.08), 4, 8)
-	k.blob(p + out * size * 0.42 + Vector3(-0.0 * s, -size * 0.12, 0), Vector3(size * 0.2, size * 0.28, size * 0.12), DARK, 4, 7)
-	k.blob(p + out * size * 0.4 + Vector3(-size * 0.2, size * 0.38, 0), Vector3(0.2, 0.2, 0.12) * size, MeshKit.glow(Color.WHITE, 0.3), 3, 6)
-
-
-## A pointed ear: `root` is in the middle of its foot, the inside faces forward.
-static func _ear(k: MeshKit, s: float, root: Vector3, tip: Vector3, wide: float, outer: Color, inner: Color, deep := 0.07) -> void:
-	var r := Vector3(root.x * s, root.y, root.z)
-	var t := Vector3(tip.x * s, tip.y, tip.z)
-	var a := r + Vector3(-wide * s, 0, 0.0)
-	var b := r + Vector3(wide * s, -wide * 0.35, 0.02)
-	var c := r + Vector3(0, 0, deep)
-	var mid := (a + b + c + t) * 0.25
-	k.tri_out(a, b, t, outer, mid)
-	k.tri_out(b, c, t, outer.darkened(0.08), mid)
-	k.tri_out(c, a, t, outer.darkened(0.05), mid)
-	var f := Vector3(0, 0, -0.012)
-	k.fin(a.lerp(r, 0.34) + f + Vector3(0, 0.02, 0), b.lerp(r, 0.34) + f + Vector3(0, 0.02, 0), t.lerp(r, 0.24) + f, inner)
-
-
-static func _muzzle(k: MeshKit, at: Vector3, size: Vector3, c: Color, nose: Color, nose_size := 0.05, smile := true) -> void:
-	k.blob(at, size, c, 5, 9)
-	var tip := at + Vector3(0, size.y * 0.42, -size.z * 0.93)
-	k.blob(tip, Vector3(nose_size, nose_size * 0.72, nose_size * 0.6), nose, 4, 7)
-	if smile:
-		k.box(at + Vector3(0, -size.y * 0.15, -size.z * 0.99), Vector3(0.012, size.y * 0.5, 0.02), nose)
+		var arm: Soft = kits["arm%d" % i]
+		var out := fig.hands[i]
+		arm.limb(Vector3.ZERO, out, 0.088, 0.078, skin)
+		arm.ball(out * 1.06, Vector3.ONE * 0.086, paw)
+		var leg: Soft = kits["leg%d" % i]
+		leg.limb(Vector3(0, 0.02, 0), Vector3(0, -0.15, 0), 0.112, 0.1, skin)
+		leg.ball(Vector3(0, -0.168, -0.04), Vector3(0.112, 0.082, 0.145), paw)
+		if look.animal != "human":
+			leg.ball(Vector3(0, -0.235, -0.04), Vector3(0.05, 0.02, 0.05), c.inner, Basis.IDENTITY, 5)
+			for x: float in [-0.05, 0.0, 0.05]:
+				leg.ball(Vector3(x, -0.228, -0.128 + absf(x) * 0.3), Vector3(0.02, 0.016, 0.022), c.inner, Basis.IDENTITY, 5)
+	_tail_of(kits.tail, shape_of(look, "tail"), c, pattern)
+	if look.animal == "dragon" and not wear.has("back"):
 		for s: float in [-1.0, 1.0]:
-			k.box(at + Vector3(size.x * 0.26 * s, -size.y * 0.42, -size.z * 0.92), Vector3(size.x * 0.52, 0.013, 0.02), nose, Basis(Vector3.BACK, 0.35 * s))
+			_wing(k, s, c.fur.darkened(0.08), c.inner)
 
 
-static func _whiskers(k: MeshKit, at: Vector3, c: Color) -> void:
-	for s: float in [-1.0, 1.0]:
-		for i in 2:
-			k.rod(Vector3(at.x * s, at.y - i * 0.035, at.z), Vector3((at.x + 0.2) * s, at.y + 0.03 - i * 0.07, at.z + 0.03), 0.006, 0.002, 3, c)
+## Wings a dragon is born with: too small to fly, big enough to be proud of.
+func _wing(k: Soft, s: float, bone: Color, skin: Color) -> void:
+	var root := Vector3(0.07 * s, 0.5, fig.girth(0.5).y - 0.03)
+	var tips := [root + Vector3(0.3 * s, 0.26, 0.12), root + Vector3(0.4 * s, 0.06, 0.18), root + Vector3(0.27 * s, -0.1, 0.15)]
+	var edge: Array[Vector3] = []
+	var foot: Array[Vector3] = []
+	var mid: Array[Vector3] = []
+	for i in 9:
+		var t := i / 8.0 * 2.0
+		var n := mini(int(t), 1)
+		var f := t - n
+		var p: Vector3 = tips[n].lerp(tips[n + 1], f)
+		p = p.lerp(root, 0.22 * sin(PI * f))
+		edge.append(p)
+		mid.append(p.lerp(root, 0.5) + Vector3(0, 0, 0.03))
+		foot.append(root)
+	k.sheet([foot, mid, edge], func(_i: int, _j: int) -> Color: return skin, root - Vector3(0, 0, 1), false, true)
+	for tip: Vector3 in tips:
+		k.limb(root, tip, 0.026, 0.012, bone, true, 8)
 
 
-static func _face(k: MeshKit, animal: String, fur: Color, mark: Color, eyes: Color) -> void:
-	var mid := Vector3(0, 0.24, 0)
-	var pink := Color("f2a3ad")
-	var round_ear := func(x: float, y: float, r: float, outer: Color, inner: Color) -> void:
-		for s: float in [-1.0, 1.0]:
-			k.blob(Vector3(x * s, y, 0.0), Vector3(r, r, r * 0.55), outer, 4, 8)
-			k.blob(Vector3(x * s, y - r * 0.08, -r * 0.4), Vector3(r * 0.6, r * 0.6, r * 0.3), inner, 4, 7)
-	match animal:
-		"otter":
-			k.blob(mid, Vector3(0.36, 0.3, 0.33), fur, 6, 10)
-			round_ear.call(0.29, 0.43, 0.075, fur.darkened(0.12), mark)
-			_muzzle(k, Vector3(0, 0.15, -0.24), Vector3(0.19, 0.12, 0.14), mark, DARK, 0.055)
-			_whiskers(k, Vector3(0.13, 0.15, -0.32), DARK)
-		"cat":
-			k.blob(mid, Vector3(0.36, 0.3, 0.32), fur, 6, 10)
-			for s: float in [-1.0, 1.0]:
-				_ear(k, s, Vector3(0.2, 0.43, -0.02), Vector3(0.28, 0.73, 0.02), 0.125, fur, pink)
-			_muzzle(k, Vector3(0, 0.15, -0.25), Vector3(0.14, 0.085, 0.1), mark, pink.darkened(0.1), 0.034)
-			_whiskers(k, Vector3(0.1, 0.16, -0.32), Color("fffaf0"))
-			for x: float in [-0.08, 0.0, 0.08]:
-				k.box(Vector3(x, 0.49 - absf(x) * 0.3, -0.16), Vector3(0.028, 0.1, 0.09), fur.darkened(0.25), Basis(Vector3.RIGHT, 0.75))
-		"dog":
-			k.blob(mid, Vector3(0.35, 0.31, 0.32), fur, 6, 10)
-			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.24 * s, 0.47, 0.02), Vector3(0.38 * s, 0.4, 0.0), 0.07, 0.095, 6, fur.darkened(0.22))
-				k.blob(Vector3(0.4 * s, 0.25, -0.01), Vector3(0.06, 0.19, 0.1), fur.darkened(0.22), 5, 8)
-			k.blob(Vector3(0.15, 0.3, -0.2), Vector3(0.135, 0.14, 0.12), mark, 5, 8)
-			_muzzle(k, Vector3(0, 0.14, -0.27), Vector3(0.16, 0.11, 0.17), mark, DARK, 0.055)
-			k.blob(Vector3(0.03, 0.045, -0.4), Vector3(0.045, 0.065, 0.022), Color("ef7f8f"), 4, 7)
+static func _kept_body(figure: Figure) -> Array:
+	var key := "body%.2f" % figure.round
+	if not Soft._shapes.has(key):
+		var rows: Array = []
+		for i in 13:
+			var row: Array[Vector3] = []
+			var y := lerpf(0.1151, 0.74, (1.0 - cos(PI * i / 12.0)) / 2.0)
+			for j in 20:
+				row.append(figure.body_at(TAU * j / 20.0, y))
+			rows.append(row)
+		var k := Soft.new()
+		k.sheet(rows, func(_i: int, _j: int) -> Color: return Color.WHITE, Figure.MIDDLE, true, false)
+		Soft._shapes[key] = [k.verts, k.norms]
+	return Soft._shapes[key]
+
+
+static func _kept_head(figure: Figure) -> Array:
+	var key := "head%s" % figure.skull
+	if not Soft._shapes.has(key):
+		var rows: Array = []
+		for i in 15:
+			var row: Array[Vector3] = []
+			for j in 24:
+				row.append(figure.head_at(TAU * j / 24.0, lerpf(-PI / 2, PI / 2, i / 14.0)))
+			rows.append(row)
+		var k := Soft.new()
+		k.sheet(rows, func(_i: int, _j: int) -> Color: return Color.WHITE, Figure.HEAD, true, false)
+		Soft._shapes[key] = [k.verts, k.norms]
+	return Soft._shapes[key]
+
+
+## The light part: bellies and muzzles. Where the markings are dark spots, it's pale fur.
+func _light(c: Dictionary) -> Color:
+	var pattern := shape_of(look, "pattern")
+	if pattern in ["spots", "patches", "points", "stars", "heart", "hood", "mask", "tiger"]:
+		return c.fur.lerp(Color("fffaf0"), 0.7)
+	return c.mark
+
+
+# ------------------------------------------------------------------ tails
+
+static func _tail_of(k: Soft, kind: String, c: Dictionary, pattern: String) -> void:
+	var fur: Color = c.fur
+	var end: Color = c.mark if pattern in ["cheeks", "socks", "patches", "points"] else fur
+	var plain := func(_i: int) -> Color: return fur
+	match kind:
+		"otter": k.chain([Vector3.ZERO, Vector3(0, -0.02, 0.17), Vector3(0, 0.03, 0.33), Vector3(0, 0.12, 0.44)], [0.1, 0.092, 0.07, 0.035], plain)
+		"cat": k.chain([Vector3.ZERO, Vector3(0, 0.0, 0.16), Vector3(0.03, 0.1, 0.28), Vector3(0.06, 0.24, 0.31), Vector3(0.04, 0.36, 0.25)], [0.045, 0.047, 0.048, 0.05, 0.05], func(i: int) -> Color: return end if i == 3 and end != fur else (fur.darkened(0.2) if pattern == "tabby" and i % 2 else fur))
+		"puppy": k.chain([Vector3(0, 0.03, 0), Vector3(0, 0.14, 0.09), Vector3(0, 0.27, 0.07), Vector3(0, 0.31, -0.03), Vector3(0, 0.23, -0.07)], [0.05, 0.062, 0.066, 0.06, 0.045], func(i: int) -> Color: return end if i >= 2 else fur)
 		"fox":
-			k.blob(mid, Vector3(0.36, 0.29, 0.32), fur, 6, 10)
-			for s: float in [-1.0, 1.0]:
-				_ear(k, s, Vector3(0.2, 0.42, 0.0), Vector3(0.3, 0.8, 0.02), 0.135, fur, mark)
-				_ear(k, s, Vector3(0.275, 0.7, 0.012), Vector3(0.302, 0.81, 0.022), 0.038, DARK, DARK, 0.03)
-				# White cheeks that end in a point.
-				k.blob(Vector3(0.2 * s, 0.14, -0.16), Vector3(0.16, 0.1, 0.13), mark, 4, 8)
-				for i in 2:
-					k.rod(Vector3(0.28 * s, 0.19 - i * 0.07, -0.06), Vector3((0.4 - 0.04 * i) * s, 0.12 - i * 0.09, 0.03), 0.07, 0.004, 5, mark)
-			k.rod(Vector3(0, 0.16, -0.22), Vector3(0, 0.13, -0.47), 0.13, 0.035, 8, mark)
-			k.blob(Vector3(0, 0.145, -0.48), Vector3(0.042, 0.036, 0.034), DARK, 4, 7)
-		"wolf", "coyote":
-			var slim := 0.93 if animal == "coyote" else 1.0
-			k.blob(mid, Vector3(0.355 * slim, 0.3, 0.32), fur, 6, 10)
-			k.blob(Vector3(0, 0.37, 0.02), Vector3(0.3 * slim, 0.2, 0.29), fur.darkened(0.16), 5, 9)
-			for s: float in [-1.0, 1.0]:
-				_ear(k, s, Vector3(0.19, 0.43, 0.0), Vector3(0.25, 0.76 if animal == "wolf" else 0.83, 0.03), 0.115 if animal == "wolf" else 0.125, fur.darkened(0.16), mark)
-				k.blob(Vector3(0.19 * s, 0.16, -0.17), Vector3(0.15, 0.11, 0.13), mark, 4, 8)
-				for i in 3:
-					k.rod(Vector3(0.29 * s, 0.24 - i * 0.07, -0.05), Vector3((0.43 - 0.03 * i) * s, 0.19 - i * 0.09, 0.05), 0.07, 0.004, 4, mark if i else fur)
-				k.box(Vector3(0.13 * s, 0.4, -0.27), Vector3(0.1, 0.035, 0.04), mark, Basis(Vector3.BACK, -0.3 * s))
-			_muzzle(k, Vector3(0, 0.14, -0.28), Vector3(0.13, 0.1, 0.19), mark, DARK, 0.05)
-		"sheep":
-			k.blob(Vector3(0, 0.22, -0.05), Vector3(0.28, 0.27, 0.28), mark, 6, 10)
-			for i in 22:
-				var a := i * 2.4
-				var t := i / 21.0
-				var y := 0.2 + 0.34 * t
-				var r := 0.3 * sqrt(1.0 - t * t * 0.82)
-				var p := Vector3(sin(a) * r, y, cos(a) * r + 0.05)
-				if p.z < -0.16 and y < 0.42:
-					continue
-				k.blob(p, Vector3.ONE * (0.105 + 0.014 * (i % 3)), fur.darkened(0.035 * (i % 3)), 4, 6)
-			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.26 * s, 0.3, -0.02), Vector3(0.46 * s, 0.22, -0.02), 0.04, 0.075, 6, mark)
-				k.blob(Vector3(0.47 * s, 0.21, -0.02), Vector3(0.06, 0.045, 0.05), mark, 4, 6)
-			_muzzle(k, Vector3(0, 0.13, -0.25), Vector3(0.13, 0.095, 0.11), mark.lightened(0.14), pink, 0.036)
-		"rabbit":
-			k.blob(mid, Vector3(0.34, 0.3, 0.32), fur, 6, 10)
-			for s: float in [-1.0, 1.0]:
-				# One stands, the other folds over halfway.
-				var low := Vector3(0.12 * s, 0.48, 0.03)
-				var high := Vector3(0.17 * s, 0.83, 0.05)
-				k.rod(low, high, 0.06, 0.085, 7, fur)
-				k.rod(low + Vector3(0, 0.05, -0.045), high + Vector3(0, -0.02, -0.07), 0.028, 0.045, 5, pink)
-				if s < 0.0:
-					k.rod(high, high + Vector3(-0.02, 0.2, 0.0), 0.085, 0.025, 7, fur)
-					k.rod(high + Vector3(0, -0.02, -0.07), high + Vector3(-0.015, 0.13, -0.035), 0.045, 0.012, 5, pink)
-				else:
-					k.rod(high, high + Vector3(0.17, -0.07, -0.05), 0.085, 0.03, 7, fur.darkened(0.06))
-				k.blob(Vector3(0.1 * s, 0.14, -0.26), Vector3(0.1, 0.075, 0.09), mark, 4, 8)
-			k.blob(Vector3(0, 0.19, -0.34), Vector3(0.034, 0.026, 0.024), pink, 4, 7)
-			for s: float in [-1.0, 1.0]:
-				k.box(Vector3(0.02 * s, 0.085, -0.335), Vector3(0.034, 0.055, 0.016), Color("fffaf0"))
-			_whiskers(k, Vector3(0.13, 0.15, -0.32), Color("fffaf0"))
+			k.drop_two(Vector3(0, -0.03, 0.02), Vector3(0, 0.36, 0.5), 0.155, 0.15, fur, end if end != fur else c.mark, 0.62, true)
+		"wolf":
+			k.drop_two(Vector3(0, 0.0, 0.0), Vector3(0, 0.02, 0.5), 0.125, 0.12, fur, end if end != fur else fur.darkened(0.2), 0.68, true)
+		"squirrel":
+			k.drop(Vector3(0, 0, 0.02), Vector3(0, 0.46, 0.3), 0.15, 0.13, fur, true)
+			k.ball(Vector3(0, 0.45, 0.38), Vector3(0.13, 0.13, 0.12), end if end != fur else fur.lightened(0.15))
+		"bunny":
+			k.ball(Vector3(0, 0.0, 0.06), Vector3.ONE * 0.11, c.mark if pattern != "plain" else fur)
 		"lion":
-			k.blob(mid, Vector3(0.35, 0.3, 0.31), fur, 6, 10)
-			k.blob(mid + Vector3(0, 0, 0.1), Vector3(0.42, 0.4, 0.27), mark.darkened(0.1), 6, 11)
-			for ring in 2:
-				var n := 15 + ring * 2
-				for i in n:
-					var a := TAU * i / n + ring * 0.2
-					var d := Vector3(sin(a), cos(a), 0)
-					var root := mid + d * Vector3(0.31, 0.29, 0) + Vector3(0, 0, -0.02 + 0.12 * ring)
-					k.rod(root, root + d * (0.17 + 0.035 * (i % 2)) + Vector3(0, 0, 0.06 + 0.05 * ring), 0.085, 0.02, 5, mark.darkened(0.07 * ((i + ring) % 2)))
-			round_ear.call(0.24, 0.53, 0.085, fur, mark.lightened(0.2))
-			_muzzle(k, Vector3(0, 0.14, -0.26), Vector3(0.16, 0.1, 0.12), fur.lightened(0.35), Color("7a3b3b"), 0.05)
-		"cheetah":
-			k.blob(mid, Vector3(0.345, 0.295, 0.31), fur, 6, 10)
-			round_ear.call(0.25, 0.49, 0.085, fur.darkened(0.1), Color("fff3df"))
-			var ink := mark.lerp(DARK, 0.7)
-			for s: float in [-1.0, 1.0]:
-				# The lines that run down from its eyes.
-				k.rod(Vector3(0.095 * s, 0.22, -0.315), Vector3(0.11 * s, 0.075, -0.3), 0.017, 0.014, 4, ink)
-				for p: Array in [[0.27, 0.36, -0.14], [0.31, 0.25, -0.08], [0.16, 0.5, -0.12], [0.06, 0.53, -0.09], [0.22, 0.44, -0.16]]:
-					k.blob(Vector3(p[0] * s, p[1], p[2]), Vector3(0.03, 0.026, 0.03), ink, 3, 6)
-			_muzzle(k, Vector3(0, 0.14, -0.25), Vector3(0.135, 0.09, 0.1), Color("fff3df"), DARK, 0.042)
-		"rhino":
-			k.blob(mid + Vector3(0, 0, 0.02), Vector3(0.36, 0.3, 0.32), fur, 6, 10)
-			k.blob(Vector3(0, 0.14, -0.28), Vector3(0.22, 0.16, 0.2), fur.lightened(0.05), 5, 9)
-			k.rod(Vector3(0, 0.22, -0.42), Vector3(0, 0.56, -0.6), 0.085, 0.004, 8, mark)
-			k.rod(Vector3(0, 0.34, -0.31), Vector3(0, 0.49, -0.37), 0.055, 0.004, 7, mark.darkened(0.08))
-			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.21 * s, 0.46, 0.03), Vector3(0.3 * s, 0.63, 0.03), 0.045, 0.06, 6, fur.darkened(0.08))
-				k.blob(Vector3(0.3 * s, 0.64, 0.0), Vector3(0.05, 0.045, 0.035), pink.lerp(fur, 0.4), 4, 6)
-				k.blob(Vector3(0.07 * s, 0.15, -0.47), Vector3(0.025, 0.02, 0.015), fur.darkened(0.4), 3, 6)
-			k.box(Vector3(0, 0.055, -0.45), Vector3(0.18, 0.013, 0.03), fur.darkened(0.4))
+			k.chain([Vector3.ZERO, Vector3(0, -0.02, 0.15), Vector3(0.03, 0.06, 0.28), Vector3(0.05, 0.2, 0.33)], [0.042, 0.038, 0.036, 0.034], plain)
+			k.drop(Vector3(0.05, 0.16, 0.33), Vector3(0.055, 0.4, 0.31), 0.085, 0.085, c.hair_color, true)
+		"ringed": k.chain([Vector3.ZERO, Vector3(0, -0.01, 0.13), Vector3(0.02, 0.05, 0.24), Vector3(0.04, 0.16, 0.3), Vector3(0.06, 0.28, 0.31), Vector3(0.06, 0.38, 0.26)], [0.05, 0.05, 0.05, 0.052, 0.053, 0.05], func(i: int) -> Color: return c.mark if i in [1, 3] else fur)
 		"dragon":
-			k.blob(mid, Vector3(0.35, 0.3, 0.32), fur, 6, 10)
-			k.blob(Vector3(0, 0.14, -0.28), Vector3(0.17, 0.115, 0.17), fur.lightened(0.08), 5, 9)
-			k.blob(Vector3(0, 0.085, -0.27), Vector3(0.14, 0.07, 0.15), mark, 4, 8)
-			for s: float in [-1.0, 1.0]:
-				k.rod(Vector3(0.17 * s, 0.48, 0.06), Vector3(0.25 * s, 0.68, 0.16), 0.055, 0.035, 6, mark)
-				k.rod(Vector3(0.25 * s, 0.68, 0.16), Vector3(0.23 * s, 0.85, 0.12), 0.035, 0.004, 6, mark)
-				FishMesh.blade(k, Vector3(0.31 * s, 0.32, 0.0), Vector3(0.31 * s, 0.18, 0.02), Vector3(0.52 * s, 0.34, 0.14), Vector3(0.03 * s, 0.05, 0.0), fur.darkened(0.12), mark, 3)
-				k.blob(Vector3(0.055 * s, 0.2, -0.435), Vector3(0.02, 0.016, 0.014), fur.darkened(0.45), 3, 6)
-				k.rod(Vector3(0.075 * s, 0.085, -0.41), Vector3(0.075 * s, 0.045, -0.42), 0.014, 0.002, 4, Color("fffaf0"))
-			for i in 4:
-				var a := -0.35 + i * 0.42
-				var p := mid + Vector3(0, cos(a) * 0.29, sin(a) * 0.31)
-				k.rod(p, p + Vector3(0, cos(a), sin(a) + 0.4) * 0.1, 0.04, 0.003, 4, mark)
-		"human":
-			k.blob(mid, Vector3(0.31, 0.3, 0.29), fur, 6, 11)
-			k.blob(Vector3(0, 0.2, -0.29), Vector3(0.022, 0.02, 0.022), fur.darkened(0.1), 3, 6)
-			for s: float in [-1.0, 1.0]:
-				k.blob(Vector3(0.31 * s, 0.22, 0.0), Vector3(0.035, 0.055, 0.04), fur.darkened(0.06), 4, 6)
-				k.box(Vector3(0.028 * s, 0.11, -0.283), Vector3(0.06, 0.013, 0.02), fur.darkened(0.45), Basis(Vector3.BACK, 0.3 * s))
-				k.box(Vector3(0.125 * s, 0.395, -0.255), Vector3(0.085, 0.018, 0.03), mark.darkened(0.2), Basis(Vector3.BACK, -0.12 * s))
-			_hair(k, mark)
-	var eye := Vector3(0.15, 0.275, -0.275)
-	var size := 0.1
+			var way := [Vector3(0, 0, -0.04), Vector3(0, -0.05, 0.16), Vector3(0, -0.02, 0.33), Vector3(0, 0.08, 0.46)]
+			k.chain(way, [0.125, 0.1, 0.07, 0.04], plain)
+			for i in 3:
+				var p: Vector3 = way[i].lerp(way[i + 1], 0.5)
+				k.drop(p + Vector3(0, 0.07 - i * 0.012, 0), p + Vector3(0, 0.17 - i * 0.02, 0.03), 0.04, 0.03, c.horn_color, false, Vector3.RIGHT)
+			k.heart(Vector3(0, 0.17, 0.5), 0.1, c.horn_color, Basis(Vector3.RIGHT, PI - 0.5))
+
+
+# ------------------------------------------------------------------ the head
+
+func _head(kits: Dictionary, c: Dictionary) -> void:
+	var k: Soft = kits.face
+	var animal: String = look.animal
+	var pattern := shape_of(look, "pattern")
+	var skin: Color = c.mark if animal == "sheep" else c.fur
+	var light := _light(c)
+	k.add(_kept_head(fig), Transform3D.IDENTITY, skin)
+	_paint_head(k, pattern, c, light)
+
+	# The muzzle, and where nose and mouth go.
+	var puff := Vector3(0.15, 0.095, 0.075)
+	var down := -0.34
+	var twin := false
+	var muzzle := light
 	match animal:
-		"rhino": eye = Vector3(0.22, 0.3, -0.235); size = 0.075
-		"sheep": eye = Vector3(0.13, 0.25, -0.275); size = 0.085
-		"human": eye = Vector3(0.125, 0.255, -0.255)
-		"cat", "fox": size = 0.105
-		"dragon": eye = Vector3(0.16, 0.29, -0.26)
+		"cat", "rabbit", "lion", "cheetah":
+			twin = true
+			puff = Vector3(0.082, 0.065, 0.06) * (1.15 if animal == "lion" else 1.0)
+		"dog": puff = Vector3(0.15, 0.11, 0.115)
+		"fox", "coyote": puff = Vector3(0.135, 0.09, 0.14)
+		"wolf": puff = Vector3(0.15, 0.1, 0.14)
+		"sheep":
+			puff = Vector3(0.125, 0.08, 0.055)
+			muzzle = c.mark.lightened(0.25)
+		"rhino":
+			puff = Vector3(0.22, 0.14, 0.15)
+			muzzle = c.fur.lightened(0.12)
+		"dragon":
+			puff = Vector3(0.18, 0.11, 0.13)
+			muzzle = c.fur.lightened(0.2)
+	if pattern == "points":
+		muzzle = c.mark
+	var front := fig.head_at(0, down, -0.02)
+	if animal == "human":
+		front = fig.head_at(0, down, 0.004)
+		k.ball(fig.head_at(0, -0.16, 0.0), Vector3(0.024, 0.019, 0.02), c.fur.darkened(0.08), Basis.IDENTITY, 5)
+	elif twin:
+		for s: float in [-1.0, 1.0]:
+			k.ball(front + Vector3(puff.x * 0.72 * s, 0, 0), puff, muzzle)
+		front += Vector3(0, 0, -puff.z * 0.82)
+	else:
+		k.ball(front, puff, muzzle)
+		front += Vector3(0, 0, -puff.z * 0.97)
+	match animal:
+		"human": pass
+		"rhino", "dragon":
+			for s: float in [-1.0, 1.0]:
+				k.ball(front + Vector3(puff.x * 0.42 * s, puff.y * 0.42, 0.014), Vector3(0.02, 0.016, 0.014), c.nose.darkened(0.2), Basis.IDENTITY, 5)
+		_:
+			var big := 0.05 if animal in ["dog", "wolf", "lion", "otter"] else 0.037
+			k.ball(front + Vector3(0, puff.y * 0.52, 0.006), Vector3(big, big * 0.7, big * 0.62), c.nose, Basis.IDENTITY, 6)
+			k.ball(front + Vector3(big * 0.3, puff.y * 0.52 + big * 0.35, -big * 0.4), Vector3(big * 0.28, big * 0.16, big * 0.2), c.nose.lerp(Color.WHITE, 0.6), Basis.IDENTITY, 5)
+	var lips := Transform3D(Basis.IDENTITY, front + Vector3(0, -puff.y * 0.18 if animal != "human" else 0.0, 0.006))
+	_mouth_of(k, look.mouth, lips, c)
+	_mouth.position = lips.origin + Vector3(0, -0.035, 0.002)
+	kits.mouth.ball(Vector3.ZERO, Vector3(0.042, 0.042, 0.016), Color("7a2f3f"), Basis.IDENTITY, 6)
+	kits.mouth.ball(Vector3(0, -0.016, -0.007), Vector3(0.027, 0.02, 0.012), Color("ff9aa8"), Basis.IDENTITY, 5)
+	_mouth.scale = Vector3(1, 0.001, 1)
+	_mouth.visible = false
+
+	_cheeks_of(k, look.cheeks, c)
+	_eyes_of(kits.eyes, look.eye_style, c.eyes)
+	_ears_of(kits, shape_of(look, "ears"), c, pattern)
+	_hair_of(k, shape_of(look, "hair"), c)
+	_horns_of(k, shape_of(look, "horns"), c.horn_color, 0.08 if shape_of(look, "hair") in ["wool", "curls", "spiky"] else 0.0)
+
+
+func _paint_head(k: Soft, pattern: String, c: Dictionary, light: Color) -> void:
+	var on := func(yaw: float, pitch: float) -> Vector3: return fig.head_at(yaw, pitch, 0.005)
+	var paint := func(yaw: float, pitch: float, w: float, h: float, color: Color, shape := Soft.OVAL, turn := 0.0) -> void:
+		k.stamp(on, Vector2(yaw, pitch), Vector2(w, h), color, Figure.HEAD, shape, turn)
+	match pattern:
+		"cheeks":
+			paint.call(0.0, -0.62, 0.95, 0.4, light)
+			for s: float in [-1.0, 1.0]:
+				paint.call(0.5 * s, -0.3, 0.42, 0.3, light, Soft.OVAL, -0.2 * s)
+				if look.animal in ["wolf", "coyote"]:
+					paint.call(0.34 * s, 0.3, 0.11, 0.065, light, Soft.OVAL, 0.3 * s)
+		"socks": paint.call(0.0, 0.3, 0.1, 0.34, light)
+		"mask":
+			for s: float in [-1.0, 1.0]:
+				paint.call(0.46 * s, -0.04, 0.36, 0.21, c.mark, Soft.OVAL, -0.25 * s)
+		"points": paint.call(0.0, -0.16, 0.56, 0.42, c.mark)
+		"patches":
+			paint.call(0.46, 0.04, 0.33, 0.32, c.mark, Soft.BLOTCH)
+			paint.call(-2.0, 0.35, 0.6, 0.4, c.mark, Soft.BLOTCH)
+		"tabby", "tiger":
+			var stripe: Color = c.fur.darkened(0.2) if pattern == "tabby" else c.fur.lerp(DARK, 0.7)
+			for x: float in [-0.2, 0.0, 0.2]:
+				paint.call(x, 0.62 - absf(x) * 0.3, 0.045, 0.2 - absf(x) * 0.3, stripe)
+			for s: float in [-1.0, 1.0]:
+				for i in 2:
+					paint.call(1.25 * s, -0.08 - i * 0.22, 0.28, 0.05, stripe, Soft.LENS, 0.15 * s)
+		"spots":
+			for s: float in [-1.0, 1.0]:
+				for p: Array in [[0.16, 0.66], [0.5, 0.56], [0.85, 0.4], [1.2, 0.18], [1.5, 0.5], [1.75, 0.0], [1.3, -0.22], [2.2, 0.3], [2.6, -0.1], [2.5, 0.65]]:
+					paint.call(p[0] * s, p[1], 0.07 / cos(p[1]), 0.062, c.mark)
+				if look.animal == "cheetah":
+					# The lines that run down from its eyes.
+					paint.call(0.27 * s, -0.22, 0.028, 0.14, c.mark, Soft.OVAL, 0.1 * s)
+		"blaze": paint.call(0.0, 0.2, 0.13, 0.62, light)
+		"hood": cap(k, fig, func(yaw: float) -> float: return 0.36 + 0.14 * cos(yaw * 2.0) - 0.8 * smoothstep(1.0, 2.2, absf(yaw)), 0.006, c.mark)
+		"heart": paint.call(0.0, 0.46, 0.13, 0.12, c.mark if c.mark != light else c.inner, Soft.HEART)
+		"stars":
+			for p: Array in [[0.0, 0.55], [0.9, 0.35], [-1.1, 0.15], [1.7, 0.1], [-1.9, 0.5]]:
+				paint.call(p[0], p[1], 0.12, 0.12, c.mark, Soft.STAR)
+
+
+## The top of the head down to a line that can be different all around.
+static func cap(k: Soft, figure: Figure, low: Callable, out: float, color: Color, steps := 7, sides := 28, two := false) -> void:
+	var rows: Array = []
+	for i in steps + 1:
+		var row: Array[Vector3] = []
+		for j in sides:
+			var yaw := wrapf(TAU * j / sides, -PI, PI)
+			row.append(figure.head_at(yaw, lerpf(PI / 2 - 0.001, low.call(yaw), pow(float(i) / steps, 0.85)), out))
+		rows.append(row)
+	k.sheet(rows, func(_i: int, _j: int) -> Color: return color, Figure.HEAD, true, two)
+
+
+static func _disc(k: Soft, t: Transform3D, x: float, y: float, rx: float, ry: float, out: float, c: Color, thick := 0.012, tilt := 0.0, fine := 7) -> void:
+	k.ball(t * Vector3(x, y, -out), Vector3(rx, ry, thick), c, t.basis * Basis(Vector3.BACK, tilt), fine)
+
+
+func _eyes_of(k: Soft, style: String, iris: Color) -> void:
+	var wide := 0.5 if look.animal == "rhino" else 0.42
+	var pitch := -0.04
+	var white := MeshKit.glow(Color.WHITE, 0.25)
+	_eye_line = fig.head_at(wide, pitch).y
 	for s: float in [-1.0, 1.0]:
-		_eye(k, eye, s, size, eyes)
+		var t := fig.on_head(wide * s, pitch, 0.002)
+		var kind := style
+		if style == "wink":
+			kind = "happy" if s > 0.0 else "button"
+		var shine := func(size: float) -> void:
+			_disc(k, t, 0.018 * size, 0.03 * size, 0.02 * size, 0.024 * size, 0.016, white, 0.008, 0.0, 5)
+			_disc(k, t, -0.02 * size, -0.03 * size, 0.01 * size, 0.011 * size, 0.017, white, 0.006, 0.0, 5)
+		match kind:
+			"button", "lashes", "grumpy", "worried":
+				_disc(k, t, 0, 0, 0.056, 0.074, 0.0, DARK, 0.02)
+				_disc(k, t, 0, -0.03, 0.04, 0.036, 0.008, iris.lerp(DARK, 0.25), 0.014)
+				shine.call(1.0)
+				if kind == "lashes":
+					for i in 3:
+						var a := 0.35 + i * 0.42
+						var from := t * Vector3(-cos(a) * 0.05 * s, sin(a) * 0.066, -0.01)
+						k.limb(from, t * Vector3(-cos(a) * 0.088 * s, sin(a) * 0.1 + 0.004, -0.014), 0.009, 0.005, DARK, true, 5)
+				elif kind != "button":
+					var tilt := 0.03 * s * (1.0 if kind == "grumpy" else -1.0)
+					k.limb(t * Vector3(0.07, 0.073 + tilt, -0.02), t * Vector3(-0.07, 0.073 - tilt, -0.02), 0.016, 0.016, DARK, true, 6)
+			"sparkly", "big":
+				var big := 1.28 if kind == "big" else 1.12
+				_disc(k, t, 0, 0, 0.062 * big, 0.08 * big, 0.0, DARK, 0.02)
+				_disc(k, t, 0, -0.018 * big, 0.051 * big, 0.056 * big, 0.007, iris, 0.015)
+				_disc(k, t, 0, 0.012 * big, 0.034 * big, 0.04 * big, 0.012, DARK, 0.013)
+				_disc(k, t, 0, -0.05 * big, 0.026 * big, 0.016 * big, 0.016, iris.lightened(0.55), 0.008, 0.0, 5)
+				shine.call(1.25 * big)
+			"dots":
+				_disc(k, t, 0, 0, 0.034, 0.038, 0.0, DARK, 0.02)
+				_disc(k, t, 0.011, 0.013, 0.01, 0.011, 0.014, white, 0.008, 0.0, 5)
+			"sleepy":
+				_disc(k, t, 0, -0.012, 0.056, 0.046, 0.0, DARK, 0.02)
+				_disc(k, t, 0.016, -0.012, 0.014, 0.014, 0.017, white, 0.006, 0.0, 5)
+				k.limb(t * Vector3(-0.066, 0.016, -0.012), t * Vector3(0.066, 0.016, -0.012), 0.013, 0.013, DARK, true, 6)
+			"happy":
+				k.arc(t * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, -0.008)), Vector2(0.056, 0.055), 0.12, PI - 0.12, 0.013, DARK)
+			"slit":
+				_disc(k, t, 0, 0, 0.062, 0.076, 0.0, DARK, 0.02)
+				_disc(k, t, 0, 0, 0.052, 0.065, 0.007, iris.lightened(0.1), 0.016)
+				_disc(k, t, 0, 0, 0.015, 0.054, 0.014, DARK, 0.014)
+				shine.call(1.0)
+			"stars":
+				_disc(k, t, 0, 0, 0.064, 0.08, 0.0, DARK, 0.02)
+				k.star(t * Vector3(0, 0, -0.022), 0.046, MeshKit.glow(iris.lightened(0.45), 0.25), t.basis)
+			"hearts":
+				k.heart(t * Vector3(0, 0, -0.004), 0.086, iris if iris.s > 0.3 else Color("ff6f91"), t.basis)
+				_disc(k, t, 0.03, 0.032, 0.013, 0.013, 0.034, white, 0.008, 0.0, 5)
+			"googly":
+				_disc(k, t, 0, 0, 0.074, 0.078, 0.004, Color("fffdf8"), 0.03)
+				_disc(k, t, 0.02, -0.018 * s, 0.032, 0.034, 0.03, DARK, 0.012)
+				_disc(k, t, 0.03, -0.018 * s + 0.012, 0.009, 0.009, 0.041, white, 0.006, 0.0, 5)
 
 
-## A soft bob: a shell that is open in front, with a fringe.
-static func _hair(k: MeshKit, c: Color) -> void:
-	var n := 18
-	var point := func(i: int, j: int) -> Vector3:
-		var a := TAU * i / n
-		var front := smoothstep(-0.1, 0.75, cos(a))
-		# How far down it goes here, in little points.
-		var low := lerpf(0.0, 0.34, front) + (0.035 if i % 2 else -0.02) * (1.0 if front < 0.5 else 1.4)
-		var y := lerpf(0.585, low, pow(j / 5.0, 0.8))
-		var r := sqrt(maxf(0.0, 1.0 - pow(maxf(y - 0.27, 0.0) / 0.315, 2.0)))
-		var out := 1.0 - 0.1 * smoothstep(0.2, 0.0, y)
-		return Vector3(sin(a) * 0.35 * r * out, y, 0.015 - cos(a) * 0.335 * r * out)
-	for i in n:
-		for j in 5:
-			var tone := c.darkened(0.05 * (i % 2) + 0.02 * j)
-			k.fin(point.call(i, j), point.call(i + 1, j), point.call(i + 1, j + 1), tone)
-			k.fin(point.call(i, j), point.call(i + 1, j + 1), point.call(i, j + 1), tone)
-	k.blob(Vector3(0, 0.29, 0.06), Vector3(0.31, 0.27, 0.26), c.darkened(0.12), 5, 9)
+func _mouth_of(k: Soft, style: String, t: Transform3D, c: Dictionary) -> void:
+	var line := DARK.lerp(c.nose, 0.15)
+	var red := Color("7a2f3f")
+	var pink := Color("ff9aa8")
+	var w := func() -> void:
+		for s: float in [-1.0, 1.0]:
+			k.arc(t * Transform3D(Basis.IDENTITY, Vector3(0.03 * s, 0.004, 0.004)), Vector2(0.03, 0.028), PI, TAU, 0.0085, line, 5)
+	match style:
+		"cat": w.call()
+		"smile": k.arc(t * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0.004)), Vector2(0.052, 0.046), PI * 1.08, PI * 1.92, 0.0085, line)
+		"open":
+			k.ball(t * Vector3(0, -0.026, 0.004), Vector3(0.046, 0.044, 0.018), red, Basis.IDENTITY, 6)
+			k.ball(t * Vector3(0, -0.044, -0.004), Vector3(0.03, 0.02, 0.014), pink, Basis.IDENTITY, 5)
+			k.limb(t * Vector3(-0.052, 0.006, 0.0), t * Vector3(0.052, 0.006, 0.0), 0.0085, 0.0085, line, true, 5)
+		"tongue":
+			k.ball(t * Vector3(0, -0.036, 0.0), Vector3(0.027, 0.036, 0.014), pink, Basis.IDENTITY, 6)
+			w.call()
+		"fang":
+			k.drop(t * Vector3(0.036, -0.004, -0.004), t * Vector3(0.036, -0.042, -0.004), 0.013, 0.01, Color("fffaf0"))
+			w.call()
+		"teeth":
+			for s: float in [-1.0, 1.0]:
+				k.ball(t * Vector3(0.0135 * s, -0.036, -0.002), Vector3(0.0135, 0.02, 0.01), Color("fffaf0"), Basis.IDENTITY, 5)
+			w.call()
+		"oh": k.ball(t * Vector3(0, -0.018, 0.0), Vector3(0.022, 0.026, 0.014), red, Basis.IDENTITY, 6)
+		"flat": k.limb(t * Vector3(-0.034, -0.012, 0.0), t * Vector3(0.034, -0.006, 0.0), 0.0085, 0.0085, line, true, 5)
+		"grin":
+			k.ball(t * Vector3(0, -0.02, 0.006), Vector3(0.066, 0.034, 0.018), Color("fffaf0"), Basis.IDENTITY, 6)
+			k.arc(t * Transform3D(Basis.IDENTITY, Vector3(0, -0.018, 0.0)), Vector2(0.066, 0.036), PI * 0.96, TAU * 1.02, 0.0085, line)
+			k.limb(t * Vector3(-0.066, -0.008, 0.0), t * Vector3(0.066, -0.008, 0.0), 0.0085, 0.0085, line, true, 5)
 
+
+func _cheeks_of(k: Soft, kind: String, _c: Dictionary) -> void:
+	for s: float in [-1.0, 1.0]:
+		var t := fig.on_head(0.66 * s, -0.33, 0.004)
+		match kind:
+			"blush", "both":
+				_disc(k, t, 0, 0, 0.055, 0.034, 0.0, Color("ff9fae"), 0.008)
+			"freckles":
+				for p: Array in [[-0.035, 0.012], [0.0, -0.012], [0.035, 0.014]]:
+					_disc(k, t, p[0], p[1], 0.011, 0.011, 0.0, Color("b5683f"), 0.008, 0.0, 5)
+			"hearts": k.heart(t * Vector3(0, 0, 0), 0.05, Color("ff7f9a"), t.basis)
+			"stars": k.star(t * Vector3(0, 0, 0), 0.062, Color("ffd25e"), t.basis)
+			"plaster":
+				if s > 0.0:
+					_disc(k, t, 0, 0.0, 0.062, 0.022, 0.0, Color("f3cfa0"), 0.012, 0.4)
+					_disc(k, t, 0, 0.0, 0.02, 0.019, 0.005, Color("e0b07c"), 0.012, 0.4, 5)
+			"paint":
+				for i in 2:
+					_disc(k, t, 0, 0.018 - 0.036 * i, 0.055, 0.011, 0.0, [Color("5a9bd4"), Color("e2604f")][i], 0.01, -0.12 * s)
+		if kind in ["whiskers", "both"]:
+			for i in 2:
+				var from := fig.head_at(0.62 * s, -0.36 - 0.13 * i, 0.0)
+				k.limb(from, from + Vector3(0.17 * s, 0.03 - 0.045 * i, -0.02), 0.006, 0.003, Color("fffaf0") if look.animal != "rabbit" else Color("d9b98c"), false, 5)
+
+
+# ------------------------------------------------------------------ ears
+
+## Each ear hangs on its own so it can twitch and bounce.
+func _ears_of(kits: Dictionary, kind: String, c: Dictionary, pattern: String) -> void:
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		var k: Soft = kits["ear%d" % i]
+		var skin: Color = c.mark if look.animal == "sheep" else c.fur
+		if pattern == "points" or (pattern == "patches" and (kind == "floppy" or s < 0.0)) or pattern == "hood":
+			skin = c.mark
+		var inner: Color = c.inner
+		var root := Vector3(0.23 * s, 0.6, 0.0)
+		# Foot, how far it leans out, length, width.
+		var ear := func(lean: float, long: float, wide: float, blunt := false, deep := 0.06) -> void:
+			var up := Vector3(sin(lean) * s, cos(lean), 0)
+			k.drop(-up * 0.06, up * long, wide, deep, skin, blunt)
+			k.drop(-up * 0.02 + Vector3(0, 0, -deep * 0.5), up * long * 0.8 + Vector3(0, 0, -deep * 0.42), wide * 0.6, deep * 0.62, inner, blunt)
+		match kind:
+			"cat": ear.call(0.38, 0.25, 0.135)
+			"fox":
+				root = Vector3(0.235 * s, 0.58, 0.0)
+				ear.call(0.4, 0.37, 0.15)
+				if look.animal == "fox":
+					var up := Vector3(sin(0.4) * s, cos(0.4), 0)
+					k.drop(up * 0.22 - Vector3(0, 0, 0.004), up * 0.375, 0.055, 0.05, c.fur.lerp(DARK, 0.65))
+			"wolf": ear.call(0.3, 0.29, 0.12)
+			"round", "mouse":
+				var r := 0.095 if kind == "round" else 0.175
+				root = Vector3((0.3 if kind == "round" else 0.36) * s, 0.585 if kind == "round" else 0.62, 0.02)
+				k.ball(Vector3.ZERO, Vector3(r, r, r * 0.5), skin)
+				k.ball(Vector3(-0.01 * s, -r * 0.08, -r * 0.28), Vector3(r * 0.66, r * 0.66, r * 0.32), inner)
+			"rabbit":
+				root = Vector3(0.14 * s, 0.62, 0.02)
+				ear.call(0.16, 0.46, 0.085, true)
+			"half":
+				root = Vector3(0.15 * s, 0.62, 0.02)
+				if s < 0.0:
+					ear.call(0.16, 0.46, 0.085, true)
+				else:
+					k.limb(Vector3(0, -0.05, 0), Vector3(0.04, 0.2, 0), 0.06, 0.075, skin)
+					k.drop(Vector3(0.03, 0.22, 0), Vector3(0.26, 0.1, -0.04), 0.08, 0.05, skin, true)
+			"lop":
+				root = Vector3(0.22 * s, 0.63, 0.02)
+				k.ball(Vector3(0.05 * s, 0, 0), Vector3(0.1, 0.07, 0.07), skin)
+				k.drop(Vector3(0.1 * s, 0.03, 0), Vector3(0.27 * s, -0.4, -0.02), 0.1, 0.06, skin, true)
+				k.drop(Vector3(0.12 * s, -0.04, -0.03), Vector3(0.262 * s, -0.34, -0.05), 0.06, 0.035, inner, true)
+			"floppy":
+				root = Vector3(0.27 * s, 0.58, 0.0)
+				k.ball(Vector3(0.02 * s, 0.0, 0), Vector3(0.09, 0.06, 0.075), skin)
+				k.drop(Vector3(0.06 * s, 0.03, 0), Vector3(0.23 * s, -0.27, -0.03), 0.105, 0.05, skin, true)
+			"fold":
+				k.drop(Vector3(0, -0.05, 0.02), Vector3(0.05 * s, 0.11, -0.01), 0.12, 0.06, skin)
+				k.drop(Vector3(0.03 * s, 0.07, -0.02), Vector3(0.03 * s, -0.04, -0.11), 0.095, 0.035, skin.darkened(0.06))
+			"side":
+				root = Vector3(0.36 * s, 0.4, 0.0)
+				k.drop(Vector3(-0.03 * s, 0.02, 0), Vector3(0.25 * s, -0.07, -0.03), 0.085, 0.05, skin, true)
+				k.drop(Vector3(0.02 * s, 0.0, -0.025), Vector3(0.21 * s, -0.06, -0.055), 0.05, 0.03, inner, true)
+			"small":
+				root = Vector3(0.26 * s, 0.58, 0.02)
+				ear.call(0.45, 0.17, 0.07, true, 0.05)
+			"fins":
+				root = Vector3(0.37 * s, 0.42, 0.02)
+				for j in 3:
+					var a := 0.75 + j * 0.42
+					k.drop(Vector3.ZERO, Vector3(sin(a) * s, cos(a), 0.3) * (0.23 - 0.03 * absf(j - 1)), 0.05, 0.028, inner if j == 1 else skin.darkened(0.06), false)
+			"human":
+				root = Vector3(0.405 * s, 0.3, 0.0)
+				k.ball(Vector3.ZERO, Vector3(0.04, 0.06, 0.04), skin.darkened(0.04))
+			"elf":
+				root = Vector3(0.39 * s, 0.32, 0.0)
+				ear.call(1.25, 0.23, 0.06, false, 0.035)
+		_ears[i].position = root
+
+
+# ------------------------------------------------------------------ hair and horns
+
+func _hair_of(k: Soft, kind: String, c: Dictionary) -> void:
+	var hair: Color = c.hair_color
+	var fringe := func(from := -1.0, n := 8, long := 0.34) -> void:
+		for i in n:
+			var yaw := from + (i + 0.5) * (-2.0 * from) / n
+			var foot := fig.head_at(yaw * 0.75, 0.86, 0.02)
+			var tip := fig.head_at(yaw + 0.06, 0.86 - long - 0.16 - 0.05 * (i % 2) - absf(yaw) * 0.28, 0.026)
+			k.drop(foot, tip, 0.085, 0.045, hair.darkened(0.05 * (i % 2)), true, (fig.head_at(yaw, 0.5) - Figure.HEAD).normalized())
+	var shell := func(front: float, back: float) -> void:
+		cap(k, fig, func(yaw: float) -> float: return lerpf(back, front, smoothstep(0.2, 0.8, cos(yaw))) + 0.05 * sin(yaw * 14.0), 0.035, hair, 7, 42, true)
+	var locks := func(long: float) -> void:
+		for s: float in [-1.0, 1.0]:
+			k.drop(fig.head_at(1.06 * s, 0.6, 0.0), fig.head_at(1.12 * s, 0.0, 0.03) + Vector3(0, -long, -0.01), 0.1, 0.055, hair.darkened(0.04), true, Vector3(s, 0, -0.6).normalized())
+	match kind:
+		"tuft":
+			for i in 3:
+				k.drop(Vector3(0.03 * (i - 1), 0.66, -0.1), Vector3(0.1 * (i - 1), 0.83 - 0.03 * absf(i - 1), -0.17), 0.05, 0.045, hair, true)
+		"fringe": fringe.call()
+		"bob":
+			shell.call(0.72, -0.5)
+			fringe.call()
+			locks.call(0.2)
+		"long":
+			shell.call(0.72, -0.5)
+			fringe.call()
+			locks.call(0.34)
+			for i in 5:
+				var yaw := PI + (i - 2) * 0.42
+				var p := fig.head_at(yaw, -0.1, 0.0)
+				k.drop(p + Vector3(0, 0.1, 0), p + Vector3(0, -0.58 + 0.05 * absf(i - 2), 0.02), 0.12, 0.07, hair.darkened(0.04 * (i % 2)), true, Vector3(sin(yaw), 0, -cos(yaw)))
+		"ponytail":
+			shell.call(0.74, -0.25)
+			fringe.call()
+			k.ring(Vector3(0, 0.6, 0.3), Vector2(0.06, 0.06), 0.03, c.inner, Basis(Vector3.RIGHT, 0.9))
+			k.drop(Vector3(0, 0.6, 0.28), Vector3(0.03, 0.1, 0.62), 0.13, 0.12, hair, true)
+		"twin":
+			shell.call(0.74, -0.3)
+			fringe.call()
+			for s: float in [-1.0, 1.0]:
+				k.ring(Vector3(0.36 * s, 0.58, 0.08), Vector2(0.05, 0.05), 0.026, c.inner, Basis(Vector3.BACK, 0.9 * s))
+				k.drop(Vector3(0.36 * s, 0.6, 0.08), Vector3(0.6 * s, -0.02, 0.1), 0.115, 0.1, hair, true)
+		"braid":
+			shell.call(0.74, -0.35)
+			fringe.call()
+			for i in 5:
+				k.ball(Vector3(0.0, 0.14 - i * 0.095, 0.4 - 0.012 * i * i), Vector3(0.082 - 0.008 * i, 0.066, 0.07 - 0.007 * i), hair.darkened(0.06 * (i % 2)), Basis(Vector3.BACK, 0.5 if i % 2 else -0.5), 6)
+			k.bow(Vector3(0, -0.34, 0.24), 0.07, c.inner, Basis(Vector3.UP, PI))
+		"buns":
+			shell.call(0.74, -0.3)
+			fringe.call()
+			for s: float in [-1.0, 1.0]:
+				k.ball(Vector3(0.23 * s, 0.73, 0.04), Vector3(0.125, 0.115, 0.12), hair)
+		"curls", "wool":
+			var n := 34
+			for i in n:
+				var t := (i + 0.5) / n
+				var pitch := asin(1.0 - t * 1.35)
+				var yaw := wrapf(i * 2.4, -PI, PI)
+				if pitch < 0.62 and absf(yaw) < 1.15:
+					continue
+				var r := 0.092 + 0.014 * (i % 3)
+				k.ball(fig.head_at(yaw, pitch, 0.02), Vector3.ONE * r, hair.darkened(0.03 * (i % 2)), Basis.IDENTITY, 5)
+			for i in 4:
+				k.ball(fig.head_at(-0.48 + 0.32 * i, 0.76 - 0.05 * (i % 2), 0.02), Vector3.ONE * 0.09, hair, Basis.IDENTITY, 5)
+		"spiky":
+			cap(k, fig, func(yaw: float) -> float: return lerpf(-0.1, 0.72, smoothstep(-0.15, 0.65, cos(yaw))), 0.03, hair, 6, 28, true)
+			for i in 17:
+				var yaw := i * 2.4
+				var pitch := 1.45 - i * 0.075
+				if absf(wrapf(yaw, -PI, PI)) < 0.9 and pitch < 0.75:
+					continue
+				var foot := fig.head_at(yaw, pitch, -0.01)
+				k.drop(foot, foot + (foot - Figure.HEAD).normalized() * 0.2 + Vector3(0, 0.07, 0.03), 0.075, 0.075, hair.darkened(0.04 * (i % 2)))
+		"mohawk":
+			for i in 7:
+				var a := -0.55 + i * 0.42
+				var foot := Figure.HEAD + Vector3(0, cos(a) * fig.skull.y, sin(a) * fig.skull.z) * 0.95
+				k.drop(foot, foot + Vector3(0, cos(a), sin(a) + 0.25) * (0.24 - 0.02 * absf(i - 2)), 0.05, 0.085, hair.lightened(0.06 * (i % 2)), true, Vector3.RIGHT)
+		"mane":
+			# Like the petals of a sunflower, two rows.
+			for ring in 2:
+				var n := 15 + ring
+				for i in n:
+					var a := TAU * (i + 0.5 * ring) / n
+					var d := Vector3(sin(a), cos(a), 0)
+					var foot := Figure.HEAD + d * Vector3(0.33, 0.28, 0) + Vector3(0, 0, -0.04 + 0.12 * ring)
+					k.drop(foot, foot + d * (0.25 + 0.03 * ring) + Vector3(0, 0, 0.1), 0.095, 0.07, hair.darkened(0.07 * ring + 0.04 * (i % 2)), true)
+
+
+## `lift` moves them out of thick hair.
+func _horns_of(k: Soft, kind: String, c: Color, lift: float) -> void:
+	for s: float in [-1.0, 1.0]:
+		match kind:
+			"small": k.drop(Vector3(0.16 * s, 0.64 + lift, -0.08), Vector3(0.2 * s, 0.8 + lift, -0.1), 0.05, 0.05, c)
+			"dragon":
+				k.limb(Vector3(0.14 * s, 0.63, 0.04), Vector3(0.2 * s, 0.77, 0.1), 0.05, 0.04, c)
+				k.drop(Vector3(0.195 * s, 0.74, 0.09), Vector3(0.21 * s, 0.94, 0.07), 0.042, 0.042, c)
+			"ram":
+				var points: Array = []
+				var radii: Array = []
+				for i in 9:
+					var a := -0.4 + i * 0.6
+					var r := 0.14 - i * 0.009
+					points.append(Vector3((0.3 + lift + i * 0.016) * s, 0.5 + cos(a) * r, 0.08 + sin(a) * r))
+					radii.append(0.06 - i * 0.0055)
+				k.chain(points, radii, func(i: int) -> Color: return c.darkened(0.07 * (i % 2)))
+			"antlers":
+				var top := Vector3(0.27 * s, 0.92, 0.05)
+				k.chain([Vector3(0.14 * s, 0.64, 0.0), Vector3(0.2 * s, 0.78, 0.04), top], [0.034, 0.03, 0.022], func(_i: int) -> Color: return c)
+				k.limb(Vector3(0.2 * s, 0.78, 0.04), Vector3(0.33 * s, 0.82, -0.03), 0.026, 0.02, c)
+				k.limb(Vector3(0.24 * s, 0.86, 0.045), Vector3(0.17 * s, 0.95, 0.0), 0.022, 0.018, c)
+			"antennae":
+				k.chain([Vector3(0.09 * s, 0.68, -0.08), Vector3(0.12 * s, 0.84, -0.12), Vector3(0.19 * s, 0.94, -0.18)], [0.014, 0.012, 0.011], func(_i: int) -> Color: return DARK)
+				k.ball(Vector3(0.2 * s, 0.95, -0.19), Vector3.ONE * 0.042, MeshKit.glow(c, 0.3), Basis.IDENTITY, 6)
+	match kind:
+		"unicorn":
+			var foot := fig.head_at(0, 0.95, -0.02)
+			k.drop(foot, foot + Vector3(0, 0.3, -0.13), 0.055, 0.055, MeshKit.glow(c, 0.15))
+			for i in 3:
+				k.ring(foot + Vector3(0, 0.3, -0.13) * (0.3 + 0.2 * i), Vector2.ONE * (0.05 - 0.011 * i), 0.009, c.darkened(0.15), Basis(Vector3.RIGHT, -0.4) * Basis(Vector3.BACK, 0.3))
+		"nose":
+			var snout := fig.head_at(0, -0.16, 0.06)
+			k.drop(snout, snout + Vector3(0, 0.19, -0.11), 0.062, 0.062, c)
+			k.drop(snout + Vector3(0, 0.13, 0.04), snout + Vector3(0, 0.225, 0.015), 0.038, 0.038, c.darkened(0.05))
+		"halo": k.ring(Vector3(0, 0.88, 0.02), Vector2(0.2, 0.2), 0.026, MeshKit.glow(Color("ffe28a"), 0.6), Basis(Vector3.RIGHT, -0.12))
+
+
+# ------------------------------------------------------------------ alive
 
 func _process(delta: float) -> void:
 	_t += delta * (4.0 + pace * 2.2)
+	_clock += delta
+	var k := 1.0 - exp(-8.0 * delta)
+	var going := clampf(pace / 4.0, 0.0, 1.0)
 	var lean := -0.92 if riding else (-1.15 if swimming else (1.5 if asleep else 0.0))
-	_body.rotation.x = lerp_angle(_body.rotation.x, lean, 1.0 - exp(-8.0 * delta))
-	_body.position.y = lerpf(_body.position.y, 0.04 if riding else (0.55 if swimming else absf(sin(_t)) * 0.06 * minf(pace, 4.0) / 4.0), 1.0 - exp(-12.0 * delta))
-	var swing := 0.5 if swimming else 0.75 * clampf(pace / 4.0, 0.0, 1.0)
+	_body.rotation.x = lerp_angle(_body.rotation.x, lean, k)
+	var still := not swimming and not riding and not asleep and not sitting
+	_body.position.y = lerpf(_body.position.y, 0.04 if riding else (0.5 if swimming else (absf(sin(_t)) * 0.07 * going if still else 0.0)), 1.0 - exp(-12.0 * delta))
+	# Short legs waddle.
+	_body.rotation.z = lerpf(_body.rotation.z, sin(_t) * 0.085 * going if still else 0.0, k)
+	var breath := sin(_clock * (1.3 if asleep else 2.1)) * (0.02 if asleep else 0.011)
+	_body.scale = Vector3(1.0 + breath * 0.6, 1.0 + breath, 1.0 + breath * 0.6) * SCALE
+	var swing := 0.6 if swimming else 0.8 * going
 	_legs[0].rotation.x = 1.45 if sitting or riding else sin(_t) * swing
 	_legs[1].rotation.x = 1.45 if sitting or riding else -sin(_t) * swing
+	for i in 2:
+		_legs[i].rotation.y = lerpf(_legs[i].rotation.y, (0.22 if i == 0 else -0.22) if sitting else 0.0, k)
+	_arms[0].rotation.x = -sin(_t) * swing * 0.9 + sin(_clock * 2.1) * 0.03
+	_arms[1].rotation.x = sin(_t) * swing * 0.12
 	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
 	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
-	_tail.rotation.y = sin(_t * 0.6) * (0.65 if look.animal == "dog" else 0.4)
+	var wag: float = 0.65 if look.animal == "dog" else 0.35
+	_tail.rotation.y = sin(_t * 0.6) * wag
+	_tail.rotation.x = sin(_clock * 1.1) * 0.08
+	# Ears follow the bounce a little late, and twitch now and then.
+	_bounce = absf(sin(_t)) * going
+	_lag = lerpf(_lag, _bounce, 1.0 - exp(-9.0 * delta))
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		var twitch := maxf(0.0, sin(_clock * 0.9 + i * 2.0) - 0.96) * 9.0 * sin(_clock * 34.0)
+		_ears[i].rotation.z = -s * ((_lag - _bounce) * 0.3 + twitch * 0.35) + sin(_clock * 1.4 + i) * 0.02
+		_ears[i].rotation.x = (_bounce - _lag) * 0.35
+	_blink -= delta
+	if _blink < -0.14:
+		_blink = randf_range(1.6, 5.5) if randf() > 0.2 else 0.12
+	var open := 0.08 if asleep else (1.0 if _blink > 0.0 else maxf(0.08, absf(_blink + 0.07) / 0.07))
+	_eyes.scale.y = open
+	_eyes.position.y = _eye_line * (1.0 - open)
+	_mouth.visible = talking > 0.05
+	if _mouth.visible:
+		_mouth.scale = Vector3(0.85 + 0.15 * talking, talking, 1.0)

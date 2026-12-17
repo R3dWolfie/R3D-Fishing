@@ -2,26 +2,57 @@ class_name Wardrobe
 ## Who you can be and what you can wear. Only the list: how it looks is in critter.gd,
 ## the page is in ui/character_page.gd, and what you own is in your save.
 ##
-## A look is {"animal": "cat", "fur": 0, "mark": 5, "eyes": 2, "wear": {"hat": ["beanie", 3]}}:
-## colours are places in COLORS, and every piece of clothing has its own.
+## A look is {"animal": "cat", "fur": 0, ..., "ears": "own", ..., "voice": 0,
+## "wear": {"hat": ["beanie", 3]}}: colours are places in COLORS, shapes are names from
+## SHAPES, and every piece of clothing has a colour of its own.
 
-## Furs, cloth and eyes all pick from these.
+## Furs, cloth, hair and eyes all pick from these. Only add at the end: saves keep the place.
 const COLORS := [
 	Color("c98a55"), Color("e2604f"), Color("5a9bd4"), Color("7fb34f"), Color("a77bd1"), Color("f0d9b0"),
 	Color("2e2a3a"), Color("f6f1ea"), Color("8d8a94"), Color("f4a6c0"), Color("f2c14e"), Color("ef8a3c"),
 	Color("6b4630"), Color("3a5f8f"), Color("3fae9f"), Color("b9e3d0"), Color("c9b8f0"), Color("8f2f45"),
+	Color("ffd9b8"), Color("f7b27a"), Color("e98b5a"), Color("a5673f"), Color("d9b98c"), Color("fff3d6"),
+	Color("a9d8f5"), Color("7e8fd6"), Color("4a3b6b"), Color("ff7fa8"), Color("ffd3e0"), Color("cbe58a"),
+	Color("2f6b4f"), Color("24305e"), Color("5fd0e0"), Color("b7b3bd"), Color("55525f"), Color("ffd98c"),
 ]
+const COLOR_NAMES := ["Brown", "Red", "Blue", "Leaf", "Purple", "Cream", "Charcoal", "White", "Grey", "Pink", "Yellow", "Orange",
+	"Dark brown", "Denim", "Teal", "Mint", "Lavender", "Wine", "Peach", "Apricot", "Ginger", "Chestnut", "Sand", "Vanilla",
+	"Sky", "Periwinkle", "Plum", "Hot pink", "Baby pink", "Lime", "Forest", "Navy", "Aqua", "Light grey", "Slate", "Honey"]
 
-## fur and mark: what the animal starts with. Mark is the belly, muzzle, spots or stripes.
+## What can be painted, and what it's called.
+const PAINTS := {"fur": "Fur", "mark": "Markings", "inner": "Ears and paws", "nose": "Nose", "eyes": "Eyes", "hair_color": "Hair", "horn_color": "Horns"}
+
+## What each animal starts with. Its own ears, tail and so on are in critter.gd.
 const ANIMALS := {
-	"otter": {"name": "Otter", "fur": 0, "mark": 5}, "cat": {"name": "Cat", "fur": 11, "mark": 7}, "dog": {"name": "Dog", "fur": 12, "mark": 5},
-	"fox": {"name": "Fox", "fur": 11, "mark": 7}, "wolf": {"name": "Wolf", "fur": 8, "mark": 7}, "coyote": {"name": "Coyote", "fur": 0, "mark": 5},
-	"sheep": {"name": "Sheep", "fur": 7, "mark": 6}, "rabbit": {"name": "Rabbit", "fur": 5, "mark": 7}, "lion": {"name": "Lion", "fur": 10, "mark": 12},
-	"cheetah": {"name": "Cheetah", "fur": 10, "mark": 6}, "rhino": {"name": "Rhino", "fur": 8, "mark": 7}, "dragon": {"name": "Dragon", "fur": 14, "mark": 10},
-	"human": {"name": "Human", "fur": 5, "mark": 12},
+	"otter": {"name": "Otter", "fur": 0, "mark": 23, "inner": 18, "nose": 6, "hair_color": 12, "horn_color": 23},
+	"cat": {"name": "Cat", "fur": 19, "mark": 23, "inner": 9, "nose": 27, "hair_color": 20, "horn_color": 23},
+	"dog": {"name": "Dog", "fur": 5, "mark": 21, "inner": 9, "nose": 6, "hair_color": 21, "horn_color": 23},
+	"fox": {"name": "Fox", "fur": 20, "mark": 23, "inner": 23, "nose": 6, "hair_color": 12, "horn_color": 23},
+	"wolf": {"name": "Wolf", "fur": 33, "mark": 7, "inner": 28, "nose": 6, "hair_color": 34, "horn_color": 23},
+	"coyote": {"name": "Coyote", "fur": 22, "mark": 23, "inner": 18, "nose": 6, "hair_color": 21, "horn_color": 23},
+	"sheep": {"name": "Sheep", "fur": 7, "mark": 18, "inner": 9, "nose": 9, "hair_color": 7, "horn_color": 22},
+	"rabbit": {"name": "Rabbit", "fur": 23, "mark": 7, "inner": 9, "nose": 9, "hair_color": 18, "horn_color": 23},
+	"lion": {"name": "Lion", "fur": 35, "mark": 23, "inner": 18, "nose": 21, "hair_color": 20, "horn_color": 23},
+	"cheetah": {"name": "Cheetah", "fur": 35, "mark": 12, "inner": 18, "nose": 6, "hair_color": 12, "horn_color": 23},
+	"rhino": {"name": "Rhino", "fur": 33, "mark": 7, "inner": 9, "nose": 8, "hair_color": 34, "horn_color": 23},
+	"dragon": {"name": "Dragon", "fur": 15, "mark": 23, "inner": 19, "nose": 14, "hair_color": 14, "horn_color": 19},
+	"human": {"name": "Human", "fur": 18, "mark": 18, "inner": 9, "nose": 19, "hair_color": 12, "horn_color": 23},
 }
 
-const SLOTS := {"hat": "Hats", "face": "Faces", "neck": "Necks", "top": "Tops", "bottom": "Bottoms", "feet": "Feet", "back": "Backs"}
+## Everything about you that isn't a colour. The first one is what you start with.
+const SHAPES := {
+	"body": {"chubby": "Chubby", "slim": "Slim", "normal": "Medium", "rounder": "Extra chubby", "ball": "Ball"},
+	"pattern": {"own": "Its own", "plain": "Plain", "belly": "Belly", "cheeks": "Snowy face", "socks": "Socks", "mask": "Mask", "points": "Dark tips", "patches": "Patches", "tabby": "Tabby", "tiger": "Tiger", "spots": "Spots", "blaze": "Blaze", "hood": "Hood", "heart": "Heart", "stars": "Stars"},
+	"ears": {"own": "Its own", "cat": "Cat", "fox": "Big fox", "wolf": "Pointed", "round": "Round", "mouse": "Mouse", "rabbit": "Rabbit", "lop": "Lop", "half": "One folded", "floppy": "Floppy", "fold": "Folded", "side": "Sideways", "small": "Tiny", "fins": "Fins", "human": "Human", "elf": "Elf", "none": "None"},
+	"tail": {"own": "Its own", "otter": "Otter", "cat": "Cat", "puppy": "Curly", "fox": "Fox", "wolf": "Bushy", "squirrel": "Squirrel", "bunny": "Pompom", "lion": "Lion", "ringed": "Ringed", "dragon": "Dragon", "none": "None"},
+	"eye_style": {"button": "Button", "sparkly": "Sparkly", "big": "Big", "dots": "Dots", "lashes": "Lashes", "sleepy": "Sleepy", "happy": "Happy", "wink": "Wink", "slit": "Cat eyes", "grumpy": "Grumpy", "worried": "Worried", "stars": "Starry", "hearts": "Hearts", "googly": "Googly"},
+	"mouth": {"cat": "Cat", "smile": "Smile", "open": "Happy", "tongue": "Tongue out", "fang": "Fang", "teeth": "Buck teeth", "oh": "Oh", "flat": "Hmm", "grin": "Grin"},
+	"cheeks": {"blush": "Blush", "none": "Nothing", "freckles": "Freckles", "whiskers": "Whiskers", "both": "Blush and whiskers", "hearts": "Hearts", "stars": "Stars", "plaster": "Plaster", "paint": "Face paint"},
+	"hair": {"own": "Its own", "none": "None", "tuft": "Tuft", "fringe": "Fringe", "bob": "Bob", "long": "Long", "ponytail": "Ponytail", "twin": "Twin tails", "braid": "Braid", "buns": "Buns", "curls": "Curls", "spiky": "Spiky", "mohawk": "Mohawk", "mane": "Mane"},
+	"horns": {"own": "Its own", "none": "None", "small": "Small", "dragon": "Dragon", "ram": "Ram", "unicorn": "Unicorn", "antlers": "Antlers", "nose": "Nose horn", "antennae": "Antennae", "halo": "Halo"},
+}
+
+const SLOTS := {"hat": "Hats", "face": "Faces", "neck": "Necks", "top": "Tops", "bottom": "Bottoms", "hands": "Hands", "feet": "Feet", "back": "Backs"}
 
 ## `price` is bought with money, `trophy` comes with that achievement, neither is free.
 ## `dye` is the colour it starts in.
@@ -55,6 +86,10 @@ static var CLOTHES := {
 	"jeans": {"name": "Jeans", "slot": "bottom", "price": 50, "dye": 13}, "cargo_pants": {"name": "Cargo pants", "slot": "bottom", "price": 60, "dye": 3},
 	"pleated_skirt": {"name": "Pleated skirt", "slot": "bottom", "price": 80, "dye": 6}, "plaid_skirt": {"name": "Plaid skirt", "slot": "bottom", "price": 90, "dye": 17},
 	"long_skirt": {"name": "Long skirt", "slot": "bottom", "price": 80, "dye": 14}, "tutu": {"name": "Tutu", "slot": "bottom", "price": 100, "dye": 9},
+
+	"arm_warmers": {"name": "Arm warmers", "slot": "hands", "price": 50, "dye": 6}, "mittens": {"name": "Mittens", "slot": "hands", "price": 30, "dye": 1},
+	"paw_gloves": {"name": "Paw gloves", "slot": "hands", "price": 70, "dye": 9}, "wrist_bow": {"name": "Wrist bows", "slot": "hands", "price": 40, "dye": 27},
+	"work_gloves": {"name": "Work gloves", "slot": "hands", "price": 30, "dye": 10}, "bracelets": {"name": "Friendship bracelets", "slot": "hands", "trophy": "friend", "dye": 24},
 
 	"sneakers": {"name": "Sneakers", "slot": "feet", "price": 50, "dye": 7}, "boots": {"name": "Boots", "slot": "feet", "price": 40, "dye": 12},
 	"rain_boots": {"name": "Rain boots", "slot": "feet", "price": 50, "dye": 10}, "slippers": {"name": "Bunny slippers", "slot": "feet", "price": 40, "dye": 9},
@@ -97,7 +132,24 @@ static func color(i: int) -> Color:
 
 
 static func plain() -> Dictionary:
-	return {"animal": "otter", "fur": 0, "mark": 5, "eyes": 6, "voice": 0, "wear": {"neck": ["scarf", 10]}}
+	var look := of_animal("otter")
+	look.wear = {"neck": ["scarf", 10]}
+	return look
+
+
+## An animal as it comes, without clothes.
+static func of_animal(id: String) -> Dictionary:
+	var look := {"animal": id, "eyes": 6, "voice": 0, "wear": {}}
+	for key: String in PAINTS:
+		if key != "eyes":
+			look[key] = ANIMALS[id][key]
+	for key: String in SHAPES:
+		look[key] = SHAPES[key].keys()[0]
+	if id in ["cat", "otter", "cheetah", "rabbit"]:
+		look.cheeks = "both"
+	if id == "human":
+		look.mouth = "smile"
+	return look
 
 
 static func rewards(trophy: String) -> PackedStringArray:
@@ -118,10 +170,14 @@ static func tidy(raw: Variant) -> Dictionary:
 	if raw is not Dictionary:
 		return out
 	if raw.get("animal") is String and ANIMALS.has(raw.animal):
-		out.animal = raw.animal
-	for key: String in ["fur", "mark", "eyes"]:
+		out = of_animal(raw.animal)
+		out.wear = plain().wear
+	for key: String in PAINTS:
 		if _color_index(raw.get(key)):
 			out[key] = int(clampf(raw[key], 0, COLORS.size() - 1))
+	for key: String in SHAPES:
+		if raw.get(key) is String and SHAPES[key].has(raw[key]):
+			out[key] = raw[key]
 	if _color_index(raw.get("voice")):
 		out.voice = int(clampf(raw.voice, -3, 3))      # lower or higher than others of its kind
 	if raw.get("wear") is Dictionary:
