@@ -24,7 +24,7 @@ func setup(kind: int, kilos: float, at: Vector3) -> void:
 	material_override = _material
 	var s := FishDB.get_species(kind)
 	scale = Vector3.ONE * float(s.length) * FishDB.scale_of(kind, kilos)
-	set_instance_shader_parameter("swim_amount", 0.16 if kind == 3 else 0.1)
+	FishMesh.animate(self, kind)
 	Settings.draw_until(self, 75.0)
 	if s.glow:
 		var light := OmniLight3D.new()

@@ -78,6 +78,8 @@ static func tank_solid(d: Dictionary) -> ArrayMesh:
 		var sa := Vector3(inner[i].x, STAND + 0.07, inner[i].y) * Vector3(0.8 if round_bowl else 1.0, 1, 0.8 if round_bowl else 1.0)
 		var sb := Vector3(inner[j].x, STAND + 0.07, inner[j].y) * Vector3(0.8 if round_bowl else 1.0, 1, 0.8 if round_bowl else 1.0)
 		k.tri_out(Vector3(0, STAND + 0.11, 0), sa, sb, sand if i % 2 else sand.darkened(0.04), Vector3(0, -5, 0))
+		var down := Vector3(0, -0.08, 0)
+		k.quad_out(sa, sb, sb + down, sa + down, sand.darkened(0.12), Vector3(0, STAND, 0))
 	for i in d.plants.size():
 		var p := spot(d, i, 1.3)
 		_water_plant(k, int(d.plants[i]), Vector3(p.x, STAND + 0.08, p.y), d.h, i)

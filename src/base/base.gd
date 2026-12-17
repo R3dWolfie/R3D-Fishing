@@ -1872,6 +1872,7 @@ func _dress(p: Piece) -> void:
 			for f: Dictionary in d.fish:
 				var s := FishDB.get_species(int(f.species))
 				var mi := _mesh(p.node, FishMesh.get_mesh(int(f.species)), _swim)
+				FishMesh.animate(mi, int(f.species))
 				mi.scale = Vector3.ONE * minf(float(s.length) * FishDB.scale_of(int(f.species), f.weight), minf(d.w * 0.42, d.h * 0.8))
 				p.parts.swimmers.append(mi)
 		"castle":

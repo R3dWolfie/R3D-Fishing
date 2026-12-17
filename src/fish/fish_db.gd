@@ -11,7 +11,7 @@ static var LIST := [
 	{
 		"id": "butterbelly", "name": "Butterbelly", "depth": Vector2(3, 14), "count": 12, "school": false, "glow": false,
 		"weight": Vector2(0.6, 2.2), "value": Vector2(9, 18), "speed": 2.0, "strength": 0.5,
-		"length": 0.8, "top": Color("f2b632"), "belly": Color("fff0b8"), "fin": Color("ef7f32"),
+		"length": 0.8, "top": Color("f2b632"), "belly": Color("fff0b8"), "fin": Color("ef7f32"), "sway": 0.07, "flap": 0.45,
 	},
 	{
 		"id": "grumpfish", "name": "Grumpfish", "depth": Vector2(10, 24), "count": 11, "school": false, "glow": false,
@@ -21,7 +21,7 @@ static var LIST := [
 	{
 		"id": "noodle_eel", "name": "Noodle Eel", "depth": Vector2(18, 36), "count": 10, "school": false, "glow": false,
 		"weight": Vector2(3.0, 11.0), "value": Vector2(40, 70), "speed": 2.9, "strength": 1.25,
-		"length": 2.2, "top": Color("4f8f5b"), "belly": Color("cfe39a"), "fin": Color("2f6650"),
+		"length": 2.2, "top": Color("4f8f5b"), "belly": Color("cfe39a"), "fin": Color("2f6650"), "sway": 0.16,
 	},
 	{
 		"id": "lantern_gob", "name": "Lantern Gob", "depth": Vector2(32, 48), "count": 8, "school": false, "glow": true,
@@ -31,12 +31,32 @@ static var LIST := [
 	{
 		"id": "moonjaw", "name": "Moonjaw", "depth": Vector2(44, 60), "count": 5, "school": false, "glow": true,
 		"weight": Vector2(25.0, 80.0), "value": Vector2(240, 420), "speed": 3.2, "strength": 2.1,
-		"length": 2.8, "top": Color("8fa3bd"), "belly": Color("dfe9f5"), "fin": Color("5a6f96"),
+		"length": 2.8, "top": Color("8fa3bd"), "belly": Color("dfe9f5"), "fin": Color("5a6f96"), "flap": 0.3,
 	},
 	{
 		"id": "blind_loach", "name": "Blind Loach", "depth": Vector2(0, 220), "count": 16, "school": false, "glow": false, "cave": true,
 		"weight": Vector2(1.0, 6.0), "value": Vector2(55, 120), "speed": 1.9, "strength": 1.1,
 		"length": 1.1, "top": Color("e3b7b4"), "belly": Color("f6e3dd"), "fin": Color("d88f95"),
+	},
+	{
+		"id": "pinwheel", "name": "Pinwheel", "depth": Vector2(6, 20), "count": 9, "school": false, "glow": false,
+		"weight": Vector2(0.8, 3.5), "value": Vector2(14, 30), "speed": 1.6, "strength": 0.6,
+		"length": 0.85, "top": Color("a8404f"), "belly": Color("f6e3c4"), "fin": Color("d8495c"), "sway": 0.04, "spin": 0.22,
+	},
+	{
+		"id": "saucer", "name": "Saucer", "depth": Vector2(3, 16), "count": 11, "school": false, "glow": false,
+		"weight": Vector2(0.4, 1.6), "value": Vector2(8, 16), "speed": 3.2, "strength": 0.45,
+		"length": 0.7, "top": Color("3f6fd0"), "belly": Color("c9b8f0"), "fin": Color("2f4796"), "sway": 0.14,
+	},
+	{
+		"id": "veinwing", "name": "Veinwing", "depth": Vector2(22, 42), "count": 8, "school": false, "glow": false,
+		"weight": Vector2(4.0, 13.0), "value": Vector2(60, 110), "speed": 3.3, "strength": 1.35,
+		"length": 1.3, "top": Color("8a3b46"), "belly": Color("b9c3d4"), "fin": Color("6b2a44"), "sway": 0.06, "flap": 0.5,
+	},
+	{
+		"id": "puffling", "name": "Puffling", "depth": Vector2(2, 11), "count": 10, "school": false, "glow": false,
+		"weight": Vector2(0.2, 0.9), "value": Vector2(6, 13), "speed": 1.5, "strength": 0.3,
+		"length": 0.42, "top": Color("6fcfb0"), "belly": Color("fdf3da"), "fin": Color("f58f6a"), "sway": 0.05,
 	},
 ]
 
