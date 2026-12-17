@@ -7,6 +7,7 @@ Co-op fishing on top, diving underneath. One ocean: every fish you can hook is r
     godot --path ~/Projects/fishing-game
 
 **Play** has your three worlds, and under Multiplayer the servers you know, joining by address and opening your own world. **Resume** goes back to the last one. Port 9894, UDP and TCP.
+The launcher in `launcher/` installs and starts any version and runs servers: `docs/RELEASES.md`.
 Running a server of your own: `docs/SERVERS.md`. Making mods: `docs/MODS.md`.
 
 Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
