@@ -12,6 +12,7 @@ const CELL := 3.0
 const LEVEL := 2.5
 const DATUM := 1.3
 const STAIR_RUN := 2.2            # leaves room to stand at the foot inside the cell
+const ROOF_RISE := 1.05
 const HOLE := 0.72               # half-width of the hole in a hatch
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(-1, 0, 0), Vector3i(0, 0, -1)]
 
@@ -93,6 +94,31 @@ static var LIST := {
 	"music_box": {"name": "Music box", "tab": "Power", "slot": "free", "cost": {"plank": 5, "copper": 5, "gear": 3, "glass": 2}, "size": Vector3(0.85, 0.97, 0.86), "dry": true, "small": true, "about": "Plays a quiet tune when it has sparks"},
 	"power_switch": {"name": "Switch", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 3, "gear": 1}, "size": Vector3(0.72, 0.98, 0.75), "dry": true, "about": "Turns the grid's appliances on or off"},
 	"dusk_sensor": {"name": "Dusk sensor", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 4, "glass": 3}, "size": Vector3(0.72, 0.91, 0.67), "dry": true, "about": "Turns the grid's electric lights on at dusk"},
+	"round_window": {"name": "Round window", "tab": "Structure", "slot": "edge", "cost": {"plank": 3, "glass": 2, "copper": 2}},
+	"glass_wall": {"name": "Glass wall", "tab": "Structure", "slot": "edge", "cost": {"plank": 2, "glass": 5}},
+	"half_wall": {"name": "Half wall", "tab": "Structure", "slot": "edge", "cost": {"plank": 2}, "size": Vector3(3.0, 1.06, 0.58), "top": 1.06},
+	"gate": {"name": "Garden gate", "tab": "Structure", "slot": "edge", "cost": {"plank": 3, "copper": 1}},
+	"glass_floor": {"name": "Glass floor", "tab": "Structure", "slot": "plane", "cost": {"plank": 2, "glass": 5, "copper": 1}},
+	"skylight": {"name": "Skylight", "tab": "Structure", "slot": "volume", "cost": {"plank": 2, "glass": 4}},
+	"ramp": {"name": "Ramp", "tab": "Structure", "slot": "volume", "cost": {"plank": 5}},
+	"fireplace": {"name": "Fireplace", "tab": "Home", "slot": "free", "cost": {"stone": 16, "wood": 3, "copper": 2}, "size": Vector3(1.74, 2.42, 1.06), "dry": true},
+	"sofa": {"name": "Sofa", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 12}, "size": Vector3(2.08, 1.12, 1.0), "seat": 0.51, "dry": true},
+	"hammock": {"name": "Hammock", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "fibre": 9, "rope": 3}, "size": Vector3(2.8, 1.42, 1.04), "seat": 0.69, "dry": true},
+	"porch_swing": {"name": "Porch swing", "tab": "Garden", "slot": "free", "cost": {"plank": 9, "rope": 5, "fibre": 6}, "size": Vector3(2.72, 2.29, 1.38), "seat": 0.59, "dry": true},
+	"tall_clock": {"name": "Tall clock", "tab": "Home", "slot": "free", "cost": {"plank": 6, "glass": 2, "gear": 2, "copper": 2}, "size": Vector3(0.82, 2.08, 0.52), "dry": true},
+	"kitchen": {"name": "Kitchen counter", "tab": "Home", "slot": "free", "cost": {"plank": 7, "stone": 4, "copper": 2}, "size": Vector3(2.17, 1.25, 0.89), "top": 0.93, "dry": true},
+	"wall_lantern": {"name": "Wall lantern", "tab": "Home", "slot": "free", "cost": {"copper": 2, "glass": 2, "plank": 1}, "size": Vector3(0.49, 2.13, 0.49), "wall_prop": true},
+	"wall_shelf": {"name": "Wall shelf", "tab": "Home", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.64, 1.55, 0.51), "top": 1.43, "wall_prop": true},
+	"curtains": {"name": "Curtains", "tab": "Home", "slot": "free", "cost": {"plank": 1, "fibre": 7, "rope": 1}, "size": Vector3(2.48, 2.21, 0.33), "wall_prop": true, "dry": true},
+	"wind_chime": {"name": "Wind chime", "tab": "Garden", "slot": "free", "cost": {"plank": 2, "copper": 3, "rope": 1}, "size": Vector3(0.78, 2.03, 0.75)},
+	"parasol": {"name": "Parasol", "tab": "Garden", "slot": "free", "cost": {"plank": 3, "fibre": 8, "rope": 1}, "size": Vector3(0.62, 2.25, 0.62)},
+	"deck_chair": {"name": "Deck chair", "tab": "Garden", "slot": "free", "cost": {"plank": 4, "fibre": 5}, "size": Vector3(0.87, 0.98, 1.64), "seat": 0.45, "dry": true},
+	"hot_tub": {"name": "Hot tub", "tab": "Garden", "slot": "free", "cost": {"plank": 14, "stone": 6, "copper": 4}, "size": Vector3(2.29, 0.94, 2.56), "seat": 0.61, "dry": true},
+	"bird_house": {"name": "Bird house", "tab": "Garden", "slot": "free", "cost": {"plank": 4, "fibre": 2}, "size": Vector3(0.91, 2.18, 0.75)},
+	"rose_trellis": {"name": "Rose trellis", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 2, "poppy": 3}, "size": Vector3(1.78, 2.15, 0.42)},
+	"garden_light": {"name": "Garden light", "tab": "Garden", "slot": "free", "cost": {"glass": 1, "copper": 1, "stone": 2}, "size": Vector3(0.57, 0.56, 0.57)},
+	"stepping_stones": {"name": "Stepping stones", "tab": "Garden", "slot": "free", "cost": {"stone": 5}, "size": Vector3(1.19, 0.09, 2.6), "flat": true},
+	"frog_pond": {"name": "Frog pond", "tab": "Garden", "slot": "free", "cost": {"stone": 10, "sand": 3, "fibre": 3}, "size": Vector3(2.19, 0.35, 1.9), "dry": true},
 }
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
 
@@ -103,6 +129,17 @@ const COPPER := Color("d98850")
 const STONE := Color("8f9098")
 
 static var _cache := {}
+
+
+static func role(kind: String) -> String:
+	match kind:
+		"round_window", "glass_wall": return "window"
+		"half_wall": return "rail"
+		"gate": return "fence"
+		"glass_floor": return "floor"
+		"skylight": return "roof"
+		"ramp": return "stairs"
+	return kind
 
 
 static func level_y(level: int) -> float:
@@ -140,6 +177,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 
 ## A piece on its own, for icons and for the one you're about to place.
 static func sample(kind: String) -> ArrayMesh:
+	if kind in Homely.NEW:
+		return Homely.sample(kind)
 	if kind in PowerLooks.NEW:
 		return PowerLooks.sample(kind)
 	match kind:
@@ -164,7 +203,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
-	if PowerLooks.build(k, kind) or Workshop.build(k, kind):
+	if Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind):
 		return
 	match kind:
 		"boat_dock", "boathouse", "walnut_pool":
@@ -394,24 +433,28 @@ static func _posts(k: MeshKit) -> void:
 		k.box(Vector3(x, 1.25, 0), Vector3(0.2, 2.5, 0.2), DARK)
 
 
+static func roof_ring(mask: int) -> Array[Vector3]:
+	var ring: Array[Vector3] = []
+	for d in 4:
+		var v := Vector3(DIRS[d])
+		var w := Vector3(DIRS[(d + 1) % 4])
+		var side := mask >> d & 1
+		var corner := mask >> (4 + d) & 1
+		var full := side and (mask >> ((d + 1) % 4) & 1) and corner
+		var reach := 1.5 if side else 1.72
+		ring.append(v * reach + Vector3(0, ROOF_RISE if side else -0.12, 0))
+		var cx := 1.5 if side else 1.72
+		var cz := 1.5 if mask >> ((d + 1) % 4) & 1 else 1.72
+		ring.append(v * cx + w * cz + Vector3(0, ROOF_RISE if full else -0.12, 0))
+	return ring
+
+
 ## A roof finds its own shape: it slopes down at open sides and runs level into
 ## the next roof. `mask` has a bit for each neighbour: 4 sides, then 4 corners.
 static func roof(mask: int) -> ArrayMesh:
 	return _cached("roof%d" % mask, func(k: MeshKit) -> void:
-		var rise := 1.05
-		var top := Vector3(0, rise, 0)
-		var ring: Array[Vector3] = []
-		for d in 4:
-			var v := Vector3(DIRS[d])
-			var w := Vector3(DIRS[(d + 1) % 4])
-			var side := mask >> d & 1
-			var corner := mask >> (4 + d) & 1
-			var full := side and (mask >> ((d + 1) % 4) & 1) and corner
-			var reach := 1.5 if side else 1.72
-			ring.append(v * reach + Vector3(0, rise if side else -0.12, 0))
-			var cx := 1.5 if side else 1.72
-			var cz := 1.5 if mask >> ((d + 1) % 4) & 1 else 1.72
-			ring.append(v * cx + w * cz + Vector3(0, rise if full else -0.12, 0))
+		var top := Vector3(0, ROOF_RISE, 0)
+		var ring := roof_ring(mask)
 		var tile := [Color("d0584a"), Color("c24e42")]
 		for i in 8:
 			k.tri_out(top, ring[i], ring[(i + 1) % 8], tile[(i / 2) % 2], Vector3(0, -2, 0))

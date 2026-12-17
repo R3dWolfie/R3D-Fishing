@@ -91,6 +91,10 @@ wind_steps_time={
 "type": "float",
 "value": 0.0
 }
+homely_sky={
+"type": "vec3",
+"value": Vector3(0, 0, 1)
+}
 spark_sky={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

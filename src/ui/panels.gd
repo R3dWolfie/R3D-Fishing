@@ -793,6 +793,13 @@ func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) 
 		tree.draw_rect(area, Color("ebe0c4"))
 		var baseline := area.position + Vector2(10, area.size.y * 0.5 + 7.0)
 		tree.draw_string(UiKit.FONT, baseline, branch, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.INK)
+	var leads := {}
+	for key: String in positions:
+		var need := Ideas.needs(key)
+		if positions.has(need) and is_equal_approx(positions[key].x - positions[need].x, IDEA_STEP.x):
+			leads.get_or_add(need, []).append(key)
+	for siblings: Array in leads.values():
+		siblings.sort_custom(func(a: String, b: String) -> bool: return positions[a].y < positions[b].y)
 	for key: String in positions:
 		var need := Ideas.needs(key)
 		if not positions.has(need):
@@ -800,6 +807,13 @@ func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) 
 		var start: Vector2 = positions[need] + Vector2(IDEA_SIZE.x, IDEA_SIZE.y * 0.5)
 		var end: Vector2 = positions[key] + Vector2(0, IDEA_SIZE.y * 0.5)
 		var bend := (start.x + end.x) * 0.5
+		var siblings: Array = leads.get(need, [])
+		var lane := siblings.find(key)
+		if lane >= 0 and siblings.size() > 1:
+			# Give each line its own elbow in the gap between cards.
+			start.y += 7.0 * (lane - (siblings.size() - 1) * 0.5)
+			var across := float(lane + 1) / (siblings.size() + 1)
+			bend = lerpf(start.x, end.x, across if end.y < start.y else 1.0 - across)
 		var points := PackedVector2Array([start, Vector2(bend, start.y), Vector2(bend, end.y), end])
 		tree.draw_polyline(points, Color("788d7b") if Ideas.has(need) else Color("b7a88c"), 2.0, true)
 

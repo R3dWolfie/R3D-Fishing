@@ -38,6 +38,8 @@ var held_item := ""          # what it is, for "item"
 var swinging := false
 var asleep := false
 var sitting := false
+var _homely_seat: Base.Piece
+var net_hammock := false
 var rod_id := Rods.FIRST
 var lure := false            # fishing with the printed one
 
@@ -300,6 +302,11 @@ func _physics_process(delta: float) -> void:
 	if companion != null and not frozen and Controls.tapped("call"):
 		companion.call_over()
 	if asleep or sitting:
+		if sitting and _homely_seat != null:
+			if world.base.pieces.get(_homely_seat.id) != _homely_seat:
+				stand_up()
+			else:
+				global_position = Homely.seat_pose(_homely_seat, world)
 		velocity = Vector3.ZERO
 		_breathe(delta)
 		_get_hungry(delta)
@@ -894,17 +901,32 @@ func speak(text: String) -> void:
 	_speech.say(text, look, -24.0 if local else -17.0)
 
 
+func in_hammock() -> bool:
+	return sitting and (net_hammock or _homely_seat != null and _homely_seat.kind == "hammock")
+
+
 func sit(p: Base.Piece) -> void:
+	var homely := p.kind in Homely.SEAT_IN
+	if homely and not Homely.exit_at(self, p).is_finite():
+		angler.message.emit("Needs room to stand up")
+		return
+	_homely_seat = p if homely else null
 	sitting = true
 	angler.cancel()
-	teleport(p.pos + Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, 0) + Basis(Vector3.UP, p.yaw) * Vector3(0, 0, 0.02))
-	yaw = p.yaw
+	var old_seat := Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, 0.02).rotated(Vector3.UP, p.yaw)
+	teleport(Homely.seat_pose(p, world) if homely else p.pos + old_seat)
+	yaw = p.yaw + PI if homely else p.yaw
+	if homely:
+		_facing = yaw
 	pitch = 0.0
 
 
 func stand_up() -> void:
-	sitting = false
-	teleport(global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0.36, -0.65))
+	var at := Homely.exit_at(self, _homely_seat) if _homely_seat != null else global_position + Vector3(0, 0.36, -0.65).rotated(Vector3.UP, yaw)
+	if at.is_finite():
+		_homely_seat = null
+		sitting = false
+		teleport(at)
 
 
 func swing() -> void:
@@ -970,7 +992,7 @@ func _process(delta: float) -> void:
 				global_position = net_position
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-14.0 * delta))
 		_critter.riding = companion != null and companion.mounted
-		_critter.rotation.z = companion.bank * 0.55 if _critter.riding else 0.0
+		_critter.rotation.z = companion.bank * 0.55 if _critter.riding else (1.22 if in_hammock() else 0.0)
 		_critter.swimming = swimming and not _critter.riding
 		_critter.pace = lerpf(_critter.pace, (global_position - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if swimming else 0.0)
@@ -981,7 +1003,7 @@ func _process(delta: float) -> void:
 		var inside := ship != null and ship.in_cabin(ship.rider(id))
 		_critter.sitting = sitting or ship != null and ship.sits(ship.rider(id))
 		_critter.scale = Vector3.ONE * (Ship.SNUG if inside else 1.0)
-		_critter.position.y = Ship.CUSHION if inside else 0.0
+		_critter.position.y = Ship.CUSHION if inside else (0.37 if in_hammock() else 0.0)
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)
@@ -1007,6 +1029,9 @@ func _stand(delta: float, ship: Ship) -> void:
 	elif not sitting:
 		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-11.0 * delta))
 	var turn := Basis(Vector3.UP, _facing)
+	if in_hammock():
+		turn *= Basis(Vector3.BACK, 1.22)
+		at += Vector3.UP * 0.37
 	var pace := Vector2(velocity.x, velocity.z).length() if is_on_floor() and not mounted and ship == null else 0.0
 	for c: Critter in [_critter, _shadow]:
 		c.global_transform = Transform3D(turn.scaled(Vector3.ONE * (Ship.SNUG if inside else 1.0)), at)

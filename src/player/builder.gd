@@ -192,7 +192,7 @@ func _dock_side(c: Vector3i, dir: int) -> int:
 	if ShipDock.on_surface(kind):
 		for i in 4:
 			var d := posmod(dir + i, 4)
-			if player.world.base.kind_in(Base.key(c + Pieces.DIRS[d], 0)) == "floor":
+			if Pieces.role(player.world.base.kind_in(Base.key(c + Pieces.DIRS[d], 0))) == "floor":
 				return d
 	return dir
 
@@ -265,5 +265,5 @@ func _draw() -> void:
 			_ghost.global_transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), Base._edge_mid(k))
 		_:
 			_ghost.global_transform = Transform3D(Basis.IDENTITY, Pieces.center(_cell))
-			if kind in ["stairs", "hatch"] or ShipDock.is_dock(kind):
+			if Pieces.role(kind) in ["stairs", "hatch"] or ShipDock.is_dock(kind):
 				_ghost_mesh.basis = Pieces.dir_basis(_dir)
