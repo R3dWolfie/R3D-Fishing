@@ -15,6 +15,10 @@ func _ready() -> void:
 	seed(7)
 	await start()
 	b = world.base
+	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("walnut_")):
+		await _walnut_shots()
+		finish()
+		return
 	if wanted("menu"):
 		Save.tally_most("caught", 10)
 		await wait(0.5)
@@ -631,6 +635,67 @@ func showcase() -> void:
 	stand("planter", Vector3(5.5, 1.3, -52.25), 0.0, {"crop": "flax", "grown": 0.8, "water": 100.0})
 	stand("barrel", Vector3(7.5, 1.3, -54.25), 0.0, {"water": 9})
 	stand("stool", Vector3(6.0, 1.3, -49.0))
+
+
+func _walnut_shots() -> void:
+	Net.play_solo()
+	Net.set_rule("free_building", true)
+	world.lurker.set_physics_process(false)
+	Save.tools = ["rod", "hammer", "can"]
+	Save.pack = {"daisy": 4, "poppy": 2, "tulip": 3, "sunflower": 2, "bluebell": 4, "lavender": 3}
+	Controls.clean = true
+	Settings.now.fov = 66.0
+	await wait(0.2)
+	var yard: Shipyard = world.shipyard
+	var at := Vector3(12, -0.04, -69)
+	var ship := yard._new_ship(1, at, 0.0)
+	ship.title = "Little Pip"
+	ship.look_finished()
+	for pose: Array in [
+		["walnut_bow", Vector3(1.9, 0.11, -3.06)],
+		["walnut_port", Vector3(-3.55, 0.14, -0.44)],
+		["walnut_stern", Vector3(-1.0, 0.27, 3.43)],
+		["walnut_starboard", Vector3(3.35, 0.30, 0.69)],
+		["walnut_waterline", Vector3(3.28, -0.68, -2.66)],
+	]:
+		await view(pose[0], at + pose[1], at + Vector3.UP * 0.37, 0.21, "rod", 0.25)
+	await view("walnut_inside", at + Ship.SEATS[0] + Vector3(0, 0.025, 0.08), at + Vector3(-0.16, 0.52, -1.54), 0.23, "rod", 0.30)
+	if wanted("walnut_dive"):
+		at = Vector3(39, -4.40, 44)
+		yard._snap(ship, at, -0.35)
+		ship.lamp = true
+		ship.bright = true
+		ship.diving = true
+		ship.look_finished()
+		await view("walnut_dive", at + Vector3(2.95, -0.41, -2.82), at + Vector3(0, 0.28, -0.5), 0.646, "rod", 0.30)
+	if wanted("walnut_boathouse") or wanted("walnut_dock_ui"):
+		b._add(501, ShipDock.HOUSE, Vector3i(1, 0, -18), 2, Vector3.ZERO, 0, {}, false)
+		var dock: Base.Piece = yard.dock_piece(501)
+		yard._snap(ship, ShipDock.held_at(dock), yard._yaw_of(dock))
+		yard._hold(ship, dock)
+		ship.lamp = false
+		ship.look_finished()
+		at = dock.at()
+		await view("walnut_boathouse", at + Vector3(5.2, 0.53, 2.85), at + Vector3(0, 1.15, 0), 0.55, "rod", 0.30)
+		if wanted("walnut_dock_ui"):
+			main.hud.panels.open("dock", dock.id)
+			await wait(0.3)
+			await snap("walnut_dock_ui")
+			main.hud.panels.close()
+	if wanted("walnut_pool") or wanted("walnut_pool_below"):
+		var cell := Vector3i(4, -2, -22)
+		b._add(502, "pod", cell, 0, Vector3.ZERO, 0, {}, false)
+		b._add(503, "pod", cell + Vector3i.RIGHT, 0, Vector3.ZERO, 0, {}, false)
+		b._add(504, ShipDock.POOL, cell, 0, Vector3.ZERO, 0, {}, false)
+		var dock: Base.Piece = yard.dock_piece(504)
+		yard._empty_cradle(ship)
+		yard._snap(ship, ShipDock.held_at(dock), yard._yaw_of(dock))
+		yard._hold(ship, dock)
+		ship.lamp = false
+		ship.look_finished()
+		at = dock.at()
+		await view("walnut_pool", at + Vector3(3.95, 0.38, 0.88), at + Vector3(0, 0.43, -0.04), 0.25, "rod", 0.30)
+		await view("walnut_pool_below", at + Vector3(3.0, -3.77, -1.95), at + Vector3(0, -0.50, 0), 0.25, "rod", 0.30)
 
 
 func wanted(title: String) -> bool:

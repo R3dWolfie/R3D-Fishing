@@ -43,7 +43,7 @@ func choose(piece: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if player.held != "hammer" or player.frozen or player.asleep or kind.is_empty():
+	if player.held != "hammer" or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null:
 		_ghost.visible = false
 
 
@@ -105,12 +105,13 @@ func _aim_slot() -> void:
 	var look := player.look_basis() * Vector3.FORWARD
 	var here := Pieces.cell_of(eye)
 	var options: Array = []
+	var facing := _facing() + (2 if kind == ShipDock.HOUSE else 0)
 	for dl in range(-2, 3):
 		for dx in range(-3, 4):
 			for dz in range(-3, 4):
 				var c := here + Vector3i(dx, dl, dz)
 				var mid := Pieces.center(c)
-				for d: int in ([0, 1] if slot == "edge" else [posmod(_facing() + _turns, 4)]):
+				for d: int in ([0, 1] if slot == "edge" else [posmod(facing + _turns, 4)]):
 					var k := Base.slot_key(kind, c, d)
 					if base.slots.has(k):
 						continue
@@ -209,5 +210,5 @@ func _draw() -> void:
 			_ghost.global_transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), Base._edge_mid(k))
 		_:
 			_ghost.global_transform = Transform3D(Basis.IDENTITY, Pieces.center(_cell))
-			if kind in ["stairs", "hatch"]:
+			if kind in ["stairs", "hatch", ShipDock.HOUSE, ShipDock.POOL]:
 				_ghost_mesh.basis = Pieces.dir_basis(_dir)

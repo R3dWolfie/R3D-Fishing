@@ -79,6 +79,10 @@ func max_depth() -> float:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
+	if not player.can_fish_aboard():
+		if state != State.IDLE:
+			cancel()
+		return
 	if player.frozen or player.asleep or player.held != "rod":
 		return
 	if Controls.tapped("bait") and state == State.IDLE and not player.swimming:

@@ -90,7 +90,7 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			get_up()
 		return
-	if _sea_animals():
+	if _ship() or _sea_animals():
 		return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
@@ -121,6 +121,45 @@ func _physics_process(delta: float) -> void:
 		_cooldown = 0.5
 		player.swing()
 		Sfx.play("cast", -14.0, 1.3)
+
+
+func _ship() -> bool:
+	var yard: Shipyard = player.world.shipyard
+	var ship: Ship = yard.aboard(player.id)
+	if ship != null:
+		var helm: bool = ship.crew[0] == player.id
+		prompt = "E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out"
+		if helm:
+			if ship.berth == Ship.Berth.HELD:
+				prompt += "    Ctrl  Lower    F  Lantern"
+			elif ship.berth == Ship.Berth.FREE:
+				prompt += "    Space / Ctrl  Rise / dive    F  Lantern"
+			if Controls.tapped("lamp"):
+				yard.order(ship.id, "lamp")
+			elif ship.berth == Ship.Berth.HELD and Controls.tapped("down"):
+				yard.order(ship.id, "launch")
+		elif ship.crew[0] == 0:
+			prompt += "    H  Take the helm"
+			if Controls.tapped("call"):
+				yard.order(ship.id, "helm")
+		prompt += "    RMB  Basket"
+		if Controls.tapped("interact"):
+			yard.order(ship.id, "leave")
+		elif Controls.tapped("pick_piece"):
+			wants_panel.emit("basket", ship.id)
+		return true
+	if player.held == "hammer":
+		return false
+	ship = yard.aimed(player)
+	if ship == null or ship.berth == Ship.Berth.BUILDING:
+		return false
+	if ship.berth == Ship.Berth.HELD and Controls.tapped("pick_piece"):
+		wants_panel.emit("dock", ship.dock)
+		return true
+	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "The ship is full"
+	if Controls.tapped("interact"):
+		yard.order(ship.id, "board")
+	return true
 
 
 func _sea_animals() -> bool:
@@ -252,7 +291,7 @@ func _brush(piece: Base.Piece) -> void:
 		wants_panel.emit("paint", 0)
 		return
 	prompt = "LMB  Paint with %s (%d)    RMB  Colours" % [Items.name_of(paint).to_lower(), Save.count(paint)] if paint else "LMB  Wash off    RMB  Colours"
-	if piece == null or Trees.SECONDS.has(piece.kind) or not Controls.held("reel") or _cooldown > 0.0:
+	if piece == null or Trees.SECONDS.has(piece.kind) or ShipDock.is_dock(piece.kind) or not Controls.held("reel") or _cooldown > 0.0:
 		return
 	var color := Items.FLOWERS.find(paint)
 	if piece.data.get("paint", -1) == color:
@@ -338,6 +377,10 @@ func _use_piece(p: Base.Piece) -> bool:
 	var d := p.data
 	var go := Controls.tapped("interact")
 	match p.kind:
+		"boathouse", "walnut_pool":
+			prompt = "E  %s" % Pieces.LIST[p.kind].name
+			if go:
+				wants_panel.emit("dock", p.id)
 		"door":
 			prompt = "E  Close" if d.get("open", false) else "E  Open"
 			if go:

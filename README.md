@@ -78,6 +78,8 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 4. Planters and a rain barrel for food, a campfire to cook it. Good meals give bonuses.
 5. With the Rooms under water idea, a hatch in a deck and pods below it make dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
 
+The Walnut idea opens the boathouse. Place it over water with the walkway facing a pier or floor, then build the ship at the dock. Use the movement keys to pedal and steer, Space and Ctrl to rise and dive, and F for the lantern. Use Ctrl to lower the cradle and back out. Ease into the boathouse bow first to dock again. The Round pool idea opens a cradle in a pod floor. Approach from below and rise into the opening. Use the dock to rename, paint, or upgrade the Walnut, open its basket, or ring for it when nobody is aboard.
+
 Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
 
 Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft.
@@ -121,6 +123,8 @@ When exporting a build, include `*.bin` and `*.json`, or the map will be missing
 A bot plays through the real inputs. Always pass `--save=` so it doesn't touch your own save.
 
     tools/test.sh base             # gathering, building, farming, pods, saving
+    tools/test.sh ship             # the Walnut, both docks, collision, and saving
+    tools/test.sh ship --coop      # host, driver, and late passenger over ENet
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh character        # outfits, achievements, and the Character page

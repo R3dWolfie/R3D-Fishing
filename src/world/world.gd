@@ -26,6 +26,7 @@ var mood := Mood.new()
 var clock := Clock.new()
 var harvest := Harvest.new()
 var base := Base.new()
+var shipyard := Shipyard.new()
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
@@ -61,6 +62,10 @@ func _ready() -> void:
 		n.set("world", self)
 	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife, sealife]:
 		add_child(n)
+	shipyard.name = "Shipyard"
+	shipyard.world = self
+	add_child(shipyard)
+	shipyard.said.connect(base.said.emit)
 	reef.name = "Reef"
 	reef.world = self
 	add_child(reef)
@@ -88,6 +93,7 @@ func _on_started() -> void:
 	hosting = multiplayer.is_server()
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	zone = ""
+	shipyard.reset()
 	base.reset()
 	harvest.reset()
 	beds.reset()
@@ -148,6 +154,7 @@ func _on_ended(_reason: String) -> void:
 	players.clear()
 	me = null
 	shoal.clear()
+	shipyard.reset()
 	base.reset()
 	harvest.reset()
 	beds.reset()
@@ -231,7 +238,7 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas})
+	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state()})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -251,6 +258,7 @@ func load_world() -> void:
 			Clock.now = data.now / data.get("day_length", Clock.DAY) * Clock.DAY
 			_renumber(data.pieces, data.get("fish_ids", FishDB.ids().slice(0, 7)))
 			base.load_state(data.pieces)
+			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
 			_set_ideas(data.get("ideas", []))
@@ -426,6 +434,8 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	var p: Player = players.get(multiplayer.get_remote_sender_id())
 	if p == null or p.local or not at.is_finite() or not hook.is_finite() or not bobber.is_finite():
 		return
+	if not is_finite(yaw) or not is_finite(pitch) or not is_finite(tension):
+		return
 	p.net_position = at
 	p.yaw = yaw
 	p.pitch = pitch
@@ -456,6 +466,7 @@ func _ask_for_world(gear: Array) -> void:
 			_set_ideas.rpc_id(peer, Ideas.bought.keys())
 		clock.send_to(peer)
 		base.send_to(peer)
+		shipyard.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)
 		shoal.send_all_to(peer)
@@ -631,6 +642,8 @@ func _visit_shop() -> void:
 
 func buy_idea(id: String) -> String:
 	var why := _why_no_idea(id)
+	if not Shipyard.supported() and id in ["walnut", "walnut_pool"]:
+		return "Ships need a newer host"
 	if why:
 		return why
 	if not Net.active or not at_shop(me):
@@ -674,7 +687,16 @@ func _request_idea(id: String) -> void:
 		_refund_idea.rpc_id(peer, id, why)
 		return
 	Ideas.bought[id] = true
-	_set_ideas.rpc(Ideas.bought.keys(), id, peer)
+	if id in ["walnut", "walnut_pool"]:
+		_set_ideas(Ideas.bought.keys(), id, peer)
+		for guest: int in Net.roster:
+			if guest != 1:
+				if Shipyard.peer_supports(guest):
+					_set_ideas.rpc_id(guest, Ideas.bought.keys(), id, peer)
+				else:
+					_set_ideas.rpc_id(guest, Ideas.bought.keys())
+	else:
+		_set_ideas.rpc(Ideas.bought.keys(), id, peer)
 
 
 @rpc("authority", "reliable", "call_local")

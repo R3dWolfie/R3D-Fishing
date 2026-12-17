@@ -215,7 +215,7 @@ func leave(reason := "") -> void:
 
 
 func _on_connected() -> void:
-	_hello.rpc_id(1, {"version": VERSION, "name": Save.player_name, "color": Save.color, "look": Save.look(), "token": Save.token, "password": password.sha256_text()})
+	_hello.rpc_id(1, {"version": VERSION, "name": Save.player_name, "color": Save.color, "look": Save.look(), "token": Save.token, "password": password.sha256_text(), "walnut": true})
 
 
 # The host's door
@@ -297,10 +297,10 @@ func _hello(card: Dictionary) -> void:
 	people[id] = {"token": token, "address": address}
 	var kept: Variant = _read_profile(token) if settings.keep_packs == "server" else null
 	_welcome.rpc_id(id, {"rules": Rules.now, "mods": Mods.for_guests(), "profile": kept, "keep": settings.keep_packs == "server",
-		"settings": {"name": settings.name, "message": settings.message, "max_players": settings.max_players, "chat": settings.chat, "voice": settings.voice, "voice_distance": settings.voice_distance}})
+		"settings": {"name": settings.name, "message": settings.message, "max_players": settings.max_players, "chat": settings.chat, "voice": settings.voice, "voice_distance": settings.voice_distance, "walnut": true}})
 	var look := _tidy_look(card.get("look", {}))
 	var fur := int(look.character.fur) if look.has("character") else posmod(int(card.get("color", 0)), 6)
-	roster[id] = {"name": who, "color": fur, "look": look}
+	roster[id] = {"name": who, "color": fur, "look": look, "walnut": card.get("walnut") == true}
 	_set_roster.rpc(roster)
 	joined.emit(id, who)
 	ask_mods("on_join", [id, who])
