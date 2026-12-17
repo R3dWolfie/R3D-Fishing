@@ -16,6 +16,7 @@ var garden := GardenHands.new()
 var room := RoomHands.new()
 var _piece_hit := {}
 var cooking := KitchenHands.new()
+var pets := PetHands.new()
 var finds := FindHands.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
@@ -41,6 +42,7 @@ func _ready() -> void:
 	add_child(garden)
 	room.hands = self
 	add_child(room)
+	pets.hands = self
 	cooking.hands = self
 	add_child(cooking)
 	finds.hands = self
@@ -79,6 +81,7 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 
 
 func _physics_process(delta: float) -> void:
+	pets.begin()
 	prompt = ""
 	power_hint = ""
 	keys = ""
@@ -139,7 +142,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if finds.run():
 		return
-	if _ship() or AnimalHands.aimed(self) or _sea_animals():
+	if _ship():
+		return
+	var piece := aimed_piece()
+	if pets.aimed(piece) or _sea_animals():
 		return
 	var island := player.world.isles.hands(player)
 	if island:
@@ -154,7 +160,6 @@ func _physics_process(delta: float) -> void:
 		prompt = hello
 		if Controls.tapped("interact"):
 			return
-	var piece := aimed_piece()
 	if piece != null and piece.kind == NeighbourPeople.MAT:
 		prompt = neighbours.mat_hint(piece)
 		if Controls.tapped("pick_piece"):
@@ -235,6 +240,8 @@ func _held_keys() -> String:
 		"brush":
 			return "LMB  Paint    RMB  Colours    X  Wash off"
 		"item":
+			if player.held_item in PetCatalogue.HATS or player.held_item == PetCatalogue.TREAT:
+				return "LMB  Use on a pet"
 			var animal_keys := AnimalHands.keys(player.held_item)
 			if animal_keys:
 				return animal_keys
@@ -355,13 +362,6 @@ func _sea_animals() -> bool:
 	if not player.swimming:
 		return false
 	var beast := player.world.sealife.near(player.eye())
-	var friend := player.companion
-	if friend != null and friend.can_ride() and friend.global_position.distance_to(player.eye()) < friend.reach():
-		if beast == null or friend.global_position.distance_to(player.eye()) < beast.node.global_position.distance_to(player.eye()):
-			prompt = "E  Ride your %s" % friend.data.kind
-			if Controls.tapped("interact"):
-				player.mount()
-			return true
 	if beast == null:
 		return false
 	var gift := not Save.bag.is_empty()

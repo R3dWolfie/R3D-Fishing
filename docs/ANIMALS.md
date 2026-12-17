@@ -8,9 +8,9 @@ Buy the ideas at the shop under **Garden**. Pick the home with your hammer and p
 
 **Ducks** costs $90. Find eggs in nests tucked into beach reeds, or buy eggs for $12 each at the shop. Right-click an egg in your pack to hold it, then look at the duck house and left-click to set it in the nest. Each egg hatches into a duckling. Ducklings grow in two days and the house has room for six.
 
-Hold peas, weeds, carrots or fibre and left-click a duck to feed it. You can also click the house to feed a duck that has yet to eat today. The flock follows whoever fed it last when they're near home. Ducks waddle in a line, paddle on ponds or in shallow sea water, and go back to the house at night. They still go out in the rain.
+Hold peas, weeds, carrots or fibre and left-click a duck to feed it. You can also click the house to feed a duck that has yet to eat today. Near home, the flock follows whoever fed it last until its owner gives it an order. Ducks waddle in a line, paddle on ponds or in shallow sea water, and go back to the house at night. They still go out in the rain.
 
-Look at the house and press **E** to take the eggs. Grown ducks lay most mornings after they've eaten. Look at a duck and press **E** to pet it. Right-click it to write its name using the same field as a sign.
+Look at the house and press **E** to take the eggs. Grown ducks lay most mornings after they've eaten. Look at a duck and press **E** to pet it. Right-click it with empty paws or a rod to open its choices. Choose **Name** to write its name.
 
 ## Pond otter
 
@@ -18,7 +18,7 @@ Look at the house and press **E** to take the eggs. Grown ducks lay most morning
 
 **Pond otter** costs $210 and comes after **Ducks**. Build a den and press **E** on it to leave a fish. The den takes the least valuable fish in your tackle box. Come back with a fish on a second day and an otter will move in. It will take each fish from the tray after a short while.
 
-[Watch it float, crack a shell, slide into the pool or play with its pebble.](animals/otter-pebble.webp) It may paddle over when you swim near home. Press **E** on the otter to pet it, or right-click to give it a name. Keep leaving a fish now and then and look for gifts on the stone beside the pool. Press **E** at the den to pick them up.
+[Watch it float, crack a shell, slide into the pool or play with its pebble.](animals/otter-pebble.webp) It may paddle over when you swim near home. Press **E** on the otter to pet it, or right-click and choose **Name**. Keep leaving a fish now and then and look for gifts on the stone beside the pool. Press **E** at the den to pick them up.
 
 ## Bees and wax
 
@@ -31,6 +31,8 @@ Walk up to the hive and press **E** once it has at least one full comb. It can h
 ![A wax lantern on a bank beside floating flower candles](animals/wax-lights.webp)
 
 Make a **Candlestick** with beeswax and fibre at the workbench. The hammer's **Home** tab has the **Floating lily candle** for open water and the **Wax lantern** for land or a table. Press **E** on a candle to light it or put it out.
+
+[Life with pets](PETS.md) covers treats, hats and sending an otter hunting.
 
 ## Moving a home
 

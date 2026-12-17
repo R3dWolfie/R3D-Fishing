@@ -412,6 +412,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not local:
 		return
+	if not frozen and Controls.tapped("call"):
+		world.pets.request(Vector3i.ZERO, "recall")
+		if companion != null:
+			companion.call_over()
 	var ship := boat()
 	if ship != null and not frozen:
 		_ride_ship(ship, delta)
@@ -425,8 +429,6 @@ func _physics_process(delta: float) -> void:
 	if companion != null and companion.mounted:
 		_ride_companion(delta)
 		return
-	if companion != null and not frozen and Controls.tapped("call"):
-		companion.call_over()
 	if asleep or sitting:
 		if sitting and _homely_seat != null:
 			if world.base.pieces.get(_homely_seat.id) != _homely_seat:
@@ -1252,6 +1254,8 @@ func _show_tool(delta: float) -> void:
 	mi.visible = (boat() == null or deck.up) and not held in ["rod", "hand"] and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held not in ["pick", "hammer"])
 	var sea_gear := held == "item" and held_item in FindData.KITS
 	if local and (sea_gear or hands.finds.digging):
+		mi.visible = not asleep and not Controls.clean and not frozen
+	if local and held == "item" and (held_item in PetCatalogue.HATS or held_item == PetCatalogue.TREAT or held_item.begins_with("catch:")):
 		mi.visible = not asleep and not Controls.clean and not frozen
 	if local and (hands.finds.drawing or hands.finds.pulling):
 		mi.visible = false

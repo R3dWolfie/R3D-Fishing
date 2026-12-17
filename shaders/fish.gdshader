@@ -11,6 +11,8 @@ instance uniform float flap = 0.0;
 instance uniform float spin = 0.0;
 instance uniform float wave = 0.0;          // up and down, for things with flat tails
 instance uniform float split = 0.0;         // 0 together, 1 apart
+instance uniform bool pet_turtle = false;
+instance uniform float pet_blink = 0.0;
 uniform float glow_strength = 3.0;
 varying vec3 where;
 
@@ -25,7 +27,9 @@ void vertex() {
 	VERTEX.y += sin(swim_phase * 0.6 - out_ * 3.0) * flap * out_ * body_length;
 	VERTEX.y += sin(swim_phase * 0.6 - along * 4.0) * wave * along * along * body_length;
 	VERTEX.x += sin(swim_phase - along * 5.0) * swim_amount * body_length * along * along;
-	if (CUSTOM0.w > 0.0) {
+	if (CUSTOM0.w > 0.98 && pet_turtle) {
+		VERTEX.y = mix(VERTEX.y, 0.069 + (VERTEX.y - 0.069) * 0.13, pet_blink);
+	} else if (CUSTOM0.w > 0.0) {
 		// Loose parts float a little on their own, and more when they're out.
 		float own = CUSTOM0.w * 6.283;
 		VERTEX += CUSTOM0.xyz * split;

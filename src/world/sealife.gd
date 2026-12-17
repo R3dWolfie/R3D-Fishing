@@ -658,7 +658,9 @@ static func mesh_of(kind: String, body := 0, lights := -1) -> ArrayMesh:
 		var k := MeshKit.new()
 		match kind:
 			"manta": _manta(k, body, lights)
-			"turtle": _turtle(k, body, lights)
+			"turtle":
+				k.parts = true
+				_turtle(k, body, lights)
 			"whale": _whale(k)
 		_made[key] = k.commit()
 	return _made[key]
@@ -739,7 +741,9 @@ static func _turtle(k: MeshKit, body: int, lights: int) -> void:
 	k.rod(Vector3(0, 0.0, -0.28), Vector3(0, 0.035, -0.42), 0.075, 0.065, 7, skin)
 	k.blob(Vector3(0, 0.045, -0.47), Vector3(0.082, 0.072, 0.1), skin.lightened(0.06), 5, 9)
 	k.rod(Vector3(0, 0.03, -0.55), Vector3(0, 0.015, -0.59), 0.035, 0.012, 6, Color("d9c98a"))
+	k.part = 0.99
 	FishMesh.eye(k, Vector3(0.062, 0.065, -0.5), Vector3(1, 0.2, -0.5), 0.026, Color("5b3a22"), skin.darkened(0.25), 0.0)
+	k.part = 0.0
 	var edge := Color("c9dba0")
 	FishMesh.blades(k, Vector3(0.2, 0.0, -0.22), Vector3(0.24, -0.01, -0.06), Vector3(0.68, 0.02, 0.08), Vector3(0.06, 0.02, -0.16), skin, edge, 6)
 	FishMesh.blades(k, Vector3(0.17, -0.01, 0.3), Vector3(0.11, -0.01, 0.38), Vector3(0.32, -0.01, 0.56), Vector3(0.05, 0.0, 0.0), skin, edge, 4)

@@ -52,7 +52,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | T or Enter | Chat, `/help` for commands |
 | V | Hold to talk to people nearby |
 | B | Glow bait on or off, or give a fish to a nearby ray or turtle |
-| H | Call your sea companion |
+| H | Call your sea companion or recall a hunting pet |
 | F | Lamp, on a ship its lantern |
 | Space / Ctrl | Up and down: jump, climb, swim, dive |
 | Shift | Faster: run, swim, sail |
@@ -116,6 +116,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 [Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim and room furniture.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
+[Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 
 ## Ideas
 

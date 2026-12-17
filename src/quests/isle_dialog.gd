@@ -3,7 +3,8 @@ extends Control
 
 var quests: IsleQuests
 var neighbours: NeighbourTalk
-var _at_neighbours := false
+var pets: Pets
+var _source := ""
 var _box: PanelContainer
 var _opened := 0
 var _hush_until := 0
@@ -15,36 +16,43 @@ func _ready() -> void:
 	quests.dialog.connect(_from_island)
 	if neighbours != null:
 		neighbours.dialog.connect(_from_neighbour)
+	if pets != null:
+		pets.dialogue.connect(_from_pet)
 	get_viewport().size_changed.connect(_place_box)
 	hide()
 
 
 func _from_neighbour(card: Dictionary) -> void:
-	if card.is_empty() and not _at_neighbours:
-		return
-	_at_neighbours = true
-	_show(card)
+	_from("neighbours", card)
 
 
 func _from_island(card: Dictionary) -> void:
-	if card.is_empty() and _at_neighbours:
+	_from("island", card)
+
+
+func _from_pet(card: Dictionary) -> void:
+	_from("pet", card)
+
+
+func _from(source: String, card: Dictionary) -> void:
+	if card.is_empty() and _source != source:
 		return
-	_at_neighbours = false
+	_source = source
 	_show(card)
 
 
 func _close() -> void:
-	if _at_neighbours:
-		neighbours.close()
-	else:
-		quests.close()
+	match _source:
+		"pet": pets.close()
+		"neighbours": neighbours.close()
+		_: quests.close()
 
 
 func _answer(i: int) -> void:
-	if _at_neighbours:
-		neighbours.answer(i)
-	else:
-		quests.answer(i)
+	match _source:
+		"pet": pets.answer(i)
+		"neighbours": neighbours.answer(i)
+		_: quests.answer(i)
 
 
 func _show(card: Dictionary) -> void:
@@ -68,7 +76,7 @@ func _show(card: Dictionary) -> void:
 			p._grip.hide()
 	_box = PanelContainer.new()
 	add_child(_box)
-	_box.custom_minimum_size.x = 750.0 if _at_neighbours else 636.0
+	_box.custom_minimum_size.x = 750.0 if _source in ["neighbours", "pet"] else 636.0
 	_box.minimum_size_changed.connect(_place_box.call_deferred)
 
 	var paper := UiKit.box(Color("f6ebd3"), Color("5f4b56"), 14)
@@ -77,12 +85,13 @@ func _show(card: Dictionary) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 7)
 	_box.add_child(col)
-	var name_: String = card.title if _at_neighbours else IsleStories.PEOPLE[card.isle].name
+	var name_: String = card.title if _source != "island" else IsleStories.PEOPLE[card.isle].name
 	var title := UiKit.row(col, 8)
 	var header := UiKit.label(name_, 25, UiKit.INK, false)
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.add_child(header)
-	var hearts: int = card.hearts if _at_neighbours else quests.local_book().hearts.get(IsleStories.PEOPLE[card.isle].id, 0)
+	var hearts: int = card.hearts if _source != "island" else quests.local_book().hearts.get(IsleStories.PEOPLE[card.isle].id, 0)
 	if hearts >= 0:
 		title.add_child(UiKit.label("%d / 10 hearts" % hearts, 17, Color("8f5063"), false))
 	var exit := UiKit.button("X", Color("846975"))
@@ -90,9 +99,10 @@ func _show(card: Dictionary) -> void:
 	exit.add_theme_font_size_override("font_size", 22)
 	exit.pressed.connect(_close)
 	title.add_child(exit)
-	var line := UiKit.label(card.line, 23, UiKit.INK, false)
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(line)
+	if not String(card.line).is_empty():
+		var line := UiKit.label(card.line, 23, UiKit.INK, false)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(line)
 	var picks := UiKit.row(col, 8)
 	for i in card.picks.size():
 		var choice: Dictionary = card.picks[i]
@@ -121,7 +131,7 @@ func _input(event: InputEvent) -> void:
 		_close()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode in [KEY_1, KEY_2, KEY_3] or _source == "pet" and event.physical_keycode == KEY_4):
 		var now := Time.get_ticks_msec()
 		if now >= _hush_until:
 			_hush_until = now + 155

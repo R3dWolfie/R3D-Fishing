@@ -74,6 +74,7 @@ var unpowered := {}               # animation in older hosts
 var power := Power.new()
 var water := Waterworks.new()
 var animals := Animals.new()
+var _pet_fish_views := PetFish.new()
 var kitchen := Kitchen.new()
 var _animated := {}
 var _making := Making.new()
@@ -148,6 +149,7 @@ func _clear_slots() -> void:
 func reset() -> void:
 	room_surfaces.clear()
 	animals.clear_pieces()
+	_pet_fish_views.clear()
 	for p: Piece in pieces.values():
 		if p.node != null:
 			p.node.queue_free()
@@ -1311,6 +1313,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	if is_store(kind) and data.is_empty():
 		data = {"items": {}}
 	data["build_cost"] = cost.duplicate()
+	if kind in ["aquarium", "tank"]:
+		PetTarget.mark_home(data, peer)
 	var id := _next_id
 	_next_id += 1
 	if spark_piece:
@@ -1664,6 +1668,9 @@ func _use_display(peer: int, p: Piece, what: String, data: Dictionary, receipt: 
 			for i in d.fish.size():
 				var fish: Dictionary = d.fish[i]
 				if fish.id == id:
+					var why := PetFish.can_take(peer, p, fish)
+					if not why.is_empty():
+						return why
 					d.fish.remove_at(i)
 					_give_fish.rpc_id(peer, fish.species, fish.weight)
 					return ""
@@ -1680,8 +1687,19 @@ func _use_display(peer: int, p: Piece, what: String, data: Dictionary, receipt: 
 			return "Choose a fish"
 		if d.fish.size() >= Cute.room_for_fish(d):
 			return "No more room in here"
-		d.fish.append({"id": Cute.next_fish_id(d), "species": species, "weight": weight})
+		var fish := {"id": Cute.next_fish_id(d), "species": species, "weight": weight}
+		PetTarget.mark_home(fish, peer)
+		d.fish.append(fish)
 	elif p.kind in ["tank", "trophy"]:
+		if p.kind == "tank":
+			if d.get("species", -1) >= 0:
+				var why := PetFish.can_take(peer, p, d)
+				if not why.is_empty():
+					return why
+			d["pet_fish_serial"] = int(d.get("pet_fish_serial", 0)) + 1
+			PetFish.clear_care(d)
+			if species >= 0:
+				PetTarget.mark_home(d, peer)
 		if d.get("species", -1) >= 0:
 			_give_fish.rpc_id(peer, d.species, d.weight)
 		d["species"] = species
@@ -2001,6 +2019,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		Cute.identify_fish(data)
 	pieces[id] = p
 	animals.added(p)
+	_pet_fish_views.added(p)
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
 		slots[slot_key(kind, c, dir)] = id
@@ -2018,6 +2037,7 @@ func _remove(id: int) -> void:
 				break
 		return
 	animals.removed(p)
+	_pet_fish_views.removed(p)
 	power.forget_piece(p)
 	room_surfaces.forget(id)
 	_animated.erase(id)
@@ -2697,7 +2717,7 @@ func _dress(p: Piece) -> void:
 		Homely.dress(self, p)
 		return
 	var old_turbine := p.kind == "turbine" and not Power.available()
-	if old_turbine or p.kind in ["aquarium", "sprinkler", "tank"]:
+	if old_turbine or p.kind == "sprinkler":
 		_animated[p.id] = p
 	else:
 		_animated.erase(p.id)
@@ -2719,15 +2739,7 @@ func _dress(p: Piece) -> void:
 					c.queue_free()
 				_block(p.parts.body, Vector3(0, (Cute.STAND + d.h) * 0.5, 0), Vector3(d.w, Cute.STAND + d.h, d.d))
 				_paint(p)
-			for f: Node3D in p.parts.get("swimmers", []):
-				f.queue_free()
-			p.parts["swimmers"] = []
-			for f: Dictionary in d.fish:
-				var s := FishDB.get_species(int(f.species))
-				var mi := _mesh(p.node, FishMesh.get_mesh(int(f.species)), _swim)
-				FishMesh.animate(mi, int(f.species))
-				mi.scale = Vector3.ONE * minf(float(s.length) * FishDB.scale_of(int(f.species), f.weight), minf(d.w * 0.42, d.h * 0.8))
-				p.parts.swimmers.append(mi)
+			PetFish.dress_aquarium(self, p, _swim)
 		"castle":
 			if p.parts.has("sand"):
 				p.parts.sand.queue_free()
@@ -2806,15 +2818,7 @@ func _dress(p: Piece) -> void:
 				f.position = Vector3(-0.2 + 0.4 * (i % 2), 0.3 + 0.18 * (i / 2), -0.15 + 0.3 * (i % 2))
 				f.rotation.y = i * 1.4
 		"tank":
-			if p.parts.has("fish"):
-				p.parts.fish.queue_free()
-				p.parts.erase("fish")
-			if d.get("species", -1) >= 0:
-				var f := _mesh(p.node, FishMesh.get_mesh(d.species))
-				f.scale = Vector3.ONE * (0.75 if int(d.species) not in [3, 5] else 1.0)
-				f.position = Vector3(0, 0.88, 0)
-				f.rotation.y = PI / 2
-				p.parts["fish"] = f
+			PetFish.dress_tank(self, p, _swim)
 	if is_machine(p.kind):
 		_making.dress(self, p)
 	if Power.KINDS.has(p.kind):
@@ -2865,27 +2869,7 @@ func _process(delta: float) -> void:
 			_homely_tick = 0.25
 			Homely.ambience(self, _homely_effects)
 	_making.update(self, delta)
-	var t := Time.get_ticks_msec() * 0.001
+	_pet_fish_views.render(get_viewport().get_camera_3d(), delta)
 	for p: Piece in _animated.values():
-		match p.kind:
-			"aquarium":
-				var d := p.data
-				for i in p.parts.get("swimmers", []).size():
-					var f: MeshInstance3D = p.parts.swimmers[i]
-					var s: float = t * (0.35 + 0.07 * (i % 4)) + i * 1.9
-					var long: float = f.scale.x * 0.5
-					var wx := maxf(0.02, d.w * 0.5 * 0.8 - long)
-					var wz := maxf(0.02, d.d * 0.5 * 0.62)
-					var at := Vector3(sin(s) * wx, Cute.STAND + d.h * (0.3 + 0.5 * fposmod(i * 0.37, 1.0)) + sin(s * 1.7) * 0.05, cos(s * 0.83) * wz - (d.d * 0.1 if int(d.shape) == 3 else 0.0))
-					var way := at - f.position
-					f.position = at
-					if Vector2(way.x, way.z).length() > 0.0004:
-						f.basis = Basis(Vector3.UP, lerp_angle(f.rotation.y, atan2(-way.x, -way.z), minf(1.0, delta * 5.0))).scaled(f.scale)
-					f.set_instance_shader_parameter("swim_phase", t * 6.0 + i)
-					FishMesh.show_off(f, int(p.data.fish[i].species) if i < p.data.fish.size() else 0, t + i * 3.0)
-			"sprinkler":
-				p.parts.head.rotation.y += delta * 1.4
-			"tank":
-				if p.parts.has("fish"):
-					p.parts.fish.position.x = sin(t * 0.7 + p.id) * 0.25
-					p.parts.fish.rotation.y = PI / 2 + (0.0 if cos(t * 0.7 + p.id) < 0.0 else PI)
+		if p.kind == "sprinkler":
+			p.parts.head.rotation.y += delta * 1.4

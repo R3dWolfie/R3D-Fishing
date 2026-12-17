@@ -93,6 +93,7 @@ func _ready() -> void:
 	isle_dialog.name = "IslandTalk"
 	isle_dialog.quests = world.isles.quests
 	isle_dialog.neighbours = world.neighbours.talk
+	isle_dialog.pets = world.pets
 	_root.add_child(isle_dialog)
 	world.isles.notice.connect(note)
 	world.neighbours.notice.connect(note)

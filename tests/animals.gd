@@ -134,7 +134,11 @@ func _duck_life(p: Base.Piece) -> void:
 	check(p.parts.has("touch_0"), "petting starts a short shared reaction")
 	await tap("pick_piece")
 	var panel: Panels = main.hud.panels
-	check(panel.kind == "animal_name", "right click uses the sign writing field for a duck")
+	check(world.pets.choices.x == PetTarget.HOME, "right click opens choices for a duck")
+	if world.pets.choices.x == PetTarget.HOME:
+		world.pets.answer(world.pets._menu.find("name"))
+		await get_tree().process_frame
+	check(panel.kind == "animal_name", "the duck choices open its writing field")
 	if panel.kind == "animal_name":
 		var field: LineEdit = get_viewport().gui_get_focus_owner()
 		if field != null:

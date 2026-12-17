@@ -101,9 +101,12 @@ func _make() -> void:
 	var bad := PackedStringArray()
 	for i in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[i]
-		if not r.has("seconds") or r.at in ["kiln", "sawbench", "campfire", "sunfurnace"]:
+		if not r.has("seconds") or not Base.is_machine(r.at) or r.at in ["kiln", "sawbench", "campfire", "sunfurnace"]:
 			continue
 		var at: Array = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == r.at)
+		if at.is_empty():
+			bad.append("Missing station for %s" % r.gives)
+			continue
 		var station: Base.Piece = at[0]
 		me().teleport(station.pos + Vector3(0, 0.3, 0.7))
 		stock(r.cost)

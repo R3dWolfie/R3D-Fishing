@@ -793,6 +793,8 @@ func _treasure(r: Dictionary) -> Dictionary:
 		reward["outfit"] = "sea_tailor"
 	if n % 6 == 0:
 		reward["plan"] = FindData.PLANS[(n / 6) % FindData.PLANS.size()]
+	if n % 3 == 0:
+		reward.items[PetCatalogue.HATS[(n / 3) % PetCatalogue.HATS.size()]] = 1
 	return reward
 
 
@@ -968,10 +970,12 @@ func _settled(world_key: String, serial: int, ok: bool, why: String) -> void:
 		_note(why)
 
 
-func _send_gift(peer: int, owner: String, gift: Dictionary) -> void:
+func _send_gift(peer: int, owner: String, gift: Dictionary, persist := false) -> void:
 	_receipt += 1
 	var out: Array = _mail.get_or_add(owner, [])
 	out.append([_receipt, gift])
+	if persist:
+		world.save_world()
 	_deliver.rpc_id(peer, key, _receipt, gift)
 
 
@@ -1041,6 +1045,8 @@ func _file_gift(gift: Dictionary) -> void:
 		var i := species.find(f.id)
 		if i >= 0:
 			Save._bag_fish(i, f.weight)
+		elif gift.get("pet", false):
+			Save.missing_fish.append({"species": f.id, "weight": f.weight, "value": f.get("value", 0)})
 	Save.money += int(gift.get("money", 0))
 	var page := int(gift.get("page", -1))
 	if page >= 0:
