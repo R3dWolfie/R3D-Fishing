@@ -115,7 +115,8 @@ func _physics_process(delta: float) -> void:
 		_place_things()
 	if prompt.is_empty() and player.near_ladder() and not player.climbing:
 		prompt = "Space  Climb"
-	if prompt.is_empty() and player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE:
+	# Only until you've looked, and again when there's a new one.
+	if prompt.is_empty() and player.held == "rod" and Save.rods.size() > Save.tally.get("rods_seen", 0) and not player.swimming and player.angler.state == Angler.State.IDLE:
 		prompt = "RMB  Rods"
 	if player.held in ["axe", "pick"] and Controls.held("reel") and _cooldown <= 0.0 and not player.swimming:
 		_cooldown = 0.5

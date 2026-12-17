@@ -60,8 +60,10 @@ func open_idea(idea := "") -> void:
 
 
 func _open(what: String, piece: int) -> void:
-	if what == "rod" and kind != "rod":
-		_rod_tab = "Rods"
+	if what == "rod":
+		Save.tally_most("rods_seen", Save.rods.size())
+		if kind != "rod":
+			_rod_tab = "Rods"
 	kind = what
 	id = piece
 	_opened_at = Time.get_ticks_msec()
