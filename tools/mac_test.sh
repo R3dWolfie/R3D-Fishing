@@ -162,6 +162,8 @@ with TemporaryDirectory(prefix="r3d-mac-") as directory:
             result = subprocess.run(command, env=env, stdout=output, stderr=output, timeout=95)
         if name == "update_reopen":
             require(wait_for(lambda: probe.exists() and probe.read_text() == "updated", 35), log.read_text())
+            # The updated copy writes its last lines when it closes.
+            wait_for(lambda: "RESULT launcher update ok" in log.read_text(), 15)
         text = log.read_text()
         print(text, end="", flush=True)
         require(result.returncode == 0 and "FAIL " not in text and "SCRIPT ERROR" not in text
