@@ -343,6 +343,8 @@ func _set_roster(value: Dictionary) -> void:
 	if not active:
 		active = true
 		started.emit()
+		if Save.guest:
+			show_look.call_deferred()
 	roster_changed.emit()
 
 
@@ -353,15 +355,30 @@ func show_look() -> void:
 		_look.rpc_id(1, Save.look())
 
 
-static func _tidy_look(look: Variant) -> Dictionary:
+static func tidy_rod_style(look: Dictionary) -> Dictionary:
 	var clean := {"charms": [], "paint": ["", ""]}
-	if look is Dictionary:
-		if look.get("charms") is Array:
-			clean.charms = look.charms.slice(0, 3).filter(func(id: Variant) -> bool: return id is String)
-		if look.get("paint") is Array:
-			clean.paint = look.paint.slice(0, 2)
-		if look.has("character"):
-			clean["character"] = Wardrobe.tidy(look.character)
+	var charms: Variant = look.get("charms")
+	if charms is Array:
+		for id: Variant in charms.slice(0, 3):
+			if id is String and Items.LIST.get(id, {}).has("charm"):
+				clean.charms.append(id)
+	var paint: Variant = look.get("paint")
+	if paint is Array:
+		for i in mini(2, paint.size()):
+			if paint[i] is String and paint[i] in Items.FLOWERS:
+				clean.paint[i] = paint[i]
+	return clean
+
+
+static func _tidy_look(look: Variant) -> Dictionary:
+	var raw: Dictionary = look if look is Dictionary else {}
+	var clean := tidy_rod_style(raw)
+	var rod: Variant = raw.get("rod")
+	clean.rod = rod if rod is String and Rods.LIST.has(rod) else Rods.FIRST
+	var growth: Variant = raw.get("growth")
+	clean.growth = clampi(growth, 0, 2) if growth is int and Rods.LIST[clean.rod].get("special", "") == "grow" else 0
+	if raw.has("character"):
+		clean["character"] = Wardrobe.tidy(raw.character)
 	return clean
 
 
@@ -399,6 +416,10 @@ func _profile(data: Dictionary) -> void:
 	if not multiplayer.is_server() or settings.keep_packs != "server" or not people.has(sender()) or profile_folder.is_empty():
 		return
 	data["companion"] = Companion.tidy(data.get("companion"))
+	if data.has("rods"):
+		data.rods = Save.tidy_rods(data.rods)
+		var rod: Variant = data.get("rod")
+		data.rod = rod if rod is String and data.rods.has(rod) else Rods.FIRST
 	var words := JSON.stringify(data)
 	if words.length() > 400_000:
 		return

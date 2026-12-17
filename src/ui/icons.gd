@@ -63,3 +63,49 @@ func rect(id: String, size: float) -> TextureRect:
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
+
+
+
+func rod_rect(id: String, size: Vector2) -> TextureRect:
+	var key := "rod:" + id
+	if not _made.has(key):
+		_made[key] = _draw_rod(id)
+	var t := TextureRect.new()
+	t.texture = _made[key].get_texture()
+	t.custom_minimum_size = size
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _draw_rod(id: String) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(152, 74)
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rod := RodModel.new()
+	rod.rotation_degrees = Vector3(17, 65, 2)
+	rod.position = -(rod.basis * Vector3(0, 0, 0.14 - Rods.LIST[id].look.length * 0.5))
+	vp.add_child(rod)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0, 0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.82
+	var cam := Camera3D.new()
+	cam.environment = env
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 1.32
+	cam.position.z = 5.0
+	vp.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 20, 0)
+	sun.light_energy = 0.85
+	vp.add_child(sun)
+	add_child(vp)
+	rod.dress({"rod": id})
+	rod.set_process(false)
+	return vp

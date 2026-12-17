@@ -23,6 +23,7 @@ var _opened_at := 0
 var _idea_focus := ""
 var _idea_notice := ""
 var _ideas_shop := false
+var _rod_tab := "Rods"
 
 
 func _ready() -> void:
@@ -59,6 +60,8 @@ func open_idea(idea := "") -> void:
 
 
 func _open(what: String, piece: int) -> void:
+	if what == "rod" and kind != "rod":
+		_rod_tab = "Rods"
 	kind = what
 	id = piece
 	_opened_at = Time.get_ticks_msec()
@@ -79,9 +82,10 @@ func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
-	if event is InputEventMouseButton and not (kind == "build" and event.is_action_pressed("pick_piece")):
+	var picker := kind in ["build", "rod"] and event.is_action_pressed("pick_piece")
+	if event is InputEventMouseButton and not picker:
 		return                      # someone can put "use" on a mouse button, but here clicks are clicks
-	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or (kind == "build" and event.is_action_pressed("pick_piece"))):
+	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or picker):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -143,7 +147,11 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 		var b := UiKit.button(t, UiKit.SEA if t == text else Color("8a6a5c"))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
-			tab = t
+			if kind == "rod":
+				_rod_tab = t
+				_scroll = null
+			else:
+				tab = t
 			_show())
 		top.add_child(b)
 	if right:
@@ -326,6 +334,10 @@ func _on_pack_click(item: String, n: int) -> void:
 
 func _recipes(col: VBoxContainer, station: String) -> void:
 	var list := _list(col)
+	if station == "workbench":
+		for rod: String in Rods.LIST:
+			if Rods.LIST[rod].has("cost") and not Save.rods.has(rod):
+				_rod_listing(list, rod)
 	for i in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[i]
 		if r.at != station and not (station == "workbench" and r.at == "hand"):
@@ -569,7 +581,8 @@ func _shop() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
-	col.add_child(grid)
+	var list := _list(col)
+	list.add_child(grid)
 	for item: String in Items.SEED_PRICES:
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -585,6 +598,11 @@ func _shop() -> void:
 			if Save.buy_seeds(item):
 				Sfx.play("coin", -6.0))
 		row.add_child(b)
+
+	list.add_child(UiKit.label("Rods", 25, UiKit.INK, false))
+	for rod: String in Rods.LIST:
+		if Rods.LIST[rod].has("price"):
+			_rod_listing(list, rod)
 
 
 func _locked_card(b: Button, idea: String) -> void:
@@ -1057,15 +1075,199 @@ func _change_companion(value: Variant, key: String, field: LineEdit = null) -> v
 
 
 func _rod() -> void:
-	var col := _window("Your rod")
-	_tell("Friends see your rod just the way you made it")
+	var col := _window(_rod_tab, "", ["Rods", "Charms and paint"])
+	if _rod_tab == "Charms and paint":
+		_rod_style(_list(col))
+		return
+	_tell("The marks on the bars show Old faithful's traits")
+	var grid := GridContainer.new()
+	grid.name = "RodCards"
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_list(col).add_child(grid)
+	for rod: String in Rods.LIST:
+		grid.add_child(_rod_card(rod))
+
+
+func _rod_card(rod: String) -> Button:
+	var spec: Dictionary = Rods.LIST[rod]
+	var owned := Save.rods.has(rod)
+	var selected := Save.rod == rod
+	var card := Button.new()
+	card.name = rod
+	card.custom_minimum_size = Vector2(157, 222)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.clip_contents = true
+	var fill := Color("e5f0dc") if selected else (Color("fff2d3") if owned else Color("555963"))
+	var edge := Color("438985") if selected else (Color("bfa77c") if owned else Color("40434d"))
+	card.add_theme_stylebox_override("normal", UiKit.box(fill, edge, 0))
+	card.add_theme_stylebox_override("hover", UiKit.box(fill.lightened(0.07), edge, 0))
+	card.add_theme_stylebox_override("pressed", UiKit.box(fill.darkened(0.08), edge, 0))
+	card.add_theme_stylebox_override("focus", UiKit.box(Color.TRANSPARENT, UiKit.GOLD, 0))
+	var words := VBoxContainer.new()
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.offset_left = 8
+	words.offset_right = -8
+	words.offset_top = 6
+	words.offset_bottom = -6
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override("separation", 2)
+	card.add_child(words)
+	var ink := UiKit.INK if owned else Color("fff0d2")
+	var art := icons.rod_rect(rod, Vector2(0, 56))
+	art.modulate.a = 1.0 if owned else 0.78
+	words.add_child(art)
+	var title := UiKit.label(spec.name, 20, ink, false)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.add_child(title)
+	var about := UiKit.label(spec.about, 15, ink, false)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	about.custom_minimum_size.y = 41
+	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	words.add_child(about)
+	_rod_bars(words, spec, ink, owned)
+	var status := UiKit.label("In hand" if selected else ("Use this rod" if owned else _rod_unlock(spec)), 14, ink, false)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.custom_minimum_size.y = 30
+	words.add_child(status)
+	var detail: String = _rod_unlock(spec, true) if not owned else spec.about
+	var stats := PackedStringArray()
+	for stat: String in Rods.TRAITS:
+		stats.append("%s %d%%" % [Rods.TRAITS[stat], roundi(spec[stat] * 100.0)])
+	card.tooltip_text = detail + "
+" + "  ".join(stats)
+	card.mouse_entered.connect(func() -> void: _tell(detail))
+	card.pressed.connect(func() -> void:
+		if not owned:
+			_tell(detail)
+		elif world.me.angler.state != Angler.State.IDLE:
+			_tell("Bring in your line before changing rods")
+		elif Save.equip_rod(rod):
+			world.me._dress_rod())
+	return card
+
+
+func _rod_bars(words: VBoxContainer, spec: Dictionary, ink: Color, owned: bool) -> void:
+	var row := UiKit.row(words, 2)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for stat: String in Rods.TRAITS:
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 1)
+		row.add_child(col)
+		var track := ColorRect.new()
+		track.color = Color("d7c8a5") if owned else Color("373e48")
+		track.custom_minimum_size.y = 17
+		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(track)
+		var bar := ColorRect.new()
+		var value: float = spec[stat]
+		bar.color = Color("67b8b2") if value >= 1.0 else Color("dc9771")
+		bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bar.anchor_top = 1.0 - (value - 0.55) / 0.85
+		bar.offset_left = 4
+		bar.offset_right = -4
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		track.add_child(bar)
+		var mark := ColorRect.new()
+		mark.color = ink
+		mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		mark.offset_top = 8
+		mark.offset_bottom = 9
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		track.add_child(mark)
+		var label := UiKit.label(Rods.TRAITS[stat], 13, ink, false)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(label)
+
+
+func _rod_unlock(spec: Dictionary, full := false) -> String:
+	if spec.has("price"):
+		return "$%d at the shop" % spec.price
+	if spec.has("cost"):
+		if full:
+			var words := PackedStringArray()
+			for item: String in spec.cost:
+				words.append("%d %s" % [spec.cost[item], Items.name_of(item).to_lower()])
+			return "Workbench · " + ", ".join(words)
+		return "Make at a workbench"
+	if spec.has("trophy"):
+		return Wardrobe.TROPHIES[spec.trophy].about
+	if spec.has("catch"):
+		for fish: Dictionary in FishDB.LIST:
+			if fish.id == spec.catch:
+				return "Catch a %s" % fish.name
+	return "Your first rod"
+
+
+func _rod_listing(list: VBoxContainer, rod: String) -> void:
+	var spec: Dictionary = Rods.LIST[rod]
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color.TRANSPARENT, 6))
+	list.add_child(panel)
+	var row := UiKit.row(panel, 6)
+	row.add_child(icons.rod_rect(rod, Vector2(104, 48)))
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(UiKit.label(spec.name, 20, UiKit.INK, false))
+	var owned := Save.rods.has(rod)
+	if spec.has("price"):
+		var about := UiKit.label(spec.about, 17, UiKit.INK, false)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(about)
+		var buy := UiKit.button("Owned" if owned else "$%d" % spec.price)
+		buy.custom_minimum_size.x = 86
+		buy.disabled = owned or Save.money < spec.price
+		buy.pressed.connect(func() -> void:
+			if world.at_shop(world.me) and Save.buy_rod(rod):
+				Sfx.play("coin", -6.0))
+		row.add_child(buy)
+	else:
+		var cost := HFlowContainer.new()
+		cost.add_theme_constant_override("h_separation", 4)
+		cost.add_theme_constant_override("v_separation", 0)
+		words.add_child(cost)
+		for item: String in spec.cost:
+			var have := Save.count(item)
+			var pair := UiKit.row(cost, 2)
+			pair.add_child(icons.rect(item, 25))
+			pair.add_child(UiKit.label("%d/%d" % [have, spec.cost[item]], 16, UiKit.good() if have >= spec.cost[item] else UiKit.bad(), false))
+		var make := UiKit.button("Make")
+		make.disabled = owned or not Save.has_all(spec.cost)
+		make.pressed.connect(func() -> void:
+			var bench: Base.Piece = world.base.pieces.get(id)
+			if bench != null and bench.kind == "workbench" and world.me.eye().distance_to(bench.pos) < Hands.ARM + 1.5:
+				_try("" if Save.craft_rod(rod) else "You need the materials in your pack"))
+		row.add_child(make)
+		panel.tooltip_text = _rod_unlock(spec, true) + "
+Use materials from your pack"
+
+
+func _rod_style(col: VBoxContainer) -> void:
+	var spec: Dictionary = Rods.LIST[Save.rod]
+	col.add_child(UiKit.label(spec.name, 25, UiKit.INK, false))
+	if spec.get("special", "") == "grow":
+		var catches: int = Save.rods[Save.rod].catches
+		var progress := "Bloomwood is in flower" if catches >= Rods.FLOWER_AT else (
+			"A leaf at %d catches, a flower at %d. You have %d." % [Rods.LEAF_AT, Rods.FLOWER_AT, catches])
+		col.add_child(UiKit.label(progress, 19, UiKit.INK, false))
 	col.add_child(UiKit.label("Charms, up to three", 22, UiKit.INK, false))
 	var on := UiKit.row(col, 8)
 	for i in 3:
 		if i < Save.charms.size():
 			on.add_child(_slot(Save.charms[i], 1, func() -> void:
-				Save.give({Save.charms[i]: 1})
+				var item: String = Save.charms[i]
+				if not Save.room_for({item: 1}):
+					_tell("Your pack is full")
+					return
 				Save.charms.remove_at(i)
+				Save.give({item: 1})
 				_redress()))
 		else:
 			on.add_child(_slot("", 0, Callable()))
@@ -1087,7 +1289,7 @@ func _rod() -> void:
 	for half in 2:
 		col.add_child(UiKit.label(["First colour", "Second colour"][half] + ", one flower each", 22, UiKit.INK, false))
 		var names := ["Plain"]
-		var colors := [Color("e2604f") if half == 0 else Color("f3ead8")]
+		var colors := [spec.look.shaft if half == 0 else spec.look.trim]
 		for f: String in Items.FLOWERS:
 			names.append("%d" % Save.count(f))
 			colors.append(Items.LIST[f].flower)

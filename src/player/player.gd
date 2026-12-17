@@ -37,6 +37,7 @@ var held := "rod"            # which hotbar tool
 var swinging := false
 var asleep := false
 var sitting := false
+var rod_id := Rods.FIRST
 var lure := false            # fishing with the printed one
 
 # Owner only
@@ -76,6 +77,7 @@ var _speech: Speech
 var _line_mesh := ImmediateMesh.new()
 var _line_node := MeshInstance3D.new()
 var _float := MeshInstance3D.new()
+var _second_float: MeshInstance3D
 var _hook_node := MeshInstance3D.new()
 var _hook_glow := OmniLight3D.new()
 var _view_tool := MeshInstance3D.new()
@@ -174,7 +176,18 @@ func _ready() -> void:
 func _dress_rod() -> void:
 	var card: Dictionary = Net.roster.get(id, {})
 	var look: Dictionary = Save.look() if local else card.get("look", {})
-	(view_rod if local else _rod).dress({"charms": look.get("charms", []), "paint": look.get("paint", ["", ""])})
+	rod_id = look.get("rod", Rods.FIRST)
+	(view_rod if local else _rod).dress(look)
+	if Rods.LIST[rod_id].get("special", "") == "double" and _second_float == null:
+		_second_float = MeshInstance3D.new()
+		_second_float.mesh = _float.mesh
+		_second_float.material_override = _float.material_override
+		_second_float.scale = Vector3.ONE * 0.73
+		_second_float.set_instance_shader_parameter("paint", Color("eed879"))
+		_second_float.top_level = true
+		_second_float.visible = false
+		_second_float.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_second_float)
 	if _critter != null:
 		var character := Net.character_of(card)
 		if character != _critter.look:
@@ -821,6 +834,8 @@ func _draw_line() -> void:
 	var out := line != Line.NONE
 	_line_node.visible = out
 	_float.visible = out and line != Line.FIGHT
+	if _second_float != null:
+		_second_float.visible = _float.visible and Rods.LIST[rod_id].get("special", "") == "double"
 	_hook_node.visible = out
 	_line_mesh.clear_surfaces()
 	if not out:
@@ -844,3 +859,9 @@ func _draw_line() -> void:
 			_line_mesh.surface_add_vertex(tip.lerp(_float.global_position, t) - Vector3(0, sin(PI * t) * sag, 0))
 		_line_mesh.surface_add_vertex(hook)
 	_line_mesh.surface_end()
+	if _second_float != null and _second_float.visible:
+		_second_float.global_position = _float.global_position + Rods.SECOND_FLOAT
+		_line_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+		_line_mesh.surface_add_vertex(_float.global_position)
+		_line_mesh.surface_add_vertex(_second_float.global_position)
+		_line_mesh.surface_end()

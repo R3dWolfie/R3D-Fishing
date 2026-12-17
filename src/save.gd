@@ -4,11 +4,13 @@ extends Node
 signal changed
 signal ate(what: String)
 signal trophy_won(id: String)
+signal rod_earned(id: String)
 
 const LINES := [15.0, 35.0, 65.0]
 const LINE_COSTS := [0, 80, 320]
 const TANKS := [40.0, 80.0, 140.0]
 const TANK_COSTS := [0, 100, 380]
+const ROD_FIELDS := ["charms", "rod_paint", "rods", "rod"]
 
 var path := "user://save.json"
 var player_name := ""
@@ -37,8 +39,19 @@ var last_played := {}            # {how: "alone" | "host" | "join", address, nam
 var host_with := {"max_players": 4, "password": ""}
 var world_names: Array = ["World 1", "World 2", "World 3"]
 var world_rules: Array = [{}, {}, {}]       # only what was changed from the usual
-var charms: Array = []    # hanging from the rod, up to three
-var rod_paint: Array = ["", ""]   # flowers the rod is painted with
+var rods := {Rods.FIRST: {"charms": [], "paint": ["", ""], "catches": 0}}
+var rod := Rods.FIRST
+# Keep the old fields as aliases for the selected rod.
+var charms: Array:
+	get:
+		return rods[rod].charms
+	set(value):
+		rods[rod].charms = value
+var rod_paint: Array:
+	get:
+		return rods[rod].paint
+	set(value):
+		rods[rod].paint = value
 var halls: Array = []     # caves we've set foot in, for the map
 var servers: Array = []          # [{name, address}]
 var mod_sources: Array = []      # addresses of mod lists
@@ -186,7 +199,87 @@ func buy_seeds(id: String) -> bool:
 
 ## How this player and their rod look to everyone else.
 func look() -> Dictionary:
-	return {"charms": charms.duplicate(), "paint": rod_paint.duplicate(), "character": _wearable_look(look_of_me)}
+	var style: Dictionary = rods[rod]
+	return {"rod": rod, "charms": charms.duplicate(), "paint": rod_paint.duplicate(),
+		"growth": _rod_growth(rod, style.catches), "character": _wearable_look(look_of_me)}
+
+
+static func _rod_growth(id: String, catches: int) -> int:
+	if Rods.LIST[id].get("special", "") != "grow":
+		return 0
+	return 2 if catches >= Rods.FLOWER_AT else int(catches >= Rods.LEAF_AT)
+
+
+func equip_rod(id: String) -> bool:
+	if not rods.has(id) or rod == id:
+		return false
+	rod = id
+	store()
+	Net.show_look()
+	return true
+
+
+func buy_rod(id: String) -> bool:
+	var price: int = Rods.LIST.get(id, {}).get("price", 0)
+	if price <= 0 or rods.has(id) or money < price:
+		return false
+	tally["money"] = maxf(tally.get("money", 0), money)
+	money -= price
+	_add_rod(id)
+	store()
+	return true
+
+
+func craft_rod(id: String) -> bool:
+	var cost: Dictionary = Rods.LIST.get(id, {}).get("cost", {})
+	if cost.is_empty() or rods.has(id) or not has_all(cost):
+		return false
+	_add_rod(id)
+	take(cost)
+	store()
+	return true
+
+
+func _add_rod(id: String) -> void:
+	rods[id] = {"charms": [], "paint": ["", ""], "catches": 0}
+
+
+func _check_rod_rewards() -> void:
+	for id: String in Rods.LIST:
+		if rods.has(id):
+			continue
+		var spec: Dictionary = Rods.LIST[id]
+		var earned := trophies.has(spec.get("trophy", ""))
+		var caught: bool = spec.has("catch") and tally.get("caught:" + str(spec.catch), 0) > 0
+		if earned or caught:
+			_add_rod(id)
+			rod_earned.emit(id)
+
+
+func note_rod_catch(id: String, amount: int) -> void:
+	if not rods.has(id) or Rods.LIST[id].get("special", "") != "grow":
+		return
+	var style: Dictionary = rods[id]
+	var before := _rod_growth(id, style.catches)
+	style.catches = mini(style.catches + amount, Rods.FLOWER_AT)
+	if id == rod and _rod_growth(id, style.catches) != before:
+		Net.show_look()
+
+
+## Read only known rods, and only their saved style and growth.
+static func tidy_rods(raw: Variant) -> Dictionary:
+	var clean := {Rods.FIRST: {"charms": [], "paint": ["", ""], "catches": 0}}
+	if raw is Dictionary:
+		for id: String in Rods.LIST:
+			var style: Variant = raw.get(id)
+			if style is Dictionary:
+				var count: Variant = style.get("catches", 0)
+				var catches := 0
+				if (count is int or count is float) and is_finite(float(count)):
+					catches = int(clampf(count, 0, Rods.FLOWER_AT))
+				clean[id] = Net.tidy_rod_style(style)
+				clean[id].catches = catches
+	return clean
 
 
 func can_wear(id: String) -> bool:
@@ -260,6 +353,7 @@ func _check_trophies() -> void:
 			trophies.append(id)
 			unseen_clothes.append_array(Wardrobe.rewards(id))
 			trophy_won.emit(id)
+	_check_rod_rewards()
 
 
 func _count_fish(id: String, weight: float, amount: int) -> void:
@@ -375,9 +469,9 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "strangers"]
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
 
 
 func profile() -> Dictionary:
@@ -394,9 +488,11 @@ func lend(given: Dictionary) -> void:
 	guest = true
 	var fresh: Node = get_script().new()
 	for f: String in PROFILE:
-		set(f, fresh.get(f))
+		if f not in ROD_FIELDS:
+			set(f, fresh.get(f))
 	fresh.free()
 	_take_in(given)
+	_check_rod_rewards()
 	tally_most("money", money)
 	changed.emit()
 
@@ -405,6 +501,7 @@ func come_home() -> void:
 	if guest:
 		guest = false
 		_take_in(_home)
+		_check_rod_rewards()
 		_home = {}
 		changed.emit()
 
@@ -468,20 +565,28 @@ func load_file() -> void:
 			tally.erase(key)
 	tally["money"] = maxf(tally.get("money", 0), money)
 	var old_trophy_count := trophies.size()
+	var old_rod_count := rods.size()
 	_check_trophies()
 	var old_look := Wardrobe.plain()
 	old_look.fur = posmod(color, 6)
 	look_of_me = _wearable_look(data.get("look_of_me", old_look))
 	color = look_of_me.fur
-	if is_inside_tree() and (not data.has("tally") or not data.has("look_of_me") or trophies.size() != old_trophy_count):
+	if is_inside_tree() and (not data.has("tally") or not data.has("look_of_me") or trophies.size() != old_trophy_count or rods.size() != old_rod_count or not data.has("rods")):
 		touch()
 
 
 ## Reads the parts of a save that are about the player, whoever kept it.
 func _take_in(data: Dictionary) -> void:
 	for f: String in PROFILE:
-		if data.has(f):
+		if data.has(f) and f not in ROD_FIELDS:
 			set(f, type_convert(data[f], typeof(get(f))))
+	rods = tidy_rods(data.get("rods"))
+	var picked: Variant = data.get("rod")
+	rod = picked if picked is String and rods.has(picked) else Rods.FIRST
+	if not data.get("rods") is Dictionary:
+		var style := Net.tidy_rod_style({"charms": data.get("charms"), "paint": data.get("rod_paint")})
+		charms = style.charms
+		rod_paint = style.paint
 	companion = Companion.tidy(companion)
 	fish_gifts = clampi(fish_gifts, 0, 2)
 	line_level = clampi(line_level, 0, LINES.size() - 1)
@@ -501,9 +606,17 @@ func _take_in(data: Dictionary) -> void:
 	var book := {}
 	for key: String in log_book:
 		var n := FishDB.renumber(was, key.to_int())
-		if n >= 0:
+		if n >= 0 and n < FishDB.LIST.size() and log_book[key] is Dictionary:
 			book[str(n)] = log_book[key]
 	log_book = book
+	var ids := FishDB.ids()
+	for id: String in Rods.LIST:
+		var spec: Dictionary = Rods.LIST[id]
+		if spec.has("catch") and not rods.has(id):
+			var kind := ids.find(spec.catch)
+			var count: Variant = log_book.get(str(kind), {}).get("count", 0)
+			if (count is int or count is float) and count > 0:
+				_add_rod(id)
 	# JSON only knows decimals. Things from mods that are switched off wait aside.
 	for id: String in strangers.keys():
 		if Items.LIST.has(id):

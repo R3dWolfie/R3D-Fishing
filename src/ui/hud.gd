@@ -101,6 +101,9 @@ func _ready() -> void:
 
 	Save.changed.connect(_refresh)
 	Save.trophy_won.connect(_on_trophy_won)
+	Save.rod_earned.connect(func(id: String) -> void:
+		if Net.active:
+			feed("%s is in your rod collection" % Rods.LIST[id].name, UiKit.GOLD))
 	Sfx.captioned.connect(func(t: String) -> void: feed("[%s]" % t))
 	Controls.photo_taken.connect(func(_path: String) -> void: feed("Picture saved"))
 	world.shoal.caught.connect(_on_caught)
