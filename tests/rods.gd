@@ -6,7 +6,7 @@ const WATER := Vector3(0, -4, -92)
 
 func _ready() -> void:
 	var role := ""
-	var port := PORT
+	var port := coop_port(PORT)
 	var legacy := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--role="):
@@ -200,11 +200,14 @@ func _angler() -> void:
 	me()._draw_line()
 	check(me()._second_float.visible and me()._second_float.global_position - me()._float.global_position == Rods.SECOND_FLOAT, "Side by side shows two floats")
 	_cast("bloomwood")
-	a.state = Angler.State.FIGHT
 	a.fish = -55
-	Save.rods.bloomwood.catches = Rods.LEAF_AT - 1
-	world.shoal._caught(-55, 0, 0.3)
-	check(Save.look().growth == 1 and me().view_rod._growth == 1, "landed fish grow a leaf on Bloomwood")
+	a.species = 0
+	a.weight = 0.3
+	a._begin_fight()
+	a.fight.passes = 1
+	Save.rods.bloomwood.catches = Rods.LEAF_AT - 2
+	world.shoal._caught(-55, 0, 0.3, true)
+	check(Save.look().growth == 1 and me().view_rod._growth == 1, "a clean fight counts twice towards Bloomwood's leaf")
 	a.state = Angler.State.FIGHT
 	a.fish = -54
 	Save.rods.bloomwood.catches = Rods.FLOWER_AT - 1
@@ -230,14 +233,13 @@ func _cast(id: String) -> float:
 func _fight_step(rod: String, kilos: float, surge: bool) -> Vector2:
 	_cast(rod)
 	var a := me().angler
-	a.state = Angler.State.FIGHT
 	a.species = 0
 	a.weight = kilos
-	a.surging = surge
-	a._phase_left = 3.0
-	a.pool = Vector3(0, 0, -88)
 	me().hook = WATER
-	me().tension = 0.35
+	a._begin_fight()
+	a.fight._set_move(FishFight.Move.RUN if surge else FishFight.Move.REST, 3.0)
+	a.pool = Vector3(0, 0, -88)
+	a.fight.tension = 0.35
 	press("reel")
 	a._fight(0.08)
 	press("reel", false)
@@ -252,7 +254,9 @@ func _luring() -> void:
 	var p := me()
 	p.line = Player.Line.OUT
 	p.hook = WATER
+	p.bobber = Vector3(WATER.x, 0.0, WATER.z)
 	p.rod_id = "lantern"
+	Rules.now.rain = 0.0
 	shoal._hook_was[p.id] = p.hook.y
 	Clock.now = Clock.DAY * 0.4
 	shoal._waits[p.id] = 0.0
@@ -263,6 +267,7 @@ func _luring() -> void:
 	shoal._lure(p)
 	check(is_equal_approx(shoal._waits[p.id] / day, 1.6), "the host's night lantern attracts fish faster")
 	p.hook = Vector3(0, -24, -94)
+	p.bobber = Vector3(0, 0, -94)
 	var fish := Shoal.Fish.new()
 	fish.species = FishDB.ids().find("prismit")
 	fish.pos = p.hook + Vector3.RIGHT * 7.5
@@ -270,6 +275,7 @@ func _luring() -> void:
 	shoal.fish[1] = fish
 	check(not _attract(shoal, p, Rods.FIRST) and _attract(shoal, p, "glass"), "the host draws a splitting fish from further away with Prism glass")
 	p.hook = WATER
+	p.bobber = Vector3(WATER.x, 0.0, WATER.z)
 	fish.species = 0
 	fish.pos = p.hook + Vector3.RIGHT * 7.3
 	fish.weight = 0.4

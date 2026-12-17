@@ -41,6 +41,7 @@ var sitting := false
 var _homely_seat: Base.Piece
 var net_hammock := false
 var rod_id := Rods.FIRST
+var fishing_bait := 0
 var lure := false            # fishing with the printed one
 
 # Owner only
@@ -69,6 +70,7 @@ var view_rod: RodModel
 var hands: Hands
 var can_water := 0          # the host also keeps the can level for each player
 var can_salt: bool = false
+var _room := CAN_HOLDS
 var bed_id := 0
 var last_hot := 0
 var _slot := "?"                 # the hotbar entry we last took up
@@ -79,6 +81,15 @@ var _critter: Critter
 var _rod: RodModel
 var _lamp := SpotLight3D.new()
 var _lamp_was := false
+var _lamp_tier := -1
+var _tackle_lamp: MeshInstance3D
+var _tackle_net: MeshInstance3D
+var _net_tier := -1
+var _scoop_left := 0.0
+var _rod_lift := 0.0
+var _wake: FishingWater
+var _hook_shape: Mesh
+var _shown_bait := 0
 var _name_tag: Label3D
 var _speech: Speech
 var _line_mesh := ImmediateMesh.new()
@@ -187,8 +198,98 @@ func _ready() -> void:
 		_name_tag.pixel_size = 0.006
 		add_child(_name_tag)
 	_make_line()
+	if DisplayServer.get_name() != "headless":
+		_wake = FishingWater.new()
+		add_child(_wake)
+	if local:
+		_make_tackle_view()
+		Save.changed.connect(_dress_tackle)
+		_dress_tackle()
 	Net.roster_changed.connect(_dress_rod)
+	if local:
+		# Somebody new, or a bigger can: say again what we carry.
+		Net.roster_changed.connect(_tell_held)
+		Save.changed.connect(func() -> void:
+			if can_room() != _room:
+				_room = can_room()
+				_tell_held())
 	_dress_rod.call_deferred()
+
+
+func _make_tackle_view() -> void:
+	for item: String in ["lamp", "net"]:
+		var model := MeshInstance3D.new()
+		model.layers = RodModel.HELD_LAYER
+		model.material_override = Scenery.material()
+		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		model.visible = false
+		camera.add_child(model)
+		if item == "lamp":
+			_tackle_lamp = model
+		else:
+			_tackle_net = model
+
+
+func _dress_tackle() -> void:
+	_shown_tool = ""
+	var tier := Save.gear_level("lamp")
+	if tier != _lamp_tier:
+		_lamp_tier = tier
+		_lamp.spot_range = Save.gear_value("lamp")
+		_lamp.spot_angle = 44.0 + 5.0 * tier
+		_tackle_lamp.mesh = TackleLooks.lamp_mesh(tier)
+	tier = Save.gear_level("net")
+	if tier != _net_tier:
+		_net_tier = tier
+		_tackle_net.mesh = TackleLooks.net_mesh(tier)
+	view_rod.gear(Save.gear_level("reel"), Save.gear_level("strength"))
+
+
+func scoop_motion(tier: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_scoop_left = 0.67
+	if local:
+		return
+	if _tackle_net == null:
+		_tackle_net = MeshInstance3D.new()
+		_tackle_net.material_override = Scenery.material()
+		_critter.hand.add_child(_tackle_net)
+	if _net_tier != tier:
+		_net_tier = tier
+		_tackle_net.mesh = TackleLooks.net_mesh(tier)
+
+
+func _scoop_seen(delta: float) -> void:
+	if _tackle_net == null:
+		return
+	_scoop_left = maxf(0.0, _scoop_left - delta)
+	_tackle_net.visible = _scoop_left > 0.0
+	if _tackle_net.visible:
+		var rise := sin(_scoop_left / 0.67 * PI)
+		_tackle_net.position = Vector3(-0.08, 0.27 * rise, -0.14 - 0.18 * rise)
+		_tackle_net.rotation_degrees = Vector3(-62 - 85 * rise, -35, -35 + 35 * rise)
+		_tackle_net.scale = Vector3.ONE * 0.88
+
+
+func _tackle_motion(delta: float) -> void:
+	var fight := angler.fight
+	_rod_lift = lerpf(_rod_lift, fight.lift if fight != null else 0.0, 1.0 - exp(-delta * 11.0))
+	view_rod.rotation.x = deg_to_rad(21.0) + _rod_lift * 0.58
+	_scoop_left = maxf(0.0, _scoop_left - delta)
+	var ready := fight != null and (fight.move == FishFight.Move.NET or fight.move == FishFight.Move.LAST_RUN and fight.phase_left < 0.90)
+	_tackle_net.visible = (ready or _scoop_left > 0.0) and not Controls.clean
+	if _tackle_net.visible:
+		var swing := sin(_scoop_left / 0.67 * PI)
+		var sway := sin(Clock.now * 3.2) * 0.018
+		_tackle_net.position = Vector3(-0.64 + swing * 0.37, -0.59 + swing * 0.5 + sway, -1.12 - swing * 0.47)
+		_tackle_net.rotation_degrees = Vector3(-29 + swing * 67, -28, -37 + swing * 24)
+		_tackle_net.scale = Vector3.ONE * 0.57
+	_tackle_lamp.visible = lamp and (swimming or held != "rod") and not Controls.clean
+	if _tackle_lamp.visible:
+		_tackle_lamp.position = Vector3(-0.48, -0.34 + sin(Clock.now * 2.7) * 0.015, -0.90)
+		_tackle_lamp.rotation_degrees = Vector3(17, 17, -14)
+		_tackle_lamp.scale = Vector3.ONE * 0.47
 
 
 func _myself(seen: Critter.Seen) -> Critter:
@@ -237,7 +338,8 @@ func _make_line() -> void:
 	_float.mesh = bob.commit()
 	var lure := MeshKit.new()
 	lure.blob(Vector3.ZERO, Vector3(0.07, 0.1, 0.07), Color("d97b6c"), 4, 5)
-	_hook_node.mesh = lure.commit()
+	_hook_shape = lure.commit()
+	_hook_node.mesh = _hook_shape
 	_hook_glow.light_color = Color("ffc34d")
 	_hook_glow.omni_range = 5.0
 	_hook_glow.light_energy = 1.6
@@ -346,6 +448,7 @@ func _physics_process(delta: float) -> void:
 	if in_air and is_on_floor() and fall_speed < -2.2:
 		_sway.land(-fall_speed)
 	lure = Save.tools.has("lure")
+	fishing_bait = angler.cast_bait
 	_choose_tool()
 	_get_hungry(delta)
 	if Controls.tapped("lamp") and not frozen:
@@ -723,7 +826,13 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 		wish.y += float(Controls.held("up")) - float(Controls.held("down"))
 	wish = wish.limit_length(1.0)
 	var fast := not frozen and can_rush()
-	var top := (SWIM_FAST if fast else SWIM) * speed_up() * (1.2 if Save.tools.has("flippers") else 1.0)
+	var cold := smoothstep(23.0, 73.0, sunk) * 0.18
+	if cold > 0.0:
+		# Rock overhead shelters the old cave routes from the open-water chill.
+		cold *= 1.0 - world.cover_at(eye()) * 0.78
+	var warm := Save.gear_value("suit") * 0.01
+	var top := (SWIM_FAST if fast else SWIM) * speed_up() * Save.gear_value("fins") * 0.01
+	top *= 1.0 - cold * (1.0 - warm)
 	velocity = velocity.lerp(wish * top, 1.0 - exp(-3.5 * delta))
 	if sunk < FLOAT_AT + 0.6:
 		# Near the top: drift up to floating height, never leap out.
@@ -732,7 +841,7 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 
 
 func _walk(move: Vector2, delta: float) -> void:
-	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if can_rush() else WALK) * speed_up()
+	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if can_rush() else WALK) * speed_up() * Save.gear_value("boots") * 0.01
 	var grip := 12.0 if is_on_floor() else 3.0
 	var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish, 1.0 - exp(-grip * delta))
 	velocity.x = flat.x
@@ -867,14 +976,20 @@ func _hold(entry: String) -> bool:
 
 ## Others see what's in our paws. Tools go with our movements, this is for the rest.
 func _tell_held() -> void:
-	if local and multiplayer.get_peers().size() > 0:
-		_holds.rpc(held_item)
+	if local and Net.active and multiplayer.get_peers().size() > 0:
+		_holds.rpc(held_item, can_room())
 
 
 @rpc("any_peer", "reliable")
-func _holds(item: String) -> void:
+func _holds(item: String, room: int) -> void:
 	if multiplayer.get_remote_sender_id() == id and item.length() <= 64:
 		held_item = item if Items.LIST.has(item) else ""
+		_room = clampi(room, CAN_HOLDS, int(GearSteps.steps("can").back()[0]))
+
+
+## How much fits in this player's watering can.
+func can_room() -> int:
+	return int(Save.gear_value("can")) if local else _room
 
 
 ## One number for what's held, for the packet that says where we are.
@@ -990,7 +1105,8 @@ func _process(delta: float) -> void:
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)
 		_stand(delta, ship)
-		view_rod.bend = tension if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
+		_tackle_motion(delta)
+		view_rod.bend = minf(1.12, tension + _rod_lift * 0.23) if line == Line.FIGHT else (0.35 if line == Line.BITE else 0.05)
 		view_rod.flex(delta, _sway.rod_nod, _sway.turn, much)
 	else:
 		var before := global_position
@@ -1017,6 +1133,7 @@ func _process(delta: float) -> void:
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)
+		_scoop_seen(delta)
 	_lamp.visible = lamp
 	if lamp != _lamp_was:
 		_lamp_was = lamp
@@ -1116,9 +1233,20 @@ func _draw_line() -> void:
 		_second_float.visible = _float.visible and Rods.LIST[rod_id].get("special", "") == "double"
 	_hook_node.visible = out
 	_line_mesh.clear_surfaces()
+	if _wake != null:
+		_wake.visible = false
 	if not out:
 		return
 	_hook_node.global_position = hook
+	var bait := angler.cast_bait if local else fishing_bait
+	if bait != _shown_bait:
+		_shown_bait = bait
+		var id := Baits.item(bait)
+		_hook_node.mesh = _hook_shape if id.is_empty() else Items.mesh_of(id)
+		_hook_node.scale = Vector3.ONE * (1.0 if id.is_empty() else 0.42)
+	if bait > 0:
+		_hook_node.rotation.z = sin(Clock.now * 4.3) * 0.32
+		_hook_node.rotation.y = Clock.now * 1.8
 	_hook_glow.visible = glow_bait
 	var dunk := 0.0
 	if line == Line.BITE:
@@ -1127,9 +1255,16 @@ func _draw_line() -> void:
 	var tip := rod_tip()
 	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	if line == Line.FIGHT:
-		var wobble := Vector3.ONE * tension * 0.03
-		for i in 9:
-			_line_mesh.surface_add_vertex(tip.lerp(hook, i / 8.0) + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * wobble * sin(PI * i / 8.0))
+		var slack := 1.0 - smoothstep(0.12, 0.52, tension)
+		var sag := minf(1.8, tip.distance_to(hook) * 0.065) * slack
+		for i in 13:
+			var t := i / 12.0
+			var twitch := sin(Clock.now * 18.0 - t * 23.0) * tension * 0.034
+			_line_mesh.surface_add_vertex(tip.lerp(hook, t) + Vector3(twitch, -sag, 0) * sin(PI * t))
+		if _wake != null:
+			var window: Array = world.shoal.landings.get(id, [])
+			var ready: bool = angler.can_scoop() if local else not window.is_empty() and Clock.now <= window[1]
+			_wake.follow(self, tip, hook, ready)
 	else:
 		var sag := clampf(tip.distance_to(bobber) * 0.12, 0.0, 1.6)
 		for i in 13:

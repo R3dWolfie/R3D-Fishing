@@ -75,13 +75,49 @@ func _draw() -> void:
 	if a.state == Angler.State.CHARGE:
 		_bar(Rect2(mid - 110, low * 0.56, 220, 16), a.power, UiKit.GOLD)
 	elif a.state == Angler.State.FIGHT:
-		var t := me.tension
-		var color := (Color("4a9cff") if Settings.now.clear_colours else UiKit.SEA.lightened(0.2)).lerp(UiKit.GOLD, clampf(t * 2.0, 0, 1)).lerp(UiKit.alarm(), clampf(t * 2.0 - 1.0, 0, 1))
-		var wobble := Vector2(randf_range(-3, 3), randf_range(-3, 3)) * clampf(t * 2.0 - 1.0, 0, 1) * float(Settings.now.flashes)
-		_bar(Rect2(Vector2(mid - 180, low * 0.74) + wobble, Vector2(360, 24)), t, color)
-		_text(Vector2(mid - 180, low * 0.74 - 14), "Let go!" if a.surging else ("Reel! Reel!" if a.followed else "Reel"), 28, UiKit.alarm() if a.surging or a.followed else UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 360)
+		_draw_fight(Vector2(mid, low * 0.76), a)
 	elif a.state == Angler.State.WAIT and me.line == Player.Line.BITE:
-		_text(Vector2(mid - 180, low * 0.44), "!", 72, UiKit.alarm(), HORIZONTAL_ALIGNMENT_CENTER, 360)
+		_text(Vector2(mid - 160, low * 0.56), Controls.say("LMB  Hook"), 25, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 320)
+
+
+func _draw_fight(at: Vector2, a: Angler) -> void:
+	var fight := a.fight
+	if fight == null:
+		return
+	var width := minf(316.0, size.x * 0.58)
+	var track := Rect2(at - Vector2(width * 0.5, 0), Vector2(width, 14))
+	var edge := track.position
+	var tension := clampf(a.player.tension, 0.0, 1.0)
+	var calm := Color("668e87") if not Settings.now.clear_colours else Color("6995cb")
+	draw_rect(track.grow(4), UiKit.INK)
+	draw_rect(track, Color("435673"))
+	draw_rect(Rect2(edge + Vector2(width * 0.26, 0), Vector2(width * 0.47, 14)), calm)
+	draw_rect(Rect2(edge + Vector2(width * 0.84, 0), Vector2(width * 0.16, 14)), Color("9b5045"))
+	draw_rect(Rect2(edge, Vector2(width * tension, 14)), Color("b9e9d6") if tension < 0.75 else UiKit.GOLD if tension < FishFight.CLEAN_MARK else UiKit.alarm())
+	if fight.mode != 0:
+		var drag_x := edge.x + width * (0.10 + 0.80 * fight.drag / float(FishFight.CLICKS - 1))
+		draw_colored_polygon(PackedVector2Array([Vector2(drag_x - 8, edge.y - 12), Vector2(drag_x + 8, edge.y - 12), Vector2(drag_x, edge.y - 2)]), UiKit.INK)
+		draw_colored_polygon(PackedVector2Array([Vector2(drag_x - 5, edge.y - 10), Vector2(drag_x + 5, edge.y - 10), Vector2(drag_x, edge.y - 4)]), UiKit.GOLD)
+	var tail := Vector2(track.end.x + 20, track.position.y + 6)
+	draw_circle(tail, 11, UiKit.INK, true, -1.0, true)
+	draw_circle(tail, 7.0, Color("465b70"), true, -1.0, true)
+	if fight.stamina > 0.0:
+		draw_arc(tail, 6.8, -PI / 2.0, -PI / 2.0 + TAU * fight.stamina, 24, Color("c2e5d8"), 3.0, true)
+	var keys := Controls.say("LMB  Reel    RMB  Lift    Wheel  Drag") if fight.mode != 0 else Controls.say("LMB  Reel")
+	if a.can_scoop():
+		keys = Controls.say("E  Scoop    LMB  Scoop")
+	_text(at + Vector2(-230, 43), keys, 19, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 460)
+	if Settings.now.tips and Save.tally.get("caught", 0) < 4 and fight.mode != 0 and not a.can_scoop():
+		var tip := "Lift, then reel as you lower the rod"
+		if fight.tension > 0.70:
+			tip = "Give it line when the rod bends hard"
+		elif fight.move == FishFight.Move.JUMP:
+			tip = "Let the line go slack on a jump"
+		elif fight.move == FishFight.Move.SULK:
+			tip = "A quick lift gets it moving"
+		elif fight.elapsed > 6.0:
+			tip = "Lean the rod away from the run"
+		_text(at + Vector2(-230, -22), tip, 18, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 460)
 
 
 ## Compass letters plus the places worth finding: home (or your bed), the light and your ship.

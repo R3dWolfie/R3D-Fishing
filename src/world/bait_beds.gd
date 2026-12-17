@@ -11,7 +11,9 @@ var world: World
 var spots := PackedVector3Array()
 var _plants: Array[Node3D] = []
 var _left: Array[float] = []      # host: seconds until it regrows, 0 = ready
-var _t := 0.0
+var _hauls := {}
+var _last_pick := {}
+var _look_left := 0.0
 
 
 func _ready() -> void:
@@ -60,6 +62,16 @@ func nearest_ready(to: Vector3) -> int:
 func _physics_process(delta: float) -> void:
 	if Net.active and multiplayer.is_server():
 		skip(delta)
+		_look_left -= delta
+		if _look_left <= 0.0:
+			_look_left = 0.25
+			for peer: int in _hauls.keys():
+				var p: Player = world.players.get(peer)
+				if p == null or not world.base.is_wet((p.global_position if p.local else p.net_position) + Vector3.UP * Player.EYE):
+					_hauls.erase(peer)
+			for peer: int in _last_pick.keys():
+				if not world.players.has(peer):
+					_last_pick.erase(peer)
 
 
 ## Host: let time pass for everything growing back.
@@ -73,6 +85,8 @@ func skip(seconds: float) -> void:
 
 
 func reset() -> void:
+	_hauls.clear()
+	_last_pick.clear()
 	for i in spots.size():
 		_left[i] = 0.0
 		_plants[i].visible = true
@@ -85,12 +99,20 @@ func send_all_to(peer: int) -> void:
 
 
 @rpc("any_peer", "reliable", "call_local")
-func request_take(i: int) -> void:
+func request_take(i: int, level := 0) -> void:
 	if not multiplayer.is_server() or i < 0 or i >= spots.size() or _left[i] > 0.0:
 		return
 	var p: Player = world.players.get(Net.sender())
-	if p == null or p.global_position.distance_to(spots[i]) > REACH + 3.0:
+	if p == null or level < 0 or level >= GearSteps.steps("dive_bag").size():
 		return
+	var eye := (p.global_position if p.local else p.net_position) + Vector3.UP * Player.EYE
+	var gathered: int = _hauls.get(p.id, 0)
+	if eye.distance_to(spots[i] + Vector3.UP * 0.7) > REACH + 1.1 or gathered >= GearSteps.value("dive_bag", level):
+		return
+	if Clock.now < float(_last_pick.get(p.id, -1.0)) + 0.25:
+		return
+	_last_pick[p.id] = Clock.now
+	_hauls[p.id] = gathered + 1
 	_left[i] = REGROW
 	_set_ready.rpc(i, false)
 	_give.rpc_id(p.id)

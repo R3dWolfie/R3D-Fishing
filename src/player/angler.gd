@@ -25,27 +25,31 @@ var _hummed := false
 var fish := -1
 var species := 0
 var weight := 0.0
-var surging := false
 var followed := false        # something big is after the fish
 var line_out := 0.0
 var _charge_time := 0.0
 var _speed := Vector3.ZERO
 var _bite_left := 0.0
-var _phase_left := 0.0
-var _surge_length := 2.0
-var _warned := false
-var _drift := 0.0
-var _clock := 0.0
+var fight: FishFight
+var cast_bait := 0
+var drag := FishFight.START_DRAG
+var _ground_left := 0.0
+var _floor_y := 0.0
+var _rock := 0.0
+var _rock_normal := Vector3.ZERO
+var _cast_dir := Vector3.FORWARD
+var _net_sent := 0.0
+var _last_scoop := 0.0
+var _was_lifting := false
+var _jumping := false
 var _click := 0.0
-var _asked_to_land := false
 var _hook_drop := 0.0
 var _bottom := 0.0
-var _bottom_for := INF
+var _bottom_for := Vector2.INF
 var _tapped_on := false          # with tap to reel
 var in_two := false              # our fish has come apart just now
 var _caved := false
 var _entry := Vector3.ZERO
-var _was := Vector3.ZERO
 var pool: Variant = null      # middle of the moon pool we're fishing through, if any
 
 
@@ -63,9 +67,8 @@ func _reset() -> void:
 	state = State.IDLE
 	fish = -1
 	followed = false
-	surging = false
+	fight = null
 	_bite_left = 0.0
-	_asked_to_land = false
 	pool = null
 	player.line = Player.Line.NONE
 	player.view_rod.prism_light(PRISM_IDLE)
@@ -78,7 +81,6 @@ func max_depth() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	_clock += delta
 	if not player.can_fish_aboard():
 		if state != State.IDLE:
 			cancel()
@@ -94,16 +96,20 @@ func _physics_process(delta: float) -> void:
 	if Save.glow_bait <= 0 and state == State.IDLE:
 		want_glow = false
 	player.glow_bait = want_glow
-	if state == State.WAIT and Controls.tapped("line_down"):
-		set_depth += 1.0 if set_depth < 20.0 else 2.0
-		Sfx.play("tick", -16.0)
-	if state == State.WAIT and Controls.tapped("line_up"):
-		set_depth -= 1.0 if set_depth <= 20.0 else 2.0
-		Sfx.play("tick", -16.0, 1.2)
+	if state == State.WAIT:
+		if Controls.tapped("line_down"):
+			set_depth += 1.0 if set_depth < 20.0 else 2.0
+			Sfx.play("tick", -16.0)
+		if Controls.tapped("line_up"):
+			set_depth -= 1.0 if set_depth <= 20.0 else 2.0
+			Sfx.play("tick", -16.0, 1.2)
 	set_depth = clampf(set_depth, 1.0, max_depth())
 	match state:
 		State.IDLE:
 			if not player.swimming and not player.climbing and Controls.tapped("reel"):
+				if Save.fish_room() == 0:
+					message.emit("Your tackle box is full")
+					return
 				state = State.CHARGE
 				_charge_time = 0.0
 		State.CHARGE:
@@ -126,6 +132,8 @@ func _charge(delta: float) -> void:
 		return
 	var ahead := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
 	cast_rod = Save.rod
+	cast_bait = Baits.code(Save.fishing_bait)
+	_cast_dir = ahead
 	_rod = Rods.LIST[cast_rod]
 	_sense_left = 0.0
 	_hummed = false
@@ -171,11 +179,11 @@ func _wait(delta: float) -> void:
 	var b := player.bobber
 	b.y = _surface(b)
 	player.bobber = b
-	if _bottom_for != b.x + b.z:
-		_bottom_for = b.x + b.z
+	if _bottom_for != Vector2(b.x, b.z):
+		_bottom_for = Vector2(b.x, b.z)
 		_bottom = player.world.ground_at(b - Vector3(0, 0.5, 0))
 	var room := maxf(0.5, b.y - _bottom - 0.5)
-	_hook_drop = move_toward(_hook_drop, minf(set_depth, room), delta * (7.0 if set_depth > _hook_drop else 10.0))
+	_hook_drop = move_toward(_hook_drop, minf(set_depth, room), delta * (Save.gear_value("sinker") if set_depth > _hook_drop else 10.0))
 	player.hook = Vector3(b.x, minf(b.y, 0.0) - _hook_drop, b.z)
 	_sense(delta)
 	if _bite_left > 0.0:
@@ -242,7 +250,7 @@ func bite(id: int, kind: int, kilos: float) -> void:
 	fish = id
 	species = kind
 	weight = kilos
-	_bite_left = minf(2.6, BITE_WINDOW * float(_rod.give) * [2.0, 1.0, 0.8][Settings.now.fishing])
+	_bite_left = minf(4.1, BITE_WINDOW * float(_rod.get("hook", _rod.give)) * [2.0, 1.0, 0.8][Settings.now.fishing] * Save.gear_value("hook") * 0.01)
 	if _rod.get("special", "") == "prism":
 		player.view_rod.prism_light(FishDB.get_species(kind).get("shine", PRISM_IDLE))
 	player.line = Player.Line.BITE
@@ -254,129 +262,155 @@ func _begin_fight() -> void:
 	state = State.FIGHT
 	_tapped_on = false
 	_entry = player.bobber
-	_was = player.hook
 	_caved = player.world.caves.is_inside(player.hook) and pool == null
 	player.line = Player.Line.FIGHT
 	player.tension = 0.3
 	_bite_left = 0.0
-	_drift = randf() * TAU
-	_surge_length = 0.9 + 0.7 * float(FishDB.get_species(species).strength)
-	surging = false
-	_warned = false
-	_phase_left = randf_range(0.8, 1.6)
+	fight = FishFight.new()
+	fight.begin(species, weight, fish, _rod, Settings.now.fishing)
+	fight.drag = drag
+	_ground_left = 0.0
+	_rock = 0.0
+	_net_sent = 0.0
+	_last_scoop = 0.0
+	_was_lifting = false
+	_jumping = false
 	if want_glow:
 		Save.change_bait(-1)
-	Sfx.play("splash", -8.0)
+	Sfx.play_at("splash", _entry, -8.0)
 
 
 func surfacing_point() -> Vector3:
-	## Where a tired fish ends up: on the surface under the rod tip, or in the pool.
 	if pool != null:
-		return pool
-	var ahead := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
-	var p := player.global_position + ahead * 2.6
-	if player.world.cover_at(player.bobber) > 0.0 or _caved:
-		# Indoors: bring it to where the float went in, there's rock all around.
-		return _entry - Vector3(0, 0.3, 0)
-	p.y = Ocean.height(p.x, p.z) - 0.3
+		return pool - Vector3.UP * 0.24
+	if _caved:
+		return _entry - Vector3.UP * 0.25
+	var p := player.global_position + _cast_dir * 2.75
+	p.y = Ocean.height(p.x, p.z) - 0.28
+	if player.world.terrain.height(p.x, p.z) > p.y - 0.35:
+		var away := _entry - p
+		away.y = 0
+		p += away.limit_length(2.1)
+		p.y = Ocean.height(p.x, p.z) - 0.28
 	return p
 
 
 func _fight(delta: float) -> void:
-	var s := FishDB.get_species(species)
-	var strength: float = s.strength
+	if player.swimming:
+		cancel()
+		return
+	var click := Controls.tapped("reel")
 	if not Settings.now.reel_tap:
 		_tapped_on = false
-	elif Controls.tapped("reel"):
+	elif click and fight.move != FishFight.Move.NET:
 		_tapped_on = not _tapped_on
-	var reeling: bool = (_tapped_on and not Controls.menu_open) if Settings.now.reel_tap else Controls.held("reel")
+	var reeling := (_tapped_on and not Controls.menu_open) if Settings.now.reel_tap else Controls.held("reel")
+	var raising := Controls.held("pick_piece")
+	if fight.mode != 0:
+		var notch := int(Controls.tapped("line_up")) - int(Controls.tapped("line_down"))
+		if notch and clampi(drag + notch, 0, FishFight.CLICKS - 1) != drag:
+			drag += notch
+			fight.drag = drag
+			Sfx.play("tick", -11.0, 0.82 + 0.08 * drag)
 	var goal := surfacing_point()
-	var to_me := goal - player.hook
-	line_out = to_me.length()
-
-	if followed:
-		# The fish is scared too: no more fighting, it bolts for the top with you.
-		surging = false
-		_warned = false
-		_phase_left = 1.0
-	else:
-		_phase_left -= delta
-	var give: float = _rod.give
-	if not surging and not _warned and _phase_left < 0.4 * give:
-		# A jerk just before the run, so a quick player can let go in time.
-		_warned = true
-		player.kick += Vector2(-0.03 - 0.02 * strength, randf_range(-0.02, 0.02))
-		Sfx.play("creak", -4.0, 1.2 - 0.15 * strength)
-	if _phase_left <= 0.0:
-		surging = not surging
-		_warned = false
-		if surging:
-			_phase_left = _surge_length * randf_range(0.8, 1.2)
-			_drift += randf_range(-1.2, 1.2)
-		else:
-			_surge_length = maxf(0.5, _surge_length * 0.88)
-			_phase_left = randf_range(1.5, 2.6)
-
-	var away := Vector3(-to_me.x, 0, -to_me.z).normalized()
-	if away == Vector3.ZERO:
-		away = Vector3.FORWARD
-	away = (away + away.cross(Vector3.UP) * sin(_clock * 0.9 + _drift) * 0.8 + Vector3.DOWN * 0.55).normalized()
-	var pull := 0.0
-	var reel: float = _rod.reel
-	if _rod.get("special", "") == "small" and weight <= Rods.SMALL_FISH:
-		reel *= 1.32
-	if followed and reeling:
-		player.hook += to_me.normalized() * (7.4 - strength * 0.7) * reel * (1.15 if Save.tools.has("turned_rod") else 1.0) * delta
-		pull = 0.13 + 0.05 * strength
-	elif surging:
-		player.hook += away * float(s.speed) * (1.5 + strength * 0.4) * (0.3 if reeling else 1.0) * delta
-		pull = 0.42 + 0.3 * strength if reeling else -0.18
-	elif reeling:
-		player.hook += to_me.normalized() * (5.6 - strength * 0.7) * reel * (1.33 if Save.tools.has("turned_rod") else 1.0) * delta
-		player.tension = move_toward(player.tension, (0.22 + 0.12 * strength) / float(_rod.hold), 0.4 * delta)
-	else:
-		player.hook += away * float(s.speed) * 0.25 * delta
-		pull = -0.5
-	if line_out > max_depth() + 28.0:
-		pull = maxf(pull, 0.35)     # no more line to give
-	if pull > 0.0:
-		pull *= [0.6, 1.0, 1.25][Settings.now.fishing]
-	if pull > 0.0 and Save.buffs.has("grip"):
-		pull *= 0.65
-	pull *= give if pull < 0.0 else 1.0 / float(_rod.hold)
-	player.tension = clampf(player.tension + pull * delta, 0.05, 1.2)
-	player.bobber = player.hook
-
-	_click -= delta
-	if reeling and _click <= 0.0:
-		_click = (0.16 if surging else 0.085) / reel
-		Sfx.play("reel", -16.0, 0.8 + player.tension * 0.5)
-	if player.tension > 0.7:
-		player.shake = maxf(player.shake, (player.tension - 0.6) * 0.9)
-	if followed:
-		player.shake = maxf(player.shake, 0.35 + 0.2 * sin(_clock * 9.0))
-
-	var top: float = pool.y if pool != null else _surface(player.hook) - 0.3
+	var at := player.hook
+	var top := _surface(at) - 0.26
+	_ground_left -= delta
+	if _ground_left <= 0.0:
+		_ground_left = 0.14
+		_sample_bottom(at)
+	var previous := fight.move
+	var aim := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
+	var can_jump := not _caved and pool == null and player.world.cover_at(at) <= 0.0
+	var next := fight.step(delta, at, goal, aim, _floor_y, top, _rock, reeling, raising,
+		raising and not _was_lifting, followed, max_depth() + 26.0, can_jump)
+	_was_lifting = raising
+	if fight.move >= FishFight.Move.LAST_RUN and pool != null:
+		var flat := Vector3(next.x - pool.x, 0.0, next.z - pool.z).limit_length(0.46)
+		next = Vector3(pool.x + flat.x, next.y, pool.z + flat.z)
+	elif _rock_normal != Vector3.ZERO:
+		var shift := next - at
+		if shift.dot(_rock_normal) < 0.0:
+			next -= _rock_normal * shift.dot(_rock_normal) * clampf(_rock * 2.0, 0.0, 1.0)
+	var from := player.global_position
+	var flat_reach := Vector2(next.x - from.x, next.z - from.z).limit_length(49.0)
+	next.x = from.x + flat_reach.x
+	next.z = from.z + flat_reach.y
+	var high := top + (2.4 if can_jump and (fight.move == FishFight.Move.JUMP or at.y > top + 0.10) else 0.0)
 	if _caved:
-		# The fish can't swim through walls.
-		if player.world.caves.value(player.hook) > -0.3:
-			player.hook = _was
-		player.hook.y = minf(player.hook.y, top)
+		if player.world.caves.value(next) > -0.33:
+			var toward_shaft := Vector3(_entry.x, next.y, _entry.z)
+			var side := at.move_toward(toward_shaft, at.distance_to(next))
+			next = side if player.world.caves.value(side) < -0.33 else at
+		next.y = minf(next.y, top)
 	else:
-		var ground := player.world.terrain.height(player.hook.x, player.hook.z) + 0.4
-		player.hook.y = clampf(player.hook.y, ground, maxf(ground, top))
-	_was = player.hook
+		var floor_here := player.world.terrain.height(next.x, next.z) + 0.39
+		if floor_here > high - 0.15:
+			next = at
+		else:
+			next.y = clampf(next.y, floor_here, high)
+	if at.y > top + 0.10 and fight.move != FishFight.Move.JUMP:
+		next.y = move_toward(at.y, top, delta * 5.2)
+	player.hook = next
+	line_out = player.rod_tip().distance_to(next)
+	player.tension = fight.tension
+	_feedback(delta, previous, reeling, top)
 
-	if player.tension >= 1.0:
+	if fight.snapped:
 		Sfx.play("snap")
-		player.kick.x += 0.12
+		player.kick.x += 0.10
 		message.emit("The line snapped")
 		cancel()
-	elif player.swimming:
-		cancel()
-	elif line_out < 1.6 and not _asked_to_land:
-		_asked_to_land = true
-		_shoal().request_land.rpc_id(1, fish)
+		return
+	if fight.move != FishFight.Move.NET:
+		return
+	if previous != FishFight.Move.NET:
+		_net_sent = 0.0
+	_net_sent -= delta
+	var offering: Array = _shoal().landings.get(player.id, [])
+	if _net_sent <= 0.0 and (offering.is_empty() or Clock.now > float(offering[1])):
+		_net_sent = 0.35
+		_shoal().request_net.rpc_id(1, fish, fight.passes, Save.gear_level("net"))
+	_last_scoop -= delta
+	if can_scoop() and _last_scoop <= 0.0 and (click or Controls.tapped("interact") or fight.mode == 0 and reeling):
+		_last_scoop = 0.28
+		_shoal().request_land.rpc_id(1, fish, Save.gear_level("net"))
+
+
+func _sample_bottom(at: Vector3) -> void:
+	_rock_normal = Vector3.ZERO
+	_floor_y = player.world.terrain.height(at.x, at.z) + 0.39
+	_rock = 1.0 - smoothstep(0.6, 4.4, at.y - _floor_y) if not _caved else 0.0
+	if fight.direction.length_squared() > 0.1:
+		var ray := PhysicsRayQueryParameters3D.create(at, at + fight.direction.normalized() * 2.3, World.ROCK)
+		var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			_rock = maxf(_rock, 1.0 - at.distance_to(hit.position) / 2.65)
+			_rock_normal = hit.normal
+
+
+func _feedback(delta: float, previous: FishFight.Move, reeling: bool, top: float) -> void:
+	if fight.move != previous:
+		player.kick += Vector2(-0.012 * fight.power, 0.018 * signf(fight.direction.x))
+		if fight.move in [FishFight.Move.RUN, FishFight.Move.DIVE, FishFight.Move.SHAKE] and player.tension > 0.50:
+			Sfx.play("creak", -11.0, 1.1 - minf(0.25, fight.power * 0.08))
+	var jumping := player.hook.y > top + 0.26
+	if jumping != _jumping:
+		Sfx.play_at("splash", Vector3(player.hook.x, top, player.hook.z), -7.0 if jumping else -3.0)
+		_jumping = jumping
+	var winding := reeling and fight.move < FishFight.Move.LAST_RUN
+	_click -= delta
+	if _click <= 0.0 and (winding or fight.paying):
+		_click = 0.12 if fight.pumping else lerpf(0.29, 0.14, clampf(player.tension, 0.0, 1.0))
+		Sfx.play("reel", -20.0 if winding and not fight.pumping else -15.0, 0.82 + player.tension * 0.34 if winding else 1.38)
+	player.view_rod.wind(delta, -11.0 if fight.paying else (13.0 if fight.pumping else (6.0 if winding else 0.0)))
+	player.shake = maxf(player.shake, maxf(0.0, player.tension - 0.65) * 0.6)
+	if followed:
+		player.shake = maxf(player.shake, 0.28 + 0.12 * sin(Clock.now * 9.0))
+
+
+func can_scoop() -> bool:
+	return fight != null and fight.move == FishFight.Move.NET and player.hook.distance_to(player.global_position) <= Save.gear_value("net") + 1.2
 
 
 func landed() -> void:

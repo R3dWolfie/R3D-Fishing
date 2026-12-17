@@ -45,7 +45,7 @@ const ROWS := [
 	{"key": "invert", "page": "Controls", "name": "Up is down", "kind": "toggle", "base": false, "about": "Turns looking up and down around"},
 	{"key": "wheel_flip", "page": "Controls", "name": "Turn the wheel around", "kind": "toggle", "base": false, "about": "Scrolling up lets line out instead of taking it in"},
 	# Game
-	{"key": "fishing", "page": "Game", "name": "Fishing", "kind": "choice", "base": 1, "options": [["Relaxed", 0], ["Normal", 1], ["Tricky", 2]], "about": "Relaxed gives you twice as long to hook a bite and a stronger line. Only changes it for you, also on servers"},
+	{"key": "fishing", "page": "Game", "name": "Fishing", "kind": "choice", "base": 1, "options": [["Relaxed", 0], ["Normal", 1], ["Tricky", 2]], "about": "Relaxed lets you reel and scoop with one button. Normal adds drag and lifting. Fish pull harder on Tricky"},
 	{"key": "pause", "page": "Game", "name": "Time stops in", "kind": "choice", "base": 1, "options": [["Nothing", 0], ["The pause screen", 1], ["Every menu", 2]], "about": "Only when you play alone. With friends, time goes on"},
 	{"key": "autosave", "page": "Game", "name": "Save the world every", "kind": "choice", "base": 20, "options": [["20 seconds", 20], ["1 minute", 60], ["5 minutes", 300]], "about": "It's also saved whenever you leave"},
 	{"key": "updates", "page": "Game", "name": "New versions", "kind": "choice", "base": 0, "options": [["By themselves", 0], ["Ask me first", 1], ["Never", 2]], "about": "Fetched while you're on the title screen, ready the next time you start"},

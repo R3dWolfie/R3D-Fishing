@@ -427,7 +427,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 				return "The bed is wet enough"
 			if who.can_salt:
 				return "Plants need fresh water"
-			if who.can_water <= 0 or who.can_water > Player.CAN_HOLDS:
+			if who.can_water <= 0 or who.can_water > who.can_room():
 				return "Your can is empty"
 			who.can_water -= 1
 			base.water._can.rpc_id(peer, who.can_water, false)

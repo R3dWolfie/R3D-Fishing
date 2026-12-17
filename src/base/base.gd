@@ -1137,7 +1137,10 @@ static func _recipe_lock(item: String) -> String:
 
 
 func ask(id: int, what: String, with := {}) -> void:
-	_request_use.rpc_id(1, id, what, with)
+	if what == "empty" and not with.has("n"):
+		_request_use.rpc_id(1, id, what, {"n": Save.fish_room()})
+	else:
+		_request_use.rpc_id(1, id, what, with)
 
 
 # ------------------------------------------------------------------ requests, on the host
@@ -1379,8 +1382,13 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			if is_store(p.kind):
 				_give.rpc_id(peer, store_take(d.items, with.items))
 		"empty":
-			for f: Dictionary in d.get("fish", []):
-				if p.kind == "trap" and _tracks_character(peer):
+			var amount: Variant = with.get("n", 0)
+			if p.kind != "trap" or who.global_position.distance_to(p.pos) > 6.0 or amount is not int:
+				return
+			var stored: Array = d.get("fish", [])
+			for i in clampi(amount, 0, stored.size()):
+				var f: Dictionary = stored.pop_front()
+				if _tracks_character(peer):
 					_progress.trapped.rpc_id(peer, f.species, f.weight)
 				else:
 					_give_fish.rpc_id(peer, f.species, f.weight)

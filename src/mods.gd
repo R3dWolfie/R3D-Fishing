@@ -191,6 +191,12 @@ static func _fish(raw: Dictionary) -> Dictionary:
 		"speed": ModModel.num(raw.get("speed"), 2.2, 0.3, 8.0), "strength": ModModel.num(raw.get("strength"), 0.8, 0.0, 3.0), "length": ModModel.num(raw.get("length"), 1.0, 0.1, 12.0),
 		"top": color.call(0, "5fa8c9"), "belly": color.call(1, "e6f5f2"), "fin": color.call(2, "3f7fa8"), "body": int(ModModel.num(raw.get("body"), 1, 0, 6)),
 	}
+	out["stamina"] = ModModel.num(raw.get("stamina"), 1.0, 0.40, 1.60)
+	if raw.get("habits") is Array:
+		var habits: Array = raw.habits.slice(0, 24).filter(func(habit: Variant) -> bool:
+			return habit is String and habit in ["rest", "run", "left", "right", "dive", "sulk", "circle", "shake", "jump"])
+		if not habits.is_empty():
+			out["habits"] = habits
 	if raw.get("model") is Array:
 		out["model"] = raw.model
 	return out
@@ -221,6 +227,7 @@ func use(list: Array) -> void:
 		for rec: Dictionary in mod.recipes:
 			if _makes_sense(rec):
 				Items.RECIPES.append(StationJobs.from_mod(mod.id, rec))
+	Items.add_bait_recipes()
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():

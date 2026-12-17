@@ -269,7 +269,7 @@ func _mod() -> void:
 	b._tell(p)
 	_frame()
 	check(_shown(_look(p), "Ready"), "the mod's cookie is visible when ready")
-	b._set_data(p.id, _queued(Items.RECIPES.size() - 1))
+	b._set_data(p.id, _queued(Items.RECIPES.find_custom(func(r: Dictionary) -> bool: return r.cost.has("fish:2") and r.gives == "grilled_fish")))
 	_frame()
 	check(_shown(_look(p), "Work") and _look(p).slots.Work.mesh == FishMesh.get_mesh(2), "a named fish uses its own species on the spit")
 	Mods.use([])

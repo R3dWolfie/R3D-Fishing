@@ -17,6 +17,9 @@ var _swing := Vector2.ZERO
 var _speed := Vector2.ZERO
 var _was := Vector3.INF
 var _look := {}
+var _gear_look := Vector2i.ZERO
+var _new_reel: MeshInstance3D
+var _guide: MeshInstance3D
 var _shown := 0.0
 var _flex := HandSway.Spring.new()
 
@@ -80,6 +83,31 @@ func _shape(id: String, growth: int) -> void:
 			shell.visible = shape == "glass"
 	if shape == "glass":
 		_make_glass(length, fat)
+
+
+func gear(reel: int, strength: int) -> void:
+	if _gear_look == Vector2i(reel, strength):
+		return
+	_gear_look = Vector2i(reel, strength)
+	if _new_reel == null:
+		_new_reel = _skin(_joints.front(), Scenery.material())
+		_new_reel.scale = Vector3.ONE * (0.28 if held else 0.35)
+		_new_reel.position = Vector3(0.051, -0.105, 0.02)
+		_new_reel.rotation_degrees.y = 72.0
+		_guide = _skin(_joints[3], Scenery.material())
+		_guide.position.z = -0.12
+		_guide.scale = Vector3.ONE * (0.57 if held else 0.76)
+	_new_reel.visible = reel > 0
+	if reel > 0:
+		_new_reel.mesh = TackleLooks.reel_mesh(reel)
+	_guide.visible = strength > 0
+	if strength > 0:
+		_guide.mesh = TackleLooks.guide_mesh(strength)
+
+
+func wind(delta: float, speed: float) -> void:
+	if _new_reel != null and _new_reel.visible and speed != 0.0:
+		_new_reel.rotate_object_local(Vector3.BACK, delta * speed)
 
 
 func _make_glass(length: float, fat: float) -> void:

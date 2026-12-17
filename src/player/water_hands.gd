@@ -48,7 +48,7 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 					note += ", needs sparks"
 	h.prompt = about
 	var thirsty := not holding and fresh > 0 and Save.drink < 92.0 and Rules.much("thirst") > 0.0
-	var draw := not thirsty and owns and not salty and fresh > 0 and player.can_water < Player.CAN_HOLDS
+	var draw := not thirsty and owns and not salty and fresh > 0 and player.can_water < player.can_room()
 	var tend := not care.is_empty() and not thirsty and (not holding or not draw)
 	var pour := holding and salty and p.kind in ["sun_still", "kettle_still"] and Waterworks.BRINE - float(d.get("brine", 0.0)) >= 1.0
 	var action := ""
@@ -67,7 +67,7 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 	if note and (tend or care.is_empty()) and (not holding or not salty):
 		h.prompt += "\n" + note
 	elif holding and not salty and not draw and care.is_empty():
-		h.prompt += "\nYour can is full" if player.can_water >= Player.CAN_HOLDS else "\nNo fresh water yet"
+		h.prompt += "\nYour can is full" if player.can_water >= player.can_room() else "\nNo fresh water yet"
 	if use and tend and action.is_empty():
 		action = care
 		if action == "salt" and not Save.room_for({"sea_salt": int(d.salt)}):
@@ -92,7 +92,7 @@ static func in_world(h: Hands) -> void:
 	var salty := p.can_salt and n > 0
 	var keys := PackedStringArray()
 	var action := ""
-	if aim.w > 0.0 and (salty or n == 0) and n < Player.CAN_HOLDS:
+	if aim.w > 0.0 and (salty or n == 0) and n < p.can_room():
 		h.prompt = "LMB  Scoop salt water"
 		action = "scoop"
 	elif n > 0 and not salty:

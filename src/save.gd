@@ -6,10 +6,6 @@ signal ate(what: String)
 signal trophy_won(id: String)
 signal rod_earned(id: String)
 
-const LINES := [15.0, 35.0, 65.0]
-const LINE_COSTS := [0, 80, 320]
-const TANKS := [40.0, 80.0, 140.0]
-const TANK_COSTS := [0, 100, 380]
 const ROD_FIELDS := ["charms", "rod_paint", "rods", "rod"]
 
 var path := "user://save.json"
@@ -24,6 +20,8 @@ var last_address := ""
 var money := 0
 var line_level := 0
 var tank_level := 0
+var gear := {}
+var fishing_bait := ""
 var glow_bait := 0
 var companion := {}
 var fish_gifts := 0
@@ -88,11 +86,11 @@ func _ready() -> void:
 
 
 func line_length() -> float:
-	return LINES[line_level]
+	return gear_value("line")
 
 
 func tank_seconds() -> float:
-	var t: float = TANKS[tank_level]
+	var t := gear_value("tank")
 	if buffs.has("lungs"):
 		t *= 1.33
 	return t * (0.6 if food <= 0.0 else 1.0)
@@ -101,7 +99,7 @@ func tank_seconds() -> float:
 # The pack
 
 func slots() -> int:
-	return 26 if tools.has("big_pack") else 18
+	return int(gear_value("pack"))
 
 
 static func slots_used(items: Dictionary) -> int:
@@ -197,6 +195,8 @@ static func _cheapest_fish(from: Array, kind: String) -> int:
 
 ## The best version of a tool we own, or "".
 func tool_for(slot: String) -> String:
+	if GearSteps.TOOL_NAMES.has(slot) and gear_level(slot) > 0:
+		return GearSteps.TOOL_NAMES[slot][gear_level(slot)]
 	for id: String in Items.TOOLS:
 		if Items.TOOLS[id].get("better", "") == slot and tools.has(id):
 			return id
@@ -429,9 +429,9 @@ func _exit_tree() -> void:
 		store(false)
 
 
-func add_fish(species: int, weight: float) -> bool:
+func add_fish(species: int, weight: float, clean := false) -> bool:
 	## Returns true the first time a species is caught.
-	_bag_fish(species, weight)
+	_bag_fish(species, weight, clean)
 	var key := str(species)
 	var first := not log_book.has(key)
 	if first:
@@ -452,8 +452,10 @@ func receive_fish(species: int, weight: float) -> void:
 	store()
 
 
-func _bag_fish(species: int, weight: float) -> void:
-	bag.append({"species": species, "weight": weight, "value": FishDB.value_of(species, weight)})
+func _bag_fish(species: int, weight: float, clean := false) -> void:
+	var value := FishDB.value_of(species, weight)
+	var bonus := maxi(1, roundi(value * 0.08)) if clean and value > 0 else 0
+	bag.append({"species": species, "weight": weight, "value": value + bonus})
 
 
 func bag_value() -> int:
@@ -473,22 +475,65 @@ func sell_all() -> int:
 	return total
 
 
-func buy_line() -> bool:
-	if line_level + 1 >= LINES.size() or money < LINE_COSTS[line_level + 1]:
+func gear_level(id: String) -> int:
+	if id == "line":
+		return GearSteps.limit(id, line_level)
+	if id == "tank":
+		return GearSteps.limit(id, tank_level)
+	var level: int = gear.get(id, 0)
+	var old: Array = GearSteps.OLD_TOOLS.get(id, [])
+	if not old.is_empty() and tools.has(old[0]):
+		level = maxi(level, old[1])
+	return GearSteps.limit(id, level)
+
+
+func gear_value(id: String) -> float:
+	return GearSteps.value(id, gear_level(id))
+
+
+func buy_gear(id: String) -> bool:
+	if not GearSteps.LIST.has(id):
 		return false
-	line_level += 1
-	money -= LINE_COSTS[line_level]
+	var level := gear_level(id) + 1
+	var steps := GearSteps.steps(id)
+	if level >= steps.size():
+		return false
+	var step: Array = steps[level]
+	if money < int(step[1]) or not take(GearSteps.parts(step)):
+		return false
+	money -= int(step[1])
+	match id:
+		"line": line_level = level
+		"tank": tank_level = level
+		_: gear[id] = level
+	var old: Array = GearSteps.OLD_TOOLS.get(id, [])
+	var tool := "can" if id == "can" else ""
+	if not old.is_empty() and level == int(old[1]):
+		tool = old[0]
+	if GearSteps.TOOL_NAMES.has(id):
+		tool = GearSteps.TOOL_NAMES[id][level]
+	if not tool.is_empty() and not tools.has(tool):
+		tools.append(tool)
 	store()
 	return true
+
+
+func buy_line() -> bool:
+	return buy_gear("line")
 
 
 func buy_tank() -> bool:
-	if tank_level + 1 >= TANKS.size() or money < TANK_COSTS[tank_level + 1]:
-		return false
-	tank_level += 1
-	money -= TANK_COSTS[tank_level]
-	store()
-	return true
+	return buy_gear("tank")
+
+
+func pick_bait(id: String) -> void:
+	if id.is_empty() or Baits.LIST.has(id) and tools.has(id):
+		fishing_bait = id
+		touch()
+
+
+func fish_room() -> int:
+	return maxi(0, int(gear_value("box")) - bag.size() - int(not fish_on_offer.is_empty()))
 
 
 func change_bait(amount: int) -> void:
@@ -497,9 +542,9 @@ func change_bait(amount: int) -> void:
 
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"] + FISH_FIELDS
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"] + FISH_FIELDS
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"] + FISH_FIELDS
+const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"] + FISH_FIELDS
 
 
 func profile() -> Dictionary:
@@ -624,8 +669,11 @@ func _take_in(data: Dictionary) -> void:
 		rod_paint = style.paint
 	companion = Companion.tidy(companion)
 	fish_gifts = clampi(fish_gifts, 0, 2)
-	line_level = clampi(line_level, 0, LINES.size() - 1)
-	tank_level = clampi(tank_level, 0, TANKS.size() - 1)
+	line_level = GearSteps.limit("line", int(clampf(float(line_level), 0, GearSteps.steps("line").size() - 1)))
+	tank_level = GearSteps.limit("tank", int(clampf(float(tank_level), 0, GearSteps.steps("tank").size() - 1)))
+	gear = GearSteps.tidy(gear)
+	if not Baits.LIST.has(fishing_bait) or not tools.has(fishing_bait):
+		fishing_bait = ""
 	tools = tools.filter(func(t: Variant) -> bool: return t is String)
 	if not tools.has("rod"):
 		tools.push_front("rod")

@@ -350,9 +350,9 @@ func _use(id: int, action: String, at: Vector3, paid: Dictionary, order: int) ->
 static func _draw(who: Player, p: Base.Piece) -> String:
 	if who.can_salt and who.can_water > 0:
 		return "Empty the salt water first"
-	var n := mini(Player.CAN_HOLDS - who.can_water, fills(p))
+	var n := mini(who.can_room() - who.can_water, fills(p))
 	if n <= 0:
-		return "Your can is full" if who.can_water >= Player.CAN_HOLDS else "There's no fresh water yet"
+		return "Your can is full" if who.can_water >= who.can_room() else "There's no fresh water yet"
 	who.can_water += n
 	who.can_salt = false
 	p.data["water"] = fills(p) - n
@@ -386,9 +386,9 @@ func _use_open_water(who: Player, action: String, at: Vector3) -> String:
 			return "Aim at the water"
 		if who.can_water > 0 and not who.can_salt:
 			return "Empty the fresh water first"
-		if who.can_water >= Player.CAN_HOLDS:
+		if who.can_water >= who.can_room():
 			return "Your can is full"
-		who.can_water = Player.CAN_HOLDS
+		who.can_water = who.can_room()
 		who.can_salt = true
 	else:
 		if who.can_water <= 0:
@@ -436,7 +436,7 @@ static func aim(who: Player) -> Vector4:
 func _can(n: int, salty: bool) -> void:
 	var who := base.world.me
 	if who != null:
-		who.can_water = clampi(n, 0, Player.CAN_HOLDS)
+		who.can_water = clampi(n, 0, who.can_room())
 		who.can_salt = n > 0 and salty
 
 

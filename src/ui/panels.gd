@@ -26,6 +26,8 @@ var _idea_focus := ""
 var _idea_notice := ""
 var _ideas_shop := false
 var _rod_tab := "Rods"
+var _ideas_tab := "Ideas"
+var gear_group := "Tackle"
 
 
 func _ready() -> void:
@@ -62,6 +64,7 @@ func open(what: String, piece := 0) -> void:
 
 
 func open_idea(idea := "") -> void:
+	_ideas_tab = "Ideas"
 	_idea_focus = idea
 	_idea_notice = ""
 	_scroll = null
@@ -179,6 +182,9 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 		b.pressed.connect(func() -> void:
 			if kind == "rod":
 				_rod_tab = t
+				_scroll = null
+			elif kind == "ideas":
+				_ideas_tab = t
 				_scroll = null
 			else:
 				tab = t
@@ -755,7 +761,10 @@ func _idea_lock(parent: Control, idea: String) -> void:
 
 func _ideas() -> void:
 	_ideas_shop = world.at_shop(world.me)
-	var col := _window("Ideas", "$%d" % Save.money)
+	var col := _window(_ideas_tab, "$%d" % Save.money, ["Ideas", "Gear"])
+	if _ideas_tab == "Gear":
+		GearPage.fill(col, self)
+		return
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -785,17 +794,12 @@ func _ideas() -> void:
 	tree.draw.connect(_draw_idea_tree.bind(tree, stripes, positions))
 	for key: String in positions:
 		_idea_card(tree, key, positions[key])
-	var gear := UiKit.row(col, 14)
-	_upgrade(gear, "Line", "%d m", Save.LINES, Save.LINE_COSTS, Save.line_level, Save.buy_line)
-	_upgrade(gear, "Air tank", "%d s", Save.TANKS, Save.TANK_COSTS, Save.tank_level, Save.buy_tank)
 	if _ideas_shop:
 		var shop := UiKit.button("Shop", Color("8a6a5c"))
 		shop.pressed.connect(open.bind("shop"))
-		gear.add_child(shop)
+		col.add_child(shop)
 	else:
-		var where := UiKit.label("Buy these at the shop", 18, UiKit.INK, false)
-		where.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		gear.add_child(where)
+		col.add_child(UiKit.label("Buy these at the shop", 18, UiKit.INK, false))
 	if _idea_notice:
 		_tell(_idea_notice)
 	else:
@@ -907,26 +911,6 @@ func _idea_hint(key: String) -> void:
 		if not Ideas.has(need) and not Ideas.has(key):
 			hint += "  |  Needs " + Ideas.LIST[need].name
 	_info.text = hint
-
-
-func _upgrade(parent: Control, what: String, unit: String, sizes: Array, costs: Array, level: int, buy: Callable) -> void:
-	var r := UiKit.row(parent, 7)
-	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var more := level + 1 < sizes.size()
-	var text := "%s  %s" % [what, unit % sizes[level]]
-	if more:
-		text += " to %s" % (unit % sizes[level + 1])
-	var l := UiKit.label(text, 20, UiKit.INK, false)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	r.add_child(l)
-	var b := UiKit.button("$%d" % costs[level + 1] if more else "Best one")
-	b.custom_minimum_size.x = 80
-	b.disabled = not _ideas_shop or not more or Save.money < costs[level + 1]
-	b.pressed.connect(func() -> void:
-		if world.at_shop(world.me) and buy.call():
-			Sfx.play("jingle", -8.0))
-	r.add_child(b)
 
 
 func _log() -> void:
@@ -1310,7 +1294,10 @@ func _change_companion(value: Variant, key: String, field: LineEdit = null) -> v
 
 
 func _rod() -> void:
-	var col := _window(_rod_tab, "", ["Rods", "Charms and paint"])
+	var col := _window(_rod_tab, "", ["Rods", "Charms and paint", "Bait"])
+	if _rod_tab == "Bait":
+		GearPage.fill_baits(col, self)
+		return
 	if _rod_tab == "Charms and paint":
 		_rod_style(_list(col))
 		return

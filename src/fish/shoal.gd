@@ -16,7 +16,7 @@ enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE }
 const SNAPSHOT_EVERY := 0.1
 const SNAPSHOT_SCALE := 64.0     # signed 16-bit coordinates cover just under 512 m
 const RESPAWN_AFTER := Vector2(12, 25)
-const BITE_GRACE := 2.8          # the longest bite window plus room for a slow connection
+const BITE_GRACE := 4.5          # the longest bite window plus room for a slow connection
 
 
 class Fish:
@@ -35,10 +35,17 @@ class Fish:
 	var bite_rate := 1.0
 	var school := -1
 	var offset := Vector3.ZERO
+	var fight_age := 0.0
+	var min_landing_age := 0.0
+	var landing_until := 0.0
+	var landing_pass := 0
+	var net_reach := 0.0
+	var peak_tension := 0.0
 
 
 var world: World
 var fish := {}                   # host only: id -> Fish
+var _pinned: FishView
 var views := {}                  # id -> FishView
 var rng := RandomNumberGenerator.new()
 var _schools: Array = []         # [{home, goal, left}]
@@ -48,6 +55,10 @@ var _next_id := 1
 var _snap_left := 0.0
 var _lure_left := 0.0
 var _follow_left := 1.0
+var landings := {}               # peer -> [fish id, world time the pass ends]
+var _requests := {}
+var _host_time := 0.0
+var clean_catch := false
 var _respawns: Array = []        # [{species, school, left}]
 
 
@@ -69,7 +80,11 @@ func clear() -> void:
 	for v: FishView in views.values():
 		v.queue_free()
 	views.clear()
+	_pinned = null
 	fish.clear()
+	landings.clear()
+	_requests.clear()
+	_host_time = 0.0
 	_schools.clear()
 	_waits.clear()
 	_respawns.clear()
@@ -128,6 +143,7 @@ func _add_fish(species: int, school: int) -> void:
 func _physics_process(delta: float) -> void:
 	if not Net.active or not multiplayer.is_server():
 		return
+	_host_time += delta
 	for s: Dictionary in _schools:
 		s.left -= delta
 		if s.left <= 0.0:
@@ -157,6 +173,9 @@ func _physics_process(delta: float) -> void:
 
 ## Fish nobody is near move house to where somebody is.
 func _follow_players() -> void:
+	for key: Vector2i in _requests.keys():
+		if not world.players.has(key.x):
+			_requests.erase(key)
 	var people: Array = world.players.values()
 	if people.is_empty():
 		return
@@ -218,7 +237,7 @@ func _lure(p: Player) -> void:
 		return
 	var sinking := absf(p.hook.y - _hook_was.get(p.id, 0.0)) > 0.4
 	_hook_was[p.id] = p.hook.y
-	if p.line != Player.Line.OUT or p.held != "rod" or p.swimming or sinking:
+	if p.line != Player.Line.OUT or p.held != "rod" or p.swimming or sinking or not _valid_hook(p):
 		return      # nothing bites a hook that is still on its way down
 	for f: Fish in fish.values():
 		if f.peer == p.id:
@@ -238,6 +257,7 @@ func _lure(p: Player) -> void:
 	var use_scout := special == "double" and not caved and world.base.pool_at(p.hook) == null and world.base.is_wet(scout)
 	var best: Fish = null
 	var best_score := INF
+	var targets := Baits.targets(p.fishing_bait, -p.hook.y)
 	for f: Fish in fish.values():
 		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait, caved):
 			continue
@@ -245,10 +265,11 @@ func _lure(p: Player) -> void:
 		var d := f.pos.distance_to(p.hook)
 		if use_scout:
 			d = minf(d, f.pos.distance_to(scout))
+		var baited := targets.has(s.id)
 		var favoured: bool = (special == "prism" and s.get("act", "") == "scare") or (special == "small" and f.weight <= Rods.SMALL_FISH)
-		if d > reach * (1.3 if favoured else 1.0) or (caved and not _clear(f.pos, p.hook)):
+		if d > reach * (1.3 if favoured else 1.0) * (1.45 if baited else 1.0) or (caved and not _clear(f.pos, p.hook)):
 			continue
-		var score := d - (40.0 if s.glow else 0.0) - (4.0 if favoured else 0.0) + rng.randf_range(0, 8)
+		var score := d - (40.0 if s.glow else 0.0) - (4.0 if favoured else 0.0) - (10.0 if baited else 0.0) + rng.randf_range(0, 8)
 		if score < best_score:
 			best_score = score
 			best = f
@@ -256,7 +277,7 @@ func _lure(p: Player) -> void:
 		best.mode = Mode.LURED
 		best.peer = p.id
 		best.timer = 14.0
-		best.bite_rate = rate
+		best.bite_rate = rate * (1.65 if targets.has(FishDB.get_species(best.species).id) else 1.0)
 		_waits[p.id] = 0.0
 
 
@@ -270,6 +291,8 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 
 func _flee(f: Fish, from: Vector3) -> void:
+	if f.landing_pass > 0:
+		_net_pass.rpc(f.peer, f.id, 0.0)
 	f.mode = Mode.FLEE
 	f.peer = 0
 	f.timer = 2.5
@@ -290,11 +313,13 @@ func _step(f: Fish, delta: float) -> void:
 	match f.mode:
 		Mode.HOOKED:
 			f.timer -= delta
+			f.fight_age += delta
 			if p == null:
 				_flee(f, f.pos)
-			elif p.line == Player.Line.FIGHT:
+			elif p.line == Player.Line.FIGHT and _valid_hook(p, true):
 				f.timer = 1.5
-				f.pos = p.hook
+				f.pos = p.hook if p.local else f.pos.move_toward(p.hook, delta * 25.0)
+				f.peak_tension = maxf(f.peak_tension, p.tension)
 			elif f.timer <= 0.0:
 				_flee(f, p.global_position)
 			return
@@ -364,6 +389,8 @@ func _step(f: Fish, delta: float) -> void:
 
 
 func _send_snapshot() -> void:
+	if fish.is_empty():
+		return
 	var bytes := StreamPeerBuffer.new()
 	for f: Fish in fish.values():
 		bytes.put_u16(f.id)
@@ -378,13 +405,14 @@ func _process(_delta: float) -> void:
 	if not Net.active or world.me == null:
 		return
 	var a := world.me.angler
-	for id: int in views:
-		var mine := a.state == Angler.State.FIGHT and a.fish == id
-		var v: FishView = views[id]
-		v.pinned = mine
-		if mine:
-			v.target = world.me.hook
-			a.in_two = v.split > 0.5
+	var mine: FishView = views.get(a.fish) if a.state == Angler.State.FIGHT else null
+	if _pinned != null and _pinned != mine:
+		_pinned.pinned = false
+	_pinned = mine
+	if mine != null:
+		mine.pinned = true
+		mine.target = world.me.hook
+		a.in_two = mine.split > 0.5
 
 
 # Host to everyone
@@ -403,6 +431,8 @@ func _spawn(id: int, species: int, weight: float, at: Vector3) -> void:
 @rpc("authority", "reliable", "call_local")
 func _remove(id: int) -> void:
 	if views.has(id):
+		if views[id] == _pinned:
+			_pinned = null
 		views[id].queue_free()
 		views.erase(id)
 
@@ -443,18 +473,32 @@ func _lost(id: int) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func _caught(id: int, species: int, weight: float) -> void:
+func _caught(id: int, species: int, weight: float, clean := false) -> void:
 	var both := false
 	var angler := world.me.angler
+	clean_catch = false
 	if angler.fish == id:
 		both = angler.in_two and FishDB.get_species(species).get("twice", false)
 		if angler.state == Angler.State.FIGHT:
-			Save.note_rod_catch(angler.cast_rod, 2 if both else 1)
+			clean_catch = clean and angler.fight != null and angler.fight.clean and angler.fight.passes == 1
+			var grows: bool = Rods.LIST[angler.cast_rod].get("special", "") == "grow"
+			Save.note_rod_catch(angler.cast_rod, (2 if both else 1) * (2 if clean_catch else 1))
+			clean_catch = clean_catch and not grows
 		angler.landed()
 	caught.emit(species, weight)
+	clean_catch = false
 	if both:
 		# Landed while it was in two: each half is a whole fish again by now.
 		came_twice.emit(species, weight * 0.8)
+
+
+@rpc("authority", "reliable", "call_local")
+func _scooped(peer: int, tier: int, at: Vector3) -> void:
+	var p: Player = world.players.get(peer)
+	if p != null:
+		p.scoop_motion(tier)
+	if DisplayServer.get_name() != "headless":
+		Sfx.play_at("splash", at, -5.0, 1.05, 24.0)
 
 
 @rpc("authority", "reliable", "call_local")
@@ -486,33 +530,142 @@ func _tell_robbed(peer: int) -> void:
 
 # Anglers to host
 
+func _valid_hook(p: Player, fighting := false) -> bool:
+	var from := _where(p)
+	var deepest := float(GearSteps.steps("line").back()[0])
+	var reach := deepest + (39.0 if fighting else 13.0)
+	var anchor := p.hook if fighting else p.bobber
+	var across := Vector2(anchor.x - from.x, anchor.z - from.z)
+	return (not p.swimming and not p.asleep and p.hook.is_finite() and anchor.is_finite()
+		and absf(p.hook.y - from.y) <= reach and across.length_squared() <= (3600.0 if fighting else 2304.0)
+		and (fighting or p.bobber.distance_to(p.hook) < deepest + 4.0 and Vector2(p.bobber.x, p.bobber.z).distance_to(Vector2(p.hook.x, p.hook.z)) < 2.0))
+
+
+func _too_soon(peer: int, action: int, interval: float) -> bool:
+	var key := Vector2i(peer, action)
+	if _host_time < float(_requests.get(key, -1.0)) + interval:
+		return true
+	_requests[key] = _host_time
+	return false
+
+
+func _where(p: Player) -> Vector3:
+	return p.global_position if p.local else p.net_position
+
+
+func _can_net(p: Player, at: Vector3, reach: float) -> bool:
+	return p != null and not p.swimming and not p.asleep and not p.frozen and _where(p).distance_to(at) <= reach
+
+
+func net_target(p: Player) -> int:
+	if landings.is_empty() or p.swimming:
+		return -1
+	var best := -1
+	var aim := p.look_basis() * Vector3.FORWARD
+	var nearest := INF
+	var reach := Save.gear_value("net") + 1.45
+	for owner: int in landings:
+		var pass_at: Array = landings[owner]
+		if owner == p.id or Clock.now > float(pass_at[1]):
+			continue
+		var angler: Player = world.players.get(owner)
+		if angler == null or not _can_net(p, angler.hook, reach):
+			continue
+		var to := angler.hook - p.eye()
+		if to.length_squared() < nearest and aim.dot(to.normalized()) > 0.42:
+			best = pass_at[0]
+			nearest = to.length_squared()
+	return best
+
+
+@rpc("authority", "reliable", "call_local")
+func _net_pass(owner: int, id: int, until: float) -> void:
+	if until > 0.0:
+		landings[owner] = [id, until]
+	elif landings.has(owner) and int(landings[owner][0]) == id:
+		landings.erase(owner)
+
+
 @rpc("any_peer", "reliable", "call_local")
 func request_hook(id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer := Net.sender()
+	if _too_soon(peer, 0, 0.25):
+		return
 	var f: Fish = fish.get(id)
-	if f == null or f.peer != peer or f.mode != Mode.BITE:
+	var p: Player = world.players.get(peer)
+	if f == null or f.peer != peer or f.mode != Mode.BITE or p == null or not _valid_hook(p) or f.pos.distance_to(p.hook) > 5.0:
 		_lost.rpc_id(peer, id)
 		return
 	f.mode = Mode.HOOKED
 	f.timer = 1.5
+	f.fight_age = 0.0
+	f.min_landing_age = 2.05 + maxf(0.0, world.base.water_level(f.pos) - f.pos.y) * 0.095
+	f.landing_pass = 0
+	f.landing_until = 0.0
+	f.peak_tension = 0.0
 	fish_hooked.emit(peer, id, -f.pos.y)
 
 
 @rpc("any_peer", "reliable", "call_local")
-func request_land(id: int) -> void:
-	if not multiplayer.is_server():
+func request_net(id: int, turn: int, level: int) -> void:
+	if not multiplayer.is_server() or level < 0 or level >= GearSteps.steps("net").size():
 		return
 	var peer := Net.sender()
-	var f: Fish = fish.get(id)
-	if f == null or f.peer != peer or f.mode != Mode.HOOKED:
-		_lost.rpc_id(peer, id)
+	if _too_soon(peer, 1, 0.18):
 		return
+	var f: Fish = fish.get(id)
+	var p: Player = world.players.get(peer)
+	if f == null or f.peer != peer or f.mode != Mode.HOOKED or f.fight_age < f.min_landing_age or p == null:
+		return
+	if turn <= f.landing_pass or f.fight_age < maxf(turn * 2.0, f.landing_until + 0.20):
+		return
+	var net := GearSteps.value("net", level)
+	if p.line != Player.Line.FIGHT or not _can_net(p, p.hook, net + 1.55):
+		return
+	var top := world.base.water_level(p.hook - Vector3.UP * 0.5)
+	if p.hook.y < top - 1.85 or p.hook.y > top + 0.95 or top <= Base.DRY:
+		return
+	f.landing_pass = turn
+	f.net_reach = net + 1.55
+	var seconds := clampf(2.0 + (net - 3.2) * 0.72, 2.0, FishFight.LONGEST_PASS + 0.18)
+	f.landing_until = f.fight_age + seconds
+	_net_pass.rpc(peer, id, Clock.now + seconds)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func request_land(id: int, tier := 0) -> void:
+	if not multiplayer.is_server() or tier < 0 or tier >= GearSteps.steps("net").size():
+		return
+	var peer := Net.sender()
+	if _too_soon(peer, 2, 0.12):
+		return
+	var f: Fish = fish.get(id)
+	if f == null or f.mode != Mode.HOOKED or f.landing_pass < 1 or f.fight_age > f.landing_until:
+		return
+	var owner: Player = world.players.get(f.peer)
+	var helper: Player = world.players.get(peer)
+	var reach := f.net_reach if peer == f.peer else GearSteps.value("net", tier) + 1.78
+	if not _can_net(owner, f.pos, f.net_reach) or not _can_net(helper, f.pos, reach):
+		return
+	if owner.line != Player.Line.FIGHT or owner.hook.distance_to(f.pos) > 3.4:
+		return
+	if peer != f.peer:
+		var eye := _where(helper) + Vector3.UP * Player.EYE
+		var aim := helper.look_basis() * Vector3.FORWARD
+		if aim.dot((f.pos - eye).normalized()) < 0.23:
+			return
+	var top := world.base.water_level(f.pos - Vector3.UP * 0.5)
+	if f.pos.y < top - 1.85 or f.pos.y > top + 0.95 or top <= Base.DRY:
+		return
+	var landed_for := f.peer
+	var clean := f.landing_pass == 1 and f.peak_tension <= FishFight.CLEAN_MARK
+	_scooped.rpc(peer, tier, f.pos)
 	_take(f)
-	_caught.rpc_id(peer, id, f.species, f.weight)
-	_tell_catch.rpc(peer, f.species, f.weight)
-	Net.ask_mods("on_catch", [peer, f.species, f.weight])
+	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
+	_tell_catch.rpc(landed_for, f.species, f.weight)
+	Net.ask_mods("on_catch", [landed_for, f.species, f.weight])
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -525,6 +678,8 @@ func request_release(id: int) -> void:
 
 
 func _take(f: Fish) -> void:
+	if f.landing_pass > 0:
+		_net_pass.rpc(f.peer, f.id, 0.0)
 	fish.erase(f.id)
 	_remove.rpc(f.id)
 	_respawns.append({"species": f.species, "school": f.school, "left": rng.randf_range(RESPAWN_AFTER.x, RESPAWN_AFTER.y)})

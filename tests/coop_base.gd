@@ -25,7 +25,7 @@ func kinds(kind: String) -> Array:
 
 
 func _host() -> void:
-	check(Net.host({"port": PORT}) == "", "host opens the port")
+	check(Net.host({"port": coop_port(PORT)}) == "", "host opens the port")
 	open_test_ideas()
 	world.lurker.set_physics_process(false)
 	Save.pack = {"plank": 60, "wood": 20, "stone": 40}
@@ -65,7 +65,7 @@ func _host() -> void:
 
 func _guest() -> void:
 	await wait(3.0)
-	Net.join("127.0.0.1:%d" % PORT)
+	Net.join("127.0.0.1:%d" % coop_port(PORT))
 	check(await until(func() -> bool: return Net.active and world.players.size() == 2, 15.0), "guest is in")
 	if not Net.active:
 		return

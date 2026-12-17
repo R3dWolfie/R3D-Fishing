@@ -43,7 +43,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | Left mouse | Use what's in your hand: cast and reel, chop, dig, place, eat, plant, water |
 | Right mouse | Choices for what's in your hand: rods, pieces, colours, shapes. On a ship its basket |
 | E | Use or pick up what you look at. Get on and off, dock |
-| Mouse wheel, 1 to 9 | Move along the hotbar. With a line in the water the wheel moves the hook |
+| Mouse wheel, 1 to 9 | Move along the hotbar. With a line in the water the wheel moves the hook, and in a fight it sets the drag |
 | Q | Back to what you held before |
 | R, G | Turn it, flip it |
 | X | Take it away: pieces, sand, paint (pieces give everything back) |
@@ -113,13 +113,13 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 ## Ideas
 
-Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. Line and air tank upgrades in the Ideas window belong to your own pack.
+Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
 ## Rods
 
-Right click with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements.
+Right click with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements. See [Fishing and gear](docs/FISHING.md) for fighting fish, landing nets and lures.
 
 ## Character
 
