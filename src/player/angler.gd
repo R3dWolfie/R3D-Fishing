@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 	set_depth = clampf(set_depth, 1.0, max_depth())
 	match state:
 		State.IDLE:
-			if not player.swimming and not player.climbing and Controls.tapped("reel"):
+			if not player.swimming and not player.climbing and not player.hands.finds.pulling and Controls.tapped("reel"):
 				if Save.fish_room() == 0:
 					message.emit("Your tackle box is full")
 					return

@@ -107,7 +107,7 @@ static var CLOTHES := {
 ## "money" held at once, "depth" deepest dive in metres, "days" slept or lived through,
 ## "planted", "castle" shapes of sand, "friend" a manta or turtle that came along,
 ## "kilos" heaviest fish, "lens" pieces of the lens.
-const TROPHIES := {
+static var TROPHIES := {
 	"first_ten": {"name": "Getting the hang of it", "about": "Catch 10 fish", "count": "caught", "goal": 10},
 	"hundred": {"name": "Fish everywhere", "about": "Catch 100 fish", "count": "caught", "goal": 100},
 	"grumpy": {"name": "Takes one to know one", "about": "Catch 10 Grumpfish", "count": "caught:grumpfish", "goal": 10},
@@ -128,6 +128,11 @@ const TROPHIES := {
 	"friend": {"name": "It likes you", "about": "Make friends with a manta or turtle", "count": "friend", "goal": 1},
 	"lens": {"name": "Light the way", "about": "Find all four lens pieces", "count": "lens", "goal": 4},
 }
+
+
+static func _static_init() -> void:
+	CLOTHES.merge(FindData.CLOTHES)
+	TROPHIES.merge(FindData.TROPHIES)
 
 
 static func color(i: int) -> Color:

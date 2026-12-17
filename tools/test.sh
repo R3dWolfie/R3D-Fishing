@@ -4,6 +4,32 @@ cd "$(dirname "$0")/.."
 name=$1; shift
 export XDG_DATA_HOME="$PWD/.test_home"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ "$name" = finds ]; then
+	wait_for_memory() {
+		while [ "$(awk '/MemAvailable/{print $2}' /proc/meminfo)" -lt 8000000 ]; do sleep 5; done
+	}
+	run_finds() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/finds.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	wait_for_memory
+	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/finds.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+	if [ "$1" != --solo ]; then
+		roles="solo host guest"
+		wait_for_memory
+		run_finds host "$@" & host=$!
+		run_finds guest "$@" || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== finds, $role"
+		grep -vE '^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system|leaked at exit' "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = isles ]; then
 	run_isles() {
 		role=$1; shift
@@ -150,7 +176,7 @@ if [ "$name" = ship ]; then
 	grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/solo.log"
 	exit "$bad"
 fi
-if [ "$name" = talk ] || [ "$name" = making ]; then
+if [ "$name" = talk ] || [ "$name" = making ] || [ "$name" = coop ]; then
 	run_pair() {
 		role=$1; shift
 		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1

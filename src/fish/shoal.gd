@@ -172,7 +172,10 @@ func _physics_process(delta: float) -> void:
 		for p: Player in world.players.values():
 			_lure(p)
 	for f: Fish in fish.values():
+		var before := f.pos
 		_step(f, delta)
+		if world.finds.gear.fish_crossed(f, before):
+			_take(f)
 	for r: Dictionary in _respawns.duplicate():
 		r.left -= delta
 		if r.left <= 0.0:

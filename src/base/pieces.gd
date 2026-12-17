@@ -126,6 +126,10 @@ static var LIST := {
 	"stepping_stones": {"name": "Stepping stones", "tab": "Garden", "slot": "free", "cost": {"stone": 5}, "size": Vector3(1.19, 0.09, 2.6), "flat": true},
 	"frog_pond": {"name": "Frog pond", "tab": "Garden", "slot": "free", "cost": {"stone": 10, "sand": 3, "fibre": 3}, "size": Vector3(2.19, 0.35, 1.9), "dry": true},
 }
+static func _static_init() -> void:
+	LIST.merge(FindData.PIECES)
+
+
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
@@ -189,6 +193,8 @@ static func sample(kind: String) -> ArrayMesh:
 		return GardenLooks.sample(kind)
 	if kind in PowerLooks.NEW:
 		return PowerLooks.sample(kind)
+	if kind == "sea_glass_chime":
+		return _cached("sea_glass_chime_sample", func(k: MeshKit) -> void: FindLooks.furniture(k, kind, true))
 	match kind:
 		"pod": return pod(0)
 		"roof": return roof(0)
@@ -211,7 +217,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
 		return
-	if IsleCraft.build(k, kind):
+	if IsleCraft.build(k, kind) or FindLooks.furniture(k, kind):
 		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)

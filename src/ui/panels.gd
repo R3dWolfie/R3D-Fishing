@@ -164,7 +164,10 @@ func _show() -> void:
 		"companion": _companion()
 		"sand": _sand_shapes()
 		"map": _map()
-		"letters": IsleLetters.fill(_list(_window("Letters")), world.isles, id)
+		"letters":
+			var letters := _list(_window("Letters"))
+			IsleLetters.fill(letters, world.isles, id)
+			FindData.fill_letters(letters)
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
 
@@ -290,15 +293,13 @@ func _grid(col: VBoxContainer, items: Dictionary, room: int, act: Callable) -> v
 	for side: String in ["h_separation", "v_separation"]:
 		grid.add_theme_constant_override(side, 6)
 	col.add_child(grid)
-	var used := 0
 	for item: String in Items.LIST:
 		var n: int = items.get(item, 0)
 		while n > 0:
 			var here := mini(n, Items.STACK)
 			grid.add_child(_slot(item, here, act.bind(item, here)))
 			n -= here
-			used += 1
-	for i in range(used, room):
+	for i in range(Save.slots_used(items), room):
 		grid.add_child(_slot("", 0, Callable()))
 
 
@@ -679,7 +680,7 @@ func _build() -> void:
 		words.add_child(UiKit.label(info.name, 22, Color("5a5a51") if locked else UiKit.INK, false))
 		grid.add_child(b)
 		if isle_lock:
-			var hint := world.isles.need_plan(piece)
+			var hint := "Find its plan in a buried chest" if not world.finds.knows_plan(piece) else world.isles.need_plan(piece)
 			words.add_child(UiKit.label(hint, 17, UiKit.INK, false))
 			b.pressed.connect(_tell.bind(hint))
 			continue

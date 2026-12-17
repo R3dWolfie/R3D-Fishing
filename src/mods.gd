@@ -231,6 +231,7 @@ func use(list: Array) -> void:
 			if _makes_sense(rec):
 				Items.RECIPES.append(StationJobs.from_mod(mod.id, rec))
 	Items.add_bait_recipes()
+	Items.RECIPES.append_array(FindData.RECIPES)
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():

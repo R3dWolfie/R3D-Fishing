@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // amount of rock overhead, so mouths look like holes from outside too.
 #include "answer.gdshaderinc"
 #include "rock.gdshaderinc"
+#include "find_holes.gdshaderinc"
 uniform sampler2D heights : filter_linear, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 const float HALF = 500.0;
@@ -18,7 +19,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (is_dug(world)) { discard; }
+	if (is_dug(world) || in_find_hole(world)) { discard; }
 	vec3 vn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(vn, VIEW) < 0.0) { vn = -vn; }
 	NORMAL = vn;
