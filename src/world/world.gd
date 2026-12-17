@@ -6,12 +6,16 @@ extends Node3D
 signal blacked_out(reason: String)
 signal back_up()
 signal zone_entered(zone: String)
+signal ideas_changed
+signal idea_message(text: String)
 
 const SEND_EVERY := 0.05
 const SAVE_EVERY := 20.0
 const SAVE_VERSION := 1
 const ROCK := 8                   # physics layer of the ground and the caves
 const SOLID := 1 | ROCK
+const SHOP_REACH := 3.2
+const OLD_GEAR := ["copper_axe", "copper_pick", "flippers", "rebreather", "big_pack"]
 
 var terrain := Terrain.new()
 var caves := Caves.new()
@@ -39,6 +43,8 @@ var _pack_left := 15.0
 var _menu_t := 0.0
 var _cover := 0.0
 var _drip_left := 3.0
+var _old_ideas := false           # old packs can arrive after the first save
+var _idea_payments: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,6 +84,8 @@ func _on_started() -> void:
 	harvest.reset()
 	beds.reset()
 	goal.reset()
+	Ideas.bought.clear()
+	_old_ideas = false
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -85,7 +93,7 @@ func _on_started() -> void:
 		shoal.start()
 	_sync_players()
 	if not hosting:
-		_ask_for_world.rpc_id(1)
+		_ask_for_world.rpc_id(1, _owned_old_gear())
 	if not clock.new_day.is_connected(_tell_day):
 		clock.new_day.connect(_tell_day)
 
@@ -96,6 +104,7 @@ func on_rules() -> void:
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	Clock.now = part * Clock.DAY
 	lurker._dress()
+	ideas_changed.emit()
 
 
 ## Host: put a player somewhere else.
@@ -112,6 +121,7 @@ func _move(at: Vector3) -> void:
 
 
 func _on_ended(_reason: String) -> void:
+	_idea_payments.clear()
 	Save.store(false)
 	if hosting:
 		save_world()
@@ -125,6 +135,7 @@ func _on_ended(_reason: String) -> void:
 	harvest.reset()
 	beds.reset()
 	goal.reset()
+	Ideas.bought.clear()
 	Clock.now = Clock.DAY * 0.08
 	menu_camera.make_current()
 
@@ -178,7 +189,7 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state()})
+	f.store_var({"version": SAVE_VERSION, "fish_ids": FishDB.ids(), "now": Clock.now, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -198,6 +209,13 @@ func load_world() -> void:
 			base.load_state(data.pieces)
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
+			_set_ideas(data.get("ideas", []))
+			_old_ideas = data.get("old_ideas", false) or not data.has("ideas")
+			if _old_ideas:
+				for e: Array in data.pieces:
+					Ideas.grant(Ideas.for_piece(e[1]))
+				if not Net.dedicated:
+					_grant_old_gear(_owned_old_gear())
 			return
 		push_warning("%s can't be read" % p)
 
@@ -377,12 +395,110 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 
 
 @rpc("any_peer", "reliable")
-func _ask_for_world() -> void:
+func _ask_for_world(gear: Array) -> void:
 	if multiplayer.is_server() and Net.active:
 		var peer := multiplayer.get_remote_sender_id()
+		if not Net.roster.has(peer):
+			return
+		if _old_ideas and _grant_old_gear(gear):
+			_set_ideas.rpc(Ideas.bought.keys())
+		else:
+			_set_ideas.rpc_id(peer, Ideas.bought.keys())
 		clock.send_to(peer)
 		base.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)
 		shoal.send_all_to(peer)
 		beds.send_all_to(peer)
+
+
+func at_shop(p: Player) -> bool:
+	return p != null and not p.swimming and p.global_position.distance_to(scenery.shop_spot) < SHOP_REACH
+
+
+func buy_idea(id: String) -> String:
+	var why := _why_no_idea(id)
+	if why:
+		return why
+	if not Net.active or not at_shop(me):
+		return "Buy these at the shop"
+	if _idea_payments.has(id):
+		return "Waiting for the host"
+	var price: int = Ideas.LIST[id].price
+	if Save.money < price:
+		return "Not enough money"
+	Save.money -= price
+	_idea_payments[id] = price
+	Save.touch()
+	if rpc_id(1, &"_request_idea", id) != OK:
+		why = "Could not reach the host"
+		_refund_idea(id, why)
+	return why
+
+
+func _why_no_idea(id: String) -> String:
+	if not Ideas.LIST.has(id):
+		return "That idea is gone"
+	if Ideas.has(id):
+		return "That idea is already open"
+	var need := Ideas.needs(id)
+	if not Ideas.has(need):
+		return "Buy %s first" % Ideas.LIST[need].name
+	return ""
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _request_idea(id: String) -> void:
+	if not multiplayer.is_server() or not Net.active:
+		return
+	var peer := Net.sender()
+	if not Net.roster.has(peer):
+		return
+	var why := _why_no_idea(id)
+	if why.is_empty() and not at_shop(players.get(peer)):
+		why = "Buy these at the shop"
+	if why:
+		_refund_idea.rpc_id(peer, id, why)
+		return
+	Ideas.bought[id] = true
+	_set_ideas.rpc(Ideas.bought.keys(), id, peer)
+
+
+@rpc("authority", "reliable", "call_local")
+func _set_ideas(known: Array, bought := "", buyer := 0) -> void:
+	Ideas.bought.clear()
+	for id: String in known:
+		Ideas.bought[id] = true
+	ideas_changed.emit()
+	if buyer == 0:
+		return
+	if buyer == Net.my_id():
+		_idea_payments.erase(bought)
+	var line := "%s had an idea: %s" % [Net.name_of(buyer), Ideas.LIST[bought].name]
+	if not Net.dedicated:
+		Sfx.play("jingle", -6.0)
+		Chat.heard.emit(0, "", line)
+		idea_message.emit(line)
+
+
+@rpc("authority", "reliable", "call_local")
+func _refund_idea(id: String, why: String) -> void:
+	if not _idea_payments.has(id):
+		return
+	Save.money += int(_idea_payments[id])
+	_idea_payments.erase(id)
+	Save.touch()
+	base.said.emit(why)
+	idea_message.emit(why)
+
+
+static func _owned_old_gear() -> Array:
+	return OLD_GEAR.filter(func(item: String) -> bool: return item in Save.tools or Save.count(item) > 0)
+
+
+static func _grant_old_gear(gear: Array) -> bool:
+	var before := Ideas.bought.size()
+	for item: String in OLD_GEAR:
+		if item in gear:
+			Ideas.grant(Ideas.for_recipe(item))
+	return Ideas.bought.size() != before

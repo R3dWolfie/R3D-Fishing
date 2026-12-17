@@ -10,7 +10,7 @@ signal joined(id: int, who: String)
 signal left(id: int, who: String)
 
 const PORT := 9894
-const VERSION := 3
+const VERSION := 4
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
 

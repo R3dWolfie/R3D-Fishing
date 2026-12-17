@@ -404,6 +404,9 @@ func _use_planter(p: Base.Piece, go: bool) -> void:
 	var dry: bool = d.get("water", 0.0) <= 0.0 and not crop.get("wet", false)
 	prompt = "%s, %d%%" % [crop.name, int(d.grown * 100.0)]
 	if dry:
+		if Save.tool_for("can").is_empty():
+			prompt = "Dry. Make a watering can at the workbench"
+			return
 		prompt += ", dry"
 		if player.held == "can" and player.can_water > 0:
 			prompt = "LMB  Water"
@@ -439,7 +442,7 @@ func _place_things() -> void:
 		return
 	if player.swimming:
 		return
-	if player.global_position.distance_to(w.scenery.shop_spot) < 3.2:
+	if w.at_shop(player):
 		prompt = "E  Shop"
 		if Controls.tapped("interact"):
 			wants_panel.emit("shop", 0)

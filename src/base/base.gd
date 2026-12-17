@@ -32,6 +32,8 @@ const POWER_LOAD := 5             # machines per wind turbine
 const TRAP_ROOM := 4
 const TRAP_EVERY := Vector2(70, 130)
 const WET_FOR := 240.0
+const SPRINKLER_REACH := 4.5
+const SPRINKLER_PIPE := 9.0
 const PIER := -1                  # stands in for the pier in the slot table
 const DRY := -1000.0              # "water level" where there is no water
 
@@ -311,6 +313,9 @@ func _ground_max(at: Vector3, r: float) -> float:
 
 ## Why a piece can't go here, or "" if it can.
 func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.0) -> String:
+	var idea := Ideas.for_piece(kind)
+	if not Ideas.has(idea):
+		return Ideas.price_text(idea)
 	if pieces.size() >= MAX_PIECES:
 		return "This base is as big as it gets"
 	var info: Dictionary = Pieces.LIST[kind]
@@ -816,6 +821,9 @@ func take_down(id: int) -> String:
 ## Makes something by hand or at a bench, right now.
 func craft(recipe: int, times := 1) -> String:
 	var r: Dictionary = Items.RECIPES[recipe]
+	var why := _recipe_lock(r.gives)
+	if why:
+		return why
 	if Items.is_gear(r.gives) and Save.tools.has(r.gives):
 		return "You already have one"
 	var cost := {}
@@ -844,7 +852,11 @@ func queue_up(id: int, recipe: int, times: int) -> String:
 	times = mini(times, room)
 	if times <= 0:
 		return "It can't take any more"
-	var one: Dictionary = Items.RECIPES[recipe].cost
+	var r: Dictionary = Items.RECIPES[recipe]
+	var why := _recipe_lock(r.gives)
+	if why:
+		return why
+	var one: Dictionary = r.cost
 	while times > 0:
 		var cost := {}
 		for item: String in one:
@@ -856,6 +868,11 @@ func queue_up(id: int, recipe: int, times: int) -> String:
 			return ""
 		times -= 1
 	return "Not enough materials"
+
+
+static func _recipe_lock(item: String) -> String:
+	var idea := Ideas.for_recipe(item)
+	return "" if Ideas.has(idea) else Ideas.price_text(idea)
 
 
 func ask(id: int, what: String, with := {}) -> void:
@@ -928,6 +945,11 @@ func _request_craft(gives: Dictionary, paid: Dictionary, from: Dictionary) -> vo
 	if not multiplayer.is_server():
 		return
 	var peer := Net.sender()
+	for item: String in gives:
+		var why := _recipe_lock(item)
+		if why:
+			_refund.rpc_id(peer, paid, why)
+			return
 	var p: Player = world.players.get(peer)
 	if p == null or not _pull(from, p.global_position):
 		_refund.rpc_id(peer, paid, "Someone else just used those materials")
@@ -954,8 +976,12 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			var r := int(with.recipe)
 			var times := int(with.times)
 			var list: Array = d.get_or_add("queue", [])
-			if r < 0 or r >= Items.RECIPES.size() or Items.RECIPES[r].at != p.kind or list.size() + times > QUEUE:
+			if r < 0 or r >= Items.RECIPES.size() or Items.RECIPES[r].at != p.kind or times <= 0 or list.size() + times > QUEUE:
 				_refund.rpc_id(peer, with.paid, "It can't take any more")
+				return
+			var why := _recipe_lock(Items.RECIPES[r].gives)
+			if why:
+				_refund.rpc_id(peer, with.paid, why)
 				return
 			if not _pull(with.from, who.global_position):
 				_refund.rpc_id(peer, with.paid, "Someone else just used those materials")
@@ -1159,9 +1185,57 @@ func _physics_process(delta: float) -> void:
 
 func _run(seconds: float, tell_all: bool) -> void:
 	seconds *= Rules.much("growth")
+	var sprinklers: Array[Piece] = []
+	var barrels: Array[Piece] = []
+	var dry: Array[Piece] = []
 	for p: Piece in pieces.values():
 		if _advance(p, seconds) or (tell_all and not p.data.is_empty()):
 			_tell(p)
+		match p.kind:
+			"sprinkler": sprinklers.append(p)
+			"barrel":
+				if p.data.get("water", 0) > 0:
+					barrels.append(p)
+			"planter":
+				if p.data.get("water", 0.0) <= 0.0:
+					dry.append(p)
+	for p: Piece in sprinklers:
+		_sprinkle(p, barrels, dry)
+
+
+func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
+	var sprayed := false
+	for planter: Piece in dry:
+		if planter.data.get("water", 0.0) > 0.0 or p.pos.distance_to(planter.pos) > SPRINKLER_REACH:
+			continue
+		var barrel: Piece
+		var reach := SPRINKLER_PIPE
+		for b: Piece in barrels:
+			var distance := b.pos.distance_to(p.pos)
+			if distance <= reach and b.data.water > 0:
+				barrel = b
+				reach = distance
+		if barrel == null:
+			return
+		barrel.data.water -= 1
+		planter.data["water"] = WET_FOR
+		_tell(barrel)
+		_tell(planter)
+		if not sprayed:
+			_spray.rpc(p.id, planter.pos)
+			sprayed = true
+
+
+@rpc("authority", "unreliable", "call_local")
+func _spray(id: int, to: Vector3) -> void:
+	var p: Piece = pieces.get(id)
+	if p == null or not p.parts.has("drops"):
+		return
+	var drops: CPUParticles3D = p.parts.drops
+	var way := p.node.to_local(to)
+	drops.direction = Vector3(way.x, 0.8, way.z).normalized()
+	drops.restart()
+	drops.emitting = true
 
 
 ## Moves one piece forward in time. Returns true if others need to hear about it.
@@ -1597,7 +1671,9 @@ func _model(p: Piece) -> void:
 				light.distance_fade_length = 15.0
 				root.add_child(light)
 		_:
-			if not p.kind in ["aquarium", "castle"]:
+			if p.kind == "sprinkler":
+				_mesh(root, Pieces.plain("sprinkler_post"))
+			elif not p.kind in ["aquarium", "castle"]:
 				_mesh(root, Pieces.plain(p.kind))
 			p.parts["body"] = body
 			var size := size_of(p.kind, p.data)
@@ -1778,6 +1854,24 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			_glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
 		"planter":
 			p.parts["soil"] = _mesh(root, Pieces.plain("soil_dry"))
+		"sprinkler":
+			p.parts["head"] = _mesh(root, Pieces.plain("sprinkler_head"))
+			var drops := CPUParticles3D.new()
+			drops.position.y = 0.64
+			drops.emitting = false
+			drops.amount = 16
+			drops.lifetime = 1.0
+			drops.one_shot = true
+			drops.explosiveness = 0.75
+			drops.spread = 11.0
+			drops.gravity = Vector3(0, -4.0, 0)
+			drops.initial_velocity_min = 2.0
+			drops.initial_velocity_max = 4.8
+			drops.mesh = Pieces.plain("sprinkler_drop")
+			drops.material_override = _wood
+			drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(drops)
+			p.parts["drops"] = drops
 		"barrel":
 			p.parts["water"] = _mesh(root, Pieces.plain("water_disc"))
 		"tank":
@@ -2014,6 +2108,8 @@ func _process(delta: float) -> void:
 					if Vector2(way.x, way.z).length() > 0.0004:
 						f.basis = Basis(Vector3.UP, lerp_angle(f.rotation.y, atan2(-way.x, -way.z), minf(1.0, delta * 5.0))).scaled(f.scale)
 					f.set_instance_shader_parameter("swim_phase", t * 6.0 + i)
+			"sprinkler":
+				p.parts.head.rotation.y += delta * 1.4
 			"turbine":
 				p.parts.spin.rotation.z += delta * (2.2 + 0.8 * sin(t * 0.3 + p.id))
 			"winder":

@@ -51,6 +51,7 @@ static var LIST := {
 	"parts_shelf": {"name": "Parts shelf", "tab": "Workshop", "slot": "free", "cost": {"plank": 8}, "size": Vector3(1.6, 1.9, 0.5), "store": true, "about": "A chest in little coloured drawers"},
 	"tool_wall": {"name": "Tool wall", "tab": "Workshop", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.9, 2.0, 0.2), "dry": true},
 	"work_light": {"name": "Work light", "tab": "Workshop", "slot": "free", "cost": {"copper": 2, "glass": 1}, "size": Vector3(0.8, 2.1, 0.8)},
+	"sprinkler": {"name": "Sprinkler", "tab": "Garden", "slot": "free", "cost": {"copper": 2, "gear": 1, "rope": 1}, "size": Vector3(0.4, 0.7, 0.4), "about": "Waters planters within 4.5 m from a rain barrel within 9 m"},
 	"flower_bed": {"name": "Flower bed", "tab": "Garden", "slot": "free", "cost": {"stone": 4, "daisy": 1, "poppy": 1, "tulip": 1}, "size": Vector3(2.7, 0.6, 1.4), "dry": true},
 	"arch": {"name": "Flower arch", "tab": "Garden", "slot": "edge", "cost": {"plank": 4, "tulip": 2, "daisy": 2}},
 	"pot": {"name": "Flower pot", "slot": "free", "cost": {"pot": 1}, "size": Vector3(0.4, 0.6, 0.4), "small": true},

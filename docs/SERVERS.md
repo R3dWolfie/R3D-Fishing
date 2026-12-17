@@ -22,7 +22,7 @@ Want three servers? Use three folders and give each its own port.
 - `keep_packs`: `"server"` gives everyone a separate pack here, `"player"` lets them bring their own.
 - `pause_when_empty`: time stands still while nobody is on.
 - `mods`: `["*"]` for everything in `mods/`, or a list of ids.
-- `rules`: `scary`, `hunger`, `air`, `growth`, `day_minutes`, `prices`, `free_building`.
+- `rules`: `scary`, `hunger`, `air`, `growth`, `day_minutes`, `prices`, `free_building`, `free_ideas`. Set `free_ideas` to `true` to open every idea for everyone. `free_building` opens them too.
 
 ## Commands
 

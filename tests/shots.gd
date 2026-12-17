@@ -41,6 +41,7 @@ func _ready() -> void:
 	Save.tools = ["rod", "axe", "pick", "hammer", "can", "big_pack"]
 	Save.pack = {"wood": 34, "plank": 52, "stone": 17, "fibre": 9, "rope": 4, "glass": 8, "copper": 6, "sand": 12, "potato": 7, "seed_tomato": 3, "eel_noodles": 2, "lantern_soup": 1, "coconut": 3}
 	Net.play_solo()
+	open_test_ideas()
 	world.lurker._calm = 999.0
 	showcase()
 	await wait(0.4)
@@ -105,6 +106,25 @@ func _ready() -> void:
 			await wait(0.5)
 			await snap(plan[0])
 			main.hud.panels.close()
+	if wanted("ui_ideas") or wanted("ui_build_locked"):
+		Net.set_rule("free_ideas", false)
+		world._set_ideas(["windows", "saw"])
+		var panels: Panels = main.hud.panels
+		if wanted("ui_ideas"):
+			me().teleport(world.scenery.shop_spot + Vector3(0, 0.15, 0))
+			face(world.scenery.shop_spot + Vector3(-1, 1.3, -1))
+			panels.open_idea("wind")
+			await wait(0.5)
+			await snap("ui_ideas")
+			panels.close()
+		if wanted("ui_build_locked"):
+			me().teleport(Vector3(7.5, 1.4, -44))
+			face(Vector3(7, 2.0, -48))
+			panels.tab = "Workshop"
+			panels.open("build")
+			await wait(0.5)
+			await snap("ui_build_locked")
+			panels.close()
 	for page: String in Settings.PAGES:
 		var title := "set_" + page.to_lower()
 		if wanted(title):

@@ -81,6 +81,7 @@ func _shop() -> void:
 func _play() -> void:
 	Save.mods_on = ["strawberry_bay"]
 	Net.play_solo()
+	open_test_ideas()
 	await wait(0.5)
 	world.lurker.set_physics_process(false)
 	check(Pieces.LIST.has("picnic_table") and Items.RECIPES.any(func(r: Dictionary) -> bool: return r.gives == "strawberry_cake"), "mod is on")

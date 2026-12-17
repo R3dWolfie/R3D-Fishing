@@ -45,7 +45,7 @@ On the title and pause screens. They belong to this computer, not to a world, an
 - **Game**: relaxed or tricky fishing, when time stops, saving, what's on screen
 - **Comfort**: size of menus, shaking, blinking, colour-blind colours, captions, tap instead of hold
 - **Online**: microphone with a test, how loud each person is, hiding addresses
-- **Rules**: what one world plays by: the creature, hunger, air, growth, days, prices, free building
+- **Rules**: what one world plays by: the creature, hunger, air, growth, days, prices, free building, free ideas
 - **Worlds**: names, throwing away and bringing back, folders
 
 A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.now.<key>`. `tests/settings.gd` fails if nothing reads it.
@@ -54,15 +54,21 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 
 1. Pick up driftwood, stones and grass. Tab: make a hammer, axe and pickaxe.
 2. Hammer, right click: place a workbench. It turns wood into planks.
-3. Kiln (stone): copper and glass. Copper makes a saw bench, three planks from every log.
+3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
 4. Planters and a rain barrel for food, a campfire to cook it. Good meals give bonuses.
-5. A hatch in a deck and pods below it: dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
+5. With the Rooms under water idea, a hatch in a deck and pods below it make dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
 
 Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft.
 
 The host's computer keeps the world (three slots). Each player keeps their own pack.
 
 The map and the goal: `docs/MAP.md`.
+
+## Ideas
+
+Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. Line and air tank upgrades in the Ideas window belong to your own pack.
+
+Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
 ## Numbers worth tuning
 
@@ -87,6 +93,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh base             # gathering, building, farming, pods, saving
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
+    tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh caves            # caves and building underground
     tools/coop_test.sh             # two copies over the network

@@ -285,6 +285,22 @@ static func build(k: MeshKit, kind: String) -> bool:
 				k.blob(Vector3(0.16 * s, 0.2, -0.05), Vector3(0.045, 0.09, 0.05), fur, 4, 6)
 			k.fin(Vector3(-0.07, 0.28, -0.11), Vector3(0.0, 0.25, -0.14), Vector3(-0.07, 0.22, -0.11), Color("e2604f"))
 			k.fin(Vector3(0.07, 0.28, -0.11), Vector3(0.0, 0.25, -0.14), Vector3(0.07, 0.22, -0.11), Color("e2604f"))
+		"sprinkler", "sprinkler_post", "sprinkler_head":
+			if kind != "sprinkler_head":
+				k.rod(Vector3(0, 0.03, 0), Vector3(0, 0.59, 0), 0.045, 0.038, 7, copper)
+				for i in 3:
+					var a := i * TAU / 3.0
+					var foot := Vector3(cos(a) * 0.16, 0.03, sin(a) * 0.16)
+					k.rod(Vector3(0, 0.18, 0), foot, 0.035, 0.025, 6, copper)
+					k.blob(foot, Vector3(0.038, 0.026, 0.038), CASE, 3, 5)
+			if kind != "sprinkler_post":
+				k.rod(Vector3(0, 0.55, 0), Vector3(0, 0.69, 0), 0.065, 0.06, 8, copper)
+				for side: float in [-1.0, 1.0]:
+					var end := Vector3(0.16 * side, 0.64, 0)
+					k.rod(Vector3(0, 0.61, 0), end, 0.028, 0.025, 6, copper)
+					k.blob(end, Vector3.ONE * 0.03, CASE, 3, 5)
+		"sprinkler_drop":
+			k.blob(Vector3.ZERO, Vector3(0.018, 0.025, 0.018), Color("a1def0"), 3, 5)
 		"flower_bed":
 			k.box(Vector3(0, 0.08, 0), Vector3(2.6, 0.16, 1.2), Color("6b4a35"))
 			for i in 9:
