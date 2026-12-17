@@ -9,6 +9,7 @@ const ARM := 3.8
 var player: Player
 var prompt := ""
 var power_hint := ""
+var keys := ""                   # what the keys do for the thing you hold or ride
 var _crank_wait := 0.0
 var builder := Builder.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
@@ -59,6 +60,7 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 func _physics_process(delta: float) -> void:
 	prompt = ""
 	power_hint = ""
+	keys = ""
 	_crank_wait -= delta
 	_sand_ghost.visible = false
 	_cooldown -= delta
@@ -85,7 +87,8 @@ func _physics_process(delta: float) -> void:
 			player.let_go()
 		return
 	if player.companion != null and player.companion.mounted:
-		prompt = "E  Get off    Space  Tap to jump off, hold to rise"
+		prompt = "E  Get off"
+		keys = "Space  Up    Ctrl  Down    Shift  Faster    F  Lamp"
 		if Controls.tapped("interact"):
 			player.dismount()
 		return
@@ -94,12 +97,13 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			get_up()
 		return
+	keys = _held_keys()
 	if _ship() or _sea_animals():
 		return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
-	if player.held == "hammer" and builder.kind == "power_cable":
+	if player.building() and builder.kind == "power_cable":
 		builder.run(aimed_piece(Power.END_REACH))
 		return
 	var piece := aimed_piece()
@@ -114,10 +118,12 @@ func _physics_process(delta: float) -> void:
 	var tree := piece != null and Trees.SECONDS.has(piece.kind)
 	if piece != null and (_use_tree(piece) if tree else _use_piece(piece)):
 		return
-	if player.held == "hammer":
+	if player.building():
 		builder.run(piece)
 		if builder.kind or tree:
 			return
+	if player.held == "item" and Controls.tapped("reel"):
+		player.eat_held()
 	if _harvest():
 		return
 	if piece == null:
@@ -126,39 +132,88 @@ func _physics_process(delta: float) -> void:
 		prompt = "Space  Climb"
 	# Only until you've looked, and again when there's a new one.
 	if prompt.is_empty() and player.held == "rod" and Save.rods.size() > Save.tally.get("rods_seen", 0) and not player.swimming and player.angler.state == Angler.State.IDLE:
-		prompt = "RMB  Rods"
+		prompt = "RMB  Look at your new rod"
 	if player.held in ["axe", "pick"] and Controls.held("reel") and _cooldown <= 0.0 and not player.swimming:
 		_cooldown = 0.5
 		player.swing()
 		Sfx.play("cast", -14.0, 1.3)
 
 
+## The line above the hotbar. Left mouse uses what you hold, right mouse has choices for it.
+func _held_keys() -> String:
+	match player.held:
+		"rod":
+			if player.swimming or not player.can_fish_aboard():
+				return ""
+			match player.angler.state:
+				Angler.State.IDLE:
+					return "LMB  Cast    RMB  Rods" + ("    B  Glow bait" if Save.glow_bait > 0 else "")
+				Angler.State.WAIT:
+					return "LMB  Reel in    Wheel  Hook up and down"
+				Angler.State.FIGHT:
+					return "LMB  Hold to reel"
+		"hammer":
+			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind == "power_cable" else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
+		"bucket":
+			return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    G  Flip    X  Scoop"
+		"brush":
+			return "LMB  Paint    RMB  Colours    X  Wash off"
+		"item":
+			var info: Dictionary = Items.LIST.get(player.held_item, {})
+			if info.has("place"):
+				return "LMB  Place    R  Turn    X  Take away"
+			if info.has("food"):
+				return "LMB  Eat"
+	return ""
+
+
+func _ship_keys(ship: Ship) -> String:
+	var seat := ship.rider(player.id)
+	var out := PackedStringArray()
+	if seat == 0:
+		if ship.berth == Ship.Berth.HELD:
+			out.append("W  Set off")
+		elif ship.berth == Ship.Berth.FREE:
+			if ship.dives():
+				out.append("Space  Up    Ctrl  Down")
+			out.append("Shift  Faster")
+		out.append("F  Lantern")
+	elif ship.crew[0] == 0:
+		out.append("W  Take the helm")
+	elif ship.berth == Ship.Berth.FREE:
+		out.append("W  Help pedal" if ship.dives() else "W  Help row")
+	out.append("RMB  Basket")
+	if player.held == "rod" and ship.can_fish(seat):
+		out.append("LMB  Reel in    Wheel  Hook" if player.angler.state == Angler.State.WAIT else ("LMB  Hold to reel" if player.angler.state == Angler.State.FIGHT else "LMB  Cast"))
+	return "    ".join(out)
+
+
 func _ship() -> bool:
 	var yard: Shipyard = player.world.shipyard
 	var ship: Ship = yard.aboard(player.id)
 	if ship != null:
+		keys = _ship_keys(ship)
 		var helm: bool = ship.crew[0] == player.id
-		prompt = "E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out"
+		var near: Base.Piece = yard.dock_for(ship) if helm else null
+		if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
+			prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
+		else:
+			prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
 		if helm:
-			if ship.berth == Ship.Berth.HELD:
-				prompt += "    Ctrl  Lower    F  Lantern"
-			elif ship.berth == Ship.Berth.FREE:
-				prompt += "    Space / Ctrl  Rise / dive    F  Lantern"
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
-			elif ship.berth == Ship.Berth.HELD and Controls.tapped("down"):
+			elif ship.berth == Ship.Berth.HELD and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:
+				_cooldown = 0.5
 				yard.order(ship.id, "launch")
-		elif ship.crew[0] == 0:
-			prompt += "    H  Take the helm"
-			if Controls.tapped("call"):
-				yard.order(ship.id, "helm")
-		prompt += "    RMB  Basket"
+		elif ship.crew[0] == 0 and Controls.held("forward") and _cooldown <= 0.0:
+			_cooldown = 0.5
+			yard.order(ship.id, "helm")
 		if Controls.tapped("interact"):
-			yard.order(ship.id, "leave")
+			yard.order(ship.id, "dock" if near != null else "leave")
 		elif Controls.tapped("pick_piece"):
 			wants_panel.emit("basket", ship.id)
 		return true
-	if player.held == "hammer":
+	if player.building():
 		return false
 	ship = yard.aimed(player)
 	if ship == null or ship.berth == Ship.Berth.BUILDING:
@@ -166,7 +221,9 @@ func _ship() -> bool:
 	if ship.berth == Ship.Berth.HELD and Controls.tapped("pick_piece"):
 		wants_panel.emit("dock", ship.dock)
 		return true
-	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "The ship is full"
+	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "%s is full" % ship.title
+	if ship.berth == Ship.Berth.HELD:
+		prompt += "    RMB  Dock"
 	if Controls.tapped("interact"):
 		yard.order(ship.id, "board")
 	return true
@@ -195,23 +252,19 @@ func _sea_animals() -> bool:
 	return true
 
 
-## Sand castles: click to add a shape, wheel to pick another, X to scoop.
+## Sand castles: click to add a shape, right mouse to pick another, X to scoop.
 func _sand() -> void:
 	var base := player.world.base
 	if Controls.tapped("pick_piece"):
 		wants_panel.emit("sand", 0)
 		return
-	if Controls.tapped("line_down"):
-		sand = posmod(sand + 1, Cute.BITS.size())
-	elif Controls.tapped("line_up"):
-		sand = posmod(sand - 1, Cute.BITS.size())
-	elif Controls.tapped("turn"):
+	if Controls.tapped("turn"):
 		_sand_turn += 1
 	elif Controls.tapped("flip"):
 		_sand_flip = not _sand_flip
 	var eye := player.eye()
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * 5.0, player.collision_mask))
-	prompt = "LMB  %s    Wheel  Shape    R  Turn    G  Flip    X  Scoop" % Cute.BITS[sand]
+	prompt = str(Cute.BITS[sand])
 	if hit.is_empty():
 		return
 	var near: Base.Piece = null
@@ -300,14 +353,15 @@ func _brush(piece: Base.Piece) -> void:
 	if Controls.tapped("pick_piece"):
 		wants_panel.emit("paint", 0)
 		return
-	prompt = "LMB  Paint with %s (%d)    RMB  Colours" % [Items.name_of(paint).to_lower(), Save.count(paint)] if paint else "LMB  Wash off    RMB  Colours"
-	if piece == null or Trees.SECONDS.has(piece.kind) or ShipDock.is_dock(piece.kind) or not Controls.held("reel") or _cooldown > 0.0:
+	prompt = "%s, %d left" % [Items.name_of(paint), Save.count(paint)] if paint else "Plain water"
+	var wash := Controls.held("take_down")
+	if piece == null or Trees.SECONDS.has(piece.kind) or ShipDock.is_dock(piece.kind) or not (Controls.held("reel") or wash) or _cooldown > 0.0:
 		return
-	var color := Items.FLOWERS.find(paint)
+	var color := -1 if wash else Items.FLOWERS.find(paint)
 	if piece.data.get("paint", -1) == color:
 		return
 	_cooldown = 0.35
-	if paint and not Save.take({paint: 1}):
+	if color >= 0 and not Save.take({paint: 1}):
 		_say("Out of %s" % Items.name_of(paint).to_lower())
 		return
 	player.swing()
@@ -341,14 +395,14 @@ func _harvest() -> bool:
 func _use_tree(p: Base.Piece) -> bool:
 	var stage := Trees.stage(p)
 	if stage == 3:
-		if player.held == "hammer" and Controls.tapped("take_down"):
+		if player.building() and Controls.tapped("take_down"):
 			return false
 		return _use_harvest(p.id, Harvest.KINDS[Trees.species(p.kind)], true)
 	prompt = "%s, %s" % [Pieces.LIST[p.kind].name, Trees.YOUNG[stage]]
 	if player.held == "axe":
 		prompt += "    LMB  Take out"
 		_swing_at(p.id, Pieces.LIST[p.kind].cost, true)
-	elif player.held == "hammer":
+	elif player.building():
 		prompt += "    X  Take out"
 		return false
 	return true
@@ -358,12 +412,12 @@ func _use_harvest(id: int, kind: Dictionary, planted: bool) -> bool:
 	var mine := Save.tool_for(kind.tool)
 	if mine.is_empty():
 		prompt = "%s: needs %s" % [kind.name, "an axe" if kind.tool == "axe" else "a pickaxe"]
-		return not planted or player.held != "hammer"
+		return not planted or not player.building()
 	if player.held != kind.tool:
 		prompt = "E  %s" % Items.TOOLS[mine].name
 		if Controls.tapped("interact"):
 			player.hold(kind.tool)
-		return not planted or player.held != "hammer"
+		return not planted or not player.building()
 	prompt = "LMB  %s" % ("Chop" if kind.tool == "axe" else "Dig")
 	_swing_at(id, kind.gives, planted)
 	return true
@@ -388,11 +442,11 @@ func _use_piece(p: Base.Piece) -> bool:
 	var go := Controls.tapped("interact")
 	match p.kind:
 		"hand_crank":
-			prompt = "Hold E to crank"
+			prompt = "E  Hold to crank"
 			if Controls.held("interact") and _crank_wait <= 0.0:
 				_crank_wait = 0.34
 				base.power.crank(p.id)
-			return player.held != "hammer" or Controls.held("interact")
+			return not player.building() or Controls.held("interact")
 		"power_switch":
 			prompt = "E  Turn grid off" if d.get("power_on", true) else "E  Turn grid on"
 			if go:
@@ -411,7 +465,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				base.ask(p.id, "power_toggle")
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post":
 			prompt = Pieces.LIST[p.kind].name
-		"boathouse", "walnut_pool":
+		"boat_dock", "boathouse", "walnut_pool":
 			prompt = "E  %s" % Pieces.LIST[p.kind].name
 			if go:
 				wants_panel.emit("dock", p.id)
@@ -518,7 +572,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				player.sit(p)
 			elif go:
 				wants_panel.emit("chest" if Base.is_store(p.kind) else "station", p.id)
-	return player.held != "hammer" or go
+	return not player.building() or go
 
 
 ## Figurines can be of any fish you've caught.

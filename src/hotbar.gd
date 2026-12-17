@@ -1,0 +1,93 @@
+class_name Hotbar
+extends RefCounted
+## Nine places for whatever you want at hand: tools, things to eat, plant or put down, and
+## building pieces. Save.hotbar holds "axe", "tomato", "piece:wall" or "", Save.hot which one is out.
+
+const SIZE := 9
+
+
+static func now() -> String:
+	return Save.hotbar[Save.hot]
+
+
+## Whether something can be held at all. Planks and ore only fill the pack.
+static func fits(entry: String) -> bool:
+	if entry.begins_with("piece:"):
+		return Pieces.LIST.get(entry.trim_prefix("piece:"), {}).has("tab")
+	if entry in Items.HOTBAR:
+		return true
+	var info: Dictionary = Items.LIST.get(entry, {})
+	return info.has("food") or info.has("place") or info.has("crop") or info.has("hold")
+
+
+static func have(entry: String) -> bool:
+	if entry.is_empty() or entry.begins_with("piece:"):
+		return true
+	return not Save.tool_for(entry).is_empty() if entry in Items.HOTBAR else Save.count(entry) > 0
+
+
+## Throws out what's gone: eaten, planted, or from a mod that's off.
+static func tidy() -> void:
+	var bar: Array = []
+	for i in SIZE:
+		var entry: Variant = Save.hotbar[i] if i < Save.hotbar.size() else ""
+		bar.append(entry if entry is String and fits(entry) and have(entry) and not entry in bar else "")
+	Save.hotbar = bar
+	Save.hot = clampi(Save.hot, 0, SIZE - 1)
+
+
+## For saves from before this: the tools in the order they always had.
+static func first_fill() -> void:
+	Save.hotbar = []
+	tidy()
+	for i in Items.HOTBAR.size():
+		if i < SIZE and not Save.tool_for(Items.HOTBAR[i]).is_empty():
+			Save.hotbar[i] = Items.HOTBAR[i]
+
+
+## Puts something new in the first free place. Returns where it is, or -1.
+static func add(entry: String) -> int:
+	if not fits(entry):
+		return -1
+	var at := Save.hotbar.find(entry)
+	if at < 0:
+		at = Save.hotbar.find("")
+		if at >= 0:
+			Save.hotbar[at] = entry
+	return at
+
+
+## A tool always gets a place, if need be instead of something that's still in the pack.
+static func add_tool(gear: String) -> void:
+	var tool: String = Items.TOOLS[gear].get("better", gear)
+	if not tool in Items.HOTBAR or add(tool) >= 0:
+		return
+	for i in range(SIZE - 1, -1, -1):
+		if not Save.hotbar[i] in Items.HOTBAR:
+			Save.hotbar[i] = tool
+			return
+
+
+## Moves something into a place. What was there goes where it came from.
+static func put(at: int, entry: String) -> bool:
+	if at < 0 or at >= SIZE or entry and not (fits(entry) and have(entry)):
+		return false
+	var from := Save.hotbar.find(entry) if entry else -1
+	if from >= 0:
+		Save.hotbar[from] = Save.hotbar[at]
+	Save.hotbar[at] = entry
+	Save.touch()
+	return true
+
+
+## The picture for a place: tools show the best one you own.
+static func icon(entry: String) -> String:
+	return Save.tool_for(entry) if entry in Items.HOTBAR else entry
+
+
+static func title(entry: String) -> String:
+	if entry.is_empty():
+		return ""
+	if entry.begins_with("piece:"):
+		return Pieces.LIST[entry.trim_prefix("piece:")].name
+	return Items.name_of(icon(entry))

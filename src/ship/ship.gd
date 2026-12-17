@@ -7,30 +7,48 @@ enum Berth { FREE, BUILDING, RISING, HELD, LOWERING }
 const FLOAT_SET := 0.07
 const BASE_SPEED := 5.2
 const PEDAL_BOOST := 0.55
-const TURN_RATE := 1.1
+const RUSH := 1.32                 # with the run key held
+const TAILWIND := 1.5              # most that wind from behind adds to a sail
 const DIVE_SPEED := 2.4
 const HULL_RADIUS := 1.14
 const HULL_CENTER := Vector3(0, 0.38, 0)
 const REACH := 4.3
 const BUILD_SECONDS := 30.0
 const GRIP_LAYER := 32
+const WALNUT := "walnut"
+const ACORN := "acorn"
 const SEATS := [
 	Vector3(-0.30, -0.27, -0.01), Vector3(0.30, -0.27, -0.01),
 	Vector3(-0.73, 0.02, 0.52), Vector3(0.73, 0.02, 0.52),
 ]
+const BENCHES := [
+	Vector3(0, 0.08, 0.98), Vector3(-0.40, 0.08, 0.06),
+	Vector3(0.40, 0.08, 0.06), Vector3(0, 0.08, -1.02),
+]
+## The Walnut dives, the Acorn sails. The first seat steers.
+const KINDS := {
+	WALNUT: {"name": "Walnut", "about": "A submarine for four. Dives to 60 m", "speed": BASE_SPEED, "turn": 1.1, "dives": true, "seats": SEATS,
+		"seconds": BUILD_SECONDS, "cost": {"plank": 26, "copper": 12, "glass": 10, "rope": 5, "gear": 3}, "upgrades": ["shell", "bright", "roomy"]},
+	ACORN: {"name": "Acorn", "about": "A sailing boat for four. Fish from any seat", "speed": 7.4, "turn": 1.3, "dives": false, "seats": BENCHES,
+		"seconds": 16.0, "cost": {"plank": 18, "rope": 5, "fibre": 12}, "upgrades": ["fast", "bright", "roomy"]},
+}
 
 ## Big heads, small bubble: whoever sits inside is drawn this much smaller, on a cushion.
 const SNUG := 0.72
 const CUSHION := 0.31
 
 var yard: Shipyard
+var kind := WALNUT
+var spec: Dictionary = KINDS[WALNUT]
 var id := 0
 var title := "Walnut"
 var paint := -1
 var items := {}
+var away := {}                   # cargo from mods that are switched off
 var shell := false
 var bright := false
 var roomy := false
+var fast := false
 var scuffed := false
 var lamp := false
 var jar := 1.0
@@ -59,20 +77,22 @@ var _glass: GeometryInstance3D
 var _grip: Area3D
 var _bubbles: GPUParticles3D
 var _drops: GPUParticles3D
+var _wake: GPUParticles3D
 var _paddle := 0.0
 var _fold := 0.0
+var _built := false
 var _sound_left := 0.0
 var _creak_left := 0.0
 
 static var _shape: CylinderShape3D
-static var _grip_shape: SphereShape3D
+static var _long_shape: CapsuleShape3D
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	_body = Node3D.new()
 	add_child(_body)
-	_model = WalnutModel.dress(_body)
+	_model = AcornModel.dress(_body) if kind == ACORN else WalnutModel.dress(_body)
 	_glass = _model.glass
 	_grip = Area3D.new()
 	_grip.collision_layer = GRIP_LAYER
@@ -81,15 +101,14 @@ func _ready() -> void:
 	_grip.monitoring = false
 	_grip.set_meta("walnut", id)
 	var sensor := CollisionShape3D.new()
-	if _grip_shape == null:
-		_grip_shape = SphereShape3D.new()
-		_grip_shape.radius = 1.05
-	sensor.shape = _grip_shape
+	var ball := SphereShape3D.new()
+	ball.radius = 1.45 if kind == ACORN else 1.05
+	sensor.shape = ball
 	sensor.position.y = 0.36
 	_grip.add_child(sensor)
 	add_child(_grip)
 	_spot = SpotLight3D.new()
-	_spot.position = WalnutModel.LAMP + Vector3.FORWARD * 0.12
+	_spot.position = lamp_at() + Vector3.FORWARD * 0.12
 	_spot.rotation.x = -0.15
 	_spot.light_color = Color("ffedc7")
 	_spot.spot_angle = 36.0
@@ -99,9 +118,86 @@ func _ready() -> void:
 	_spot.distance_fade_begin = 50.0
 	_spot.distance_fade_length = 15.0
 	_body.add_child(_spot)
-	_bubbles = _spray(WalnutModel.STACK + Vector3.UP * 0.02, true)
-	_drops = _spray(Vector3(0, -0.28, 0), false)
+	if dives():
+		_bubbles = _spray(WalnutModel.STACK + Vector3.UP * 0.02, true)
+		_drops = _spray(Vector3(0, -0.28, 0), false)
+	_wake = _foam()
 	look_finished()
+
+
+func dives() -> bool:
+	return spec.dives
+
+
+func lamp_at() -> Vector3:
+	return AcornModel.LAMP if kind == ACORN else WalnutModel.LAMP
+
+
+func float_set() -> float:
+	return FLOAT_SET if dives() else 0.0
+
+
+## Dry and warm behind glass, even under water.
+func in_cabin(seat: int) -> bool:
+	return kind == WALNUT and seat >= 0 and seat < 2
+
+
+func sits(seat: int) -> bool:
+	return kind == ACORN or in_cabin(seat)
+
+
+## Who can fish: the two on the Walnut's rails, anyone in a boat that isn't racing along.
+func can_fish(seat: int) -> bool:
+	if kind == ACORN:
+		return seat >= 0 and (seat > 0 or motion.length_squared() < 1.2)
+	return seat >= 2 and at_surface()
+
+
+## Two soft streaks of foam that stay on the water behind us.
+func _foam() -> GPUParticles3D:
+	var foam := GPUParticles3D.new()
+	foam.amount = 44
+	foam.lifetime = 2.1
+	foam.visibility_aabb = AABB(Vector3(-12, -2, -12), Vector3(24, 4, 24))
+	foam.emitting = false
+	var flow := ParticleProcessMaterial.new()
+	flow.direction = Vector3.BACK
+	flow.spread = 55.0
+	flow.flatness = 1.0
+	flow.gravity = Vector3.ZERO
+	flow.initial_velocity_min = 0.25
+	flow.initial_velocity_max = 0.75
+	flow.damping_min = 0.3
+	flow.damping_max = 0.5
+	flow.scale_min = 0.5
+	flow.scale_max = 1.25
+	flow.angle_max = 360.0
+	var size := Curve.new()
+	size.add_point(Vector2(0.0, 0.35))
+	size.add_point(Vector2(0.3, 1.0))
+	size.add_point(Vector2(1.0, 0.0))
+	var sizes := CurveTexture.new()
+	sizes.curve = size
+	flow.scale_curve = sizes
+	flow.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	flow.emission_box_extents = Vector3(0.62, 0.01, 0.16)
+	foam.process_material = flow
+	var patch := CylinderMesh.new()
+	patch.top_radius = 0.15
+	patch.bottom_radius = 0.17
+	patch.height = 0.02
+	patch.radial_segments = 7
+	patch.rings = 1
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.93, 0.99, 1.0, 0.62)
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skin.roughness = 0.9
+	patch.material = skin
+	foam.draw_pass_1 = patch
+	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foam.position = Vector3(0, float_set() + 0.02, 1.55 if kind == ACORN else 0.9)
+	add_child(foam)
+	return foam
 
 
 func _spray(offset: Vector3, bubbles: bool) -> GPUParticles3D:
@@ -147,8 +243,22 @@ func depth_limit() -> float:
 	return 120.0 if shell else 60.0
 
 
-func top_speed() -> float:
-	return BASE_SPEED + PEDAL_BOOST * pedalling.size()
+func top_speed(rush := false) -> float:
+	return (float(spec.speed) + (1.6 if fast else 0.0) + PEDAL_BOOST * pedalling.size()) * (RUSH if rush else 1.0)
+
+
+## The fastest anyone could honestly be going.
+func speed_limit() -> float:
+	return top_speed(true) + (0.0 if dives() else TAILWIND)
+
+
+## What the wind adds to the sail: something from behind, nothing from ahead.
+func push() -> float:
+	if dives() or Net.dedicated or yard.world.scenery.wind == null:
+		return 0.0
+	var air := yard.world.wind_at(global_position + Vector3.UP * 2.5)
+	var ahead := basis * Vector3.FORWARD
+	return clampf(air.dot(Vector2(ahead.x, ahead.z)) * 1.3, 0.0, TAILWIND)
 
 
 func rider(peer: int) -> int:
@@ -161,11 +271,13 @@ func occupied() -> bool:
 
 func seat_pose(seat: int, render := false) -> Transform3D:
 	var pose := get_global_transform_interpolated() if render else global_transform
-	pose.origin += pose.basis * SEATS[seat]
+	pose.origin += pose.basis * spec.seats[seat]
 	return pose
 
 
 func at_surface() -> bool:
+	if not dives():
+		return berth != Berth.BUILDING
 	return berth == Berth.FREE and global_position.y > Ocean.height(global_position.x, global_position.z) - 0.44
 
 
@@ -177,16 +289,30 @@ func waterline(at: Vector3) -> float:
 func limits(at: Vector3) -> Vector3:
 	var flat := Vector2(at.x, at.z).limit_length(SeaMap.EDGE - 0.8)
 	var result := Vector3(flat.x, at.y, flat.y)
+	if not dives():
+		result.y = waterline(result)
+		return result
 	var low := Ocean.height(flat.x, flat.y) - depth_limit()
 	result.y = clampf(at.y, low, maxf(low, waterline(result) - FLOAT_SET + 0.07))
 	return result
 
 
-func pilot(delta: float, steer: Vector2, rise: float) -> bool:
-	var turn_speed := steer.x * TURN_RATE
+func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
+	var turn_speed := steer.x * float(spec.turn)
 	spin = lerpf(spin, turn_speed, 1.0 - exp(-3.8 * delta))
-	rotation.y = wrapf(rotation.y - spin * delta, -PI, PI)
-	var wanted := basis * Vector3.FORWARD * (-steer.y * top_speed() * (1.0 if steer.y < 0.0 else 0.48))
+	var heading := wrapf(rotation.y - spin * delta, -PI, PI)
+	var stuck := false
+	if dives() or absf(spin) < 0.0001 or fits(global_position, heading) or not fits(global_position):
+		rotation.y = heading
+	else:
+		spin = 0.0
+		stuck = true
+	var pace := top_speed(rush)
+	if steer.y < 0.0:
+		pace += push()
+	var wanted := basis * Vector3.FORWARD * (-steer.y * pace * (1.0 if steer.y < 0.0 else 0.48))
+	if not dives():
+		return _sail_on(delta, wanted) or stuck
 	var at := global_position
 	var low := Ocean.height(at.x, at.z) - depth_limit()
 	var floor_push := clampf((low + 2.4 - at.y) * 1.1, 0.0, DIVE_SPEED + 0.9)
@@ -222,8 +348,33 @@ func pilot(delta: float, steer: Vector2, rise: float) -> bool:
 	return hit
 
 
+## The Acorn stays on the water. It slides along what it touches.
+func _sail_on(delta: float, wanted: Vector3) -> bool:
+	motion = motion.lerp(wanted, 1.0 - exp(-1.7 * delta))
+	motion.y = 0.0
+	var at := global_position
+	var to := limits(at + motion * delta)
+	var level := Vector3(at.x, to.y, at.z)
+	var step := to - level
+	var arrived := sweep(level, step)
+	var left := to - arrived
+	var hit := left.length_squared() > 0.00005
+	if hit:
+		for part: Vector3 in ([Vector3(left.x, 0, 0), Vector3(0, 0, left.z)] if absf(left.x) < absf(left.z) else [Vector3(0, 0, left.z), Vector3(left.x, 0, 0)]):
+			arrived = sweep(arrived, part)
+		var travelled := (arrived - level) / maxf(delta, 0.001)
+		for axis: int in [0, 2]:
+			if absf(travelled[axis]) < absf(motion[axis]) * 0.9:
+				motion[axis] = travelled[axis] * 0.63
+	global_position = arrived
+	return hit
+
+
 func float_idle(delta: float) -> void:
-	motion = motion.move_toward(Vector3.ZERO, delta * 5.5)
+	motion = motion.move_toward(Vector3.ZERO, delta * (5.5 if dives() else 3.0))
+	if not dives():
+		_sail_on(delta, motion)
+		return
 	var at := global_position
 	var surface := waterline(at) - FLOAT_SET
 	var up := (surface - at.y) * 4.5 if at.y > surface - 0.54 else 0.0
@@ -248,11 +399,23 @@ func sweep(from: Vector3, step: Vector3) -> Vector3:
 	return to
 
 
-func fits(at: Vector3) -> bool:
-	return not yard.world.is_rock(at) and get_world_3d().direct_space_state.intersect_shape(hull_at(at), 1).is_empty()
+func fits(at: Vector3, heading := INF) -> bool:
+	return not yard.world.is_rock(at) and get_world_3d().direct_space_state.intersect_shape(hull_at(at, heading), 1).is_empty()
 
 
-static func hull_at(at: Vector3) -> PhysicsShapeQueryParameters3D:
+func hull_at(at: Vector3, heading := INF) -> PhysicsShapeQueryParameters3D:
+	if not dives():
+		if _long_shape == null:
+			_long_shape = CapsuleShape3D.new()
+			_long_shape.radius = 0.93
+			_long_shape.height = 3.50
+		var long := PhysicsShapeQueryParameters3D.new()
+		long.shape = _long_shape
+		# Measured from still water, or every trough would leave it stuck on the beach.
+		var still := yard.world.caves.air_line(at)
+		long.transform = Transform3D(Basis(Vector3.UP, rotation.y if is_inf(heading) else heading) * Basis(Vector3.RIGHT, PI / 2), Vector3(at.x, 0.42 + (0.0 if is_nan(still) else still), at.z))
+		long.collision_mask = World.SOLID
+		return long
 	if _shape == null:
 		_shape = CylinderShape3D.new()
 		_shape.radius = HULL_RADIUS
@@ -277,9 +440,8 @@ func look_finished() -> void:
 	if paint >= 0:
 		dye = Items.LIST[Items.FLOWERS[paint]].flower
 		dye.a = 0.67
-	_model.shell.set_instance_shader_parameter("paint", dye)
-	for fin: MeshInstance3D in _model.fins:
-		fin.set_instance_shader_parameter("paint", dye)
+	for part: MeshInstance3D in _model.paint if _model.has("paint") else [_model.shell] + _model.fins:
+		part.set_instance_shader_parameter("paint", dye)
 	_spot.spot_range = 38.0 if bright else 23.0
 	_spot.light_energy = (13.0 if bright else 8.0) * (1.0 + 0.12 * jar)
 	_spot.visible = lamp and berth != Berth.BUILDING
@@ -292,11 +454,17 @@ func _process(delta: float) -> void:
 	var distance := camera.global_position.distance_squared_to(global_position) if camera != null else INF
 	var near := distance < 80.0 * 80.0
 	var water := waterline(global_position)
+	var going := minf(1.0, motion.length() / 3.4 + absf(spin) * 0.25)
+	_wake.emitting = near and berth == Berth.FREE and absf(water - global_position.y) < 0.35 and motion.length() > 1.6
+	_wake.amount_ratio = clampf(motion.length() / 8.0, 0.15, 1.0)
+	if not dives():
+		_sail_looks(delta, near, going)
+		_finish_looks(delta, distance, going)
+		return
 	var bob := berth == Berth.FREE and water - global_position.y < 0.9
 	var fold := berth != Berth.FREE
 	if near and not fold:
 		fold = yard.near_pool(global_position)
-	var going := minf(1.0, motion.length() / 3.4 + absf(spin) * 0.25)
 	_fold = move_toward(_fold, float(fold), delta * 2.6)
 	_paddle += delta * (2.7 + 5.0 * going)
 	if near:
@@ -311,19 +479,55 @@ func _process(delta: float) -> void:
 			fin.rotation.z = side * lerpf(cos(phase) * (0.09 + going * 0.24), 0.36, _fold)
 	_bubbles.emitting = near and berth == Berth.FREE and global_position.y + WalnutModel.STACK.y < water - 0.15
 	_drops.emitting = near and berth == Berth.RISING
+	_finish_looks(delta, distance, going)
+
+
+## The boat leans with the waves, and the leaf turns into the wind.
+func _sail_looks(delta: float, near: bool, going: float) -> void:
+	if not near or berth == Berth.BUILDING:
+		return
+	var at := global_position
+	var bow := basis * Vector3.FORWARD * 1.3
+	var side := basis * Vector3.RIGHT * 0.8
+	var pitch := atan2(Ocean.height(at.x + bow.x, at.z + bow.z) - Ocean.height(at.x - bow.x, at.z - bow.z), 2.6)
+	var roll := atan2(Ocean.height(at.x + side.x, at.z + side.z) - Ocean.height(at.x - side.x, at.z - side.z), 1.6)
+	var ease_in := 1.0 - exp(-5.0 * delta)
+	_body.rotation.x = lerpf(_body.rotation.x, pitch * 0.9 + 0.045 * going, ease_in)
+	_body.rotation.z = lerpf(_body.rotation.z, roll * 0.8 + sin(Ocean.clock * 1.5 + id) * 0.018 + spin * 0.10, ease_in)
+	var air := yard.world.wind_at(at + Vector3.UP * 2.5)
+	var sail: MeshInstance3D = _model.sail
+	var want := clampf(angle_difference(rotation.y, atan2(-air.x, -air.y)), -0.62, 0.62) if air.length_squared() > 0.001 else 0.0
+	sail.rotation.y = lerp_angle(sail.rotation.y, want, 1.0 - exp(-1.2 * delta))
+	sail.rotation.x = lerpf(sail.rotation.x, -0.10 * going, ease_in)
+
+
+func _finish_looks(delta: float, distance: float, going: float) -> void:
+	var near := distance < 80.0 * 80.0
 	if near and _spot.visible:
 		_spot.light_energy = (13.0 if bright else 8.0) * (1.0 + 0.12 * jar)
 	_sound_left -= delta
-	if distance < 20.0 * 20.0 and _sound_left <= 0.0 and (going > 0.20 or _bubbles.emitting or _drops.emitting):
+	var bubbling := _bubbles != null and _bubbles.emitting
+	var dripping := _drops != null and _drops.emitting
+	if distance < 20.0 * 20.0 and _sound_left <= 0.0 and (going > 0.20 or bubbling or dripping):
 		_sound_left = (0.95 if going > 0.20 else 2.1) + randf_range(0.0, 0.25)
-		var sound := "walnut_pedal" if going > 0.20 else ("walnut_bubbles" if _bubbles.emitting else "drip")
-		Sfx.play_at(sound, global_position, -18.0, randf_range(0.92, 1.08), 16.0)
+		var sound := "walnut_pedal" if going > 0.20 else ("walnut_bubbles" if bubbling else "drip")
+		if not dives():
+			sound = "acorn_wash"
+			_sound_left = randf_range(1.0, 1.35)
+		Sfx.play_at(sound, global_position, -18.0 + (4.0 * going if not dives() else 0.0), randf_range(0.92, 1.08), 16.0)
 	var finished := berth != Berth.BUILDING
-	var cut := 10.0 if finished else lerpf(-0.67, 1.44, 1.0 - build_left / BUILD_SECONDS)
-	if not finished or not _glass.visible:
-		_model.fixed.set_instance_shader_parameter("cut", cut)
-		_model.shell.set_instance_shader_parameter("cut", cut)
-		for fin: MeshInstance3D in _model.fins:
-			fin.visible = finished or cut > -0.28
-	_glass.visible = finished
+	if finished and _built:
+		return
+	_built = finished
+	# It grows from the keel up.
+	var cut := 10.0 if finished else lerpf(-0.67, 1.44 if dives() else 3.6, 1.0 - build_left / float(spec.seconds))
+	for part: String in ["fixed", "shell"]:
+		_model[part].set_instance_shader_parameter("cut", cut)
+	for fin: MeshInstance3D in _model.fins:
+		fin.visible = finished or cut > -0.28
+	if _model.has("sail"):
+		for part: MeshInstance3D in _model.paint:
+			part.set_instance_shader_parameter("cut", cut - part.position.y)
+	if _glass != null:
+		_glass.visible = finished
 	_model.label.visible = finished

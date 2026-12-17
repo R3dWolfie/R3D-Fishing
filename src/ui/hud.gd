@@ -23,6 +23,8 @@ var _talkers: Array = []
 var icons := Icons.new()
 var _hotbar := HBoxContainer.new()
 var _hotbar_state := ""
+var _hot_name: Label
+var _hot_left := 0.0
 var _build_hint: Label
 var _when: Label
 var _pickups := {}              # item -> {n, label, left}
@@ -66,7 +68,9 @@ func _ready() -> void:
 	_hotbar.offset_bottom = -14
 	_hotbar.add_theme_constant_override("separation", 6)
 	_root.add_child(_hotbar)
-	_build_hint = _centered(UiKit.label("", 20), 0.83)
+	_build_hint = _centered(UiKit.label("", 20), 0.825)
+	_hot_name = _centered(UiKit.label("", 22, UiKit.GOLD), 0.785)
+	_hot_name.modulate.a = 0.0
 	_pickup_box.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_pickup_box.offset_left = -260
 	_pickup_box.offset_right = -24
@@ -75,6 +79,7 @@ func _ready() -> void:
 	add_child(icons)
 	panels.world = world
 	panels.icons = icons
+	panels.hud = self
 	_root.add_child(panels)
 	chat.world = world
 	_root.add_child(chat)
@@ -197,7 +202,7 @@ func finish() -> void:
 
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
-	return [_prompt, _note, _build_hint, _money, _bag, _when, _talk] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
+	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _talk] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
 
 
 func note(text: String, seconds := 2.0) -> void:
@@ -332,7 +337,7 @@ func _process(delta: float) -> void:
 			_card.queue_free()
 			_card = null
 	_prompts()
-	_tools()
+	_tools(delta)
 	_fade_pickups(delta)
 	_gauges.queue_redraw()
 	var part := Clock.part()
@@ -364,50 +369,66 @@ func _prompts() -> void:
 	_prompt.text = Controls.say(me.hands.prompt)
 	if me.hands.power_hint:
 		_prompt.text += ("\n" if _prompt.text else "") + me.hands.power_hint
-	if me.held == "hammer" and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
-		var b := me.hands.builder
-		if b.kind.is_empty():
-			_build_hint.text = Controls.say("RMB  Pick a piece    X  Take down") if Settings.now.build_help else ""
-		else:
-			var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
-			var stock := world.base.stock_near(me.global_position)
-			var parts := PackedStringArray()
-			var cost := Pieces.cost_of(b.kind, level)
-			for item: String in cost:
-				parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
-			_build_hint.text = "%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)]
-			if Settings.now.build_help:
-				_build_hint.text += "\n" + Controls.say("LMB  Pick ends    RMB  Pieces    X  Cancel cable" if b.kind == "power_cable" else "LMB  Place    R  Turn    RMB  Pieces    X  Take down")
-			if b.why and _prompt.text.is_empty():
-				_prompt.text = b.why
+	var lines := PackedStringArray()
+	var b := me.hands.builder
+	if me.held == "hammer" and b.kind and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
+		var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
+		var stock := world.base.stock_near(me.global_position)
+		var parts := PackedStringArray()
+		var cost := Pieces.cost_of(b.kind, level)
+		for item: String in cost:
+			parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
+		lines.append("%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)])
+	if me.building() and b.kind and b.why and _prompt.text.is_empty() and world.shipyard.aboard(me.id) == null:
+		_prompt.text = b.why
+	if Settings.now.build_help and me.hands.keys:
+		lines.append(Controls.say(me.hands.keys))
+	_build_hint.text = "\n".join(lines)
 
 
-func _tools() -> void:
-	## Redraws the hotbar when something about it changed.
-	var now := world.me.held
-	for t: String in Items.HOTBAR:
-		now += Save.tool_for(t)
-	now += str(world.me.can_water)
+## The hotbar: nine places, the one you hold stands out, its name shows for a moment.
+func _tools(delta: float) -> void:
+	_hot_left -= delta
+	_hot_name.modulate.a = clampf(_hot_left * 2.5, 0.0, 1.0)
+	var now := "%d %s %d %s" % [Save.hot, world.me.held, world.me.can_water, Save.hotbar]
+	for entry: String in Save.hotbar:
+		if entry and not entry.begins_with("piece:"):
+			now += " %s%d" % [Hotbar.icon(entry), Save.count(entry) if not entry in Items.HOTBAR else 1]
 	if now == _hotbar_state:
 		return
 	_hotbar_state = now
+	var name_now := Hotbar.title(Hotbar.now())
+	if name_now != _hot_name.text:
+		_hot_name.text = name_now
+		_hot_left = 1.8
 	UiKit.clear(_hotbar)
-	if Save.tools.size() < 2:
-		return
-	for i in Items.HOTBAR.size():
-		var slot: String = Items.HOTBAR[i]
-		var own := Save.tool_for(slot)
-		var box := PanelContainer.new()
-		box.custom_minimum_size = Vector2(58, 58)
-		var on := world.me.held == slot
-		box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.75 if on else 0.45), UiKit.GOLD if on else Color(UiKit.INK, 0.8), 4))
-		_hotbar.add_child(box)
-		if own.is_empty():
-			continue
-		box.add_child(icons.rect(own, 46))
-		var n := UiKit.label(str(i + 1) if slot != "can" else "5   %d" % world.me.can_water, 15)
-		n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for i in Hotbar.SIZE:
+		_hotbar.add_child(hot_slot(i, 56.0))
+
+
+## One place of the hotbar, for the screen and for the windows you arrange it in.
+func hot_slot(i: int, side: float) -> PanelContainer:
+	var entry: String = Save.hotbar[i]
+	var on := i == Save.hot
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(side, side)
+	box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.78 if on else 0.45), UiKit.GOLD if on else Color(UiKit.INK, 0.8), 4))
+	if entry:
+		var pic := icons.rect(Hotbar.icon(entry), side - 12.0)
+		pic.modulate.a = 1.0 if Hotbar.have(entry) else 0.4
+		box.add_child(pic)
+	var place := UiKit.label(str(i + 1), 15, UiKit.GOLD if on else UiKit.FOAM)
+	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(place)
+	var many := str(world.me.can_water) if entry == "can" else ("" if entry.is_empty() or entry.begins_with("piece:") or entry in Items.HOTBAR or Save.count(entry) < 2 else str(Save.count(entry)))
+	if many:
+		var n := UiKit.label(many, 17)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.size_flags_vertical = Control.SIZE_SHRINK_END
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(n)
+	return box
 
 
 func _on_got(items: Dictionary) -> void:

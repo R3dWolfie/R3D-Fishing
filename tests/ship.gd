@@ -56,6 +56,7 @@ func _solo() -> void:
 	await _pool()
 	await _remove_house()
 	await _reload()
+	await _acorn()
 
 
 func _build(free: bool) -> bool:
@@ -71,9 +72,9 @@ func _build(free: bool) -> bool:
 	if house == null:
 		return false
 	if not free:
-		check(yard.buy(house.id, "build", Shipyard.BUILD_COST) == "Not enough materials", "building a Walnut checks the pack")
-		Save.pack = Shipyard.BUILD_COST.duplicate()
-	why = yard.buy(house.id, "build", Shipyard.price(Shipyard.BUILD_COST))
+		check(yard.buy(house.id, "build", Ship.KINDS.walnut.cost) == "Not enough materials", "building a Walnut checks the pack")
+		Save.pack = Ship.KINDS.walnut.cost.duplicate()
+	why = yard.buy(house.id, "build", Shipyard.price(Ship.KINDS.walnut.cost))
 	await wait(0.24)
 	ship = yard.moored(house.id)
 	check(why.is_empty() and ship != null and ship.berth == Ship.Berth.BUILDING and Save.pack.is_empty(), "paid for a Walnut in the cradle (%s)" % why)
@@ -158,10 +159,10 @@ func _surface() -> void:
 	await tap("down")
 	check(await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 3.6), "the ropes lower the Walnut to the waves")
 	var at := ship.global_position
-	press("back")
-	await wait(2.0)
-	press("back", false)
-	check(ship.global_position.distance_to(at) > 2.6 and ship.at_surface(), "pedalled out of the boathouse and floated")
+	press("forward")
+	await wait(1.6)
+	press("forward", false)
+	check(ship.global_position.distance_to(at) > 2.6 and ship.at_surface(), "pedalled straight out of the dock and floated")
 	var start := ship.global_position
 	press("down")
 	await wait(2.2)
@@ -177,22 +178,20 @@ func _surface() -> void:
 	await wait(0.25)
 	check(ship.berth == Ship.Berth.HELD and ship.dock == house.id, "the bell brings an empty ship home")
 	check(await _board(), "boarded the returned Walnut")
-	yard.order(ship.id, "launch")
-	await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 4.0)
-	press("back")
-	await wait(1.45)
-	press("back", false)
-	await wait(2.8)
+	await wait(0.25)
+	await tap("forward")
+	check(await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 4.0), "the forward key sets off from the dock")
 	press("forward")
-	await until(func() -> bool: return ship.global_position.distance_to(ShipDock.released_at(house)) < 1.1, 3.0)
+	press("left")
+	await wait(1.5)
+	press("left", false)
 	press("forward", false)
-	var held := await until(func() -> bool:
-		if ship.berth != Ship.Berth.FREE:
-			return ship.berth == Ship.Berth.HELD
-		press("forward", ship.global_position.distance_to(ShipDock.released_at(house)) > 0.6 and ship.motion.length() < 0.5)
-		return false, 5.5)
-	press("forward", false)
-	check(held and not ship.scuffed, "the surface cradle catches a slow approach and lifts it (%v)" % ship.global_position)
+	await wait(0.8)
+	check(yard.dock_for(ship) == house and me().hands.prompt == "E  Dock", "offers the dock from %.1f m off" % ship.global_position.distance_to(ShipDock.released_at(house)))
+	await tap("interact")
+	var held := await until(func() -> bool: return ship.berth == Ship.Berth.HELD, 16.0)
+	check(held and not ship.scuffed, "one key brings it in, turns it round and lifts it (%v)" % ship.global_position)
+	check(absf(angle_difference(ship.rotation.y, yard._yaw_of(house))) < 0.02, "it lies with the bow out to sea")
 	if ship.berth == Ship.Berth.HELD:
 		await _get_out("stepped out on the walkway after docking", true)
 
@@ -377,6 +376,129 @@ func _reload() -> void:
 	check(yard.ships.is_empty() and not world.base.pieces.is_empty(), "a world from before ships opens with its old base")
 
 
+func _acorn() -> void:
+	var cell := Vector3i(-1, 0, -17)
+	me().teleport(Vector3(-0.6, 1.34, -51))
+	await wait(0.3)
+	Save.give(Base.price(ShipDock.SLIP, 0))
+	var why := world.base.build(ShipDock.SLIP, cell, 0, Vector3.ZERO, 0.0)
+	await wait(0.25)
+	var slip := world.base.piece_in(Base.key(cell, 1))
+	check(why.is_empty() and slip != null and slip.kind == ShipDock.SLIP, "built a boat dock beside the pier (%s)" % why)
+	if slip == null:
+		return
+	check(world.base.why_not("floor", cell, 0) != "" and world.base.why_not("floor", cell + Vector3i.LEFT, 0) == "", "the dock keeps its own water open")
+	Save.pack = Ship.KINDS.acorn.cost.duplicate()
+	why = yard.buy(slip.id, "build", Shipyard.price(Ship.KINDS.acorn.cost))
+	await wait(0.25)
+	ship = yard.moored(slip.id)
+	check(why.is_empty() and ship != null and ship.kind == Ship.ACORN and Save.pack.is_empty(), "paid for an Acorn (%s)" % why)
+	if ship == null:
+		return
+	check(await until(func() -> bool: return ship.berth == Ship.Berth.HELD, 18.0), "the Acorn is ready")
+	var triangles := 0
+	for node: Node in ship._body.find_children("*", "MeshInstance3D", true, false):
+		var mesh: ArrayMesh = (node as MeshInstance3D).mesh as ArrayMesh
+		if mesh != null:
+			triangles += mesh.surface_get_array_len(0) / 3
+	check(triangles <= 14000, "Acorn model uses %d triangles" % triangles)
+	await wait(1.0)
+	check(absf(ship.global_position.y - Ocean.height(ship.global_position.x, ship.global_position.z)) < 0.05, "it rises and falls with the waves at the dock")
+	face(ship.global_position + Vector3.UP * 0.6)
+	await tap("interact")
+	check(ship.rider(me().id) == 0 and me()._critter.sitting and not me().under, "boarded and sat down at the stem")
+	me().hold("rod")
+	await wait(0.2)
+	face(ship.global_position + Vector3(-7, 0.2, 2.0))
+	check(await cast_to(0.66, 2.0), "cast a line from the helm while it lies still")
+	me().angler.cancel()
+	await wait(0.3)
+	await tap("forward")
+	check(await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 1.0), "casts off with the forward key")
+	var from := ship.global_position
+	press("forward")
+	await wait(3.0)
+	var calm := ship.motion.length()
+	press("sprint")
+	await wait(2.0)
+	var quick := ship.motion.length()
+	press("sprint", false)
+	press("forward", false)
+	check(ship.global_position.distance_to(from) > 12.0 and calm > 6.5 and quick > calm * 1.15, "sails %.1f m/s, %.1f with the run key" % [calm, quick])
+	press("down")
+	await wait(1.5)
+	press("down", false)
+	check(absf(ship.global_position.y - Ocean.height(ship.global_position.x, ship.global_position.z)) < 0.05 and not me().under, "a sailing boat never dives")
+	# From an awkward place: off to the side, the wrong way round.
+	yard._snap(ship, ShipDock.released_at(slip) + ShipDock.turn(slip) * Vector3(4.6, 0, 1.4), yard._yaw_of(slip) + 2.2)
+	ship.global_position.y = Ocean.height(ship.global_position.x, ship.global_position.z)
+	await wait(0.3)
+	check(yard.dock_for(ship) == slip, "the boat dock is offered from the side")
+	await tap("interact")
+	check(await until(func() -> bool: return ship.berth == Ship.Berth.HELD, 18.0), "came in from the side the wrong way round (%v, berth %d)" % [ShipDock.seen_from(slip, ship.global_position), ship.berth])
+	await _get_out("stepped onto the walkway from the boat", true)
+	check(me().global_position.y > 1.2, "with dry feet on the pier")
+	check(await _board(), "back aboard")
+	await tap("forward")
+	await wait(0.4)
+	# By hand: straight in with the bow first.
+	yard._snap(ship, ShipDock.released_at(slip) + ShipDock.turn(slip) * Vector3(0.1, 0, 3.4), yard._yaw_of(slip) + PI)
+	await wait(4.2)
+	press("forward")
+	await wait(0.55)
+	press("forward", false)
+	check(await until(func() -> bool: return ship.berth == Ship.Berth.HELD, 9.0), "drifting in slowly by hand ties up too (%v)" % ShipDock.seen_from(slip, ship.global_position))
+	await tap("forward")
+	await wait(0.4)
+	# The beach: get out onto the sand.
+	var beach := Vector3.ZERO
+	for z in range(-50, -20):
+		var p := Vector3(9, 0, z)
+		if world.terrain.height(p.x, p.z) > -0.95:
+			beach = p + Vector3(0, 0, -1.0)
+			break
+	yard._snap(ship, beach, PI)
+	press("forward")
+	await wait(1.5)
+	press("forward", false)
+	await wait(0.4)
+	check(ship.fits(ship.global_position), "runs softly onto the beach (%v)" % ship.global_position)
+	await _get_out("stepped out at the beach")
+	check(me().global_position.y > -0.1 and not me().swimming, "and can walk ashore (%v)" % me().global_position)
+	# Into the side of the pier at full speed.
+	yard._snap(ship, Vector3(-9, 0, -46), -PI / 2)
+	me().teleport(ship.global_position + Vector3(0.2, -0.4, 1.4))
+	await wait(0.3)
+	check(await _board(), "boarded from the water")
+	press("forward")
+	press("sprint")
+	await wait(3.0)
+	press("sprint", false)
+	press("forward", false)
+	check(ship.fits(ship.global_position) and ship.global_position.x < -0.8 and ship.scuffed, "bumps softly into the pier (%v)" % ship.global_position)
+	await _get_out("climbed from the boat straight onto the pier", true)
+	var was := ship.global_position
+	var other := yard._new_ship(yard._next_id, Vector3(40, -0.1, -90), 0.0)
+	check(other.kind == Ship.WALNUT and other.title == "Walnut", "a ship without a kind is a Walnut, as in older worlds")
+	world.save_world()
+	world.load_world()
+	await wait(0.3)
+	var kinds := {}
+	for s: Ship in yard.ships.values():
+		kinds[s.kind] = s
+	check(kinds.has(Ship.ACORN) and kinds.has(Ship.WALNUT) and kinds[Ship.ACORN].global_position.distance_to(was) < 0.5, "both ships come back from the save as what they are")
+	ship = kinds[Ship.ACORN]
+	slip = yard.dock_piece(ship.home)
+	me().teleport(Vector3(-0.6, 1.34, -51))
+	await wait(0.3)
+	yard.order(slip.id, "bell")
+	await wait(0.3)
+	check(ship.berth == Ship.Berth.HELD, "the bell brings the boat back to its dock")
+	var no := world.base.take_down(slip.id)
+	await wait(0.3)
+	check(no.is_empty() and not world.base.pieces.has(slip.id) and ship.berth == Ship.Berth.FREE, "taking the dock down leaves the boat afloat")
+
+
 func _mark(stage: String) -> void:
 	var file := FileAccess.open(sync.path_join(stage), FileAccess.WRITE)
 	file.store_string(stage)
@@ -396,7 +518,7 @@ func _network() -> void:
 		return
 	if role == "rider":
 		await wait(0.45)
-	check(Net.join("127.0.0.1:%d" % port) == "", "guest can join the protocol 5 host")
+	check(Net.join("127.0.0.1:%d" % port) == "", "guest can join the host")
 	if not await until(func() -> bool: return Net.active and yard.ships.size() == 1 and me() != null, 14.0):
 		check(false, "late joiner receives the Walnut")
 		return
@@ -412,9 +534,9 @@ func _network() -> void:
 		await wait(0.23)
 		yard.order(ship.id, "launch")
 		check(await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 5.0), "guest lowers from the pier")
-		press("back")
-		await wait(1.35)
-		press("back", false)
+		press("forward")
+		await wait(1.1)
+		press("forward", false)
 		await wait(0.80)
 		await until(func() -> bool: return yard._send_left < 0.026 and yard._send_left > 0.0, 0.6)
 		ship.sent += 1
@@ -422,9 +544,9 @@ func _network() -> void:
 		_mark("driver_ready")
 		check(await until(func() -> bool: return _seen("late_boarded") and ship.crew[1] > 0, 19.0), "driver sees the late guest in the cabin")
 		var at := ship.global_position
-		press("back")
-		await wait(2.1)
-		press("back", false)
+		press("forward")
+		await wait(1.2)
+		press("forward", false)
 		check(ship.global_position.distance_to(at) > 3.0, "guest steers locally over the network")
 		press("down")
 		await wait(2.2)

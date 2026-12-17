@@ -1,7 +1,7 @@
 class_name Ideas
 ## Ideas are shared by everyone in the world. The host keeps the bought set.
 
-const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Power"]
+const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Power"]
 
 # Each card has a column and a lane within its branch.
 static var LIST := {
@@ -14,8 +14,9 @@ static var LIST := {
 	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
 	"crystal": {"name": "Crystal light", "price": 120, "needs": "pods", "branch": "Home", "card": Vector2i(2, 0), "pieces": ["crystal_lamp"]},
-	"walnut": {"name": "The Walnut", "price": 360, "needs": "saw", "branch": "Workshop", "card": Vector2i(3, 0), "pieces": ["boathouse"]},
-	"walnut_pool": {"name": "Round pool", "price": 480, "needs": "pods", "branch": "Home", "card": Vector2i(2, 1), "pieces": ["walnut_pool"]},
+	"acorn": {"name": "Sailing boat", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
+	"walnut": {"name": "Submarine", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
+	"walnut_pool": {"name": "Submarine pool", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
 	"storage": {"name": "Big storage", "price": 40, "branch": "Home", "card": Vector2i(3, 0), "pieces": ["parts_shelf"], "recipes": ["big_pack"]},
 	"flowers": {"name": "Flower garden", "price": 25, "branch": "Garden", "card": Vector2i(0, 0), "pieces": ["flower_bed", "arch"]},
 	"traps": {"name": "Fish traps", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},

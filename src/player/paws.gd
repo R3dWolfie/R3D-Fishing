@@ -51,6 +51,9 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 			want[0] = rod.transform * (Vector3(-0.05, -0.085, 0.02) + Vector3(0, sin(_crank), cos(_crank)) * 0.035)
 	elif tool.visible:
 		want[1] = tool.transform * GRIPS.get(who.held, Vector3(0, -0.3, 0))
+		if who.held == "item":
+			var box := tool.mesh.get_aabb()
+			want[1] = tool.transform * Vector3(box.get_center().x, box.position.y, box.get_center().z) + Vector3(0.02, -0.03, 0.06)
 		sure[1] = true
 	if who.swimming:
 		# Out, round and forward again, faster when you go somewhere.

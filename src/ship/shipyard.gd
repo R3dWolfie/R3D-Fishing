@@ -7,8 +7,9 @@ signal said(text: String)
 
 const MAX_SHIPS := 24
 const SEND_EVERY := 0.067
-const BUILD_COST := {"plank": 26, "copper": 12, "glass": 10, "rope": 5, "gear": 3}
+const DOCK_REACH := 8.0             # how far off a ship can be brought in
 const UPGRADES := {
+	"fast": {"name": "Wider leaf", "detail": "Sails faster", "cost": {"plank": 4, "rope": 6, "fibre": 14}},
 	"shell": {"name": "Thicker shell", "detail": "Dive to 120 m", "cost": {"plank": 14, "copper": 12, "scrap": 6}},
 	"bright": {"name": "Stronger lantern", "detail": "Light farther ahead", "cost": {"glass": 5, "copper": 5, "crystal": 4}},
 	"roomy": {"name": "Bigger basket", "detail": "Carry 24 stacks", "cost": {"plank": 8, "fibre": 16, "rope": 4}},
@@ -239,9 +240,9 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_place(peer, player, receipt, data)
 		"build", "bell":
 			_dock_action(peer, player, receipt, id, action, data)
-		"board", "leave", "detach", "helm", "launch", "lamp":
+		"board", "leave", "detach", "helm", "launch", "lamp", "dock":
 			_crew_action(peer, player, id, action)
-		"write", "paint", "shell", "bright", "roomy", "put", "get":
+		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get":
 			_manage(peer, player, receipt, id, action, data)
 
 
@@ -274,15 +275,16 @@ func _dock_action(peer: int, player: Player, receipt: int, id: int, action: Stri
 		_result(peer, receipt, "Go to the dock")
 		return
 	if moored(id) != null:
-		_result(peer, receipt, "The cradle is in use")
+		_result(peer, receipt, "This dock is in use")
 		return
 	var home := home_ship(id)
+	var kind := ShipDock.ship_kind(dock.kind)
 	if action == "bell":
 		if home == null or home.occupied() or home.berth in [Ship.Berth.BUILDING, Ship.Berth.RISING, Ship.Berth.LOWERING]:
-			_result(peer, receipt, "The Walnut is away with its crew" if home != null else "No ship calls this dock home")
+			_result(peer, receipt, "%s is out with its crew" % home.title if home != null else "No ship calls this dock home")
 			return
-		if not home.fits(ShipDock.held_at(dock)):
-			_result(peer, receipt, "Clear the cradle first")
+		if not home.fits(ShipDock.held_at(dock), _yaw_of(dock)):
+			_result(peer, receipt, "Something is in the way at the dock")
 			return
 		_empty_cradle(home)
 		_snap(home, ShipDock.held_at(dock), _yaw_of(dock))
@@ -292,13 +294,13 @@ func _dock_action(peer: int, player: Player, receipt: int, id: int, action: Stri
 	if home != null or ships.size() >= MAX_SHIPS:
 		_result(peer, receipt, "Ring for your ship" if home != null else "This world has room for %d ships" % MAX_SHIPS)
 		return
-	if not _pay(peer, receipt, price(BUILD_COST), data, player.global_position):
+	if not _pay(peer, receipt, price(Ship.KINDS[kind].cost), data, player.global_position):
 		return
-	var ship := _new_ship(_next_id, ShipDock.held_at(dock), _yaw_of(dock))
+	var ship := _new_ship(_next_id, ShipDock.held_at(dock), _yaw_of(dock), kind)
 	ship.home = id
 	ship.dock = id
 	ship.berth = Ship.Berth.BUILDING
-	ship.build_left = Ship.BUILD_SECONDS
+	ship.build_left = ship.spec.seconds
 	ship.look_finished()
 	homes[id] = ship
 	berths[id] = ship
@@ -346,13 +348,21 @@ func _crew_action(peer: int, player: Player, id: int, action: String) -> void:
 		_new_helm(ship)
 		_publish(ship)
 	elif action == "launch" and seat == 0 and ship.berth == Ship.Berth.HELD:
-		if not _lower(ship):
-			_result(peer, 0, "Clear the water under the cradle")
+		if not ship.dives():
+			_release(ship)
+		elif not _lower(ship):
+			_result(peer, 0, "Clear the water under the ship first")
+	elif action == "dock" and seat == 0 and ship.berth == Ship.Berth.FREE:
+		var dock := dock_for(ship)
+		if dock == null:
+			_result(peer, 0, "Come closer to the dock")
+		elif not _start_lift(ship, dock):
+			_result(peer, 0, "Something is in the way at the dock")
 	elif action == "lamp" and seat == 0:
 		ship.lamp = not ship.lamp
 		ship.look_finished()
 		_publish(ship)
-		_effect_at("lamp", ship.global_position + ship.basis * WalnutModel.LAMP)
+		_effect_at("lamp", ship.global_position + ship.basis * ship.lamp_at())
 
 
 func _new_helm(ship: Ship) -> void:
@@ -409,7 +419,7 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 		if data.get("text") is not String or data.text.length() > 80:
 			return
 		var words := Base.sign_text(data.text.replace("\n", " ").replace("\r", " ").replace("\t", " "), 24)
-		ship.title = words if not words.is_empty() else "Walnut"
+		ship.title = words if not words.is_empty() else str(ship.spec.name)
 	elif action == "paint":
 		var color: Variant = data.get("color")
 		if color is not int or color < -1 or color >= Items.FLOWERS.size():
@@ -420,7 +430,7 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 			return
 		ship.paint = color
 	else:
-		if ship.get(action):
+		if ship.get(action) or not action in ship.spec.upgrades:
 			_result(peer, receipt, "That upgrade is already fitted")
 			return
 		if not _pay(peer, receipt, price(UPGRADES[action].cost), data, player.global_position):
@@ -446,7 +456,7 @@ func exit_at(ship: Ship, seat: int) -> Vector3:
 	var from := ship.global_position
 	if ship.berth == Ship.Berth.HELD and dock != null:
 		var options: Array[Vector3] = []
-		if dock.kind == ShipDock.HOUSE:
+		if ShipDock.on_surface(dock.kind):
 			options.append_array([Vector3(0, 0, -1.88), Vector3(-0.69, 0, -1.88), Vector3(0.69, 0, -1.88), Vector3(-1.34, 0, 0), Vector3(1.34, 0, 0)])
 		else:
 			for dir: Vector3i in Pieces.DIRS:
@@ -461,11 +471,35 @@ func exit_at(ship: Ship, seat: int) -> Vector3:
 			var at := dock.at() + ShipDock.turn(dock) * option + Vector3.UP * 0.035
 			if _exit_clear(from + Vector3.UP * 1.08, at) and not world.base.is_wet(at + Vector3.UP * 0.5):
 				return at
+	var shore := _dry_spot(ship)
+	if shore != Vector3.INF:
+		return shore
 	var side := -1.0 if seat in [0, 2] else 1.0
 	for distance: float in [1.59, 2.15, 0.68]:
 		for offset: Vector3 in [Vector3(side, 0, 0), Vector3(-side, 0, 0), Vector3.BACK, Vector3.FORWARD, Vector3.UP, Vector3.DOWN]:
 			var at := from + ship.basis * (offset * distance) - Vector3.UP * 0.50
 			if _exit_clear(from + Vector3.UP * 0.26, at):
+				return at
+	return Vector3.INF
+
+
+## Somewhere to step off with dry feet: a beach, a pier, somebody's floor.
+func _dry_spot(ship: Ship) -> Vector3:
+	var from := ship.global_position
+	if not ship.at_surface():
+		return Vector3.INF
+	var space := get_world_3d().direct_space_state
+	for distance: float in [1.7, 2.3, 2.9, 3.6, 4.3]:
+		for i in 12:
+			var out := ship.basis * Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0)
+			var high := from + out * distance + Vector3.UP * 1.9
+			if world.is_rock(high) or not _visible_from(from + Vector3.UP * 1.1, high):
+				continue
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(high, high - Vector3.UP * 2.6, World.SOLID))
+			if hit.is_empty() or hit.normal.y < 0.75 or hit.position.y < ship.waterline(hit.position) + 0.05:
+				continue
+			var at: Vector3 = hit.position + Vector3.UP * 0.035
+			if _exit_clear(from + Vector3.UP * 1.1, at):
 				return at
 	return Vector3.INF
 
@@ -481,9 +515,53 @@ func _exit_clear(from: Vector3, at: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() and _visible_from(from, mid, q.collision_mask)
 
 
+## Ships lie with the bow out to sea, so you can go straight off.
 func _yaw_of(dock: Base.Piece) -> float:
-	var forward := ShipDock.turn(dock) * Vector3.FORWARD
-	return atan2(-forward.x, -forward.z)
+	var out := ShipDock.turn(dock) * Vector3.BACK
+	return atan2(-out.x, -out.z)
+
+
+## A long boat that's already in its slip has no room to turn round.
+func _berth_yaw(ship: Ship, dock: Base.Piece) -> float:
+	var yaw := _yaw_of(dock)
+	if dock.kind == ShipDock.SLIP and absf(angle_difference(ship.rotation.y, yaw)) > PI / 2 and _in_slip(ship, dock):
+		return wrapf(yaw + PI, -PI, PI)
+	return yaw
+
+
+func _in_slip(ship: Ship, dock: Base.Piece) -> bool:
+	var seen := ShipDock.seen_from(dock, ship.global_position)
+	return absf(seen.x) < 0.5 and seen.z < 1.8 and seen.z > -0.6
+
+
+## The free dock a ship could come into from here, or null.
+func dock_for(ship: Ship) -> Base.Piece:
+	if ship.berth != Ship.Berth.FREE:
+		return null
+	var at := ship.global_position
+	var c := Pieces.cell_of(at)
+	var best: Base.Piece = null
+	var closest := DOCK_REACH * DOCK_REACH
+	for dx in range(-3, 4):
+		for dz in range(-3, 4):
+			for dy in (range(0, 5) if ship.dives() and not ship.at_surface() else [0]):
+				for slot in 2:
+					var cell := Vector3i(c.x + dx, (c.y + dy) if slot == 0 else 0, c.z + dz)
+					var p := world.base.piece_in(Base.key(cell, slot))
+					if p == null or not ShipDock.is_dock(p.kind) or ShipDock.ship_kind(p.kind) != ship.kind or berths.has(p.id) or _removing.has(p.id):
+						continue
+					var far := at.distance_squared_to(ShipDock.released_at(p))
+					if far >= closest:
+						continue
+					if ShipDock.on_surface(p.kind):
+						# Not from behind, through the walkway.
+						if not ship.at_surface() or ShipDock.seen_from(p, at).z < 0.1 and not _in_slip(ship, p):
+							continue
+					elif at.y > p.at().y - 0.9:
+						continue
+					best = p
+					closest = far
+	return best
 
 
 func near_pool(at: Vector3) -> bool:
@@ -496,40 +574,36 @@ func near_pool(at: Vector3) -> bool:
 	return false
 
 
+## Coming in slowly by hand works too.
 func _catch_dock(ship: Ship) -> void:
-	if _time < ship.clear_until or ship.motion.length_squared() > 8.0:
+	if _time < ship.clear_until or ship.motion.length_squared() > 4.0:
 		return
-	var at := ship.global_position
-	var c := Pieces.cell_of(at)
-	var p := world.base.piece_in(Base.key(Vector3i(c.x, 0, c.z), 1))
-	if p != null and p.kind == ShipDock.HOUSE and ship.motion.length_squared() < 2.25:
-		var local := ShipDock.turn(p).inverse() * (at - ShipDock.released_at(p))
-		if absf(local.x) <= 0.20 and absf(local.y) < 0.36 and local.z > -0.20 and local.z < 0.49 and absf(angle_difference(ship.rotation.y, _yaw_of(p))) < 0.68:
-			_start_lift(ship, p)
-	elif ship.motion.y > 0.04 and Vector2(ship.motion.x, ship.motion.z).length_squared() < 1.45:
-		p = world.base.piece_in(Base.key(c + Vector3i.UP, 0))
-		if p != null and p.kind == ShipDock.POOL:
-			var local := at - ShipDock.released_at(p)
-			if Vector2(local.x, local.z).length_squared() < 0.25 and local.y > -0.58 and local.y < 0.32:
-				_start_lift(ship, p)
+	var dock := dock_for(ship)
+	if dock == null:
+		return
+	var off := ship.global_position - ShipDock.released_at(dock)
+	var flat := Vector2(off.x, off.z).length()
+	if ShipDock.on_surface(dock.kind):
+		if flat < 0.75 and _in_slip(ship, dock):
+			_start_lift(ship, dock)
+	elif ship.motion.y > 0.04 and flat < 0.6 and off.y > -0.8:
+		_start_lift(ship, dock)
 
 
-func _start_lift(ship: Ship, dock: Base.Piece) -> void:
+func _start_lift(ship: Ship, dock: Base.Piece) -> bool:
 	if berths.has(dock.id) or _removing.has(dock.id):
-		return
-	var release := ShipDock.released_at(dock)
-	var mid := Vector3(release.x, ship.global_position.y, release.z)
-	if ship.sweep(ship.global_position, mid - ship.global_position).distance_to(mid) > 0.04:
-		return
-	if not ship.fits(ShipDock.held_at(dock)):
-		return
+		return false
+	if not ship.fits(ShipDock.held_at(dock), _berth_yaw(ship, dock)):
+		return false
 	ship.berth = Ship.Berth.RISING
 	ship.dock = dock.id
 	ship.blocked_since = -1.0
 	berths[dock.id] = ship
 	ship.motion = Vector3.ZERO
+	ship.spin = 0.0
 	_new_helm(ship)
 	_publish(ship)
+	return true
 
 
 func _hold(ship: Ship, dock: Base.Piece) -> void:
@@ -548,6 +622,9 @@ func _lower(ship: Ship) -> bool:
 	var dock := dock_piece(ship.dock)
 	if dock == null:
 		return false
+	if not ship.dives():
+		_release(ship)
+		return true
 	var target := ShipDock.released_at(dock)
 	if not ship.fits(target) or ship.sweep(ship.global_position, target - ship.global_position).distance_to(target) > 0.06:
 		return false
@@ -564,6 +641,7 @@ func _empty_cradle(ship: Ship) -> void:
 	var dock := dock_piece(ship.dock)
 	if dock != null:
 		ShipDock.show_lift(dock, -1.62)
+		ShipDock.tie(dock, null)
 		berths.erase(dock.id)
 	ship.dock = 0
 
@@ -591,14 +669,16 @@ func take_down(dock: Base.Piece, peer: int) -> String:
 	if player == null or not near(player, dock.at(), Builder.REACH + 0.6):
 		return "Too far away"
 	if _removing.has(dock.id):
-		return "The cradle is lowering"
+		return "The ship is coming down first"
 	var ship := moored(dock.id)
 	if ship == null:
 		_remove_dock(dock.id, peer)
 	elif ship.berth != Ship.Berth.HELD:
-		return "Wait for the cradle"
+		return "Wait until the ship is in"
 	elif not _lower(ship):
-		return "Clear the water under the cradle first"
+		return "Clear the water under the ship first"
+	elif not ship.dives():
+		_remove_dock(dock.id, peer)
 	else:
 		_removing[dock.id] = peer
 	return ""
@@ -618,34 +698,77 @@ func _remove_dock(id: int, peer: int) -> void:
 	world.base.remove_dock(dock, peer, _guests())
 
 
+## The next point on the way in: line up outside, come in, go up.
+func _way_in(ship: Ship, dock: Base.Piece) -> Vector3:
+	var from := ship.global_position
+	var enter := ShipDock.released_at(dock)
+	if dock.kind == ShipDock.POOL:
+		var aside := Vector2(enter.x - from.x, enter.z - from.z).length()
+		if aside < 0.03:
+			return ShipDock.held_at(dock)
+		return Vector3(enter.x, enter.y, enter.z) if from.y < enter.y + 0.12 else Vector3(from.x, enter.y, from.z)
+	var seen := ShipDock.seen_from(dock, from)
+	var to := seen
+	var straight := ship.dives() or absf(angle_difference(ship.rotation.y, _berth_yaw(ship, dock))) < 0.06
+	if _in_slip(ship, dock) and absf(seen.x) > 0.04:
+		to.x = 0.0
+	elif absf(seen.x) > 0.05 or not straight and not _in_slip(ship, dock):
+		to.z = maxf(seen.z, ShipDock.LANE)
+		if seen.z > ShipDock.LANE - 0.15:
+			to.x = 0.0
+	else:
+		to = ShipDock.seen_from(dock, enter)
+	var out := dock.at() + ShipDock.turn(dock) * to
+	out.y = ship.waterline(out) - ship.float_set()
+	if Vector2(from.x - enter.x, from.z - enter.z).length() < 0.03:
+		return ShipDock.held_at(dock)
+	return out
+
+
 func _lift_tick(ship: Ship, delta: float) -> void:
 	var dock := dock_piece(ship.dock)
 	if dock == null:
 		_release(ship)
 		return
 	var down := ship.berth == Ship.Berth.LOWERING
-	var target := ShipDock.released_at(dock) if down else ShipDock.held_at(dock)
 	var from := ship.global_position
-	if not down and Vector2(target.x - from.x, target.z - from.z).length_squared() > 0.0002:
-		target.y = from.y
-	var powered := _power(dock.id, delta * 4.0)
-	var step := (target - from).limit_length(delta * (0.67 if down else 0.81 + 0.86 * powered))
+	var target := ShipDock.released_at(dock) if down else _way_in(ship, dock)
+	var final := ShipDock.released_at(dock) if down else ShipDock.held_at(dock)
+	var up := absf(target.x - from.x) + absf(target.z - from.z) < 0.04
+	var powered := _power(dock.id, delta * 4.0) if up and ship.dives() else 0.0
+	var pace := (0.67 if down else 0.81 + 0.86 * powered) if up else 2.4
+	if not up and ShipDock.on_surface(dock.kind) and _in_slip(ship, dock):
+		pace = 1.3
+	var wanted := (target - from).limit_length(delta * pace)
+	# Set off and arrive softly.
+	ship.motion = ship.motion.lerp(wanted / maxf(delta, 0.001), 1.0 - exp(-4.0 * delta)).limit_length(pace)
+	var step := wanted if up else (ship.motion * delta).limit_length(from.distance_to(target))
 	var arrived := ship.sweep(from, step)
+	if not ship.dives():
+		arrived.y = ship.waterline(arrived)
 	ship.global_position = arrived
-	ship.rotation.y = rotate_toward(ship.rotation.y, _yaw_of(dock), delta * 1.2)
-	if arrived.distance_squared_to(target) < 0.001 and absf(target.y - (ShipDock.released_at(dock).y if down else ShipDock.held_at(dock).y)) < 0.01:
+	var yaw := rotate_toward(ship.rotation.y, _berth_yaw(ship, dock), delta * (1.2 if ship.dives() else 1.0))
+	var turned := 0.0
+	if ship.dives() or _in_slip(ship, dock) or ship.fits(arrived, yaw):
+		turned = absf(angle_difference(ship.rotation.y, yaw))
+		ship.rotation.y = yaw
+	if arrived.distance_squared_to(final) < 0.001:
+		ship.motion = Vector3.ZERO
 		if down:
 			_release(ship)
 		else:
 			_hold(ship, dock)
-	if arrived.distance_squared_to(from) < 0.0000001 and step.length_squared() > 0.00001:
+		return
+	if Vector2(arrived.x - from.x, arrived.z - from.z).length_squared() < 0.0000001 and (not up or absf(arrived.y - from.y) < 0.0003) and turned < 0.0001:
 		if ship.blocked_since < 0.0:
 			ship.blocked_since = _time
 		elif _time - ship.blocked_since > 2.0:
 			var peer: int = _removing.get(dock.id, 0)
 			_removing.erase(dock.id)
+			if peer == 0:
+				peer = ship.crew[0]
 			if peer > 0:
-				_result(peer, 0, "Something is in the cradle's way")
+				_result(peer, 0, "Something is in the way at the dock")
 			if down:
 				ship.berth = Ship.Berth.RISING
 				ship.blocked_since = -1.0
@@ -684,7 +807,7 @@ func _physics_process(delta: float) -> void:
 	for ship: Ship in ships.values():
 		var i_drive := ship == my_ship and ship.crew[0] == me.id
 		if ship.berth == Ship.Berth.FREE and i_drive:
-			var bump := ship.pilot(delta, move, rise)
+			var bump := ship.pilot(delta, move, rise, me.can_rush())
 			if bump and ship.motion.length_squared() < 1.0 and move.length_squared() > 0.3:
 				ship.creak()
 			if host and bump and not ship.scuffed:
@@ -702,8 +825,9 @@ func _physics_process(delta: float) -> void:
 			_host_tick(ship, delta, i_drive, send)
 		if ship.dock > 0:
 			var dock := dock_piece(ship.dock)
-			if dock != null and dock.parts.has("wheel"):
+			if dock != null:
 				ShipDock.show_lift(dock, ship.global_position.y - dock.at().y)
+				ShipDock.tie(dock, ship)
 	if host and send:
 		_send_motion()
 
@@ -726,6 +850,8 @@ func _host_tick(ship: Ship, delta: float, i_drive: bool, send: bool) -> void:
 			_catch_dock(ship)
 	elif ship.berth == Ship.Berth.BUILDING:
 		ship.build_left = maxf(ship.build_left - delta, 0.0)
+		if not ship.dives():
+			ship.global_position.y = ship.waterline(ship.global_position)
 		if is_zero_approx(ship.build_left):
 			var dock := dock_piece(ship.dock)
 			if dock != null:
@@ -734,8 +860,11 @@ func _host_tick(ship: Ship, delta: float, i_drive: bool, send: bool) -> void:
 				_release(ship)
 	elif ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
 		_lift_tick(ship, delta)
-	elif send and ship.jar < 0.999:
-		ship.jar = minf(1.0, ship.jar + 0.07 * _power(ship.dock, SEND_EVERY * 2.0))
+	else:
+		if not ship.dives():
+			ship.global_position.y = ship.waterline(ship.global_position)
+		if send and ship.jar < 0.999:
+			ship.jar = minf(1.0, ship.jar + 0.07 * _power(ship.dock, SEND_EVERY * 2.0))
 	if ship.lamp and ship.berth == Ship.Berth.FREE:
 		ship.jar = maxf(0.0, ship.jar - delta * 0.0018)
 
@@ -775,14 +904,14 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 	var step := to - from
 	var horizontal := Vector2(step.x, step.z)
 	var turn := angle_difference(ship.rotation.y, yaw)
-	if horizontal.length() > (ship.top_speed() + 0.32) * elapsed + 0.075 or absf(step.y) > 4.0 * elapsed + 0.06 or absf(turn) > Ship.TURN_RATE * elapsed + 0.065:
+	if horizontal.length() > (ship.speed_limit() + 0.32) * elapsed + 0.075 or absf(step.y) > 4.0 * elapsed + 0.06 or absf(turn) > float(ship.spec.turn) * elapsed + 0.065:
 		_correct.rpc_id(peer, id, lease, seq, from, ship.rotation.y)
 		return
 	var target := ship.limits(to)
 	var arrived := ship.sweep(from, target - from)
 	ship.global_position = arrived
 	ship.rotation.y = yaw
-	ship.motion = ((arrived - from) / elapsed).limit_length(ship.top_speed() + 1.0)
+	ship.motion = ((arrived - from) / elapsed).limit_length(ship.speed_limit() + 1.0)
 	ship.spin = -turn / elapsed
 	ship.last_pilot = _time
 	var blocked := arrived.distance_squared_to(to) > 0.0064
@@ -856,10 +985,13 @@ func _effect(effect: String, at: Vector3) -> void:
 			world.sealife.call_out(at)
 
 
-func _new_ship(id: int, at: Vector3, yaw: float) -> Ship:
+func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
 	var ship := Ship.new()
 	ship.id = id
-	ship.name = "Walnut%d" % id
+	ship.kind = kind if Ship.KINDS.has(kind) else Ship.WALNUT
+	ship.spec = Ship.KINDS[ship.kind]
+	ship.title = ship.spec.name
+	ship.name = "Ship%d" % id
 	ship.yard = self
 	ship.position = at
 	ship.rotation.y = yaw
@@ -886,8 +1018,8 @@ func _snap(ship: Ship, at: Vector3, yaw: float) -> void:
 
 
 func _card(ship: Ship) -> Dictionary:
-	return {"id": ship.id, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
-		"paint": ship.paint, "items": ship.items.duplicate(), "shell": ship.shell, "bright": ship.bright,
+	return {"id": ship.id, "kind": ship.kind, "fast": ship.fast, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
+		"paint": ship.paint, "items": ship.items.duplicate(), "away": ship.away.duplicate(), "shell": ship.shell, "bright": ship.bright,
 		"roomy": ship.roomy, "scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
 		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left}
 
@@ -909,7 +1041,7 @@ func _ship_card(data: Dictionary, crew: PackedInt32Array, lease: int) -> void:
 	var id: int = data.id
 	var ship: Ship = ships.get(id)
 	if ship == null:
-		ship = _new_ship(id, data.at, data.yaw)
+		ship = _new_ship(id, data.at, data.yaw, str(data.get("kind", Ship.WALNUT)))
 	elif lease != ship.lease or ship.berth != data.berth or ship.global_position.distance_to(data.at) > 6.0:
 		_snap(ship, data.at, data.yaw)
 	for peer: int in ship.crew:
@@ -936,20 +1068,31 @@ func _ship_card(data: Dictionary, crew: PackedInt32Array, lease: int) -> void:
 
 
 func _apply(ship: Ship, data: Dictionary) -> void:
-	ship.title = data.get("title", "Walnut")
+	ship.title = data.get("title", ship.spec.name)
+	ship.fast = data.get("fast", false)
 	ship.paint = clampi(data.get("paint", -1), -1, Items.FLOWERS.size() - 1)
 	ship.shell = data.get("shell", false)
 	ship.bright = data.get("bright", false)
 	ship.roomy = data.get("roomy", false)
 	var cargo: Variant = data.get("items", {})
-	ship.items = cargo if _good_items(cargo, ship.slots()) else {}
+	var aside: Variant = data.get("away", {})
+	ship.items = {}
+	ship.away = {}
+	for from: Variant in [cargo, aside]:
+		if from is not Dictionary or from.size() > 40:
+			continue
+		for item: Variant in from:
+			if _good_items({item: from[item]}, 99):
+				ship.items[item] = ship.items.get(item, 0) + from[item]
+			elif item is String and item.length() <= 64 and not Items.LIST.has(item) and from[item] is int and from[item] > 0:
+				ship.away[item] = from[item]
 	ship.scuffed = data.get("scuffed", false)
 	ship.lamp = data.get("lamp", false)
 	ship.jar = clampf(data.get("jar", 1.0), 0.0, 1.0)
 	ship.home = data.get("home", 0)
 	ship.dock = data.get("dock", 0)
 	ship.berth = clampi(data.get("berth", 0), 0, Ship.Berth.LOWERING) as Ship.Berth
-	ship.build_left = clampf(data.get("left", 0.0), 0.0, Ship.BUILD_SECONDS)
+	ship.build_left = clampf(data.get("left", 0.0), 0.0, float(ship.spec.seconds))
 	if ship.home > 0:
 		homes[ship.home] = ship
 	if ship.dock > 0:
@@ -979,13 +1122,14 @@ func load_state(list: Array) -> void:
 			data["home"] = 0
 		var dock_id: Variant = data.get("dock", 0)
 		var dock := dock_piece(dock_id) if dock_id is int else null
-		if dock == null or berths.has(dock_id):
+		var kind := str(data.get("kind", Ship.WALNUT))
+		if dock == null or berths.has(dock_id) or ShipDock.ship_kind(dock.kind) != kind:
 			data["dock"] = 0
 			data["berth"] = Ship.Berth.FREE
 		else:
 			at = ShipDock.held_at(dock)
-			yaw = _yaw_of(dock)
+			yaw = _yaw_of(dock) if kind != Ship.ACORN or absf(angle_difference(yaw, _yaw_of(dock))) < PI / 2 else wrapf(_yaw_of(dock) + PI, -PI, PI)
 			if data.get("berth") != Ship.Berth.BUILDING:
 				data["berth"] = Ship.Berth.HELD
-		var ship := _new_ship(id, at, yaw)
+		var ship := _new_ship(id, at, yaw, kind)
 		_apply(ship, data)

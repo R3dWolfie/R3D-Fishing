@@ -33,7 +33,8 @@ var line := Line.NONE
 var bobber := Vector3.ZERO
 var hook := Vector3.ZERO
 var tension := 0.0
-var held := "rod"            # which hotbar tool
+var held := "rod"            # a tool from Items.HOTBAR, "item" or "hand"
+var held_item := ""          # what it is, for "item"
 var swinging := false
 var asleep := false
 var sitting := false
@@ -66,7 +67,8 @@ var view_rod: RodModel
 var hands: Hands
 var can_water := 0
 var bed_id := 0
-var last_held := "hammer"
+var last_hot := 0
+var _slot := "?"                 # the hotbar entry we last took up
 
 var net_position := Vector3.ZERO
 var last_heard := 0
@@ -379,8 +381,13 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 	yaw = wrapf(yaw + angle_difference(_ship_heading, ship.rotation.y), -PI, PI)
 	_ship_heading = ship.rotation.y
 	velocity = Vector3.ZERO
-	swimming = seat >= 2 and not ship.at_surface() and ship.berth != Ship.Berth.HELD
+	swimming = not ship.in_cabin(seat) and not ship.at_surface() and ship.berth != Ship.Berth.HELD
+	lure = Save.tools.has("lure")
 	_choose_tool()
+	# Whoever steers has the ship's lantern on this key.
+	if seat > 0 and not frozen and Controls.tapped("lamp"):
+		lamp = not lamp
+		Sfx.play("click", -6.0)
 	_get_hungry(delta)
 	_breathe(delta)
 
@@ -727,14 +734,14 @@ func _walk(move: Vector2, delta: float) -> void:
 
 func can_fish_aboard() -> bool:
 	var ship := world.shipyard.aboard(id)
-	return ship == null or (ship.rider(id) >= 2 and ship.at_surface())
+	return ship == null or ship.can_fish(ship.rider(id))
 
 
 func _breathe(delta: float) -> void:
 	var at := eye()
 	depth = Ocean.height(at.x, at.z) - at.y
 	var ship := world.shipyard.aboard(id)
-	var in_cabin := ship != null and ship.rider(id) < 2
+	var in_cabin := ship != null and ship.in_cabin(ship.rider(id))
 	var now_under := world.base.is_wet(at) and not in_cabin
 	if now_under != under:
 		under = now_under
@@ -748,8 +755,9 @@ func _breathe(delta: float) -> void:
 		var rate := 1.0 + depth / (34.0 if Save.tools.has("rebreather") else 20.0)
 		if can_rush() and velocity.length() > 2.0:
 			rate *= 1.4
-		if companion != null and companion.mounted:
-			rate *= 0.6
+		# Holding on to a big friend takes no breath at all.
+		if companion != null and companion.mounted or riding != null:
+			rate = 0.0
 		if world.lurker.gives_air(at):
 			oxygen = minf(full, oxygen + delta * 4.0)
 		else:
@@ -763,23 +771,114 @@ func _breathe(delta: float) -> void:
 func _choose_tool() -> void:
 	if frozen:
 		return
-	for i in Items.HOTBAR.size():
+	for i in Hotbar.SIZE:
 		if Controls.tapped("slot%d" % (i + 1)):
-			hold(Items.HOTBAR[i])
+			pick(i)
 	if Controls.tapped("last_tool"):
-		hold(last_held)
+		pick(last_hot)
+	# With a line in the water the wheel moves the hook instead.
+	var turn := Controls.scrolled()
+	if turn != 0 and angler.state == Angler.State.IDLE:
+		pick(posmod(Save.hot + turn, Hotbar.SIZE))
+	if not Hotbar.have(Hotbar.now()):
+		Hotbar.tidy()
+	if Hotbar.now() != _slot:
+		_take_up()
+
+
+## Takes out whatever is in a place of the hotbar.
+func pick(at: int) -> void:
+	if at != Save.hot:
+		last_hot = Save.hot
+		Save.hot = at
+	_take_up()
+
+
+func _take_up() -> void:
+	var was := held + held_item
+	_slot = Hotbar.now()
+	held_item = ""
+	var build := ""
+	if _slot.is_empty() or not Hotbar.have(_slot):
+		held = "hand"
+	elif _slot.begins_with("piece:"):
+		held = "hammer"
+		build = _slot.trim_prefix("piece:")
+		if Save.tool_for("hammer").is_empty():
+			held = "hand"
+			angler.message.emit("You need a hammer to build")
+	elif _slot in Items.HOTBAR:
+		held = _slot
+		build = hands.builder.chosen
+	else:
+		held = "item"
+		held_item = _slot
+		build = Items.LIST[_slot].get("place", "")
+	if building():
+		hands.builder.take(build)
+	if held + held_item != was:
+		angler.cancel()
+		Sfx.play("click", -10.0)
+		_tell_held()
+
+
+## With a hammer, or with something in hand that can be put down.
+func building() -> bool:
+	return held == "hammer" or held == "item" and Items.LIST.get(held_item, {}).has("place")
 
 
 ## Takes a tool in hand. Says no if we don't own one.
-func hold(slot: String) -> bool:
-	if Save.tool_for(slot).is_empty():
-		return false
-	if held != slot:
-		last_held = held
-		held = slot
-		angler.cancel()
-		Sfx.play("click", -10.0)
+func hold(tool: String) -> bool:
+	return _hold(tool) if not Save.tool_for(tool).is_empty() else false
+
+
+## The same for anything in the pack that can be held.
+func hold_item(item: String) -> bool:
+	return _hold(item) if Hotbar.fits(item) and Hotbar.have(item) else false
+
+
+func _hold(entry: String) -> bool:
+	var at := Hotbar.add(entry)
+	if at < 0:
+		# No room: it takes the place of what's out now.
+		at = Save.hot
+		Save.hotbar[at] = entry
+	Save.touch()
+	if at != Save.hot or _slot != entry:
+		pick(at)
 	return true
+
+
+## Others see what's in our paws. Tools go with our movements, this is for the rest.
+func _tell_held() -> void:
+	if local and multiplayer.get_peers().size() > 0:
+		_holds.rpc(held_item)
+
+
+@rpc("any_peer", "reliable")
+func _holds(item: String) -> void:
+	if multiplayer.get_remote_sender_id() == id and item.length() <= 64:
+		held_item = item if Items.LIST.has(item) else ""
+
+
+## One number for what's held, for the packet that says where we are.
+func held_code() -> int:
+	return Items.HOTBAR.find(held) if held in Items.HOTBAR else (62 if held == "item" else 63)
+
+
+func see_held(code: int) -> void:
+	held = Items.HOTBAR[code] if code >= 0 and code < Items.HOTBAR.size() else ("item" if code == 62 else "hand")
+
+
+func eat_held() -> void:
+	var info: Dictionary = Items.LIST.get(held_item, {})
+	if not info.has("food"):
+		return
+	if Save.food > 97.0 and not info.has("buff"):
+		angler.message.emit("You're full")
+	elif Save.eat(held_item):
+		swing()
+		Sfx.play("eat", -4.0)
 
 
 func speak(text: String) -> void:
@@ -819,7 +918,8 @@ func _get_hungry(delta: float) -> void:
 		Save.food = maxf(Save.food, 60.0)
 	if Save.buffs.has("full"):
 		rate *= 0.5
-	if can_rush() and velocity.length() > 2.0:
+	var ship := world.shipyard.aboard(id)
+	if can_rush() and (velocity.length() > 2.0 or ship != null and ship.crew[0] == id and ship.motion.length() > 2.0):
 		rate *= 1.3
 	Save.food = maxf(0.0, Save.food - rate * delta)
 	for b: String in Save.buffs.keys():
@@ -878,8 +978,8 @@ func _process(delta: float) -> void:
 		_critter.asleep = asleep
 		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
-		var inside := ship != null and ship.rider(id) < 2
-		_critter.sitting = sitting or inside
+		var inside := ship != null and ship.in_cabin(ship.rider(id))
+		_critter.sitting = sitting or ship != null and ship.sits(ship.rider(id))
 		_critter.scale = Vector3.ONE * (Ship.SNUG if inside else 1.0)
 		_critter.position.y = Ship.CUSHION if inside else 0.0
 		_show_tool(delta)
@@ -895,7 +995,8 @@ func _process(delta: float) -> void:
 
 ## Our own body under our own eyes, for when we look down, and the shadow it throws.
 func _stand(delta: float, ship: Ship) -> void:
-	var inside := ship != null and ship.rider(id) < 2
+	var inside := ship != null and ship.in_cabin(ship.rider(id))
+	var seated := sitting or ship != null and ship.sits(ship.rider(id))
 	var mounted := companion != null and companion.mounted
 	var at := get_global_transform_interpolated().origin
 	if ship != null:
@@ -910,9 +1011,9 @@ func _stand(delta: float, ship: Ship) -> void:
 	for c: Critter in [_critter, _shadow]:
 		c.global_transform = Transform3D(turn.scaled(Vector3.ONE * (Ship.SNUG if inside else 1.0)), at)
 		c.pace = pace
-	_critter.visible = not (swimming or asleep or Controls.clean or riding != null or ship != null and not inside)
-	_critter.sitting = sitting or inside or mounted
-	_shadow.sitting = sitting or inside
+	_critter.visible = not (swimming or asleep or Controls.clean or riding != null or ship != null and not seated)
+	_critter.sitting = seated or mounted
+	_shadow.sitting = seated
 	_shadow.riding = mounted
 	_shadow.swimming = swimming and not mounted
 	_shadow.asleep = asleep
@@ -920,11 +1021,11 @@ func _stand(delta: float, ship: Ship) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = world.shipyard.aboard(id) == null and held != "rod" and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
-	if _shown_tool != held and held != "rod":
-		_shown_tool = held
-		var id := held
-		if local:
+	mi.visible = world.shipyard.aboard(id) == null and not held in ["rod", "hand"] and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held not in ["pick", "hammer"])
+	if _shown_tool != held + held_item and held not in ["rod", "hand"] and (held != "item" or held_item):
+		_shown_tool = held + held_item
+		var id := held_item if held == "item" else held
+		if local and held != "item":
 			id = Save.tool_for(held)
 		mi.mesh = Items.mesh_of(id if id else held)
 	if swinging and not local and _swing <= 0.0:
@@ -941,8 +1042,16 @@ func _show_tool(delta: float) -> void:
 		if held == "can":
 			mi.position = Vector3(0.42, -0.4, -0.8)
 			mi.rotation_degrees = Vector3(0, 100, s * 45.0)
+		elif held == "item":
+			# Whatever it is, it sits in the paw at about the same size.
+			var box := mi.mesh.get_aabb()
+			var fit := 0.30 / maxf(box.get_longest_axis_size(), 0.01)
+			mi.scale = Vector3.ONE * fit
+			mi.rotation_degrees = Vector3(4 - s * 30, 28, 0)
+			mi.position = Vector3(0.40 - s * 0.12, -0.27 + s * 0.05, -0.70 - s * 0.10) - mi.basis * box.get_center()
 	else:
 		mi.rotation_degrees.x = -25 - s * 80
+		mi.scale = Vector3.ONE * (0.75 if held != "item" or mi.mesh == null else 0.42 / maxf(mi.mesh.get_aabb().get_longest_axis_size(), 0.01))
 
 
 func _camera(delta: float) -> void:

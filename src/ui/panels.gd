@@ -12,6 +12,8 @@ const IDEA_WIDTH := 835
 
 var world: World
 var icons: Icons
+var hud: Hud
+var _hover := ""                 # what the mouse is on, for the number keys
 var kind := ""                   # which window is open, "" for none
 var id := 0                      # the piece it belongs to
 var tab := "Structure"
@@ -92,6 +94,12 @@ func _input(event: InputEvent) -> void:
 		return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
 	var picker := kind in ["build", "rod"] and event.is_action_pressed("pick_piece")
+	if _hover and not typing:
+		for i in Hotbar.SIZE:
+			if event.is_action_pressed("slot%d" % (i + 1)):
+				_keep(i, _hover)
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventMouseButton and not picker:
 		return                      # someone can put "use" on a mouse button, but here clicks are clicks
 	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or picker):
@@ -112,13 +120,14 @@ func _process(_delta: float) -> void:
 	elif kind == "dock" and _bar != null:
 		var ship: Ship = world.shipyard.moored(id)
 		if ship != null:
-			_bar.value = 1.0 - ship.build_left / Ship.BUILD_SECONDS
+			_bar.value = 1.0 - ship.build_left / float(ship.spec.seconds)
 
 
 func _show() -> void:
 	var at := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	_scroll = null
 	_bar = null
+	_hover = ""
 	UiKit.clear(self)
 	visible = true
 	Controls.set_menu_open(true)
@@ -223,11 +232,13 @@ static func describe(item: String) -> String:
 	if info.has("food"):
 		text += ". Click to eat"
 	if info.has("place"):
-		text += ". Click to place it"
+		text += ". Click to take it in hand and place it"
 	if info.has("charm"):
 		text += ". Hang it on your rod, under Your rod"
 	if info.has("flower"):
 		text += ". Plant it, put it in a vase, or paint with it"
+	elif info.has("crop") and not info.has("food"):
+		text += ". Click to take it in hand and plant it"
 	if info.has("about"):
 		text += ". " + info.about
 	return text
@@ -258,6 +269,7 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		b.add_child(l)
 	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
 	b.pressed.connect(act)
+	_draggable(b, Items.TOOLS[item].get("better", item) if Items.TOOLS.has(item) else item)
 	return b
 
 
@@ -277,6 +289,60 @@ func _grid(col: VBoxContainer, items: Dictionary, room: int, act: Callable) -> v
 			used += 1
 	for i in range(used, room):
 		grid.add_child(_slot("", 0, Callable()))
+
+
+## The hotbar in a window: drag things onto it, or point at something and press its number.
+func _hot_row(col: Control) -> void:
+	var row := UiKit.row(col, 6)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in Hotbar.SIZE:
+		var entry: String = Save.hotbar[i]
+		var slot: PanelContainer = hud.hot_slot(i, 54.0)
+		slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		slot.set_meta("hot", i)
+		slot.set_drag_forwarding(_lift.bind(entry, slot), _can_drop, _drop.bind(i))
+		slot.mouse_entered.connect(func() -> void:
+			_tell("%s. Drag it, or right click to put it away" % Hotbar.title(entry) if entry else "Drag something here to have it at hand"))
+		slot.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and entry:
+				_keep(i, ""))
+		row.add_child(slot)
+
+
+## Lets something in a window be dragged to the hotbar.
+func _draggable(node: Control, entry: String) -> void:
+	if not Hotbar.fits(entry):
+		return
+	node.set_drag_forwarding(_lift.bind(entry, node), _can_drop, func(_at: Vector2, _data: Variant) -> void: pass)
+	node.mouse_entered.connect(func() -> void: _hover = entry)
+	node.mouse_exited.connect(func() -> void:
+		if _hover == entry:
+			_hover = "")
+
+
+func _lift(_at: Vector2, entry: String, from: Control) -> Variant:
+	if entry.is_empty():
+		return null
+	var pic := icons.rect(Hotbar.icon(entry), 48.0)
+	var holder := Control.new()
+	holder.add_child(pic)
+	pic.position = Vector2(-24, -24)
+	from.set_drag_preview(holder)
+	return {"hotbar": entry}
+
+
+func _can_drop(_at: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.has("hotbar")
+
+
+func _drop(_at: Vector2, data: Variant, place: int) -> void:
+	_keep(place, data.hotbar)
+
+
+func _keep(place: int, entry: String) -> void:
+	if Hotbar.put(place, entry):
+		Sfx.play("click", -8.0)
+		_stale = true
 
 
 func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
@@ -317,12 +383,13 @@ func _pack_and(title: String, fill: Callable) -> void:
 		worn.add_theme_constant_override("h_separation", 5)
 		left.add_child(worn)
 		for t: String in Save.tools:
-			worn.add_child(_slot(t, 1, func() -> void: pass, 42.0))
+			worn.add_child(_slot(t, 1, _take_tool.bind(t), 42.0))
 		if not Save.companion.is_empty():
 			var friend := UiKit.button("Your %s" % Save.companion.kind)
 			friend.pressed.connect(open.bind("companion"))
 			left.add_child(friend)
 	fill.call(right)
+	_hot_row(middle)
 	if kind == "pack":
 		var foot := UiKit.row(right)
 		for more: Array in [["Fish", "log"], ["Map", "map"], ["Your rod", "rod"], ["Light %d/4" % world.goal.count(), "goal"]]:
@@ -335,17 +402,18 @@ func _pack_and(title: String, fill: Callable) -> void:
 func _on_pack_click(item: String, n: int) -> void:
 	if kind in ["chest", "basket"]:
 		_put_in_store({item: n})
-	elif Items.LIST[item].has("place"):
-		if world.me.hold("hammer"):
-			world.me.hands.builder.choose(Items.LIST[item].place)
-			close()
-		else:
-			_tell("You need a hammer to place it")
 	elif Items.LIST[item].has("food"):
 		if Save.food > 97.0 and not Items.LIST[item].has("buff"):
 			_tell("You're full")
 		elif Save.eat(item):
 			Sfx.play("eat", -4.0)
+	elif world.me.hold_item(item):
+		close()
+
+
+func _take_tool(gear: String) -> void:
+	if world.me.hold(Items.TOOLS[gear].get("better", gear)):
+		close()
 
 
 # Windows
@@ -546,7 +614,7 @@ func _build() -> void:
 	if not tab in tabs:
 		tab = tabs[0]
 	var middle := _window(tab, "", tabs)
-	_info.text = "Build power pieces near a workbench or printer" if tab == "Power" else "Pieces snap to the grid. Taking one down gives everything back"
+	_info.text = "Build power pieces near a workbench or printer" if tab == "Power" else "Taking a piece down gives everything back. Point at one and press 1 to 9 to keep it at hand"
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)
@@ -594,10 +662,12 @@ func _build() -> void:
 		words.add_child(costs)
 		_costs(costs, info.cost, 24.0)
 		b.mouse_entered.connect(func() -> void: _info.text = info.get("about", info.name))
+		_draggable(b, "piece:" + piece)
 		b.pressed.connect(func() -> void:
 			world.me.hands.builder.choose(piece)
 			Sfx.play("click", -6.0)
 			close())
+	_hot_row(middle)
 
 
 func _shop() -> void:
@@ -989,7 +1059,9 @@ func _ship_dock() -> void:
 	if ship == null:
 		var home: Ship = yard.home_ship(id)
 		if home == null:
-			_ship_purchase(col, "Build the Walnut", "A pedal ship for four", Shipyard.price(Shipyard.BUILD_COST), id, "build")
+			var plan: Dictionary = Ship.KINDS[ShipDock.ship_kind(dock.kind)]
+			_ship_purchase(col, "Build the %s" % plan.name, plan.about, Shipyard.price(plan.cost), id, "build")
+			_info.text = "It stays with this dock. Ring the bell and it comes back on its own"
 		else:
 			col.add_child(UiKit.label("%s is away" % home.title, 25, UiKit.INK, false))
 			var bell := UiKit.button("Ring the bell")
@@ -997,7 +1069,7 @@ func _ship_dock() -> void:
 			col.add_child(bell)
 		return
 	if ship.berth == Ship.Berth.BUILDING:
-		col.add_child(UiKit.label("Building the Walnut", 25, UiKit.INK, false))
+		col.add_child(UiKit.label("Building the %s" % ship.spec.name, 25, UiKit.INK, false))
 		_bar = ProgressBar.new()
 		_bar.max_value = 1.0
 		_bar.custom_minimum_size.y = 28.0
@@ -1005,7 +1077,7 @@ func _ship_dock() -> void:
 		col.add_child(_bar)
 		return
 	if ship.berth != Ship.Berth.HELD:
-		col.add_child(UiKit.label("The cradle is moving", 25, UiKit.INK, false))
+		col.add_child(UiKit.label("%s is coming in" % ship.title if ship.berth == Ship.Berth.RISING else "%s is going down" % ship.title, 25, UiKit.INK, false))
 		return
 	var buttons := UiKit.row(col, 10)
 	var board := UiKit.button("Board %s" % ship.title)
@@ -1029,13 +1101,13 @@ func _ship_dock() -> void:
 			yard.order(ship.id, "paint", {"color": -1})
 		else:
 			_try(yard.buy(ship.id, "paint", {Items.FLOWERS[index - 1]: 1}, {"color": index - 1})), colors)
-	for upgrade: String in Shipyard.UPGRADES:
+	for upgrade: String in ship.spec.upgrades:
 		var spec: Dictionary = Shipyard.UPGRADES[upgrade]
 		if ship.get(upgrade):
 			col.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
 		else:
 			_ship_purchase(col, spec.name, spec.detail, Shipyard.price(spec.cost), ship.id, upgrade)
-	_info.text = "The cradle mends scuffs while the ship is in it"
+	_info.text = "A dock mends scuffs while the ship is in it"
 
 
 func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionary, target: int, action: String) -> void:

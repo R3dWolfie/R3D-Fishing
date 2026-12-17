@@ -26,8 +26,9 @@ static var LIST := {
 	"roof": {"name": "Roof", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}},
 	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
 	"pod": {"name": "Pod", "tab": "Structure", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water. Pods side by side open up to each other"},
-	"boathouse": {"name": "Boathouse", "tab": "Structure", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "A rope cradle for the Walnut. Faces a floor or the pier"},
-	"walnut_pool": {"name": "Round pool", "tab": "Structure", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "A dry landing for the Walnut. Replaces the floor inside a pod"},
+	"boat_dock": {"name": "Boat dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 10, "rope": 4}, "about": "Build and tie up the Acorn, a sailing boat. Goes on the water beside a floor or the pier"},
+	"boathouse": {"name": "Submarine dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "Build and lift the Walnut, a submarine. Goes on the water beside a floor or the pier"},
+	"walnut_pool": {"name": "Submarine pool", "tab": "Docks", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "The Walnut comes up inside your base. Replaces the floor of a pod with water under it"},
 	"dug": {"name": "Dug room", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}, "about": "Cut into solid rock with a pickaxe. Opens by itself into caves, pods, other rooms and open air"},
 	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
@@ -93,7 +94,7 @@ static var LIST := {
 	"power_switch": {"name": "Switch", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 3, "gear": 1}, "size": Vector3(0.72, 0.98, 0.75), "dry": true, "about": "Turns the grid's appliances on or off"},
 	"dusk_sensor": {"name": "Dusk sensor", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 4, "glass": 3}, "size": Vector3(0.72, 0.91, 0.67), "dry": true, "about": "Turns the grid's electric lights on at dusk"},
 }
-const TABS := ["Structure", "Work", "Workshop", "Garden", "Home", "Power"]
+const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
 const PALE := Color("d9b483")
@@ -166,7 +167,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if PowerLooks.build(k, kind) or Workshop.build(k, kind):
 		return
 	match kind:
-		"boathouse", "walnut_pool":
+		"boat_dock", "boathouse", "walnut_pool":
 			ShipDock.model(k, kind)
 		"floor":
 			for i in 6:

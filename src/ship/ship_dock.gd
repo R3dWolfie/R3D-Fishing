@@ -1,9 +1,12 @@
 class_name ShipDock
 extends RefCounted
-## Both cradles use the grid. A boathouse faces its walkway.
+## Docks use the grid. The two on the surface have their back to a walkway.
 
 const POOL := "walnut_pool"
 const HOUSE := "boathouse"
+const SLIP := "boat_dock"
+const BERTH_OUT := 0.60            # a moored boat sits this far out of the middle of its slip
+const LANE := 3.7                  # where a ship lines up before it comes in
 const RADIUS := 1.24
 const SIDES := 16
 const DEEP_ENTRY := -2.06
@@ -18,10 +21,21 @@ static var _wheel: ArrayMesh
 static var _water: ArrayMesh
 static var _line: ArrayMesh
 static var _cradle: ArrayMesh
+static var _cord: ArrayMesh
 
 
 static func is_dock(kind: String) -> bool:
-	return kind == HOUSE or kind == POOL
+	return kind == HOUSE or kind == POOL or kind == SLIP
+
+
+## On the water, with a walkway behind it.
+static func on_surface(kind: String) -> bool:
+	return kind == HOUSE or kind == SLIP
+
+
+## Which ship is built here and fits in here.
+static func ship_kind(kind: String) -> String:
+	return Ship.ACORN if kind == SLIP else Ship.WALNUT
 
 
 static func turn(dock: Base.Piece) -> Basis:
@@ -29,17 +43,30 @@ static func turn(dock: Base.Piece) -> Basis:
 
 
 static func held_at(dock: Base.Piece) -> Vector3:
+	if dock.kind == SLIP:
+		return released_at(dock)
 	return dock.at() + Vector3.UP * SEATED
 
 
 static func released_at(dock: Base.Piece) -> Vector3:
 	var at := dock.at()
-	at.y = at.y + DEEP_ENTRY if dock.kind == POOL else Ocean.height(at.x, at.z) - Ship.FLOAT_SET
+	if dock.kind == SLIP:
+		at += turn(dock) * Vector3(0, 0, BERTH_OUT)
+		at.y = Ocean.height(at.x, at.z)
+	elif dock.kind == HOUSE:
+		at.y = Ocean.height(at.x, at.z) - Ship.FLOAT_SET
+	else:
+		at.y += DEEP_ENTRY
 	return at
 
 
+## A place seen from the dock: x to the side, z out to sea.
+static func seen_from(dock: Base.Piece, at: Vector3) -> Vector3:
+	return turn(dock).inverse() * (at - dock.at())
+
+
 static func control_at(dock: Base.Piece) -> Vector3:
-	var offset := Vector3(1.30, 0.72, -1.17) if dock.kind == HOUSE else Vector3(1.25, 0.72, -1.25)
+	var offset := Vector3(1.30, 0.72, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.72, -1.25)
 	return dock.at() + turn(dock) * offset
 
 
@@ -75,6 +102,9 @@ static func model(k: MeshKit, kind: String) -> void:
 		_rim(k, true)
 		_console(k, Vector3(1.25, 0.0, -1.25))
 		return
+	if kind == SLIP:
+		_slip(k)
+		return
 	for s: float in [-1, 1]:
 		var x := 1.34 * s
 		for i in 7:
@@ -104,6 +134,49 @@ static func model(k: MeshKit, kind: String) -> void:
 	k.rod(lamp + Vector3.UP * 0.10, lamp + Vector3.UP * 0.18, 0.13, 0.06, 8, BEAM)
 
 
+## Two walkways with fat posts, rope fenders and a lifebuoy. Open to the sky, for a sail.
+static func _slip(k: MeshKit) -> void:
+	for s: float in [-1, 1]:
+		var x := 1.34 * s
+		for i in 7:
+			k.box(Vector3(x, -0.075, -1.28 + 0.41 * i), Vector3(0.34, 0.15, 0.40), PINE.lightened(0.16 + 0.07 * (i % 3)))
+		k.box(Vector3(x, -0.25, 0), Vector3(0.20, 0.22, 3.0), BEAM)
+		for z: float in [-1.22, 1.20]:
+			var tall := 0.56 if z > 0.0 else 0.50
+			k.rod(Vector3(x, -1.75, z), Vector3(x, tall, z), 0.135, 0.115, 8, BEAM.lightened(0.05))
+			k.blob(Vector3(x, tall, z), Vector3(0.145, 0.085, 0.145), HONEY, 5, 9)
+			# Rope wound round the post.
+			for j in 4:
+				k.rod(Vector3(x, 0.10 + j * 0.062, z), Vector3(x, 0.155 + j * 0.062, z), 0.150, 0.150, 9, ROPE.darkened(0.06 * (j % 2)), false)
+		for i in 4:
+			# Fenders along the inside, so nothing scrapes.
+			var z := -0.72 + i * 0.50
+			k.rod(Vector3(s * 1.175, -0.06, z), Vector3(s * 1.135, -0.24, z), 0.014, 0.014, 4, ROPE, false)
+			k.blob(Vector3(s * 1.125, -0.42, z), Vector3(0.062, 0.20, 0.085), ROPE.lightened(0.10), 6, 8)
+			k.blob(Vector3(s * 1.125, -0.42, z), Vector3(0.066, 0.05, 0.089), TILE, 3, 8)
+	k.box(Vector3(0, -0.075, -1.39), Vector3(3, 0.15, 0.22), HONEY)
+	_console(k, Vector3(1.30, 0, -1.17))
+	# A taller post with the lantern and the lifebuoy.
+	var at := Vector3(-1.34, 0, -1.22)
+	k.rod(at, at + Vector3.UP * 2.06, 0.092, 0.072, 8, BEAM)
+	var last := at + Vector3.UP * 2.02
+	for i in range(1, 7):
+		var a := PI * 0.62 * i / 6.0
+		var next := at + Vector3(0.30 * (1.0 - cos(a)), 2.02 + 0.22 * sin(a), 0)
+		k.rod(last, next, 0.040 - 0.003 * i, 0.037 - 0.003 * i, 6, BEAM, false)
+		last = next
+	var lamp := last - Vector3.UP * 0.34
+	k.rod(lamp + Vector3.UP * 0.16, last, 0.012, 0.012, 4, ROPE, false)
+	k.blob(lamp, Vector3(0.11, 0.14, 0.11), MeshKit.glow(Color("ffd18d"), 0.65), 5, 8)
+	for y: float in [-0.13, 0.12]:
+		k.rod(lamp + Vector3.UP * (y - 0.025), lamp + Vector3.UP * (y + 0.035), 0.11, 0.07, 8, WalnutModel.BRASS)
+	var ring := at + Vector3(0, 1.10, 0.13)
+	for i in 14:
+		var a := TAU * i / 14.0
+		var b := TAU * (i + 1) / 14.0
+		k.rod(ring + Vector3(cos(a), sin(a), 0) * 0.20, ring + Vector3(cos(b), sin(b), 0) * 0.20, 0.062, 0.062, 7, Color("dd6a58") if (i / 2) % 2 else Color("f8ecd2"), false)
+
+
 static func _console(k: MeshKit, at: Vector3) -> void:
 	k.rod(at, at + Vector3.UP * 0.78, 0.077, 0.070, 6, BEAM)
 	k.blob(at + Vector3.UP * 0.75, Vector3(0.13, 0.075, 0.14), HONEY, 4, 6)
@@ -116,8 +189,18 @@ static func _console(k: MeshKit, at: Vector3) -> void:
 static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	root.basis = turn(dock)
 	base._mesh(root, Pieces.plain(dock.kind))
-	var control := Vector3(1.30, 0.45, -1.17) if dock.kind == HOUSE else Vector3(1.25, 0.45, -1.25)
+	var control := Vector3(1.30, 0.45, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.45, -1.25)
 	base._block(body, control, Vector3(0.26, 0.90, 0.26))
+	if dock.kind == SLIP:
+		for s: float in [-1, 1]:
+			base._block(body, Vector3(s * 1.34, -0.08, 0), Vector3(0.34, 0.16, 3))
+			for z: float in [-1.22, 1.20]:
+				base._block(body, Vector3(s * 1.34, -0.35, z), Vector3(0.24, 1.8, 0.24))
+		base._block(body, Vector3(-1.34, 1.0, -1.22), Vector3(0.20, 2.0, 0.20))
+		base._block(body, Vector3(0, -0.08, -1.39), Vector3(3, 0.16, 0.22))
+		base._glow(root, Vector3(-0.92, 1.80, -1.22), Color("ffcd8b"), 8.0, 1.4)
+		make_lines(dock, root)
+		return
 	if dock.kind == HOUSE:
 		for s: float in [-1, 1]:
 			base._block(body, Vector3(s * 1.34, -0.08, 0), Vector3(0.32, 0.16, 3))
@@ -192,7 +275,42 @@ static func make_cradle(dock: Base.Piece, root: Node3D) -> void:
 	show_lift(dock, -1.62)
 
 
+## Mooring lines from the posts to the boat, only there when something is tied up.
+static func make_lines(dock: Base.Piece, root: Node3D) -> void:
+	if _cord == null:
+		var line := MeshKit.new()
+		for i in 8:
+			line.rod(Vector3.FORWARD * i / 8.0, Vector3.FORWARD * (i + 1) / 8.0, 0.021, 0.021, 5, ROPE, false)
+		_cord = line.commit()
+	var lines: Array[MeshInstance3D] = []
+	for i in 4:
+		var line := WalnutModel.mesh(root, _cord, Scenery.moving(Scenery.Motion.ROPE))
+		line.extra_cull_margin = 0.5
+		line.visible = false
+		lines.append(line)
+	dock.parts["lines"] = lines
+
+
+static func tie(dock: Base.Piece, ship: Ship) -> void:
+	var lines: Array = dock.parts.get("lines", [])
+	for i in lines.size():
+		var line: MeshInstance3D = lines[i]
+		line.visible = ship != null and ship.berth == Ship.Berth.HELD
+		if not line.visible:
+			continue
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var out := 1.20 if i >= 2 else -1.22
+		var post := Vector3(side * 1.22, 0.16, out)
+		var cleat := seen_from(dock, ship.global_position)
+		cleat += Vector3(side * 0.82, 0.56, 0.85 if i >= 2 else -0.85)
+		var reach := cleat - post
+		line.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), post)
+		line.set_instance_shader_parameter("rope_slack", clampf(0.30 - reach.length() * 0.10, 0.05, 0.25))
+
+
 static func show_lift(dock: Base.Piece, height: float) -> void:
+	if not dock.parts.has("wheel"):
+		return
 	dock.parts.wheel.rotation.z = height * 8.0
 	if dock.kind == HOUSE:
 		dock.parts.cradle.position.y = height

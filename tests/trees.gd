@@ -63,7 +63,7 @@ func _select(item: String) -> void:
 		if button.get_child_count() and button.get_child(0) is TextureRect and button.get_child(0).texture == icon:
 			button.pressed.emit()
 			await wait(0.1)
-			check(me().hands.builder.kind == Items.LIST[item].place and me().held == "hammer",
+			check(me().hands.builder.kind == Items.LIST[item].place and me().held_item == item,
 				"clicked %s in the pack" % Items.name_of(item).to_lower())
 			return
 	check(false, "found %s in the pack" % Items.name_of(item).to_lower())
@@ -71,6 +71,7 @@ func _select(item: String) -> void:
 
 
 func _refused(at: Vector3, from: Vector3, why: String, where: String) -> void:
+	me().hold_item(PALM)
 	await _look(at, from)
 	var n := b.pieces.size()
 	var saplings := Save.count(PALM)
@@ -81,6 +82,7 @@ func _refused(at: Vector3, from: Vector3, why: String, where: String) -> void:
 
 
 func _plant(item: String, at: Vector3, from: Vector3) -> Base.Piece:
+	me().hold_item(item)
 	await _look(at, from)
 	var n := b.pieces.size()
 	var saplings := Save.count(item)
@@ -91,6 +93,7 @@ func _plant(item: String, at: Vector3, from: Vector3) -> Base.Piece:
 
 
 func _garden(wild: int) -> void:
+	Save.give({PALM: 2})
 	await _select(PALM)
 	await _refused(_soil(-6, -32), _soil(-6, -28), "Too wet for a tree", "Water")
 	await _refused(Vector3(0, Scenery.DECK, -42), Vector3(0, Scenery.DECK, -44), "Trees need soil", "A floor")
@@ -167,6 +170,7 @@ func _grow(palm: Base.Piece, pine: Base.Piece) -> void:
 
 
 func _chop(palm: Base.Piece) -> void:
+	me().hold("hammer")
 	await _look(palm.pos + Vector3.UP * 1.2, _soil(-6, -29))
 	_message = ""
 	await tap("take_down")

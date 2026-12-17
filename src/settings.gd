@@ -52,7 +52,7 @@ const ROWS := [
 	{"key": "compass", "page": "Game", "name": "Compass", "kind": "toggle", "base": true, "about": "The strip at the top, with marks for home and the lighthouse"},
 	{"key": "places", "page": "Game", "name": "Names of places", "kind": "toggle", "base": true, "about": "Shows where you are when you arrive"},
 	{"key": "tips", "page": "Game", "name": "Tips", "kind": "toggle", "base": true, "about": "Little hints for new things"},
-	{"key": "build_help", "page": "Game", "name": "Keys while building", "kind": "toggle", "base": true, "about": "The line above your tools that says which key does what"},
+	{"key": "build_help", "page": "Game", "name": "Key hints", "kind": "toggle", "base": true, "about": "The line above your tools that says which key does what"},
 	{"key": "crosshair", "page": "Game", "name": "Middle of the screen", "kind": "choice", "base": 1, "options": [["Nothing", 0], ["Dot", 1], ["Big dot", 2], ["Ring", 3], ["Cross", 4]], "about": "What shows where you're looking"},
 	# Comfort
 	{"key": "ui_size", "page": "Comfort", "name": "Size of menus and text", "kind": "slider", "base": 1.0, "low": 0.7, "high": 1.15, "step": 0.05, "show": "%d%%", "times": 100.0, "risky": true, "about": "Everything that isn't the world itself"},

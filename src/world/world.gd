@@ -436,7 +436,7 @@ func _process(delta: float) -> void:
 		_send_left = SEND_EVERY
 		_visit_shop()
 		if multiplayer.get_peers().size() > 0:
-			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | Items.HOTBAR.find(me.held) << 8
+			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | me.held_code() << 8
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension)
 			var friend := me.companion
 			if friend != null:
@@ -460,7 +460,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	p.asleep = flags & 16
 	p.sitting = flags & 32
 	p.lure = flags & 64
-	p.held = Items.HOTBAR[clampi(flags >> 8, 0, Items.HOTBAR.size() - 1)]
+	p.see_held(flags >> 8)
 	p.line = clampi(line, 0, 3) as Player.Line
 	p.bobber = bobber
 	p.hook = hook

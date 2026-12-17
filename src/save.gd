@@ -32,6 +32,8 @@ var bag: Array = []       # [{species, weight, value}]
 var log_book := {}        # species index as text -> {count, best}
 var pack := {}            # item -> how many
 var tools: Array = ["rod"]
+var hotbar: Array = ["rod", "", "", "", "", "", "", "", ""]
+var hot := 0                 # which place is out
 var food := 85.0          # 0..100
 var buffs := {}           # buff -> seconds left
 var world_slot := 1
@@ -135,10 +137,13 @@ func give(items: Dictionary) -> void:
 		if Items.is_gear(id):
 			if not tools.has(id):
 				tools.append(id)
+				Hotbar.add_tool(id)
 		elif id == "glow_bait":
 			glow_bait += int(items[id])
 		else:
 			pack[id] = int(pack.get(id, 0)) + int(items[id])
+			if pack[id] == int(items[id]):
+				Hotbar.add(id)
 	touch()
 
 
@@ -469,9 +474,9 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
 
 
 func profile() -> Dictionary:
@@ -633,3 +638,7 @@ func _take_in(data: Dictionary) -> void:
 		else:
 			strangers[id] = int(pack[id])
 			pack.erase(id)
+	if data.get("hotbar") is Array:
+		Hotbar.tidy()
+	else:
+		Hotbar.first_fill()

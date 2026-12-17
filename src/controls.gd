@@ -5,19 +5,19 @@ extends Node
 const ACTIONS := {
 	"forward": ["Forward", ["W"]], "back": ["Back", ["S"]], "left": ["Left", ["A"]], "right": ["Right", ["D"]],
 	"up": ["Jump, swim up", ["Space"]], "down": ["Swim down", ["Ctrl", "C"]], "sprint": ["Run, swim fast", ["Shift"]],
-	"reel": ["Use what you hold", ["Mouse1"]], "interact": ["Use, pick up", ["E"]],
-	"pick_piece": ["Pieces, colours, shapes", ["Mouse2"]], "take_down": ["Take down", ["X"]], "turn": ["Turn piece", ["R"]], "flip": ["Flip upside down", ["G"]],
-	"line_up": ["Line in, turn piece back", ["WheelUp"]], "line_down": ["Line out, turn piece", ["WheelDown"]],
+	"reel": ["Use what you hold", ["Mouse1"]], "interact": ["Use what you look at", ["E"]],
+	"pick_piece": ["Choices for what you hold", ["Mouse2"]], "take_down": ["Take away", ["X"]], "turn": ["Turn", ["R"]], "flip": ["Flip upside down", ["G"]],
+	"line_up": ["Hotbar back, hook up", ["WheelUp"]], "line_down": ["Hotbar on, hook down", ["WheelDown"]],
 	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your manta", ["H"]],
-	"slot1": ["Rod", ["1"]], "slot2": ["Axe", ["2"]], "slot3": ["Pickaxe", ["3"]], "slot4": ["Hammer", ["4"]], "slot5": ["Watering can", ["5"]], "slot6": ["Paint brush", ["6"]], "slot7": ["Bucket", ["7"]],
-	"last_tool": ["Last tool", ["Q"]],
+	"slot1": ["Hotbar 1", ["1"]], "slot2": ["Hotbar 2", ["2"]], "slot3": ["Hotbar 3", ["3"]], "slot4": ["Hotbar 4", ["4"]], "slot5": ["Hotbar 5", ["5"]], "slot6": ["Hotbar 6", ["6"]], "slot7": ["Hotbar 7", ["7"]], "slot8": ["Hotbar 8", ["8"]], "slot9": ["Hotbar 9", ["9"]],
+	"last_tool": ["What you held before", ["Q"]],
 	"log": ["Pack, crafting", ["Tab"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]], "voice": ["Talk", ["V"]],
 	"photo": ["Take a picture", ["F12"]], "hide": ["Hide everything on screen", ["F10"]], "fullscreen": ["Fullscreen", ["F11"]],
 }
 const MOUSE := {"Mouse1": MOUSE_BUTTON_LEFT, "Mouse2": MOUSE_BUTTON_RIGHT, "Mouse3": MOUSE_BUTTON_MIDDLE, "Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2, "WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN}
 const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mouse 4", "Mouse5": "Mouse 5", "WheelUp": "Wheel up", "WheelDown": "Wheel down", "Escape": "Esc"}
 ## How prompts in the code write a key, and the action that stands for.
-const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Tab": "log", "Wheel": "line_up"}
+const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "F": "lamp", "H": "call", "Q": "last_tool", "W": "forward", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Ctrl": "down", "Shift": "sprint", "Tab": "log", "Wheel": "line_up"}
 
 signal photo_taken(path: String)
 signal menus_changed
@@ -26,13 +26,14 @@ var menu_open := true
 var pausing := false             # the pause screen itself, not just any window
 var clean := false               # nothing on screen but the world, for pictures
 var _running := false            # with tap to run
+var _quiet := Vector2i(-1, -1)   # the frame a window closed: that key press has done its job
 var _before_full := "maximized"
 var _find: RegEx
 
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_find = RegEx.create_from_string("(^|    |\\n)(E|B|X|R|G|LMB|RMB|Space|Tab|Wheel)  (?=\\S)")
+	_find = RegEx.create_from_string("(^|    |\\n)(%s)  (?=\\S)" % "|".join(WRITTEN.keys()))
 	InputMap.add_action("menu")
 	InputMap.action_add_event("menu", event_for("Escape"))
 	bind_all()
@@ -189,6 +190,7 @@ func set_menu_open(open: bool) -> void:
 	menu_open = open
 	if not open:
 		pausing = false
+		_quiet = Vector2i(Engine.get_process_frames(), Engine.get_physics_frames())
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	menus_changed.emit()
@@ -207,7 +209,19 @@ func held(action: String) -> bool:
 func tapped(action: String) -> bool:
 	if Settings.now.wheel_flip:
 		action = {"line_up": "line_down", "line_down": "line_up"}.get(action, action)
-	return not menu_open and Input.is_action_just_pressed(action)
+	return not menu_open and not _used_up() and Input.is_action_just_pressed(action)
+
+
+## The press that closed a window mustn't open the next one.
+func _used_up() -> bool:
+	return Engine.get_physics_frames() == _quiet.y if Engine.is_in_physics_frame() else Engine.get_process_frames() == _quiet.x
+
+
+## Steps the wheel moved along the hotbar. Turning the wheel around is only for the line.
+func scrolled() -> int:
+	if menu_open:
+		return 0
+	return int(Input.is_action_just_pressed("line_down")) - int(Input.is_action_just_pressed("line_up"))
 
 
 func move_vector() -> Vector2:

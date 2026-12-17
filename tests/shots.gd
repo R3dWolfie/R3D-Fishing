@@ -15,7 +15,7 @@ func _ready() -> void:
 	seed(7)
 	await start()
 	b = world.base
-	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("walnut_")):
+	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("walnut_") or title.begins_with("acorn_")):
 		await _walnut_shots()
 		finish()
 		return
@@ -777,6 +777,71 @@ func _walnut_shots() -> void:
 		at = dock.at()
 		await view("walnut_pool", at + Vector3(3.95, 0.38, 0.88), at + Vector3(0, 0.43, -0.04), 0.25, "rod", 0.30)
 		await view("walnut_pool_below", at + Vector3(3.0, -3.77, -1.95), at + Vector3(0, -0.50, 0), 0.25, "rod", 0.30)
+	if only.is_empty() or Array(only).any(func(title: String) -> bool: return title.begins_with("acorn_")):
+		await _acorn_shots()
+
+
+func _acorn_shots() -> void:
+	var yard: Shipyard = world.shipyard
+	for ship: Ship in yard.ships.values():
+		ship.visible = false
+	var at := Vector3(14, 0.0, -71)
+	var boat := yard._new_ship(40, at, 0.0, Ship.ACORN)
+	boat.title = "Hazel"
+	boat.look_finished()
+	Controls.clean = true
+	for pose: Array in [
+		["acorn_bow", Vector3(2.6, 0.9, -4.0), 1.1],
+		["acorn_side", Vector3(-5.0, 0.6, 0.2), 1.2],
+		["acorn_stern", Vector3(1.5, 0.8, 4.4), 1.0],
+		["acorn_above", Vector3(2.2, 3.1, 2.6), 0.3],
+		["acorn_below", Vector3(3.3, -2.6, 2.2), 0.3],
+	]:
+		await view(pose[0], at + pose[1], at + Vector3.UP * pose[2], 0.21, "rod", 0.25)
+	if wanted("acorn_crew"):
+		var crew: Array[Critter] = []
+		for i in 4:
+			var c := Critter.new()
+			c.look = Wardrobe.of_animal(["cat", "fox", "sheep", "rabbit"][i])
+			c.sitting = true
+			world.add_child(c)
+			c.global_transform = boat.seat_pose(i, true)
+			crew.append(c)
+		await wait(0.6)
+		await view("acorn_crew", at + Vector3(3.3, 1.1, -3.5), at + Vector3.UP * 1.1, 0.28, "rod", 0.25)
+		for c in crew:
+			c.queue_free()
+	if wanted("acorn_helm") or wanted("acorn_fish"):
+		Controls.clean = false
+		me().teleport(at + Vector3(1.4, 0.6, 0.0))
+		yard.order(boat.id, "board")
+		me().set_physics_process(true)
+		me().hold("rod")
+		for pose: Array in [["acorn_helm", -0.05, 0.0], ["acorn_lap", -1.1, 0.0], ["acorn_fish", -0.2, 1.4]]:
+			await wait(0.3)
+			me().pitch = pose[1]
+			me().yaw = boat.rotation.y + pose[2]
+			await wait(0.4)
+			await snap(pose[0])
+		yard.order(boat.id, "leave")
+		await wait(0.3)
+		Controls.clean = true
+	if wanted("acorn_dock") or wanted("acorn_dock_ui") or wanted("acorn_tabs"):
+		b._add(511, ShipDock.SLIP, Vector3i(1, 0, -18), 2, Vector3.ZERO, 0, {}, false)
+		var dock: Base.Piece = yard.dock_piece(511)
+		yard._snap(boat, ShipDock.held_at(dock), yard._yaw_of(dock))
+		yard._hold(boat, dock)
+		at = dock.at()
+		await view("acorn_dock", at + Vector3(6.0, 1.3, 3.4), at + Vector3(0.6, 0.5, 0), 0.45, "rod", 0.30)
+		await view("acorn_dock_near", at + Vector3(-2.4, 0.5, -2.2), at + Vector3(1.2, -0.6, 0.3), 0.45, "rod", 0.30)
+		main.hud.panels.open("dock", dock.id)
+		await wait(0.3)
+		await snap("acorn_dock_ui")
+		main.hud.panels.tab = "Docks"
+		main.hud.panels.open("build")
+		await wait(0.5)
+		await snap("acorn_tabs")
+		main.hud.panels.close()
 
 
 func wanted(title: String) -> bool:

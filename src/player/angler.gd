@@ -94,10 +94,10 @@ func _physics_process(delta: float) -> void:
 	if Save.glow_bait <= 0 and state == State.IDLE:
 		want_glow = false
 	player.glow_bait = want_glow
-	if Controls.tapped("line_down"):
+	if state == State.WAIT and Controls.tapped("line_down"):
 		set_depth += 1.0 if set_depth < 20.0 else 2.0
 		Sfx.play("tick", -16.0)
-	if Controls.tapped("line_up"):
+	if state == State.WAIT and Controls.tapped("line_up"):
 		set_depth -= 1.0 if set_depth <= 20.0 else 2.0
 		Sfx.play("tick", -16.0, 1.2)
 	set_depth = clampf(set_depth, 1.0, max_depth())

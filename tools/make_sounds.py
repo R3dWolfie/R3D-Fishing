@@ -56,7 +56,23 @@ def walnut():
     save("walnut_bell", chime, 0.42)
 
 
+def acorn():
+    # Water running along a wooden side: a soft swell with small gurgles in it.
+    own = np.random.default_rng(77)
+    x = t(1.25)
+    swell = np.sin(np.pi * np.minimum(x / 1.25, 1)) ** 1.6
+    wash = band(own.uniform(-1, 1, len(x)), 260, 2100) * swell * (0.8 + 0.2 * np.sin(2 * np.pi * 3.1 * x))
+    wash += 0.5 * band(own.uniform(-1, 1, len(x)), 90, 420) * swell
+    for _ in range(7):
+        b = t(own.uniform(0.05, 0.11)); s = own.integers(int(0.15 * SR), len(x) - len(b) - 1); f0 = own.uniform(300, 620)
+        wash[s:s + len(b)] += sweep(b, f0, f0 * 1.8) * np.sin(np.pi * np.linspace(0, 1, len(b))) * own.uniform(0.05, 0.16)
+    save("acorn_wash", wash, 0.34)
+
+
 OUT.mkdir(parents=True, exist_ok=True)
+if "--acorn" in sys.argv:
+    acorn()
+    sys.exit(0)
 if "--walnut" in sys.argv:
     walnut()
     sys.exit(0)
@@ -166,3 +182,4 @@ beat = sweep(x, 75, 38) * env(x, 0.004, 0.07)
 save("heart", beat + 0.7 * np.roll(beat, int(0.28 * SR)), 0.9, fade=False)
 
 walnut()
+acorn()

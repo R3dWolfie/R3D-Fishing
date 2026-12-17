@@ -294,7 +294,7 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 				var side := c + Pieces.DIRS[d]
 				out.append([key(side, 0), FLOOR_REACH])
 				var dock := piece_in(key(side, 1))
-				if dock != null and dock.kind == ShipDock.HOUSE and dock.dir == (d + 2) % 4:
+				if dock != null and ShipDock.on_surface(dock.kind) and dock.dir == (d + 2) % 4:
 					out.append([key(side, 1), 0])
 				out.append([edge_key(c, d), 0])
 				out.append([edge_key(c - up, d), 0])
@@ -309,7 +309,7 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 			if kind == "stairs":
 				out.append([key(c, 0), 0])
 				out.append([key(c + Pieces.DIRS[dir] + up, 0), 0])
-			elif kind == ShipDock.HOUSE:
+			elif ShipDock.on_surface(kind):
 				out.append([key(c + Pieces.DIRS[dir], 0), 0])
 			elif kind == "roof":
 				out.append([key(c, 0), 0])
@@ -348,7 +348,7 @@ func _limit(k: Vector4i) -> int:
 func _grounded(k: Vector4i, kind: String) -> bool:
 	if slots.get(k, 0) == PIER:
 		return true
-	if k.w > 1 or kind in ["roof", ShipDock.HOUSE]:
+	if k.w > 1 or kind == "roof" or ShipDock.on_surface(kind):
 		return false
 	if kind == "dug":
 		return true
@@ -426,8 +426,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		var why := _dock_site(kind, c, dir)
 		if not why.is_empty():
 			return why
-	if kind in ["floor", "hatch"] and kind_in(key(c, 1)) == ShipDock.HOUSE:
-		return "Leave water under the cradle"
+	if kind in ["floor", "hatch"] and ShipDock.on_surface(kind_in(key(c, 1))):
+		return "Leave the water in the dock open"
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
 		return "Leave some room here"
@@ -461,6 +461,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 			if kind == "dug":
 				return _why_not_dug(c)
 			if kind == "pod":
+				if kind_in(key(c + up, 0)) == ShipDock.POOL:
+					return "Leave the water under the pool open"
 				if not is_wet(at + Vector3(0, 0.4, 0)):
 					return "Pods go under water"
 				if ground > at.y + 0.5:
@@ -502,14 +504,17 @@ func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
 	var at := Pieces.center(c)
 	if Vector2(at.x, at.z).length() > SeaMap.EDGE - 3.0:
 		return "Too far out to build a dock"
-	if kind == ShipDock.HOUSE:
+	if ShipDock.on_surface(kind):
 		if c.y != 0 or slots.has(key(c, 0)):
-			return "Set it over the water at pier height"
+			return "Docks go on open water, level with the pier"
 		var behind := c + Pieces.DIRS[dir]
 		if kind_in(key(behind, 0)) != "floor":
-			return "Turn it to face a floor or the pier"
+			return "Put it right beside a floor or the pier"
 		if _ground_max(at, 0.97) > -0.88:
-			return "The water is too shallow for the cradle"
+			return "The water is too shallow here"
+		var out := at - Vector3(Pieces.DIRS[dir]) * Pieces.CELL
+		if _ground_max(out, 0.97) > -0.7 or slots.has(key(c - Pieces.DIRS[dir], 0)):
+			return "Leave open water in front, for the way in"
 	else:
 		if not is_pod(c) or is_room(c + Vector3i.DOWN):
 			return "Build it in a pod with open water below"
@@ -1895,7 +1900,7 @@ func _model(p: Piece) -> void:
 			root.position = Pieces.center(p.cell)
 	var up := Vector3i(0, 1, 0)
 	match p.kind:
-		"boathouse", "walnut_pool":
+		"boat_dock", "boathouse", "walnut_pool":
 			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine":
 			body.set_meta("tree", true)

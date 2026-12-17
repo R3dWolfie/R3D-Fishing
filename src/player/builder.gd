@@ -8,6 +8,7 @@ const NUDGES: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Ve
 
 var player: Player
 var kind := ""                   # what we're placing, "" for nothing
+var chosen := ""                 # what the hammer itself is set to
 var why := ""                    # why it can't go here
 var target := 0                  # piece we're pointing at, for taking down
 var _turns := 0
@@ -37,7 +38,18 @@ func _ready() -> void:
 	add_child(_ghost)
 
 
+## Picked in the window: the hammer keeps it.
 func choose(piece: String) -> void:
+	chosen = piece
+	take(piece)
+	# Out of a place for another piece and back to the hammer itself.
+	if player.held != "hammer" or Hotbar.now() != "hammer":
+		player.hold("hammer")
+
+
+func take(piece: String) -> void:
+	if piece == kind and _wire_from == 0:
+		return
 	kind = piece
 	_wire_from = 0
 	why = ""
@@ -46,7 +58,7 @@ func choose(piece: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if player.held != "hammer" or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null:
+	if not player.building() or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null:
 		_ghost.visible = false
 
 
@@ -73,11 +85,8 @@ func run(aimed: Base.Piece) -> void:
 		return
 	if kind.is_empty():
 		return
-	if Controls.tapped("line_down") or Controls.tapped("turn"):
+	if Controls.tapped("turn"):
 		_turns += 1
-		_look_left = 0.0
-	elif Controls.tapped("line_up"):
-		_turns -= 1
 		_look_left = 0.0
 	_look_left -= get_physics_process_delta_time()
 	if _look_left <= 0.0:
@@ -141,13 +150,13 @@ func _aim_slot() -> void:
 	var look := player.look_basis() * Vector3.FORWARD
 	var here := Pieces.cell_of(eye)
 	var options: Array = []
-	var facing := _facing() + (2 if kind == ShipDock.HOUSE else 0)
+	var facing := _facing() + (2 if ShipDock.on_surface(kind) else 0)
 	for dl in range(-2, 3):
 		for dx in range(-3, 4):
 			for dz in range(-3, 4):
 				var c := here + Vector3i(dx, dl, dz)
 				var mid := Pieces.center(c)
-				for d: int in ([0, 1] if slot == "edge" else [posmod(facing + _turns, 4)]):
+				for d: int in ([0, 1] if slot == "edge" else [_dock_side(c, posmod(facing + _turns, 4))]):
 					var k := Base.slot_key(kind, c, d)
 					if base.slots.has(k):
 						continue
@@ -176,6 +185,16 @@ func _aim_slot() -> void:
 			_cell = options[i][1]
 			_dir = options[i][2]
 			return
+
+
+## A dock on the water turns its back to a walkway by itself. R picks another one.
+func _dock_side(c: Vector3i, dir: int) -> int:
+	if ShipDock.on_surface(kind):
+		for i in 4:
+			var d := posmod(dir + i, 4)
+			if player.world.base.kind_in(Base.key(c + Pieces.DIRS[d], 0)) == "floor":
+				return d
+	return dir
 
 
 func _aim_free() -> void:
@@ -246,5 +265,5 @@ func _draw() -> void:
 			_ghost.global_transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), Base._edge_mid(k))
 		_:
 			_ghost.global_transform = Transform3D(Basis.IDENTITY, Pieces.center(_cell))
-			if kind in ["stairs", "hatch", ShipDock.HOUSE, ShipDock.POOL]:
+			if kind in ["stairs", "hatch"] or ShipDock.is_dock(kind):
 				_ghost_mesh.basis = Pieces.dir_basis(_dir)
