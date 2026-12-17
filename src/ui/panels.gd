@@ -34,7 +34,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind != "companion":
+		if kind not in ["companion", "animal_name"]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -47,7 +47,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind != "sign") or kind in ["workbench", "pack", "build", "station"]:
+		if (which == id and kind not in ["sign", "animal_name"]) or kind in ["workbench", "pack", "build", "station"]:
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket"]:
 			close())
@@ -159,6 +159,7 @@ func _show() -> void:
 		"paint": _colors()
 		"vase": _vase()
 		"sign": _sign()
+		"animal_name": _name_animal()
 		"aquarium": _aquarium()
 		"rod": _rod()
 		"companion": _companion()
@@ -241,7 +242,7 @@ static func describe(item: String) -> String:
 	var text := Items.name_of(item)
 	var info: Dictionary = Items.TOOLS.get(item, Items.LIST.get(item, {}))
 	if info.has("food"):
-		text += ". Click to eat"
+		text += ". Click to eat or right-click to hold" if item == "egg" or item in AnimalHome.FOOD else ". Click to eat"
 	if info.has("place"):
 		text += ". Click to take it in hand and place it"
 	if info.has("charm"):
@@ -280,6 +281,11 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		b.add_child(l)
 	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
 	b.pressed.connect(act)
+	if kind == "pack" and (item == "egg" or item in AnimalHome.FOOD) and Items.LIST[item].has("food"):
+		b.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and world.me.hold_item(item):
+				get_viewport().set_input_as_handled()
+				close())
 	_draggable(b, Items.TOOLS[item].get("better", item) if Items.TOOLS.has(item) else item)
 	return b
 
@@ -395,6 +401,9 @@ func _pack_and(title: String, fill: Callable) -> void:
 		left.add_child(worn)
 		for t: String in Save.tools:
 			worn.add_child(_slot(t, 1, _take_tool.bind(t), 42.0))
+		var baskets := Save.count(AnimalHome.BASKET)
+		if baskets > 0:
+			worn.add_child(_slot(AnimalHome.BASKET, baskets, _on_pack_click.bind(AnimalHome.BASKET, baskets), 42.0))
 		if not Save.companion.is_empty():
 			var friend := UiKit.button("Your %s" % Save.companion.kind)
 			friend.pressed.connect(open.bind("companion"))
@@ -1067,6 +1076,22 @@ func _sign() -> void:
 		Sfx.play("build", -6.0)
 		close()
 	_write_field(col, world.base.pieces[id].data.get("text", ""), "Write something", 60, "Carve it", write).grab_focus.call_deferred()
+
+
+func _name_animal() -> void:
+	var p: Base.Piece = world.base.pieces.get(id)
+	var piece := id
+	var slot := world.base.animals.naming_slot
+	if p == null or slot < 0 or slot >= p.data.get("pets", []).size():
+		close()
+		return
+	var pet: Dictionary = p.data.pets[slot]
+	var seed: int = pet.seed
+	var col := _window("Name your %s" % ("otter" if p.kind == "otter_den" else "duck"))
+	var write := func(words: String) -> void:
+		world.base.animals.order(piece, "name", {"slot": slot, "seed": seed, "text": words})
+		close()
+	_write_field(col, pet.name, "Give it a name", 24, "Keep name", write).grab_focus.call_deferred()
 
 
 func _write_field(col: Control, words: String, hint: String, limit: int, button: String, submit: Callable) -> LineEdit:

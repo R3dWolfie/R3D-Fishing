@@ -137,6 +137,10 @@ const STONE := Color("8f9098")
 static var _cache := {}
 
 
+static func _static_init() -> void:
+	LIST.merge(AnimalHome.PIECES)
+
+
 static func role(kind: String) -> String:
 	match kind:
 		"round_window", "glass_wall": return "window"
@@ -208,6 +212,8 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if AnimalModels.build(k, kind):
+		return
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
 		return

@@ -39,7 +39,7 @@ static func load_queue(data: Dictionary, station: String) -> void:
 			n = int(saved.trim_prefix("legacy:"))
 		elif (saved is int or saved is float) and is_finite(saved):
 			n = int(saved)
-		if n >= 0 and n < Items.RECIPES.size() and Items.RECIPES[n].at == station:
+		if n >= 0 and n < Items.RECIPES.size() and Items.RECIPES[n].at == station and Items.RECIPES[n].get("legacy", true):
 			queue[i] = id_of(Items.RECIPES[n])
 		else:
 			# Keep the old index until the active list can name it.

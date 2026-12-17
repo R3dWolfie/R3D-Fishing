@@ -183,6 +183,8 @@ static var first_new_recipe := RECIPES.size() - new_recipes
 
 static func _static_init() -> void:
 	LIST.merge(Larder.ITEMS)
+	LIST.merge(AnimalHome.ITEMS)
+	SEED_PRICES["egg"] = AnimalHome.EGG_PRICE
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -288,6 +290,8 @@ static func _build(id: String) -> ArrayMesh:
 		GardenLooks.item(k, id)
 		return k.commit()
 	if IsleCraft.crop(k, id, Vector3.DOWN * 0.24, 1.5):
+		return k.commit()
+	if AnimalModels.item(k, id):
 		return k.commit()
 	if Larder.shape(k, id):
 		return k.commit()

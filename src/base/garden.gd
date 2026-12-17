@@ -449,6 +449,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 			if not Items.CROPS.has(plot.get("crop", "")) or plot.grown < 1.0 or giant != (action == "chop"):
 				return "There's nothing to pick here"
 			var got := {"pumpkin": 14, "seed_pumpkin": 3} if giant else loot(plot)
+			base.animals.improve(at(p, slot), got)
 			if who.local and not Save.room_for(got):
 				return "Your pack is full"
 			if giant:
