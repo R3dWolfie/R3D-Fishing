@@ -10,7 +10,7 @@ Fish from the pier, dive under it, build in between. Alone or with friends.
 
 Windows may say it protected your PC, because the program isn't signed. **More info**, then **Run anyway**.
 
-The Mac download works on Apple silicon and Intel. If macOS blocks the app because it hasn't been notarized, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple's instructions](https://support.apple.com/en-us/102445)
+The Mac version is tested on Apple silicon. It should run on Intel Macs too, but nobody has tried yet. If macOS blocks the app because it hasn't been notarized, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple's instructions](https://support.apple.com/en-us/102445)
 
 ![Six round animals in little outfits standing on the beach](site/friends.webp)
 

@@ -9,6 +9,10 @@ config/custom_user_dir_name="R3D Fishing"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.0431, 0.1333, 0.2196, 1)
+boot_splash/stretch_mode=0
+boot_splash/image="res://assets/splash.png"
+boot_splash/use_filter=false
 
 [display]
 
