@@ -480,6 +480,8 @@ func _pull_up(delta: float) -> void:
 
 
 func hold_on(b: Sealife.Beast) -> void:
+	if not b.can_ride() or test_move(global_transform, world.sealife.seat(b) - global_position):
+		return
 	angler.cancel()
 	riding = b
 
@@ -493,10 +495,10 @@ func let_go() -> void:
 	velocity = look_basis() * Vector3.FORWARD * 2.5 + Vector3(0, 1.5, 0)
 
 
-## Being carried. Air still counts, so let go in time.
+## Being carried. Holding on costs no air.
 func _ride(delta: float) -> void:
 	var to := world.sealife.seat(riding)
-	if frozen or world.sealife.gone.has(riding.id) or to.distance_to(global_position) > 12.0 or world.is_rock(to) or not world.base.is_wet(to):
+	if frozen or world.sealife.gone.has(riding.id) or to.distance_to(global_position) > 12.0 or not riding.installed() or world.is_rock(to) or test_move(global_transform, to - global_position):
 		let_go()
 		return
 	global_position = global_position.lerp(to, 1.0 - exp(-7.0 * delta))
@@ -529,9 +531,9 @@ func set_companion(details: Dictionary, at: Vector3, forward: Vector3) -> void:
 
 
 func mount() -> void:
-	if companion == null or companion.mounted or not swimming:
+	if companion == null or not companion.can_ride() or companion.mounted or not swimming:
 		return
-	var to := companion.global_position + Vector3.UP * Companion.DROP
+	var to := companion.global_position + Vector3.UP * companion.drop()
 	if companion.tight(companion.global_position, companion.heading) or test_move(global_transform, to - global_position):
 		angler.message.emit("Too tight in here for it")
 		return
@@ -572,7 +574,7 @@ func _ride_companion(delta: float) -> void:
 				dismount(true)
 				return
 			_ride_up = -1.0
-	var at := global_position - Vector3.UP * Companion.DROP
+	var at := global_position - Vector3.UP * companion.drop()
 	var sunk := Ocean.height(at.x, at.z) - at.y
 	if companion.airborne:
 		velocity.y -= GRAVITY * delta
@@ -592,9 +594,9 @@ func _ride_companion(delta: float) -> void:
 	var thrust := float(Controls.held("forward"))
 	var brake := Controls.held("back")
 	var lift := float(_ride_up >= 0.2) - float(Controls.held("down"))
-	var turtle: bool = companion.data.kind == "turtle"
+	var glider: bool = companion.data.kind == "manta"
 	var fast := can_rush()
-	var top := (7.0 if fast else 4.0) if turtle else (12.0 if fast else 7.0)
+	var top := (12.0 if fast else 7.0) if glider else (7.0 if fast else 4.0)
 	var power := 0.0 if brake else maxf(thrust, absf(lift))
 	var change := 8.0 if brake else (4.7 if power > 0.0 else 2.3)
 	_ride_speed = move_toward(_ride_speed, top * power, change * delta)
@@ -603,7 +605,7 @@ func _ride_companion(delta: float) -> void:
 	var old := companion.heading
 	var angle := atan2(-old.x, -old.z)
 	var turn := angle_difference(angle, aim)
-	angle = rotate_toward(angle, aim, (0.75 + absf(steer) * 0.6) * delta)
+	angle = rotate_toward(angle, aim, (0.75 + absf(steer) * 0.6) * delta * companion.steering())
 	var incline := clampf(pitch * thrust + lift * 0.85, -1.1, 1.1)
 	incline = move_toward(asin(clampf(old.y, -1.0, 1.0)), incline, delta * 1.3)
 	companion.heading = Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, incline) * Vector3.FORWARD
@@ -623,20 +625,21 @@ func _ride_companion(delta: float) -> void:
 		_ride_speed = 0.0
 	else:
 		_ride_tight = false
-		var floor_y := maxf(world.terrain.height(at.x, at.z), world.terrain.height(flat_ahead.x, flat_ahead.z)) + Companion.CLEAR
+		var floor_y := maxf(world.terrain.height(at.x, at.z), world.terrain.height(flat_ahead.x, flat_ahead.z)) + companion.clearance()
 		if floor_y > ahead.y:
 			velocity.y = maxf(velocity.y, (floor_y - at.y) * 2.5)
 			if floor_y > at.y + 0.25:
 				velocity = Vector3.ZERO
 				_ride_speed = 0.0
-		if sunk < 0.83 and velocity.y > 0.0:
-			var leap := not turtle and fast and _ride_speed >= 7.0 and velocity.y > 3.0
+		var crest := companion.surface_gap()
+		if sunk < crest + 0.25 and velocity.y > 0.0:
+			var leap := glider and fast and _ride_speed >= 7.0 and velocity.y > 3.0
 			if leap and not test_move(global_transform, Vector3.UP * 2.8):
 				companion.airborne = true
 				velocity.y = 10.2
 				companion.splash(at)
 			else:
-				velocity.y = minf(velocity.y, maxf(sunk - 0.58, 0.0) / delta)
+				velocity.y = minf(velocity.y, maxf(sunk - crest, 0.0) / delta)
 		var edge := Vector2(ahead.x, ahead.z)
 		if edge.length() > SeaMap.EDGE and velocity.dot(Vector3(edge.x, 0.0, edge.y)) > 0.0:
 			velocity.x = 0.0

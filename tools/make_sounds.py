@@ -93,10 +93,25 @@ def acorn():
     save("sip", sip, 0.5)
 
 
+def manta_call():
+    x = t(2.7)
+    horn = 64 + 29 * np.sin(np.pi * x / 2.7) - 10 * x / 2.7
+    phase = 2 * np.pi * np.cumsum(horn) / SR
+    breath = np.sin(np.pi * x / 2.7) ** 1.8
+    chord = np.sin(phase) + 0.32 * np.sin(2.01 * phase) + 0.14 * np.sin(3.02 * phase)
+    undertone = 0.16 * np.sin(phase * 0.502 + 0.23 * np.sin(x * 5.4))
+    g = (chord + undertone) * breath * (0.86 + 0.14 * np.cos(2 * np.pi * 1.2 * x))
+    save("manta_call", g, 0.52)
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 if "--acorn" in sys.argv:
     acorn()
     sys.exit(0)
+if "--manta" in sys.argv:
+    manta_call()
+    sys.exit(0)
+manta_call()
 if "--walnut" in sys.argv:
     walnut()
     sys.exit(0)

@@ -53,6 +53,7 @@ var _idea_payments: Dictionary = {}
 var _shop_near := false
 var _shop_voice: Speech
 var _shop_greet_after := 0
+var _fish_gift_after: Dictionary = {}
 
 
 func _ready() -> void:
@@ -63,7 +64,7 @@ func _ready() -> void:
 	caves.terrain = terrain
 	for n: Node in [harvest, base, beds, shoal, lurker, goal, wildlife, sealife]:
 		n.set("world", self)
-	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife, sealife]:
+	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife]:
 		add_child(n)
 	shipyard.name = "Shipyard"
 	shipyard.world = self
@@ -72,6 +73,7 @@ func _ready() -> void:
 	reef.name = "Reef"
 	reef.world = self
 	add_child(reef)
+	add_child(sealife)
 	add_child(wind)
 	weather.world = self
 	add_child(weather)
@@ -107,6 +109,8 @@ func _on_started() -> void:
 	Ideas.bought.clear()
 	_old_ideas = false
 	sealife.set_gone([])
+	sealife.clear_reactions()
+	_fish_gift_after.clear()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -151,6 +155,8 @@ func _on_ended(_reason: String) -> void:
 		_shop_voice.stop()
 	_return_gift()
 	sealife.set_gone([])
+	sealife.clear_reactions()
+	_fish_gift_after.clear()
 	Save.store(false)
 	if hosting:
 		save_world()
@@ -508,7 +514,8 @@ func _ask_for_world(gear: Array) -> void:
 		goal.send_to(peer)
 		shoal.send_all_to(peer)
 		beds.send_all_to(peer)
-		_gone_animals.rpc_id(peer, sealife.gone.keys())
+		_gone_animals.rpc_id(peer, sealife.gone_today())
+		sealife.sync_stings(peer)
 		for p: Player in players.values():
 			var friend := p.companion
 			if friend != null:
@@ -539,16 +546,10 @@ func feed_wild(beast: Sealife.Beast) -> void:
 	for i in range(1, Save.bag.size()):
 		if float(Save.bag[i].weight) < float(Save.bag[lightest].weight):
 			lightest = i
-	if Save.fish_gifts < 2:
-		Save.bag.remove_at(lightest)
-		Save.fish_gifts += 1
-		Save.touch()
-		Sfx.play_at("eat", beast.node.global_position, -12.0)
-		return
 	Save.fish_on_offer = Save.bag.pop_at(lightest)
-	if rpc_id(1, &"_make_friend", beast.id) != OK:
+	if rpc_id(1, &"_make_friend", beast.id, Save.fish_gifts >= 2,
+			int(Save.fish_on_offer.species), float(Save.fish_on_offer.weight)) != OK:
 		_return_gift()
-
 
 func _return_gift() -> void:
 	if not Save.fish_on_offer.is_empty():
@@ -558,23 +559,52 @@ func _return_gift() -> void:
 
 
 @rpc("any_peer", "reliable", "call_local")
-func _make_friend(id: int) -> void:
+func _make_friend(id: int, adopt: bool, species: int, weight: float) -> void:
 	if not multiplayer.is_server() or not Net.active:
 		return
 	var peer := Net.sender()
 	var p: Player = players.get(peer)
 	if p == null:
 		return
-	if id < 0 or id >= sealife.beasts.size() or sealife.gone.has(id) or p.companion != null:
+	var stamp := Engine.get_physics_frames()
+	var last := int(_fish_gift_after.get(peer, -1000))
+	if stamp - last < ceili(Engine.physics_ticks_per_second * 0.22) or id < 0 or id >= sealife.beasts.size() or species < 0 or species >= FishDB.LIST.size() \
+			or not is_finite(weight) or weight <= 0.0 or weight > FishDB.get_species(species).weight.y + 0.025 \
+			or sealife.gone.has(id) or p.companion != null or p.frozen or not p.swimming:
 		_gift_back.rpc_id(peer)
 		return
+	_fish_gift_after[peer] = stamp
 	var beast := sealife.beasts[id]
 	var pose := sealife.pose(beast, Clock.now)
 	var seen := p.eye() if p.local else p.net_position + Vector3.UP * Player.EYE
-	if beast.kind == "whale" or not p.swimming or seen.distance_to(pose.origin) > Sealife.REACH + float(Sealife.KINDS[beast.kind][2]) * 0.35 + (0.35 if p.local else 2.5):
+	if beast.kind == "whale" or not beast.installed() or seen.distance_to(pose.origin) > Sealife.REACH + Sealife.reach_of(beast) + (0.4 if p.local else 0.95):
 		_gift_back.rpc_id(peer)
 		return
-	_friend_made.rpc(id, peer, pose.origin, -pose.basis.z)
+	var food_at := pose.origin + Vector3.UP * (0.10 + (0.08 * beast.span() if beast.sting != null else 0.0))
+	var ray := PhysicsRayQueryParameters3D.create(seen, food_at, SOLID)
+	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		_gift_back.rpc_id(peer)
+		return
+	if not adopt:
+		sealife.feed_sting(beast, p, seen)
+		_gift_taken.rpc_id(peer, id)
+		return
+	var card := {"kind": beast.kind}
+	if beast.look != null:
+		var look := RayLook.wild(id, Clock.day(), beast.sting != null)
+		card.merge({"look_seed": look.seed, "span": look.span})
+	_friend_made.rpc(id, peer, pose.origin, -pose.basis.z, Companion.tidy(card), Clock.day())
+
+
+@rpc("authority", "reliable", "call_local")
+func _gift_taken(id: int) -> void:
+	if Save.fish_on_offer.is_empty():
+		return
+	Save.fish_on_offer = {}
+	Save.fish_gifts += 1
+	Save.touch()
+	if sealife.beasts[id].sting == null:
+		Sfx.play_at("eat", sealife.beasts[id].node.position, -12.0)
 
 
 @rpc("authority", "reliable", "call_local")
@@ -583,14 +613,11 @@ func _gift_back() -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func _friend_made(id: int, peer: int, at: Vector3, forward: Vector3) -> void:
-	var beast := sealife.beasts[id]
-	sealife.gone[id] = true
-	beast.node.hide()
+func _friend_made(id: int, peer: int, at: Vector3, forward: Vector3, details: Dictionary, day: int) -> void:
+	sealife.adopted(id, day)
 	var p: Player = players.get(peer)
 	if p == null:
 		return
-	var details := Companion.tidy({"kind": "turtle" if beast.kind == "turtle" else "manta"})
 	p.set_companion(details, at, forward)
 	p.companion.celebrate()
 	Sfx.play_at("jingle", at, -6.0)
@@ -648,7 +675,7 @@ func _companion_motion(at: Vector3, forward: Vector3, lean: float, mounted: bool
 	friend.net_at = at
 	friend.net_heading = forward.normalized()
 	friend.net_bank = clampf(lean, -TAU, TAU)
-	friend.mounted = mounted and at.distance_to(p.net_position) < 5.0
+	friend.mounted = mounted and friend.can_ride() and at.distance_to(p.net_position) < 5.0
 
 
 static func _sane_companion(at: Vector3, forward: Vector3) -> bool:

@@ -51,7 +51,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | M | Map |
 | T or Enter | Chat, `/help` for commands |
 | V | Hold to talk to people nearby |
-| B | Glow bait on or off, or give a fish to a nearby manta or turtle |
+| B | Glow bait on or off, or give a fish to a nearby ray or turtle |
 | H | Call your sea companion |
 | F | Lamp, on a ship its lantern |
 | Space / Ctrl | Up and down: jump, climb, swim, dive |

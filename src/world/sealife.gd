@@ -1,29 +1,21 @@
 class_name Sealife
 extends Node3D
-## The big and the many: manta rays you can hold on to, turtles, a whale far out,
-## jellyfish and clouds of tiny fish. They only follow the clock, so everybody in a
-## world sees the same ones in the same place without sending anything.
+## Wild animals use the world clock. Only a stingray's response to a swimmer is sent.
 
-## kind: [how many per way, metres a second, size, metres above the ground at least]
-const KINDS := {
-	"manta": [3, 3.4, 2.6, 4.5],
-	"giant": [1, 2.8, 5.0, 8.0],
-	"turtle": [2, 1.7, 1.3, 1.6],
-	"whale": [1, 3.0, 24.0, 14.0],
-}
-const REACH := 3.4               # how close you have to be to hold on
-const SWARM := 110               # tiny fish in one cloud
+const KINDS := {"turtle": [1.7, 1.3, 1.6], "whale": [3.0, 24.0, 14.0]}
+const REACH := 2.75
+const SWARM := 110
+const STING_START := 16
+const SAMPLE_EVERY := 0.12
 
 
-## A closed way through the water, with a height for every step.
+## The old routes for turtles and the whale.
 class Way:
 	var points := PackedVector3Array()
 	var starts := PackedFloat32Array()
 	var length := 0.0
 
 	func close() -> void:
-		starts.clear()
-		length = 0.0
 		for i in points.size():
 			starts.append(length)
 			length += points[i].distance_to(points[(i + 1) % points.size()])
@@ -36,60 +28,141 @@ class Way:
 		return points[i].cubic_interpolate(points[(i + 1) % n], points[posmod(i - 1, n)], points[(i + 2) % n], (d - starts[i]) / maxf(seg, 0.001))
 
 
-## One big animal.
 class Beast:
 	var id := 0
 	var kind := ""
 	var way: Way
+	var track: RayRoutes.Track
+	var other_track: RayRoutes.Track
+	var look: RayLook
+	var sting: StingRay
 	var offset := 0.0
-	var side := Vector3.ZERO       # its place in the group
+	var side := Vector3.ZERO
 	var node := Node3D.new()
 	var body: MeshInstance3D
-	var spin_at := 0.0             # when it feels like a barrel roll
+	var company: Node3D
+	var spin_at := 0.0
+	var sound_after := -100.0
+	var buried := false
+
+	func span() -> float:
+		return look.span if look != null else float(KINDS[kind][1]) * 2.0
+
+	func can_ride() -> bool:
+		return kind == "manta" or kind == "turtle" or kind == "stingray" and span() >= 2.7
+
+	func installed() -> bool:
+		return (track == null or track.valid or other_track != null and other_track.valid) \
+			and (sting == null or not sting.loop.is_empty())
+
 
 var world: World
 var beasts: Array[Beast] = []
 var gone: Dictionary = {}
+var routes := RayRoutes.new()
 var _swarms: Array[MultiMeshInstance3D] = []
 var _rng := RandomNumberGenerator.new()
 var _song_left := 20.0
-var call_at := Vector3.ZERO      # where a lamp was last flicked
+var _day := 0
+var _left := 0.0
+var _shown := false
+var _watch: Dictionary = {}
+var _swimmers: Dictionary = {}
+var call_at := Vector3.ZERO
 var _called := -100.0
 
 
 func _ready() -> void:
 	_rng.seed = 90210
-	var shown := DisplayServer.get_name() != "headless"
+	_shown = DisplayServer.get_name() != "headless"
+	routes.setup(world)
+	for group in 3:
+		var small := routes.tour(group, 4.0)
+		var wide := routes.tour(group, 7.0)
+		var small_outer := routes.tour(group, 4.0, true)
+		var wide_outer := routes.tour(group, 7.0, true)
+		for i in 3:
+			var b := _animal("manta")
+			b.track = wide if i == 2 else small
+			b.other_track = wide_outer if i == 2 else small_outer
+			# Friends share a stretch of water, then separate around the circuit.
+			b.offset = (0.08 + group * 0.27) * b.track.nominal - i * 8.0
+			b.side.x = (float(i) - 0.6) * 1.05
+	for i in 2:
+		var b := _animal("manta")
+		b.track = routes.tour(3, 14.0) if i == 0 else routes.tour(3, 7.0)
+		b.offset = b.track.nominal * (0.025 + i * 0.42)
 	for plan: Array in [
-		["manta", _round(Vector2.ZERO, 62.0, 9.0), 6.0], ["manta", _round(Vector2(215, -15), 70.0, 12.0), 10.0], ["manta", _round(Vector2(-285, -35), 88.0, 12.0), 9.0],
-		["giant", _round(Vector2(0, -105), 60.0, 30.0), 26.0], ["giant", _round(Vector2(245, -285), 60.0, 40.0), 45.0],
-		["turtle", _round(Vector2(10, 165), 80.0, 6.0), 4.0], ["turtle", _round(Vector2.ZERO, 50.0, 5.0), 3.5],
-		["whale", _round(Vector2(20, -270), 120.0, 30.0), 15.0]]:
-		var way := _way(plan[1], plan[2], KINDS[plan[0]][3])
-		for i: int in KINDS[plan[0]][0]:
-			var b := Beast.new()
-			b.id = beasts.size()
-			b.kind = plan[0]
+		["turtle", _round(Vector2(10, 165), 80.0, 6.0), 4.0, 2],
+		["turtle", _round(Vector2.ZERO, 50.0, 5.0), 3.5, 2],
+		["whale", _round(Vector2(20, -270), 120.0, 30.0), 15.0, 1]]:
+		var way := _way(plan[1], plan[2], KINDS[plan[0]][2])
+		for i: int in plan[3]:
+			var b := _animal(plan[0])
 			b.way = way
-			b.offset = way.length * _rng.randf_range(0.0, 0.1) - i * KINDS[b.kind][2] * 1.5
-			b.side = Vector3((i % 2) * 2.0 - 1.0, sin(i * 2.0) * 0.4, 0) * KINDS[b.kind][2] * (0.9 if i else 0.0)
-			b.spin_at = _rng.randf_range(0.0, 60.0)
-			add_child(b.node)
-			b.node.name = "%s%d" % [b.kind, beasts.size()]
-			if shown:
-				b.body = MeshInstance3D.new()
-				b.body.mesh = mesh_of("manta" if b.kind == "giant" else b.kind)
-				b.body.material_override = skin()
-				b.body.scale = Vector3.ONE * float(KINDS[b.kind][2])
-				b.body.set_instance_shader_parameter("flap", {"manta": 0.42, "giant": 0.36, "turtle": 0.5, "whale": 0.06}[b.kind])
-				b.body.set_instance_shader_parameter("wave", {"manta": 0.02, "giant": 0.02, "turtle": 0.0, "whale": 0.09}[b.kind])
-				b.body.set_instance_shader_parameter("swim_amount", 0.0)
-				Settings.draw_until(b.body, 170.0 if b.kind == "whale" else 95.0)
-				b.node.add_child(b.body)
-			beasts.append(b)
-	if shown:
+			b.offset = way.length * _rng.randf_range(0.0, 0.1) - i * 3.0
+			b.side.x = 2.0 * i
+	for i in RayRoutes.NURSERIES.size():
+		var b := _animal("stingray")
+		b.sting = StingRay.new()
+		b.sting.setup(routes, i)
+	_day_look(Clock.day())
+	_sample(Clock.now)
+	if _shown:
 		_jellies()
 		_clouds()
+
+
+func _animal(kind: String) -> Beast:
+	var b := Beast.new()
+	b.id = beasts.size()
+	b.kind = kind
+	b.spin_at = _rng.randf_range(0.0, 60.0)
+	b.node.name = "%s%d" % [kind, b.id]
+	b.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(b.node)
+	beasts.append(b)
+	if _shown:
+		b.body = MeshInstance3D.new()
+		b.node.add_child(b.body)
+		if kind in KINDS:
+			b.body.mesh = mesh_of(kind)
+			b.body.material_override = skin()
+			b.body.scale = Vector3.ONE * float(KINDS[kind][1])
+			b.body.set_instance_shader_parameter("flap", 0.5 if kind == "turtle" else 0.06)
+			b.body.set_instance_shader_parameter("wave", 0.09 if kind == "whale" else 0.0)
+			b.body.set_instance_shader_parameter("swim_amount", 0.0)
+			Settings.draw_until(b.body, 170.0 if kind == "whale" else 95.0)
+	return b
+
+
+func _day_look(day: int) -> void:
+	_day = day
+	for id: int in gone.keys():
+		if int(gone[id]) != day:
+			gone.erase(id)
+	for b in beasts:
+		if b.track == null and b.sting == null:
+			continue
+		b.look = RayLook.wild(b.id, day, b.sting != null)
+		if not _shown:
+			continue
+		b.look.apply(b.body)
+		Settings.draw_until(b.body, draw_distance(b))
+		if b.id == 9 and b.company == null and b.look.giant:
+			b.company = RayCompany.make(RayLook.mix(b.id, 1))
+			b.node.add_child(b.company)
+		if b.company != null:
+			b.company.visible = b.look.giant
+			b.company.scale = Vector3.ONE * b.span()
+
+
+func draw_distance(b: Beast) -> float:
+	if b.kind == "whale":
+		return 170.0
+	if b.look == null:
+		return 95.0
+	return 22.0 + b.span() * 9.0 if b.sting != null else 76.0 + b.span() * 11.5
 
 
 static func skin() -> ShaderMaterial:
@@ -155,44 +228,126 @@ func _way(ring: PackedVector2Array, depth: float, clear: float) -> Way:
 	return way
 
 
-## Where an animal is at this moment of the world's time, and how it lies in the water.
+## A change of route happens at the common end of the two loops.
+func track_at(b: Beast, now: float) -> RayRoutes.Track:
+	if b.other_track == null or not b.other_track.valid:
+		return b.track
+	if not b.track.valid:
+		return b.other_track
+	var lap_start := (floorf(distance_on(b, now) / b.track.nominal) * b.track.nominal - b.offset) / _pace(b)
+	var start_day := _day_at(lap_start)
+	return b.other_track if RayLook.mix(b.id / 3, start_day) % 2 == 0 else b.track
+
+
+static func _pace(b: Beast) -> float:
+	return 3.45 if b.id < 9 else 2.65
+
+
+func distance_on(b: Beast, now: float) -> float:
+	return b.offset + now * _pace(b)
+
+
 func pose(b: Beast, now: float) -> Transform3D:
-	var speed: float = KINDS[b.kind][1]
+	if b.track != null:
+		return _manta_pose(b, now)
+	if b.sting != null:
+		var span := b.span() if _day == _day_at(now) else RayLook.wild(b.id, _day_at(now), true).span
+		return b.sting.pose(now, span)
+	var speed: float = KINDS[b.kind][0]
 	var d := b.offset + now * speed
 	var at := b.way.at(d)
-	var ahead := b.way.at(d + speed * 1.2)
-	var later := b.way.at(d + speed * 3.0)
-	var dir := (ahead - at).normalized()
-	var flat := Basis.looking_at(dir)
-	# Leans into its turns, and now and then rolls all the way around.
-	var turn := dir.cross((later - ahead).normalized()).y
-	var roll := clampf(turn * 2.6, -0.8, 0.8)
-	if b.kind in ["manta", "giant"]:
-		var t := fposmod(now + b.spin_at, 61.0)
-		if t < 4.0:
-			roll += TAU * smoothstep(0.0, 4.0, t)
-	var place := at + flat * (b.side + Vector3(0, sin(now * 0.5 + b.spin_at) * 0.25, 0))
-	place.y = minf(maxf(place.y, world.terrain.height(place.x, place.z) + minf(1.2, KINDS[b.kind][3])), Ocean.height(place.x, place.z) - 1.2)
-	return Transform3D(flat * Basis(Vector3.BACK, roll), place)
+	var dir := (b.way.at(d + speed * 1.2) - at).normalized()
+	var basis := Basis.looking_at(dir)
+	var place := at + basis * b.side
+	place.y = minf(maxf(place.y, world.terrain.height(place.x, place.z) + 1.2), -1.4)
+	return Transform3D(basis, place)
 
 
-# ------------------------------------------------------------------ every frame
+static func _day_at(now: float) -> int:
+	return floori(maxf(0.0, now) / Clock.DAY) + 1
+
+
+func _manta_pose(b: Beast, now: float) -> Transform3D:
+	var track := track_at(b, now)
+	var dist := distance_on(b, now)
+	var lap := floori(dist / b.track.nominal)
+	var d := fposmod(dist, b.track.nominal) * track.nominal / b.track.nominal
+	var at := track.at(d)
+	var lookahead := 3.1 if b.id < 9 else 7.3
+	var across := track.at(d + lookahead) - track.at(d - lookahead)
+	var dir := across.normalized()
+	var turn := dir.cross((track.at(d + lookahead * 2.0) - at).normalized()).y
+	var facing := Basis.looking_at(dir)
+	var lane_weight := 0.0
+	if track.arch != null and track.arch_open:
+		var lane := track.passage * at
+		lane_weight = (1.0 - smoothstep(1.0, 5.5, absf(lane.x))) * (1.0 - smoothstep(13.0, 28.0, absf(lane.z)))
+	var roll := clampf(turn * 1.45, -0.28, 0.28) * (1.0 - lane_weight)
+	if b.id < 9 and posmod(lap + b.id, 2) == 0 and absf(d - track.roll) < 11.0:
+		roll += TAU * smoothstep(-11.0, 11.0, d - track.roll)
+	# A smooth change in depth over the day, with room kept for the arch and surface.
+	var part := fposmod(now, Clock.DAY) / Clock.DAY
+	var lift := sin(part * PI) ** 2.0 * sin(_day_at(now) * 2.39996 + d / track.nominal * TAU)
+	var up := absf(lift) * 2.7 * smoothstep(3.4, 10.0, -at.y) * (1.0 - lane_weight)
+	at.y += up
+	at += facing.x * b.side.x * (1.0 - lane_weight) * (0.44 + 0.56 * sin(now * 0.013 + b.spin_at))
+	if b.id < 9 and posmod(lap + b.id, 3) == 0 and absf(d - track.crest) < 8.0:
+		var crest := cos((d - track.crest) * PI / 16.0) ** 2.0
+		at.y += crest * (1.5 - at.y)
+		facing *= Basis(Vector3.RIGHT, -0.33 * sin((d - track.crest) * PI / 8.0))
+	return Transform3D(facing * Basis(Vector3.BACK, roll), at)
+
+
+# ------------------------------------------------------------------ time and reactions
+
+func _physics_process(delta: float) -> void:
+	_left -= delta
+	if _left > 0.0:
+		return
+	_left += SAMPLE_EVERY
+	if routes.refresh():
+		for i in range(STING_START, beasts.size()):
+			var sting := beasts[i].sting
+			if not sting.clear_patch(routes):
+				sting.setup(routes, i - STING_START)
+	if Clock.day() != _day:
+		_day_look(Clock.day())
+	_sample(Clock.now)
+	if Net.active and multiplayer.is_server():
+		_startle()
+
+
+func _sample(now: float) -> void:
+	for b in beasts:
+		var present := b.installed() and not gone.has(b.id)
+		b.node.visible = present
+		if present:
+			b.node.transform = pose(b, now)
+
 
 func _process(delta: float) -> void:
+	if not _shown:
+		return
 	var cam := get_viewport().get_camera_3d()
 	visible = Settings.now.wildlife or (world.me != null and world.me.riding != null)
-	var now := Clock.now
-	var eye := cam.global_position if cam != null else Vector3.ZERO
-	for b in beasts:
-		if gone.has(b.id):
-			continue
-		b.node.transform = pose(b, now)
-		if b.body != null:
-			b.body.set_instance_shader_parameter("swim_phase", now * {"manta": 3.4, "giant": 2.2, "turtle": 4.5, "whale": 1.5}[b.kind] + b.spin_at)
 	if cam == null or not visible:
 		return
+	var now := Clock.now
+	var eye := cam.global_position
+	for b in beasts:
+		var far := draw_distance(b) * float(Settings.now.distance) + 10.0
+		if not b.node.visible or b.node.position.distance_squared_to(eye) > far * far:
+			continue
+		b.node.transform = pose(b, now)
+		if b.look == null:
+			b.body.set_instance_shader_parameter("swim_phase", now * (1.5 if b.kind == "whale" else 4.5) + b.spin_at)
+		elif b.sting != null:
+			_sting_picture(b, now, eye)
+		elif b.look.giant and now > b.sound_after and b.node.position.distance_squared_to(eye) < 38.0 ** 2:
+			b.sound_after = now + 43.0
+			if eye.y < 0.0:
+				Sfx.play_at("manta_call", b.node.position, -12.0, 1.0, 48.0)
 	for s in _swarms:
-		# They part when someone swims into them.
 		var d := s.position.distance_to(eye)
 		if d < 30.0:
 			var scare := clampf(1.0 - (d - 3.0) / 6.0, 0.0, 1.0)
@@ -200,9 +355,98 @@ func _process(delta: float) -> void:
 	_song_left -= delta
 	if _song_left <= 0.0:
 		_song_left = _rng.randf_range(35.0, 80.0)
-		for b in beasts:
-			if b.kind == "whale" and world.mood.depth > 2.0:
-				Sfx.play_at("song", b.node.global_position, -2.0, 0.42, 260.0)
+		if world.mood.depth > 2.0:
+			Sfx.play_at("song", beasts[15].node.global_position, -2.0, 0.42, 260.0)
+
+
+func _sting_picture(b: Beast, now: float, eye: Vector3) -> void:
+	var stage := b.sting.stage(now)
+	var still := stage in ["buried", "settling"]
+	if b.buried != still:
+		b.buried = still
+		b.body.set_instance_shader_parameter("resting", float(still))
+	var sand_at := now - b.sting.since
+	if stage == "settling":
+		sand_at = b.sting.progress(now) - StingRay.GLIDE - 1.0
+	if sand_at >= 0.0 and sand_at < 1.4 and b.node.position.distance_squared_to(eye) < 20.0 ** 2 			and (stage == "startled" or stage == "settling") and now - b.sting.puff_at > 2.0:
+		b.sting.puff_at = now
+		RayCompany.sand_puff(self, b.node.position, b.span(), b.id)
+
+
+func _startle() -> void:
+	_swimmers.clear()
+	for player: Player in world.players.values():
+		if not player.swimming or player.frozen or player.riding != null:
+			_watch.erase(player.id)
+			continue
+		var eye := player.eye() if player.local else player.net_position + Vector3.UP * Player.EYE
+		var earlier: Vector3 = _watch.get(player.id, eye)
+		_watch[player.id] = eye
+		if eye.distance_squared_to(earlier) > (StingRay.FLEE_SPEED * SAMPLE_EVERY) ** 2:
+			_swimmers[player.id] = eye
+	for i in range(STING_START, beasts.size()):
+		var b := beasts[i]
+		if gone.has(b.id) or not b.installed():
+			continue
+		var sting := b.sting
+		if sting.fed and Clock.now < sting.fed_until - 1.2 and Clock.now - sting.since > 2.7:
+			_follow_gift(b)
+		if _swimmers.is_empty() or Clock.now < sting.response_ends() + 9.0:
+			continue
+		var at := b.node.position
+		var reach := 2.45 + b.span() * 0.53
+		var closest := reach * reach
+		var away := Vector3.ZERO
+		for eye: Vector3 in _swimmers.values():
+			var gap := at.distance_squared_to(eye)
+			if gap < closest:
+				closest = gap
+				away = Vector3(at.x - eye.x, 0, at.z - eye.z)
+		if closest < reach * reach:
+			if away.length_squared() < 0.001:
+				away = Vector3.FORWARD
+			_sting_reply.rpc(i, at, b.sting.destination(routes, at, away.normalized(), b.span(), 8.0), Clock.now, 0.0, 0)
+
+
+func feed_sting(b: Beast, player: Player, eye: Vector3) -> void:
+	if b.sting == null:
+		return
+	var at := pose(b, Clock.now).origin
+	var direction := Vector3(eye.x - at.x, 0, eye.z - at.z)
+	var distance := clampf(direction.length() - 0.45, 0.8, 5.0)
+	var end := b.sting.destination(routes, at, direction.normalized(), b.span(), distance)
+	_sting_reply.rpc(b.id, at, end, Clock.now, Clock.now + StingRay.FOOD_TIME, player.id)
+
+
+func _follow_gift(b: Beast) -> void:
+	var sting := b.sting
+	var player: Player = world.players.get(sting.fish_peer)
+	if player == null or not player.swimming:
+		return
+	var eye := player.eye() if player.local else player.net_position + Vector3.UP * Player.EYE
+	var at := b.node.position
+	var gap := eye - at
+	if gap.length_squared() > 64.0 or RayRoutes.flat(gap).length_squared() < 3.0:
+		return
+	gap.y = 0.0
+	var end := sting.destination(routes, at, gap.normalized(), b.span(), minf(4.5, gap.length() - 0.7))
+	if RayRoutes.flat(end - at).length_squared() > 0.64:
+		_sting_reply.rpc(b.id, at, end, Clock.now, sting.fed_until, sting.fish_peer)
+
+
+@rpc("authority", "reliable", "call_local")
+func _sting_reply(id: int, at: Vector3, end: Vector3, when: float, finished: float, peer: int) -> void:
+	var b := beasts[id]
+	b.sting.respond(at, end, when, finished, peer)
+	if peer != 0 and _shown and finished - when >= StingRay.FOOD_TIME - 0.01:
+		Sfx.play_at("eat", at, -14.0)
+
+
+func sync_stings(peer: int) -> void:
+	for i in range(STING_START, beasts.size()):
+		var sting := beasts[i].sting
+		if Clock.now < sting.response_ends() + 8.0:
+			_sting_reply.rpc_id(peer, i, sting.from, sting.to, sting.since, sting.fed_until, sting.fish_peer)
 
 
 # ------------------------------------------------------------------ answering
@@ -223,39 +467,67 @@ func since_call() -> float:
 
 # ------------------------------------------------------------------ holding on
 
-## The animal a player could grab right now, or null.
+## Measure reach from the fins so a swimmer can approach a big ray from the side.
 func near(eye: Vector3) -> Beast:
 	var best: Beast = null
 	var most := REACH
 	for b in beasts:
-		if b.kind == "whale" or gone.has(b.id):
+		if b.kind == "whale" or gone.has(b.id) or not b.installed():
 			continue
-		var d := b.node.global_position.distance_to(eye) - float(KINDS[b.kind][2]) * 0.35
+		var d := b.node.position.distance_to(eye) - reach_of(b)
 		if d < most:
 			most = d
 			best = b
 	return best
 
 
+static func reach_of(b: Beast) -> float:
+	return b.span() * (0.34 if b.sting == null else 0.32)
+
+
 func set_gone(ids: Array) -> void:
 	gone.clear()
 	for id: int in ids:
 		if id >= 0 and id < beasts.size() and beasts[id].kind != "whale":
-			gone[id] = true
+			gone[id] = Clock.day()
 	for b in beasts:
-		b.node.visible = not gone.has(b.id)
+		b.node.visible = not gone.has(b.id) and b.installed()
+
+
+func adopted(id: int, day: int) -> void:
+	gone[id] = day
+	beasts[id].node.hide()
+
+
+func gone_today() -> Array:
+	var ids := []
+	var day := Clock.day()
+	for id: int in gone:
+		if int(gone[id]) == day:
+			ids.append(id)
+	return ids
+
+
+func clear_reactions() -> void:
+	_watch.clear()
+	beasts[9].sound_after = -100.0
+	for i in range(STING_START, beasts.size()):
+		beasts[i].sting.since = -100.0
+		beasts[i].sting.fed_until = -100.0
+		beasts[i].sting.puff_at = -100.0
 
 
 static func name_of(b: Beast) -> String:
-	return {"manta": "manta ray", "giant": "old manta ray", "turtle": "turtle"}[b.kind]
+	return "old manta ray" if b.look != null and b.look.giant else ("manta ray" if b.kind == "manta" else b.kind)
 
 
-## Where someone holding on is.
+## Stay on top as the ray banks or rolls. The same grip works for every wingspan.
 func seat(b: Beast) -> Vector3:
-	var t := b.node.global_transform
-	var size: float = KINDS[b.kind][2]
-	# Lying on its back, without being turned under it when it rolls.
-	return t.origin + Vector3(0, 0.13 * size - 0.35, 0) + t.basis.z * size * 0.12
+	var t := pose(b, Clock.now)
+	if b.look == null:
+		return t.origin + Vector3.UP * 0.05 + t.basis.z * 0.15
+	var forward := Vector3(t.basis.z.x, 0, t.basis.z.z).normalized()
+	return t.origin + Vector3.UP * (0.13 + b.span() * 0.086) - forward * b.span() * 0.055
 
 
 # ------------------------------------------------------------------ the small ones

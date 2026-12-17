@@ -15,6 +15,10 @@ func _ready() -> void:
 	seed(7)
 	await start()
 	b = world.base
+	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("ray_")):
+		await preload("res://tests/ray_shots.gd").take(self, only)
+		finish()
+		return
 	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("walnut_") or title.begins_with("acorn_")):
 		await _walnut_shots()
 		finish()

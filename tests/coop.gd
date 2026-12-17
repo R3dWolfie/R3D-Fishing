@@ -4,12 +4,16 @@ extends Bot
 ##   ... res://tests/coop.tscn -- --role=guest --save=b.json
 
 const PORT := 24599
+var port := PORT
 const HOST_WATER := Vector3(40, -8, -89)
 const GUEST_WATER := Vector3(44, -9, -113)
 var role := ""
 
 
 func _ready() -> void:
+	var override := OS.get_environment("R3D_COOP_TEST_PORT")
+	if override.is_valid_int():
+		port = int(override)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--role="):
 			role = arg.trim_prefix("--role=")
@@ -24,7 +28,7 @@ func _ready() -> void:
 
 
 func _host() -> void:
-	check(Net.host({"port": PORT, "rules": {"scary": true}}) == "", "host opens the port")
+	check(Net.host({"port": port, "rules": {"scary": true}}) == "", "host opens the port")
 	open_test_ideas()
 	await wait(0.25)
 	await _give_fish(0, "Kite")
@@ -41,6 +45,9 @@ func _host() -> void:
 	check(await until(func() -> bool: return heard.size() > 0, 90.0), "host hears about the catch: %s" % [heard])
 	check(await until(func() -> bool: return guest.swimming and guest.global_position.y < -8.0, 40.0), "host sees the guest dive")
 	check(await until(func() -> bool: return world.beds._left.max() > 0.0, 60.0), "guest's bait is gone on the host too")
+	var sting := world.sealife.beasts[Sealife.STING_START].sting
+	check(await until(func() -> bool: return sting.fish_peer == guest.id and sting.fed, 12.0),
+		"host sees the guest feed a stingray")
 	var adopted := await until(func() -> bool: return guest.companion != null and guest.companion.data.name == "Puddle", 15.0)
 	check(adopted and world.sealife.gone.has(13), "host sees the guest's named turtle and its wild route is empty")
 	check(await until(func() -> bool: return guest.companion != null and guest.companion.global_position.distance_to(GUEST_WATER) < 8.0, 10.0), "host receives the turtle's position updates")
@@ -51,7 +58,7 @@ func _host() -> void:
 
 func _guest() -> void:
 	await wait(2.5)
-	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(Net.join("127.0.0.1:%d" % port) == "", "guest connects")
 	check(await until(func() -> bool: return Net.active and world.players.size() == 2, 15.0), "guest is in, with the host")
 	if not Net.active:
 		return
@@ -89,6 +96,7 @@ func _guest() -> void:
 	await tap("interact")
 	check(await until(func() -> bool: return me().haul == 1, 3.0), "guest picks up bait")
 	check(not world.beds._plants[spot].visible, "and the plant is gone")
+	await _feed_sting()
 	await _give_fish(13, "Puddle")
 	me().teleport(GUEST_WATER)
 	await tap("call")
@@ -117,8 +125,29 @@ func _give_fish(id: int, title: String) -> void:
 	me().teleport(beast.node.global_position - Vector3.UP * Player.EYE)
 	await wait(0.3)
 	for i in 3:
+		if me().companion != null:
+			break
 		await tap("bait")
+		await until(func() -> bool: return Save.fish_on_offer.is_empty(), 1.5)
+		await wait(0.26)
 	if await until(func() -> bool: return me().companion != null, 3.0):
 		Save.companion.name = title
 		world.share_companion()
 	check(me().companion != null and world.sealife.gone.has(id), "fed the wild animal and made it a companion")
+
+
+func _feed_sting() -> void:
+	var animal := world.sealife.beasts[Sealife.STING_START]
+	Save.bag.append({"species": 0, "weight": 0.24, "value": 5})
+	var gift_count := Save.fish_gifts
+	var stock := Save.bag.size()
+	world.feed_wild(animal)
+	await until(func() -> bool: return Save.fish_on_offer.is_empty(), 1.5)
+	check(Save.bag.size() == stock and Save.fish_gifts == gift_count, "host returns a fish offered from far away")
+	var at := world.sealife.pose(animal, Clock.now).origin
+	me().teleport(at + Vector3(0.5, -0.42, 0))
+	face(at + Vector3.UP * 0.1)
+	await wait(0.36)
+	await tap("bait")
+	check(await until(func() -> bool: return animal.sting.fish_peer == me().id and Save.fish_gifts > gift_count, 3.0),
+		"guest sees the fed stingray and uses one fish")

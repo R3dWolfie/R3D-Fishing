@@ -252,7 +252,7 @@ func _sea_animals() -> bool:
 		return false
 	var beast := player.world.sealife.near(player.eye())
 	var friend := player.companion
-	if friend != null and friend.global_position.distance_to(player.eye()) < Companion.REACH:
+	if friend != null and friend.can_ride() and friend.global_position.distance_to(player.eye()) < friend.reach():
 		if beast == null or friend.global_position.distance_to(player.eye()) < beast.node.global_position.distance_to(player.eye()):
 			prompt = "E  Ride your %s" % friend.data.kind
 			if Controls.tapped("interact"):
@@ -260,14 +260,19 @@ func _sea_animals() -> bool:
 			return true
 	if beast == null:
 		return false
-	prompt = "E  Hold on to the %s" % Sealife.name_of(beast)
-	if not Save.bag.is_empty():
-		prompt = "E  Hold on    B  Give it a fish"
-	if Controls.tapped("interact"):
-		player.hold_on(beast)
-	elif Controls.tapped("bait") and not Save.bag.is_empty():
+	var gift := not Save.bag.is_empty()
+	if beast.can_ride():
+		prompt = "E  Hold on    B  Give it a fish" if gift else "E  Hold on to the %s" % Sealife.name_of(beast)
+		if Controls.tapped("interact"):
+			player.hold_on(beast)
+			return true
+	elif gift:
+		prompt = "B  Give the stingray a fish"
+	if Controls.tapped("bait") and gift:
 		player.world.feed_wild(beast)
-	return true
+		return true
+	return beast.can_ride() or gift
+
 
 
 ## Sand castles: click to add a shape, right mouse to pick another, X to scoop.

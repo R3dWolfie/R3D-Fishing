@@ -14,7 +14,7 @@ static func from_mod(mod_id: String, recipe: Dictionary) -> Dictionary:
 		job["queue_id"] = "mod:%s:%s" % [mod_id, recipe.id]
 	else:
 		# A mod can offer several ways of making the same thing.
-		job["queue_id"] = "mod:%s:%s:%d:%s" % [mod_id, id_of(recipe), recipe.count, JSON.stringify(recipe.cost)]
+		job["queue_id"] = "mod:%s:%s:%d:%s" % [mod_id, id_of(recipe), recipe.get("count", 1), JSON.stringify(recipe.get("cost", {}))]
 	return job
 
 
