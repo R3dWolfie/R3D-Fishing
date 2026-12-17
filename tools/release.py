@@ -388,14 +388,14 @@ def publish(args):
 def upload(version, files):
     """Everything of a version first, the lists that point to it last."""
     run("ssh", HOST, f"mkdir -p '{WWW}/download/v{version}' '{WWW}/latest/download'")
-    run("rsync", "-t", "--chmod=F644", *files, f"{HOST}:{WWW}/download/v{version}/")
+    run("scp", "-q", "-p", *files, f"{HOST}:{WWW}/download/v{version}/")
     pack = [file for file in files if file.suffix == ".pck"]
     lists = [file for file in files if ".json" in file.name]
-    run("rsync", "-t", "--chmod=F644", *pack, f"{HOST}:{WWW}/latest/download/")
+    run("scp", "-q", "-p", *pack, f"{HOST}:{WWW}/latest/download/")
     # Signature and list change together: copied next to each other, then moved at once.
     names = " ".join(f"'{file.name}'" for file in lists)
     run("ssh", HOST, f"rm -rf '{WWW}/.new' && mkdir '{WWW}/.new'")
-    run("rsync", "-t", "--chmod=F644", *lists, f"{HOST}:{WWW}/.new/")
+    run("scp", "-q", "-p", *lists, f"{HOST}:{WWW}/.new/")
     run("ssh", HOST, f"cd '{WWW}/.new' && mv -f {names} '{WWW}/latest/download/' && rmdir '{WWW}/.new'")
     opener = build_opener(HttpsRedirect())
     for file in lists + pack:

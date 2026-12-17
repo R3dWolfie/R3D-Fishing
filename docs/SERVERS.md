@@ -31,7 +31,7 @@ In the console without a slash, in chat with one: `help`, `list`, `say`, `kick`,
 Ctrl+C, `stop`, or stopping the service all save first. As a systemd user service:
 
     [Service]
-    ExecStart=%h/Projects/fishing-game/tools/server.sh %h/fishing-servers/cove
+    ExecStart=%h/R3D-Fishing/tools/server.sh %h/fishing-servers/cove
     KillMode=mixed
     TimeoutStopSec=30
 

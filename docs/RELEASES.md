@@ -4,7 +4,7 @@ The version is `config/version` in `project.godot`, like `0.2.0`. `VERSION` in `
 
 ## What a release has
 
-A GitHub release with the tag `v0.2.0` and these files:
+These files on the download site. GitHub only has the launcher, as a release of its own:
 
 | File | What |
 |---|---|
@@ -28,7 +28,7 @@ A GitHub release with the tag `v0.2.0` and these files:
 
 `engine` is major.minor[.patch].status of the Godot the builds were made with. The pack is the same on every system.
 
-The game looks in `https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/`. Every name in `latest.json` is a file in that same place.
+The game looks in `https://fishing.r3dwolfie.com/latest/download/`. Every name in `latest.json` is a file in that same place.
 
 ## The launcher's version list
 
@@ -52,7 +52,7 @@ The launcher reads `versions.json` and `versions.json.sig` from the latest relea
       }
     }
 
-Dates use UTC and sizes are in bytes. Each game version's files live at `https://github.com/R3dWolfie/R3D-Fishing/releases/download/v<VERSION>/<NAME>`. Launcher files live on the same tag as the first game version in the list. `net` is `VERSION` in `src/net.gd` for that build. Versions with equal `net` values can play together.
+Dates use UTC and sizes are in bytes. Each game version's files live at `https://fishing.r3dwolfie.com/download/v<VERSION>/<NAME>`. Launcher files live on the same tag as the first game version in the list. `net` is `VERSION` in `src/net.gd` for that build. Versions with equal `net` values can play together.
 
 The launcher checks the signature before reading the list. It only follows HTTPS downloads and checks each file's size and SHA-256. Its test URL and alternate key are available with `--updates=http://127.0.0.1:PORT/` and `--updates-key=PATH` after `--`.
 
@@ -83,7 +83,7 @@ It does none of this when run from source, as a server, without a window, from t
 
 Install the Linux and Windows x86_64 export templates for your version of Godot. The build uses a separate data folder to keep the game's saves out of its checks.
 
-Run `tools/release.py version 0.2.1` and commit and push the release changes. Leave the `v0.2.1` tag free for GitHub to create.
+Run `tools/release.py version 0.2.1` and commit and push the release changes. The tool makes the `v0.2.1` tag.
 
     tools/release.py build --notes "Say what changed."
     tests/build_smoke.sh build/release
@@ -91,6 +91,10 @@ Run `tools/release.py version 0.2.1` and commit and push the release changes. Le
 
 The build checks scripts, exports one game pack and one launcher pack for both systems, and signs both manifests with the release key. It saves the files in `build/release` and prints their sizes and SHA-256 hashes. The smoke test runs the Linux executable and checks the map with Godot. Use `--out FOLDER` for a separate build or `--dirty` to test uncommitted changes. Use `--key PATH` to select a key that matches `assets/update_key.pub`.
 
-For a release build, the tool fetches and verifies the previous list from the latest GitHub release, then puts the current version first. Use `--versions FILE` to supply that list locally. For the first launcher release, supply the list of older published versions with their original asset names, sizes, hashes, dates, engine and network version. For a project with no earlier releases use `{"versions":[]}`. A dirty test build starts with an empty history unless given `--versions FILE`.
+For a release build, the tool fetches and verifies the previous list from the download site, then puts the current version first. Use `--versions FILE` to supply that list locally. For the first launcher release, supply the list of older published versions with their original asset names, sizes, hashes, dates, engine and network version. For a project with no earlier releases use `{"versions":[]}`. A dirty test build starts with an empty history unless given `--versions FILE`.
 
-`publish` checks the build, the tag and the pushed commit, then shows what it would upload. Run `tools/release.py publish --yes` when those are the files you want to release. This step requires the GitHub CLI signed into an account that can publish to the repo.
+`publish` checks the build, the tag and the pushed commit, then shows what it would upload. Run `tools/release.py publish --yes` when those are the files you want to release. It copies the files to the site over ssh (`R3D_FISHING_HOST`, `R3D_FISHING_WWW`), the lists last, then downloads them again to compare.
+
+When the launcher itself changed, raise the version in `launcher/project.godot` and run `tools/release.py publish-launcher --yes`. That one is a GitHub release, and needs the GitHub CLI signed in.
+
+`tools/serve_site.py` serves the site, `tools/install_server.sh 0.2.1` puts a version on a computer that keeps a world open all the time.

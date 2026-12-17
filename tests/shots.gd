@@ -217,6 +217,11 @@ func _ready() -> void:
 		face(spot + Vector3(0.7, 0.2, 0))
 		await wait(1.4)
 		await snap("site_bloom")
+		Clock.now = Clock.DAY * 0.3
+		me().teleport(Vector3(-9.5, -3.2, -59.5))
+		face(Vector3(0.5, -2.2, -51.0))
+		await wait(1.0)
+		await snap("site_build")
 		Controls.clean = false
 		main.hud.visible = true
 	if wanted("alien_call"):

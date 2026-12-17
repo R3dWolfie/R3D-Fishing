@@ -1,10 +1,16 @@
 # R3D Fishing
 
-Co-op fishing on top, diving underneath. One ocean: every fish you can hook is really swimming down there.
+Fish from the pier, dive under it, build in between. Alone or with friends.
+
+**Download the launcher:** [Windows](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-windows.zip), [Linux](https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/R3D-Fishing-Launcher-linux.zip). Unpack it, start it, press Play. It gets the game from [fishing.r3dwolfie.com](https://fishing.r3dwolfie.com) and keeps it up to date.
+
+![A manta ray gliding over the sea floor](site/manta.webp)
+
+Everything below is for running it from source, servers and mods. Made with Godot 4.8. All models are built in code, the sounds too.
 
 ## Play
 
-    godot --path ~/Projects/fishing-game
+    godot --path .
 
 **Play** has your three worlds, and under Multiplayer the servers you know, joining by address and opening your own world. **Resume** goes back to the last one. Port 9894, UDP and TCP.
 The launcher in `launcher/` installs and starts any version and runs servers: `docs/RELEASES.md`.
