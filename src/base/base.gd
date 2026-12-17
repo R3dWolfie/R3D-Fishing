@@ -1578,6 +1578,30 @@ func _block(body: StaticBody3D, center: Vector3, size: Vector3, turn := Basis.ID
 	return col
 
 
+## Bigger things stay level on a slope, so they get stones under the low side.
+func _footing(p: Piece, root: Node3D) -> void:
+	var info: Dictionary = Pieces.LIST[p.kind]
+	var size := size_of(p.kind, p.data)
+	if info.get("small", false) or info.get("flat", false) or info.get("wet", false) or p.kind in ["castle", "bunting", "sign", "trophy", "tool_wall"] or Trees.SECONDS.has(p.kind) or minf(size.x, size.z) < 0.45:
+		return
+	if absf(world.terrain.height(p.pos.x, p.pos.z) - p.pos.y) > 0.25:
+		return                      # on a floor, not on the ground
+	var low := 0.0
+	for x: float in [-0.5, 0.0, 0.5]:
+		for z: float in [-0.5, 0.0, 0.5]:
+			var at := p.pos + Vector3(x * size.x, 0, z * size.z).rotated(Vector3.UP, p.yaw)
+			low = minf(low, world.terrain.height(at.x, at.z) - p.pos.y)
+	if low > -0.04:
+		return
+	low = maxf(low, -1.2) - 0.12
+	var k := MeshKit.new()
+	var across := maxi(1, roundi(size.x / 0.5))
+	for i in across:
+		var wide := size.x * 1.04 / across
+		k.box(Vector3((i - (across - 1) * 0.5) * wide, low * 0.5 + 0.004, 0), Vector3(wide * 0.98, -low, size.z * 1.04), Pieces.STONE.darkened(0.08 * (i % 2)).lightened(0.12))
+	_mesh(root, k.commit())
+
+
 ## Builds the model and the solid parts of a piece.
 func _model(p: Piece) -> void:
 	if p.node != null:
@@ -1592,6 +1616,7 @@ func _model(p: Piece) -> void:
 	match info.slot:
 		"free":
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
+			_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
 			root.transform = Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), _edge_mid(k))
