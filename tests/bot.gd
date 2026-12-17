@@ -126,6 +126,10 @@ func start() -> void:
 	await get_tree().process_frame
 
 
+func open_test_ideas() -> void:
+	Net.set_rule("free_ideas", true)
+
+
 func finish() -> void:
 	let_go()
 	print("RESULT %s" % ("ok" if fails == 0 else "%d failed" % fails))

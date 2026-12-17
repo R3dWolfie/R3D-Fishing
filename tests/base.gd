@@ -9,6 +9,7 @@ func _ready() -> void:
 	await start()
 	b = world.base
 	Net.play_solo()
+	open_test_ideas()
 	await wait(0.5)
 	world.lurker.set_physics_process(false)
 	_ground()

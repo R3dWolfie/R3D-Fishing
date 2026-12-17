@@ -17,6 +17,7 @@ var _lan: Array = []
 var _lists := {}                 # mod list address -> what it said
 var _play_tab := "Singleplayer"
 var _tab := "Installed"
+var _update_seen := -1
 
 
 func _ready() -> void:
@@ -30,6 +31,13 @@ func _ready() -> void:
 		if _root.visible and Net.active and _page == "pause":
 			_pause())
 	_title()
+	if Settings.now.updates < 2:
+		Updates.look(Settings.now.updates == 0)
+	Updates.changed.connect(func() -> void:
+		# It also says how far a download is. The buttons only change with the state.
+		if Updates.state != _update_seen and _page == "title" and not get_viewport().gui_get_focus_owner() is LineEdit:
+			_update_seen = Updates.state
+			_title())
 
 
 func _on_started() -> void:
@@ -163,6 +171,7 @@ func _title() -> void:
 			var box: StyleBoxFlat = b.get_theme_stylebox(state).duplicate()
 			box.content_margin_bottom = 32
 			b.add_theme_stylebox_override(state, box)
+	_update_button(left)
 	left.add_child(_wide("Play", _play))
 	left.add_child(_wide("Mods", _mods))
 	left.add_child(_wide("Settings", _settings))
@@ -171,6 +180,20 @@ func _title() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	both.add_child(right)
 	_keys(right, 1)
+
+
+## Only there when a new version wants something from you.
+func _update_button(left: Control) -> void:
+	var gold := Color("c9962e")
+	match Updates.state:
+		Updates.State.READY:
+			left.add_child(_wide("Restart for %s" % Updates.newest, Updates.restart, gold))
+		Updates.State.FOUND:
+			left.add_child(_wide("Get %s" % Updates.newest, Updates.download, gold))
+		Updates.State.NEEDS_FULL:
+			left.add_child(_wide("Download %s" % Updates.newest, Updates.open_page, gold))
+		Updates.State.DOWNLOADING:
+			_status = "Getting %s" % Updates.newest
 
 
 func _world_name(slot: int) -> String:

@@ -378,6 +378,7 @@ const RULES := {
 	"growth": ["Plants and machines", [["Half speed", 0.5], ["Normal", 1.0], ["Double speed", 2.0], ["Five times", 5.0], ["Twenty times", 20.0]], "Crops, trees growing back, smelting, printing"],
 	"day_minutes": ["Length of a day", [["5 minutes", 5.0], ["10 minutes", 10.0], ["14 minutes", 14.0], ["30 minutes", 30.0], ["1 hour", 60.0]], "Day and night together. Normally: 14 minutes"],
 	"prices": ["What fish sell for", [["Half", 0.5], ["Normal", 1.0], ["Double", 2.0], ["Five times", 5.0]], "For every fish in this world"],
+	"free_ideas": ["Ideas", [["From the shop", false], ["All there already", true]], "Whether the workshop, pods and better gear have to be bought at the shop first"],
 	"free_building": ["Building", [["Costs materials", false], ["Is free", true]], "Free building is nice for trying things out"],
 }
 

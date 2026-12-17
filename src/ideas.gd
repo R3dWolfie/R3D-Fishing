@@ -1,0 +1,62 @@
+class_name Ideas
+## Ideas are shared by everyone in the world. The host keeps the bought set.
+
+const BRANCHES := ["Home", "Garden", "Workshop", "Gear"]
+
+# Each card has a column and a lane within its branch.
+static var LIST := {
+	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window"]},
+	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
+	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
+	"crystal": {"name": "Crystal light", "price": 120, "needs": "pods", "branch": "Home", "card": Vector2i(2, 0), "pieces": ["crystal_lamp"]},
+	"storage": {"name": "Big storage", "price": 40, "branch": "Home", "card": Vector2i(3, 0), "pieces": ["parts_shelf"], "recipes": ["big_pack"]},
+	"flowers": {"name": "Flower garden", "price": 25, "branch": "Garden", "card": Vector2i(0, 0), "pieces": ["flower_bed", "arch"]},
+	"traps": {"name": "Fish traps", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},
+	"sprinkler": {"name": "Sprinkler", "price": 90, "needs": "flowers", "branch": "Garden", "card": Vector2i(1, 0), "pieces": ["sprinkler"]},
+	"saw": {"name": "Saw bench", "price": 30, "branch": "Workshop", "card": Vector2i(0, 1), "pieces": ["sawbench"]},
+	"sewing": {"name": "Sewing", "price": 60, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 0), "pieces": ["sewing"]},
+	"sun": {"name": "Sun furnace", "price": 70, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 2), "pieces": ["sunfurnace"]},
+	"wind": {"name": "Wind power", "price": 110, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 1), "pieces": ["turbine", "tool_wall", "work_light"]},
+	"lathe": {"name": "Lathe", "price": 150, "needs": "wind", "branch": "Workshop", "card": Vector2i(2, 0), "pieces": ["lathe"]},
+	"electronics": {"name": "Electronics", "price": 170, "needs": "wind", "branch": "Workshop", "card": Vector2i(2, 1), "pieces": ["solder_bench"]},
+	"printing": {"name": "3D printing", "price": 320, "needs": "electronics", "branch": "Workshop", "card": Vector2i(3, 1), "pieces": ["winder", "printer"]},
+	"cnc": {"name": "CNC router", "price": 450, "needs": "electronics", "branch": "Workshop", "card": Vector2i(3, 2), "pieces": ["cnc"]},
+	"copper_tools": {"name": "Copper tools", "price": 50, "branch": "Gear", "card": Vector2i(0, 0), "recipes": ["copper_axe", "copper_pick"]},
+	"flippers": {"name": "Flippers", "price": 60, "branch": "Gear", "card": Vector2i(1, 0), "recipes": ["flippers"]},
+	"rebreather": {"name": "Rebreather", "price": 260, "needs": "flippers", "branch": "Gear", "card": Vector2i(2, 0), "recipes": ["rebreather"]},
+}
+
+static var bought: Dictionary = {}
+
+
+static func has(id: String) -> bool:
+	return id.is_empty() or bought.has(id) or Rules.on("free_ideas") or Rules.on("free_building")
+
+
+static func for_piece(piece: String) -> String:
+	for id: String in LIST:
+		if piece in LIST[id].get("pieces", []):
+			return id
+	return ""
+
+
+static func for_recipe(item: String) -> String:
+	for id: String in LIST:
+		if item in LIST[id].get("recipes", []):
+			return id
+	return ""
+
+
+static func needs(id: String) -> String:
+	return LIST[id].get("needs", "")
+
+
+static func price_text(id: String) -> String:
+	return "Idea: %s, $%d" % [LIST[id].name, LIST[id].price]
+
+
+## Used for old worlds so a piece or tool can bring its whole branch with it.
+static func grant(id: String) -> void:
+	while LIST.has(id) and not bought.has(id):
+		bought[id] = true
+		id = needs(id)

@@ -25,6 +25,7 @@ Code in a mod can do anything a program can. Only use mods from people you trust
       "rules":   {"growth": 2}
     }
 
+- The `free_ideas` rule opens all ideas when set to `true`. The `free_building` rule opens them too.
 - Use the id of something that exists to change it. A new id adds it.
 - Recipe places: `hand`, `workbench`, `campfire`, `kiln`, `sunfurnace`, `sawbench`, `solder_bench`, `winder`, `printer`, `cnc`, `lathe`, `sewing`, or a piece of your own with `"station": true`.
 - Pieces can have `seat`, `store` (a chest), `station`, `power`, `sun`, `small` (fits on tables), `flat`, `dry`, `wet`, `light`.

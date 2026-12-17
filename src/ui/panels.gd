@@ -5,6 +5,10 @@ extends Control
 
 const SIZE := Vector2(900, 600)      # every window, always
 const PACK_WIDE := 374
+const IDEA_SIZE := Vector2(174, 46)
+const IDEA_STEP := Vector2(186, 51)
+const IDEA_LEFT := 99
+const IDEA_WIDTH := 835
 
 var world: World
 var icons: Icons
@@ -16,12 +20,22 @@ var _bar: ProgressBar
 var _scroll: ScrollContainer
 var _stale := false
 var _opened_at := 0
+var _idea_focus := ""
+var _idea_notice := ""
+var _ideas_shop := false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void: _stale = true)
+	world.ideas_changed.connect(func() -> void:
+		if kind in ["ideas", "build", "workbench", "pack", "station"]:
+			_stale = true)
+	world.idea_message.connect(func(line: String) -> void:
+		if kind == "ideas":
+			_idea_notice = line
+			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
 		if (which == id and kind != "sign") or kind in ["workbench", "pack", "build", "station"]:
 			_stale = true
@@ -30,6 +44,19 @@ func _ready() -> void:
 
 
 func open(what: String, piece := 0) -> void:
+	_idea_focus = ""
+	_idea_notice = ""
+	_open(what, piece)
+
+
+func open_idea(idea := "") -> void:
+	_idea_focus = idea
+	_idea_notice = ""
+	_scroll = null
+	_open("ideas", 0)
+
+
+func _open(what: String, piece: int) -> void:
 	kind = what
 	id = piece
 	_opened_at = Time.get_ticks_msec()
@@ -58,6 +85,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if kind == "ideas" and world.at_shop(world.me) != _ideas_shop:
+		_stale = true
 	if _stale and kind:
 		_stale = false
 		_show()
@@ -82,6 +111,7 @@ func _show() -> void:
 		"planter": _planter()
 		"build": _build()
 		"shop": _shop()
+		"ideas": _ideas()
 		"log": _log()
 		"goal": _goal()
 		"paint": _colors()
@@ -299,6 +329,31 @@ func _recipes(col: VBoxContainer, station: String) -> void:
 
 
 func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool) -> void:
+	var idea := Ideas.for_recipe(r.gives)
+	if not Ideas.has(idea):
+		var b := Button.new()
+		b.custom_minimum_size.y = 64
+		b.clip_contents = true
+		_locked_card(b, idea)
+		list.add_child(b)
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 6
+		row.offset_right = -6
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		var pic := icons.rect(r.gives, 48)
+		pic.modulate.a = 0.58
+		row.add_child(pic)
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.add_theme_constant_override("separation", 0)
+		row.add_child(words)
+		words.add_child(UiKit.label(Items.name_of(r.gives), 21, Color("5a5a51"), false))
+		_idea_lock(words, idea)
+		return
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.box(Color("ece0bd"), Color.TRANSPARENT, 6))
 	panel.mouse_entered.connect(func() -> void: _tell(describe(r.gives)))
@@ -446,6 +501,8 @@ func _build() -> void:
 		var info: Dictionary = Pieces.LIST[piece]
 		if info.get("tab", "") != tab:
 			continue
+		var idea := Ideas.for_piece(piece)
+		var locked := not Ideas.has(idea)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(271, 104)
 		b.clip_contents = true
@@ -456,17 +513,25 @@ func _build() -> void:
 		var row := HBoxContainer.new()
 		row.set_anchors_preset(Control.PRESET_FULL_RECT)
 		row.offset_left = 8
+		row.offset_right = -6
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
 		b.add_child(row)
-		row.add_child(icons.rect("piece:" + piece, 72))
+		var pic := icons.rect("piece:" + piece, 64 if locked else 72)
+		pic.modulate.a = 0.58 if locked else 1.0
+		row.add_child(pic)
 		var words := VBoxContainer.new()
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_theme_constant_override("separation", 0)
 		row.add_child(words)
-		words.add_child(UiKit.label(info.name, 22, UiKit.INK, false))
+		words.add_child(UiKit.label(info.name, 22, Color("5a5a51") if locked else UiKit.INK, false))
+		grid.add_child(b)
+		if locked:
+			_locked_card(b, idea)
+			_idea_lock(words, idea)
+			continue
 		var costs := HFlowContainer.new()
 		costs.add_theme_constant_override("h_separation", 6)
 		costs.add_theme_constant_override("v_separation", 0)
@@ -478,7 +543,6 @@ func _build() -> void:
 			world.me.hands.builder.choose(piece)
 			Sfx.play("click", -6.0)
 			close())
-		grid.add_child(b)
 
 
 func _shop() -> void:
@@ -488,9 +552,13 @@ func _shop() -> void:
 	sell.pressed.connect(func() -> void:
 		Save.sell_all()
 		Sfx.play("coin"))
-	col.add_child(sell)
-	_upgrade(col, "Line", "%d m", Save.LINES, Save.LINE_COSTS, Save.line_level, Save.buy_line)
-	_upgrade(col, "Air tank", "%d s", Save.TANKS, Save.TANK_COSTS, Save.tank_level, Save.buy_tank)
+	var actions := UiKit.row(col)
+	sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(sell)
+	var ideas := UiKit.button("Ideas")
+	ideas.custom_minimum_size.x = 160
+	ideas.pressed.connect(func() -> void: open_idea())
+	actions.add_child(ideas)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -512,20 +580,189 @@ func _shop() -> void:
 		row.add_child(b)
 
 
-func _upgrade(col: VBoxContainer, what: String, unit: String, sizes: Array, costs: Array, level: int, buy: Callable) -> void:
-	var r := UiKit.row(col)
-	var text := "%s  %s" % [what, unit % sizes[level]]
+func _locked_card(b: Button, idea: String) -> void:
+	b.add_theme_stylebox_override("normal", UiKit.box(Color("e5dbbf"), Color("c9bda1")))
+	b.add_theme_stylebox_override("hover", UiKit.box(Color("f0e5c8"), Color("ae8954")))
+	b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
+	b.add_theme_stylebox_override("focus", UiKit.box(Color.TRANSPARENT, UiKit.INK))
+	b.mouse_entered.connect(func() -> void: _tell(Ideas.price_text(idea)))
+	b.pressed.connect(open_idea.bind(idea))
+
+
+func _idea_lock(parent: Control, idea: String) -> void:
+	var row := UiKit.row(parent, 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mark := Control.new()
+	mark.custom_minimum_size = Vector2(12, 16)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.draw.connect(func() -> void:
+		mark.draw_arc(Vector2(6, 7), 3.5, PI, TAU, 8, Color("77613e"), 2.0, true)
+		mark.draw_rect(Rect2(1, 7, 10, 7), Color("77613e")))
+	row.add_child(mark)
+	var words := UiKit.label(Ideas.price_text(idea), 16, Color("5f4c31"), false)
+	words.clip_text = true
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+
+
+func _ideas() -> void:
+	_ideas_shop = world.at_shop(world.me)
+	var col := _window("Ideas", "$%d" % Save.money)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
+	_scroll = scroll
+	var tree := Control.new()
+	tree.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.add_child(tree)
+	var positions := {}
+	var stripes := {}
+	var y := 0.0
+	for branch: String in Ideas.BRANCHES:
+		var lanes := 0
+		for key: String in Ideas.LIST:
+			var idea: Dictionary = Ideas.LIST[key]
+			if idea.branch != branch:
+				continue
+			var card: Vector2i = idea.card
+			positions[key] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(card) * IDEA_STEP
+			lanes = maxi(lanes, card.y + 1)
+		var height := IDEA_STEP.y * lanes + 3.0
+		stripes[branch] = Rect2(0, y, IDEA_WIDTH, height)
+		y += height + 5.0
+	tree.custom_minimum_size = Vector2(IDEA_WIDTH, y - 5.0)
+	tree.draw.connect(_draw_idea_tree.bind(tree, stripes, positions))
+	for key: String in positions:
+		_idea_card(tree, key, positions[key])
+	var gear := UiKit.row(col, 14)
+	_upgrade(gear, "Line", "%d m", Save.LINES, Save.LINE_COSTS, Save.line_level, Save.buy_line)
+	_upgrade(gear, "Air tank", "%d s", Save.TANKS, Save.TANK_COSTS, Save.tank_level, Save.buy_tank)
+	if _ideas_shop:
+		var shop := UiKit.button("Shop", Color("8a6a5c"))
+		shop.pressed.connect(open.bind("shop"))
+		gear.add_child(shop)
+	else:
+		var where := UiKit.label("Buy these at the shop", 18, UiKit.INK, false)
+		where.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		gear.add_child(where)
+	if _idea_notice:
+		_tell(_idea_notice)
+	else:
+		_idea_hint(_idea_focus)
+
+
+func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) -> void:
+	for branch: String in stripes:
+		var area: Rect2 = stripes[branch]
+		tree.draw_rect(area, Color("ebe0c4"))
+		var baseline := area.position + Vector2(10, area.size.y * 0.5 + 7.0)
+		tree.draw_string(UiKit.FONT, baseline, branch, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.INK)
+	for key: String in positions:
+		var need := Ideas.needs(key)
+		if not positions.has(need):
+			continue
+		var start: Vector2 = positions[need] + Vector2(IDEA_SIZE.x, IDEA_SIZE.y * 0.5)
+		var end: Vector2 = positions[key] + Vector2(0, IDEA_SIZE.y * 0.5)
+		var bend := (start.x + end.x) * 0.5
+		var points := PackedVector2Array([start, Vector2(bend, start.y), Vector2(bend, end.y), end])
+		tree.draw_polyline(points, Color("788d7b") if Ideas.has(need) else Color("b7a88c"), 2.0, true)
+
+
+func _idea_card(tree: Control, key: String, at: Vector2) -> void:
+	var idea: Dictionary = Ideas.LIST[key]
+	var done := Ideas.has(key)
+	var reachable := Ideas.has(Ideas.needs(key))
+	var affordable: bool = Save.money >= idea.price
+	var fill := Color("f6ecd2")
+	var rim := Color("c6ae80")
+	var ink := UiKit.INK
+	if done:
+		fill = Color("dbe8d5")
+		rim = Color("819d7b")
+	elif not reachable:
+		fill = Color("e2d7bd")
+		rim = Color("cbbda0")
+		ink = Color("6d6253")
+	elif affordable:
+		fill = Color("d7eae2")
+		rim = UiKit.SEA.darkened(0.2)
+	var b := Button.new()
+	b.position = at
+	b.size = IDEA_SIZE
+	b.clip_contents = true
+	b.set_meta("idea", key)
+	b.add_theme_stylebox_override("normal", UiKit.box(fill, UiKit.INK if key == _idea_focus else rim))
+	b.add_theme_stylebox_override("hover", UiKit.box(fill.lightened(0.22), UiKit.INK if key == _idea_focus else rim.darkened(0.3)))
+	b.add_theme_stylebox_override("pressed", UiKit.box(fill.darkened(0.1), rim))
+	b.add_theme_stylebox_override("focus", UiKit.box(Color.TRANSPARENT, UiKit.INK))
+	tree.add_child(b)
+	var parts: Array = idea.get("pieces", [])
+	var recipes: Array = idea.get("recipes", [])
+	if parts or recipes:
+		var pic := icons.rect("piece:" + str(parts[0]) if parts else str(recipes[0]), 33)
+		pic.position = Vector2(3, 6)
+		pic.modulate.a = 1.0 if reachable or done else 0.55
+		b.add_child(pic)
+	var words := VBoxContainer.new()
+	words.position = Vector2(41, 4)
+	words.size.x = IDEA_SIZE.x - 44
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override("separation", -2)
+	b.add_child(words)
+	var name_label := UiKit.label(idea.name, 15 if str(idea.name).length() > 16 else 17, ink, false)
+	name_label.clip_text = true
+	words.add_child(name_label)
+	var price := "$%d" % idea.price
+	if done:
+		price = "Open  " + price
+	words.add_child(UiKit.label(price, 16, Color("3f634a") if done else ink, false))
+	b.focus_entered.connect(_idea_hint.bind(key))
+	b.mouse_entered.connect(_idea_hint.bind(key))
+	b.pressed.connect(func() -> void:
+		_idea_focus = key
+		if not done:
+			var why := world.buy_idea(key) if _ideas_shop else "Buy these at the shop"
+			if why:
+				_idea_notice = why
+				_try(why))
+
+
+func _idea_hint(key: String) -> void:
+	_idea_notice = ""
+	var hint := " "
+	if Ideas.LIST.has(key):
+		var idea: Dictionary = Ideas.LIST[key]
+		var names := PackedStringArray()
+		for piece: String in idea.get("pieces", []):
+			names.append(Pieces.LIST.get(piece, {}).get("name", piece))
+		for item: String in idea.get("recipes", []):
+			names.append(Items.name_of(item))
+		hint = "Opens " + ", ".join(names)
+		var need := Ideas.needs(key)
+		if not Ideas.has(need) and not Ideas.has(key):
+			hint += "  |  Needs " + Ideas.LIST[need].name
+	_info.text = hint
+
+
+func _upgrade(parent: Control, what: String, unit: String, sizes: Array, costs: Array, level: int, buy: Callable) -> void:
+	var r := UiKit.row(parent, 7)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var more := level + 1 < sizes.size()
+	var text := "%s  %s" % [what, unit % sizes[level]]
 	if more:
 		text += " to %s" % (unit % sizes[level + 1])
-	var l := UiKit.label(text, 24, UiKit.INK, false)
+	var l := UiKit.label(text, 20, UiKit.INK, false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	r.add_child(l)
 	var b := UiKit.button("$%d" % costs[level + 1] if more else "Best one")
-	b.custom_minimum_size.x = 130
-	b.disabled = not more or Save.money < costs[level + 1]
+	b.custom_minimum_size.x = 80
+	b.disabled = not _ideas_shop or not more or Save.money < costs[level + 1]
 	b.pressed.connect(func() -> void:
-		if buy.call():
+		if world.at_shop(world.me) and buy.call():
 			Sfx.play("jingle", -8.0))
 	r.add_child(b)
 

@@ -8,7 +8,8 @@ const DEFAULTS := {
 	"growth": 1.0,           # how fast crops, trees and machines go
 	"day_minutes": 14.0,
 	"prices": 1.0,           # what fish sell for
-	"free_building": false,  # building costs nothing
+	"free_building": false,  # building costs nothing and all ideas are open
+	"free_ideas": false,     # all ideas are open
 }
 const LIMITS := {"hunger": [0.0, 10.0], "air": [0.1, 20.0], "growth": [0.1, 50.0], "day_minutes": [1.0, 240.0], "prices": [0.0, 50.0]}
 

@@ -60,7 +60,7 @@ func _ready() -> void:
 		["manta", _round(Vector2.ZERO, 62.0, 9.0), 6.0], ["manta", _round(Vector2(215, -15), 70.0, 12.0), 10.0], ["manta", _round(Vector2(-285, -35), 88.0, 12.0), 9.0],
 		["giant", _round(Vector2(0, -105), 60.0, 30.0), 26.0], ["giant", _round(Vector2(245, -285), 60.0, 40.0), 45.0],
 		["turtle", _round(Vector2(10, 165), 80.0, 6.0), 4.0], ["turtle", _round(Vector2.ZERO, 50.0, 5.0), 3.5],
-		["whale", _round(Vector2(-20, -60), 230.0, 34.0), 26.0]]:
+		["whale", _round(Vector2(20, -270), 120.0, 30.0), 15.0]]:
 		var way := _way(plan[1], plan[2], KINDS[plan[0]][3])
 		for i: int in KINDS[plan[0]][0]:
 			var b := Beast.new()

@@ -46,6 +46,7 @@ const ROWS := [
 	{"key": "fishing", "page": "Game", "name": "Fishing", "kind": "choice", "base": 1, "options": [["Relaxed", 0], ["Normal", 1], ["Tricky", 2]], "about": "Relaxed gives you twice as long to hook a bite and a stronger line. Only changes it for you, also on servers"},
 	{"key": "pause", "page": "Game", "name": "Time stops in", "kind": "choice", "base": 1, "options": [["Nothing", 0], ["The pause screen", 1], ["Every menu", 2]], "about": "Only when you play alone. With friends, time goes on"},
 	{"key": "autosave", "page": "Game", "name": "Save the world every", "kind": "choice", "base": 20, "options": [["20 seconds", 20], ["1 minute", 60], ["5 minutes", 300]], "about": "It's also saved whenever you leave"},
+	{"key": "updates", "page": "Game", "name": "New versions", "kind": "choice", "base": 0, "options": [["By themselves", 0], ["Ask me first", 1], ["Never", 2]], "about": "Fetched while you're on the title screen, ready the next time you start"},
 	{"key": "compass", "page": "Game", "name": "Compass", "kind": "toggle", "base": true, "about": "The strip at the top, with marks for home and the lighthouse"},
 	{"key": "places", "page": "Game", "name": "Names of places", "kind": "toggle", "base": true, "about": "Shows where you are when you arrive"},
 	{"key": "tips", "page": "Game", "name": "Tips", "kind": "toggle", "base": true, "about": "Little hints for new things"},
@@ -182,6 +183,8 @@ func options(key: String) -> Array:
 		"window":
 			# Wayland has only one kind of fullscreen.
 			return _rows.window.options.filter(func(o: Array) -> bool: return o[1] != "exclusive" or DisplayServer.get_name() != "Wayland" or now.window == "exclusive")
+		"updates":
+			return _rows.updates.options if Updates.allowed() else []
 		"vsync":
 			return _rows.vsync.options.filter(func(o: Array) -> bool: return not o[1] in _cannot)
 	return _rows[key].get("options", [])

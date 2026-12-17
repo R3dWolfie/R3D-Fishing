@@ -1,0 +1,238 @@
+extends "res://tests/base.gd"
+## Ideas, old saves and sprinklers. Optional host and guest roles test the same purchase over ENet.
+
+const PORT := 24615
+var messages: Array[String] = []
+var _attempted := false
+
+
+func _ready() -> void:
+	await start()
+	b = world.base
+	world.idea_message.connect(func(line: String) -> void: messages.append(line))
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--role=host":
+			await _host()
+			finish()
+			return
+		if arg == "--role=guest":
+			await _guest()
+			finish()
+			return
+	Save.tools = ["rod", "hammer"]
+	Save.money = 500
+	Net.play_solo()
+	world.lurker.set_physics_process(false)
+	_locked()
+	await _menus()
+	_buy()
+	_rules_open()
+	await _sprinkler()
+	await _old_world()
+	Net.leave()
+	await get_tree().process_frame
+	finish()
+
+
+func _locked() -> void:
+	check(Ideas.has("") and Ideas.LIST.keys().all(func(id: String) -> bool: return not Ideas.has(id)), "basic pieces and pack placements are open, every paid idea starts locked")
+	check(Ideas.for_piece("floor") == "" and Ideas.for_piece("pot") == "" and Ideas.for_recipe("can") == "", "basics and pack placements have no idea requirement")
+	var cell := Vector3i(0, 0, -14)
+	check(b.why_not("window", cell, 0) == "Idea: Windows, $15", "why_not names the idea and price")
+	b.said.connect(func(line: String) -> void: messages.append(line))
+	b._request_build.rpc_id(1, "window", cell, 0, Vector3.ZERO, 0.0, {"glass": 1}, {})
+	check(b.pieces.is_empty() and Save.count("glass") == 1 and messages.has("Idea: Windows, $15"), "host refuses the locked piece and refunds materials")
+	var axe := recipe("workbench", "copper_axe")
+	check(b.craft(axe) == "Idea: Copper tools, $50", "workbench refuses a locked recipe")
+	b._request_craft.rpc_id(1, {"copper_axe": 1}, {"copper": 2}, {})
+	check(not Save.tools.has("copper_axe") and Save.count("copper") == 2, "host refuses a locked recipe using chest stock")
+
+
+func _buy() -> void:
+	check(world.buy_idea("windows") == "Buy these at the shop" and Save.money == 500, "can only buy at the shop")
+	_shop_pose()
+	check(world.buy_idea("pods") == "Buy Windows first" and Save.money == 500, "ideas need their parent first")
+	check(world.buy_idea("windows") == "" and Ideas.has("windows") and Save.money == 485, "buying Windows costs $15")
+	check(messages.has("%s had an idea: Windows" % Save.player_name), "the purchase is announced")
+	check(world.buy_idea("pods") == "" and Ideas.has("pods") and Save.money == 425, "Windows opens the way to Rooms under water")
+	# The host has already accepted the first request by the time the stale one arrives.
+	Save.money -= 60
+	world._idea_payments["pods"] = 60
+	world._request_idea.rpc_id(1, "pods")
+	check(Ideas.bought.size() == 2 and Save.money == 425 and messages.has("That idea is already open"), "a second request for the same idea gets its money back")
+	check(world.buy_idea("flowers") == "" and world.buy_idea("sprinkler") == "" and Ideas.has("sprinkler"), "Flower garden opens the way to Sprinkler")
+
+
+func _rules_open() -> void:
+	for rule: String in ["free_ideas", "free_building"]:
+		Net.set_rule(rule, true)
+		check(Ideas.LIST.keys().all(func(id: String) -> bool: return Ideas.has(id)), "%s opens every idea" % rule)
+		Net.set_rule(rule, false)
+	check(not Ideas.has("cnc"), "turning the rules off keeps only bought ideas")
+
+
+func _menus() -> void:
+	var panels: Panels = main.hud.panels
+	panels.tab = "Workshop"
+	panels.open("build")
+	await _fits(panels, "build with locked pieces")
+	var wind := _button_with(panels, "Idea: Wind power, $110")
+	check(wind != null, "the locked wind piece stays visible")
+	if wind != null:
+		wind.pressed.emit()
+	check(panels.kind == "ideas" and panels._idea_focus == "wind", "the locked piece opens its card")
+	await _fits(panels, "ideas away from the shop")
+	var shop_hint := panels.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Buy these at the shop")
+	check(shop_hint and panels._info.text.contains("Wind turbine"), "selected card shows where to buy and what opens")
+	panels.open("workbench")
+	await _fits(panels, "workbench with locked recipes")
+	var axe := _button_with(panels, "Idea: Copper tools, $50")
+	check(axe != null, "the locked copper recipe stays visible")
+	if axe != null:
+		axe.pressed.emit()
+	check(panels.kind == "ideas" and panels._idea_focus == "copper_tools", "the locked recipe opens its card")
+	panels.close()
+	_shop_pose()
+	panels.open("shop")
+	await wait(0.15)
+	var button: Button
+	for candidate: Button in panels.find_children("*", "Button", true, false):
+		if candidate.text == "Ideas":
+			button = candidate
+	check(button != null, "the shop has an Ideas button")
+	if button != null:
+		button.pressed.emit()
+	await _fits(panels, "ideas at the shop")
+	check(_button_with(panels, "$15") != null and panels._ideas_shop, "idea prices show at the shop")
+	var prices := []
+	for candidate: Button in panels.find_children("*", "Button", true, false):
+		prices.append(candidate.text)
+	check("$80" in prices and "$100" in prices, "line and air tank still show their own prices")
+	panels.close()
+	me().teleport(Scenery.SPAWN)
+
+
+func _fits(panels: Panels, page: String) -> void:
+	await wait(0.15)
+	var frame: Control = panels.get_child(0).get_child(0)
+	var spills := PackedStringArray()
+	for card: Button in panels.find_children("*", "Button", true, false):
+		for inner: Label in card.find_children("*", "Label", true, false):
+			if not card.get_global_rect().grow(1).encloses(inner.get_global_rect()):
+				spills.append(inner.text)
+			elif inner.text.length() > 0 and inner.get_theme_font("font").get_string_size(inner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, inner.get_theme_font_size("font_size")).x > inner.size.x + 1:
+				spills.append(inner.text)
+	check(frame.size == Panels.SIZE and spills.is_empty(), "%s is %s with no spill %s" % [page, frame.size, spills])
+
+
+static func _button_with(panels: Panels, title: String) -> Button:
+	for button: Button in panels.find_children("*", "Button", true, false):
+		for label: Label in button.find_children("*", "Label", true, false):
+			if label.text == title:
+				return button
+	return null
+
+
+func _sprinkler() -> void:
+	b.set_physics_process(false)
+	me().teleport(Vector3(0, 1.4, -45))
+	stock({"plank": 25, "rope": 2, "gear": 1, "copper": 2})
+	var sprinkler := await stand("sprinkler", Vector3(0, 1.3, -48))
+	var planter := await stand("planter", Vector3(0, 1.3, -50))
+	var other := await stand("planter", Vector3(0, 1.3, -52))
+	var far := await stand("planter", Vector3(0, 1.3, -54))
+	var barrel := await stand("barrel", Vector3(0, 1.3, -46))
+	check(sprinkler != null and planter != null and other != null and far != null and barrel != null, "sprinkler, planters and barrel build")
+	if sprinkler == null or planter == null or other == null or far == null or barrel == null:
+		return
+	check(Save.count("copper") == 0 and Save.count("gear") == 0, "the sprinkler uses its building materials")
+	planter.data.merge({"crop": "potato", "grown": 0.0, "water": 0.0})
+	me().hands._use_planter(planter, false)
+	check(me().hands.prompt == "Dry. Make a watering can at the workbench", "a dry planter explains how to get a can")
+	barrel.data.water = 0
+	b._run(0.5, false)
+	check(planter.data.water == 0.0, "an empty barrel can't water")
+	barrel.data.water = 3
+	var near := barrel.pos
+	barrel.pos = sprinkler.pos + Vector3(0, 0, -9.1)
+	b._run(0.5, false)
+	check(planter.data.water == 0.0, "a barrel beyond 9 m can't water")
+	barrel.pos = near
+	b._run(0.5, false)
+	check(planter.data.water == Base.WET_FOR and other.data.water == Base.WET_FOR and far.data.get("water", 0.0) == 0.0 and barrel.data.water == 1, "sprinkler waters each planter within 4.5 m and uses one charge each")
+	b._run(0.5, false)
+	check(barrel.data.water == 1, "already watered planters use no more charges")
+
+
+func _old_world() -> void:
+	Net.leave()
+	Net.play_solo()
+	await wait(0.15)
+	check(Ideas.has("windows") and Ideas.has("pods") and Ideas.has("sprinkler") and not Ideas.has("cnc"), "bought ideas survive a restart")
+	Net.leave()
+	Save.world_slot = 2
+	_write_old_world()
+	Save.tools = ["rod", "copper_pick", "rebreather", "big_pack"]
+	var money := Save.money
+	Net.play_solo()
+	await wait(0.15)
+	check(b.pieces.size() == 1 and Ideas.has("printing") and Ideas.has("electronics") and Ideas.has("wind") and Ideas.has("saw"), "old world's printer opens its full branch")
+	check(Ideas.has("copper_tools") and Ideas.has("rebreather") and Ideas.has("flippers") and Ideas.has("storage") and Save.money == money, "old gear opens its ideas and parents without a charge")
+	check(not Ideas.has("cnc") and not Ideas.has("windows"), "new things in the old world still need ideas")
+	Net.leave()
+	Save.tools = ["rod"]
+	Net.play_solo()
+	await wait(0.15)
+	check(Ideas.has("printing") and Ideas.has("rebreather") and Ideas.has("storage"), "migrated ideas stay open after saving")
+
+
+func _write_old_world() -> void:
+	var file := FileAccess.open(World.world_path(Save.world_slot), FileAccess.WRITE)
+	var pieces := [[1, "printer", Vector3i.ZERO, 0, Vector3(0, 1.3, -48), 0.0, {}]]
+	file.store_var({"version": World.SAVE_VERSION, "now": 100.0, "fish_ids": FishDB.ids(), "pieces": pieces, "gone": {}, "goal": world.goal.save_state()})
+	file.close()
+
+
+func _shop_pose() -> void:
+	me().teleport(world.scenery.shop_spot + Vector3(0, 0.15, 0))
+	me().swimming = false
+
+
+func _host() -> void:
+	Save.player_name = "Host"
+	Save.tools = ["rod"]
+	Save.money = 100
+	_write_old_world()
+	check(Net.host({"port": PORT}) == "", "host opens the ideas test")
+	_shop_pose()
+	check(await until(func() -> bool: return world.players.size() == 2 and Ideas.has("rebreather"), 15.0), "host opens ideas from gear in the guest's old pack")
+	if world.players.size() != 2:
+		return
+	var guest: Player = world.players.values().filter(func(p: Player) -> bool: return not p.local)[0]
+	check(await until(func() -> bool: return world.at_shop(guest), 8.0), "both buyers are at the shop")
+	_race_start.rpc_id(guest.id)
+	check(world.buy_idea("windows") == "" and Save.money == 85, "host buys Windows once for $15")
+	check(await until(func() -> bool: return world.players.size() == 1, 12.0), "guest finished checking the refund")
+	check(Ideas.has("windows") and Ideas.bought.keys().count("windows") == 1, "world records one Windows purchase")
+
+
+func _guest() -> void:
+	Save.player_name = "Guest"
+	Save.tools = ["rod", "rebreather"]
+	Save.money = 100
+	await wait(1.0)
+	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(await until(func() -> bool: return Net.active and me() != null and Ideas.has("rebreather"), 15.0), "guest gets the world's ideas on joining")
+	if not Net.active:
+		return
+	check(Ideas.has("printing") and Ideas.has("flippers"), "guest sees both the world's printer and the gear prerequisites")
+	_shop_pose()
+	check(await until(func() -> bool: return _attempted and messages.has("That idea is already open"), 12.0), "guest gets a reason for the duplicate purchase")
+	check(Save.money == 100 and Ideas.has("windows") and messages.has("Host had an idea: Windows"), "guest is refunded and sees the idea and announcement")
+	Net.leave()
+
+
+@rpc("authority", "reliable")
+func _race_start() -> void:
+	_attempted = true
+	check(not Ideas.has("windows") and world.buy_idea("windows") == "" and Save.money == 85, "guest also pays before seeing the host's purchase")
