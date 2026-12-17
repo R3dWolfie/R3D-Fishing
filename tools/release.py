@@ -2,6 +2,7 @@
 """Build and publish R3D Fishing releases."""
 
 import argparse
+from datetime import date, datetime, timezone
 import hashlib
 import json
 import os
@@ -11,6 +12,8 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 
@@ -18,13 +21,19 @@ ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "project.godot"
 OUT = ROOT / "build/release"
 PUBLIC_KEY = ROOT / "assets/update_key.pub"
+LAUNCHER_PROJECT = ROOT / "launcher"
 REPO = "R3dWolfie/R3D-Fishing"
+LATEST_DOWNLOAD = f"https://github.com/{REPO}/releases/latest/download/"
 GAME = "R3D Fishing"
+LAUNCHER = "R3D Fishing Launcher"
 PACK = f"{GAME}.pck"
 PROGRAMS = {"linux": f"{GAME}.x86_64", "windows": f"{GAME}.exe"}
-VERSION = re.compile(r"\d+\.\d+\.\d+", re.ASCII)
+LAUNCHER_PROGRAMS = {"linux": f"{LAUNCHER}.x86_64", "windows": f"{LAUNCHER}.exe"}
+LAUNCHER_ZIPS = {system: f"R3D-Fishing-Launcher-{system}.zip" for system in PROGRAMS}
+VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 VERSION_LINE = re.compile(rb'^config/version="([^"\r\n]+)"(?=\r?$)', re.M)
 ENGINE = r"[0-9]+\.[0-9]+(?:\.[0-9]+)?\.[a-z0-9]+"
+MAX_CATALOG = 2 * 1024 * 1024
 
 
 class ReleaseError(Exception):
@@ -40,8 +49,8 @@ def git(*args):
     return run("git", *args, capture=True).strip()
 
 
-def godot_step(wrapper, env, *args):
-    result = subprocess.run([wrapper, "--path", ROOT, *args], cwd=ROOT, env=env,
+def godot_step(wrapper, env, *args, project=ROOT):
+    result = subprocess.run([wrapper, "--path", project, *args], cwd=ROOT, env=env,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if result.returncode or re.search(r"^(?:SCRIPT ERROR|ERROR):", result.stdout, re.M):
         raise ReleaseError(result.stdout.strip() or f"Godot failed (exit {result.returncode}).")
@@ -52,17 +61,17 @@ def require_clean():
         raise ReleaseError("Git working tree is not clean.")
 
 
-def project_version(new=None):
-    data = PROJECT.read_bytes()
+def project_version(new=None, project=PROJECT):
+    data = project.read_bytes()
     matches = list(VERSION_LINE.finditer(data))
     if len(matches) != 1:
         raise ReleaseError("Expected one config/version in project.godot.")
     start, end = matches[0].span(1)
     if new is not None:
-        PROJECT.write_bytes(data[:start] + new.encode("ascii") + data[end:])
+        project.write_bytes(data[:start] + new.encode("ascii") + data[end:])
         return new
     version = data[start:end].decode("ascii")
-    if not VERSION.fullmatch(version):
+    if len(version) > 80 or not VERSION.fullmatch(version):
         raise ReleaseError("Set config/version to a version like 0.2.1.")
     return version
 
@@ -84,15 +93,15 @@ def describe(path):
         return {"name": path.name, "size": path.stat().st_size, "sha256": sha256(file)}
 
 
-def signature(folder, key=None):
-    manifest = folder / "latest.json"
-    sig = folder / "latest.json.sig"
+def signature(folder, key=None, name="latest.json"):
+    manifest = folder / name
+    sig = folder / f"{name}.sig"
     if key is None:
         mode = ["-verify", PUBLIC_KEY, "-signature", sig]
-        failure = "latest.json signature does not match assets/update_key.pub."
+        failure = f"{name} signature does not match assets/update_key.pub."
     else:
         mode = ["-sign", key, "-out", sig]
-        failure = "Could not sign latest.json with the release key."
+        failure = f"Could not sign {name} with the release key."
     result = subprocess.run(["openssl", "dgst", "-sha256", *mode,
                              "-sigopt", "rsa_padding_mode:pkcs1", manifest],
                             stdin=subprocess.DEVNULL, capture_output=True)
@@ -100,10 +109,107 @@ def signature(folder, key=None):
         raise ReleaseError(failure)
 
 
+class HttpsRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise ReleaseError("The previous version list redirected away from HTTPS.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def read_catalog(path):
+    with path.open("rb") as file:
+        body = file.read(MAX_CATALOG + 1)
+    if len(body) > MAX_CATALOG:
+        raise ReleaseError("versions.json is too large.")
+    catalog = json.loads(body)
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("versions"), list):
+        raise ReleaseError("Expected a versions list in versions.json.")
+    previous = None
+    for entry in catalog["versions"]:
+        if not isinstance(entry, dict):
+            raise ReleaseError("Invalid entry in versions.json.")
+        version = entry.get("version")
+        if not isinstance(version, str) or len(version) > 80 or not VERSION.fullmatch(version):
+            raise ReleaseError("Invalid version in versions.json.")
+        order = tuple(map(int, version.split(".")))
+        if previous is not None and previous <= order:
+            raise ReleaseError("versions.json must list versions from newest to oldest.")
+        previous = order
+        if (not isinstance(entry.get("engine"), str) or not re.fullmatch(ENGINE, entry["engine"])
+                or not isinstance(entry.get("notes"), str) or type(entry.get("net")) is not int
+                or not 0 <= entry["net"] <= 2147483647):
+            raise ReleaseError(f"Invalid release information for {version}.")
+        stamp = entry.get("date")
+        if not isinstance(stamp, str) or date.fromisoformat(stamp).isoformat() != stamp:
+            raise ReleaseError(f"Invalid release date for {version}.")
+        for platform in ("pck", *PROGRAMS):
+            asset = entry.get(platform)
+            if (not isinstance(asset, dict) or not isinstance(asset.get("name"), str)
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", asset["name"])
+                    or ".." in asset["name"] or type(asset.get("size")) is not int
+                    or not 1 <= asset["size"] <= 500_000_000
+                    or not isinstance(asset.get("sha256"), str)
+                    or not re.fullmatch(r"[0-9a-fA-F]{64}", asset["sha256"])):
+                raise ReleaseError(f"Invalid {platform} download for {version}.")
+    return catalog
+
+
+def previous_versions(args, stage):
+    if args.versions is not None:
+        supplied = args.versions.resolve()
+        if supplied.with_name(supplied.name + ".sig").is_file():
+            signature(supplied.parent, name=supplied.name)
+        return read_catalog(supplied)["versions"]
+    if args.dirty:
+        return []
+    opener = build_opener(HttpsRedirect())
+    for name, limit in (("versions.json", MAX_CATALOG), ("versions.json.sig", 1024)):
+        try:
+            with opener.open(LATEST_DOWNLOAD + name, timeout=20) as response:
+                data = response.read(limit + 1)
+        except HTTPError as error:
+            if error.code == 404 and name == "versions.json":
+                raise ReleaseError("No previous catalog. Pass --versions with the release history.") from error
+            raise
+        if len(data) > limit:
+            raise ReleaseError(f"Previous {name} is too large.")
+        (stage / name).write_bytes(data)
+    signature(stage, name="versions.json")
+    return read_catalog(stage / "versions.json")["versions"]
+
+
+def make_zips(stage, title, programs, zip_names, pack, linux, windows):
+    linux.chmod(0o755)
+    # Both official templates load the same pack.
+    for system, program in (("linux", linux), ("windows", windows)):
+        with ZipFile(stage / zip_names[system], "w", ZIP_DEFLATED) as archive:
+            archive.write(program, f"{title}/{programs[system]}")
+            archive.write(pack, f"{title}/{title}.pck")
+
+
+def write_manifest(stage, name, data, key):
+    (stage / name).write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    signature(stage, key, name)
+    signature(stage, name=name)
+
+
+def network_version():
+    source = (ROOT / "src/net.gd").read_text(encoding="utf-8")
+    match = re.search(r"^const VERSION[ \t]*:?=[ \t]*(\d+)[ \t]*$", source, re.M)
+    if match is None:
+        raise ReleaseError("Could not read VERSION in src/net.gd.")
+    return int(match[1])
+
+
 def build(args):
     if not args.dirty:
         require_clean()
     version = project_version()
+    launcher_version = project_version(project=LAUNCHER_PROJECT / "project.godot")
+    if (LAUNCHER_PROJECT / "assets/update_key.pub").read_bytes() != PUBLIC_KEY.read_bytes():
+        raise ReleaseError("The game and launcher public keys must match.")
+    net = network_version()
     key = args.key.expanduser().resolve()
     pack_name, full = names(version)
     out = args.out.resolve()
@@ -117,11 +223,14 @@ def build(args):
 
     with TemporaryDirectory(prefix=".release-", dir=out) as stage_dir:
         stage = Path(stage_dir)
+        history = [entry for entry in previous_versions(args, stage) if entry["version"] != version]
+        if history and tuple(map(int, history[0]["version"].split("."))) >= tuple(map(int, version.split("."))):
+            raise ReleaseError("The game version must be newer than the previous releases.")
         wrapper = stage / "godot"
         # check.sh also starts Godot, so give its runs the same limits.
         wrapper.write_text(
             '#!/bin/sh\n'
-            'exec timeout 120 nice -n 19 taskset -c 16-19 "$RELEASE_GODOT" '
+            'exec timeout 120 nice -n 19 taskset -c 12-15 "$RELEASE_GODOT" '
             '--headless --audio-driver Dummy "$@"\n'
         )
         wrapper.chmod(0o755)
@@ -140,27 +249,36 @@ def build(args):
         if problems.strip():
             raise ReleaseError(problems.strip())
         godot_step(wrapper, env, "--import")
+        godot_step(wrapper, env, "--import", project=LAUNCHER_PROJECT)
 
         linux = stage / PROGRAMS["linux"]
         godot_step(wrapper, env, "--export-release", "Linux", linux)
         pack = stage / PACK
-        linux.chmod(0o755)
-        # The Windows preset leaves the release template's executable unchanged.
-        # Reuse the Linux pack instead of asking Godot to export it a second time.
-        for system, program in (("linux", linux), ("windows", windows)):
-            with ZipFile(stage / full[system], "w", ZIP_DEFLATED) as archive:
-                archive.write(program, f"{GAME}/{PROGRAMS[system]}")
-                archive.write(pack, f"{GAME}/{PACK}")
+        make_zips(stage, GAME, PROGRAMS, full, pack, linux, windows)
         pack = pack.rename(stage / pack_name)
 
         manifest = {"version": version, "engine": engine, "notes": args.notes,
                     "pck": describe(pack), "full": full}
-        (stage / "latest.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        signature(stage, key)
-        signature(stage)
+        write_manifest(stage, "latest.json", manifest, key)
 
-        files = [*full.values(), pack_name, "latest.json.sig", "latest.json"]
+        launcher_linux = stage / LAUNCHER_PROGRAMS["linux"]
+        godot_step(wrapper, env, "--export-release", "Linux", launcher_linux, project=LAUNCHER_PROJECT)
+        make_zips(stage, LAUNCHER, LAUNCHER_PROGRAMS, LAUNCHER_ZIPS,
+                  stage / f"{LAUNCHER}.pck", launcher_linux, windows)
+        release = {
+            "version": version, "date": datetime.now(timezone.utc).date().isoformat(),
+            "engine": engine, "net": net, "notes": args.notes, "pck": manifest["pck"],
+            **{system: describe(stage / name) for system, name in full.items()},
+        }
+        launcher = {
+            "version": launcher_version,
+            **{system: describe(stage / name) for system, name in LAUNCHER_ZIPS.items()},
+        }
+        write_manifest(stage, "versions.json", {"versions": [release, *history], "launcher": launcher}, key)
+        read_catalog(stage / "versions.json")
+
+        files = [*full.values(), pack_name, *LAUNCHER_ZIPS.values(),
+                 "latest.json.sig", "latest.json", "versions.json.sig", "versions.json"]
         for name in files:
             (stage / name).replace(out / name)
         print(f"{'File':35} {'Bytes':>12}  SHA-256")
@@ -175,27 +293,47 @@ def release_files(version):
     if not isinstance(manifest, dict) or manifest.get("version") != version:
         raise ReleaseError(f"build/release does not match config/version {version}.")
     signature(OUT)
+    signature(OUT, name="versions.json")
+    catalog = read_catalog(OUT / "versions.json")
     notes = manifest.get("notes")
     engine = manifest.get("engine")
     if (not isinstance(notes, str) or not isinstance(engine, str)
             or not re.fullmatch(ENGINE, engine) or manifest.get("full") != full
             or manifest.get("pck") != describe(OUT / pack)):
         raise ReleaseError("build/release does not match latest.json.")
-    for system, name in full.items():
+    expected = {"version": version, "engine": engine, "net": network_version(), "notes": notes,
+                "pck": manifest["pck"],
+                **{system: describe(OUT / name) for system, name in full.items()}}
+    if not catalog["versions"] or any(catalog["versions"][0].get(key) != value for key, value in expected.items()):
+        raise ReleaseError("build/release does not match versions.json.")
+    launcher = {"version": project_version(project=LAUNCHER_PROJECT / "project.godot"),
+                **{system: describe(OUT / name) for system, name in LAUNCHER_ZIPS.items()}}
+    if catalog.get("launcher") != launcher:
+        raise ReleaseError("The launcher files do not match versions.json.")
+    check_zips(full, GAME, PROGRAMS, manifest["pck"]["sha256"])
+    check_zips(LAUNCHER_ZIPS, LAUNCHER, LAUNCHER_PROGRAMS)
+    return notes, [OUT / name for name in (*full.values(), pack, *LAUNCHER_ZIPS.values(),
+                                           "latest.json", "latest.json.sig", "versions.json", "versions.json.sig")]
+
+
+def check_zips(zips, title, programs, pack_hash=None):
+    for system, name in zips.items():
         with ZipFile(OUT / name) as archive:
-            program = f"{GAME}/{PROGRAMS[system]}"
-            packed = f"{GAME}/{PACK}"
+            program = f"{title}/{programs[system]}"
+            packed = f"{title}/{title}.pck"
             if sorted(archive.namelist()) != sorted([program, packed]):
                 raise ReleaseError(f"Unexpected files in {name}.")
             mode = archive.getinfo(program).external_attr >> 16
             if system == "linux" and (mode & 0o111) == 0:
                 raise ReleaseError(f"The program in {name} is missing its executable bit.")
             with archive.open(packed) as file:
-                if sha256(file) != manifest["pck"]["sha256"]:
-                    raise ReleaseError(f"The pack in {name} does not match latest.json.")
+                digest = sha256(file)
+                if pack_hash is None:
+                    pack_hash = digest
+                elif digest != pack_hash:
+                    raise ReleaseError(f"The pack in {name} does not match the release.")
             if archive.testzip() is not None:
                 raise ReleaseError(f"Damaged file in {name}.")
-    return notes, [OUT / name for name in (*full.values(), pack, "latest.json", "latest.json.sig")]
 
 
 def publish(args):
@@ -243,6 +381,7 @@ def main():
     builder.add_argument("--out", type=Path, default=OUT)
     builder.add_argument("--key", type=Path, default=Path("~/.config/r3d-fishing/update_key.pem"))
     builder.add_argument("--notes", default="")
+    builder.add_argument("--versions", type=Path, help="previous versions.json")
     builder.add_argument("--dirty", action="store_true")
     version = commands.add_parser("version")
     version.add_argument("number")

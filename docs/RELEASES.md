@@ -13,6 +13,10 @@ A GitHub release with the tag `v0.2.0` and these files:
 | `R3D-Fishing-0.2.0.pck` | the same pack by itself, what the game downloads to update |
 | `latest.json` | what's newest, see below |
 | `latest.json.sig` | RSA SHA-256 signature (PKCS#1 v1.5, raw bytes) over the exact bytes of `latest.json` |
+| `versions.json` | every game version, newest first, and the current launcher downloads |
+| `versions.json.sig` | signature over the exact bytes of `versions.json`, using the same key and format |
+| `R3D-Fishing-Launcher-linux.zip` | `R3D Fishing Launcher.x86_64` and `R3D Fishing Launcher.pck` in `R3D Fishing Launcher` |
+| `R3D-Fishing-Launcher-windows.zip` | `R3D Fishing Launcher.exe` and `R3D Fishing Launcher.pck` in `R3D Fishing Launcher` |
 
     {
       "version": "0.2.0",
@@ -26,9 +30,39 @@ A GitHub release with the tag `v0.2.0` and these files:
 
 The game looks in `https://github.com/R3dWolfie/R3D-Fishing/releases/latest/download/`. Every name in `latest.json` is a file in that same place.
 
+## The launcher's version list
+
+The launcher reads `versions.json` and `versions.json.sig` from the latest release's download folder. The list contains these fields.
+
+    {
+      "versions": [{
+        "version": "0.2.1",
+        "date": "2026-12-20",
+        "engine": "4.8.stable",
+        "net": 4,
+        "notes": "Settings for everything. New main menu.",
+        "pck": {"name": "R3D-Fishing-0.2.1.pck", "size": 5112500, "sha256": "…"},
+        "linux": {"name": "R3D-Fishing-0.2.1-linux.zip", "size": 29000000, "sha256": "…"},
+        "windows": {"name": "R3D-Fishing-0.2.1-windows.zip", "size": 35000000, "sha256": "…"}
+      }],
+      "launcher": {
+        "version": "1.0.0",
+        "linux": {"name": "R3D-Fishing-Launcher-linux.zip", "size": 24000000, "sha256": "…"},
+        "windows": {"name": "R3D-Fishing-Launcher-windows.zip", "size": 30000000, "sha256": "…"}
+      }
+    }
+
+Dates use UTC and sizes are in bytes. Each game version's files live at `https://github.com/R3dWolfie/R3D-Fishing/releases/download/v<VERSION>/<NAME>`. Launcher files live on the same tag as the first game version in the list. `net` is `VERSION` in `src/net.gd` for that build. Versions with equal `net` values can play together.
+
+The launcher checks the signature before reading the list. It only follows HTTPS downloads and checks each file's size and SHA-256. Its test URL and alternate key are available with `--updates=http://127.0.0.1:PORT/` and `--updates-key=PATH` after `--`.
+
+For matching engines it downloads the pack and copies its own executable beside it under the game's name. For a different engine it downloads the game's zip. Versions live in `user://versions/<version>/`. The launcher starts the game with `--launcher` so the game updater stays off. For older packs it also sets an environment flag their updater already respects. A verified copy of the list and installed game versions work offline. Removing a version removes its program and pack. Saves and servers stay in the shared game folder.
+
+Launcher updates use their own version from `launcher/project.godot`. The launcher downloads the matching signed-list zip into a staged folder under `user://launcher_updates/`. When ready, restart from Settings or reopen the launcher to use the new copy. The original download can still start if an updated copy fails its first run.
+
 ## Keys
 
-`assets/update_key.pub` is the public half (PEM, RSA 4096). The private half is `~/.config/r3d-fishing/update_key.pem`, only on Red's computer, never in the repo. Lose it and no copy out there accepts another update.
+`assets/update_key.pub` and `launcher/assets/update_key.pub` contain the same public half (PEM, RSA 4096). The private half is `~/.config/r3d-fishing/update_key.pem`, only on Red's computer, never in the repo. Lose it and no copy out there accepts another update.
 
 ## How the game updates itself
 
@@ -37,7 +71,7 @@ The game looks in `https://github.com/R3dWolfie/R3D-Fishing/releases/latest/down
 3. The next start picks the newest usable version newer than the installed copy. It checks the pack again and compares the executable sizes, then starts the copied executable with the original arguments. Godot loads the pack beside it. The game keeps a working version to go back to and skips a version that crashes during its first eight seconds. An updated copy can install the next update the same way. Delete `user://updates/` to return to the installed copy.
 4. A newer version with another engine can't be patched in. The game says so and opens the download page.
 
-It does none of this when run from source, as a server, without a window, or from Steam (Steam updates it there).
+It does none of this when run from source, as a server, without a window, from the launcher, or from Steam (Steam updates it there).
 
 ## Making a release
 
@@ -52,6 +86,8 @@ Run `tools/release.py version 0.2.1` and commit and push the release changes. Le
     tests/build_smoke.sh build/release
     tools/release.py publish
 
-The build checks scripts, exports one pack for both systems, and signs the manifest with the release key. It saves the files in `build/release` and prints their sizes and SHA-256 hashes. The smoke test runs the Linux executable and checks the map with Godot. Use `--out FOLDER` for a separate build or `--dirty` to test uncommitted changes. Use `--key PATH` to select a key that matches `assets/update_key.pub`.
+The build checks scripts, exports one game pack and one launcher pack for both systems, and signs both manifests with the release key. It saves the files in `build/release` and prints their sizes and SHA-256 hashes. The smoke test runs the Linux executable and checks the map with Godot. Use `--out FOLDER` for a separate build or `--dirty` to test uncommitted changes. Use `--key PATH` to select a key that matches `assets/update_key.pub`.
+
+For a release build, the tool fetches and verifies the previous list from the latest GitHub release, then puts the current version first. Use `--versions FILE` to supply that list locally. For the first launcher release, supply the list of older published versions with their original asset names, sizes, hashes, dates, engine and network version. For a project with no earlier releases use `{"versions":[]}`. A dirty test build starts with an empty history unless given `--versions FILE`.
 
 `publish` checks the build, the tag and the pushed commit, then shows what it would upload. Run `tools/release.py publish --yes` when those are the files you want to release. This step requires the GitHub CLI signed into an account that can publish to the repo.
