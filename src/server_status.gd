@@ -151,24 +151,71 @@ static func tidy_public(raw: Variant) -> Array:
 
 ## Asks the home network. Returns [{address, name}] after a short wait.
 func look_around() -> Array:
-	var udp := PacketPeerUDP.new()
-	udp.set_broadcast_enabled(true)
-	if udp.bind(0) != OK:
-		return []
 	var question := ASK.to_utf8_buffer()
 	question.resize(1150)
-	for to: String in ["255.255.255.255", "127.0.0.1"]:
-		udp.set_dest_address(to, LAN_PORT)
-		udp.put_packet(question)
+	# A firewall lets an answer in only from somebody we spoke to ourselves, and a shout to
+	# everyone doesn't count. So after the shout, ask each computer on the home network.
+	var all := PackedStringArray(["255.255.255.255", "127.0.0.1"])
+	all.append_array(neighbours(IP.get_local_addresses()))
+	# Questions to computers that aren't there stay in a socket for seconds, and a full one
+	# holds up the whole game. So no socket gets many.
+	var doors: Array[PacketPeerUDP] = []
+	for start in range(0, all.size(), 50):
+		var udp := PacketPeerUDP.new()
+		udp.set_broadcast_enabled(start == 0)
+		if udp.bind(0) != OK:
+			continue
+		doors.append(udp)
+		for to in all.slice(start, start + 50):
+			udp.set_dest_address(to, LAN_PORT)
+			udp.put_packet(question)
+		await get_tree().process_frame
 	var out: Array = []
-	var until := Time.get_ticks_msec() + 700
+	var until := Time.get_ticks_msec() + 800
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
-		while udp.get_available_packet_count() > 0:
-			var data: Variant = JSON.parse_string(udp.get_packet().get_string_from_utf8())
-			if data is Dictionary and data.get("game") == "fishing":
-				var at := "%s:%d" % [udp.get_packet_ip(), int(ModModel.num(data.get("port"), Net.PORT, 1, 65535))]
-				if not out.any(func(s: Dictionary) -> bool: return s.address == at):
-					out.append({"address": at, "name": Mods.text(data.get("name"), "A server", 60)})
-	udp.close()
+		for udp in doors:
+			for i in 60:
+				if udp.get_available_packet_count() <= 0:
+					break
+				var data: Variant = JSON.parse_string(udp.get_packet().get_string_from_utf8())
+				if data is Dictionary and data.get("game") == "fishing":
+					var at := "%s:%d" % [udp.get_packet_ip(), int(ModModel.num(data.get("port"), Net.PORT, 1, 65535))]
+					_note(out, {"address": at, "name": Mods.text(data.get("name"), "A server", 60), "card": data})
+	for udp in doors:
+		udp.close()
+	return out
+
+
+## One server can answer from several networks, a VPN for example. Word for word the same
+## answer is the same server, and the home address is the better one.
+static func _note(list: Array, found: Dictionary) -> void:
+	for s: Dictionary in list:
+		if s.address == found.address:
+			return
+		if s.card == found.card:
+			if found.address.begins_with("192.168."):
+				s.address = found.address
+			return
+	list.append(found)
+
+
+## Everyone else on the same home networks: the last number from 1 to 254. Two at most.
+static func neighbours(mine: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	var nets := PackedStringArray()
+	for ip in mine:
+		if not ip.is_valid_ip_address() or ip.contains(":"):
+			continue
+		var n := ip.split(".")
+		# Home networks only. 100.64 and friends belong to VPNs, 172.17 to containers.
+		if not (ip.begins_with("192.168.") or ip.begins_with("10.")):
+			continue
+		var net := "%s.%s.%s." % [n[0], n[1], n[2]]
+		if nets.has(net) or nets.size() >= 2:
+			continue
+		nets.append(net)
+		for i in range(1, 255):
+			if net + str(i) != ip:
+				out.append(net + str(i))
 	return out

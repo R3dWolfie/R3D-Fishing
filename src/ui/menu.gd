@@ -357,7 +357,9 @@ func _multiplayer(col: Control) -> void:
 	add.add_child(again)
 	var list := _scroll(left)
 	for s: Dictionary in _public:
-		_server_row(list, s, false)
+		# At home you reach your own public server by its home address, not from outside.
+		if not _lan.any(func(l: Dictionary) -> bool: return l.name == s.name):
+			_server_row(list, s, false)
 	for s: Dictionary in _lan:
 		_server_row(list, s, false)
 	for s: Dictionary in Save.servers:
