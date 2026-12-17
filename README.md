@@ -93,6 +93,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/server_test.py           # a real server with several players, bans, voice, mods
     tools/mods_test.sh             # mod lists, including ones that misbehave
     tools/shots.sh /tmp/shots      # pictures of set scenes, on a hidden display
+    tools/gpu.sh /tmp/gpu looks    # frame rates and window modes on the real graphics card, on a hidden screen
     tools/check.sh                 # script errors only
 
 All models are built in code, and `tools/make_sounds.py` makes all the sounds. The font is Jersey 15 (OFL).
