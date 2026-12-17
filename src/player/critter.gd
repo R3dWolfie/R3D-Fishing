@@ -21,6 +21,7 @@ var sitting := false
 var _body := Node3D.new()
 var _legs: Array[Node3D] = []
 var _tail := Node3D.new()
+var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
 var _made: Array[MeshInstance3D] = []
 var _t := 0.0
 
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_body.add_child(head)
 	_tail.position = Vector3(0, 0.42, 0.2)
 	_body.add_child(_tail)
+	_body.add_child(_skirt)
 	for x: float in [-0.145, 0.145]:
 		var leg := Node3D.new()
 		leg.position = Vector3(x, 0.34, 0)
@@ -58,6 +60,7 @@ func _build() -> void:
 	var torso := MeshKit.new()
 	var face := MeshKit.new()
 	var tail := MeshKit.new()
+	var skirt := MeshKit.new()
 	var legs: Array[MeshKit] = [MeshKit.new(), MeshKit.new()]
 	var animal: String = look.animal
 	var fur := Wardrobe.color(look.fur)
@@ -75,8 +78,8 @@ func _build() -> void:
 			wear["top"] = ["tshirt", 7]
 		if not wear.has("bottom"):
 			wear["bottom"] = ["shorts", 13]
-	Clothes.put_on(wear, animal, torso, face, legs)
-	for pair: Array in [[torso, _body], [face, head], [tail, _tail], [legs[0], _legs[0]], [legs[1], _legs[1]]]:
+	Clothes.put_on(wear, animal, torso, face, legs, skirt)
+	for pair: Array in [[torso, _body], [face, head], [tail, _tail], [skirt, _skirt], [legs[0], _legs[0]], [legs[1], _legs[1]]]:
 		if pair[0].verts.is_empty():
 			continue
 		var mi := MeshInstance3D.new()
@@ -461,4 +464,6 @@ func _process(delta: float) -> void:
 	var swing := 0.5 if swimming else 0.75 * clampf(pace / 4.0, 0.0, 1.0)
 	_legs[0].rotation.x = 1.45 if sitting or riding else sin(_t) * swing
 	_legs[1].rotation.x = 1.45 if sitting or riding else -sin(_t) * swing
+	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
+	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
 	_tail.rotation.y = sin(_t * 0.6) * (0.65 if look.animal == "dog" else 0.4)

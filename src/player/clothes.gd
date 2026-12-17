@@ -7,14 +7,14 @@ const GOLD := Color("f2c14e")
 const DARK := Color("2a2233")
 
 
-static func put_on(wear: Dictionary, animal: String, body: MeshKit, head: MeshKit, legs: Array[MeshKit]) -> void:
+static func put_on(wear: Dictionary, animal: String, body: MeshKit, head: MeshKit, legs: Array[MeshKit], skirt: MeshKit) -> void:
 	for slot: String in ["bottom", "feet", "top", "neck", "back", "face", "hat"]:
 		if not wear.has(slot):
 			continue
 		var c := Wardrobe.color(wear[slot][1])
 		match slot:
-			"top": _top(body, legs, wear[slot][0], c)
-			"bottom": _bottom(body, legs, wear[slot][0], c, wear.has("top") and wear.top[0] != "short_sweater")
+			"top": _top(body, legs, skirt, wear[slot][0], c)
+			"bottom": _bottom(body, legs, skirt, wear[slot][0], c, wear.has("top") and wear.top[0] != "short_sweater")
 			"feet": _feet(legs, wear[slot][0], c)
 			"neck": _neck(body, wear[slot][0], c)
 			"back": _back(body, wear[slot][0], c)
@@ -68,7 +68,7 @@ static func _heart(k: MeshKit, at: Vector3, size: float, c: Color) -> void:
 
 # ------------------------------------------------------------------ tops
 
-static func _top(k: MeshKit, legs: Array[MeshKit], id: String, c: Color) -> void:
+static func _top(k: MeshKit, legs: Array[MeshKit], skirt: MeshKit, id: String, c: Color) -> void:
 	var plain := func(i: int, s: int) -> Color: return c.darkened(0.035 * ((i + s) % 2))
 	var dark := c.darkened(0.22)
 	match id:
@@ -147,7 +147,8 @@ static func _top(k: MeshKit, legs: Array[MeshKit], id: String, c: Color) -> void
 		"cafe_apron":
 			_wrap(k, 0.4, 0.95, 0.022, func(i: int, s: int) -> Color: return c.darkened(0.035 * ((i + s) % 2)))
 			_sleeves(k, 0.4, 0.04, c, WHITE)
-			_wrap(k, 0.3, 0.52, 0.045, plain, 0.12, 3)
+			_shorts(k, legs, dark, 0.03)
+			_wrap(skirt, 0.3, 0.52, 0.045, plain, 0.12, 3)
 			# The white part in front, with a frill around it.
 			for i in 5:
 				var a0 := -0.75 + i * 0.3
@@ -157,9 +158,9 @@ static func _top(k: MeshKit, legs: Array[MeshKit], id: String, c: Color) -> void
 				var q := Vector3(sin(a1) * 0.36, 0.53, -cos(a1) * 0.325)
 				var r := Vector3(sin(a1) * 0.47, low, -cos(a1) * 0.435)
 				var w := Vector3(sin(a0) * 0.47, low, -cos(a0) * 0.435)
-				k.fin(p, q, r, WHITE)
-				k.fin(p, r, w, WHITE)
-				k.blob((r + w) * 0.5, Vector3(0.075, 0.035, 0.03), WHITE.darkened(0.05), 3, 6)
+				skirt.fin(p, q, r, WHITE)
+				skirt.fin(p, r, w, WHITE)
+				skirt.blob((r + w) * 0.5, Vector3(0.075, 0.035, 0.03), WHITE.darkened(0.05), 3, 6)
 			Critter.patch(k, 0.69, 0.155, 0.6, 0.04, WHITE, true)
 			for s: float in [-1.0, 1.0]:
 				for i in 3:
@@ -208,7 +209,7 @@ static func _skirt(k: MeshKit, low: float, flare: float, sides: int, paint: Call
 			k.fin(point.call(rings[i], s), point.call(rings[i + 1], s + 1), point.call(rings[i + 1], s), c)
 
 
-static func _bottom(k: MeshKit, legs: Array[MeshKit], id: String, c: Color, under_a_top: bool) -> void:
+static func _bottom(k: MeshKit, legs: Array[MeshKit], skirt: MeshKit, id: String, c: Color, under_a_top: bool) -> void:
 	var dark := c.darkened(0.25)
 	match id:
 		"shorts":
@@ -235,18 +236,18 @@ static func _bottom(k: MeshKit, legs: Array[MeshKit], id: String, c: Color, unde
 				_ring(k, 0.495, Critter.girth(0.5) + Vector2.ONE * 0.034, 0.02, dark)
 		"pleated_skirt":
 			_shorts(k, legs, dark, 0.03)
-			_skirt(k, 0.265, 0.15, 28, func(i: int, s: int) -> Color: return WHITE if i == 2 else (c if s % 2 else c.darkened(0.13)), 0.018, 5)
+			_skirt(skirt, 0.265, 0.15, 28, func(i: int, s: int) -> Color: return WHITE if i == 2 else (c if s % 2 else c.darkened(0.13)), 0.018, 5)
 			_ring(k, 0.52, Critter.girth(0.52) + Vector2.ONE * 0.02, 0.02, dark)
 		"plaid_skirt":
 			_shorts(k, legs, dark, 0.03)
-			_skirt(k, 0.255, 0.14, 28, func(i: int, s: int) -> Color:
+			_skirt(skirt, 0.255, 0.14, 28, func(i: int, s: int) -> Color:
 				var across := i in [1, 4]
 				var down := s % 4 == 0
 				return GOLD.lerp(c, 0.35) if across and down else (c.darkened(0.4) if across or down else c.darkened(0.05 * (s % 2))), 0.012, 6)
 			_ring(k, 0.52, Critter.girth(0.52) + Vector2.ONE * 0.02, 0.02, c.darkened(0.4))
 		"long_skirt":
 			_shorts(k, legs, dark, 0.03)
-			_skirt(k, 0.09, 0.15, 20, func(i: int, s: int) -> Color: return c.lightened(0.2) if i == 5 else c.darkened(0.07 * (s % 2) + 0.02 * i), 0.01, 7)
+			_skirt(skirt, 0.09, 0.15, 20, func(i: int, s: int) -> Color: return c.lightened(0.2) if i == 5 else c.darkened(0.07 * (s % 2) + 0.02 * i), 0.01, 7)
 			_ring(k, 0.52, Critter.girth(0.52) + Vector2.ONE * 0.02, 0.022, dark)
 		"tutu":
 			_shorts(k, legs, c, 0.03)
@@ -263,8 +264,8 @@ static func _bottom(k: MeshKit, legs: Array[MeshKit], id: String, c: Color, unde
 					var q := Vector3(sin(b) * g.x, y, cos(b) * g.y)
 					var u := Vector3(sin(a) * (g.x + r), y + (0.03 if s % 2 else -0.035) - 0.02 * layer, cos(a) * (g.y + r))
 					var v := Vector3(sin(b) * (g.x + r), y + (-0.035 if s % 2 else 0.03) - 0.02 * layer, cos(b) * (g.y + r))
-					k.fin(p, q, v, tone)
-					k.fin(p, v, u, tone.darkened(0.05))
+					skirt.fin(p, q, v, tone)
+					skirt.fin(p, v, u, tone.darkened(0.05))
 			_ring(k, 0.51, Critter.girth(0.51) + Vector2.ONE * 0.02, 0.026, c.darkened(0.12))
 
 

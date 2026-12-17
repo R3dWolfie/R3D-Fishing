@@ -38,6 +38,12 @@ func _ready() -> void:
 			looks.append({"animal": id, "fur": a.fur, "mark": a.mark, "eyes": [14, 3, 12, 10, 2, 11, 12, 1, 12, 11, 12, 1, 2][looks.size()], "wear": {}})
 		looks.append({"animal": "dragon", "fur": 14, "mark": 10, "eyes": 1, "wear": {}, "back": true})
 		looks.append({"animal": "human", "fur": 12, "mark": 6, "eyes": 12, "wear": {"top": ["overalls", 13], "neck": ["scarf", 1]}})
+	elif page == 8:
+		# Swimming, riding, sitting, asleep and running, from the side.
+		for pose: String in ["swimming", "riding", "sitting", "asleep", "running"]:
+			for animal: String in ["cat", "dragon", "rabbit"]:
+				looks.append({"animal": animal, "fur": 11 if animal == "cat" else 14, "mark": 7, "eyes": 2, "pose": pose,
+					"wear": {"top": ["big_hoodie", 9], "bottom": ["pleated_skirt", 6], "feet": ["long_socks", 9], "hat": ["straw_hat", 10]} if animal != "dragon" else {"neck": ["scarf", 1], "back": ["cape", 17]} if pose == "riding" else {"neck": ["scarf", 1]}})
 	elif page == 9:
 		looks = [
 			{"animal": "cat", "fur": 7, "mark": 9, "eyes": 2, "wear": {"top": ["big_hoodie", 9], "bottom": ["pleated_skirt", 6], "feet": ["long_socks", 9], "neck": ["bell_ribbon", 9], "hat": ["big_bow", 9]}},
@@ -71,9 +77,15 @@ func _ready() -> void:
 		c.rotation.y = 0.5 if not looks[i].has("back") else PI + 0.6
 		if page == 7:
 			c.rotation.y = PI + 0.55
+		if looks[i].has("pose"):
+			c.rotation.y = 1.1
+			if looks[i].pose == "running":
+				c.pace = 5.0
+			else:
+				c.set(looks[i].pose, true)
 		add_child(c)
-		c.set_process(false)
-	for i in 6:
+		c.set_process(looks[i].has("pose"))
+	for i in (6 if page != 8 else 90):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out.path_join("critters_%d.png" % page))
