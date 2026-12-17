@@ -12,10 +12,12 @@ var builder := Builder.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
 var _sand_turn := 0
+var _sand_flip := false
 var _sand_at := Vector3i.ZERO
 var _sand_on := 0                # castle we're adding to, 0 for a new one
 var _sand_pos := Vector3.ZERO
 var _sand_ghost := MeshInstance3D.new()
+var _sand_shown: Array = []
 var _cooldown := 0.0
 var _pending := -1               # node waiting for the swing to land
 var _pending_left := 0.0
@@ -110,9 +112,11 @@ func _sand() -> void:
 		sand = posmod(sand - 1, Cute.BITS.size())
 	elif Controls.tapped("turn"):
 		_sand_turn += 1
+	elif Controls.tapped("flip"):
+		_sand_flip = not _sand_flip
 	var eye := player.eye()
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * 5.0, player.collision_mask))
-	prompt = "LMB  %s    Wheel  Shape    R  Turn    X  Scoop" % Cute.BITS[sand]
+	prompt = "LMB  %s    Wheel  Shape    R  Turn    G  Flip    X  Scoop" % Cute.BITS[sand]
 	if hit.is_empty():
 		return
 	var near: Base.Piece = null
@@ -126,41 +130,71 @@ func _sand() -> void:
 		for p: Base.Piece in base.pieces.values():
 			if p.kind == "castle" and absf(p.pos.y - hit.position.y) < 0.35 and p.pos.distance_to(hit.position) < Cute.WIDE * Cute.BIT:
 				near = p
+	var what := Cute.bit(sand, _facing(), _sand_flip)
 	if near != null:
 		var local: Vector3 = (hit.position - near.pos).rotated(Vector3.UP, -near.yaw)
 		var normal: Vector3 = hit.normal.rotated(Vector3.UP, -near.yaw)
-		var own := _sand_cell(local - normal * 0.08)
+		var own := _cell_hit(hit, _sand_cell(local - normal * 0.08))
 		_sand_at = _sand_cell(local + normal * 0.08) if inside else Vector3i(roundi(local.x / Cute.BIT), 0, roundi(local.z / Cute.BIT))
 		_sand_on = near.id
 		if inside and Controls.tapped("take_down"):
 			base.ask(near.id, "scoop", {"at": own})
 			Sfx.play("brush", -6.0, 0.7)
 			return
-		_sand_ghost.global_transform = Transform3D(Basis(Vector3.UP, near.yaw), near.pos) * Transform3D(Basis(Vector3.UP, _facing() * PI / 2), Vector3(_sand_at) * Cute.BIT)
+		if sand in Cute.LOOSE:
+			what = Cute.bit(sand, _facing(), false, _stick_to(normal) if inside else 0)
+		_sand_ghost.global_transform = Transform3D(Basis(Vector3.UP, near.yaw), near.pos + (Vector3(_sand_at) * Cute.BIT).rotated(Vector3.UP, near.yaw))
+		_show_sand(what, near.data.bits, _sand_at, base.sand_ground(near.pos, near.yaw))
 	else:
 		if hit.normal.y < 0.6:
 			return
 		_sand_on = 0
 		_sand_pos = hit.position
-		_sand_ghost.global_transform = Transform3D(Basis(Vector3.UP, snappedf(player.yaw, PI / 4)) * Basis(Vector3.UP, _facing() * PI / 2), _sand_pos)
-	_sand_ghost.mesh = Cute.bit_sample(sand)
+		_sand_ghost.global_transform = Transform3D(Basis(Vector3.UP, snappedf(player.yaw, PI / 4)), _sand_pos)
+		_show_sand(what, {}, Vector3i.ZERO, Callable())
 	_sand_ghost.visible = true
 	if not Controls.held("reel") or _cooldown > 0.0:
 		return
 	_cooldown = 0.28
 	if _sand_on == 0:
-		var why := base.build("castle", Vector3i.ZERO, 0, _sand_pos, snappedf(player.yaw, PI / 4))
+		var why := base.build("castle", Vector3i.ZERO, what, _sand_pos, snappedf(player.yaw, PI / 4))
 		if why:
 			_say(why)
 			return
 	else:
-		base.ask(_sand_on, "mold", {"at": _sand_at, "shape": sand, "turn": _facing()})
+		base.ask(_sand_on, "mold", {"at": _sand_at, "shape": what})
 	player.swing()
 	Sfx.play("brush", -4.0, randf_range(0.75, 0.95))
 
 
 func _facing() -> int:
 	return posmod(_sand_turn, 4)
+
+
+## Only builds the preview again when it would look different.
+func _show_sand(what: int, bits: Dictionary, at: Vector3i, ground: Callable) -> void:
+	var now := [what, at, _sand_on, bits.size()]
+	if now != _sand_shown:
+		_sand_shown = now
+		_sand_ghost.mesh = Cute.bit_preview(what, bits, at, ground)
+
+
+## The side of its cell a shell sticks to, from the surface we're pointing at.
+static func _stick_to(normal: Vector3) -> int:
+	var best := 0
+	for i in Cute.SIDES.size():
+		if normal.dot(-Vector3(Cute.SIDES[i])) > normal.dot(-Vector3(Cute.SIDES[best])) + 0.01:
+			best = i
+	return best
+
+
+## Shells are thinner than their cell, so ask what was hit instead of working it out.
+static func _cell_hit(hit: Dictionary, otherwise: Vector3i) -> Vector3i:
+	var body: Object = hit.collider
+	if body is not CollisionObject3D or int(hit.shape) < 0:
+		return otherwise
+	var part: Object = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
+	return part.get_meta("cell", otherwise) if part != null else otherwise
 
 
 func _sand_cell(p: Vector3) -> Vector3i:

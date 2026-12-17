@@ -131,7 +131,7 @@ func _ready() -> void:
 		# Everything that makes the screen easier to read, at once.
 		for pair: Array in [["plates", true], ["clear_colours", true], ["crosshair", 3], ["captions", true], ["show_fps", true], ["ui_size", 1.15]]:
 			Settings.put(pair[0], pair[1])
-		Controls.bind("interact", 0, "G")
+		Controls.bind("interact", 0, "H")
 		Sfx.captioned.emit("a fish bites")
 		await view("set_easy", Vector3(8.2, 1.35, -42.6), Vector3(11.5, 1.6, -38.4), 0.3, "axe")
 		Settings.reset("Comfort")
@@ -222,6 +222,19 @@ func _workshop() -> void:
 	bits[Vector3i(-1, 4, -1)] = 11
 	bits[Vector3i(1, 4, 1)] = 11
 	bits[Vector3i(2, 0, 3)] = 9
+	bits[Vector3i(5, 1, 2)] = Cute.bit(9, 0, false, 2)
+	bits[Vector3i(3, 1, 5)] = Cute.bit(10, 0, false, 4)
+	bits[Vector3i(-2, 1, 5)] = 9 + 64
+	bits[Vector3i(6, 0, 4)] = 9
+	bits[Vector3i(5, 0, 6)] = 10
+	bits[Vector3i(-3, 2, 4)] = Cute.bit(4, 3, true)
+	# A little pyramid of stairs, corners joined, and an inner one.
+	for x in range(-1, 2):
+		for z in range(6, 9):
+			if Vector2i(x, z) != Vector2i(0, 7):
+				bits[Vector3i(x, 0, z)] = Cute.bit(4, 0 if z == 8 else (2 if z == 6 else (3 if x == -1 else 1)))
+	bits[Vector3i(0, 0, 7)] = 0
+	bits[Vector3i(0, 1, 7)] = 11
 	bits[Vector3i(-2, 0, 3)] = 10
 	bits[Vector3i(0, 0, 3)] = 4 + 64
 	var beach := Vector3.ZERO
@@ -250,6 +263,14 @@ func _workshop() -> void:
 	await view("shop_printer", Vector3(-19.2, 1.0, -49.9), Vector3(-19.5, 2.1, -51.7), 0.2, "pick")
 	await view("shop_aquarium", Vector3(-16.4, 1.35, -43.3), Vector3(-19.8, 2.2, -44.2), 0.2, "pick")
 	await view("shop_castle", beach - Vector3(beach.x, 0, beach.z).normalized() * 3.2 + Vector3(0, 0.5, 0), beach + Vector3(0, 0.6, 0), 0.25, "axe")
+	if wanted("castle_close"):
+		var by := Transform3D(Basis(Vector3.UP, 0.5), beach)
+		var tall := func(x: float, z: float) -> Vector3:
+			var at: Vector3 = by * Vector3(x, 0, z)
+			at.y = world.terrain.height(at.x, at.z) - 0.35
+			return at
+		await view("castle_close", tall.call(1.6, 4.0), by * Vector3(0.5, 0.2, 1.5), 0.25, "bucket")
+		await view("castle_stairs", tall.call(-0.9, 3.6), by * Vector3(0.0, 0.1, 2.0), 0.25, "bucket")
 	await view("shop_rod", Vector3(-5.2, 1.35, -44.5), Vector3(-5.5, 1.7, -41.0), 0.25, "rod", 1.0)
 	await view("shop_garden", Vector3(-6.2, 1.5, -37.9), Vector3(-13.5, 1.9, -42.5), 0.62, "brush")
 	await view("shop_out", Vector3(-25, 4.5, -36), Vector3(-13, 2.0, -47), 0.2)
