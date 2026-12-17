@@ -61,7 +61,7 @@ func _check_download(test: String) -> void:
 		_check(ready != null, "missing ready.json")
 		if ready != null:
 			var data: Dictionary = JSON.parse_string(ready.get_as_text())
-			var pack := "user://updates/R3D-Fishing-%s.pck" % Updates.newest
+			var pack := _pack(Updates.newest)
 			_check(data.version == Updates.newest and FileAccess.get_sha256(pack) == data.pck.sha256, "kept pack differs from the signed list")
 	elif wanted == Updates.State.NEEDS_FULL:
 		_check(Updates.newest == "0.10.0" and Updates.notes == "Test notes", "missing full release information")
@@ -105,7 +105,7 @@ func _boot(mode: String) -> void:
 	_check(DisplayServer.get_name() == "headless", "lost headless mode")
 	_check("--keep=fish with spaces" in OS.get_cmdline_user_args(), "lost user arguments")
 	_check(not Updates.relaunching and Updates.state == Updates.State.IDLE, "relaunched the running pack")
-	_check(FileAccess.file_exists("user://updates/R3D-Fishing-%s.pck" % version), "deleted the running pack")
+	_check(FileAccess.file_exists(_pack(version)), "deleted the running pack")
 	_check(FileAccess.file_exists("user://updates/trying.json"), "missing trial marker on startup")
 	_record("new %s pid %d %s" % [version, OS.get_process_id(), "failed" if _failed else "arguments kept"])
 	if _failed:
@@ -116,6 +116,13 @@ func _boot(mode: String) -> void:
 		await get_tree().create_timer(8.2).timeout
 		_check(not FileAccess.file_exists("user://updates/trying.json"), "trial marker survived eight seconds")
 		_record("trial cleared while running" if not _failed else "trial did not clear")
+	elif mode == "advance":
+		await _check_download("prepare")
+		_record("prepared the next version" if not _failed else "next update failed")
+
+
+static func _pack(version: String) -> String:
+	return "user://updates/%s/%s.pck" % [version, OS.get_executable_path().get_file().get_basename()]
 
 
 func _record(line: String) -> void:

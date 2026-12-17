@@ -18,6 +18,8 @@ var _plain := {}                 # the game's own lists, to go back to
 
 
 func _enter_tree() -> void:
+	if Updates.relaunching:
+		return
 	_plain = {"items": Items.LIST.duplicate(true), "recipes": Items.RECIPES.duplicate(true), "pieces": Pieces.LIST.duplicate(true), "fish": FishDB.LIST.duplicate(true), "crops": Items.CROPS.duplicate(true), "seeds": Items.SEED_PRICES.duplicate(true)}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mods="):
@@ -28,6 +30,8 @@ func _enter_tree() -> void:
 
 ## Looks through the mods folder again.
 func scan() -> void:
+	if Updates.relaunching:
+		return
 	found.clear()
 	for dir in DirAccess.get_directories_at(folder):
 		var mod := read(folder.path_join(dir))
@@ -38,6 +42,8 @@ func scan() -> void:
 
 ## Reads one mod folder. {} if it isn't one.
 func read(path: String) -> Dictionary:
+	if Updates.relaunching:
+		return {}
 	var file := path.path_join(FILE)
 	if not FileAccess.file_exists(file):
 		return {}
@@ -280,6 +286,8 @@ func from_host(list: Array) -> Array:
 ## Starts the scripts that belong on this side. Returns the running ones.
 func start_code(which: String, parent: Node, world: World) -> Array:
 	var out: Array = []
+	if Updates.relaunching:
+		return out
 	for mod: Dictionary in active:
 		if not mod.get("%s_code" % which, false):
 			continue

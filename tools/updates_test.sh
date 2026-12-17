@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -18,14 +19,14 @@ import threading
 import time
 
 
-GODOT = ["timeout", "120", "nice", "-n", "19", "taskset", "-c", "16-19",
-         "godot", "--headless", "--audio-driver", "Dummy"]
+LIMITS = ["timeout", "120", "nice", "-n", "19", "taskset", "-c", "16-19"]
 
 
-def run(args, extra_env=None):
+def run(args, extra_env=None, program="godot"):
     log = root / "godot.log"
     with log.open("w") as output:
-        result = subprocess.run(GODOT + args, stdout=output, stderr=output, env=os.environ | (extra_env or {}))
+        result = subprocess.run(LIMITS + [program, "--headless", "--audio-driver", "Dummy"] + args,
+                                stdout=output, stderr=output, env=os.environ | (extra_env or {}))
     output = log.read_text()
     if result.returncode or re.search(r"^(SCRIPT ERROR|ERROR: (?!\d+ resources still in use at exit)|FAIL:)", output, re.M):
         raise RuntimeError(output)
@@ -123,11 +124,11 @@ def process_gone(pid):
         return True
 
 
-def run_case(case, fixture=None, address=None, extra=(), extra_env=None):
+def run_case(case, fixture=None, address=None, extra=(), extra_env=None, program=None):
     if fixture:
         server.fixture = signed_fixture(fixture)
-    run(base + ["--", "--case=" + case, "--updates=" + (address or url),
-                "--updates-key=" + str(public), *extra], extra_env)
+    run(["--", "--case=" + case, "--updates=" + (address or url),
+         "--updates-key=" + str(public), *extra], extra_env, program or installed)
 
 
 def forget_ready():
@@ -136,10 +137,10 @@ def forget_ready():
 
 def boot(mode, want):
     boot_log.unlink(missing_ok=True)
-    run(base + ["--max-fps", "73", "--language", "fr", "--",
-                "--updates=" + url, "--updates-key=" + str(public), "--keep=fish with spaces",
-                "--boot=" + mode, "--boot-log=" + str(boot_log)])
-    wait_for(boot_log.exists, "no boot record")
+    run(["--max-fps", "73", "--language", "fr", "--",
+         "--updates=" + url, "--updates-key=" + str(public), "--keep=fish with spaces",
+         "--boot=" + mode, "--boot-log=" + str(boot_log)], program=installed)
+    wait_for(lambda: boot_log.exists() and boot_log.read_text(), "no boot record")
     if want.startswith("old"):
         require(boot_log.read_text().splitlines() == [want], boot_log.read_text())
         return
@@ -148,10 +149,12 @@ def boot(mode, want):
     require(match and match[1] == want, "wrong boot record: " + str(lines))
     wait_for(lambda: process_gone(int(match[2])), "updated copy did not exit")
     lines = boot_log.read_text().splitlines()
-    expected = 2 if mode == "linger" else 1
+    expected = 2 if mode in ("linger", "advance") else 1
     require(len(lines) == expected, "boot repeated or failed: " + str(lines))
     if mode == "linger":
         require(lines[1] == "trial cleared while running", lines[1])
+    if mode == "advance":
+        require(lines[1] == "prepared the next version", lines[1])
 
 
 with tempfile.TemporaryDirectory(prefix="updates-test-", dir=os.environ["XDG_DATA_HOME"]) as work:
@@ -168,14 +171,16 @@ with tempfile.TemporaryDirectory(prefix="updates-test-", dir=os.environ["XDG_DAT
                   "--build-packs=" + str(root)])
     engine = re.search(r"Godot Engine v(\d+\.\d+(?:\.\d+)?\.[a-z0-9]+)", output)[1]
     print("Built three test packs with PCKPacker on " + engine, flush=True)
-    base = ["--main-pack", str(root / "0.2.0.pck")]
+    installed = root / "fixture"
+    shutil.copy2(shutil.which("godot"), installed)
+    (root / "0.2.0.pck").rename(installed.with_suffix(".pck"))
     pack_cases = {"manual", "automatic", "prepare", "crash", "bad"}
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, socket.socket() as offline:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             url = f"http://127.0.0.1:{server.server_port}/"
             offline.bind(("127.0.0.1", 0))
-            run(base + ["--", "--case=off", "--updates-key=" + str(public)])
+            run(["--", "--case=off", "--updates-key=" + str(public)], program=installed)
             run_case("off", address="http://localhost:1234/")
             run_case("off", address="http://127.0.0.1:1234@localhost/")
             run_case("off", extra=("--server=",))
@@ -184,8 +189,10 @@ with tempfile.TemporaryDirectory(prefix="updates-test-", dir=os.environ["XDG_DAT
             print("PASS disabled startup and rejected test addresses", flush=True)
             run_case("manual", "manual")
             forget_ready()
+            shutil.rmtree(updates / "0.10.0")
             run_case("automatic", "automatic")
             forget_ready()
+            shutil.rmtree(updates / "0.10.0")
             print("PASS newer() and manual and automatic downloads with redirects", flush=True)
             for case in ("same", "older", "signature", "hash", "size", "half", "huge", "large-list",
                          "name-slash", "name-backslash", "name-dots", "name-empty", "name-odd", "full-name",
@@ -196,40 +203,56 @@ with tempfile.TemporaryDirectory(prefix="updates-test-", dir=os.environ["XDG_DAT
             print("PASS offline server", flush=True)
 
             run_case("prepare", "prepare")
-            (updates / "R3D-Fishing-0.2.0.pck").write_bytes(b"stale")
+            stale = updates / "0.2.0"
+            stale.mkdir()
+            (stale / "fixture.pck").write_bytes(b"stale")
             abandoned = updates / "download-2147483647.part"
             abandoned.write_bytes(b"abandoned")
             os.utime(abandoned, (1, 1))
             boot("linger", "0.10.0")
-            require(not (updates / "R3D-Fishing-0.2.0.pck").exists(), "stale pack survived")
+            require(not stale.exists(), "stale version folder survived")
             require(not abandoned.exists(), "abandoned download survived")
-            print("PASS old pack launched the new pack once, kept both kinds of arguments, and cleared the trial after eight seconds", flush=True)
+            print("PASS installed copy launched the update once, kept both kinds of arguments, and cleared the trial after eight seconds", flush=True)
             boot("quit", "0.10.0")
             require(not (updates / "trying.json").exists(), "normal quit left a trial marker")
             print("PASS normal quit cleared the trial", flush=True)
 
             forget_ready()
+            shutil.rmtree(updates / "0.10.0")
             boot("restart", "0.10.0")
             require(not (updates / "trying.json").exists(), "restart left a trial marker")
             print("PASS restart() launched the downloaded pack", flush=True)
 
-            forget_ready()
-            run_case("prepare", "crash")
+            server.fixture = signed_fixture("crash")
+            boot("advance", "0.10.0")
+            require((updates / "0.11.0/fixture").is_file(), "updated copy did not stage its successor")
+            print("PASS a running update prepared its successor", flush=True)
             boot("crash", "0.11.0")
             require((updates / "trying.json").exists(), "crash cleared its trial")
-            boot("fallback", "old IDLE")
-            require(not (updates / "R3D-Fishing-0.11.0.pck").exists(), "crashed pack survived")
+            boot("fallback", "0.10.0")
+            require(not (updates / "0.11.0").exists(), "crashed version folder survived")
             require(not (updates / "trying.json").exists(), "rollback left a trial marker")
-            run_case("bad", "bad")
-            print("PASS crashed pack was removed, old pack ran, and the bad version was refused", flush=True)
+            run_case("bad", "bad", program=updates / "0.10.0/fixture")
+            print("PASS crashed copy was removed, the last working update ran, and the bad version was refused", flush=True)
 
-            run_case("prepare", "prepare")
-            pack = updates / "R3D-Fishing-0.10.0.pck"
+            (updates / "ready.json").write_text('{"version":"0.10.0"}')
+            boot("fallback", "0.10.0")
+            print("PASS incomplete ready.json did not hide the working update", flush=True)
+            pack = updates / "0.10.0/fixture.pck"
             data = pack.read_bytes()
             pack.write_bytes(bytes([data[0] ^ 1]) + data[1:])
             boot("fallback", "old FAILED")
             require(not pack.exists(), "tampered pack survived")
             print("PASS boot rejected a tampered pack", flush=True)
+            run_case("prepare", "prepare")
+            with (updates / "0.10.0/fixture").open("ab") as program:
+                program.write(b"oversized")
+            boot("fallback", "old FAILED")
+            require(not (updates / "0.10.0").exists(), "mismatched executable survived")
+            print("PASS boot rejected a mismatched executable size", flush=True)
+            shutil.rmtree(updates)
+            boot("fallback", "old IDLE")
+            print("PASS deleting updates returned to the installed copy", flush=True)
         finally:
             server.shutdown()
 PY

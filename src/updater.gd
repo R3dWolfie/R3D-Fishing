@@ -12,9 +12,9 @@ const TRYING_FILE := FOLDER + "/trying.json"
 const BAD_FILE := FOLDER + "/bad.json"
 const MAX_LIST := 64 * 1024
 const MAX_PACK := 500_000_000
-const PACK_PREFIX := "R3D-Fishing-"
+const RELEASE_FILE := "release.json"
+const GOOD_FILE := "good.json"
 const TRIAL_ENV := "R3D_FISHING_UPDATE_TRIAL"
-const PACK_ENV := "R3D_FISHING_UPDATE_PACK"
 
 var state: State = State.OFF
 var newest := ""
@@ -28,13 +28,18 @@ var _key_path := KEY
 var _testing := false
 var _version := ""
 var _engine := ""
-var _active_pack := ""
+var _exe := ""
+var _exe_name := ""
+var _exe_size := 0
+var _pack_name := ""
+var _active_dir := ""
 var _trial := ""
 var _bad := {}
 var _offer := {}
 var _http: HTTPRequest
-var _hash_thread: Thread
+var _install_thread: Thread
 var _partial := ""
+var _stage := ""
 var _download_size := 0
 
 
@@ -50,35 +55,21 @@ func _enter_tree() -> void:
 	if version.patch != 0:
 		_engine += ".%d" % version.patch
 	_engine += "." + version.status
-	_active_pack = OS.get_environment(PACK_ENV)
-	var args := _engine_args()
-	for i in args.size() - 1:
-		if args[i] == "--main-pack":
-			_active_pack = ProjectSettings.globalize_path(args[i + 1])
-			if _active_pack.is_relative_path():
-				_active_pack = DirAccess.open(".").get_current_dir().path_join(_active_pack)
-			_active_pack = _active_pack.simplify_path()
+	_exe = OS.get_executable_path().replace("\\", "/").simplify_path()
+	_exe_name = _exe.get_file()
+	_pack_name = _exe_name.get_basename() + ".pck"
+	_active_dir = _exe.get_base_dir()
+	var program := FileAccess.open(_exe, FileAccess.READ)
+	if program != null:
+		_exe_size = program.get_length()
 	_bad = _read_json(BAD_FILE)
 	if not _check_trial():
 		return
-	_clean_old_files()
 	var ready := _read_json(READY_FILE)
-	if not _valid_release(ready):
-		return
-	var path := _pack_path(ready.version)
-	if path == _active_pack or _bad.has(ready.version):
-		return
-	if not newer(ready.version, _version):
-		DirAccess.remove_absolute(READY_FILE)
-		return
-	if ready.engine != _engine:
-		return
-	if not _right_size(path, int(ready.pck.size)) or FileAccess.get_sha256(path) != ready.pck.sha256.to_lower():
-		DirAccess.remove_absolute(path)
-		DirAccess.remove_absolute(READY_FILE)
-		_fail("The saved update did not pass its check")
-		return
-	_launch(ready.version)
+	var good := _confirmed_versions()
+	_clean_old_files(ready, good)
+	if _trial.is_empty():
+		_start_best(ready, good)
 
 
 func allowed() -> bool:
@@ -138,26 +129,32 @@ func download() -> void:
 	if answer.is_empty() or not _right_size(_partial, _download_size):
 		_fail("The update download was incomplete or the wrong size")
 		return
-	_hash_thread = Thread.new()
-	var partial_path := _partial
-	if _hash_thread.start(func() -> String: return FileAccess.get_sha256(partial_path)) != OK:
-		_hash_thread = null
-		_fail("Could not check the downloaded update")
+	_stage = FOLDER.path_join(".install-%d" % OS.get_process_id())
+	_install_thread = Thread.new()
+	if _install_thread.start(_prepare_install.bind(_partial, _stage, _offer, _exe, _pack_name, _exe_size)) != OK:
+		_install_thread = null
+		_fail("Could not prepare the downloaded update")
 		return
-	while _hash_thread.is_alive():
+	while _install_thread.is_alive():
 		await get_tree().process_frame
-	var hash: String = _hash_thread.wait_to_finish()
-	_hash_thread = null
-	if hash != _offer.pck.sha256.to_lower():
-		_fail("The downloaded update did not pass its check")
+	var why: String = _install_thread.wait_to_finish()
+	_install_thread = null
+	if not why.is_empty():
+		_fail(why)
 		return
-	var path := _pack_path(newest)
-	if DirAccess.rename_absolute(_partial, path) != OK:
-		_fail("Could not keep the downloaded update")
-		return
+	var folder := _version_dir(newest)
+	var installed_here := DirAccess.rename_absolute(_stage, folder) == OK
+	if not installed_here:
+		# A previous download may have finished staging the same release.
+		if not _valid_install(_offer):
+			_fail("Could not keep the downloaded update")
+			return
+		_remove_install(_stage)
+	_stage = ""
 	_partial = ""
 	if not _write_json(READY_FILE, _offer):
-		DirAccess.remove_absolute(path)
+		if installed_here:
+			_remove_install(folder)
 		_fail("Could not save the update for the next start")
 		return
 	part = 1.0
@@ -167,8 +164,8 @@ func download() -> void:
 func restart() -> void:
 	if state != State.READY or relaunching:
 		return
-	if not _right_size(_pack_path(newest), int(_offer.pck.size)):
-		_fail("Could not find the downloaded update")
+	if not _valid_install(_offer):
+		_reject_install(newest)
 		return
 	_launch(newest)
 
@@ -300,51 +297,109 @@ static func _plain_name(name: Variant) -> bool:
 		and RegEx.create_from_string("\\A[A-Za-z0-9][A-Za-z0-9_.-]{0,199}\\z").search(name) != null
 
 
-static func _pack_path(version: String) -> String:
-	# A release cannot overwrite the pack of a different version.
-	return ProjectSettings.globalize_path(FOLDER.path_join(PACK_PREFIX + version + ".pck"))
+static func _version_dir(version: String) -> String:
+	return ProjectSettings.globalize_path(FOLDER.path_join(version)).simplify_path()
 
 
 static func _right_size(path: String, size: int) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)
-	return f != null and f.get_length() == size
+	return f != null and size > 0 and f.get_length() == size
 
 
-func _launch(version: String) -> void:
-	var path := _pack_path(version)
+static func _prepare_install(partial: String, stage: String, release: Dictionary, exe: String, pack: String, size: int) -> String:
+	if FileAccess.get_sha256(partial) != release.pck.sha256.to_lower():
+		return "The downloaded update did not pass its check"
+	if DirAccess.make_dir_absolute(stage) != OK:
+		return "Could not make a folder for the new version"
+	var copy := stage.path_join(exe.get_file())
+	if not _copy_program(exe, copy, size):
+		return "Could not copy the game program"
+	if DirAccess.rename_absolute(partial, stage.path_join(pack)) != OK:
+		return "Could not keep the downloaded pack"
+	if not _write_json(stage.path_join(RELEASE_FILE), release):
+		return "Could not save the update information"
+	return ""
+
+
+static func _copy_program(source: String, destination: String, size: int) -> bool:
+	var from := FileAccess.open(source, FileAccess.READ)
+	var to := FileAccess.open(destination, FileAccess.WRITE)
+	if from == null or to == null or size <= 0 or from.get_length() != size:
+		return false
+	var left := size
+	while left > 0:
+		var chunk := from.get_buffer(mini(left, 1024 * 1024))
+		if chunk.is_empty() or not to.store_buffer(chunk):
+			return false
+		left -= chunk.size()
+	to.close()
+	if OS.get_name() == "Linux":
+		var mode := FileAccess.get_unix_permissions(source) & 0x1ff
+		if FileAccess.set_unix_permissions(destination, mode | FileAccess.UNIX_EXECUTE_OWNER) != OK:
+			return false
+	return _right_size(destination, size)
+
+
+func _valid_install(release: Dictionary) -> bool:
+	var root := DirAccess.open(FOLDER)
+	if root == null or root.is_link(release.version):
+		return false
+	var folder := _version_dir(release.version)
+	var files := DirAccess.open(folder)
+	if files == null or files.is_link(_exe_name) or files.is_link(_pack_name):
+		return false
+	var pack := folder.path_join(_pack_name)
+	return _right_size(folder.path_join(_exe_name), _exe_size) \
+		and _right_size(pack, int(release.pck.size)) and FileAccess.get_sha256(pack) == release.pck.sha256.to_lower()
+
+
+func _start_best(ready: Dictionary, good: Array[String]) -> void:
+	var candidates := good.duplicate()
+	if _valid_release(ready) and ready.version not in candidates:
+		candidates.append(ready.version)
+		candidates.sort_custom(newer)
+	for version in candidates:
+		if not newer(version, _version) or _bad.has(version) or _version_dir(version) == _active_dir:
+			continue
+		var release := _read_json(_version_dir(version).path_join(GOOD_FILE)) if version in good else ready
+		if not _valid_release(release) or release.version != version or release.engine != _engine:
+			continue
+		if not _valid_install(release):
+			_reject_install(version)
+			continue
+		if _launch(version):
+			return
+
+
+func _reject_install(version: String) -> void:
+	_remove_install(_version_dir(version))
+	if _read_json(READY_FILE).get("version") == version:
+		DirAccess.remove_absolute(READY_FILE)
+	_fail("The saved update did not pass its check")
+
+
+func _launch(version: String) -> bool:
+	var program := _version_dir(version).path_join(_exe_name)
+	_confirm_trial()
 	var token := Crypto.new().generate_random_bytes(16).hex_encode()
 	if not _write_json(TRYING_FILE, {"version": version, "token": token}):
 		_fail("Could not prepare the update to start")
-		return
-	var args := PackedStringArray()
-	var original := _engine_args()
-	var i := 0
-	while i < original.size():
-		if original[i] == "--main-pack":
-			i += 2
-			continue
-		args.append(original[i])
-		if original[i] == "--path" and i + 1 < original.size():
-			# Godot already changed to this directory for the first launch.
-			args.append(DirAccess.open(".").get_current_dir())
-			i += 2
-			continue
-		i += 1
-	args.append_array(["--main-pack", path, "--"])
+		return false
+	var args := _engine_args()
+	args.append("--")
 	args.append_array(OS.get_cmdline_user_args())
 	var old_trial := OS.get_environment(TRIAL_ENV)
-	var old_pack := OS.get_environment(PACK_ENV)
 	OS.set_environment(TRIAL_ENV, token)
-	OS.set_environment(PACK_ENV, path)
-	var pid := OS.create_process(OS.get_executable_path(), args)
+	relaunching = true
+	var pid := OS.create_process(program, args)
 	OS.set_environment(TRIAL_ENV, old_trial)
-	OS.set_environment(PACK_ENV, old_pack)
 	if pid <= 0:
+		relaunching = false
 		DirAccess.remove_absolute(TRYING_FILE)
 		_fail("Could not start the update")
-		return
-	relaunching = true
+		return false
 	get_tree().quit()
+	return true
 
 
 static func _engine_args() -> PackedStringArray:
@@ -376,17 +431,18 @@ func _check_trial() -> bool:
 	var version: Variant = trying.get("version")
 	if version is not String or version.length() > 80 or _version_parts(version).is_empty():
 		return true
-	var path := _pack_path(version)
-	if version == _version and _active_pack == path and trying.get("token", "") == OS.get_environment(TRIAL_ENV) and not OS.get_environment(TRIAL_ENV).is_empty():
-		_trial = trying.token
+	var token := OS.get_environment(TRIAL_ENV)
+	if version == _version and not token.is_empty() and trying.get("token") == token:
+		# The executable path can resolve links in the user data path.
+		_active_dir = _version_dir(version)
+		_trial = token
 		get_tree().create_timer(8.0, true, false, true).timeout.connect(_confirm_trial)
 		return true
 	_bad[version] = true
 	if not _write_json(BAD_FILE, _bad):
 		_fail("Could not keep the last update from starting again")
 		return false
-	if path != _active_pack:
-		DirAccess.remove_absolute(path)
+	_remove_install(_version_dir(version))
 	if _read_json(READY_FILE).get("version") == version:
 		DirAccess.remove_absolute(READY_FILE)
 	DirAccess.remove_absolute(TRYING_FILE)
@@ -394,27 +450,74 @@ func _check_trial() -> bool:
 
 
 func _confirm_trial() -> void:
-	if not _trial.is_empty() and _read_json(TRYING_FILE).get("token") == _trial:
-		DirAccess.remove_absolute(TRYING_FILE)
-	_trial = ""
-
-
-func _clean_old_files() -> void:
-	if not DirAccess.dir_exists_absolute(FOLDER):
+	if _trial.is_empty() or _read_json(TRYING_FILE).get("token") != _trial:
 		return
-	for file in DirAccess.get_files_at(FOLDER):
-		if file.begins_with(PACK_PREFIX) and file.ends_with(".pck"):
-			var version := file.trim_prefix(PACK_PREFIX).trim_suffix(".pck")
-			if _version_parts(version).is_empty():
-				continue
-			var path := _pack_path(version)
-			if path != _active_pack and (_bad.has(version) or not newer(version, _version)):
-				DirAccess.remove_absolute(path)
-		elif file.begins_with("download-") and file.ends_with(".part"):
-			var path := FOLDER.path_join(file)
-			# A different copy can still be downloading to a recent file.
-			if Time.get_unix_time_from_system() - FileAccess.get_modified_time(path) > 600.0:
-				DirAccess.remove_absolute(path)
+	var good := _active_dir.path_join(GOOD_FILE)
+	if not FileAccess.file_exists(good) and DirAccess.rename_absolute(_active_dir.path_join(RELEASE_FILE), good) != OK:
+		return
+	DirAccess.remove_absolute(TRYING_FILE)
+	_trial = ""
+	_clean_old_files(_read_json(READY_FILE), _confirmed_versions())
+
+
+func _confirmed_versions() -> Array[String]:
+	var versions: Array[String] = []
+	var root := DirAccess.open(FOLDER)
+	if root == null:
+		return versions
+	for version in root.get_directories():
+		if _version_parts(version).is_empty() or _bad.has(version) or root.is_link(version):
+			continue
+		var release := _read_json(_version_dir(version).path_join(GOOD_FILE))
+		if _valid_release(release) and release.version == version and release.engine == _engine:
+			versions.append(version)
+	versions.sort_custom(newer)
+	return versions
+
+
+func _clean_old_files(ready: Dictionary, good: Array[String]) -> void:
+	var root := DirAccess.open(FOLDER)
+	if root == null:
+		return
+	root.include_hidden = true
+	# Keep the newest confirmed copy and its fallback while another is on trial.
+	var running_update := _active_dir.get_base_dir() == ProjectSettings.globalize_path(FOLDER).simplify_path()
+	for i in good.size():
+		if i >= 2 or (not running_update and not newer(good[i], _version)):
+			_remove_install(_version_dir(good[i]))
+	for name in root.get_directories():
+		var path := FOLDER.path_join(name)
+		if name.begins_with(".install-"):
+			if _old_temporary(path):
+				_remove_install(path)
+		elif not _version_parts(name).is_empty() and name not in good and name != ready.get("version"):
+			if _bad.has(name) or not newer(name, _version) or _old_temporary(path):
+				_remove_install(_version_dir(name))
+	for file in root.get_files():
+		var path := FOLDER.path_join(file)
+		if file.begins_with("download-") and file.ends_with(".part") and _old_temporary(path):
+			DirAccess.remove_absolute(path)
+
+
+static func _old_temporary(path: String) -> bool:
+	# A different copy can still be preparing a recent download.
+	return Time.get_unix_time_from_system() - FileAccess.get_modified_time(path) > 600.0
+
+
+func _remove_install(folder: String) -> void:
+	if folder == _active_dir:
+		return
+	var parent := DirAccess.open(folder.get_base_dir())
+	if parent == null or parent.is_link(folder.get_file()):
+		return
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	for file in [_exe_name, _pack_name, RELEASE_FILE, GOOD_FILE]:
+		if dir.file_exists(file) or dir.is_link(file):
+			if dir.remove(file) != OK:
+				return
+	parent.remove(folder.get_file())
 
 
 static func _read_json(path: String) -> Dictionary:
@@ -454,13 +557,16 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(_http):
 		_http.cancel_request()
-	if _hash_thread != null:
-		_hash_thread.wait_to_finish()
+	if _install_thread != null:
+		_install_thread.wait_to_finish()
 	_clear_partial()
 	_confirm_trial()
 
 
 func _clear_partial() -> void:
+	if not _stage.is_empty():
+		_remove_install(_stage)
+		_stage = ""
 	if not _partial.is_empty():
 		DirAccess.remove_absolute(_partial)
 		_partial = ""

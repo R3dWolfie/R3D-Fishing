@@ -91,12 +91,14 @@ var _cannot: Array = []          # kinds of v-sync this computer turned out not 
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Only for someone playing. A test or a server has no business in there.
-	if not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--save=") or a.begins_with("--server=")):
-		_move_in(OS.get_data_dir().path_join("godot/app_userdata/Fishing Game"), "user://")
 	for row: Dictionary in ROWS:
 		_rows[row.key] = row
 		now[row.key] = row.base
+	if Updates.relaunching:
+		return
+	# Only for someone playing. A test or a server has no business in there.
+	if not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--save=") or a.begins_with("--server=")):
+		_move_in(OS.get_data_dir().path_join("godot/app_userdata/Fishing Game"), "user://")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--save="):
 			path = arg.trim_prefix("--save=").get_basename() + "_settings.json"
@@ -104,7 +106,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	if GameServer.wanted():
+	if Updates.relaunching or GameServer.wanted():
 		return
 	get_window().focus_entered.connect(_on_focus.bind(true))
 	get_window().focus_exited.connect(_on_focus.bind(false))
@@ -242,6 +244,8 @@ func _fit(key: String, value: Variant) -> Variant:
 
 
 func _read() -> void:
+	if Updates.relaunching:
+		return
 	if not FileAccess.file_exists(path):
 		fresh = true
 		return
@@ -264,7 +268,7 @@ func _read() -> void:
 
 func _write() -> void:
 	_left = 0.0
-	if GameServer.wanted():
+	if Updates.relaunching or GameServer.wanted():
 		return
 	var data := now.duplicate()
 	data["keys"] = keys
