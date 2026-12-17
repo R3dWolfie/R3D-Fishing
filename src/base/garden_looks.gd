@@ -7,7 +7,7 @@ const PALE := Color("c2d884")
 const WOOD := Color("af7549")
 const EDGE := Color("d9a66f")
 const IRON := Color("536c73")
-const ITEMS := ["hoe", "weed", "compost", "carrot", "pea", "seed_carrot", "seed_pea", "roast_carrot", "pea_bowl", "spoiled_fish"]
+const ITEMS := ["weed", "compost", "carrot", "pea", "seed_carrot", "seed_pea", "roast_carrot", "pea_bowl", "spoiled_fish"]
 const NEW_FLOWERS := ["peachbloom", "plum_bell", "honey_spire"]
 const FLOWER_LEAVES := {
 	"daisy": Vector3(0.26, 0.14, 0.057), "poppy": Vector3(0.31, 0.18, 0.048),
@@ -497,16 +497,6 @@ static func _merge(k: MeshKit, soft: Soft) -> void:
 
 static func item(k: MeshKit, id: String) -> void:
 	match id:
-		"hoe":
-			var foot := Vector3(-0.31, -0.39, 0)
-			var top := Vector3(0.23, 0.32, 0)
-			k.rod(foot, top, 0.062, 0.049, 8, EDGE)
-			k.blob(foot, Vector3.ONE * 0.065, EDGE, 5, 8)
-			k.rod(top - Vector3(0.063, 0.067, 0), top + Vector3(0.012, 0.028, 0), 0.084, 0.073, 8, Color("c4ad80"))
-			var head := top + Vector3(0.059, -0.048, 0)
-			k.blob(head, Vector3(0.127, 0.079, 0.131), IRON, 7, 10)
-			k.blob(head + Vector3(0.077, -0.105, 0), Vector3(0.098, 0.108, 0.158), Color("87979a"), 7, 10, 0.0, null, IRON)
-			k.blob(head + Vector3(0.073, -0.178, 0), Vector3(0.083, 0.051, 0.152), Color("acb0a2"), 6, 9)
 		"weed":
 			_weed(k, Vector3(0, -0.13, 0), 2.3)
 			_stem(k, Vector3(0, -0.2, 0), Vector3(-0.08, -0.39, 0.03), 0.037, WOOD)

@@ -8,7 +8,7 @@ const SMALL := 0.56              # the rod is drawn thinner up close, so the paw
 const AWAY := [Vector3(-0.42, -0.78, -0.30), Vector3(0.46, -0.78, -0.30)]
 const SHOULDERS := [Vector3(-0.30, -0.66, 0.12), Vector3(0.40, -0.62, 0.16)]
 ## Where the paw goes on each tool, in the tool's own space.
-const GRIPS := {"hammer": Vector3(0, -0.30, 0), "axe": Vector3(0, -0.30, 0), "pick": Vector3(0, -0.30, 0), "can": Vector3(0, 0.37, 0), "brush": Vector3(0, -0.26, 0), "bucket": Vector3(-0.1, 0.03, 0.31)}
+const GRIPS := {"hammer": Vector3(0, -0.30, 0), "axe": Vector3(0, -0.30, 0), "pick": Vector3(0, -0.30, 0), "hoe": Vector3(0, -0.30, 0), "can": Vector3(0, 0.37, 0), "brush": Vector3(0, -0.26, 0), "bucket": Vector3(-0.1, 0.03, 0.31)}
 
 var _arms: Array[MeshInstance3D] = []
 var _at: Array[Vector3] = [AWAY[0], AWAY[1]]

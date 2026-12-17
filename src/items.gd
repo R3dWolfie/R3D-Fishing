@@ -458,6 +458,11 @@ static func _build(id: String) -> ArrayMesh:
 			var head := copper if id == "copper_pick" else grey
 			k.rod(Vector3(0, 0.34, 0), Vector3(0.42, 0.18, 0), 0.08, 0.015, 5, head)
 			k.rod(Vector3(0, 0.34, 0), Vector3(-0.42, 0.18, 0), 0.08, 0.015, 5, head)
+		"hoe":
+			_handle(k)
+			k.box(Vector3(0.0, 0.35, 0), Vector3(0.17, 0.17, 0.14), grey)
+			k.box(Vector3(0.22, 0.37, 0), Vector3(0.36, 0.08, 0.08), grey)
+			k.box(Vector3(0.36, 0.22, 0), Vector3(0.06, 0.38, 0.24), grey.lightened(0.15), Basis(Vector3.BACK, -0.3))
 		"hammer":
 			_handle(k)
 			k.box(Vector3(0, 0.32, 0), Vector3(0.46, 0.2, 0.2), grey)
