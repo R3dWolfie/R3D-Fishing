@@ -148,6 +148,8 @@ func _physics_process(delta: float) -> void:
 			return
 	var neighbours := player.world.neighbours.talk
 	var hello := neighbours.hands(player)
+	if hello.is_empty():
+		hello = player.world.neighbours.visits.hands(player)
 	if not hello.is_empty():
 		prompt = hello
 		if Controls.tapped("interact"):
@@ -299,6 +301,11 @@ func _ship() -> bool:
 	var yard: Shipyard = player.world.shipyard
 	var ship: Ship = yard.aboard(player.id)
 	if ship != null:
+		var caller := player.world.neighbours.visits.hands(player) if prompt.is_empty() else ""
+		if caller:
+			prompt = caller
+			if Controls.tapped("interact"):
+				return true
 		if player.held != "item" or not (FindData.is_chart(player.held_item) or player.held_item in FindData.KITS):
 			keys = _ship_keys(ship)
 		var bench := _bench(ship)

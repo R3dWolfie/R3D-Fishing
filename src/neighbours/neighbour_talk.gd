@@ -500,6 +500,12 @@ func _heart(peer: int, who: String, amount: int) -> void:
 		_note.rpc_id(peer, "%s's picture is in the hammer's Home tab" % NeighbourPeople.PEOPLE[who].name)
 
 
+## A little closer after a visit by boat.
+func friend(peer: int, who: String) -> void:
+	if _peers.has(peer):
+		_heart(peer, who, 1)
+
+
 func _unlock(who: String, hearts: int) -> void:
 	if hearts >= 2:
 		neighbours.learn(NeighbourPeople.PORTRAIT + who)

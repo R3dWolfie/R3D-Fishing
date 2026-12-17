@@ -1,6 +1,8 @@
 class_name NeighbourActor
 extends Node3D
 
+const RIDE := 0.14                # how high their boat sits on the water
+
 var who: String
 var world: World
 var plan: Dictionary
@@ -11,6 +13,7 @@ var _oars: Array[MeshInstance3D] = []
 var _gear := {}
 var _boat_case: MeshInstance3D
 var _last_job := ""
+var luggage := true               # somebody on a visit leaves the suitcase at home
 
 
 func _ready() -> void:
@@ -37,6 +40,7 @@ func _ready() -> void:
 	_boat = NeighbourLooks.prop("boat")
 	add_child(_boat)
 	_boat_case = NeighbourLooks.prop("case", row.dye)
+	_boat_case.visible = luggage
 	_boat_case.position = Vector3(0.17, 0.58, 0.88)
 	_boat_case.rotation.y = 0.42
 	_boat.add_child(_boat_case)
@@ -70,6 +74,7 @@ func _process(delta: float) -> void:
 	var turn := atan2(-face.x, -face.z) if face_xz.length_squared() > 0.0001 else rotation.y
 	var job: String = pose.job
 	var rowing := job == NeighbourPose.BOAT
+	var afloat := job == NeighbourPose.AFLOAT
 	var sitting := job in [NeighbourPose.SIT, NeighbourPose.FISH]
 	var sleeping := job == NeighbourPose.SLEEP
 	var target: int = pose.target
@@ -80,15 +85,29 @@ func _process(delta: float) -> void:
 		var settle := smoothstep(0.0, 0.48, NeighbourPose.elapsed(plan) - times[-1])
 		at = at.lerp(NeighbourPose.rest_at(pose, world), settle)
 		turn = lerp_angle(turn, furniture.yaw + (PI if sleeping else 0.0), settle)
-	if rowing:
-		at.y += sin(Clock.now * 2.2) * 0.065
+	if rowing or afloat:
+		at.y = Ocean.height(at.x, at.z) + RIDE
 		height = 0.32
 	position = at
 	rotation.y = lerp_angle(rotation.y, turn, 1.0 - exp(-9.0 * delta))
-	_boat.visible = rowing
-	if rowing:
+	# On a visit ashore the boat waits where it was tied up.
+	var moored: Vector3 = plan.get("moored", Vector3.INF)
+	_boat.visible = rowing or afloat or moored.is_finite()
+	_boat.top_level = moored.is_finite()
+	if moored.is_finite():
+		_boat.position = Vector3(moored.x, Ocean.height(moored.x, moored.z) + RIDE, moored.z)
+		_boat.rotation = Vector3(0, 0.12 * sin(Clock.now * 0.4), sin(Clock.now * 2.2) * 0.05)
+	else:
+		_boat.position = Vector3.ZERO
+		_boat.rotation.y = 0.0
+	if not rowing:
+		for i in 2:
+			_oars[i].position = Vector3((i * 2 - 1) * 0.34, 0.56, -0.55)
+			_oars[i].rotation = Vector3(0.0, (i * 2 - 1) * -0.10, 0)
+	if rowing or afloat:
 		_boat.rotation.z = sin(Clock.now * 2.2) * 0.062
 		_boat.rotation.x = sin(Clock.now * 1.58) * 0.043
+	if rowing:
 		for i in 2:
 			var sign_ := -1.0 if i == 0 else 1.0
 			var cycle := sin(Clock.now * 3.25)
@@ -97,21 +116,21 @@ func _process(delta: float) -> void:
 			_oars[i].rotation = Vector3(0.25 + lift * 0.29, sign_ * (1.39 + cycle * 0.47), 0)
 	critter.position.y = height
 	critter.pace = 3.4 if pose.moving and not rowing else 0.0
-	critter.sitting = sitting or rowing
+	critter.sitting = sitting or rowing or afloat
 	critter.asleep = sleeping
 	var small := sin(Clock.now * 2.8)
-	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else (0.45 if job == NeighbourPose.FISH else 0.0)
+	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)
 	if rowing:
 		critter.working = 0.35 + 0.44 * sin(Clock.now * 3.25)
 	var stretch := sin(Clock.now * 1.8) * 0.32 + 0.52
 	critter.wave = Vector2(stretch, 0.36) if job == NeighbourPose.STRETCH else (Vector2(0.31, 0.13) if job == NeighbourPose.FIRE else Vector2.ZERO)
 	if rowing:
 		critter.wave = Vector2(critter.working * 0.62, -0.21)
-	if job == NeighbourPose.FISH:
+	if job == NeighbourPose.FISH or afloat:
 		_gear.rod.rotation.z = sin(Clock.now * 1.38) * 0.13
 	if job != _last_job:
-		_gear.case.visible = job in [NeighbourPose.ARRIVE, NeighbourPose.LEAVE]
+		_gear.case.visible = luggage and job in [NeighbourPose.ARRIVE, NeighbourPose.LEAVE]
 		_gear.can.visible = job == NeighbourPose.WATER
 		_gear.broom.visible = job == NeighbourPose.SWEEP
-		_gear.rod.visible = job == NeighbourPose.FISH
+		_gear.rod.visible = job == NeighbourPose.FISH or afloat
 		_last_job = job

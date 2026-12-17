@@ -17,6 +17,7 @@ var world: World
 var rooms := NeighbourRoom.new()
 var walk := NeighbourWalk.new()
 var talk := NeighbourTalk.new()
+var visits := BoatVisits.new()
 var homes: Dictionary = {}
 var invitations: Dictionary = {}
 var known: Dictionary = {}
@@ -40,10 +41,14 @@ func _ready() -> void:
 	talk.neighbours = self
 	talk.name = "Talk"
 	add_child(talk)
+	visits.neighbours = self
+	visits.name = "Visits"
+	add_child(visits)
 
 
 func reset() -> void:
 	talk.reset()
+	visits.reset()
 	for actor: NeighbourActor in actors.values():
 		actor.queue_free()
 	for parcel: Node3D in _parcels.values():
@@ -91,6 +96,7 @@ func send_to(peer: int, raw: Dictionary) -> void:
 	for id: int in homes:
 		_receive.rpc_id(peer, id, public(homes[id]))
 	_learned.rpc_id(peer, known.keys())
+	visits.send_to(peer)
 	talk.join(peer, raw)
 
 

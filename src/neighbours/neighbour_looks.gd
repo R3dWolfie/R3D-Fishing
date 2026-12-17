@@ -254,6 +254,12 @@ static func prop(kind: String, dye := 0) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _props[key]
 	mesh.material_override = Scenery.material()
+	if kind == "boat":
+		var rim: Array[Vector3] = []
+		for i in 13:
+			var a := PI * i / 12.0
+			rim.append(Vector3(sin(a) * 0.86, 0.47 + cos(a) ** 2 * 0.19, -cos(a) * 1.49))
+		Scenery.keep_dry(mesh, rim)
 	return mesh
 
 

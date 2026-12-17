@@ -30,11 +30,13 @@ if [ "$name" = finds ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = neighbours ]; then
+if [ "$name" = neighbours ] || [ "$name" = visits ]; then
 	run_neighbours() {
 		role=$1; shift
 		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 2; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/neighbours.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		steady=
+		if [ "$name$role" = visitssolo ]; then steady="--fixed-fps 60"; fi
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -46,7 +48,7 @@ if [ "$name" = neighbours ]; then
 		wait "$host" || bad=1
 	fi
 	for role in $roles; do
-		echo "== neighbours, $role"
+		echo "== $name, $role"
 		grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
 		if grep -qE '^SCRIPT ERROR|^FAIL' "$tmp/$role.log"; then bad=1; fi
 	done
@@ -296,7 +298,9 @@ fi
 if [ "$name" = talk ] || [ "$name" = making ] || [ "$name" = coop ]; then
 	run_pair() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		steady=
+		if [ "$name$role" = visitssolo ]; then steady="--fixed-fps 60"; fi
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="host guest"

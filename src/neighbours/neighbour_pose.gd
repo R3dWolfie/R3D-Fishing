@@ -1,6 +1,7 @@
 class_name NeighbourPose
 
 const BOAT := "boat"
+const AFLOAT := "afloat"          # sitting in the boat with a line out
 const WALK := "walk"
 const WAIT := "wait"
 const STRETCH := "stretch"
