@@ -38,3 +38,22 @@ The game looks in `https://github.com/R3dWolfie/R3D-Fishing/releases/latest/down
 4. A newer version with another engine can't be patched in. The game says so and opens the download page.
 
 It does none of this when run from source, as a server, without a window, or from Steam (Steam updates it there).
+
+## Making a release
+
+Install the Linux and Windows x86_64 export templates for your version of Godot. The build uses a separate data folder to keep the game's saves out of its checks. From the worktree, link the installed templates once.
+
+    mkdir -p .codex_home/godot/export_templates
+    ln -s ~/.local/share/godot/export_templates/4.8.stable .codex_home/godot/export_templates/4.8.stable
+
+Pack updates through `--main-pack` require release templates compiled with `disable_path_overrides=no`. The official Godot 4.8-stable release templates have path overrides disabled.
+
+Run `tools/release.py version 0.2.1` and commit and push the release changes. Leave the `v0.2.1` tag free for GitHub to create.
+
+    tools/release.py build --notes "Say what changed."
+    tests/build_smoke.sh build/release
+    tools/release.py publish
+
+The build checks scripts, exports one pack for both systems, and signs the manifest with the release key. It saves the files in `build/release` and prints their sizes and SHA-256 hashes. The smoke test runs the Linux executable and checks the map with Godot. Use `--out FOLDER` for a separate build or `--dirty` to test uncommitted changes. Use `--key PATH` to select a key that matches `assets/update_key.pub`.
+
+`publish` checks the build, the tag and the pushed commit, then shows what it would upload. Run `tools/release.py publish --yes` when those are the files you want to release. This step requires the GitHub CLI signed into an account that can publish to the repo.
