@@ -260,6 +260,8 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_crew_action(peer, player, id, action, data)
 		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get", "looks", "arm", "drill", "bowl":
 			_manage(peer, player, receipt, id, action, data)
+		"room", "unroom", "cabin":
+			Houseboat.act(self, peer, player, receipt, id, action, data)
 
 
 func _place(peer: int, player: Player, receipt: int, data: Dictionary) -> void:
@@ -339,7 +341,7 @@ func _crew_action(peer: int, player: Player, id: int, action: String, data := {}
 			return
 		seat = ship.crew.find(0)
 		if seat < 0:
-			_result(peer, 0, "All four places are taken")
+			_result(peer, 0, "All four places are taken" if ship.crew.size() == 4 else "Every place is taken")
 			return
 		ship.crew[seat] = peer
 		riders[peer] = ship
@@ -515,7 +517,9 @@ func exit_at(ship: Ship, seat: int) -> Vector3:
 	var from := ship.global_position
 	if ship.berth == Ship.Berth.HELD and dock != null:
 		var options: Array[Vector3] = []
-		if ShipDock.on_surface(dock.kind):
+		if dock.kind == ShipDock.HOUSEBOAT:
+			options.append_array(HouseboatDock.exits())
+		elif ShipDock.on_surface(dock.kind):
 			options.append_array([Vector3(0, 0, -1.88), Vector3(-0.69, 0, -1.88), Vector3(0.69, 0, -1.88), Vector3(-1.34, 0, 0), Vector3(1.34, 0, 0)])
 		else:
 			for dir: Vector3i in Pieces.DIRS:
@@ -534,7 +538,7 @@ func exit_at(ship: Ship, seat: int) -> Vector3:
 	if shore != Vector3.INF:
 		return shore
 	var side := -1.0 if seat in [0, 2] else 1.0
-	for distance: float in [1.59, 2.15, 0.68]:
+	for distance: float in ([2.65, 3.2, 4.2] if ship.kind == Ship.WILLOW else [1.59, 2.15, 0.68]):
 		for offset: Vector3 in [Vector3(side, 0, 0), Vector3(-side, 0, 0), Vector3.BACK, Vector3.FORWARD, Vector3.UP, Vector3.DOWN]:
 			var at := from + ship.basis * (offset * distance) - Vector3.UP * 0.50
 			if _exit_clear(from + Vector3.UP * 0.26, at):
@@ -548,7 +552,7 @@ func _dry_spot(ship: Ship) -> Vector3:
 	if not ship.at_surface():
 		return Vector3.INF
 	var space := get_world_3d().direct_space_state
-	for distance: float in [1.7, 2.3, 2.9, 3.6, 4.3]:
+	for distance: float in ([2.6, 3.3, 4.0, 4.8, 5.6] if ship.kind == Ship.WILLOW else [1.7, 2.3, 2.9, 3.6, 4.3]):
 		for i in 12:
 			var out := ship.basis * Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0)
 			var high := from + out * distance + Vector3.UP * 1.9
@@ -583,13 +587,15 @@ func _yaw_of(dock: Base.Piece) -> float:
 ## A long boat that's already in its slip has no room to turn round.
 func _berth_yaw(ship: Ship, dock: Base.Piece) -> float:
 	var yaw := _yaw_of(dock)
-	if dock.kind == ShipDock.SLIP and absf(angle_difference(ship.rotation.y, yaw)) > PI / 2 and _in_slip(ship, dock):
+	if ShipDock.floats_in(dock.kind) and absf(angle_difference(ship.rotation.y, yaw)) > PI / 2 and _in_slip(ship, dock):
 		return wrapf(yaw + PI, -PI, PI)
 	return yaw
 
 
 func _in_slip(ship: Ship, dock: Base.Piece) -> bool:
 	var seen := ShipDock.seen_from(dock, ship.global_position)
+	if dock.kind == ShipDock.HOUSEBOAT:
+		return absf(seen.x) < 0.5 and seen.z < HouseboatDock.SLIP.y and seen.z > HouseboatDock.SLIP.x
 	return absf(seen.x) < 0.5 and seen.z < 1.8 and seen.z > -0.6
 
 
@@ -600,9 +606,10 @@ func dock_for(ship: Ship) -> Base.Piece:
 	var at := ship.global_position
 	var c := Pieces.cell_of(at)
 	var best: Base.Piece = null
-	var closest := DOCK_REACH * DOCK_REACH
-	for dx in range(-3, 4):
-		for dz in range(-3, 4):
+	var long := ship.kind == Ship.WILLOW       # it lines up further out
+	var closest := (DOCK_REACH + (2.0 if long else 0.0)) ** 2
+	for dx in range(-4 if long else -3, 5 if long else 4):
+		for dz in range(-4 if long else -3, 5 if long else 4):
 			for dy in (range(0, 5) if ship.dives() and not ship.at_surface() else [0]):
 				for slot in 2:
 					var cell := Vector3i(c.x + dx, (c.y + dy) if slot == 0 else 0, c.z + dz)
@@ -772,8 +779,9 @@ func _way_in(ship: Ship, dock: Base.Piece) -> Vector3:
 	if _in_slip(ship, dock) and absf(seen.x) > 0.04:
 		to.x = 0.0
 	elif absf(seen.x) > 0.05 or not straight and not _in_slip(ship, dock):
-		to.z = maxf(seen.z, ShipDock.LANE)
-		if seen.z > ShipDock.LANE - 0.15:
+		var lane := HouseboatDock.LANE if dock.kind == ShipDock.HOUSEBOAT else ShipDock.LANE
+		to.z = maxf(seen.z, lane)
+		if seen.z > lane - 0.15:
 			to.x = 0.0
 	else:
 		to = ShipDock.seen_from(dock, enter)
@@ -1090,6 +1098,8 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 		"roomy": ship.roomy, "scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
 		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left, "looks": ship.looks}
 	card.merge(SubTools.card(ship))
+	if ship.cabin != null:
+		card["rooms"] = ship.cabin.save()
 	return card
 
 
@@ -1166,6 +1176,8 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 	if ship.dock > 0:
 		berths[ship.dock] = ship
 	SubTools.apply(ship, data)
+	if ship.cabin != null:
+		ship.cabin.load_rows(data.get("rooms", []))
 	ship.look_finished()
 
 
@@ -1197,7 +1209,7 @@ func load_state(list: Array) -> void:
 			data["berth"] = Ship.Berth.FREE
 		else:
 			at = ShipDock.held_at(dock)
-			yaw = _yaw_of(dock) if kind != Ship.ACORN or absf(angle_difference(yaw, _yaw_of(dock))) < PI / 2 else wrapf(_yaw_of(dock) + PI, -PI, PI)
+			yaw = _yaw_of(dock) if kind == Ship.WALNUT or absf(angle_difference(yaw, _yaw_of(dock))) < PI / 2 else wrapf(_yaw_of(dock) + PI, -PI, PI)
 			if data.get("berth") != Ship.Berth.BUILDING:
 				data["berth"] = Ship.Berth.HELD
 		var ship := _new_ship(id, at, yaw, kind)

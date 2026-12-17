@@ -107,6 +107,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
+	if WillowHands.resting(self, delta):
+		return
 	if player.sitting:
 		prompt = "E  Stand up"
 		if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
@@ -145,6 +147,8 @@ func _physics_process(delta: float) -> void:
 	if DiveHands.use(self, aimed, _piece_hit, aboard):
 		return
 	if finds.run():
+		return
+	if WillowHands.aboard(self):
 		return
 	if _ship():
 		return
@@ -622,7 +626,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				base.ask(p.id, "power_toggle")
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post":
 			prompt = Pieces.LIST[p.kind].name
-		"boat_dock", "boathouse", "walnut_pool":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
 			prompt = "E  %s" % Pieces.LIST[p.kind].name
 			if go:
 				wants_panel.emit("dock", p.id)

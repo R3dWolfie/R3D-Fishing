@@ -557,13 +557,13 @@ func _walk_deck(ship: Ship, delta: float) -> bool:
 	var jump := Controls.tapped("up")
 	if not deck.up:
 		if jump:
-			deck.stand(ship.spec.seats[_ship_seat])
+			deck.stand(ship.spec.seats[_ship_seat], ship)
 			Sfx.play("step", -13.0, 0.8)
 		return false
 	var keys := Controls.move_vector()
 	var move := Basis(Vector3.UP, yaw - ship.rotation.y) * Vector3(keys.x, 0, keys.y)
 	var before := deck.landed
-	if deck.step(move, jump, Controls.held("sprint"), delta):
+	if deck.step(move, jump, Controls.held("sprint"), delta, ship):
 		_overboard = 1.5
 		velocity = ship.motion + ship.basis * Vector3(deck.pace.x, 0, deck.pace.y) * 1.3 + Vector3.UP * 0.6
 		deck.sit()
@@ -1207,6 +1207,7 @@ func _process(delta: float) -> void:
 	else:
 		var before := global_position
 		if ship != null:
+			deck.fit(ship)
 			if deck.up:
 				deck.follow(delta)
 			global_position = _boat_pose(ship, true).origin
@@ -1332,7 +1333,7 @@ func _camera(delta: float) -> void:
 	var base := get_global_transform_interpolated().origin + Vector3(0, 0.55 if asleep else EYE, 0)
 	var ship := boat()
 	if ship != null and not frozen:
-		_low = lerpf(_low, 0.17 if ship.kind == Ship.ACORN and not deck.up else 0.0, 1.0 - exp(-9.0 * delta))
+		_low = lerpf(_low, ship.eye_drop(deck.up, asleep), 1.0 - exp(-9.0 * delta))
 		base = _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low)
 	if dive.ring > 0 and ship == null:
 		base.y += 0.03 - 0.22 * smoothstep(0.0, 1.1, pitch)
