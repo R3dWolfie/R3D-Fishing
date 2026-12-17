@@ -159,6 +159,7 @@ func _title() -> void:
 	both.add_child(left)
 	var who := UiKit.row(left)
 	var field := UiKit.field(Save.player_name, "Name")
+	Talk.watch(field)
 	field.max_length = 16
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.text_changed.connect(func(t: String) -> void:
@@ -313,6 +314,7 @@ func _world_card(col: Control, slot: int) -> void:
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(words)
 	var title := UiKit.field(Save.world_names[slot - 1], "World %d" % slot)
+	Talk.watch(title)
 	title.max_length = 20
 	title.custom_minimum_size.y = 40
 	title.text_changed.connect(func(t: String) -> void:

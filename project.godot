@@ -21,6 +21,7 @@ Sfx="*res://src/sfx.gd"
 Net="*res://src/net.gd"
 Chat="*res://src/chat.gd"
 Voice="*res://src/voice.gd"
+Talk="*res://src/talk.gd"
 
 [display]
 
