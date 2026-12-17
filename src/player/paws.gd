@@ -76,6 +76,30 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 		for i in 2:
 			want[i] = who.hands.finds.grip(i)
 			sure[i] = true
+	var pet := who.hands.pets
+	var since := Clock.now - pet.touch_at
+	if pet.finger_point.is_finite() and since >= 1.05:
+		var toward := (to_local(pet.finger_point) - SHOULDERS[0]).limit_length(0.96)
+		want[0] = SHOULDERS[0] + toward
+		sure[0] = true
+	else:
+		_stroke_toward(want, sure, pet.touch_point, since)
+	_place_arms(delta, want, sure)
+
+
+func _stroke_toward(want: Array[Vector3], sure: Array, point: Vector3, since: float) -> void:
+	if since < 0.0 or since >= 1.21:
+		return
+	var at := to_local(point)
+	var out := (at - SHOULDERS[0]).limit_length(0.96)
+	var ease := smoothstep(0.0, 0.22, since) * (1.0 - smoothstep(0.88, 1.21, since))
+	var stroke := sin((since - 0.17) * TAU * 2.05) * 0.11
+	var contact := SHOULDERS[0] + out + Vector3(stroke, 0.024 * cos(since * 19.0), -0.03)
+	want[0] = want[0].lerp(contact, ease)
+	sure[0] = true
+
+
+func _place_arms(delta: float, want: Array[Vector3], sure: Array) -> void:
 	for i in 2:
 		_at[i] = want[i] if sure[i] and _at[i].distance_to(want[i]) < 0.12 else _at[i].lerp(want[i], 1.0 - exp(-13.0 * delta))
 		_arms[i].visible = _at[i].distance_to(AWAY[i]) > 0.03

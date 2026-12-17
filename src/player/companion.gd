@@ -22,9 +22,13 @@ var net_at := Vector3.ZERO
 var net_heading := Vector3.FORWARD
 var net_bank := 0.0
 
+var care: Dictionary = {}
+var trip: Dictionary = {}
+var staying := Vector3.INF
+var petted := Vector2(-100.0, 0.0)
+
 var _body: MeshInstance3D
 var _look: RayLook
-var _label: Label3D
 var _light: OmniLight3D
 var _sparkles: Array[MeshInstance3D] = []
 var _celebrate := 0.0
@@ -55,6 +59,9 @@ static func tidy(value: Variant) -> Dictionary:
 	clean = clean.strip_edges().left(16)
 	var out := {"kind": kind, "name": clean if clean else kind.capitalize(),
 		"body": _colour(value.get("body")), "lights": _colour(value.get("lights"))}
+	var pet_id: Variant = value.get("pet_id")
+	if pet_id is String and pet_id.length() == 24 and pet_id.is_valid_hex_number():
+		out["pet_id"] = pet_id
 	var look_seed: Variant = value.get("look_seed")
 	var span: Variant = value.get("span")
 	if kind != "turtle" and (look_seed is int or look_seed is float) and is_finite(float(look_seed)) \
@@ -85,13 +92,6 @@ func _ready() -> void:
 	_body.set_instance_shader_parameter("swim_amount", 0.0)
 	Settings.draw_until(_body, 110.0)
 	add_child(_body)
-	_label = Label3D.new()
-	_label.top_level = true
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.font_size = 56
-	_label.outline_size = 16
-	_label.pixel_size = 0.006
-	add_child(_label)
 	_light = OmniLight3D.new()
 	_light.omni_range = 9.0
 	_light.omni_attenuation = 1.4
@@ -121,7 +121,7 @@ func _dress() -> void:
 		_body.set_instance_shader_parameter("swim_amount", 0.0)
 		_body.set_instance_shader_parameter("flap", 0.31 if data.kind == "manta" else 0.43)
 		_body.set_instance_shader_parameter("wave", 0.02 if data.kind == "manta" else 0.0)
-	_label.text = data.name
+	dress_pet()
 	_light.light_color = LIGHTS[data.lights].lerp(Color.WHITE, 0.35)
 
 
@@ -298,6 +298,11 @@ func _come_from_behind(to: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	if not player.local or mounted:
 		return
+	if on_trip_route():
+		_trip_pose()
+		return
+	if staying.is_finite():
+		return
 	var at := global_position
 	var owner := player.global_position
 	var open := _water_at(owner)
@@ -438,7 +443,9 @@ func splash(at: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_phase += delta
-	if not player.local:
+	if on_trip_route():
+		_trip_pose()
+	elif not player.local:
 		var blend := 1.0 - exp(-14.0 * delta)
 		if global_position.distance_to(net_at) > 15.0:
 			global_position = net_at
@@ -450,14 +457,15 @@ func _process(delta: float) -> void:
 		sit_under(player.get_global_transform_interpolated().origin)
 	var facing := heading if absf(heading.y) < 0.995 else (heading + Vector3.FORWARD * 0.15).normalized()
 	basis = Basis.looking_at(facing) * Basis(Vector3.BACK, visual_bank())
-	if _body == null:
+	_pet_pose()
+	if _body == null or not visible:
 		return
 	_update_look(delta)
 
 
 func visual_bank() -> float:
-	var roll := bank
-	if not mounted and not calling and data.kind == "manta" and player.local:
+	var roll: float = bank
+	if trip.is_empty() and not staying.is_finite() and not mounted and not calling and data.kind == "manta" and player.local:
 		var turn := fposmod(_phase + 18.0, 39.0)
 		if turn < 3.4 and global_position.y < -4.0:
 			roll += TAU * smoothstep(0.0, 3.4, turn)
@@ -466,9 +474,7 @@ func visual_bank() -> float:
 
 func _update_look(delta: float) -> void:
 	if _look == null:
-		_body.set_instance_shader_parameter("swim_phase", _phase * (4.6 if mounted else 3.3))
-	_label.visible = Settings.now.names and not Controls.clean and not (mounted and player.local)
-	_label.global_position = global_position + Vector3.UP * (0.93 + drop())
+		_body.set_instance_shader_parameter("swim_phase", Clock.now * (4.6 if mounted else 3.3))
 	var darkness := maxf(smoothstep(10.0, 15.0, -global_position.y), 0.75 if Clock.is_night() else 0.0)
 	var glow := darkness * (1.25 if mounted else 0.65)
 	if _celebrate > 0.0:
@@ -492,3 +498,51 @@ func _update_look(delta: float) -> void:
 			_sparkles.clear()
 	_light.light_energy = lerpf(_light.light_energy, glow, 1.0 - exp(-4.0 * delta))
 	_light.visible = _light.light_energy > 0.01
+
+
+func dress_pet() -> void:
+	if _body == null:
+		return
+	var fit := PetLooks.sea_hat(data.kind, _look)
+	PetHats.put(_body, care.get("hat", ""), fit.origin, fit.basis.x.length())
+	var mouth: Vector3
+	if _look != null:
+		mouth = Vector3(0.0, -0.025, (-0.44 if _look.sting else -0.218) * _look.chord)
+	else:
+		mouth = Vector3(0.0, 0.0, -0.59 if data.kind == "turtle" else -0.43)
+	PetLooks.prize(_body, trip, mouth, fit.basis.x.length() * 3.3, minf(float(trip.get("leg", 0)), 4.0))
+
+
+func _trip_pose() -> void:
+	var pose := PetHunt.sea_pose(trip, Clock.now)
+	global_position = pose.origin
+	heading = -pose.basis.z
+	bank = 0.0
+	visible = PetHunt.visible_at(trip, Clock.now)
+
+
+func _pet_pose() -> void:
+	if not on_trip_route():
+		visible = true
+	if _body == null:
+		return
+	var since := Clock.now - petted.x
+	var finish := smoothstep(0.0, 0.16, since) * (1.0 - smoothstep(0.75, 1.55, since))
+	var variant := posmod(int(petted.y), 3)
+	var roll: float = finish * [0.24, -0.32, 0.09][variant]
+	var tip: float = finish * [0.08, -0.07, 0.18][variant]
+	if data.kind == "turtle":
+		roll *= 0.36
+		tip *= 1.32
+		_body.set_instance_shader_parameter("pet_turtle", true)
+		_body.set_instance_shader_parameter("pet_blink", clampf(finish * 1.17, 0.0, 1.0))
+	elif _look != null:
+		_body.set_instance_shader_parameter("pet_ripple", finish * (1.0 + variant * 0.55))
+	_body.rotation = Vector3(tip, 0.06 * finish * sin(since * 6.0), roll)
+	var held: MeshInstance3D = _body.get_node_or_null("HuntPrize")
+	if held != null:
+		held.visible = Clock.now >= float(held.get_meta("show_at", INF))
+
+
+func on_trip_route() -> bool:
+	return not trip.is_empty() and not trip.get("follow", false)

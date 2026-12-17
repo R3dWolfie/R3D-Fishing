@@ -7,6 +7,7 @@ instance uniform vec4 mark = vec4(1.0, 0.9, 0.7, 0.0);
 instance uniform float paint_seed = 0.0;
 instance uniform float scar = 0.0;
 instance uniform float resting = 0.0;
+instance uniform float pet_ripple = 0.0;
 varying vec3 hide_pos;
 
 void vertex() {
@@ -16,6 +17,7 @@ void vertex() {
 	float stroke = rhythm - outwards * 1.9 - VERTEX.z * mix(1.8, 8.0, fin.w);
 	float power = fin.x * mix(1.0, 0.10, resting);
 	VERTEX.y += sin(stroke) * outwards * outwards * power;
+	VERTEX.y += sin(rhythm * 4.7 - outwards * 7.0 - VERTEX.z * 10.0) * pow(outwards, 3.0) * pet_ripple * mix(0.021, 0.044, fin.w);
 	NORMAL.x -= sign(VERTEX.x) * cos(stroke) * outwards * power * 2.5;
 	float tail = smoothstep(mix(0.23, 0.49, fin.w), 1.07, VERTEX.z) * mix(1.0, 0.18, resting);
 	VERTEX.x += sin(rhythm * 0.91 - tail * 3.5) * tail * 0.080;

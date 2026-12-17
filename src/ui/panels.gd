@@ -1109,19 +1109,23 @@ func _sign() -> void:
 
 
 func _name_animal() -> void:
-	var p: Base.Piece = world.base.pieces.get(id)
-	var piece := id
-	var slot := world.base.animals.naming_slot
-	if p == null or slot < 0 or slot >= p.data.get("pets", []).size():
+	var key := world.pets.naming
+	if key.y != id or key.x not in [PetTarget.HOME, PetTarget.GLASS]:
+		var p: Base.Piece = world.base.pieces.get(id)
+		var slot := world.base.animals.naming_slot
+		if p == null or slot < 0 or slot >= p.data.get("pets", []).size():
+			close()
+			return
+		key = Vector3i(PetTarget.HOME, id, p.data.pets[slot].seed)
+	var pet := PetTarget.read(world, key)
+	if pet.is_empty():
 		close()
 		return
-	var pet: Dictionary = p.data.pets[slot]
-	var seed: int = pet.seed
-	var col := _window("Name your %s" % ("otter" if p.kind == "otter_den" else "duck"))
+	var col := _window("Name your %s" % pet.kind)
 	var write := func(words: String) -> void:
-		world.base.animals.order(piece, "name", {"slot": slot, "seed": seed, "text": words})
+		world.me.hands._say(world.pets.request(key, "name", "", words))
 		close()
-	_write_field(col, pet.name, "Give it a name", 24, "Keep name", write).grab_focus.call_deferred()
+	_write_field(col, pet.record.get("name", ""), "Give it a name", 24, "Keep name", write).grab_focus.call_deferred()
 
 
 func _write_field(col: Control, words: String, hint: String, limit: int, button: String, submit: Callable) -> LineEdit:
@@ -1344,6 +1348,10 @@ func _companion() -> void:
 		if release.text != "Really?":
 			release.text = "Really?"
 			return
+		if not Save.pet_care.get("hat", "").is_empty() or world.me.companion != null and not world.me.companion.trip.is_empty():
+			_tell("Take its hat or hunting find first")
+			return
+		Save.pet_care = {}
 		Save.companion = {}
 		world.share_companion()
 		Save.store()

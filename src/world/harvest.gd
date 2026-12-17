@@ -24,7 +24,7 @@ const KINDS := {
 	"pebble": {"name": "Stones", "tool": "", "hp": 1, "gives": {"stone": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 60.0},
 	"duck_reeds": AnimalHome.REEDS,
 	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},
-	"kelp": {"name": "Kelp", "tool": "", "hp": 1, "gives": {"fibre": 3}, "again": 240.0, "reach": 3.4, "tall": 1.6, "range": 70.0},
+	"kelp": {"name": "Kelp", "tool": "", "hp": 1, "gives": {"fibre": 3, "kelp": 1}, "again": 240.0, "reach": 3.4, "tall": 1.6, "range": 70.0},
 	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
 }
 

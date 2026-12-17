@@ -224,6 +224,11 @@ func _tick_home(p: Base.Piece) -> void:
 		_bees(p)
 		return
 	var changed := _life(p)
+	changed = base.world.pets.tick_home(p) or changed
+	if p.data.has("pet_hunt"):
+		if changed:
+			base._tell(p)
+		return
 	var pets: Array = p.data.pets
 	if not pets.is_empty():
 		var friend: Player
@@ -466,6 +471,8 @@ func _build(who: Player, data: Dictionary) -> String:
 		return "Someone else just used those materials"
 	var built := AnimalHome.fresh(kind)
 	built["build_cost"] = Base.price(kind, 0)
+	if kind in ["duck_house", "otter_den"]:
+		PetTarget.mark_home(built, who.id)
 	base._add.rpc(base._next_id, kind, Vector3i.ZERO, 0, at, turn, built, true)
 	return ""
 
@@ -479,6 +486,11 @@ func _refund(p: Base.Piece) -> Dictionary:
 
 
 func _take(who: Player, p: Base.Piece) -> String:
+	if p.data.has("pet_hunt"):
+		return "Wait for the otter to finish hunting"
+	for pet: Dictionary in p.data.get("pets", []):
+		if not PetTarget.owns({"piece": p, "record": pet}, who.id, Pets.owner_token(who.id)):
+			return "This home belongs to a friend"
 	var why := base.why_keep(p.id)
 	if why:
 		return why
@@ -500,7 +512,7 @@ func _take(who: Player, p: Base.Piece) -> String:
 				return "Your pack is still joining the world"
 			var pocket: Dictionary = baskets.get_or_add(own, {})
 			var keeps := {}
-			for field: String in ["pets", "leader", "visits", "last_fish", "move_in", "next_gift", "nectar", "blend"]:
+			for field: String in ["pets", "leader", "duck_order", "pet_owner", "visits", "last_fish", "move_in", "next_gift", "nectar", "blend"]:
 				if d.has(field):
 					keeps[field] = d[field]
 			pocket[_ticket()] = {"kind": p.kind, "data": keeps.duplicate(true)}
@@ -529,6 +541,8 @@ func _unpack(who: Player, p: Base.Piece) -> String:
 			if d.pets.size() + d.hatching.size() + packed.pets.size() > AnimalHome.DUCKS:
 				return "There is not enough room in the duck house"
 			d.pets.append_array(packed.pets)
+			if packed.has("duck_order"):
+				d["duck_order"] = packed.duck_order
 			if packed.has("leader"):
 				d["leader"] = packed.leader
 		elif p.kind == "otter_den":
@@ -604,6 +618,7 @@ static func _eat_offering(data: Dictionary, now: float) -> bool:
 			data["move_in"] = float(fish.until) + 0.067
 	elif not data.pets.is_empty():
 		data.pets[0].fed = when
+		Pets._bond(data.pets[0], "pet_fed_at", 4, Clock.DAY * 0.19)
 	return true
 
 
@@ -619,8 +634,10 @@ static func _hungry(p: Base.Piece) -> int:
 func _feed(who: Player, p: Base.Piece, i: int) -> void:
 	var duck: Dictionary = p.data.pets[i]
 	duck.fed = floori(AnimalHome.day())
+	Pets._bond(duck, "pet_fed_at", 4, Clock.DAY * 0.19)
 	duck.friend = _owner(who.id)
-	p.data["leader"] = duck.friend
+	if not p.data.has("duck_order"):
+		p.data["leader"] = duck.friend
 
 
 func _touch(who: Player, p: Base.Piece, action: String, data: Dictionary) -> String:
@@ -647,6 +664,10 @@ func _touch(who: Player, p: Base.Piece, action: String, data: Dictionary) -> Str
 			var label: Variant = data.get("text")
 			if label is not String or label.length() > 24 or label.contains("\n") or label.contains("\r"):
 				return "Use a short name"
+			var target := {"piece": p, "record": pet}
+			if not PetTarget.owns(target, who.id, Pets.owner_token(who.id)):
+				return "This pet belongs to a friend"
+			PetTarget.claim(target, Pets.owner_token(who.id))
 			pet.name = Base.sign_text(label, 24)
 			base._tell(p)
 		"feed_duck":
@@ -682,7 +703,10 @@ func aimed(eye: Vector3, direction: Vector3) -> Vector2i:
 	var best_distance := Hands.ARM
 	for p: Base.Piece in nearby(eye, AnimalMotion.FOLLOW + 5.0, ["duck_house", "otter_den"]):
 		for i in p.data.pets.size():
-			var at := AnimalMotion.pose(p, i, Clock.now).origin + Vector3.UP * (0.39 if p.kind == "duck_house" and not AnimalHome.young(p.data.pets[i]) else 0.26)
+			var who := PetTarget.read(base.world, Vector3i(PetTarget.HOME, p.id, p.data.pets[i].seed))
+			if not PetTarget.available(who):
+				continue
+			var at := PetTarget.origin(who)
 			var along := (at - eye).dot(direction)
 			if along >= 0.0 and along < best_distance and (eye + direction * along).distance_squared_to(at) <= 0.34 ** 2 and _open_view(eye, at, p.id):
 				best_distance = along
@@ -732,6 +756,7 @@ func _sync_actors(p: Base.Piece) -> void:
 		actors.pop_back().queue_free()
 	for i in actors.size():
 		AnimalView.shape(p, actors[i], pets[i])
+		PetLooks.land_dress(actors[i], p, pets[i])
 		_actor_pose(p, i)
 
 
@@ -778,7 +803,14 @@ func render(now: float) -> void:
 	for p: Base.Piece in _shown:
 		var actors: Array = p.parts.actors
 		for i in actors.size():
+			var trip: Dictionary = p.data.get("pet_hunt", {})
+			actors[i].visible = trip.is_empty() or PetHunt.visible_at(trip, now)
+			if not actors[i].visible:
+				continue
 			AnimalView.pose(p, actors[i], i, now)
+			if actors[i].has_node("PetHat") or actors[i].has_node("HuntPrize"):
+				var touch: Vector2 = p.parts.get("touch_%d" % i, Vector2(-100.0, 0))
+				PetLooks.land_pose(actors[i], p.kind == "otter_den", AnimalMotion.mode(p), now, touch)
 	for p: Base.Piece in _swarms:
 		if now < float(p.data.get("grumpy", -1.0)):
 			AnimalView.swarm(p, _flying, now, base.world.players.get(p.data.get("bothered", 0)))

@@ -191,6 +191,7 @@ static func _static_init() -> void:
 	LIST.merge(FindData.items())
 	LIST.merge(NeighbourPeople.ITEMS)
 	LIST.merge(RacePieces.ITEMS)
+	PetCatalogue.register(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -276,6 +277,10 @@ static var _icons := {}
 
 ## A model of the item, about 1 unit across, for icons and for holding.
 static func mesh_of(id: String) -> Mesh:
+	if id == "kelp":
+		return mesh_of("weed")
+	if id == PetCatalogue.TREAT or id in PetCatalogue.HATS:
+		return PetHats.mesh(id)
 	if id.begins_with("catch:"):
 		return KitchenLooks.ingredient_mesh(id)
 	var food: Dictionary = LIST.get(id, {})

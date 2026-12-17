@@ -20,6 +20,7 @@ const OLD_GEAR := ["copper_axe", "copper_pick", "flippers", "rebreather", "big_p
 var terrain := Terrain.new()
 var isles := Isles.new()
 var finds := SeaFinds.new()
+var pets := Pets.new()
 var neighbours := Neighbours.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
@@ -88,6 +89,9 @@ func _ready() -> void:
 	finds.name = "SeaFinds"
 	finds.world = self
 	add_child(finds)
+	pets.name = "Pets"
+	pets.world = self
+	add_child(pets)
 	neighbours.name = "Neighbours"
 	neighbours.world = self
 	add_child(neighbours)
@@ -122,6 +126,7 @@ func _on_started() -> void:
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	zone = ""
 	finds.reset()
+	pets.reset()
 	neighbours.reset()
 	isles.reset()
 	shipyard.reset()
@@ -152,6 +157,7 @@ func _on_started() -> void:
 		isles.quests.start_local()
 		base.animals.send_baskets(1)
 		base.kitchen.send_to(Net.my_id())
+		pets.payments.send_to(Net.my_id())
 		neighbours.talk.join(1, Save.neighbour_book)
 	_load_companion.call_deferred()
 	if not hosting:
@@ -168,6 +174,8 @@ func on_rules() -> void:
 	var before := Clock.now
 	Clock.now = part * Clock.DAY
 	base.kitchen.shift_times(base.save_state(), Clock.now - before)
+	if hosting:
+		pets.retime(Clock.now - before)
 	lurker.on_rules()
 	ideas_changed.emit()
 
@@ -187,6 +195,7 @@ func _move(at: Vector3) -> void:
 
 func _on_ended(_reason: String) -> void:
 	neighbours.talk.close()
+	pets.close()
 	_return_payments()
 	_shop_near = false
 	if _shop_voice != null:
@@ -307,6 +316,7 @@ func save_world() -> bool:
 		return false
 	var state := {"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()}
 	state["animals"] = base.animals.save()
+	state["pets"] = pets.save()
 	state["kitchen_receipts"] = base.kitchen.journal
 	state["finds"] = finds.save()
 	state["neighbours"] = neighbours.save_state()
@@ -344,6 +354,8 @@ func load_world() -> void:
 			contest.load_state(data.get("contest", {}))
 			racing.records = data.get("race_times", {})
 			base.load_state(data.pieces)
+			pets.restore(data.get("pets", {}), Clock.now - float(data.now))
+			pets.shift_homes(Clock.now - float(data.now))
 			base.kitchen.journal = data.get("kitchen_receipts", {})
 			neighbours.load_state(data.get("neighbours", {}))
 			shipyard.load_state(data.get("walnuts", []))
@@ -535,7 +547,7 @@ func _process(delta: float) -> void:
 				flags |= (me.riding.id + 1) << 16
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
 			var friend := me.companion
-			if friend != null:
+			if friend != null and not friend.on_trip_route():
 				_companion_motion.rpc(friend.global_position, friend.heading, friend.visual_bank(), friend.mounted)
 
 
@@ -598,6 +610,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 			var friend := p.companion
 			if friend != null:
 				_companion_card.rpc_id(peer, p.id, friend.data, friend.global_position, friend.heading)
+		pets.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.
@@ -667,7 +680,7 @@ func _make_friend(id: int, adopt: bool, species: int, weight: float) -> void:
 		sealife.feed_sting(beast, p, seen)
 		_gift_taken.rpc_id(peer, id)
 		return
-	var card := {"kind": beast.kind}
+	var card := {"kind": beast.kind, "pet_id": Crypto.new().generate_random_bytes(12).hex_encode()}
 	if beast.look != null:
 		var look := RayLook.wild(id, Clock.day(), beast.sting != null)
 		card.merge({"look_seed": look.seed, "span": look.span})
@@ -702,9 +715,11 @@ func _friend_made(id: int, peer: int, at: Vector3, forward: Vector3, details: Di
 	if p.local:
 		Save.fish_on_offer = {}
 		Save.fish_gifts = 0
+		Save.pet_care = {}
 		Save.companion = details
 		Save.tally_most("friend", 1)
 		Save.store()
+		share_companion()
 		p.angler.message.emit("It wants to come along")
 
 
@@ -726,15 +741,20 @@ func share_companion() -> void:
 		return
 	var friend := me.companion
 	_offer_companion.rpc_id(1, details, friend.global_position if friend != null else Vector3.ZERO,
-		friend.heading if friend != null else Vector3.FORWARD)
+		friend.heading if friend != null else Vector3.FORWARD, Save.pet_care)
 
 
 @rpc("any_peer", "reliable", "call_local")
-func _offer_companion(details: Dictionary, at: Vector3, forward: Vector3) -> void:
+func _offer_companion(details: Dictionary, at: Vector3, forward: Vector3, care := {}) -> void:
 	var peer := Net.sender()
 	if not multiplayer.is_server() or not players.has(peer) or not _sane_companion(at, forward):
 		return
-	_companion_card.rpc(peer, Companion.tidy(details), at, forward.normalized())
+	var clean := Companion.tidy(details)
+	if not pets.allows_card(peer, clean):
+		return
+	pets.offer(peer, clean, care)
+	_companion_card.rpc(peer, clean, at, forward.normalized())
+	pets.share(peer)
 
 
 @rpc("authority", "reliable", "call_local")

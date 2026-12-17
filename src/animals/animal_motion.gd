@@ -43,6 +43,18 @@ static func pose(p: Base.Piece, i: int, now: float) -> Transform3D:
 		yaw += sin(delay * 28.0 + i * 0.45) * 0.15 * (1.0 - clampf(delay / 1.4, 0.0, 1.0))
 	elif mode == Mode.POND:
 		at.y -= 0.13
+	var job: Dictionary = p.data.get("pet_hunt", {})
+	if not job.is_empty():
+		var trip := PetHunt.pose(p.node.get_parent().world, job, now)
+		# The home animals face +Z in their mesh.
+		trip.basis *= Basis(Vector3.UP, PI)
+		return trip
+	var seen: Vector2 = p.parts.get("touch_%d" % i, Vector2(-100.0, 0.0))
+	if not ducks and now >= seen.x and now < seen.x + 1.45:
+		var roll := smoothstep(0.0, 0.29, now - seen.x) * (1.0 - smoothstep(0.89, 1.45, now - seen.x))
+		var turn_over := PI * (1.0 if mode not in [Mode.FLOAT, Mode.SHELL] else -1.0)
+		return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, turn_over * roll)
+			* Basis(Vector3.FORWARD, PI if mode in [Mode.FLOAT, Mode.SHELL] else 0.0), at + Vector3.UP * roll * 0.11)
 	var turn := Basis(Vector3.UP, yaw)
 	if mode in [Mode.FLOAT, Mode.SHELL]:
 		turn *= Basis(Vector3.FORWARD, PI - 0.10 * sin(now * 1.7))
@@ -50,6 +62,10 @@ static func pose(p: Base.Piece, i: int, now: float) -> Transform3D:
 
 
 static func mode(p: Base.Piece) -> int:
+	if p.data.has("pet_hunt"):
+		var job: Dictionary = p.data.pet_hunt
+		var at := PetHunt.pose(p.node.get_parent().world, job, Clock.now).origin
+		return Mode.SEA if at.y < -0.1 else Mode.WALK
 	return p.data.get("trail", {}).get("mode", Mode.WAIT)
 
 
@@ -126,7 +142,7 @@ static func next(base: Base, p: Base.Piece, feeder: Player, swimmer: Player, pon
 	var mood := Mode.WALK
 	var steer := p.kind == "duck_house"
 	var front := Vector3.BACK.rotated(Vector3.UP, p.yaw)
-	if Clock.is_night():
+	if Clock.is_night() or steer and p.data.get("duck_order") == "stay":
 		var door := p.pos + front * (1.26 if steer else 1.46)
 		var bed := p.pos + (Vector3(0, 0.23, 0.34) if steer else Vector3(0, 0.19, -0.62)).rotated(Vector3.UP, p.yaw)
 		var inside := (start - p.pos).dot(front) < 1.38 and absf((start - p.pos).dot(front.cross(Vector3.UP))) < 0.7

@@ -619,7 +619,7 @@ func _settled(id: int, record: Dictionary, plan: Dictionary, at: Vector3, room: 
 		NeighbourPose.STRETCH:
 			if record.parcel.is_empty() and record.get("parcel_day", 0) < Clock.day():
 				var row: Dictionary = NeighbourPeople.PEOPLE[record.who]
-				record.parcel = row.parcel
+				record.parcel = PetCatalogue.parcel(row.parcel, id, int(record.get("parcel_day", 0)))
 				record.parcel_day = Clock.day()
 				publish(id)
 	# Keep repairing the plan if a floor vanished under a waiting neighbour.
