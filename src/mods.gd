@@ -235,6 +235,7 @@ func use(list: Array) -> void:
 	Items.RECIPES.append_array(AnimalHome.RECIPES)
 	# Append after the existing order so old mod queues keep their recipe numbers.
 	Items.RECIPES.append(Cookbook.PAN_RECIPE)
+	Items.RECIPES.append_array(FindData.RECIPES)
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():

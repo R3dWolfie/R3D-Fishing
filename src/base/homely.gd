@@ -1178,7 +1178,7 @@ static func ambience(base: Base, effects: Dictionary) -> void:
 			continue
 		if absf(Clock.now - _nature_played) < 8.0 or ear.global_position.distance_squared_to(p.pos) > 100.0:
 			continue
-		var chime := p.kind == "wind_chime"
+		var chime := p.kind in ["wind_chime", "sea_glass_chime"]
 		var period := 56.0 if chime else 47.0
 		var t := Clock.now + p.id * 7.37
 		var cycle := floori(t / period)
@@ -1192,7 +1192,7 @@ static func ambience(base: Base, effects: Dictionary) -> void:
 		sound.bus = "Nature"
 		sound.stream = _sound(chime)
 		sound.volume_db = -25.0 if chime else -27.0
-		sound.pitch_scale = 0.94 + 0.025 * posmod(p.id, 5)
+		sound.pitch_scale = (1.12 if p.kind == "sea_glass_chime" else 0.94) + 0.025 * posmod(p.id, 5)
 		sound.max_distance = 11.0
 		sound.unit_size = 2.0
 		sound.position.y = 1.43 if chime else 0.32

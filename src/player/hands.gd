@@ -16,6 +16,7 @@ var garden := GardenHands.new()
 var room := RoomHands.new()
 var _piece_hit := {}
 var cooking := KitchenHands.new()
+var finds := FindHands.new()
 var paint := "daisy"              # flower on the brush, "" washes paint off
 var sand := 0                    # which shape the bucket makes
 var _sand_turn := 0
@@ -40,6 +41,8 @@ func _ready() -> void:
 	add_child(room)
 	cooking.hands = self
 	add_child(cooking)
+	finds.hands = self
+	add_child(finds)
 	var front := ShaderMaterial.new()
 	front.shader = preload("res://shaders/ghost_depth.gdshader")
 	var skin := ShaderMaterial.new()
@@ -78,6 +81,7 @@ func _physics_process(delta: float) -> void:
 	power_hint = ""
 	keys = ""
 	cooking.using_kitchen = false
+	finds.begin(delta)
 	_crank_wait -= delta
 	_sand_ghost.visible = false
 	garden.unpoint()
@@ -126,6 +130,8 @@ func _physics_process(delta: float) -> void:
 		prompt = "E  Scoop the fish"
 		if Controls.tapped("interact"):
 			player.world.shoal.request_land.rpc_id(1, scoop, Save.gear_level("net"))
+		return
+	if finds.run():
 		return
 	if _ship() or AnimalHands.aimed(self) or _sea_animals():
 		return
@@ -251,13 +257,15 @@ func _ship() -> bool:
 	var yard: Shipyard = player.world.shipyard
 	var ship: Ship = yard.aboard(player.id)
 	if ship != null:
-		keys = _ship_keys(ship)
+		if player.held != "item" or not (FindData.is_chart(player.held_item) or player.held_item in FindData.KITS):
+			keys = _ship_keys(ship)
 		var helm: bool = ship.crew[0] == player.id
 		var near: Base.Piece = yard.dock_for(ship) if helm else null
-		if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
-			prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
-		else:
-			prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
+		if prompt.is_empty():
+			if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
+				prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
+			else:
+				prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
 		if helm:
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
@@ -581,7 +589,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				Sfx.play("squeak", -4.0, randf_range(0.95, 1.1))
 				_say("Soft")
-		"chair", "rocking_chair", "bench", "stool":
+		"chair", "rocking_chair", "bench", "stool", "tide_stool":
 			prompt = "E  Sit"
 			if go:
 				player.sit(p)

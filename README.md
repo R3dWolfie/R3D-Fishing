@@ -113,6 +113,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
 [Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim and room furniture.
+[Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 
 ## Ideas
 

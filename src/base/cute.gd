@@ -432,6 +432,9 @@ static func charm(k: MeshKit, kind: String, hanging := false) -> void:
 	# These small lobes need fewer faces when three charms hang together.
 	var rings := 3 if hanging else 4
 	var sides := 4 if hanging else 6
+	if kind == "compass":
+		FindLooks.compass(k, c, 0.25)
+		return
 	match kind:
 		"star":
 			for i in 5:

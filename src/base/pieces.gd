@@ -132,6 +132,7 @@ static var LIST := {
 static func _static_init() -> void:
 	LIST.merge(RoomFurniture.PIECES)
 	LIST.merge(AnimalHome.PIECES)
+	LIST.merge(FindData.PIECES)
 
 
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
@@ -199,6 +200,8 @@ static func sample(kind: String) -> ArrayMesh:
 		return GardenLooks.sample(kind)
 	if kind in PowerLooks.NEW:
 		return PowerLooks.sample(kind)
+	if kind == "sea_glass_chime":
+		return _cached("sea_glass_chime_sample", func(k: MeshKit) -> void: FindLooks.furniture(k, kind, true))
 	match kind:
 		"pod": return pod(0)
 		"roof": return roof(0)
@@ -225,7 +228,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
 		return
-	if IsleCraft.build(k, kind):
+	if IsleCraft.build(k, kind) or FindLooks.furniture(k, kind):
 		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)

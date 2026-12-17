@@ -19,6 +19,7 @@ const OLD_GEAR := ["copper_axe", "copper_pick", "flippers", "rebreather", "big_p
 
 var terrain := Terrain.new()
 var isles := Isles.new()
+var finds := SeaFinds.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
 var wind := Wind.new()
@@ -81,6 +82,9 @@ func _ready() -> void:
 	isles.name = "Isles"
 	isles.world = self
 	add_child(isles)
+	finds.name = "SeaFinds"
+	finds.world = self
+	add_child(finds)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -105,6 +109,7 @@ func _on_started() -> void:
 	hosting = multiplayer.is_server()
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	zone = ""
+	finds.reset()
 	isles.reset()
 	shipyard.reset()
 	base.reset()
@@ -124,6 +129,8 @@ func _on_started() -> void:
 		shoal.start()
 	clock.begin(hosting)
 	_sync_players()
+	if hosting:
+		finds.new_world()
 	if hosting and me != null:
 		isles.quests.start_local()
 		base.animals.send_baskets(1)
@@ -173,6 +180,7 @@ func _on_ended(_reason: String) -> void:
 	if hosting:
 		save_world()
 	hosting = false
+	finds.reset()
 	for p: Player in players.values():
 		p.queue_free()
 	players.clear()
@@ -278,6 +286,7 @@ func save_world() -> void:
 	var state := {"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()}
 	state["animals"] = base.animals.save()
 	state["kitchen_receipts"] = base.kitchen.journal
+	state["finds"] = finds.save()
 	f.store_var(state)
 	f.close()
 	if FileAccess.file_exists(path):
@@ -307,6 +316,7 @@ func load_world() -> void:
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
+			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			_old_ideas = data.get("old_ideas", false) or not data.has("ideas")
 			if _old_ideas:
@@ -537,6 +547,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
 		base.send_to(peer)
 		base.animals.send_baskets(peer)
 		base.kitchen.send_to(peer)
+		finds.send_to(peer)
 		shipyard.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)

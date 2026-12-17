@@ -4,6 +4,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 #include "answer.gdshaderinc"
 global uniform float daylight;
 #include "rock.gdshaderinc"
+#include "find_holes.gdshaderinc"
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 uniform sampler2D cut : filter_nearest, repeat_disable;     // 1 where a cave breaks through
@@ -39,7 +40,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (gone > 0.0 || is_dug(world)) { discard; }
+	if (gone > 0.0 || is_dug(world) || in_find_hole(world)) { discard; }
 	vec3 vn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(vn, VIEW) < 0.0) { vn = -vn; }
 	NORMAL = vn;

@@ -72,6 +72,10 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 		for i in 2:
 			if not sure[i]:
 				want[i] = Vector3(-0.19 if i == 0 else 0.19, -0.31, -0.50)
+	if who.hands.finds.drawing or who.hands.finds.pulling:
+		for i in 2:
+			want[i] = who.hands.finds.grip(i)
+			sure[i] = true
 	for i in 2:
 		_at[i] = want[i] if sure[i] and _at[i].distance_to(want[i]) < 0.12 else _at[i].lerp(want[i], 1.0 - exp(-13.0 * delta))
 		_arms[i].visible = _at[i].distance_to(AWAY[i]) > 0.03

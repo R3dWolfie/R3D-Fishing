@@ -430,6 +430,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Hang the cable between two posts or boxes"
 	if kind in PowerLooks.NEW and not Power.available():
 		return "This world has no spark grid"
+	if not world.finds.knows_plan(kind):
+		return "Find its plan in a buried chest"
 	if not world.isles.knows_plan(kind):
 		return world.isles.need_plan(kind)
 	var idea := Ideas.for_piece(kind)
@@ -946,7 +948,7 @@ func _update_holes() -> void:
 		m.set_shader_parameter("doors", _door_map)
 	_update_wind_rooms()
 	for p: Piece in pieces.values():
-		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "scarecrow", "turbine"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
+		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "scarecrow", "turbine", "sea_glass_chime"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
 			continue
 		for child: Node in p.node.get_children():
 			if child is MeshInstance3D and child.has_meta("wind") and not child.is_queued_for_deletion():
@@ -1056,7 +1058,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return room_requests.send(self, 0, "room_build", {"kind": kind, "pos": pos, "yaw": yaw, "from": pay[1]}, pay[0])
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES):
+	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind)):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1080,6 +1082,8 @@ func take_down(id: int) -> String:
 ## Makes something by hand or at a bench, right now.
 func craft(recipe: int, times := 1, station := 0) -> String:
 	var r: Dictionary = Items.RECIPES[recipe]
+	if r.gives in FindData.KITS:
+		return world.finds.craft_kit(r.gives, times)
 	var why := _recipe_lock(r.gives)
 	if why:
 		return why
@@ -1208,6 +1212,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if Power.paid_for(price(kind, level), paid, from):
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 		return
+	if FindData.PIECES.has(kind):
+		if not Power.paid_for(price(kind, 0), paid, from):
+			return
+		if power.limited(peer, "sea finds build") or not world.finds.near(p, pos + Vector3.UP * 0.15, Builder.REACH + 0.6, -1.0):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	var spark_piece := kind in PowerLooks.NEW
 	if Waterworks.CAPACITY.has(kind):
 		if not Power.paid_for(price(kind, 0), paid, from):
@@ -1309,7 +1319,7 @@ func _request_remove(id: int) -> void:
 			return
 	if p != null and AnimalHome.managed(p.kind):
 		return
-	if p != null and (p.kind in Homely.NEW or p.kind in Cookbook.PIECES) and not Homely.near(world.players.get(peer), p, Builder.REACH):
+	if p != null and (p.kind in Homely.NEW or p.kind in Cookbook.PIECES or FindData.PIECES.has(p.kind)) and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
 	var why := why_keep(id)
@@ -1358,7 +1368,7 @@ func _refund_cost(p: Piece) -> Dictionary:
 
 @rpc("any_peer", "reliable", "call_local")
 func _request_craft(gives: Dictionary, paid: Dictionary, from: Dictionary) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or gives.has("crab_pot") or gives.has("drift_net"):
 		return
 	var peer := Net.sender()
 	for item: String in gives:
@@ -2536,6 +2546,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 	var bulb: Dictionary = Pieces.LIST[p.kind].get("light", {})
 	if not bulb.is_empty():
 		_glow(root, Vector3(0, bulb.height, 0), Color.from_string(bulb.color, Color("ffcf87")), bulb.reach, bulb.energy)
+	if p.kind == "sea_glass_chime":
+		_wind_mesh(p, _mesh(root, FindLooks.chime_pendants(), Scenery.moving(Scenery.Motion.HANG, 1.04)))
+		Homely._watch(self, p, root, 1.75)
 	if is_machine(p.kind):
 		_making.furnish(self, p, root)
 	match p.kind:
