@@ -8,6 +8,7 @@ var space: PhysicsDirectSpaceState3D
 func _ready() -> void:
 	await start()
 	reef = world.reef
+	Rules.now.free_ideas = true      # no world is open here, so nobody to ask
 	await get_tree().physics_frame
 	space = world.get_world_3d().direct_space_state
 	_placement()
