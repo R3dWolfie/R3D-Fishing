@@ -80,16 +80,17 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact") or Controls.tapped("up"):
 			player.let_go()
 		return
+	if player.companion != null and player.companion.mounted:
+		prompt = "E  Get off    Space  Tap to jump off, hold to rise"
+		if Controls.tapped("interact"):
+			player.dismount()
+		return
 	if player.asleep:
 		prompt = "E  Get up"
 		if Controls.tapped("interact"):
 			get_up()
 		return
-	var beast := player.world.sealife.near(player.eye()) if player.swimming else null
-	if beast != null:
-		prompt = "E  Hold on to the %s" % Sealife.name_of(beast)
-		if Controls.tapped("interact"):
-			player.hold_on(beast)
+	if _sea_animals():
 		return
 	var piece := aimed_piece()
 	if player.held == "bucket" and not player.swimming:
@@ -115,6 +116,29 @@ func _physics_process(delta: float) -> void:
 		_cooldown = 0.5
 		player.swing()
 		Sfx.play("cast", -14.0, 1.3)
+
+
+func _sea_animals() -> bool:
+	if not player.swimming:
+		return false
+	var beast := player.world.sealife.near(player.eye())
+	var friend := player.companion
+	if friend != null and friend.global_position.distance_to(player.eye()) < Companion.REACH:
+		if beast == null or friend.global_position.distance_to(player.eye()) < beast.node.global_position.distance_to(player.eye()):
+			prompt = "E  Ride your %s" % friend.data.kind
+			if Controls.tapped("interact"):
+				player.mount()
+			return true
+	if beast == null:
+		return false
+	prompt = "E  Hold on to the %s" % Sealife.name_of(beast)
+	if not Save.bag.is_empty():
+		prompt = "E  Hold on    B  Give it a fish"
+	if Controls.tapped("interact"):
+		player.hold_on(beast)
+	elif Controls.tapped("bait") and not Save.bag.is_empty():
+		player.world.feed_wild(beast)
+	return true
 
 
 ## Sand castles: click to add a shape, wheel to pick another, X to scoop.

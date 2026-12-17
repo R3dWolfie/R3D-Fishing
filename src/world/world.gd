@@ -91,12 +91,14 @@ func _on_started() -> void:
 	goal.reset()
 	Ideas.bought.clear()
 	_old_ideas = false
+	sealife.set_gone([])
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
 		load_world()
 		shoal.start()
 	_sync_players()
+	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
 		_ask_for_world.rpc_id(1, _owned_old_gear())
@@ -128,6 +130,8 @@ func _move(at: Vector3) -> void:
 
 func _on_ended(_reason: String) -> void:
 	_idea_payments.clear()
+	_return_gift()
+	sealife.set_gone([])
 	Save.store(false)
 	if hosting:
 		save_world()
@@ -402,6 +406,9 @@ func _process(delta: float) -> void:
 		if multiplayer.get_peers().size() > 0:
 			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | Items.HOTBAR.find(me.held) << 8
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension)
+			var friend := me.companion
+			if friend != null:
+				_companion_motion.rpc(friend.global_position, friend.heading, friend.visual_bank(), friend.mounted)
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -443,6 +450,150 @@ func _ask_for_world(gear: Array) -> void:
 		goal.send_to(peer)
 		shoal.send_all_to(peer)
 		beds.send_all_to(peer)
+		_gone_animals.rpc_id(peer, sealife.gone.keys())
+		for p: Player in players.values():
+			var friend := p.companion
+			if friend != null:
+				_companion_card.rpc_id(peer, p.id, friend.data, friend.global_position, friend.heading)
+
+
+# Companions belong to their players. Only the host can remove a wild animal.
+
+func _load_companion() -> void:
+	if me == null or Save.companion.is_empty() or me.companion != null:
+		return
+	# Finding an open patch of water uses the physics space.
+	await get_tree().physics_frame
+	if me == null or Save.companion.is_empty() or me.companion != null:
+		return
+	me.set_companion(Save.companion, me.global_position, Vector3.FORWARD)
+	me.companion.follow_start()
+	share_companion()
+
+
+func feed_wild(beast: Sealife.Beast) -> void:
+	if me.companion != null or not Save.companion.is_empty():
+		me.angler.message.emit("Yours would be jealous")
+		return
+	if Save.bag.is_empty() or not Save.fish_on_offer.is_empty() or sealife.gone.has(beast.id):
+		return
+	var lightest := 0
+	for i in range(1, Save.bag.size()):
+		if float(Save.bag[i].weight) < float(Save.bag[lightest].weight):
+			lightest = i
+	if Save.fish_gifts < 2:
+		Save.bag.remove_at(lightest)
+		Save.fish_gifts += 1
+		Save.touch()
+		Sfx.play_at("eat", beast.node.global_position, -12.0)
+		return
+	Save.fish_on_offer = Save.bag.pop_at(lightest)
+	if rpc_id(1, &"_make_friend", beast.id) != OK:
+		_return_gift()
+
+
+func _return_gift() -> void:
+	if not Save.fish_on_offer.is_empty():
+		Save.bag.append(Save.fish_on_offer)
+		Save.fish_on_offer = {}
+		Save.touch()
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _make_friend(id: int) -> void:
+	if not multiplayer.is_server() or not Net.active:
+		return
+	var peer := Net.sender()
+	var p: Player = players.get(peer)
+	if p == null:
+		return
+	if id < 0 or id >= sealife.beasts.size() or sealife.gone.has(id) or p.companion != null:
+		_gift_back.rpc_id(peer)
+		return
+	var beast := sealife.beasts[id]
+	var pose := sealife.pose(beast, Clock.now)
+	var seen := p.eye() if p.local else p.net_position + Vector3.UP * Player.EYE
+	if beast.kind == "whale" or not p.swimming or seen.distance_to(pose.origin) > Sealife.REACH + float(Sealife.KINDS[beast.kind][2]) * 0.35 + (0.35 if p.local else 2.5):
+		_gift_back.rpc_id(peer)
+		return
+	_friend_made.rpc(id, peer, pose.origin, -pose.basis.z)
+
+
+@rpc("authority", "reliable", "call_local")
+func _gift_back() -> void:
+	_return_gift()
+
+
+@rpc("authority", "reliable", "call_local")
+func _friend_made(id: int, peer: int, at: Vector3, forward: Vector3) -> void:
+	var beast := sealife.beasts[id]
+	sealife.gone[id] = true
+	beast.node.hide()
+	var p: Player = players.get(peer)
+	if p == null:
+		return
+	var details := Companion.tidy({"kind": "turtle" if beast.kind == "turtle" else "manta"})
+	p.set_companion(details, at, forward)
+	p.companion.celebrate()
+	Sfx.play_at("jingle", at, -6.0)
+	if p.local:
+		Save.fish_on_offer = {}
+		Save.fish_gifts = 0
+		Save.companion = details
+		Save.store()
+		p.angler.message.emit("It wants to come along")
+
+
+@rpc("authority", "reliable")
+func _gone_animals(ids: Array) -> void:
+	sealife.set_gone(ids)
+
+
+## The owner applies their card immediately, then gives the host a copy.
+func share_companion() -> void:
+	if me == null or not Net.active:
+		return
+	var details := Companion.tidy(Save.companion)
+	if details.is_empty():
+		me.set_companion({}, Vector3.ZERO, Vector3.FORWARD)
+	elif me.companion != null:
+		me.companion.dress(details)
+	else:
+		return
+	var friend := me.companion
+	_offer_companion.rpc_id(1, details, friend.global_position if friend != null else Vector3.ZERO,
+		friend.heading if friend != null else Vector3.FORWARD)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _offer_companion(details: Dictionary, at: Vector3, forward: Vector3) -> void:
+	var peer := Net.sender()
+	if not multiplayer.is_server() or not players.has(peer) or not _sane_companion(at, forward):
+		return
+	_companion_card.rpc(peer, Companion.tidy(details), at, forward.normalized())
+
+
+@rpc("authority", "reliable", "call_local")
+func _companion_card(peer: int, details: Dictionary, at: Vector3, forward: Vector3) -> void:
+	var p: Player = players.get(peer)
+	if p != null and not p.local:
+		p.set_companion(details, at, forward)
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _companion_motion(at: Vector3, forward: Vector3, lean: float, mounted: bool) -> void:
+	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	if p == null or p.local or p.companion == null or not _sane_companion(at, forward) or not is_finite(lean):
+		return
+	var friend := p.companion
+	friend.net_at = at
+	friend.net_heading = forward.normalized()
+	friend.net_bank = clampf(lean, -TAU, TAU)
+	friend.mounted = mounted and at.distance_to(p.net_position) < 5.0
+
+
+static func _sane_companion(at: Vector3, forward: Vector3) -> bool:
+	return at.is_finite() and Vector2(at.x, at.z).length() < SeaMap.EDGE + 65.0 and absf(at.y) < 500.0 and forward.is_finite() and forward.length_squared() > 0.5 and forward.length_squared() < 1.5
 
 
 func at_shop(p: Player) -> bool:

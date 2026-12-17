@@ -141,6 +141,7 @@ func _ready() -> void:
 		var sw := world.sealife._swarms[0]
 		await view("life_swarm", sw.position + Vector3(4.5, 0.6, 4.5), sw.position, 0.3, "hammer")
 	me().set_physics_process(true)
+	await _companion_shots()
 	if wanted("ui_ideas") or wanted("ui_build_locked"):
 		Net.set_rule("free_ideas", false)
 		world._set_ideas(["windows", "saw"])
@@ -415,6 +416,53 @@ func _workshop() -> void:
 	world.lurker._timer = 99.0
 	world.lurker.set_physics_process(false)
 	await view("shop_friend", Vector3(0, -28.5, -75.5), Vector3(2.4, -27.2, -80.5), 0.2, "pick", 1.6)
+
+
+func _companion_shots() -> void:
+	if not (wanted("companion_ride") or wanted("companion_side") or wanted("ui_companion")):
+		return
+	var at := Vector3(39, -13, -88)
+	Clock.now = Clock.DAY * 0.25
+	Settings.now.places = false
+	me().teleport(at)
+	me().swimming = true
+	me().oxygen = Save.tank_seconds()
+	me().hold("hammer")
+	Save.companion = Companion.tidy({"kind": "manta", "name": "Kite", "body": 3, "lights": 1})
+	me().set_companion(Save.companion, at - Vector3.UP * Companion.DROP, Vector3.FORWARD)
+	me().mount()
+	me().yaw = 0.0
+	me().pitch = -0.66
+	await wait(0.3)
+	if wanted("companion_ride"):
+		await snap("companion_ride")
+	if wanted("companion_side"):
+		var friend := me().companion
+		var rider := Critter.new()
+		rider.riding = true
+		rider.position = Vector3(0, Companion.DROP, 0.15)
+		friend.add_child(rider)
+		var cam := Camera3D.new()
+		cam.fov = 55.0
+		world.add_child(cam)
+		cam.position = friend.global_position + Vector3(5.8, 2.7, -4.1)
+		cam.look_at(friend.global_position + Vector3(0, 0.25, 0.25))
+		cam.make_current()
+		Controls.clean = true
+		await wait(0.45)
+		await snap("companion_side")
+		Controls.clean = false
+		me().camera.make_current()
+		cam.queue_free()
+		rider.queue_free()
+	if wanted("ui_companion"):
+		var panels: Panels = main.hud.panels
+		panels.open("companion")
+		await wait(0.4)
+		await snap("ui_companion")
+		panels.close()
+	Save.companion = {}
+	world.share_companion()
 
 
 func recipe(at: String, gives: String) -> int:

@@ -27,7 +27,8 @@ After pulling new files, run `godot --headless --path . --import` once before pl
 | M | Map |
 | T or Enter | Chat, `/help` for commands |
 | V | Hold to talk to people nearby |
-| B | Glow bait on or off |
+| B | Glow bait on or off, or give a fish to a nearby manta or turtle |
+| H | Call your sea companion |
 | F | Lamp |
 | Space / Ctrl | Jump, climb, swim up / swim down |
 | F12 | Take a picture |

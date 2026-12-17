@@ -127,6 +127,10 @@ func _push(key: int, on := true) -> void:
 
 func _keys() -> void:
 	check(Controls.say("E  Open    X  Take down") == "E  Open    X  Take down" and Controls.say("LMB  Chop") == "LMB  Chop", "prompts start as they were")
+	Settings.keys["lamp"] = ["H"]
+	Controls.bind_all()
+	check(Controls.keys_of("call").is_empty() and InputMap.action_get_events("call").is_empty(), "an older custom binding keeps H")
+	Settings.reset("Controls")
 	var robbed := Controls.bind("interact", 0, "H")
 	_push(KEY_H)
 	var works := Input.is_action_pressed("interact")
@@ -134,9 +138,11 @@ func _keys() -> void:
 	_push(KEY_E)
 	var old := Input.is_action_pressed("interact")
 	_push(KEY_E, false)
-	check(works and not old and robbed == "" and Controls.say("E  Open") == "H  Open", "use is on H now, and prompts say so")
+	check(works and not old and robbed == "Call your manta" and Controls.say("E  Open") == "H  Open", "use takes H from the call action and prompts say so")
 	robbed = Controls.bind("lamp", 0, "H")
 	check(robbed == "Use, pick up" and Controls.keys_of("interact").is_empty() and Controls.say("E  Open") == "(no key)  Open", "a key can only do one thing: taken from \"%s\"" % robbed)
+	Controls.bind("bait", 0, "J")
+	check(Controls.say("E  Hold on    B  Give it a fish") == "(no key)  Hold on    J  Give it a fish", "the feeding prompt follows the bait key")
 	Controls.bind("reel", 0, "Mouse4")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_XBUTTON1

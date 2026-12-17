@@ -38,6 +38,7 @@ class Way:
 
 ## One big animal.
 class Beast:
+	var id := 0
 	var kind := ""
 	var way: Way
 	var offset := 0.0
@@ -48,6 +49,7 @@ class Beast:
 
 var world: World
 var beasts: Array[Beast] = []
+var gone: Dictionary = {}
 var _swarms: Array[MultiMeshInstance3D] = []
 var _rng := RandomNumberGenerator.new()
 var _song_left := 20.0
@@ -66,6 +68,7 @@ func _ready() -> void:
 		var way := _way(plan[1], plan[2], KINDS[plan[0]][3])
 		for i: int in KINDS[plan[0]][0]:
 			var b := Beast.new()
+			b.id = beasts.size()
 			b.kind = plan[0]
 			b.way = way
 			b.offset = way.length * _rng.randf_range(0.0, 0.1) - i * KINDS[b.kind][2] * 1.5
@@ -76,7 +79,7 @@ func _ready() -> void:
 			if shown:
 				b.body = MeshInstance3D.new()
 				b.body.mesh = mesh_of("manta" if b.kind == "giant" else b.kind)
-				b.body.material_override = _skin()
+				b.body.material_override = skin()
 				b.body.scale = Vector3.ONE * float(KINDS[b.kind][2])
 				b.body.set_instance_shader_parameter("flap", {"manta": 0.42, "giant": 0.36, "turtle": 0.5, "whale": 0.06}[b.kind])
 				b.body.set_instance_shader_parameter("wave", {"manta": 0.02, "giant": 0.02, "turtle": 0.0, "whale": 0.09}[b.kind])
@@ -89,7 +92,7 @@ func _ready() -> void:
 		_clouds()
 
 
-func _skin() -> ShaderMaterial:
+static func skin() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/fish.gdshader")
 	m.set_shader_parameter("glow_strength", 2.2)
@@ -181,6 +184,8 @@ func _process(delta: float) -> void:
 	var now := Clock.now
 	var eye := cam.global_position if cam != null else Vector3.ZERO
 	for b in beasts:
+		if gone.has(b.id):
+			continue
 		b.node.transform = pose(b, now)
 		if b.body != null:
 			b.body.set_instance_shader_parameter("swim_phase", now * {"manta": 3.4, "giant": 2.2, "turtle": 4.5, "whale": 1.5}[b.kind] + b.spin_at)
@@ -223,13 +228,22 @@ func near(eye: Vector3) -> Beast:
 	var best: Beast = null
 	var most := REACH
 	for b in beasts:
-		if b.kind == "whale":
+		if b.kind == "whale" or gone.has(b.id):
 			continue
 		var d := b.node.global_position.distance_to(eye) - float(KINDS[b.kind][2]) * 0.35
 		if d < most:
 			most = d
 			best = b
 	return best
+
+
+func set_gone(ids: Array) -> void:
+	gone.clear()
+	for id: int in ids:
+		if id >= 0 and id < beasts.size() and beasts[id].kind != "whale":
+			gone[id] = true
+	for b in beasts:
+		b.node.visible = not gone.has(b.id)
 
 
 static func name_of(b: Beast) -> String:
@@ -328,23 +342,24 @@ func _many(mm: MultiMesh, mat: Material, far: float) -> MultiMeshInstance3D:
 static var _made := {}
 
 
-static func mesh_of(kind: String) -> ArrayMesh:
-	if not _made.has(kind):
+static func mesh_of(kind: String, body := 0, lights := -1) -> ArrayMesh:
+	var key := "%s:%d:%d" % [kind, body, lights]
+	if not _made.has(key):
 		var k := MeshKit.new()
 		match kind:
-			"manta": _manta(k)
-			"turtle": _turtle(k)
+			"manta": _manta(k, body, lights)
+			"turtle": _turtle(k, body, lights)
 			"whale": _whale(k)
-		_made[kind] = k.commit()
-	return _made[kind]
+		_made[key] = k.commit()
+	return _made[key]
 
 
-static func _manta(k: MeshKit) -> void:
-	var back := Color("24435f")
-	var dark := Color("16293d")
-	var pale := Color("cfe2ec")
+static func _manta(k: MeshKit, body: int, lights: int) -> void:
+	var back: Color = Companion.BODY[body]
+	var dark := Color("16293d") if body == 0 else back.darkened(0.4)
+	var pale := Color("cfe2ec") if body == 0 else back.lerp(Color.WHITE, 0.72)
 	var under := Color("f1f6f4")
-	var light := MeshKit.glow(Color("7fefff"), 0.75)
+	var light := MeshKit.glow(Companion.LIGHTS[maxi(0, lights)], 0.75)
 	var spans := 9
 	# How far forward and back the wing reaches, from the middle (0) to the tip (1).
 	var front := func(s: float) -> float: return lerpf(-0.4, 0.2, pow(s, 1.5)) + 0.05 * sin(s * PI)
@@ -390,9 +405,13 @@ static func _manta(k: MeshKit) -> void:
 		k.rod(tail[i], tail[i + 1], 0.022 - i * 0.007, 0.015 - i * 0.006, 5, dark)
 
 
-static func _turtle(k: MeshKit) -> void:
+static func _turtle(k: MeshKit, body: int, lights: int) -> void:
 	var shell := [Color("7a8b3f"), Color("96a24b"), Color("6a7a38")]
 	var skin := Color("8fb58a")
+	if body > 0:
+		var tint: Color = Companion.BODY[body]
+		shell = [tint, tint.lightened(0.12), tint.darkened(0.13)]
+		skin = tint.lerp(Color("c4dba0"), 0.5)
 	# A dome of plates with light gaps between them.
 	k.blob(Vector3(0, 0.02, 0.05), Vector3(0.3, 0.15, 0.39), Color("e3d79a"), 6, 12)
 	for ring in 3:
@@ -404,6 +423,8 @@ static func _turtle(k: MeshKit) -> void:
 			var at := Vector3(0, 0.02, 0.05) + d * Vector3(0.3, 0.15, 0.39)
 			var n_ := (d / Vector3(0.3, 0.15, 0.39)).normalized()
 			k.rod(at - n_ * 0.02, at + n_ * 0.016, [0.125, 0.1, 0.085][ring], [0.1, 0.08, 0.066][ring], 6, shell[(i + ring) % 3])
+			if lights >= 0 and ring == 2:
+				k.blob(at + n_ * 0.018, Vector3(0.018, 0.008, 0.018), MeshKit.glow(Companion.LIGHTS[lights], 0.65), 3, 6)
 	k.blob(Vector3(0, -0.04, 0.05), Vector3(0.27, 0.07, 0.35), Color("f1e6b4"), 4, 10)
 	k.rod(Vector3(0, 0.0, -0.28), Vector3(0, 0.035, -0.42), 0.075, 0.065, 7, skin)
 	k.blob(Vector3(0, 0.045, -0.47), Vector3(0.082, 0.072, 0.1), skin.lightened(0.06), 5, 9)

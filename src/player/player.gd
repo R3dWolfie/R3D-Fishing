@@ -50,6 +50,11 @@ var _pull_from := Vector3.ZERO
 var _pull_to := Vector3.ZERO
 var frozen := false
 var riding: Sealife.Beast = null   # holding on to something big
+var companion: Companion
+var _ride_speed := 0.0
+var _ride_up := -1.0
+var _ride_tight := false
+var _ride_roll := 0.0
 var shake := 0.0
 var kick := Vector2.ZERO
 var camera: Camera3D
@@ -221,6 +226,7 @@ func look_basis() -> Basis:
 
 
 func teleport(to: Vector3) -> void:
+	dismount()
 	global_position = to
 	velocity = Vector3.ZERO
 	_pull = 0.0
@@ -243,6 +249,11 @@ func _physics_process(delta: float) -> void:
 	if riding != null:
 		_ride(delta)
 		return
+	if companion != null and companion.mounted:
+		_ride_companion(delta)
+		return
+	if companion != null and not frozen and Controls.tapped("call"):
+		companion.call_over()
 	if asleep or sitting:
 		velocity = Vector3.ZERO
 		_breathe(delta)
@@ -384,7 +395,7 @@ func let_go() -> void:
 ## Being carried. Air still counts, so let go in time.
 func _ride(delta: float) -> void:
 	var to := world.sealife.seat(riding)
-	if frozen or to.distance_to(global_position) > 12.0 or world.is_rock(to) or not world.base.is_wet(to):
+	if frozen or world.sealife.gone.has(riding.id) or to.distance_to(global_position) > 12.0 or world.is_rock(to) or not world.base.is_wet(to):
 		let_go()
 		return
 	global_position = global_position.lerp(to, 1.0 - exp(-7.0 * delta))
@@ -392,6 +403,155 @@ func _ride(delta: float) -> void:
 	swimming = true
 	_breathe(delta)
 	_get_hungry(delta)
+
+
+func set_companion(details: Dictionary, at: Vector3, forward: Vector3) -> void:
+	if details.is_empty():
+		if companion != null:
+			dismount()
+			companion.queue_free()
+			companion = null
+		return
+	if companion != null:
+		companion.dress(details)
+		return
+	companion = Companion.new()
+	companion.player = self
+	companion.data = details
+	companion.top_level = true
+	companion.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	companion.position = at
+	companion.net_at = at
+	companion.heading = forward
+	companion.net_heading = forward
+	add_child(companion)
+
+
+func mount() -> void:
+	if companion == null or companion.mounted or not swimming:
+		return
+	var to := companion.global_position + Vector3.UP * Companion.DROP
+	if companion.tight(companion.global_position, companion.heading) or test_move(global_transform, to - global_position):
+		angler.message.emit("Too tight in here for it")
+		return
+	teleport(to)
+	angler.cancel()
+	companion.mounted = true
+	companion.calling = false
+	companion.bank = 0.0
+	_ride_speed = 0.0
+	_ride_up = -1.0
+	_ride_tight = false
+	swimming = true
+	climbing = false
+	collision_mask = World.SOLID
+
+
+func dismount(jump := false) -> void:
+	if companion == null or not companion.mounted:
+		return
+	companion.mounted = false
+	companion.airborne = false
+	companion.sit_under(global_position)
+	if jump:
+		velocity += Vector3.UP * 3.0
+
+
+func _ride_companion(delta: float) -> void:
+	if frozen:
+		dismount()
+		return
+	if Controls.tapped("up"):
+		_ride_up = 0.0
+	if _ride_up >= 0.0:
+		if Controls.held("up"):
+			_ride_up += delta
+		else:
+			if _ride_up < 0.2 and not Controls.menu_open:
+				dismount(true)
+				return
+			_ride_up = -1.0
+	var at := global_position - Vector3.UP * Companion.DROP
+	var sunk := Ocean.height(at.x, at.z) - at.y
+	if companion.airborne:
+		velocity.y -= GRAVITY * delta
+		move_and_slide()
+		if velocity.length_squared() > 0.1:
+			companion.heading = companion.heading.slerp(velocity.normalized(), 1.0 - exp(-6.0 * delta)).normalized()
+		if is_on_floor():
+			dismount()
+		elif velocity.y < 0.0 and sunk >= 0.1:
+			companion.splash(at)
+			companion.airborne = false
+			velocity.y = 0.0
+		_finish_ride(delta)
+		return
+
+	var steer := float(Controls.held("right")) - float(Controls.held("left"))
+	var thrust := float(Controls.held("forward"))
+	var brake := Controls.held("back")
+	var lift := float(_ride_up >= 0.2) - float(Controls.held("down"))
+	var turtle: bool = companion.data.kind == "turtle"
+	var fast := can_rush()
+	var top := (7.0 if fast else 4.0) if turtle else (12.0 if fast else 7.0)
+	var power := 0.0 if brake else maxf(thrust, absf(lift))
+	var change := 8.0 if brake else (4.7 if power > 0.0 else 2.3)
+	_ride_speed = move_toward(_ride_speed, top * power, change * delta)
+	yaw = wrapf(yaw - steer * delta * 0.65, -PI, PI)
+	var aim := yaw - steer * 0.55
+	var old := companion.heading
+	var angle := atan2(-old.x, -old.z)
+	var turn := angle_difference(angle, aim)
+	angle = rotate_toward(angle, aim, (0.75 + absf(steer) * 0.6) * delta)
+	var incline := clampf(pitch * thrust + lift * 0.85, -1.1, 1.1)
+	incline = move_toward(asin(clampf(old.y, -1.0, 1.0)), incline, delta * 1.3)
+	companion.heading = Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, incline) * Vector3.FORWARD
+	var lean := clampf(turn * 1.2, -0.52, 0.52)
+	companion.bank = lerpf(companion.bank, lean, 1.0 - exp(-4.0 * delta))
+	velocity = companion.heading * _ride_speed
+
+	var toward := velocity.normalized()
+	var ahead := at + toward * (0.55 + _ride_speed * 0.15)
+	var flat_ahead := Vector3(ahead.x, at.y, ahead.z)
+	var tall := _ride_speed > 0.0 and companion.tight_ahead(at, ahead, companion.heading)
+	if tall:
+		if not _ride_tight:
+			angler.message.emit("Too tight in here for it")
+		_ride_tight = true
+		velocity = Vector3.ZERO
+		_ride_speed = 0.0
+	else:
+		_ride_tight = false
+		var floor_y := maxf(world.terrain.height(at.x, at.z), world.terrain.height(flat_ahead.x, flat_ahead.z)) + Companion.CLEAR
+		if floor_y > ahead.y:
+			velocity.y = maxf(velocity.y, (floor_y - at.y) * 2.5)
+			if floor_y > at.y + 0.25:
+				velocity = Vector3.ZERO
+				_ride_speed = 0.0
+		if sunk < 0.83 and velocity.y > 0.0:
+			var leap := not turtle and fast and _ride_speed >= 7.0 and velocity.y > 3.0
+			if leap and not test_move(global_transform, Vector3.UP * 2.8):
+				companion.airborne = true
+				velocity.y = 10.2
+				companion.splash(at)
+			else:
+				velocity.y = minf(velocity.y, maxf(sunk - 0.58, 0.0) / delta)
+		var edge := Vector2(ahead.x, ahead.z)
+		if edge.length() > SeaMap.EDGE and velocity.dot(Vector3(edge.x, 0.0, edge.y)) > 0.0:
+			velocity.x = 0.0
+			velocity.z = 0.0
+	move_and_slide()
+	_finish_ride(delta)
+
+
+func _finish_ride(delta: float) -> void:
+	companion.sit_under(global_position)
+	swimming = companion.mounted
+	_get_hungry(delta)
+	if Controls.tapped("lamp"):
+		lamp = not lamp
+		Sfx.play("click", -6.0)
+	_breathe(delta)
 
 
 func _climb(move: Vector2) -> bool:
@@ -494,6 +654,8 @@ func _breathe(delta: float) -> void:
 		var rate := 1.0 + depth / (34.0 if Save.tools.has("rebreather") else 20.0)
 		if can_rush() and velocity.length() > 2.0:
 			rate *= 1.4
+		if companion != null and companion.mounted:
+			rate *= 0.6
 		if world.lurker.gives_air(at):
 			oxygen = minf(full, oxygen + delta * 4.0)
 		else:
@@ -571,6 +733,7 @@ func black_out(reason: String) -> void:
 	asleep = false
 	sitting = false
 	frozen = true
+	dismount()
 	haul = 0
 	angler.cancel()
 	blacked_out.emit(reason)
@@ -588,7 +751,9 @@ func _process(delta: float) -> void:
 		if global_position.distance_to(net_position) > 12.0:
 			global_position = net_position
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-14.0 * delta))
-		_critter.swimming = swimming
+		_critter.riding = companion != null and companion.mounted
+		_critter.rotation.z = companion.bank * 0.55 if _critter.riding else 0.0
+		_critter.swimming = swimming and not _critter.riding
 		_critter.pace = lerpf(_critter.pace, (global_position - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if swimming else 0.0)
 		_rod.visible = not swimming and held == "rod"
@@ -610,7 +775,7 @@ func _process(delta: float) -> void:
 
 func _show_tool(delta: float) -> void:
 	var mi := _view_tool if local else _tool
-	mi.visible = held != "rod" and not asleep and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
+	mi.visible = held != "rod" and not asleep and not (companion != null and companion.mounted) and not (local and Controls.clean) and not (swimming and held in ["axe", "can", "brush", "bucket"])
 	if _shown_tool != held and held != "rod":
 		_shown_tool = held
 		var id := held
@@ -642,11 +807,13 @@ func _camera(delta: float) -> void:
 		base.y += sin(_bob) * 0.035 * float(Settings.now.bob)
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
+	var target_roll := companion.bank * 0.34 if companion != null and companion.mounted else 0.0
+	_ride_roll = lerpf(_ride_roll, target_roll, 1.0 - exp(-6.0 * delta))
 	var much: float = Settings.now.shake
 	var s := shake * shake * 0.06 * much
 	camera.fov = Settings.now.fov
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
-	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, kick.y * much + randf_range(-s, s))
+	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + randf_range(-s, s))
 
 
 func _draw_line() -> void:
