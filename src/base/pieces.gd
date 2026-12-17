@@ -128,6 +128,7 @@ static var LIST := {
 }
 static func _static_init() -> void:
 	LIST.merge(RoomFurniture.PIECES)
+	LIST.merge(AnimalHome.PIECES)
 
 
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
@@ -139,10 +140,6 @@ const COPPER := Color("d98850")
 const STONE := Color("8f9098")
 
 static var _cache := {}
-
-
-static func _static_init() -> void:
-	LIST.merge(AnimalHome.PIECES)
 
 
 static func role(kind: String) -> String:
