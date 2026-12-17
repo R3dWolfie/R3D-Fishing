@@ -4,6 +4,7 @@ extends Node3D
 
 const COLORS := [Color("c98a55"), Color("e2604f"), Color("5a9bd4"), Color("7fb34f"), Color("a77bd1"), Color("f0d9b0")]
 
+var look := Wardrobe.plain()       # set before adding it, or call dress() later
 var fur := Color("c98a55")
 var head := Node3D.new()
 var hand := Node3D.new()
@@ -62,6 +63,11 @@ func _ready() -> void:
 		h.box(Vector3(0.15 * s, 0.29, -0.3), Vector3(0.075, 0.12, 0.05), dark)
 		h.box(Vector3(0.135 * s, 0.32, -0.33), Vector3(0.03, 0.035, 0.02), Color.WHITE)
 	_mesh(h, mat, head)
+
+
+## Changes who this is and what they wear, at any time.
+func dress(with: Dictionary) -> void:
+	look = Wardrobe.tidy(with)
 
 
 func _mesh(kit: MeshKit, mat: Material, parent: Node) -> MeshInstance3D:

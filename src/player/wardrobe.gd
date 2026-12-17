@@ -1,0 +1,119 @@
+class_name Wardrobe
+## Who you can be and what you can wear. Only the list: how it looks is in critter.gd,
+## the page is in ui/character_page.gd, and what you own is in your save.
+##
+## A look is {"animal": "cat", "fur": 0, "mark": 5, "eyes": 2, "wear": {"hat": ["beanie", 3]}}:
+## colours are places in COLORS, and every piece of clothing has its own.
+
+## Furs, cloth and eyes all pick from these.
+const COLORS := [
+	Color("c98a55"), Color("e2604f"), Color("5a9bd4"), Color("7fb34f"), Color("a77bd1"), Color("f0d9b0"),
+	Color("2e2a3a"), Color("f6f1ea"), Color("8d8a94"), Color("f4a6c0"), Color("f2c14e"), Color("ef8a3c"),
+	Color("6b4630"), Color("3a5f8f"), Color("3fae9f"), Color("b9e3d0"), Color("c9b8f0"), Color("8f2f45"),
+]
+
+## fur and mark: what the animal starts with. Mark is the belly, muzzle, spots or stripes.
+const ANIMALS := {
+	"otter": {"name": "Otter", "fur": 0, "mark": 5}, "cat": {"name": "Cat", "fur": 11, "mark": 7}, "dog": {"name": "Dog", "fur": 12, "mark": 5},
+	"fox": {"name": "Fox", "fur": 11, "mark": 7}, "wolf": {"name": "Wolf", "fur": 8, "mark": 7}, "coyote": {"name": "Coyote", "fur": 0, "mark": 5},
+	"sheep": {"name": "Sheep", "fur": 7, "mark": 6}, "rabbit": {"name": "Rabbit", "fur": 5, "mark": 7}, "lion": {"name": "Lion", "fur": 10, "mark": 12},
+	"cheetah": {"name": "Cheetah", "fur": 10, "mark": 6}, "rhino": {"name": "Rhino", "fur": 8, "mark": 7}, "dragon": {"name": "Dragon", "fur": 14, "mark": 10},
+	"human": {"name": "Human", "fur": 5, "mark": 12},
+}
+
+const SLOTS := {"hat": "Hats", "face": "Faces", "neck": "Necks", "top": "Tops", "bottom": "Bottoms", "feet": "Feet", "back": "Backs"}
+
+## `price` is bought with money, `trophy` comes with that achievement, neither is free.
+## `dye` is the colour it starts in.
+static var CLOTHES := {
+	"cap": {"name": "Cap", "slot": "hat", "price": 20, "dye": 1}, "straw_hat": {"name": "Straw hat", "slot": "hat", "price": 25, "dye": 10},
+	"beanie": {"name": "Beanie", "slot": "hat", "price": 30, "dye": 13}, "beret": {"name": "Beret", "slot": "hat", "price": 35, "dye": 17},
+	"big_bow": {"name": "Big bow", "slot": "hat", "price": 35, "dye": 9}, "flower_crown": {"name": "Flower crown", "slot": "hat", "price": 40, "dye": 9},
+	"frog_hat": {"name": "Frog hat", "slot": "hat", "price": 45, "dye": 3}, "headphones": {"name": "Headphones", "slot": "hat", "price": 60, "dye": 9},
+	"bucket_hat": {"name": "Fishing hat", "slot": "hat", "trophy": "first_ten", "dye": 3}, "party_hat": {"name": "Party hat", "slot": "hat", "trophy": "ten_days", "dye": 2},
+	"witch_hat": {"name": "Witch hat", "slot": "hat", "trophy": "nightblooms", "dye": 6}, "pirate_hat": {"name": "Pirate hat", "slot": "hat", "trophy": "grumpy", "dye": 6},
+	"lantern_hat": {"name": "Lantern hat", "slot": "hat", "trophy": "gobs", "dye": 4}, "diving_helmet": {"name": "Diving helmet", "slot": "hat", "trophy": "deep", "dye": 11},
+	"manta_hood": {"name": "Manta hood", "slot": "hat", "trophy": "friend", "dye": 13}, "crown": {"name": "Crown", "slot": "hat", "trophy": "rich", "dye": 10},
+
+	"round_glasses": {"name": "Round glasses", "slot": "face", "price": 25, "dye": 6}, "sunglasses": {"name": "Sunglasses", "slot": "face", "price": 30, "dye": 6},
+	"heart_glasses": {"name": "Heart glasses", "slot": "face", "price": 40, "dye": 9}, "eye_patch": {"name": "Eye patch", "slot": "face", "price": 20, "dye": 6},
+	"blush": {"name": "Blush", "slot": "face", "price": 15, "dye": 9}, "goggles": {"name": "Goggles", "slot": "face", "price": 30, "dye": 2},
+	"monocle": {"name": "Monocle", "slot": "face", "trophy": "seller", "dye": 10}, "star_glasses": {"name": "Star glasses", "slot": "face", "trophy": "echo", "dye": 10},
+
+	"scarf": {"name": "Scarf", "slot": "neck", "dye": 10}, "bandana": {"name": "Bandana", "slot": "neck", "price": 15, "dye": 1},
+	"bow_tie": {"name": "Bow tie", "slot": "neck", "price": 20, "dye": 1}, "bell_ribbon": {"name": "Ribbon with a bell", "slot": "neck", "price": 30, "dye": 9},
+	"heart_choker": {"name": "Heart choker", "slot": "neck", "price": 30, "dye": 6}, "shell_necklace": {"name": "Shell necklace", "slot": "neck", "trophy": "castles", "dye": 5},
+
+	"tshirt": {"name": "T-shirt", "slot": "top", "dye": 2}, "striped_shirt": {"name": "Striped shirt", "slot": "top", "price": 20, "dye": 13},
+	"flannel": {"name": "Flannel shirt", "slot": "top", "price": 35, "dye": 1}, "hoodie": {"name": "Hoodie", "slot": "top", "price": 45, "dye": 4},
+	"big_hoodie": {"name": "Oversized hoodie", "slot": "top", "price": 60, "dye": 9}, "short_sweater": {"name": "Short sweater", "slot": "top", "price": 50, "dye": 16},
+	"sailor_top": {"name": "Sailor top", "slot": "top", "price": 55, "dye": 13}, "raincoat": {"name": "Raincoat", "slot": "top", "price": 50, "dye": 10},
+	"overalls": {"name": "Overalls", "slot": "top", "price": 50, "dye": 13}, "cafe_apron": {"name": "Cafe apron", "slot": "top", "price": 70, "dye": 6},
+	"fish_sweater": {"name": "Fish sweater", "slot": "top", "trophy": "hundred", "dye": 14}, "suit": {"name": "Suit", "slot": "top", "trophy": "all_kinds", "dye": 6},
+
+	"shorts": {"name": "Shorts", "slot": "bottom", "dye": 12}, "swim_trunks": {"name": "Swim trunks", "slot": "bottom", "price": 15, "dye": 1},
+	"jeans": {"name": "Jeans", "slot": "bottom", "price": 25, "dye": 13}, "cargo_pants": {"name": "Cargo pants", "slot": "bottom", "price": 30, "dye": 3},
+	"pleated_skirt": {"name": "Pleated skirt", "slot": "bottom", "price": 40, "dye": 6}, "plaid_skirt": {"name": "Plaid skirt", "slot": "bottom", "price": 45, "dye": 17},
+	"long_skirt": {"name": "Long skirt", "slot": "bottom", "price": 40, "dye": 14}, "tutu": {"name": "Tutu", "slot": "bottom", "price": 50, "dye": 9},
+
+	"sneakers": {"name": "Sneakers", "slot": "feet", "price": 25, "dye": 7}, "boots": {"name": "Boots", "slot": "feet", "price": 20, "dye": 12},
+	"rain_boots": {"name": "Rain boots", "slot": "feet", "price": 25, "dye": 10}, "slippers": {"name": "Bunny slippers", "slot": "feet", "price": 20, "dye": 9},
+	"knee_socks": {"name": "Knee socks", "slot": "feet", "price": 25, "dye": 7}, "long_socks": {"name": "Long striped socks", "slot": "feet", "price": 35, "dye": 9},
+	"leg_warmers": {"name": "Leg warmers", "slot": "feet", "price": 30, "dye": 4},
+
+	"backpack": {"name": "Backpack", "slot": "back", "price": 30, "dye": 12}, "cape": {"name": "Cape", "slot": "back", "price": 50, "dye": 17},
+	"fish_bag": {"name": "Fish on your back", "slot": "back", "trophy": "big_one", "dye": 2}, "leaf_wings": {"name": "Leaf wings", "slot": "back", "trophy": "gardener", "dye": 3},
+	"moth_wings": {"name": "Moth wings", "slot": "back", "trophy": "twains", "dye": 5}, "light_wings": {"name": "Wings of light", "slot": "back", "trophy": "lens", "dye": 2},
+}
+
+## What you do for the special ones. `count` says what is counted, see Save.tally:
+## "caught" any fish, "caught:ID" one kind, "kinds" different kinds, "sold" money earned,
+## "money" held at once, "depth" deepest dive in metres, "days" slept or lived through,
+## "planted", "castle" shapes of sand, "friend" a manta or turtle that came along,
+## "kilos" heaviest fish, "lens" pieces of the lens.
+const TROPHIES := {
+	"first_ten": {"name": "Getting the hang of it", "about": "Catch 10 fish", "count": "caught", "goal": 10},
+	"hundred": {"name": "Fish everywhere", "about": "Catch 100 fish", "count": "caught", "goal": 100},
+	"grumpy": {"name": "Takes one to know one", "about": "Catch 10 Grumpfish", "count": "caught:grumpfish", "goal": 10},
+	"nightblooms": {"name": "Up late", "about": "Catch 5 Nightblooms", "count": "caught:nightbloom", "goal": 5},
+	"twains": {"name": "Two of everything", "about": "Catch 12 Twains", "count": "caught:twain", "goal": 12},
+	"gobs": {"name": "Light reading", "about": "Catch 5 Lantern Gobs", "count": "caught:lantern_gob", "goal": 5},
+	"echo": {"name": "Hello, hello", "about": "Catch an Echo", "count": "caught:echo", "goal": 1},
+	"all_kinds": {"name": "Dressed for it", "about": "Catch every kind of fish", "count": "kinds", "goal": 13},
+	"big_one": {"name": "This big", "about": "Catch a fish of 40 kg", "count": "kilos", "goal": 40},
+	"seller": {"name": "Good eye", "about": "Sell fish for $1000", "count": "sold", "goal": 1000},
+	"rich": {"name": "Rolling in it", "about": "Have $2000 at once", "count": "money", "goal": 2000},
+	"deep": {"name": "Under pressure", "about": "Dive to 100 m", "count": "depth", "goal": 100},
+	"ten_days": {"name": "Settled in", "about": "See ten mornings", "count": "days", "goal": 10},
+	"gardener": {"name": "Green paws", "about": "Plant 15 trees or crops", "count": "planted", "goal": 15},
+	"castles": {"name": "King of the beach", "about": "Build with 150 pieces of sand", "count": "castle", "goal": 150},
+	"friend": {"name": "It likes you", "about": "Make friends with a manta or turtle", "count": "friend", "goal": 1},
+	"lens": {"name": "Light the way", "about": "Find all four lens pieces", "count": "lens", "goal": 4},
+}
+
+
+static func color(i: int) -> Color:
+	return COLORS[posmod(i, COLORS.size())]
+
+
+static func plain() -> Dictionary:
+	return {"animal": "otter", "fur": 0, "mark": 5, "eyes": 6, "wear": {"neck": ["scarf", 10]}}
+
+
+## Makes a proper look out of whatever came over the network or out of a file.
+static func tidy(raw: Variant) -> Dictionary:
+	var out := plain()
+	if raw is not Dictionary:
+		return out
+	if raw.get("animal") is String and ANIMALS.has(raw.animal):
+		out.animal = raw.animal
+	for key: String in ["fur", "mark", "eyes"]:
+		if raw.get(key) is int or raw.get(key) is float:
+			out[key] = clampi(int(raw[key]), 0, COLORS.size() - 1)
+	if raw.get("wear") is Dictionary:
+		out.wear = {}
+		for slot: String in SLOTS:
+			var worn: Variant = raw.wear.get(slot)
+			if worn is Array and worn.size() == 2 and worn[0] is String and CLOTHES.has(worn[0]) and CLOTHES[worn[0]].slot == slot and (worn[1] is int or worn[1] is float):
+				out.wear[slot] = [worn[0], clampi(int(worn[1]), 0, COLORS.size() - 1)]
+	return out
