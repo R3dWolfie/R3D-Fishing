@@ -34,7 +34,7 @@ func _old_save() -> void:
 	check(Save.tally.caught == 8 and Save.tally.kinds == 2 and Save.tally.kilos == 6.4 and Save.tally["caught:grumpfish"] == 3, "old fish book fills all catch tallies")
 	var clean := Wardrobe.tidy({"animal": "bad", "fur": 900, "mark": "bad", "eyes": NAN, "wear": {
 		"hat": ["cap", -12], "top": ["scarf", 0], "feet": "boots", "back": ["cape", INF]}})
-	check(clean == {"animal": "otter", "fur": 17, "mark": 5, "eyes": 6, "wear": {"hat": ["cap", 0]}}
+	check(clean.fur == Wardrobe.COLORS.size() - 1 and clean.mark == Wardrobe.plain().mark and clean.eyes == 6 and clean.wear == {"hat": ["cap", 0]}
 		and Wardrobe.tidy(-3) == Wardrobe.plain() and Net._tidy_look({"character": 9, "charms": 7}).character == Wardrobe.plain(),
 		"bad look values and mismatched clothing slots are tidied")
 
@@ -43,6 +43,33 @@ func _solo() -> void:
 	Save.trophy_won.connect(func(id: String) -> void: won.append(id))
 	var menu: Menu = main.menu
 	var page := _open_character()
+	var odd := Wardrobe.tidy({"animal": "fox", "ears": "wings", "tail": 4, "hair": ["bob"], "body": "ball", "voice": 99})
+	check(odd.animal == "fox" and odd.ears == "own" and odd.tail == "own" and odd.hair == "own" and odd.body == "ball" and odd.voice == 3, "made-up shapes are ignored, real ones kept")
+	page.select_tab("body")
+	page._cards["ears:rabbit"].button.pressed.emit()
+	page._cards["pattern:stars"].button.pressed.emit()
+	page.select_tab("features")
+	page._cards["eye_style:happy"].button.pressed.emit()
+	page.select_tab("hair")
+	page._paints.hair_color.pressed.emit()
+	page._color(27)
+	check(Save.look_of_me.ears == "rabbit" and Save.look_of_me.pattern == "stars" and Save.look_of_me.eye_style == "happy" and Save.look_of_me.hair_color == 27, "ears, markings, eyes and hair can be chosen and painted")
+	page.select_tab("animal")
+	page._cards.dragon.button.pressed.emit()
+	check(Save.look_of_me.animal == "dragon" and Save.look_of_me.ears == "rabbit" and Save.look_of_me.mark == Wardrobe.ANIMALS.dragon.mark, "another animal keeps what you changed and brings its own colours")
+	page._tune(9)
+	check(Save.look_of_me.voice == 3, "the voice stays in its range")
+	page._start_over()
+	check(Save.look_of_me.ears == "own" and Save.look_of_me.wear == Wardrobe.plain().wear, "starting over keeps the clothes")
+	for animal: String in Wardrobe.ANIMALS:
+		for key: String in Wardrobe.SHAPES:
+			for id: String in Wardrobe.SHAPES[key]:
+				if animal in ["otter", "sheep"] or id == "own":
+					var look := Wardrobe.of_animal(animal)
+					look[key] = id
+					page._model.dress(look)
+	check(page._model._made.size() > 6, "every shape can be built")
+	page._cards.otter.button.pressed.emit()
 	var press_drag := InputEventMouseButton.new()
 	press_drag.button_index = MOUSE_BUTTON_LEFT
 	press_drag.pressed = true
@@ -92,12 +119,12 @@ func _solo() -> void:
 	page._cards.bucket_hat.button.pressed.emit()
 	check(Save.look_of_me.wear.hat[0] == "bucket_hat", "clicking the earned hat wears it")
 	page.select_tab("top")
-	Save.money = 39
+	Save.money = Wardrobe.CLOTHES.hoodie.price - 1
 	page._cards.hoodie.button.pressed.emit()
-	page._color("dye", 1)
-	check(page._buy.disabled and not Save.buy_clothes("hoodie", 1) and Save.money == 39 and not Save.look().character.wear.has("top"),
+	page._color(1)
+	check(page._buy.disabled and not Save.buy_clothes("hoodie", 1) and Save.money == Wardrobe.CLOTHES.hoodie.price - 1 and not Save.look().character.wear.has("top"),
 		"trying on or dyeing unaffordable clothes spends and saves nothing")
-	Save.money = 45
+	Save.money = Wardrobe.CLOTHES.hoodie.price
 	Save.touch()
 	page._buy.pressed.emit()
 	check(Save.money == 0 and Save.owned.count("hoodie") == 1 and Save.look_of_me.wear.top == ["hoodie", 1]
@@ -216,10 +243,10 @@ func _layout(page: CharacterPage) -> void:
 func _pack_and_reload() -> void:
 	var home_money := Save.money
 	var old_catches: int = Save.tally.caught
-	Save.lend({"money": 70, "fish_ids": FishDB.ids(), "log_book": {"1": {"count": 200, "best": 44}}})
-	check(Save.money == 70 and Save.owned.has("hoodie") and Save.tally.caught == old_catches, "a lent pack keeps the same wardrobe and lifetime tallies")
+	Save.lend({"money": 120, "fish_ids": FishDB.ids(), "log_book": {"1": {"count": 200, "best": 44}}})
+	check(Save.money == 120 and Save.owned.has("hoodie") and Save.tally.caught == old_catches, "a lent pack keeps the same wardrobe and lifetime tallies")
 	Save.add_fish(FishDB.ids().find("echo"), 42.0)
-	check(Save.buy_clothes("jeans", 13) and Save.money == 45, "buying uses the lent pack's money")
+	check(Save.buy_clothes("jeans", 13) and Save.money == 120 - Wardrobe.CLOTHES.jeans.price, "buying uses the lent pack's money")
 	var what := Save.look_of_me.duplicate(true)
 	Save.come_home()
 	Save.store()
@@ -280,7 +307,7 @@ func _host() -> void:
 	if guest == null:
 		return
 	var original := guest._critter
-	Save.money = 25
+	Save.money = 100
 	main.menu.open_pause()
 	_open_character()
 	_page()._cards.dragon.button.pressed.emit()
