@@ -383,6 +383,7 @@ func _moored_boat() -> void:
 	var hull := MeshKit.new()
 	boat(hull, Color("438a87"), Color("f6e0bc"), 0.83)
 	_moored = _show(hull, Transform3D(Basis.IDENTITY, BOAT_AT))
+	keep_dry(_moored, boat_rim(0.83))
 	var line := MeshKit.new()
 	for i in 8:
 		line.rod(Vector3.FORWARD * i / 8.0, Vector3.FORWARD * (i + 1) / 8.0, 0.026, 0.026, 5, Color("c7a579"), false)
@@ -412,13 +413,51 @@ func _move_mooring() -> void:
 	_pier_light.position = PIER_HINGE + Vector3(tilt.x * 0.66, -0.66, tilt.y * 0.66)
 
 
+## Along a planked boat: z, half width, height of the edge, height of the keel.
+const BOAT_CUTS := [[-3.0, 0.04, 1.62, 0.62], [-2.7, 0.36, 1.48, 0.3], [-2.2, 0.72, 1.32, 0.1], [-1.4, 1.04, 1.14, 0.02], [-0.3, 1.22, 1.03, 0.0], [0.9, 1.24, 1.0, 0.0], [2.0, 1.12, 1.06, 0.04], [2.8, 0.92, 1.18, 0.12]]
+
+static var _lid: ShaderMaterial
+
+
+## Keeps the sea out of an open boat. `rim` runs along the boat: half width, height and z
+## of the edge at each step.
+static func keep_dry(hull: Node3D, rim: Array[Vector3]) -> void:
+	if _lid == null:
+		_lid = ShaderMaterial.new()
+		_lid.shader = preload("res://shaders/dry_lid.gdshader")
+		_lid.render_priority = -1      # before the sea
+	var verts := PackedVector3Array()
+	for i in rim.size() - 1:
+		var a := rim[i]
+		var b := rim[i + 1]
+		var left := a * Vector3(-1, 1, 1)
+		var next := b * Vector3(-1, 1, 1)
+		verts.append_array([left, a, b, left, b, next])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _lid
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hull.add_child(mi)
+
+
+static func boat_rim(size := 1.0) -> Array[Vector3]:
+	var rim: Array[Vector3] = []
+	for c: Array in BOAT_CUTS:
+		rim.append(Vector3(maxf(0.0, c[1] - 0.04), c[2], c[0]) * size)
+	return rim
+
+
 ## A planked hull, bow toward -Z, about 6 m long at size 1. A small one is a rowing
 ## boat with everything in it; big ones are only the hull, for wrecks.
 static func boat(kit: MeshKit, hull: Color, trim: Color, size := 1.0) -> void:
 	var wood := Color("b98a58")
 	var small := size < 2.0
-	# Along the boat: z, half width, height of the edge, height of the keel.
-	var cuts := [[-3.0, 0.04, 1.62, 0.62], [-2.7, 0.36, 1.48, 0.3], [-2.2, 0.72, 1.32, 0.1], [-1.4, 1.04, 1.14, 0.02], [-0.3, 1.22, 1.03, 0.0], [0.9, 1.24, 1.0, 0.0], [2.0, 1.12, 1.06, 0.04], [2.8, 0.92, 1.18, 0.12]]
+	var cuts := BOAT_CUTS
 	# Down the side, from the edge to the keel: how wide and how high.
 	var ribs := [Vector2(1.0, 1.0), Vector2(0.97, 0.7), Vector2(0.86, 0.42), Vector2(0.58, 0.16), Vector2(0.0, 0.0)]
 	var point := func(i: int, j: int, side: float, shrink: float) -> Vector3:

@@ -29,6 +29,11 @@ static func dress(parent: Node3D) -> Dictionary:
 	var fixed := WalnutModel.mesh(parent, WalnutModel._make("acorn_fittings", _fittings))
 	var shell := WalnutModel.mesh(parent, WalnutModel._make("acorn_shell", _shell))
 	var band := WalnutModel.mesh(parent, WalnutModel._make("acorn_band", _band))
+	var rim: Array[Vector3] = []
+	for i in ALONG + 1:
+		var u := -1.0 + 2.0 * i / ALONG
+		rim.append(_inside(u, _edge(u), 1.0))
+	Scenery.keep_dry(parent, rim)
 	var scratches := WalnutModel.mesh(parent, WalnutModel._make("acorn_scuffs", _scuffs))
 	scratches.visible = false
 	var sail := WalnutModel.mesh(parent, WalnutModel._make("acorn_sail", _sail), Scenery.moving(Scenery.Motion.CLOTH))

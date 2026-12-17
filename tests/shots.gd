@@ -913,6 +913,8 @@ func _wind_views() -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 				await snap(title)
+	await view("wind_boat", Vector3(-1.0, 1.35, -50.6), Vector3(-3.9, 0.2, -53.6), 0.15, "rod")
+	await view("wind_boat_low", Vector3(-1.2, 1.35, -57.4), Vector3(-4.0, 0.4, -53.6), 0.5, "rod")
 	if wanted("wind_pier"):
 		Clock.now = 219.0
 		me().teleport(Vector3(-10.2, 2.6, -64.0))
