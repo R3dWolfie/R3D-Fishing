@@ -7,6 +7,8 @@ global uniform float daylight;
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 uniform sampler2D cut : filter_nearest, repeat_disable;     // 1 where a cave breaks through
+uniform vec4 isle_marks[5];
+uniform vec3 isle_palettes[5];
 const float HALF = 500.0;
 const float CELL = 2.5;
 varying vec3 world;
@@ -46,6 +48,20 @@ void fragment() {
 	float k = cell_hash(floor(g) + (fract(g.x) + fract(g.y) > 1.0 ? 0.37 : 0.0)).x;
 	vec3 c = ground_paint(face_y, up, k);
 	vec3 wash = texture(tint, (world.xz + HALF) / (2.0 * HALF)).rgb * 1.275;
+	if (world.y > -5.5) {
+		for (int i = 0; i < 5; i++) {
+			vec2 from_isle = world.xz - isle_marks[i].xy;
+			float edge = isle_marks[i].z;
+			float land = (1.0 - smoothstep(edge - 1.0, edge + 7.0, length(from_isle))) * smoothstep(-5.5, -2.5, world.y);
+			vec3 palette = isle_palettes[i];
+			vec3 sand = mix(srgb(210.0, 196.0, 153.0), srgb(226.0, 208.0, 170.0), k * 0.48 + 0.32);
+			vec3 grass = mix(srgb(132.0, 158.0, 104.0), srgb(154.0, 178.0, 113.0), 0.30 + k * 0.42);
+			vec3 pebble = mix(sand * 0.62, sand * 0.87, k);
+			vec3 beach = mix(sand, grass, smoothstep(0.66, 2.10, world.y));
+			vec3 shore = mix(pebble, beach, smoothstep(0.57, 0.93, up));
+			c = mix(c, shore * palette, land);
+		}
+	}
 	ALBEDO = c * wash * wash;
 	ROUGHNESS = 1.0;
 	float depth = -world.y;

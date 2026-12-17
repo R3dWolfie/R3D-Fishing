@@ -228,6 +228,8 @@ static func _build(id: String) -> ArrayMesh:
 	if LIST.has(id) and LIST[id].has("place"):
 		return Pieces.sample(LIST[id].place)
 	var k := MeshKit.new()
+	if IsleCraft.crop(k, id, Vector3.DOWN * 0.24, 1.5):
+		return k.commit()
 	if LIST.has(id) and LIST[id].has("charm"):
 		Cute.charm(k, LIST[id].charm)
 		return k.commit()

@@ -14,6 +14,7 @@ signal followed()
 enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE }
 
 const SNAPSHOT_EVERY := 0.1
+const SNAP_UNITS := 50.0             # two centimetres, covers the whole map
 const RESPAWN_AFTER := Vector2(12, 25)
 const BITE_GRACE := 2.8          # the longest bite window plus room for a slow connection
 
@@ -34,6 +35,8 @@ class Fish:
 	var bite_rate := 1.0
 	var school := -1
 	var offset := Vector3.ZERO
+	var isle := -1
+	var nursery := false
 
 
 var world: World
@@ -62,6 +65,12 @@ func start() -> void:
 				_schools.append({"home": home, "goal": home, "left": 0.0})
 				school = _schools.size() - 1
 			_add_fish(i, school)
+		if s.has("isle") and world.isles.sites.has(s.isle):
+			for j in 3:
+				_add_fish(i, -1, s.isle)
+			if s.isle == 2:
+				for j in 2:
+					_add_fish(i, -1, s.isle, true)
 
 
 func clear() -> void:
@@ -108,7 +117,7 @@ func _home_for(species: int, around := Vector3.INF) -> Vector3:
 	return Vector3(0, -(band.x + band.y) * 0.5, -100)
 
 
-func _add_fish(species: int, school: int) -> void:
+func _add_fish(species: int, school: int, isle := -1, nursery := false) -> void:
 	var f := Fish.new()
 	var w: Vector2 = FishDB.get_species(species).weight
 	f.id = _next_id
@@ -116,7 +125,16 @@ func _add_fish(species: int, school: int) -> void:
 	f.species = species
 	f.weight = snappedf(lerpf(w.x, w.y, pow(rng.randf(), 1.8)), 0.01)
 	f.school = school
-	f.home = _home_for(species) if school < 0 else _schools[school].home
+	f.isle = isle
+	f.nursery = nursery
+	if isle >= 0:
+		var site: IsleSite = world.isles.sites.get(isle)
+		if site == null:
+			return
+		f.home = site.ground(Vector2(-2, -4)) + Vector3.UP * 0.92 if nursery else site.secret
+		f.home = _wander(f.home, species)
+	else:
+		f.home = _home_for(species) if school < 0 else _schools[school].home
 	f.offset = Vector3(rng.randf_range(-2, 2), rng.randf_range(-0.8, 0.8), rng.randf_range(-2, 2)) if school >= 0 else Vector3.ZERO
 	f.pos = f.home + f.offset
 	f.goal = f.pos
@@ -143,7 +161,7 @@ func _physics_process(delta: float) -> void:
 		r.left -= delta
 		if r.left <= 0.0:
 			_respawns.erase(r)
-			_add_fish(r.species, r.school)
+			_add_fish(r.species, r.school, r.get("isle", -1), r.get("nursery", false))
 	_follow_left -= delta
 	if _follow_left <= 0.0:
 		_follow_left = 1.0
@@ -161,7 +179,7 @@ func _follow_players() -> void:
 		return
 	var moved := 0
 	for f: Fish in fish.values():
-		if f.mode != Mode.SWIM or f.school >= 0:
+		if f.mode != Mode.SWIM or f.school >= 0 or f.isle >= 0:
 			continue
 		var near := INF
 		for p: Player in people:
@@ -193,7 +211,8 @@ func _wander(home: Vector3, species: int) -> Vector3:
 	if FishDB.get_species(species).get("cave", false):
 		return home + Vector3(rng.randf_range(-4, 4), rng.randf_range(-1, 1), rng.randf_range(-4, 4))
 	var band: Vector2 = FishDB.get_species(species).depth
-	var p := home + Vector3(rng.randf_range(-13, 13), 0, rng.randf_range(-13, 13))
+	var radius := 4.3 if FishDB.get_species(species).has("isle") else 13.0
+	var p := home + Vector3(rng.randf_range(-radius, radius), 0, rng.randf_range(-radius, radius))
 	var ground := -world.terrain.height(p.x, p.z)
 	if ground < band.x + 1.0:
 		return home
@@ -238,6 +257,8 @@ func _lure(p: Player) -> void:
 	for f: Fish in fish.values():
 		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait, caved):
 			continue
+		if f.isle >= 0 and (f.nursery or not world.isles.quests.allows_hook(p.id, f.isle) or f.home.distance_squared_to(p.hook) > 15.0 * 15.0):
+			continue
 		var s := FishDB.get_species(f.species)
 		var d := f.pos.distance_to(p.hook)
 		if use_scout:
@@ -270,6 +291,9 @@ func _flee(f: Fish, from: Vector3) -> void:
 	f.mode = Mode.FLEE
 	f.peer = 0
 	f.timer = 2.5
+	if f.isle >= 0:
+		f.goal = _wander(f.home, f.species)
+		return
 	var away := f.pos - from
 	away.y *= 0.3
 	if away.length() < 0.1:
@@ -353,6 +377,13 @@ func _step(f: Fish, delta: float) -> void:
 			f.goal = f.home
 			f.goal_left = 3.0
 		return
+	if f.isle >= 0 and f.mode in [Mode.SWIM, Mode.FLEE]:
+		var next := f.pos + f.vel * delta
+		if world.terrain.height(next.x, next.z) > -0.9:
+			f.vel = Vector3.ZERO
+			f.goal = f.home
+			f.goal_left = 2.0
+			return
 	f.pos += f.vel * delta
 	var ground := world.terrain.height(f.pos.x, f.pos.z) + 0.6
 	if f.pos.y < ground:
@@ -364,9 +395,9 @@ func _send_snapshot() -> void:
 	var bytes := StreamPeerBuffer.new()
 	for f: Fish in fish.values():
 		bytes.put_u16(f.id)
-		bytes.put_16(clampi(roundi(f.pos.x * 100.0), -32767, 32767))
-		bytes.put_16(clampi(roundi(f.pos.y * 100.0), -32767, 32767))
-		bytes.put_16(clampi(roundi(f.pos.z * 100.0), -32767, 32767))
+		bytes.put_16(clampi(roundi(f.pos.x * SNAP_UNITS), -32767, 32767))
+		bytes.put_16(clampi(roundi(f.pos.y * SNAP_UNITS), -32767, 32767))
+		bytes.put_16(clampi(roundi(f.pos.z * SNAP_UNITS), -32767, 32767))
 	_snapshot.rpc(bytes.data_array)
 
 
@@ -410,7 +441,7 @@ func _snapshot(data: PackedByteArray) -> void:
 	bytes.data_array = data
 	while bytes.get_available_bytes() >= 8:
 		var id := bytes.get_u16()
-		var at := Vector3(bytes.get_16(), bytes.get_16(), bytes.get_16()) / 100.0
+		var at := Vector3(bytes.get_16(), bytes.get_16(), bytes.get_16()) / SNAP_UNITS
 		var v: FishView = views.get(id)
 		if v != null and not v.pinned:
 			v.target = at
@@ -524,7 +555,7 @@ func request_release(id: int) -> void:
 func _take(f: Fish) -> void:
 	fish.erase(f.id)
 	_remove.rpc(f.id)
-	_respawns.append({"species": f.species, "school": f.school, "left": rng.randf_range(RESPAWN_AFTER.x, RESPAWN_AFTER.y)})
+	_respawns.append({"species": f.species, "school": f.school, "isle": f.isle, "nursery": f.nursery, "left": rng.randf_range(RESPAWN_AFTER.x, RESPAWN_AFTER.y)})
 
 
 # For the thing in the trench (host only)

@@ -4,6 +4,28 @@ cd "$(dirname "$0")/.."
 name=$1; shift
 export XDG_DATA_HOME="$PWD/.test_home"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ "$name" = isles ]; then
+	run_isles() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/isles.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	if [ "$1" = --solo ]; then
+		shift
+		roles=solo
+		run_isles solo "$@" || bad=1
+	else
+		roles="host guest"
+		run_isles host "$@" & host=$!
+		run_isles guest "$@" || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== isles, $role"
+		grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+	done
+	exit "$bad"
+fi
 if [ "$name" = power ]; then
 	run_power() {
 		role=$1; shift

@@ -160,6 +160,8 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
+	if IsleCraft.build(k, kind):
+		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
@@ -492,6 +494,8 @@ static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
 	var size: float = [0.22, 0.5, 0.8, 1.0][stage]
 	for i in 4:
 		var at := Vector3(-0.6 + i * 0.4, 0.42, 0.14 if i % 2 else -0.14)
+		if IsleCraft.crop(k, kind, at, size):
+			continue
 		match kind:
 			"daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender":
 				if stage < 2:

@@ -1,0 +1,96 @@
+class_name IsleDialog
+extends Control
+
+var quests: IsleQuests
+var _box: PanelContainer
+var _opened := 0
+var _hush_until := 0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quests.dialog.connect(_show)
+	get_viewport().size_changed.connect(_place_box)
+	hide()
+
+
+func _show(card: Dictionary) -> void:
+	var was := visible
+	if _box != null:
+		remove_child(_box)
+		_box.queue_free()
+		_box = null
+	visible = not card.is_empty()
+	var p := quests.isles.world.me
+	if not visible:
+		if was:
+			Controls.set_menu_open(false)
+			if p != null:
+				p._grip.show()
+		return
+	if not was:
+		Controls.set_menu_open(true)
+		_opened = Time.get_ticks_msec()
+		if p != null:
+			p._grip.hide()
+	_box = PanelContainer.new()
+	add_child(_box)
+	_box.custom_minimum_size.x = 636.0
+	_box.minimum_size_changed.connect(_place_box.call_deferred)
+
+	var paper := UiKit.box(Color("f6ebd3"), Color("5f4b56"), 14)
+	paper.set_corner_radius_all(14)
+	_box.add_theme_stylebox_override("panel", paper)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 7)
+	_box.add_child(col)
+	var person: Dictionary = IsleStories.PEOPLE[card.isle]
+	var title := UiKit.row(col, 8)
+	var header := UiKit.label(person.name, 25, UiKit.INK, false)
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_child(header)
+	var hearts: int = quests.local_book().hearts.get(person.id, 0)
+	title.add_child(UiKit.label("%d / 10 hearts" % hearts, 17, Color("8f5063"), false))
+	var exit := UiKit.button("X", Color("846975"))
+	exit.custom_minimum_size = Vector2(38, 31)
+	exit.add_theme_font_size_override("font_size", 22)
+	exit.pressed.connect(quests.close)
+	title.add_child(exit)
+	var line := UiKit.label(card.line, 23, UiKit.INK, false)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(line)
+	var picks := UiKit.row(col, 8)
+	for i in card.picks.size():
+		var choice: Dictionary = card.picks[i]
+		var b := UiKit.button("%d   %s" % [i + 1, choice.text], UiKit.SEA.darkened(0.24))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 37
+		b.add_theme_font_size_override("font_size", 21)
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.tooltip_text = str(choice.text) if choice.cost.is_empty() else Items.list_text(choice.cost)
+		b.pressed.connect(quests.answer.bind(i))
+		picks.add_child(b)
+	_place_box.call_deferred()
+
+
+func _place_box() -> void:
+	if _box != null:
+		_box.reset_size()
+		var screen := get_viewport_rect().size
+		_box.position = Vector2((screen.x - _box.size.x) * 0.5, screen.y - _box.size.y - 25.0)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not Net.active:
+		return
+	if event.is_action_pressed("menu") or (event.is_action_pressed("interact") and Time.get_ticks_msec() - _opened > 160):
+		quests.close()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
+		var now := Time.get_ticks_msec()
+		if now >= _hush_until:
+			_hush_until = now + 155
+			quests.answer(event.physical_keycode - KEY_1)
+		get_viewport().set_input_as_handled()

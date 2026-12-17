@@ -402,6 +402,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Hang the cable between two posts or boxes"
 	if kind in PowerLooks.NEW and not Power.available():
 		return "This world has no spark grid"
+	if not world.isles.knows_plan(kind):
+		return world.isles.need_plan(kind)
 	var idea := Ideas.for_piece(kind)
 	if not Ideas.has(idea):
 		return Ideas.price_text(idea)
@@ -436,6 +438,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if info.slot == "edge":
 		rock_size.x = 0.24 if k.w == 2 else 3.0
 		rock_size.z = 0.24 if k.w == 3 else 3.0
+	if world.isles.blocks(rock_at, rock_size):
+		return "Leave room for the islander"
 	if world.reef.blocks_build(rock_at, rock_size, 0.0):
 		return "The rock is in the way"
 	var ground := _ground_max(at, 1.2)
@@ -634,6 +638,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return "Leave some room here"
 	if absf(pos.y - _surface_under(pos)) > 0.35:
 		return "Needs a flat place to stand"
+	if world.isles.blocks(pos, size):
+		return "Leave room for the islander"
 	if world.reef.blocks_build(pos, size, yaw):
 		return "The rock is in the way"
 	var half := size * 0.5
@@ -1070,6 +1076,11 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var peer := Net.sender()
 	var p: Player = world.players.get(peer)
 	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable":
+		return
+	if not world.isles.island_build(peer, kind, c, pos, paid, from):
+		var level := c.y if Pieces.LIST[kind].slot != "free" else 0
+		if Power.paid_for(price(kind, level), paid, from):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 		return
 	var spark_piece := kind in PowerLooks.NEW
 	if spark_piece:
@@ -1616,7 +1627,7 @@ func _trap_catch(at: Vector3) -> Dictionary:
 	var able: Array[int] = []
 	for i in FishDB.LIST.size():
 		var s := FishDB.get_species(i)
-		if not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
+		if not s.has("isle") and not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
 			able.append(i)
 	if able.is_empty():
 		return {}

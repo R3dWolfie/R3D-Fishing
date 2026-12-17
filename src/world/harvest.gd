@@ -36,6 +36,7 @@ var spots := PackedVector3Array()
 var away := {}                         # host: index -> seconds until it's back
 var _nodes: Array[Node3D] = []
 var _there := PackedByteArray()
+var _under_isles := PackedByteArray()
 var _hp := {}                          # host: index -> hits left
 var _near := {}                        # Vector2i of 8 m squares -> indices
 static var _tree_meshes := {}
@@ -56,6 +57,7 @@ func _ready() -> void:
 		kinds.append(kind)
 		spots.append(at)
 		_there.append(1)
+		_under_isles.append(0)
 		var cell := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
 		_near.get_or_add(cell, []).append(i)
 		var node := Node3D.new()
@@ -107,7 +109,7 @@ func _ready() -> void:
 
 
 func is_there(i: int) -> bool:
-	return _there[i] == 1
+	return _there[i] == 1 and _under_isles[i] == 0
 
 
 func middle(i: int) -> Vector3:
@@ -122,7 +124,7 @@ func aimed(eye: Vector3, look: Vector3) -> int:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for i: int in _near.get(c + Vector2i(dx, dz), []):
-				if _there[i] == 0:
+				if not is_there(i):
 					continue
 				var to := middle(i) - eye
 				var d := to.length()
@@ -186,6 +188,20 @@ func send_to(peer: int) -> void:
 
 func _show(i: int, on: bool) -> void:
 	_there[i] = 1 if on else 0
+	_visible_node(i, on and _under_isles[i] == 0)
+
+
+func cover_by_isles(land: IsleLand) -> void:
+	for i in spots.size():
+		var at := spots[i]
+		var island := land.which(Vector2(at.x, at.z), true)
+		var cover := island >= 0 and (at.y > -3.0 or world.terrain.height(at.x, at.z) > at.y + 0.4)
+		if int(cover) != _under_isles[i]:
+			_under_isles[i] = int(cover)
+			_visible_node(i, is_there(i))
+
+
+func _visible_node(i: int, on: bool) -> void:
 	var node := _nodes[i]
 	node.visible = on
 	node.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
@@ -198,7 +214,7 @@ func _show(i: int, on: bool) -> void:
 
 @rpc("any_peer", "reliable", "call_local")
 func request_hit(i: int, strength: int) -> void:
-	if not multiplayer.is_server() or i < 0 or i >= spots.size() or _there[i] == 0:
+	if not multiplayer.is_server() or i < 0 or i >= spots.size() or not is_there(i):
 		return
 	var p: Player = world.players.get(Net.sender())
 	if p == null or p.global_position.distance_to(spots[i]) > 9.0:
@@ -413,7 +429,7 @@ func covers(at: Vector3, r: float, trees_only := false) -> bool:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for i: int in _near.get(c + Vector2i(dx, dz), []):
-				if _there[i] == 0 or (KINDS[kinds[i]].tool != "axe" if trees_only else KINDS[kinds[i]].tool.is_empty()):
+				if not is_there(i) or (KINDS[kinds[i]].tool != "axe" if trees_only else KINDS[kinds[i]].tool.is_empty()):
 					continue
 				if Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
 					return true

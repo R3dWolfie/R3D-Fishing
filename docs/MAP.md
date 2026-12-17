@@ -25,3 +25,17 @@ Saved bases sit at real positions, and saves refer to trees and ore by number. O
 
 - don't change heights where people build
 - don't add or remove things in the middle of the `scatter(...)` list, only at the end
+
+## The inhabited islands
+
+Five islands have their own small height patches. The original `heights.bin`, `tint.bin`, caves, chart and numbered resources are kept intact. The original scenery uses those original heights to place every rock and plant before the chosen patches go on. The pack map names the islands as you find them.
+
+| Island | Default X, Z | Across the beach | Resident |
+|---|---|---|---|
+| Threadwind | −150, 40 | 39 m | Purl |
+| Kettle Bank | −65, 130 | 42 m | Marm |
+| Wickwater | 30, 268 | 48 m | Wicket |
+| Velvet Brim | 330, −60 | 40 m | Moth |
+| Bobbin Hill | 140, −125 | 40 m | Tuck |
+
+`tools/make_isles.py` bakes the patches separately. Every changed vertex is far enough inside a disc that all triangles using it stay in the disc. Spare sites keep older builds usable in place. Saves keep the site index, so keep existing entries in order when adding new ones. [Island quests](QUESTS.md) covers the residents, rewards and the save rules.

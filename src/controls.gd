@@ -19,6 +19,7 @@ const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mo
 ## How prompts in the code write a key, and the action that stands for.
 const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Tab": "log", "Wheel": "line_up"}
 
+signal photo_pressed
 signal photo_taken(path: String)
 signal menus_changed
 
@@ -168,8 +169,10 @@ func _input(event: InputEvent) -> void:
 		else:
 			_before_full = Settings.now.window
 			Settings.put("window", "full")
-	elif event.is_action_pressed("photo") and DisplayServer.get_name() != "headless":
-		take_photo()
+	elif event.is_action_pressed("photo"):
+		photo_pressed.emit()
+		if DisplayServer.get_name() != "headless":
+			take_photo()
 	elif event.is_action_pressed("hide"):
 		clean = not clean
 	elif event.is_action_pressed("sprint"):

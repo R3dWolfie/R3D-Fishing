@@ -182,6 +182,9 @@ static func _build(species: int) -> ArrayMesh:
 	var kit := MeshKit.new()
 	if s.has("model"):
 		return ModModel.build(s.model)
+	if s.has("isle"):
+		IsleFish.shape(kit, s)
+		return kit.commit()
 	match int(s.get("body", species)):
 		0: _sprat(kit, top, belly, fin)
 		1: _butterbelly(kit, top, belly, fin)

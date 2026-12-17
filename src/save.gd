@@ -52,6 +52,10 @@ var rod_paint: Array:
 		return rods[rod].paint
 	set(value):
 		rods[rod].paint = value
+var islander_book: Dictionary = {}
+var islander_payment: Dictionary = {}
+var islander_parcels: Dictionary = {}
+var islander_credit := 0
 var halls: Array = []     # caves we've set foot in, for the map
 var servers: Array = []          # [{name, address}]
 var mod_sources: Array = []      # addresses of mod lists
@@ -288,6 +292,8 @@ func can_wear(id: String) -> bool:
 	var piece: Dictionary = Wardrobe.CLOTHES.get(id, {})
 	if piece.is_empty():
 		return false
+	if piece.has("islander"):
+		return id in owned
 	if piece.has("trophy"):
 		return trophies.has(piece.trophy)
 	return not piece.has("price") or owned.has(id)
@@ -469,9 +475,9 @@ func change_bait(amount: int) -> void:
 	store()
 
 
-const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers"]
+const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"]
 ## What a server may keep for us. The rest is about this computer.
-const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers"]
+const PROFILE := ["money", "line_level", "tank_level", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "food", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"]
 
 
 func profile() -> Dictionary:
@@ -590,6 +596,9 @@ func _take_in(data: Dictionary) -> void:
 		var style := Net.tidy_rod_style({"charms": data.get("charms"), "paint": data.get("rod_paint")})
 		charms = style.charms
 		rod_paint = style.paint
+	islander_book = IsleBook.tidy(data.get("islander_book", {}))
+	islander_payment = IsleBook.tidy_payments(data.get("islander_payment", {}))
+	islander_credit = IsleBook.number(data.get("islander_credit"), 0, 1_000_000_000)
 	companion = Companion.tidy(companion)
 	fish_gifts = clampi(fish_gifts, 0, 2)
 	line_level = clampi(line_level, 0, LINES.size() - 1)

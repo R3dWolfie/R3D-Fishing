@@ -96,6 +96,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if _ship() or _sea_animals():
 		return
+	var island := player.world.isles.hands(player)
+	if island:
+		prompt = island
+		if Controls.tapped("interact"):
+			return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
@@ -387,6 +392,10 @@ func _use_piece(p: Base.Piece) -> bool:
 	var d := p.data
 	var go := Controls.tapped("interact")
 	match p.kind:
+		"isle_mailbox":
+			prompt = "E  Check the mail"
+			if go:
+				wants_panel.emit("letters", p.id)
 		"hand_crank":
 			prompt = "Hold E to crank"
 			if Controls.held("interact") and _crank_wait <= 0.0:

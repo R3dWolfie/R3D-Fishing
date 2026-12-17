@@ -30,7 +30,7 @@ func _draw() -> void:
 	if Settings.now.plates:
 		_plates()
 	if Settings.now.show_fps:
-		_text(Vector2(24, 128), "%d fps" % Engine.get_frames_per_second(), 18, UiKit.FOAM)
+		_text(Vector2(24, 128 if hud.world.isles.quests.tracked_line.is_empty() else 154), "%d fps" % Engine.get_frames_per_second(), 18, UiKit.FOAM)
 	if Settings.now.compass:
 		_compass(Vector2(mid, 34), me)
 	var food := Save.food / 100.0
@@ -85,9 +85,12 @@ func _compass(at: Vector2, me: Player) -> void:
 		if absf(off) < 1.1:
 			_text(at + Vector2(off / 1.1 * half - 20, 0), ["N", "ne", "E", "se", "S", "sw", "W", "nw"][i], 24 if i % 2 == 0 else 16, Color(UiKit.FOAM, 1.0 - absf(off) / 1.3), HORIZONTAL_ALIGNMENT_CENTER, 40)
 	var marks := [[hud.world._spawn_point(me.id), UiKit.GOLD], [Scenery.LIGHTHOUSE, UiKit.alarm()]]
+	var quest := hud.world.isles.quests.tracked_at
+	if quest.is_finite():
+		marks.append([quest, Color("9ce9da")])
 	for m: Array in marks:
 		var to: Vector3 = m[0] - me.global_position
-		if Vector2(to.x, to.z).length() < 12.0:
+		if Vector2(to.x, to.z).length() < (0.5 if m[0] == quest else 12.0):
 			continue
 		var off := wrapf(me.yaw - atan2(-to.x, -to.z), -PI, PI)
 		var x := clampf(off / 1.1, -1.08, 1.08) * half
