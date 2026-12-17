@@ -112,7 +112,7 @@ var _paint := "fur"
 var _buy: Button
 var _details: Label
 var _wallet: Label
-var _voice: Label
+var _voice: HSlider
 var _picked := ""
 var _hovered := ""
 var _hovering := false
@@ -269,6 +269,7 @@ func _add_tab(parent: Control, id: String, title: String, fill := UiKit.SEA) -> 
 	var b := _button(title, fill, 20, 4)
 	b.custom_minimum_size.y = 34
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_stretch_ratio = title.length() + 5      # long words get more room
 	b.pressed.connect(select_tab.bind(id))
 	_tabs[id] = b
 	parent.add_child(b)
@@ -324,11 +325,11 @@ func _grid(gap: int, columns := 4) -> GridContainer:
 
 
 ## A small card with a picture and a name under it.
-func _small_card(grid: GridContainer, key: String, title: String, chosen: Callable) -> void:
+func _small_card(grid: GridContainer, key: String, title: String, chosen: Callable, high := 86) -> void:
 	var b := _button("", CARD, 16, 2)
 	b.add_theme_stylebox_override("hover", _card_try)
 	b.add_theme_stylebox_override("pressed", UiKit.box(SELECTED, UiKit.good(), 2))
-	b.custom_minimum_size = Vector2(84, 86)
+	b.custom_minimum_size = Vector2(84, high)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.accessibility_name = title
 	b.pressed.connect(chosen)
@@ -338,7 +339,7 @@ func _small_card(grid: GridContainer, key: String, title: String, chosen: Callab
 	content.add_theme_constant_override("separation", -3)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 	b.add_child(content)
-	var picture := _picture(content, 60)
+	var picture := _picture(content, high - 26)
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var words := _words(title, 16)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -361,34 +362,34 @@ func _picture(parent: Control, high: float) -> TextureRect:
 func _animals() -> void:
 	var grid := _grid(6, 5)
 	for id: String in Wardrobe.ANIMALS:
-		_small_card(grid, id, Wardrobe.ANIMALS[id].name, _choose_animal.bind(id))
+		_small_card(grid, id, Wardrobe.ANIMALS[id].name, _choose_animal.bind(id), 76)
 		portraits.hang(_cards[id].picture, "texture", animal_look(id), "head")
-	var row := UiKit.row(_tray, 6)
-	var title := _words("Voice", 18)
-	title.custom_minimum_size.x = 64
-	row.add_child(title)
-	for pair: Array in [["Lower", -1], ["Higher", 1]]:
-		var b := _button(pair[0], UiKit.SEA, 18, 3)
-		b.toggle_mode = false
-		b.custom_minimum_size = Vector2(76, 30)
-		b.pressed.connect(_tune.bind(pair[1]))
-		row.add_child(b)
-		if pair[1] < 0:
-			_voice = _words("", 18)
-			_voice.custom_minimum_size.x = 84
-			_voice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			row.add_child(_voice)
-	var listen := _button("Listen", Color("d08a4a"), 18, 3)
+	_palette(PAINTS.animal)
+	var row := UiKit.row(_tray, 10)
+	row.add_child(_words("Voice", 20))
+	row.add_child(_words("Low", 17, MUTED))
+	_voice = UiKit.slider(0.0)
+	_voice.min_value = -3
+	_voice.max_value = 3
+	_voice.step = 1
+	_voice.value = Save.look_of_me.voice
+	_voice.custom_minimum_size.x = 120
+	_voice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_voice.value_changed.connect(_tune)
+	row.add_child(_voice)
+	row.add_child(_words("High", 17, MUTED))
+	var listen := _button("Listen", UiKit.SEA, 19, 4)
 	listen.toggle_mode = false
-	listen.custom_minimum_size = Vector2(90, 30)
+	listen.custom_minimum_size = Vector2(120, 34)
 	listen.pressed.connect(func() -> void: Talk.sample(Save.look_of_me))
 	row.add_child(listen)
-	_palette(PAINTS.animal)
 
 
-func _tune(by: int) -> void:
+func _tune(to: float) -> void:
 	var look := Save.look_of_me.duplicate(true)
-	look.voice = clampi(look.voice + by, -3, 3)
+	if look.voice == int(to):
+		return
+	look.voice = clampi(int(to), -3, 3)
 	Save.set_look(look)
 	Talk.sample(look)
 	_refresh()
@@ -561,10 +562,13 @@ func _palette(paints: Array) -> void:
 		_paint = paints[0]
 		var row := UiKit.row(_tray, 6)
 		for key: String in paints:
-			var b := _button(Wardrobe.PAINTS[key], Color("8a6a5c"), 18, 3)
-			b.custom_minimum_size.y = 30
+			var b := _button(Wardrobe.PAINTS[key], Color("8a6a5c"), 19, 4)
+			b.custom_minimum_size.y = 36
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.add_theme_constant_override("icon_max_width", 18)
+			# The colour sits inside the frame, with room around it.
+			for state: String in ["normal", "hover", "pressed"]:
+				b.get_theme_stylebox(state).content_margin_left = 11
+				b.get_theme_stylebox(state).content_margin_right = 11
 			b.pressed.connect(func() -> void:
 				_paint = key
 				_refresh())
@@ -580,7 +584,7 @@ func _palette(paints: Array) -> void:
 	for i in Wardrobe.COLORS.size():
 		var fill := Wardrobe.color(i)
 		var b := _button("", fill, 17, 0)
-		b.custom_minimum_size = Vector2(26, 23)
+		b.custom_minimum_size = Vector2(28, 23)
 		b.tooltip_text = Wardrobe.COLOR_NAMES[i]
 		b.accessibility_name = Wardrobe.COLOR_NAMES[i]
 		var frame := UiKit.box(fill, UiKit.INK, 0)
@@ -622,12 +626,15 @@ func _show_color(chosen: int) -> void:
 		b.set_pressed_no_signal(i == chosen)
 	for key: String in _paints:
 		_paints[key].set_pressed_no_signal(key == _paint)
-		var dot := GradientTexture2D.new()
-		dot.width = 16
-		dot.height = 16
-		dot.gradient = Gradient.new()
-		dot.gradient.colors = PackedColorArray([Wardrobe.color(Save.look_of_me[key]), Wardrobe.color(Save.look_of_me[key])])
-		_paints[key].icon = dot
+		_paints[key].icon = _swatch(Wardrobe.color(Save.look_of_me[key]))
+
+
+## A little square of a colour, with the same dark rim as everything else.
+static func _swatch(color: Color) -> ImageTexture:
+	var img := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	img.fill(UiKit.INK)
+	img.fill_rect(Rect2i(2, 2, 14, 14), color)
+	return ImageTexture.create_from_image(img)
 
 
 func _achievements() -> void:
@@ -663,7 +670,7 @@ func _refresh() -> void:
 		"animal":
 			for id: String in _cards:
 				_cards[id].button.set_pressed_no_signal(id == Save.look_of_me.animal)
-			_voice.text = ["Lowest", "Lower", "A bit low", "Normal", "A bit high", "Higher", "Highest"][Save.look_of_me.voice + 3]
+			_voice.set_value_no_signal(Save.look_of_me.voice)
 			_show_color(Save.look_of_me[_paint])
 			_show(Save.look_of_me)
 		"body", "features", "hair":

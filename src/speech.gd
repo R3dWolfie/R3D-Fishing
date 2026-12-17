@@ -119,8 +119,8 @@ func _process(delta: float) -> void:
 		_playback.play_stream(Talk.clip_for(_line.animal, beat.slot), 0.0, _db + beat.db, beat.pitch)
 	if critter != null and _next > 0:
 		var current := _line.beats[_next - 1]
-		var phase := clampf((_time - current.at) / (_line.step * 0.92), 0.0, 1.0)
-		critter.talking = sin(phase * PI) * (0.35 if current.slot >= Talk.POP else 0.9)
+		var phase := clampf((_time - current.at) / current.length, 0.0, 1.0)
+		critter.talking = sin(phase * PI) * current.loud
 	if bubble != null:
 		bubble.visible = Settings.now.bubbles and not Controls.clean and not bubble.text.is_empty()
 		_paper.visible = bubble.visible

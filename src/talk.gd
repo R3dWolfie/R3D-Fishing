@@ -1,11 +1,20 @@
 extends Node
-## The generated syllables and the timing shared by players, the shop and previews.
+## What everybody sounds like, and when: shared by players, the shop and previews.
+## People babble one syllable per letter. An animal says its own word for every word:
+## a short, a middle or a long one. tools/make_talk.py makes the sounds.
 
+const PERSON := "human"
 const LETTERS := "abcdefghijklmnopqrstuvwxyz0123456789"
 const POP := 36
 const BREATH := 37
 const SWALLOW := 38
 const SLOTS := 39
+## Clips of an animal: seconds each gets in the file, and how many there are.
+const ROOMS := [[0.30, 3], [0.56, 3], [0.92, 3], [0.16, 9]]
+const TAKES := 3                 # of each call
+const FIRST_KEY := 9             # scraps for the keyboard
+const KEYS := 8
+const GULP := 17                 # a letter taken back
 const BUS := "Animal Talk"
 const MAX_TIME := 5.0
 const WORD_SIZE := 20
@@ -17,13 +26,14 @@ class Beat:
 	var slot := POP
 	var pitch := 1.0
 	var db := 0.0
+	var length := 0.1        # how long the mouth takes
+	var loud := 0.9          # how far it opens
 	var words := ""
 
 class Phrase:
 	var animal := "otter"
 	var beats: Array[Beat] = []
 	var duration := 0.0
-	var step := 0.0
 	var skimmed := false
 
 var _banks: Dictionary[String, Array] = {}
@@ -60,17 +70,7 @@ func _ready() -> void:
 		_pending.clear()
 		set_process(false))
 	for animal: String in Wardrobe.ANIMALS:
-		var bank: AudioStreamWAV = load("res://assets/sounds/talk/%s.wav" % animal)
-		var data := bank.data
-		var size := data.size() / SLOTS
-		var clips: Array[AudioStreamWAV] = []
-		for i in SLOTS:
-			var clip := AudioStreamWAV.new()
-			clip.mix_rate = bank.mix_rate
-			clip.format = AudioStreamWAV.FORMAT_16_BITS
-			clip.data = data.slice(i * size, (i + 1) * size)
-			clips.append(clip)
-		_banks[animal] = clips
+		_banks[animal] = _cut(load("res://assets/sounds/talk/%s.wav" % animal), animal)
 	paper = _make_paper()
 	_keys = AudioStreamPlayer.new()
 	_keys.bus = BUS
@@ -78,6 +78,32 @@ func _ready() -> void:
 	add_child(_keys)
 	_preview = Speech.new()
 	add_child(_preview)
+
+
+static func _cut(bank: AudioStreamWAV, animal: String) -> Array[AudioStreamWAV]:
+	var data := bank.data
+	var sizes := PackedInt32Array()
+	if animal == PERSON:
+		sizes.resize(SLOTS)
+		sizes.fill(data.size() / SLOTS)
+	else:
+		for room: Array in ROOMS:
+			for i: int in room[1]:
+				sizes.append(floori(room[0] * bank.mix_rate) * 2)
+	var clips: Array[AudioStreamWAV] = []
+	var at := 0
+	for size in sizes:
+		# The rest of its room is silence.
+		var end := at + size
+		while end - 128 > at and data.decode_s16(end - 2) == 0 and data.decode_s16(end - 128) == 0:
+			end -= 128
+		var clip := AudioStreamWAV.new()
+		clip.mix_rate = bank.mix_rate
+		clip.format = AudioStreamWAV.FORMAT_16_BITS
+		clip.data = data.slice(at, end)
+		clips.append(clip)
+		at += size
+	return clips
 
 
 func _changed(key: String) -> void:
@@ -117,7 +143,7 @@ func nearby(world: World, speaker: Player) -> bool:
 
 func sample(look: Dictionary) -> void:
 	if enabled():
-		_preview.say("Maloop deya", look, -18.0)
+		_preview.say("Hi! What a wonderful fish", look, -18.0)
 
 
 func queue_chat(world: World, id: int, text: String) -> void:
@@ -164,6 +190,8 @@ func _typing(event: InputEvent, field: LineEdit, in_chat: bool) -> void:
 	var slot := SWALLOW if back else _slot(glyph)
 	if slot < 0:
 		return
+	if look.animal != PERSON:
+		slot = GULP if back else FIRST_KEY + slot % KEYS
 	var high := _capital(glyph)
 	var pitch := _personal_pitch(look) * (1.085 if high else 1.0)
 	if not _keys.playing:
@@ -191,7 +219,7 @@ func _capital(glyph: String) -> bool:
 
 
 func _personal_pitch(look: Dictionary) -> float:
-	return pow(2.0, float(look.voice) / 12.0)
+	return pow(2.0, float(look.voice) / 8.0)
 
 
 func phrase(text: String, raw_look: Dictionary) -> Phrase:
@@ -200,11 +228,11 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 	out.animal = look.animal
 	if not _banks.has(out.animal):
 		return out
-	var length := clip_for(out.animal, 0).get_length()
-	out.step = 1.0 / lerpf(18.0, 14.0, inverse_lerp(0.066, 0.105, length))
 	text = text.left(Chat.MOST).strip_edges()
+	var base := _personal_pitch(look)
 	var words: Array[PackedStringArray] = []
-	var cost := 0
+	var times := PackedFloat32Array()
+	var cost := 0.0
 	var ascii := text.length() == text.to_utf8_buffer().size()
 	for word: RegExMatch in _words.search_all(text):
 		var glyphs := PackedStringArray()
@@ -216,21 +244,24 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 				if _silent.search(value) == null:
 					glyphs.append(value)
 		if not glyphs.is_empty():
+			var said := Phrase.new()
+			said.animal = out.animal
+			var time := _say_word(said, glyphs, 0.0, base)
 			words.append(glyphs)
-			cost += mini(glyphs.size(), WORD_SIZE) + 1
-	var budget := floori((MAX_TIME - 0.20) / out.step)
-	var third := budget / 3
-	var used := 0
+			times.append(time)
+			cost += time
+	var budget := MAX_TIME - 0.35
+	var third := budget / 3.0
+	var used := 0.0
 	var last_word := -1
 	var page := ""
 	var at := 0.0
-	var base := _personal_pitch(look)
 	for i in words.size():
 		var glyphs := words[i]
-		var next := used + mini(glyphs.size(), WORD_SIZE) + 1
-		# Read three stretches of whole words, ending at the end of the message.
+		var next := used + times[i]
+		# Say three stretches of whole words, ending at the end of the message.
 		var keep := cost <= budget or next <= third or cost - used <= third
-		keep = keep or (used >= (cost - third) / 2 and next <= (cost + third) / 2)
+		keep = keep or (used >= (cost - third) / 2.0 and next <= (cost + third) / 2.0)
 		used = next
 		if not keep:
 			out.skimmed = true
@@ -239,51 +270,82 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 		if glyphs.size() > WORD_SIZE:
 			out.skimmed = true
 			word = "".join(glyphs.slice(0, 12)) + "…" + "".join(glyphs.slice(-7))
-			var spread := PackedStringArray()
-			for j in WORD_SIZE:
-				spread.append(glyphs[roundi(float(j) * (glyphs.size() - 1) / (WORD_SIZE - 1))])
-			glyphs = spread
-		if last_word >= 0:
-			at += out.step * 0.46
 		if i > last_word + 1:
 			word = "… " + word
 		last_word = i
 		page = word if page.length() + word.length() + 1 > PAGE_SIZE or page.is_empty() else page + " " + word
-		var first := true
-		for glyph: String in glyphs:
-			var slot := _slot(glyph)
-			if glyph in [".", "?", "!", "…"]:
-				at += out.step * 0.50
-				continue
-			if glyph in [",", ":", ";"]:
-				slot = BREATH
-			var beat := Beat.new()
-			beat.at = at
-			beat.slot = slot
-			beat.pitch = base * (1.0 + 0.022 * sin(out.beats.size() * 2.4))
-			if _capital(glyph):
-				beat.pitch *= 1.085
-				beat.db += 1.8
-			if slot == BREATH:
-				beat.db -= 7.0
-			if first:
-				beat.words = page
-				first = false
-			out.beats.append(beat)
-			at += out.step
+		var first := out.beats.size()
+		at = _say_word(out, glyphs, at, base)
 		# A line of punctuation alone still needs a little voice and a bubble.
-		if first:
-			var beat := Beat.new()
-			beat.at = at
-			beat.words = page
-			beat.pitch = base
-			out.beats.append(beat)
+		if first == out.beats.size() and (first == 0 or i == words.size() - 1):
+			_add_beat(out, POP if out.animal == PERSON else 0, at, base)
+			at += out.beats[-1].length
+		if first < out.beats.size():
+			out.beats[first].words = page
 	_prosody(out, text)
-	out.duration = at
 	if not out.beats.is_empty():
 		var last := out.beats[-1]
 		out.duration = maxf(at, last.at + clip_for(out.animal, last.slot).get_length() / last.pitch)
 	return out
+
+
+func _add_beat(line: Phrase, slot: int, at: float, pitch: float) -> Beat:
+	var beat := Beat.new()
+	beat.at = at
+	beat.slot = slot
+	beat.pitch = pitch * (1.0 + 0.022 * sin(line.beats.size() * 2.4))
+	beat.length = clip_for(line.animal, slot).get_length() / beat.pitch
+	line.beats.append(beat)
+	return beat
+
+
+## Adds the sounds for one word. Returns when the next one can start.
+func _say_word(line: Phrase, glyphs: PackedStringArray, at: float, pitch: float) -> float:
+	if line.animal == PERSON:
+		return _spell(line, glyphs, at, pitch)
+	var letters := 0
+	var capitals := 0
+	for glyph: String in glyphs:
+		if glyph not in [".", "?", "!", "…", ",", ":", ";"] and _slot(glyph) >= 0:
+			letters += 1
+			capitals += int(_capital(glyph))
+	var rest := 0.09 if glyphs[-1] in [".", "?", "!", "…", ",", ":", ";"] else 0.0
+	if letters == 0:
+		return at + rest
+	# The same word always sounds the same.
+	var size := 0 if letters <= 3 else (1 if letters <= 7 else 2)
+	var beat := _add_beat(line, size * TAKES + absi("".join(glyphs).to_lower().hash()) % TAKES, at, pitch)
+	if capitals > 0:
+		beat.pitch *= 1.085
+		beat.db += 1.8
+	return at + beat.length * 0.94 + 0.035 + rest
+
+
+func _spell(line: Phrase, glyphs: PackedStringArray, at: float, pitch: float) -> float:
+	const STEP := 0.0625
+	if glyphs.size() > WORD_SIZE:
+		var spread := PackedStringArray()
+		for j in WORD_SIZE:
+			spread.append(glyphs[roundi(float(j) * (glyphs.size() - 1) / (WORD_SIZE - 1))])
+		glyphs = spread
+	for glyph: String in glyphs:
+		var slot := _slot(glyph)
+		if glyph in [".", "?", "!", "…"]:
+			at += STEP * 0.50
+			continue
+		if glyph in [",", ":", ";"]:
+			slot = BREATH
+		var beat := _add_beat(line, slot, at, pitch)
+		beat.length = STEP * 0.92
+		if _capital(glyph):
+			beat.pitch *= 1.085
+			beat.db += 1.8
+		if slot == BREATH:
+			beat.db -= 7.0
+		if slot >= POP:
+			beat.loud = 0.35
+		at += STEP
+	return at + STEP * 0.46
 
 
 func _prosody(line: Phrase, text: String) -> void:
@@ -291,7 +353,7 @@ func _prosody(line: Phrase, text: String) -> void:
 	var trailing := text.ends_with("...") or ending == "…"
 	if ending not in ["?", "!"] and not trailing:
 		return
-	var count := mini(6, line.beats.size())
+	var count := mini(6 if line.animal == PERSON else 2, line.beats.size())
 	for i in count:
 		var beat := line.beats[line.beats.size() - count + i]
 		var progress := float(i + 1) / count

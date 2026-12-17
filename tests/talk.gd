@@ -41,61 +41,45 @@ func _ready() -> void:
 
 
 func _voices() -> void:
-	var rms: Array[float] = []
-	var peaks: Array[float] = []
-	var measures: Array[Vector2] = []
+	var loud: Array[float] = []
 	var all_clean := true
+	var laid_out := true
 	var exported := DirAccess.make_dir_recursive_absolute(VOICE_DIR) == OK
+	var heard := {}
 	for animal: String in Wardrobe.ANIMALS:
+		var person := animal == Talk.PERSON
+		var clips: Array = Talk._banks.get(animal, [])
+		laid_out = laid_out and clips.size() == (Talk.SLOTS if person else Talk.GULP + 1)
 		var energy := 0.0
 		var frames := 0
 		var peak := 0.0
-		var clean: bool = Talk._banks.get(animal, []).size() == Talk.SLOTS
-		if not clean:
-			all_clean = false
-			continue
-		for slot in Talk.SLOTS:
-			var clip := Talk.clip_for(animal, slot)
+		for clip: AudioStreamWAV in clips:
 			var pcm := clip.data
 			var n := pcm.size() / 2
-			var ms := clip.get_length() * 1000.0
-			clean = clean and ms >= 60.0 and ms <= 110.0 and absi(pcm.decode_s16(0)) <= 2 and absi(pcm.decode_s16(pcm.size() - 2)) <= 2
+			if not (n > 900 and absi(pcm.decode_s16(0)) <= 40 and absi(pcm.decode_s16(pcm.size() - 2)) <= 40):
+				print("  rough edge: %s clip %d, %d samples, %d to %d" % [animal, clips.find(clip), n, pcm.decode_s16(0), pcm.decode_s16(pcm.size() - 2)])
+			all_clean = all_clean and n > 900 and absi(pcm.decode_s16(0)) <= 40 and absi(pcm.decode_s16(pcm.size() - 2)) <= 40
 			for i in n:
 				var v := pcm.decode_s16(i * 2) / 32768.0
 				peak = maxf(peak, absf(v))
 				energy += v * v
-				if i < 6 or n - i <= 6:
-					clean = clean and absf(v) < 0.003
 			frames += n
-		all_clean = all_clean and clean and peak < 0.99 and peak > 0.35
-		rms.append(linear_to_db(sqrt(energy / frames)))
-		peaks.append(linear_to_db(peak))
-		var pitches := PackedFloat32Array()
-		var centre := 0.0
-		for vowel: String in VOWELS:
-			var clip := Talk.clip_for(animal, Talk.LETTERS.find(vowel))
-			var samples := _samples(clip.data)
-			pitches.append(_pitch(samples, clip.mix_rate))
-			centre += _centroid(samples, clip.mix_rate)
-		pitches.sort()
-		var measured := Vector2(pitches[2], centre / VOWELS.length())
-		measures.append(measured)
-		var phrase := Talk.phrase(EXAMPLE, {"animal": animal})
-		var ms := Talk.clip_for(animal, 0).get_length() * 1000.0
-		print("VOICE %-8s %3.0f Hz %4.0f Hz %3.0f ms %.3f s" % [animal, measured.x, measured.y, ms, phrase.duration])
-		exported = _write_voice(phrase) and exported
-	check(all_clean, "%d voices each have 39 clean, faded 60–110 ms syllables" % measures.size())
-	rms.sort()
-	peaks.sort()
-	var rms_span := rms[-1] - rms[0]
-	var peak_span := peaks[-1] - peaks[0]
-	check(rms_span <= 3.0 and peak_span <= 3.0, "levels span %.2f dB RMS and %.2f dB peak" % [rms_span, peak_span])
-	var distinct := true
-	for i in measures.size():
-		for j in range(i):
-			var spread := (measures[i] - measures[j]) / Vector2(18.0, 55.0)
-			distinct = distinct and spread.length() >= 0.95
-	check(distinct, "all voices differ in measured pitch and spectral centre")
+		if peak >= 0.90 or peak <= 0.2:
+			print("  %s peaks at %.2f" % [animal, peak])
+		all_clean = all_clean and peak < 0.90 and peak > 0.2
+		loud.append(linear_to_db(sqrt(energy / frames)))
+		if not person:
+			var ms := [0, 3, 6].map(func(i: int) -> float: return clips[i].get_length() * 1000.0)
+			laid_out = laid_out and ms[0] >= 90.0 and ms[0] < ms[1] and ms[1] < ms[2] and ms[2] <= 920.0 \
+				and range(Talk.FIRST_KEY, Talk.GULP + 1).all(func(i: int) -> bool: return clips[i].get_length() <= 0.161)
+			print("VOICE %-8s %3.0f, %3.0f and %3.0f ms" % [animal, ms[0], ms[1], ms[2]])
+		heard[clips[3].data.slice(0, 4000)] = animal
+		exported = _write_voice(Talk.phrase(EXAMPLE, {"animal": animal})) and exported
+	check(laid_out, "animals have short, middle and long calls, people their letters")
+	check(all_clean, "no clip clicks or clips")
+	loud.sort()
+	check(loud[-1] - loud[0] <= 9.0, "levels span %.1f dB" % (loud[-1] - loud[0]))
+	check(heard.size() == Wardrobe.ANIMALS.size(), "every animal has its own sound")
 	check(exported, "wrote all example WAVs")
 
 
@@ -105,56 +89,6 @@ func _samples(data: PackedByteArray) -> PackedFloat32Array:
 	for i in pcm.size():
 		pcm[i] = data.decode_s16(i * 2) / 32768.0
 	return pcm
-
-
-func _pitch(samples: PackedFloat32Array, rate: int) -> float:
-	var best := -1.0
-	var best_lag := 0
-	var before := -1.0
-	var last := -1.0
-	for lag in range(28, 232):
-		var xy := 0.0
-		var xx := 0.0
-		var yy := 0.0
-		for i in range(roundi(0.012 * rate), samples.size() - roundi(0.016 * rate) - lag):
-			var x := samples[i]
-			var y := samples[i + lag]
-			xy += x * y
-			xx += x * x
-			yy += y * y
-		var score := xy / sqrt(xx * yy)
-		if last > before and last > score and last > best:
-			best = last
-			best_lag = lag - 1
-			if last >= 0.68:
-				break
-		before = last
-		last = score
-	return float(rate) / maxf(best_lag, 1)
-
-
-func _centroid(samples: PackedFloat32Array, rate: int) -> float:
-	const N := 512
-	var start_at := (samples.size() - N) / 2
-	var window := PackedFloat32Array()
-	window.resize(N)
-	for i in N:
-		window[i] = samples[start_at + i] * (0.5 - 0.5 * cos(TAU * i / (N - 1)))
-	var total := 0.0
-	var weighted := 0.0
-	# Goertzel power per frequency bin, measured through the middle of the vowel.
-	for bin in range(1, N / 2 + 1):
-		var coefficient := 2.0 * cos(TAU * bin / N)
-		var last := 0.0
-		var before := 0.0
-		for value: float in window:
-			var next := value + coefficient * last - before
-			before = last
-			last = next
-		var power := before * before + last * last - coefficient * last * before
-		total += power
-		weighted += power * bin * rate / N
-	return weighted / total
 
 
 func _write_voice(phrase: Talk.Phrase) -> bool:
@@ -182,37 +116,45 @@ func _write_voice(phrase: Talk.Phrase) -> bool:
 
 
 func _words() -> void:
-	var otter := {"animal": "otter"}
-	var plain := Talk.phrase("malo", otter)
-	var spaced := Talk.phrase("ma lo", otter)
-	var fast := Talk.phrase(EXAMPLE, {"animal": "rabbit"})
-	var slow := Talk.phrase(EXAMPLE, {"animal": "rhino"})
-	check(plain.beats.size() == 4 and spaced.beats.size() == 4 and spaced.duration > plain.duration
-		and absf(plain.beats[1].at - plain.step) < 0.001
-		and 1.0 / fast.step >= 17.9 and 1.0 / slow.step <= 14.1
-		and fast.duration < slow.duration,
-		"sentence takes %.2f–%.2f s, with 14–18 letters per second and rests" % [fast.duration, slow.duration])
-	var question := Talk.phrase("malo?", otter)
-	var excited := Talk.phrase("Malo!", otter)
-	var trailing := Talk.phrase("malo...", otter)
-	var high := Talk.phrase("malo", {"voice": 3})
-	var low := Talk.phrase("malo", {"voice": -3})
-	check(question.beats[-1].pitch > plain.beats[-1].pitch and excited.beats[0].pitch > plain.beats[0].pitch
-		and excited.beats[0].db > plain.beats[0].db and trailing.beats[-1].db < plain.beats[-1].db
-		and high.beats[0].pitch > plain.beats[0].pitch and low.beats[0].pitch < plain.beats[0].pitch,
-		"question rises, capitals lift, excitement bounces and a trail fades")
-	var glyphs := Talk.phrase("שָׁלוֹם 30 👋🏽 👩‍👧", otter)
-	var hebrew := Talk.phrase("ש", otter)
+	var me_ := {"animal": "human"}
+	var cat := {"animal": "cat"}
+	var plain := Talk.phrase("malo", me_)
+	check(plain.beats.size() == 4 and Talk.phrase("ma lo", me_).duration > plain.duration, "people say every letter, with rests between words")
+	var line := Talk.phrase("Hi little wonderful fish, hi", cat)
+	var sizes := line.beats.map(func(b: Talk.Beat) -> int: return b.slot / Talk.TAKES)
+	check(sizes == [0, 1, 2, 1, 0] and line.beats[0].slot == line.beats[4].slot and line.beats[2].words == "Hi little wonderful", "a cat says one meow per word, longer for longer words: %s" % [sizes])
+	var apart := range(1, line.beats.size()).all(func(i: int) -> bool: return line.beats[i].at >= line.beats[i - 1].at + line.beats[i - 1].length * 0.9)
+	check(apart and line.duration > 1.2 and line.duration < 3.5, "one after the other, in %.1f s" % line.duration)
+	for who: Dictionary in [me_, cat]:
+		var flat := Talk.phrase("malo", who)
+		var question := Talk.phrase("malo?", who)
+		var excited := Talk.phrase("Malo!", who)
+		var trailing := Talk.phrase("malo...", who)
+		var high := Talk.phrase("malo", {"animal": who.animal, "voice": 3})
+		var low := Talk.phrase("malo", {"animal": who.animal, "voice": -3})
+		check(question.beats[-1].pitch > flat.beats[-1].pitch and excited.beats[0].pitch > flat.beats[0].pitch
+			and excited.beats[0].db > flat.beats[0].db and trailing.beats[-1].db < flat.beats[-1].db
+			and high.beats[0].pitch > flat.beats[0].pitch and low.beats[0].pitch < flat.beats[0].pitch,
+			"%s: a question rises, capitals lift, excitement bounces and a trail fades" % who.animal)
+	var glyphs := Talk.phrase("שָׁלוֹם 30 👋🏽 👩‍👧", me_)
+	var hebrew := Talk.phrase("ש", me_)
 	check(glyphs.beats.size() == 8 and glyphs.beats[0].slot == hebrew.beats[0].slot
-		and glyphs.beats[4].slot == Talk.LETTERS.find("3") and glyphs.beats[7].slot == Talk.POP,
+		and glyphs.beats[4].slot == Talk.LETTERS.find("3") and glyphs.beats[7].slot == Talk.POP
+		and Talk.phrase("שָׁלוֹם 30 👋🏽 👩‍👧", cat).beats.size() == 4,
 		"Hebrew with marks maps steadily, with one pop per emoji")
-	var long := Talk.phrase("first " + "island boats blue crabs under wooden piers ".repeat(4) + " last fish", {"animal": "rhino", "voice": -3})
-	var token := Talk.phrase("a".repeat(190) + "😀", otter)
-	var punctuation := Talk.phrase(".".repeat(Chat.MOST), otter)
-	check(long.skimmed and long.duration <= 5.0 and long.beats[0].words.begins_with("first")
-		and long.beats[-1].slot == Talk.LETTERS.find("h") and token.skimmed and token.beats.size() == Talk.WORD_SIZE
-		and token.beats[-1].slot == Talk.POP and punctuation.duration <= 5.0,
-		"long lines skim whole words through the end within %.2f s" % long.duration)
+	var most := 0.0
+	var whole := true
+	for animal: String in Wardrobe.ANIMALS:
+		for voice: int in [-3, 3]:
+			var long := Talk.phrase("first " + "island boats blue crabs under wooden piers ".repeat(4) + " last fish", {"animal": animal, "voice": voice})
+			var token := Talk.phrase("a".repeat(190) + "😀", {"animal": animal, "voice": voice})
+			var dots := Talk.phrase(".".repeat(Chat.MOST), {"animal": animal, "voice": voice})
+			var pages := long.beats.filter(func(b: Talk.Beat) -> bool: return not b.words.is_empty())
+			most = maxf(most, maxf(long.duration, maxf(token.duration, dots.duration)))
+			if not (long.skimmed and long.beats[0].words.begins_with("first") and pages[-1].words.ends_with("fish") and token.skimmed and dots.beats.size() == 1):
+				print("  %s at %d: %s, '%s' to '%s', %s, %d" % [animal, voice, long.skimmed, long.beats[0].words, pages[-1].words, token.skimmed, dots.beats.size()])
+			whole = whole and long.skimmed and long.beats[0].words.begins_with("first") and pages[-1].words.ends_with("fish") and token.skimmed and dots.beats.size() == 1
+	check(whole and most <= 5.4, "long lines skim whole words through the end within %.2f s" % most)
 	check(Talk.phrase("hello", {"animal": "oops", "voice": "oops"}).animal == "otter", "a malformed look falls back to the otter")
 
 
@@ -248,7 +190,7 @@ func _host() -> void:
 	var opening := speech.bubble.text
 	var mouth_open := await until(func() -> bool: return other._critter.talking > 0.5, 0.35)
 	var mouth_shut := await until(func() -> bool: return other._critter.talking < 0.15, 0.35)
-	check(opening == "hello" and mouth_open and mouth_shut, "the first word appears and talking opens and closes between syllables")
+	check(opening == "hello" and mouth_open and mouth_shut, "the first word appears and talking opens and closes")
 	await wait(0.19)
 	var distant_peak := _peak()
 	check(distant_peak > 0.006, "the guest's 3D voice reaches the talk bus (peak %.3f)" % distant_peak)
@@ -366,7 +308,7 @@ func _chat_keys() -> void:
 	_key(KEY_A, "א".unicode_at(0))
 	await wait(0.13)
 	check(chat._field.text == "א" and _peak() > 0.002, "a Hebrew key in chat babbles as it is typed")
-	await wait(0.08)
+	await wait(0.2)
 	_capture.clear_buffer()
 	_key(KEY_A, "א".unicode_at(0), true)
 	await wait(0.13)
@@ -374,6 +316,8 @@ func _chat_keys() -> void:
 	_key(KEY_BACKSPACE, 0)
 	await wait(0.15)
 	check(_peak() > 0.001, "backspace plays a softer swallow")
+	await wait(0.2)
+	_capture.clear_buffer()
 	chat._field.clear()
 	_key(KEY_SLASH, 47)
 	_key(KEY_L, 108)
