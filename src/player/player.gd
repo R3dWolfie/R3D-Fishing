@@ -49,6 +49,7 @@ var _pull := 0.0                 # seconds left of pulling ourselves out of the 
 var _pull_from := Vector3.ZERO
 var _pull_to := Vector3.ZERO
 var frozen := false
+var riding: Sealife.Beast = null   # holding on to something big
 var shake := 0.0
 var kick := Vector2.ZERO
 var camera: Camera3D
@@ -222,6 +223,7 @@ func teleport(to: Vector3) -> void:
 	global_position = to
 	velocity = Vector3.ZERO
 	_pull = 0.0
+	riding = null
 	reset_physics_interpolation()
 
 
@@ -236,6 +238,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not local:
+		return
+	if riding != null:
+		_ride(delta)
 		return
 	if asleep or sitting:
 		velocity = Vector3.ZERO
@@ -359,6 +364,33 @@ func _pull_up(delta: float) -> void:
 	velocity = Vector3.ZERO
 	if _pull <= 0.0:
 		swimming = false
+
+
+func hold_on(b: Sealife.Beast) -> void:
+	angler.cancel()
+	riding = b
+
+
+func let_go() -> void:
+	if riding == null:
+		return
+	riding = null
+	swimming = true
+	# Up and away from under its wings, and with some of its speed.
+	velocity = look_basis() * Vector3.FORWARD * 2.5 + Vector3(0, 1.5, 0)
+
+
+## Being carried. Air still counts, so let go in time.
+func _ride(delta: float) -> void:
+	var to := world.sealife.seat(riding)
+	if frozen or to.distance_to(global_position) > 12.0 or world.is_rock(to) or not world.base.is_wet(to):
+		let_go()
+		return
+	global_position = global_position.lerp(to, 1.0 - exp(-7.0 * delta))
+	velocity = Vector3.ZERO
+	swimming = true
+	_breathe(delta)
+	_get_hungry(delta)
 
 
 func _climb(move: Vector2) -> bool:

@@ -32,6 +32,17 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--from="):
 			first = arg.trim_prefix("--from=").to_int()
+	if first >= 100:
+		# The big ones, from above and from the side.
+		cam.size = 4.6
+		for n in 3:
+			for side in 2:
+				var mi := MeshInstance3D.new()
+				mi.mesh = Sealife.mesh_of(["manta", "turtle", "whale"][n])
+				mi.material_override = mat
+				mi.position = Vector3(-2.7 + n * 2.7, 1.1 if side else -1.2, 0)
+				mi.basis = (Basis(Vector3.RIGHT, 0.9) * Basis(Vector3.UP, PI * 0.75) if side else Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.UP, PI * 0.62)).scaled(Vector3.ONE * (1.1 if n != 2 else 2.0))
+				add_child(mi)
 	for i in range(first, mini(first + 8, FishDB.LIST.size())):
 		var n := i - first
 		var at := Vector3(-3.45 + (n % 4) * 2.3, 1.55 - (n / 4) * 2.6, 0)

@@ -75,10 +75,21 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
 			player.stand_up()
 		return
+	if player.riding != null:
+		prompt = "E  Let go"
+		if Controls.tapped("interact") or Controls.tapped("up"):
+			player.let_go()
+		return
 	if player.asleep:
 		prompt = "E  Get up"
 		if Controls.tapped("interact"):
 			get_up()
+		return
+	var beast := player.world.sealife.near(player.eye()) if player.swimming else null
+	if beast != null:
+		prompt = "E  Hold on to the %s" % Sealife.name_of(beast)
+		if Controls.tapped("interact"):
+			player.hold_on(beast)
 		return
 	var piece := aimed_piece()
 	if player.held == "bucket" and not player.swimming:

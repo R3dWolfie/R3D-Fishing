@@ -26,6 +26,7 @@ var shoal := Shoal.new()
 var lurker := Lurker.new()
 var goal := Goal.new()
 var wildlife := Wildlife.new()
+var sealife := Sealife.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -42,13 +43,13 @@ var _drip_left := 3.0
 
 
 func _ready() -> void:
-	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal], ["Wildlife", wildlife]]:
+	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal], ["Wildlife", wildlife], ["Sealife", sealife]]:
 		pair[1].name = pair[0]
 	scenery.terrain = terrain
 	caves.terrain = terrain
-	for n: Node in [harvest, base, beds, shoal, lurker, goal, wildlife]:
+	for n: Node in [harvest, base, beds, shoal, lurker, goal, wildlife, sealife]:
 		n.set("world", self)
-	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife]:
+	for n: Node in [terrain, caves, ocean, scenery, mood, clock, base, harvest, beds, shoal, lurker, goal, wildlife, sealife]:
 		add_child(n)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0

@@ -7,6 +7,7 @@ instance uniform float swim_amount = 0.12;
 instance uniform float body_length = 1.0;
 instance uniform float flap = 0.0;
 instance uniform float spin = 0.0;
+instance uniform float wave = 0.0;          // up and down, for things with flat tails
 uniform float glow_strength = 3.0;
 
 void vertex() {
@@ -18,6 +19,7 @@ void vertex() {
 	}
 	float out_ = max(0.0, abs(VERTEX.x) / body_length - 0.08);
 	VERTEX.y += sin(swim_phase * 0.6 - out_ * 3.0) * flap * out_ * body_length;
+	VERTEX.y += sin(swim_phase * 0.6 - along * 4.0) * wave * along * along * body_length;
 	VERTEX.x += sin(swim_phase - along * 5.0) * swim_amount * body_length * along * along;
 }
 

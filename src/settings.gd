@@ -28,7 +28,7 @@ const ROWS := [
 	{"key": "plants", "page": "Picture", "name": "Grass and flowers", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.1, "show": "%d%%", "times": 100.0, "about": "Only the ones for show. Anything you can pick always stays"},
 	{"key": "glow", "page": "Picture", "name": "Glow", "kind": "toggle", "base": true, "about": "Soft light around lamps, crystals and glowing fish"},
 	{"key": "haze", "page": "Picture", "name": "Deep water haze", "kind": "toggle", "base": true, "about": "Lamp beams and glowing things light up the water around them"},
-	{"key": "wildlife", "page": "Picture", "name": "Butterflies and birds", "kind": "toggle", "base": true, "about": "Butterflies, fireflies, gulls and crabs"},
+	{"key": "wildlife", "page": "Picture", "name": "Company", "kind": "toggle", "base": true, "about": "Butterflies, gulls, manta rays, turtles, jellyfish and clouds of tiny fish"},
 	{"key": "show_fps", "page": "Picture", "name": "Show frame rate", "kind": "toggle", "base": false, "about": "A small number in the corner"},
 	# Sound
 	{"key": "volume", "page": "Sound", "name": "Everything", "kind": "slider", "base": 0.8, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "All sound in the game"},

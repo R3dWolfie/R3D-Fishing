@@ -106,6 +106,39 @@ func _ready() -> void:
 			await wait(0.5)
 			await snap(plan[0])
 			main.hud.panels.close()
+	for plan: Array in [["life_manta", "manta", 0, Vector3(3.2, 1.6, -4.2), Vector3(0, -0.2, 0)], ["life_under", "manta", 3, Vector3(1.0, -3.4, -3.6), Vector3.ZERO], ["life_turtle", "turtle", 0, Vector3(1.8, 0.8, -2.0), Vector3.ZERO], ["life_giant", "giant", 0, Vector3(6.0, 1.0, -8.0), Vector3.ZERO], ["life_whale", "whale", 0, Vector3(16.0, -2.0, -22.0), Vector3.ZERO]]:
+		if not wanted(plan[0]):
+			continue
+		var list := world.sealife.beasts.filter(func(x: Sealife.Beast) -> bool: return x.kind == plan[1])
+		var beast: Sealife.Beast = list[plan[2] % list.size()]
+		Clock.now = Clock.DAY * 0.3
+		me().hold("hammer")
+		me().set_physics_process(false)
+		# The clock runs while the picture is being made, so aim at where it will be.
+		var pose := world.sealife.pose(beast, Clock.now + 0.5)
+		me().teleport(pose * plan[3])
+		face(pose * plan[4])
+		await wait(0.45)
+		await snap(plan[0])
+	if wanted("life_ride"):
+		me().hold("hammer")
+		me().set_physics_process(true)
+		Clock.now = Clock.DAY * 0.3
+		me().teleport(world.sealife.seat(world.sealife.beasts[0]))
+		me().hold_on(world.sealife.beasts[0])
+		await wait(0.8)
+		me().yaw = world.sealife.beasts[0].node.rotation.y + 0.15
+		me().pitch = -0.32
+		await wait(0.3)
+		await snap("life_ride")
+		me().let_go()
+	me().set_physics_process(false)
+	if wanted("life_jelly"):
+		await view("life_jelly", Vector3(-8, -22, -100), Vector3(6, -20, -112), 0.3, "hammer")
+	if wanted("life_swarm"):
+		var sw := world.sealife._swarms[0]
+		await view("life_swarm", sw.position + Vector3(4.5, 0.6, 4.5), sw.position, 0.3, "hammer")
+	me().set_physics_process(true)
 	for page: String in Settings.PAGES:
 		var title := "set_" + page.to_lower()
 		if wanted(title):
