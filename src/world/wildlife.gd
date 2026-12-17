@@ -96,7 +96,9 @@ func _process(delta: float) -> void:
 	if _place_left <= 0.0:
 		_place_left = 0.35
 		_settle(_wings, eye, not under and day, 24.0, 1.6, 30.0)
-		_settle(_sparks, eye, not under and not day, 26.0, 1.2, 30.0)
+		var flies := Seasons.fireflies(SeasonSky.weights, FIREFLIES)
+		_settle(_sparks.slice(0, flies), eye, not under and Seasons.firefly_time(SeasonSky.weights), 26.0, 1.2, 30.0)
+		_settle(_sparks.slice(flies), eye, false, 26.0, 1.2, 30.0)
 		_settle(_crabs, eye, not under and day, 22.0, 0.25, 1.3)
 	for i in _wings.size():
 		if _wings[i].visible:

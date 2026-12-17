@@ -18,7 +18,9 @@ uniform float wind_anchor = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 #include "answer.gdshaderinc"
 #include "wind.gdshaderinc"
+#include "season.gdshaderinc"
 instance uniform bool wind_shelter = false;
+instance uniform bool snow_cap = false;                                    // roofs hold a little snow
 instance uniform float rope_slack = 0.2;
 instance uniform vec4 paint : source_color = vec4(1.0, 1.0, 1.0, 0.0);   // a is how much
 instance uniform vec4 paint_trim : source_color = vec4(1.0, 1.0, 1.0, 0.0);
@@ -104,6 +106,18 @@ void fragment() {
 	float grain = dot(c, vec3(0.3, 0.59, 0.11));
 	vec4 coat = mix(paint, paint_trim, step(0.5, trim_region));
 	c = mix(c, coat.rgb * clamp(0.45 + grain * 1.35, 0.0, 1.15), coat.a * step(0.99, COLOR.a));
+	if ((deform == PALM || deform == PINE || deform == STEM) && COLOR.a > 0.99) {
+		// Leaves follow the seasons, and some trees blossom in spring.
+		float spot = season_hash(MODEL_MATRIX[3].xz);
+		c = season_leaf(c, spot, deform == PINE ? 0.2 : 1.0, 0.0);
+		c = season_blossom(c, where, deform == PINE ? spot - 0.35 : spot);
+		if (deform == PINE && season_snow > 0.01) {
+			float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + 0.4 * step(0.45, season_hash(floor(where.xz * 1.6) + floor(where.y * 1.6)));
+			c = season_snow_on(c, up, season_snow * 1.3);
+		}
+	} else if (snow_cap && season_snow > 0.01) {
+		c = season_snow_on(c, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + 0.35, season_snow * 1.4);
+	}
 	ALBEDO = c * tint.rgb;
 	ROUGHNESS = 1.0;
 	EMISSION = c * (1.0 - COLOR.a) * glow_strength * (1.0 + 3.0 * lit) + answer_light(where, c);

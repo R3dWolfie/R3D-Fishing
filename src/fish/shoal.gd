@@ -298,6 +298,7 @@ func _lure(p: Player) -> void:
 		if d > reach * (1.3 if favoured else 1.0) * (1.45 if baited else 1.0) or (caved and not _clear(f.pos, p.hook)):
 			continue
 		var score := d - (40.0 if s.glow else 0.0) - (4.0 if favoured else 0.0) - (10.0 if baited else 0.0) + rng.randf_range(0, 8)
+		score -= Seasons.fish_pull(s.id)        # this season's fish come a little sooner
 		if score < best_score:
 			best_score = score
 			best = f

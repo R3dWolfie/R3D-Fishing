@@ -10,6 +10,7 @@ static var _current: WeakRef
 
 var world: World
 var amount := 0.0
+var snow := 0.0                  # 1 while showers fall as snow
 var _roof_tops: Dictionary = {}
 var _origin := Vector2i(9999, 9999)
 var _map := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
@@ -175,10 +176,12 @@ func _ready() -> void:
 
 func advance(delta: float, at: Vector3, dry: bool) -> void:
 	var current := intensity(Clock.now) if Net.active else 0.0
-	if current != amount:
+	var flakes := 1.0 if Seasons.snowing() else 0.0
+	if current != amount or flakes != snow:
 		amount = current
+		snow = flakes
 		if world.ocean.mat != null:
-			world.ocean.mat.set_shader_parameter("rain_amount", amount)
+			world.ocean.mat.set_shader_parameter("rain_amount", amount * (1.0 - snow * 0.85))
 	if _rain == null:
 		return
 	_rain.visible = amount > 0.001 and dry
@@ -189,8 +192,9 @@ func advance(delta: float, at: Vector3, dry: bool) -> void:
 		_rain_mat.set_shader_parameter("rain_amount", amount)
 		_rain_mat.set_shader_parameter("rain_time", Clock.now)
 		_rain_mat.set_shader_parameter("rain_center", center)
+		_rain_mat.set_shader_parameter("snow", snow)
 	var bow := rainbow(Clock.now, Clock.DAY, Rules.much("rain")) if Net.active and dry else 0.0
-	bow *= smoothstep(0.0, 0.13, Clock.sun()) * (1.0 - smoothstep(0.0, 0.25, amount))
+	bow *= smoothstep(0.0, 0.13, Clock.sun()) * (1.0 - smoothstep(0.0, 0.25, amount)) * (1.0 - snow)
 	_bow.visible = bow > 0.001
 	if _bow.visible:
 		_bow.position = at
@@ -224,7 +228,7 @@ func _update_heights(at: Vector3) -> void:
 
 func _sound(delta: float, covered: bool, dry: bool) -> void:
 	var blend := 1.0 - exp(-4.0 * delta)
-	_sound_level = lerpf(_sound_level, amount if dry else 0.0, blend)
+	_sound_level = lerpf(_sound_level, amount * (1.0 - snow * 0.9) if dry else 0.0, blend)
 	_indoor_mix = lerpf(_indoor_mix, float(covered), blend)
 	if _sound_level > 0.002 and not _outside.playing:
 		_outside.play()
@@ -239,7 +243,7 @@ func _sound(delta: float, covered: bool, dry: bool) -> void:
 func _run_splashes(delta: float) -> void:
 	_step_left -= delta
 	var p := world.me
-	if _step_left > 0.0 or amount < 0.2 or p == null or p.swimming or not p.is_on_floor():
+	if _step_left > 0.0 or amount < 0.2 or snow > 0.5 or p == null or p.swimming or not p.is_on_floor():
 		return
 	var speed := Vector2(p.velocity.x, p.velocity.z).length()
 	if speed >= 5.5 and exposed(p.global_position + Vector3.UP * 0.08):

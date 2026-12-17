@@ -5,6 +5,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 global uniform float daylight;
 #include "rock.gdshaderinc"
 #include "find_holes.gdshaderinc"
+#include "season.gdshaderinc"
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 uniform sampler2D cut : filter_nearest, repeat_disable;     // 1 where a cave breaks through
@@ -62,6 +63,13 @@ void fragment() {
 			vec3 shore = mix(pebble, beach, smoothstep(0.57, 0.93, up));
 			c = mix(c, shore * palette, land);
 		}
+	}
+	// Grass turns with the seasons; snow lies on the hills, and lower after a fall.
+	if (world.y > 0.6) {
+		c = season_leaf(c, 0.7 + 0.3 * k, 0.45, 0.0);
+		float line = mix(9.5, 1.4, smoothstep(0.35, 0.9, season_snow));
+		float drift = smoothstep(line - 1.5, line + 1.5, world.y + (k - 0.5) * 2.4);
+		c = season_snow_on(c, up, drift * smoothstep(0.02, 0.2, season_snow));
 	}
 	ALBEDO = c * wash * wash;
 	ROUGHNESS = 1.0;

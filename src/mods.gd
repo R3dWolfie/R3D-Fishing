@@ -22,6 +22,7 @@ func _enter_tree() -> void:
 	if Updates.relaunching:
 		return
 	IsleCraft.install()
+	FestivalLooks.install()          # the winter festival fish, after the islanders' own
 	Wardrobe.CLOTHES.merge(IsleCraft.CLOTHES)
 	_plain = {"items": Items.LIST.duplicate(true), "recipes": Items.RECIPES.duplicate(true), "pieces": Pieces.LIST.duplicate(true), "fish": FishDB.LIST.duplicate(true), "crops": Items.CROPS.duplicate(true), "seeds": Items.SEED_PRICES.duplicate(true)}
 	StationJobs.index()

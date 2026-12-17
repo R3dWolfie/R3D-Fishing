@@ -28,6 +28,7 @@ var _hot_name: Label
 var _hot_left := 0.0
 var _build_hint: Label
 var _when: Label
+var _season_line: Label
 var _isle_line: Label
 var _race_time: Label
 var _pickups := {}              # item -> {n, label, left}
@@ -66,6 +67,8 @@ func _ready() -> void:
 
 	_when = UiKit.label("", 20)
 	left.add_child(_when)
+	_season_line = UiKit.label("", 18, Color("e8f0dc"))
+	left.add_child(_season_line)
 	_isle_line = UiKit.label("", 19, Color("fff0bb"))
 	left.add_child(_isle_line)
 	_hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -148,6 +151,7 @@ func _ready() -> void:
 	world.base.said.connect(func(t: String) -> void: note(t, 2.2))
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
+	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
 		if needed > 1 and asleep > 0:
 			note("%d of %d asleep" % [asleep, needed], 4.0))
@@ -219,7 +223,7 @@ func finish() -> void:
 
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
-	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
+	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
 
 
 func note(text: String, seconds := 2.0) -> void:
@@ -364,6 +368,7 @@ func _process(delta: float) -> void:
 	var part := Clock.part()
 	var names := ["Morning", "Noon", "Afternoon", "Evening", "Night"]
 	_when.text = "Day %d, %s" % [Clock.day(), names[4 if part > Clock.NIGHT_AT else mini(3, int(part / Clock.NIGHT_AT * 4.0))].to_lower()]
+	_season_line.text = Seasons.corner_text(Clock.day())
 	_isle_line.text = world.isles.quests.tracked_line
 	_race_time.text = world.racing.timer()
 	var me := world.me

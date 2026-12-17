@@ -104,6 +104,14 @@ spark_sky={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+season={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+season_snow={
+"type": "float",
+"value": 0.0
+}
 
 [audio]
 

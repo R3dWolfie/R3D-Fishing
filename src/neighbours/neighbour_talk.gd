@@ -291,6 +291,9 @@ func _banter(peer: int, record: Dictionary, fish: String, turn: int) -> String:
 	var cue := "morning" if Clock.part() < 0.19 else ("evening" if Clock.part() > 0.53 else "day")
 	if world.weather.is_raining() and turn % 3 != 2:
 		return NeighbourWords.line(who, "rain", "", turn)
+	var festive := SeasonWords.neighbour(who, turn) if turn % 2 == 0 else ""
+	if festive:
+		return festive
 	var options := [[cue, ""], ["work", ""], ["idle", ""]]
 	var species := FishDB.ids().find(fish)
 	if species >= 0:

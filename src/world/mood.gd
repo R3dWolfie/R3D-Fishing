@@ -15,6 +15,9 @@ var stars := MeshInstance3D.new()
 var depth := 0.0
 var mask_clarity := false
 var night_eyes := 0.0            # extra light in the dark, from lantern soup
+var season_arc := 62.0           # how high the noon sun climbs, set by SeasonSky
+var season_tint := Color.WHITE
+var fog_bank := 0.0              # morning fog over the sea, 0 to 1
 var _sky := ProceduralSkyMaterial.new()
 var _star_mat: ShaderMaterial
 
@@ -63,6 +66,7 @@ func _settle() -> void:
 func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain := 0.0) -> void:
 	depth = Ocean.height(camera_at.x, camera_at.z) - camera_at.y
 	_settle()
+	env.fog_height_density = 0.0
 	var s := Clock.sun()
 	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
 	var day := smoothstep(-0.12, 0.28, s)
@@ -79,8 +83,8 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	var p := Clock.part()
 	var swing := clampf(p / Clock.NIGHT_AT, 0.0, 1.0)
 	if day > 0.02 and s > -0.1:
-		sun.rotation_degrees = Vector3(-lerpf(12.0, 62.0, maxf(s, 0.0)), lerpf(80.0, -80.0, swing) - 45.0, 0)
-		sun.light_color = Color("ff9d66").lerp(Color("ffe9c7"), smoothstep(0.05, 0.5, s))
+		sun.rotation_degrees = Vector3(-lerpf(12.0, season_arc, maxf(s, 0.0)), lerpf(80.0, -80.0, swing) - 45.0, 0)
+		sun.light_color = Color("ff9d66").lerp(Color("ffe9c7"), smoothstep(0.05, 0.5, s)) * season_tint
 	else:
 		sun.rotation_degrees = Vector3(-50, 120, 0)      # the moon
 		sun.light_color = Color("9db8ff")
@@ -95,6 +99,12 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.ambient_light_color = env.ambient_light_color.lerp(Color("d3cabc"), rain * day * 0.33)
 		env.fog_density = 0.0016 + rain * 0.0012
 		env.fog_sky_affect = 0.0
+		# A fog bank lies low on the water and thins out higher up.
+		env.fog_height = 3.0
+		env.fog_height_density = 0.12 * fog_bank
+		env.fog_density += fog_bank * 0.0075
+		env.fog_sky_affect = fog_bank * 0.6
+		env.fog_light_color = env.fog_light_color.lerp(Color("dfe6ea").lerp(NIGHT_LOW, 1.0 - day), fog_bank * 0.7)
 		env.volumetric_fog_enabled = false
 		_go_under_rock(cover, true)
 		return

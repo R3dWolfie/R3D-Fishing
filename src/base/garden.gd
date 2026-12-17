@@ -207,6 +207,7 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 	var open := not wet and not dark and base.under_sky(p.pos)
 	var rain := Weather.rain_at(p.pos + WET_OFFSET, base.world) if open else 0.0
 	var sheltered := not open and base.world.wind_sheltered(p.pos + WET_OFFSET)
+	var outside := open and not Seasons.roofed(base, p.pos)     # for the seasons
 	var from := Clock.now - elapsed
 	var before: PackedInt64Array = p.parts.get("garden_skin", PackedInt64Array())
 	if before.is_empty():
@@ -223,7 +224,7 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 		var moisture: float = d.moisture
 		if not wet:
 			d.moisture = clampf(moisture + (rain * 1.8 - drying) * step / Clock.DAY, 0.0, 1.0)
-		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open)
+		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open, outside, middle)
 		if not wet and not dark:
 			_events(p, floori(from / (Clock.DAY / 8.0)), floori((from + step) / (Clock.DAY / 8.0)))
 		from += step
@@ -234,7 +235,7 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 	return gull_changed or before != after
 
 
-static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, wet: bool, dark: bool, open: bool) -> void:
+static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, wet: bool, dark: bool, open: bool, outside := false, at := Clock.now) -> void:
 	var weeds := 0
 	for plot: Dictionary in d.plots:
 		weeds += int(plot.get("weed", false))
@@ -254,6 +255,7 @@ static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, we
 			speed = damp * speed_weeds * light * (1.14 if d.rich > 0 else 1.0) * (0.8 if plot.get("weed", false) else 1.0)
 			care = 0.43 * damp + (0.28 if d.rich > 0 else 0.0) + 0.15 * (speed_weeds if not plot.get("weed", false) else 0.0) + 0.14 * (1.0 if open else 0.48)
 		var duration: float = crop.days * Clock.DAY if crop.has("days") else crop.seconds
+		speed *= Seasons.crop_pace(plot.crop, outside, at)
 		if plot.get("picked", 0) > 0:
 			duration *= 0.65
 		var change := minf(1.0 - plot.grown, seconds * speed / duration)

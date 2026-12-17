@@ -23,6 +23,7 @@ static func weather(at: float, day_length: float) -> Vector4:
 	var strength := 0.24 + 0.39 * smoothstep(0.01, 0.17, phase)
 	strength += 0.27 * smoothstep(0.27, 0.43, phase)
 	strength -= 0.648 * smoothstep(0.57, 0.81, phase)
+	strength *= Seasons.wind_boost(at, day_length)
 	var forward := Vector2(0.88 + 0.10 * sin(at * 0.017), -0.52 + 0.29 * sin(at * 0.017) + 0.15 * cos(at * 0.031)).normalized()
 	return Vector4(forward.x, forward.y, strength, at)
 

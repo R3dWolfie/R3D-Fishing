@@ -151,6 +151,11 @@ func _physics_process(delta: float) -> void:
 	var piece := aimed
 	if pets.aimed(piece) or _sea_animals():
 		return
+	var festive := player.world.festivals.hands(player)
+	if festive:
+		prompt = festive
+		if Controls.tapped("interact"):
+			return
 	var island := player.world.isles.hands(player)
 	if island:
 		prompt = island
