@@ -133,6 +133,7 @@ static var TROPHIES := {
 static func _static_init() -> void:
 	CLOTHES.merge(FindData.CLOTHES)
 	TROPHIES.merge(FindData.TROPHIES)
+	NeighbourPeople.add_clothes(CLOTHES)
 
 
 static func color(i: int) -> Color:

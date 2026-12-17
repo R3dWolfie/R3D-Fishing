@@ -20,6 +20,7 @@ const OLD_GEAR := ["copper_axe", "copper_pick", "flippers", "rebreather", "big_p
 var terrain := Terrain.new()
 var isles := Isles.new()
 var finds := SeaFinds.new()
+var neighbours := Neighbours.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
 var wind := Wind.new()
@@ -85,6 +86,9 @@ func _ready() -> void:
 	finds.name = "SeaFinds"
 	finds.world = self
 	add_child(finds)
+	neighbours.name = "Neighbours"
+	neighbours.world = self
+	add_child(neighbours)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -110,6 +114,7 @@ func _on_started() -> void:
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	zone = ""
 	finds.reset()
+	neighbours.reset()
 	isles.reset()
 	shipyard.reset()
 	base.reset()
@@ -135,10 +140,11 @@ func _on_started() -> void:
 		isles.quests.start_local()
 		base.animals.send_baskets(1)
 		base.kitchen.send_to(Net.my_id())
+		neighbours.talk.join(1, Save.neighbour_book)
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
-		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book)
+		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book, Save.neighbour_book)
 	if not clock.new_day.is_connected(_tell_day):
 		clock.new_day.connect(_tell_day)
 
@@ -168,6 +174,7 @@ func _move(at: Vector3) -> void:
 
 
 func _on_ended(_reason: String) -> void:
+	neighbours.talk.close()
 	_return_payments()
 	_shop_near = false
 	if _shop_voice != null:
@@ -179,6 +186,7 @@ func _on_ended(_reason: String) -> void:
 	Save.store(false)
 	if hosting:
 		save_world()
+	neighbours.reset()
 	hosting = false
 	finds.reset()
 	for p: Player in players.values():
@@ -287,6 +295,7 @@ func save_world() -> void:
 	state["animals"] = base.animals.save()
 	state["kitchen_receipts"] = base.kitchen.journal
 	state["finds"] = finds.save()
+	state["neighbours"] = neighbours.save_state()
 	f.store_var(state)
 	f.close()
 	if FileAccess.file_exists(path):
@@ -313,6 +322,7 @@ func load_world() -> void:
 			base.kitchen.shift_times(data.pieces, Clock.now - float(data.now))
 			base.load_state(data.pieces)
 			base.kitchen.journal = data.get("kitchen_receipts", {})
+			neighbours.load_state(data.get("neighbours", {}))
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
@@ -532,7 +542,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 
 
 @rpc("any_peer", "reliable")
-func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
+func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}) -> void:
 	if multiplayer.is_server() and Net.active:
 		var peer := multiplayer.get_remote_sender_id()
 		if not Net.roster.has(peer):
@@ -548,6 +558,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
 		base.animals.send_baskets(peer)
 		base.kitchen.send_to(peer)
 		finds.send_to(peer)
+		neighbours.send_to(peer, neighbour_book)
 		shipyard.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)

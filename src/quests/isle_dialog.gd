@@ -2,6 +2,8 @@ class_name IsleDialog
 extends Control
 
 var quests: IsleQuests
+var neighbours: NeighbourTalk
+var _at_neighbours := false
 var _box: PanelContainer
 var _opened := 0
 var _hush_until := 0
@@ -10,9 +12,39 @@ var _hush_until := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quests.dialog.connect(_show)
+	quests.dialog.connect(_from_island)
+	if neighbours != null:
+		neighbours.dialog.connect(_from_neighbour)
 	get_viewport().size_changed.connect(_place_box)
 	hide()
+
+
+func _from_neighbour(card: Dictionary) -> void:
+	if card.is_empty() and not _at_neighbours:
+		return
+	_at_neighbours = true
+	_show(card)
+
+
+func _from_island(card: Dictionary) -> void:
+	if card.is_empty() and _at_neighbours:
+		return
+	_at_neighbours = false
+	_show(card)
+
+
+func _close() -> void:
+	if _at_neighbours:
+		neighbours.close()
+	else:
+		quests.close()
+
+
+func _answer(i: int) -> void:
+	if _at_neighbours:
+		neighbours.answer(i)
+	else:
+		quests.answer(i)
 
 
 func _show(card: Dictionary) -> void:
@@ -36,7 +68,7 @@ func _show(card: Dictionary) -> void:
 			p._grip.hide()
 	_box = PanelContainer.new()
 	add_child(_box)
-	_box.custom_minimum_size.x = 636.0
+	_box.custom_minimum_size.x = 750.0 if _at_neighbours else 636.0
 	_box.minimum_size_changed.connect(_place_box.call_deferred)
 
 	var paper := UiKit.box(Color("f6ebd3"), Color("5f4b56"), 14)
@@ -45,17 +77,18 @@ func _show(card: Dictionary) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 7)
 	_box.add_child(col)
-	var person: Dictionary = IsleStories.PEOPLE[card.isle]
+	var name_: String = card.title if _at_neighbours else IsleStories.PEOPLE[card.isle].name
 	var title := UiKit.row(col, 8)
-	var header := UiKit.label(person.name, 25, UiKit.INK, false)
+	var header := UiKit.label(name_, 25, UiKit.INK, false)
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(header)
-	var hearts: int = quests.local_book().hearts.get(person.id, 0)
-	title.add_child(UiKit.label("%d / 10 hearts" % hearts, 17, Color("8f5063"), false))
+	var hearts: int = card.hearts if _at_neighbours else quests.local_book().hearts.get(IsleStories.PEOPLE[card.isle].id, 0)
+	if hearts >= 0:
+		title.add_child(UiKit.label("%d / 10 hearts" % hearts, 17, Color("8f5063"), false))
 	var exit := UiKit.button("X", Color("846975"))
 	exit.custom_minimum_size = Vector2(38, 31)
 	exit.add_theme_font_size_override("font_size", 22)
-	exit.pressed.connect(quests.close)
+	exit.pressed.connect(_close)
 	title.add_child(exit)
 	var line := UiKit.label(card.line, 23, UiKit.INK, false)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -69,7 +102,7 @@ func _show(card: Dictionary) -> void:
 		b.add_theme_font_size_override("font_size", 21)
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.tooltip_text = str(choice.text) if choice.cost.is_empty() else Items.list_text(choice.cost)
-		b.pressed.connect(quests.answer.bind(i))
+		b.pressed.connect(_answer.bind(i))
 		picks.add_child(b)
 	_place_box.call_deferred()
 
@@ -85,12 +118,12 @@ func _input(event: InputEvent) -> void:
 	if not visible or not Net.active:
 		return
 	if event.is_action_pressed("menu") or (event.is_action_pressed("interact") and Time.get_ticks_msec() - _opened > 160):
-		quests.close()
+		_close()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
 		var now := Time.get_ticks_msec()
 		if now >= _hush_until:
 			_hush_until = now + 155
-			quests.answer(event.physical_keycode - KEY_1)
+			_answer(event.physical_keycode - KEY_1)
 		get_viewport().set_input_as_handled()

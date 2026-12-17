@@ -140,7 +140,21 @@ func _physics_process(delta: float) -> void:
 		prompt = island
 		if Controls.tapped("interact"):
 			return
+	var neighbours := player.world.neighbours.talk
+	var hello := neighbours.hands(player)
+	if not hello.is_empty():
+		prompt = hello
+		if Controls.tapped("interact"):
+			return
 	var piece := aimed_piece()
+	if piece != null and piece.kind == NeighbourPeople.MAT:
+		prompt = neighbours.mat_hint(piece)
+		if Controls.tapped("pick_piece"):
+			neighbours.choices(piece.id)
+			return
+		if Controls.tapped("interact"):
+			neighbours.collect(piece.id)
+			return
 	if cooking.use(piece, delta):
 		return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):

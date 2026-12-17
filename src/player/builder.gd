@@ -214,6 +214,9 @@ func _aim_free() -> void:
 			_yaw = site[1]
 			why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 		return
+	if kind.begins_with(NeighbourPeople.PORTRAIT) and not hit.is_empty() and NeighbourLooks.hang_picture(self, hit):
+		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
 	if kind == "wax_lily":
 		var distance := -eye.y / look.y if look.y < -0.001 else -1.0

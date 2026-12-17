@@ -146,6 +146,10 @@ const STONE := Color("8f9098")
 static var _cache := {}
 
 
+static func _static_init() -> void:
+	NeighbourPeople.add_pieces(LIST)
+
+
 static func role(kind: String) -> String:
 	match kind:
 		"round_window", "glass_wall": return "window"
@@ -227,6 +231,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
+		return
+	if NeighbourLooks.build(k, kind):
 		return
 	if IsleCraft.build(k, kind) or FindLooks.furniture(k, kind):
 		return

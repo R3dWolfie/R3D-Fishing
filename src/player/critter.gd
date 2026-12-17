@@ -34,6 +34,8 @@ var riding := false
 var asleep := false
 var sitting := false
 var wave := Vector2.ZERO
+var world_animation := false
+var animation_offset := 0.0
 var working := 0.0
 var talking := 0.0       # 0 to 1, how far the mouth is open
 var seen := Seen.WHOLE
@@ -781,8 +783,12 @@ func _horns_of(k: Soft, kind: String, c: Color, lift: float) -> void:
 # ------------------------------------------------------------------ alive
 
 func _process(delta: float) -> void:
-	_t += delta * (4.0 + pace * 2.2)
-	_clock += delta
+	if world_animation:
+		_clock = Clock.now + animation_offset
+		_t = _clock * (4.0 + pace * 2.2)
+	else:
+		_t += delta * (4.0 + pace * 2.2)
+		_clock += delta
 	var k := 1.0 - exp(-8.0 * delta)
 	var going := clampf(pace / 4.0, 0.0, 1.0)
 	var lean := -0.92 if riding else (-1.15 if swimming else (1.5 if asleep else (LEAN if seen == Seen.INSIDE else 0.0)))
@@ -815,9 +821,12 @@ func _process(delta: float) -> void:
 		var twitch := maxf(0.0, sin(_clock * 0.9 + i * 2.0) - 0.96) * 9.0 * sin(_clock * 34.0)
 		_ears[i].rotation.z = -s * ((_lag - _bounce) * 0.3 + twitch * 0.35) + sin(_clock * 1.4 + i) * 0.02
 		_ears[i].rotation.x = (_bounce - _lag) * 0.35
-	_blink -= delta
-	if _blink < -0.14:
-		_blink = randf_range(1.6, 5.5) if randf() > 0.2 else 0.12
+	if world_animation:
+		_blink = fposmod(_clock, 3.5 + fposmod(animation_offset, 1.7)) - 0.14
+	else:
+		_blink -= delta
+		if _blink < -0.14:
+			_blink = randf_range(1.6, 5.5) if randf() > 0.2 else 0.12
 	var open := 0.08 if asleep else (1.0 if _blink > 0.0 else maxf(0.08, absf(_blink + 0.07) / 0.07))
 	_eyes.scale.y = open
 	_eyes.position.y = _eye_line * (1.0 - open)

@@ -13,7 +13,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 		if not wear.has(slot):
 			continue
 		var named: String = wear[slot][0]
-		var id: String = IsleClothes.CUTS.get(named, FindLooks.CUTS.get(named, named))
+		var id: String = Wardrobe.CLOTHES.get(named, {}).get("cut", IsleClothes.CUTS.get(named, FindLooks.CUTS.get(named, named)))
 		var c := Wardrobe.color(wear[slot][1])
 		match slot:
 			"top":
@@ -30,6 +30,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 			"hat": _hat(kits.face, fig, look, id, c)
 		IsleClothes.trim(named, c, fig, kits)
 		FindLooks.trim(named, fig, kits)
+		NeighbourPeople.trim(named, c, fig, kits)
 
 
 ## Cloth around the body between two heights, `out` away from it, wider below with `flare`.

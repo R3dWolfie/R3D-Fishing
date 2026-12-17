@@ -66,6 +66,9 @@ var finds_pages: Dictionary = {}
 var finds_delivered: Dictionary = {}
 var finds_parcels: Array = []
 var finds_payment: Dictionary = {}
+var neighbour_book: Dictionary = {}
+var neighbour_payment: Dictionary = {}
+var neighbour_deliveries: Dictionary = {}
 var halls: Array = []     # caves we've set foot in, for the map
 var servers: Array = []          # [{name, address}]
 var mod_sources: Array = []      # addresses of mod lists
@@ -342,7 +345,7 @@ func can_wear(id: String) -> bool:
 	var piece: Dictionary = Wardrobe.CLOTHES.get(id, {})
 	if piece.is_empty():
 		return false
-	if piece.has("islander"):
+	if piece.has("islander") or piece.has("neighbour"):
 		return id in owned
 	if piece.has("trophy") and trophies.has(piece.trophy):
 		return true
@@ -572,7 +575,7 @@ func change_bait(amount: int) -> void:
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
 ## What each part of the game keeps for a player, listed next to its own code.
-const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS
+const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS
 const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
@@ -704,6 +707,9 @@ func _take_in(data: Dictionary) -> void:
 	for f: String in FindData.FIELDS:
 		if not data.has(f):
 			set(f, [] if f == "finds_parcels" else {})
+	neighbour_book = NeighbourBook.tidy(data.get("neighbour_book"))
+	neighbour_payment = NeighbourBook.tidy_receipts(data.get("neighbour_payment"), true)
+	neighbour_deliveries = NeighbourBook.tidy_receipts(data.get("neighbour_deliveries"), false)
 	islander_book = IsleBook.tidy(data.get("islander_book", {}))
 	islander_payment = IsleBook.tidy_payments(data.get("islander_payment", {}))
 	islander_credit = IsleBook.number(data.get("islander_credit"), 0, 1_000_000_000)

@@ -3,6 +3,24 @@
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
+if [ "$2" = neighbours ]; then
+	if [ -z "$3" ]; then
+		for group in events profiles-1 profiles-2 profiles-3 profiles-4; do
+			tools/shots.sh "$1" neighbours "$group"
+		done
+		exit 0
+	fi
+	while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 2; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+		--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+		res://tests/neighbour_stage.tscn -- --out="$out" --save="$saves/stage.json" --group="$3" >"$log" 2>&1 || { cat "$log"; exit 1; }
+	cat "$log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$log"; then exit 1; fi
+	exit 0
+fi
 case "$2" in
 	animals|animals:*)
 		mkdir -p "$1"; out=$(realpath "$1")

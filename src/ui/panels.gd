@@ -39,6 +39,9 @@ func _ready() -> void:
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
 			_stale = true)
+	world.neighbours.plans_changed.connect(func() -> void:
+		if kind == "build":
+			_stale = true)
 	world.ideas_changed.connect(func() -> void:
 		if kind in ["ideas", "build", "workbench", "pack", "station"]:
 			_stale = true)
@@ -675,6 +678,8 @@ func _build() -> void:
 	for piece: String in Pieces.LIST:
 		var info: Dictionary = Pieces.LIST[piece]
 		if info.get("tab", "") != tab or (ShipDock.is_dock(piece) and not Shipyard.supported()):
+			continue
+		if not world.neighbours.knows(piece):
 			continue
 		var idea := Ideas.for_piece(piece)
 		var isle_lock := not world.isles.knows_plan(piece)
