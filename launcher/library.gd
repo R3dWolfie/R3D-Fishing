@@ -19,6 +19,7 @@ var total := 0
 var error := ""
 var engine := ""
 var worker: Thread
+var checking: Thread
 var partial := ""
 var stage := ""
 
@@ -106,10 +107,10 @@ func asset_for(release: Dictionary, launcher := false) -> Dictionary:
 	return release.get("windows" if OS.get_name() == "Windows" else "linux", {})
 
 
-func progress() -> String:
+func progress() -> float:
 	if is_instance_valid(catalog.request) and total > 0:
-		return "%d%%" % clampi(int(100.0 * catalog.request.get_downloaded_bytes() / total), 0, 100)
-	return "Checking"
+		return clampf(float(catalog.request.get_downloaded_bytes()) / total, 0.0, 1.0)
+	return 1.0 if not busy.is_empty() and total > 0 else 0.0
 
 
 func install(version: String, self_update := false) -> bool:
@@ -152,15 +153,13 @@ func install(version: String, self_update := false) -> bool:
 			result = "Could not keep the installed version"
 	clear_partial()
 	error = result
+	total = 0
 	busy = ""
 	changed.emit()
 	return result.is_empty()
 
 
 func checked_program(version: String, self_update := false) -> String:
-	if not busy.is_empty():
-		error = "Wait for the download to finish"
-		return ""
 	error = ""
 	var root := LAUNCHERS if self_update else VERSIONS
 	var title := LAUNCHER if self_update else GAME
@@ -169,19 +168,15 @@ func checked_program(version: String, self_update := false) -> String:
 		error = "This version is missing files"
 		return ""
 	var folder := root.path_join(version)
-	busy = "launcher" if self_update else version
-	changed.emit()
-	worker = Thread.new()
+	checking = Thread.new()
 	var verified := false
-	if worker.start(verify_files.bind(folder, title, saved, self_update)) == OK:
-		while worker.is_alive():
+	if checking.start(verify_files.bind(folder, title, saved, self_update)) == OK:
+		while checking.is_alive():
 			await get_tree().process_frame
-		verified = worker.wait_to_finish()
-	worker = null
-	busy = ""
+		verified = checking.wait_to_finish()
+	checking = null
 	if not verified:
 		error = "The installed files did not pass their check. Remove and install this version again."
-	changed.emit()
 	return absolute(folder.path_join(program_name(title))) if verified else ""
 
 
@@ -201,6 +196,8 @@ func clear_partial() -> void:
 func _exit_tree() -> void:
 	if worker != null:
 		worker.wait_to_finish()
+	if checking != null and checking.is_started():
+		checking.wait_to_finish()
 	clear_partial()
 
 

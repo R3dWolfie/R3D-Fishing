@@ -74,7 +74,7 @@ func _enter_tree() -> void:
 
 func allowed() -> bool:
 	for arg in OS.get_cmdline_user_args():
-		if arg == "--launcher" or arg.begins_with("--server="):
+		if arg == "--launcher" or arg.begins_with("--launcher=") or arg.begins_with("--server="):
 			return false
 	if OS.has_feature("steam") or OS.has_environment("SteamAppId") or OS.has_environment("SteamGameId"):
 		return false

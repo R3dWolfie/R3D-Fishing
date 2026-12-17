@@ -56,7 +56,13 @@ Dates use UTC and sizes are in bytes. Each game version's files live at `https:/
 
 The launcher checks the signature before reading the list. It only follows HTTPS downloads and checks each file's size and SHA-256. Its test URL and alternate key are available with `--updates=http://127.0.0.1:PORT/` and `--updates-key=PATH` after `--`.
 
-For matching engines it downloads the pack and copies its own executable beside it under the game's name. For a different engine it downloads the game's zip. Versions live in `user://versions/<version>/`. The launcher starts the game with `--launcher` so the game updater stays off. For older packs it also sets an environment flag their updater already respects. A verified copy of the list and installed game versions work offline. Removing a version removes its program and pack. Saves and servers stay in the shared game folder.
+For matching engines it downloads the pack and copies its own executable beside it under the game's name. For a different engine it downloads the game's zip. Versions live in `user://versions/<version>/`. The launcher starts the game with `--launcher=<absolute path>` so the game can open that launcher and the game updater stays off. The game also accepts the older `--launcher` flag. For older packs the launcher sets an environment flag their updater already respects. A verified copy of the list and installed game versions work offline. Removing a version removes its program and pack. Saves and servers stay in the shared game folder.
+
+Play starts an installed Newest version while the launcher checks the signed list. If the check finds a newer version, the launcher downloads it in the background for the next start. If the list already shows a newer version that needs installing, Play installs it and then starts it. In Settings, **Start the game right away** does this when the launcher opens. Hold Shift or choose **Wait** within two seconds to stay in the launcher.
+
+Server cards give their protocol number and the game version. When the protocols differ, **Switch and join** opens the launcher with `--play=<version> --join=<address>`. The launcher passes `--join=<address>` to the matching game. The picker keeps its saved choice and the game asks for any password after opening.
+
+On Linux, **Add to your programs** copies the launcher under `~/.local/share/r3d-fishing/` and adds it to the programs menu. On Windows, it adds a Start menu shortcut. Launcher Settings can add or remove the shortcut and its copy of the program.
 
 Launcher updates use their own version from `launcher/project.godot`. The launcher downloads the matching signed-list zip into a staged folder under `user://launcher_updates/`. When ready, restart from Settings or reopen the launcher to use the new copy. The original download can still start if an updated copy fails its first run.
 

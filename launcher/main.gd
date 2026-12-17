@@ -12,7 +12,8 @@ const QUIET := Color("26676e")
 var library := LauncherLibrary.new()
 var processes := LauncherProcesses.new()
 var servers := LauncherServers.new()
-var prefs := {"picked": "", "stay_open": false, "prune": true}
+var prefs := {"picked": "", "stay_open": false, "prune": true, "start_right_away": false,
+	"programs_asked": false}
 var preview := false
 var page := "Play"
 var making_server := false
@@ -26,12 +27,22 @@ var body: VBoxContainer
 var footer: Label
 var list_scroll: ScrollContainer
 var play_button: Button
+var play_progress: ProgressBar
+var frame: PanelContainer
+var starting: Control
+var starting_label: Label
+var starting_wait: Button
+var starting_progress: ProgressBar
 var tabs: Dictionary = {}
 var server_views: Dictionary = {}
 var confirmation: Control
 var _next_update := 0
 var _trial := ""
 var _confirm_at := 0
+var _start_at := 0
+var _play_version := ""
+var _prefetch := false
+var _close_after_prefetch := false
 
 
 func _ready() -> void:
@@ -41,7 +52,7 @@ func _ready() -> void:
 	var saved := LauncherCatalog.read_json(PREFS)
 	if LauncherCatalog.valid_version(saved.get("picked")):
 		prefs.picked = saved.picked
-	for key: String in ["stay_open", "prune"]:
+	for key: String in ["stay_open", "prune", "start_right_away", "programs_asked"]:
 		if saved.get(key) is bool:
 			prefs[key] = saved[key]
 	add_child(library)
@@ -60,16 +71,44 @@ func _ready() -> void:
 
 
 func boot() -> void:
+	var args := OS.get_cmdline_user_args()
+	var requested := ""
+	var has_request := false
+	var address := ""
+	for arg: String in args:
+		if arg.begins_with("--play="):
+			has_request = true
+			requested = arg.trim_prefix("--play=")
+		elif arg.begins_with("--join="):
+			address = arg.trim_prefix("--join=")
 	var offer: Dictionary = library.listing.get("launcher", {})
 	var installed_here := LauncherLibrary.absolute(LauncherLibrary.LAUNCHERS.path_join(current))
 	if OS.get_executable_path().replace("\\", "/").get_base_dir() == installed_here 			and "--launcher-update-trial=" + current in OS.get_cmdline_user_args():
 		_trial = current
 		_confirm_at = Time.get_ticks_msec() + 8000
-	if not offer.is_empty() and LauncherCatalog.newer(offer.version, current) 			and offer.version != LauncherCatalog.read_json(TRIAL).get("version") 			and not LauncherLibrary.record(LauncherLibrary.LAUNCHERS, offer.version).is_empty():
+	if not has_request and not offer.is_empty() \
+			and LauncherCatalog.newer(offer.version, current) \
+			and offer.version != LauncherCatalog.read_json(TRIAL).get("version") \
+			and not LauncherLibrary.record(LauncherLibrary.LAUNCHERS, offer.version).is_empty():
 		if await restart_launcher(offer.version):
 			return
+	refresh_versions()
+	if has_request:
+		if not LauncherCatalog.valid_version(requested):
+			show_note("That version is not available")
+			return
+		show_starting(false)
+		play(requested, address)
+	elif offer_programs():
+		return
+	elif prefs.start_right_away and not Input.is_key_pressed(KEY_SHIFT):
+		show_starting(true)
+		_start_at = Time.get_ticks_msec() + 2000
+
+
+func refresh_versions() -> void:
 	await library.refresh()
-	prune(task)
+	prune()
 	_next_update = Time.get_ticks_msec() + 2000
 	draw_page()
 
@@ -77,28 +116,60 @@ func boot() -> void:
 func game_arguments() -> PackedStringArray:
 	var args := PackedStringArray()
 	for arg: String in OS.get_cmdline_user_args():
-		if arg == "--launcher" or arg == "--launcher-test" or arg.begins_with(LauncherProcesses.TOKEN) 				or arg.begins_with("--server=") or arg.begins_with("--launcher-update-trial=") 				or arg.begins_with("--updates=") or arg.begins_with("--updates-key="):
+		if arg == "--launcher" or arg == "--launcher-test" or arg.begins_with("--launcher=") \
+				or arg.begins_with(LauncherProcesses.TOKEN) or arg.begins_with("--server=") \
+				or arg.begins_with("--launcher-update-trial=") or arg.begins_with("--updates=") \
+				or arg.begins_with("--updates-key=") or arg.begins_with("--play=") or arg.begins_with("--join="):
 			continue
 		args.append(arg)
 	return args
 
 
-func play(version: String) -> bool:
-	if not task.is_empty() or version.is_empty() or processes.playing_version(version):
+func play_picked() -> void:
+	play(str(prefs.picked), "", str(prefs.picked).is_empty())
+
+
+func play(version: String, address := "", newest_request := false) -> bool:
+	if not task.is_empty():
 		return false
-	task = version
+	task = "play"
+	_play_version = version
 	note = ""
+	draw_page()
+	if newest_request:
+		version = library.newest()
+		if version.is_empty():
+			var installed := library.installed_versions()
+			if not installed.is_empty():
+				version = installed[0]
+		if not library.installed(version):
+			while library.loading:
+				await get_tree().process_frame
+			version = library.newest()
+		_play_version = version
+	if version.is_empty() or processes.playing_version(version):
+		finish_task("The game is already running" if not version.is_empty() else "No game version is available")
+		return false
 	if not await ensure_installed(version):
 		finish_task(library.error)
 		return false
 	var program := await library.checked_program(version)
-	if program.is_empty() or not await processes.play(program, version, game_arguments()):
+	var args := game_arguments()
+	if not address.is_empty():
+		args.append("--join=" + address)
+	if program.is_empty() or not await processes.play(program, version, args):
 		finish_task(library.error if not library.error.is_empty() else "Could not start the game")
 		return false
 	prune(version)
+	_prefetch = true
 	finish_task()
 	if not prefs.stay_open:
-		close_requested()
+		if servers.any_active():
+			close_requested()
+		else:
+			_close_after_prefetch = true
+			if DisplayServer.get_name() != "headless":
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 	return true
 
 
@@ -115,6 +186,8 @@ func install(version: String) -> bool:
 
 
 func ensure_installed(version: String) -> bool:
+	while not library.installed(version) and (library.loading or not library.busy.is_empty()):
+		await get_tree().process_frame
 	if library.installed(version):
 		return true
 	return await library.install(version)
@@ -140,7 +213,9 @@ func start_server(server: Dictionary) -> bool:
 
 func finish_task(message := "") -> void:
 	task = ""
+	_play_version = ""
 	note = message
+	keep_launcher_open()
 	draw_page()
 
 
@@ -159,7 +234,8 @@ func prune(protect := "") -> void:
 		return
 	var installed := library.installed_versions()
 	for version: String in installed.slice(2):
-		if version != protect and not servers.uses(version) and not processes.playing_version(version):
+		if version not in [protect, prefs.picked, task, _play_version] and not servers.uses(version) \
+				and not processes.playing_version(version):
 			library.remove(version)
 
 
@@ -187,9 +263,9 @@ func check_update() -> void:
 	var offer: Dictionary = library.listing.get("launcher", {})
 	if offer.is_empty() or not LauncherCatalog.newer(offer.version, current) 			or offer.version == LauncherCatalog.read_json(TRIAL).get("version") 			or not LauncherLibrary.record(LauncherLibrary.LAUNCHERS, offer.version).is_empty():
 		return
-	task = "launcher"
 	var ok := await library.install(offer.version, true)
-	finish_task("" if ok else library.error)
+	if not ok and task.is_empty():
+		show_note(library.error)
 
 
 func confirm_trial() -> void:
@@ -245,13 +321,39 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if not _trial.is_empty() and now >= _confirm_at:
 		confirm_trial()
-	if is_instance_valid(play_button) and not task.is_empty() and task == picked():
-		play_button.text = "Installing  " + library.progress() if library.total > 0 and is_instance_valid(library.catalog.request) else "Starting"
+	update_start_progress()
 	if preview:
 		return
-	if _next_update > 0 and now >= _next_update and task.is_empty() and not library.loading:
+	if _start_at > 0:
+		if Input.is_key_pressed(KEY_SHIFT):
+			keep_launcher_open()
+		elif now >= _start_at:
+			_start_at = 0
+			starting_wait.hide()
+			play_picked()
+	if not task.is_empty() or library.loading or not library.busy.is_empty():
+		return
+	if _prefetch:
+		_prefetch = false
+		var newest := library.newest()
+		if library.online and not library.installed(newest) and not library.has_install_folder(newest):
+			prefetch(newest)
+			return
+	if _close_after_prefetch:
+		if _next_update > 0:
+			_next_update = 0
+			check_update()
+			if not library.busy.is_empty():
+				return
+		quit()
+	elif _next_update > 0 and now >= _next_update and _start_at == 0:
 		_next_update = 0
 		check_update()
+
+
+func prefetch(version: String) -> void:
+	if await library.install(version):
+		prune()
 
 
 func picked() -> String:
@@ -267,7 +369,7 @@ func build_frame() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
-	var frame := PanelContainer.new()
+	frame = PanelContainer.new()
 	frame.set_anchors_preset(Control.PRESET_CENTER)
 	frame.offset_left = -412
 	frame.offset_right = 412
@@ -304,6 +406,7 @@ func draw_page(keep_scroll := true) -> void:
 	var offset := list_scroll.scroll_vertical if keep_scroll and is_instance_valid(list_scroll) else 0
 	list_scroll = null
 	play_button = null
+	play_progress = null
 	server_views.clear()
 	LauncherUi.clear(body)
 	for title: String in tabs:
@@ -340,7 +443,7 @@ func refresh_footer() -> void:
 		footer.text = library.catalog.problem + ". Installed versions still work."
 	elif not library.online:
 		footer.text = "Offline. You can play installed versions." if not library.installed_versions().is_empty() else "Offline. Connect to install a version."
-	elif task == "launcher":
+	elif library.busy == "launcher":
 		footer.text = "Updating the launcher"
 	else:
 		footer.text = ""
@@ -355,15 +458,19 @@ func show_note(message: String) -> void:
 func draw_play() -> void:
 	var version := picked()
 	var row := LauncherUi.row(body, 12)
-	play_button = action(row, "Play", play.bind(version))
+	play_button = action(row, "Play", play_picked)
 	play_button.custom_minimum_size = Vector2(0, 83)
 	play_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play_button.add_theme_font_size_override("font_size", 44)
-	play_button.disabled = not can_play(version)
+	play_button.disabled = not can_play(version) and not (str(prefs.picked).is_empty() \
+		and task.is_empty() and library.loading and not processes.playing_version(version))
+	if task == "play":
+		play_button.add_theme_stylebox_override("disabled", LauncherUi.box(QUIET, LauncherUi.INK))
+		play_button.add_theme_color_override("font_disabled_color", LauncherUi.PAPER)
+	play_progress = make_progress(play_button)
 	if processes.playing_version(version):
 		play_button.text = "Playing"
-	elif task == version and not version.is_empty():
-		play_button.text = "Starting"
+	update_start_progress()
 	var picker_box := column(row, 3)
 	picker_box.custom_minimum_size.x = 250
 	picker_box.add_child(text_label("Version", 19))
@@ -393,6 +500,71 @@ func can_play(version: String) -> bool:
 		return false
 	return library.installed(version) or (library.online and not library.has_install_folder(version)
 		and not library.entry(version).is_empty())
+
+
+func show_starting(can_wait: bool) -> void:
+	frame.hide()
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	starting = center
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 360
+	panel.add_theme_stylebox_override("panel", LauncherUi.box(LauncherUi.PAPER, LauncherUi.INK, 22))
+	center.add_child(panel)
+	var content := column(panel, 12)
+	starting_label = text_label("Starting", 34)
+	starting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(starting_label)
+	starting_progress = make_progress(content)
+	starting_wait = action(content, "Wait", keep_launcher_open, BROWN)
+	starting_wait.visible = can_wait
+	if can_wait:
+		starting_wait.grab_focus()
+
+
+func keep_launcher_open() -> void:
+	_start_at = 0
+	if is_instance_valid(starting):
+		starting.hide()
+		starting.queue_free()
+		starting = null
+		frame.show()
+
+
+func make_progress(parent: Control) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size.y = 8
+	bar.add_theme_stylebox_override("background", LauncherUi.box(LauncherUi.INK, Color.TRANSPARENT, 0))
+	bar.add_theme_stylebox_override("fill", LauncherUi.box(LauncherUi.GOLD, Color.TRANSPARENT, 0))
+	parent.add_child(bar)
+	if parent is Button:
+		bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		bar.offset_left = 12
+		bar.offset_right = -12
+		bar.offset_top = -17
+		bar.offset_bottom = -9
+	bar.hide()
+	return bar
+
+
+func update_start_progress() -> void:
+	var active := task == "play"
+	var downloading := active and library.total > 0 and library.busy == _play_version
+	var words := "Installing" if downloading else ("Checking" if library.loading and active else "Starting")
+	if is_instance_valid(play_progress):
+		play_progress.visible = downloading
+		if active:
+			play_button.text = words
+		play_progress.value = library.progress()
+	if is_instance_valid(starting):
+		starting_label.text = words
+		starting_progress.visible = downloading
+		starting_progress.value = library.progress()
 
 
 func draw_versions() -> void:
@@ -562,12 +734,18 @@ func draw_new_server() -> void:
 
 func draw_settings() -> void:
 	var settings := card(body)
+	toggle(settings, "Start the game right away", "start_right_away")
 	toggle(settings, "Stay open while playing", "stay_open")
 	toggle(settings, "Remove old versions by itself", "prune")
-	settings.add_child(wrap_label("Keeps the two newest installed versions and any version a server uses.", 19, QUIET))
+	settings.add_child(wrap_label("Keeps the two newest installed versions, your pick and versions your servers use.", 19, QUIET))
 	var files := card(body)
 	var row := LauncherUi.row(files)
 	action(row, "Open game folder", open_folder.bind("user://"))
+	if LauncherPrograms.supported() or preview:
+		if LauncherPrograms.added():
+			action(row, "Remove from your programs", change_programs.bind(false), BROWN).disabled = LauncherPrograms.removing
+		else:
+			action(row, "Add to your programs", change_programs.bind(true), BROWN)
 	var offer: Dictionary = library.listing.get("launcher", {})
 	if not offer.is_empty() and LauncherCatalog.newer(offer.version, current) 			and offer.version != LauncherCatalog.read_json(TRIAL).get("version") 			and not LauncherLibrary.record(LauncherLibrary.LAUNCHERS, offer.version).is_empty():
 		var ready := card(body)
@@ -578,6 +756,31 @@ func draw_settings() -> void:
 		action(update, "Restart launcher", restart_launcher.bind(offer.version))
 	var version := text_label("Launcher " + current, 18, QUIET)
 	body.add_child(version)
+
+
+func offer_programs() -> bool:
+	if OS.get_name() != "Linux" or not LauncherPrograms.supported() or prefs.programs_asked:
+		return false
+	prefs.programs_asked = true
+	save_prefs()
+	if LauncherPrograms.added():
+		return false
+	ask_programs()
+	return true
+
+
+func ask_programs() -> void:
+	ask("Add to your programs", "Open R3D Fishing from your list of programs.",
+		"No thanks", func() -> void: pass, "Add to your programs", change_programs.bind(true))
+
+
+func change_programs(add: bool) -> void:
+	var ok := LauncherPrograms.add() if add else LauncherPrograms.remove()
+	note = ("Added to your programs" if add else "Removed from your programs") if ok \
+		else ("Could not add to your programs" if add else "Could not remove from your programs")
+	if ok and LauncherPrograms.removing:
+		note = "The launcher copy will be removed when it closes"
+	draw_page()
 
 
 func toggle(parent: Control, title: String, key: String) -> void:
@@ -626,6 +829,11 @@ func ask(title: String, message: String, left: String, left_action: Callable,
 
 
 func _input(event: InputEvent) -> void:
+	if _start_at > 0 and event is InputEventWithModifiers \
+			and (event.shift_pressed or (event is InputEventKey and event.keycode == KEY_SHIFT)):
+		keep_launcher_open()
+		get_viewport().set_input_as_handled()
+		return
 	if not is_instance_valid(confirmation):
 		return
 	if event.is_action_pressed("ui_cancel"):

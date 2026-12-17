@@ -20,12 +20,16 @@ import time
 from zipfile import ZipFile
 
 
-LIMITS = ["timeout", "120", "nice", "-n", "19", "taskset", "-c", "12-15"]
+LIMITS = ["timeout", "120", "nice", "-n", "19", "taskset", "-c", "16-19"]
 PROBE = r'''
 extends Node
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	var flow := OS.get_environment("R3D_TEST_JOIN_FLOW")
+	if not flow.is_empty():
+		join_flow.call_deferred(flow, args)
+		return
 	if "--launcher-probe" not in args:
 		return
 	var path := ""
@@ -45,6 +49,62 @@ func _ready() -> void:
 	file.close()
 	await get_tree().create_timer(0.7).timeout
 	get_tree().quit()
+
+
+func join_flow(flow: String, args: PackedStringArray) -> void:
+	await get_tree().process_frame
+	var menu: Menu = get_tree().current_scene.menu
+	var version: String = ProjectSettings.get_setting("application/config/version")
+	var result := {}
+	if flow == "invalid":
+		var bad := ["", "https://localhost:9894/", "localhost:", "localhost:0", "localhost:65536",
+			"127.0.0.1 -password=oops", "user@127.0.0.1", "localhost/?token=foo", "[::1]:oops"]
+		var good := ["localhost", "localhost:9894", "127.0.0.1:1", "[::1]:9894", "::1", "fish.example."]
+		var refused := await until(func() -> bool: return menu._status == "That address doesn't work")
+		Updates._testing = true
+		result = {"refused": refused and menu._page == "title" and not Net.active and not Save.last_address.begins_with("https://"),
+			"legacy_launcher": not Updates.allowed(),
+			"validation": bad.all(func(at: String) -> bool: return not Net.valid_join_address(at))
+				and good.all(Net.valid_join_address)}
+	elif version == "0.2.0":
+		var address := OS.get_environment("R3D_TEST_JOIN_ADDRESS")
+		Save.servers = [{"address": address, "name": "Switch test"}]
+		menu._servers()
+		if not await until(func() -> bool: return find_button(menu, "Switch and join") != null):
+			printerr("FAIL the older game did not offer Switch and join")
+			get_tree().quit(1)
+			return
+		print("PASS older game offered Switch and join")
+		find_button(menu, "Switch and join").pressed.emit()
+		return
+	else:
+		var asked := await until(func() -> bool: return menu._page == "password")
+		if asked:
+			var field: LineEdit = menu._root.find_children("*", "LineEdit", true, false)[0]
+			asked = field.secret
+			field.text_submitted.emit("switch-test-password")
+		var joined := await until(func() -> bool: return Net.active and not multiplayer.is_server()) if asked else false
+		result = {"version": version, "asked": asked, "joined": joined, "args": Array(args)}
+	var file := FileAccess.open(OS.get_environment("R3D_TEST_JOIN_RESULT"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(result))
+	file.close()
+	get_tree().quit()
+
+
+func find_button(menu: Menu, words: String) -> Button:
+	for button: Button in menu._root.find_children("*", "Button", true, false):
+		if button.text == words:
+			return button
+	return null
+
+
+func until(condition: Callable) -> bool:
+	var deadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline:
+		if condition.call():
+			return true
+		await get_tree().process_frame
+	return false
 '''
 
 DRIVER = r'''
@@ -57,6 +117,8 @@ var port := 0
 
 
 func _ready() -> void:
+	launcher = get_parent()
+	launcher.library.catalog.mirror = OS.get_environment("R3D_TEST_LAUNCHER_MIRROR")
 	if "--launcher-test" not in OS.get_cmdline_user_args():
 		return
 	for arg: String in OS.get_cmdline_user_args():
@@ -66,25 +128,43 @@ func _ready() -> void:
 			probe = arg.trim_prefix("--probe-file=")
 		elif arg.begins_with("--server-test-port="):
 			port = int(arg.trim_prefix("--server-test-port="))
-	launcher = get_parent()
 	run.call_deferred()
 
 
 func run() -> void:
 	Engine.max_fps = 60
 	await get_tree().process_frame
-	if not await until(func() -> bool: return not launcher.library.loading):
-		fail("catalog timed out")
+	if mode in ["fast", "prefetch"]:
+		await fast()
+		return
+	if mode in ["auto", "wait", "shift"]:
+		await automatic()
 		return
 	launcher.prefs.stay_open = true
 	if mode == "online":
 		await online()
-	elif mode == "offline":
+		return
+	if not await until(func() -> bool: return not launcher.library.loading):
+		fail("catalog timed out")
+		return
+	if mode == "offline":
 		await offline()
 	elif mode == "full":
 		await full()
 	elif mode == "bad_signature":
+		var no := find_button(launcher.confirmation, "No thanks")
+		if not check(no != null and find_button(launcher.confirmation, "Add to your programs") != null,
+				"offered to add the launcher to programs on first start"):
+			return
+		no.pressed.emit()
 		if check(not launcher.library.online and launcher.library.versions().is_empty(), "refused a list with a bad signature"):
+			launcher.quit()
+	elif mode in ["desktop_add", "desktop_remove", "desktop_conflict"]:
+		desktop()
+	elif mode == "configure_auto":
+		configure_auto()
+	elif mode == "cache_old":
+		if check(launcher.library.online and launcher.picked() == "0.2.0", "cached the older version as Newest"):
 			launcher.quit()
 	elif mode == "update_fetch":
 		await update_fetch()
@@ -93,16 +173,25 @@ func run() -> void:
 
 
 func online() -> void:
+	if not check(launcher.library.loading and not launcher.play_button.disabled,
+			"one click is enough before the first version check finishes"):
+		return
+	launcher.play_button.pressed.emit()
+	if not check(await until(func() -> bool: return launcher.play_progress.visible)
+			and launcher.play_button.find_children("*", "ProgressBar", true, false).size() == 1,
+			"one download bar on the Play button"):
+		return
 	var versions := launcher.library.versions()
 	if not check(launcher.library.online and versions.size() == 2 and versions[0].version == "0.2.1"
 			and versions[1].version == "0.2.0" and launcher.picked() == "0.2.1", "signed versions listed newest first"):
 		return
-	if not check(await launcher.install("0.2.1"), "installed 0.2.1 from its pack"):
+	if not check(launcher.confirmation == null, "did not repeat the first start offer"):
+		return
+	if not check(await probe_ok() and launcher.library.installed("0.2.1"),
+			"one click on Newest installed its pack and played with the original arguments and game updates disabled"):
 		return
 	var exe := LauncherProcesses.game_program("0.2.1")
 	if not check(FileAccess.get_sha256(exe) == FileAccess.get_sha256(OS.get_executable_path()), "same engine reused the launcher executable"):
-		return
-	if not check(await launcher.play("0.2.1") and await probe_ok(), "played with original arguments and game updates disabled"):
 		return
 	if not check(not await launcher.install("0.2.0") and "did not pass" in launcher.library.error
 			and not launcher.library.installed("0.2.0"), "rejected a tampered pack of the right size"):
@@ -187,6 +276,72 @@ func offline() -> void:
 	stop.pressed.emit()
 
 
+func fast() -> void:
+	var version := "0.2.0" if mode == "prefetch" else "0.2.1"
+	if not check(launcher.library.loading and launcher.picked() == version and not launcher.play_button.disabled,
+			"Play is ready during the version check"):
+		return
+	var began := Time.get_ticks_msec()
+	launcher.play_button.pressed.emit()
+	if not check(await probe_ok(version), "started the cached Newest game"):
+		return
+	var elapsed := Time.get_ticks_msec() - began
+	if not check(elapsed < 1000 and launcher.library.loading, "started in %d ms while the network was silent" % elapsed):
+		return
+	if mode != "prefetch":
+		launcher.quit()
+
+
+func automatic() -> void:
+	launcher.prefs.stay_open = true
+	if not check(is_instance_valid(launcher.starting) and launcher._start_at > 0, "showed Starting on launch"):
+		return
+	if mode == "auto":
+		var began := Time.get_ticks_msec()
+		if not check(await probe_ok() and Time.get_ticks_msec() - began >= 1700,
+				"started on its own after giving time to wait"):
+			return
+	else:
+		if mode == "wait":
+			launcher.starting_wait.pressed.emit()
+		else:
+			var shift := InputEventKey.new()
+			shift.keycode = KEY_SHIFT
+			shift.pressed = true
+			Input.parse_input_event(shift)
+		await get_tree().create_timer(2.2).timeout
+		if not check(launcher.frame.visible and launcher._start_at == 0 and not FileAccess.file_exists(probe),
+				"%s kept the launcher open" % ("Wait" if mode == "wait" else "Shift")):
+			return
+	launcher.quit()
+
+
+func configure_auto() -> void:
+	launcher.open_page("Settings")
+	for label: Label in launcher.body.find_children("*", "Label", true, false):
+		if label.text == "Start the game right away":
+			var button := find_button(label.get_parent(), "Off")
+			if button != null:
+				button.pressed.emit()
+	if check(LauncherCatalog.read_json(launcher.PREFS).get("start_right_away") == true,
+			"Start the game right away defaults off and saves from Settings"):
+		launcher.quit()
+
+
+func desktop() -> void:
+	launcher.open_page("Settings")
+	var remove := mode == "desktop_remove"
+	var label := "Remove from your programs" if remove else "Add to your programs"
+	var button := find_button(launcher.body, label)
+	if not check(button != null, "Settings offered " + label):
+		return
+	button.pressed.emit()
+	var expected := {"desktop_add": "Added to your programs", "desktop_remove": "Removed from your programs",
+		"desktop_conflict": "Could not add to your programs"}
+	if check(launcher.note == expected[mode], launcher.note):
+		launcher.quit()
+
+
 func full() -> void:
 	if not check(launcher.library.online and launcher.library.asset_for(launcher.library.entry("0.2.0")).name.ends_with(".zip"),
 			"selected a full archive for another engine"):
@@ -222,11 +377,13 @@ func update_reopen() -> void:
 
 
 func probe_ok(version := "0.2.1") -> bool:
-	if not await until(func() -> bool: return FileAccess.file_exists(probe)):
+	if not await until(func() -> bool: return not LauncherCatalog.read_json(probe).is_empty()):
 		return false
 	var result := LauncherCatalog.read_json(probe)
 	DirAccess.remove_absolute(probe)
-	return result.get("version") == version and result.get("program") == LauncherProcesses.game_program(version) 		and result.get("updates") == false and "--keep=fish with spaces" in result.get("args", []) 		and "--launcher" in result.get("args", [])
+	return result.get("version") == version and result.get("program") == LauncherProcesses.game_program(version) \
+		and result.get("updates") == false and "--keep=fish with spaces" in result.get("args", []) \
+		and "--launcher=" + OS.get_executable_path() in result.get("args", [])
 
 
 func until(condition: Callable) -> bool:
@@ -266,6 +423,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         self.server.paths.append(self.path)
+        if self.path.endswith("/versions.json") and self.server.delay:
+            time.sleep(self.server.delay)
         if self.path.endswith("/v0.2.0/R3D-Fishing-0.2.0.pck") and self.server.tamper:
             self.server.tamper = False
             pack = bytearray(Path(self.translate_path(self.path)).read_bytes())
@@ -283,10 +442,11 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
-def http(root, tamper=False):
+def http(root, tamper=False, delay=0):
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=root))
     server.paths = []
     server.tamper = tamper
+    server.delay = delay
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -346,8 +506,6 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
     subprocess.run(["openssl", "pkey", "-in", private, "-pubout", "-out", public], check=True)
     shutil.copy2(public, project / "launcher/assets/update_key.pub")
 
-    checker = project / "tools/check.sh"
-    checker.write_text(checker.read_text().replace("/tmp/fishing-check", str(work / "fishing-check")))
     (project / "src/launcher_probe.gd").write_text(PROBE)
     game = project / "project.godot"
     game.write_text(game.read_text().replace(
@@ -359,7 +517,9 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
         '[node name="Launcher"', '[ext_resource type="Script" path="res://test_driver.gd" id="2"]\n\n[node name="Launcher"')
         + '\n[node name="TestDriver" type="Node" parent="."]\nscript = ExtResource("2")\n')
 
-    env = os.environ | {"XDG_DATA_HOME": str(data), "R3D_LAUNCHER_TEST_LIMITS": "1"}
+    home = work / "fake home"
+    home.mkdir()
+    env = os.environ | {"HOME": str(home), "XDG_DATA_HOME": str(data), "R3D_LAUNCHER_TEST_LIMITS": "1"}
     site = work / "site"
     history = work / "history.json"
     history.write_text('{"versions": []}')
@@ -369,11 +529,17 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
         udp.bind(("127.0.0.1", port))
     updater = project / "src/updater.gd"
     updater_text = updater.read_text()
+    net = project / "src/net.gd"
+    net_text = net.read_text()
+    net_version = re.search(r"^const VERSION := (\d+)", net_text, re.M)
+    require(net_version is not None, "Could not read the game protocol.")
     for version in ("0.2.0", "0.2.1"):
         if version == "0.2.0":
-            updater.write_text(updater_text.replace('arg == "--launcher" or ', "", 1))
+            updater.write_text(updater_text.replace('arg == "--launcher" or arg.begins_with("--launcher=") or ', "", 1))
+            net.write_text(net_text[:net_version.start(1)] + str(int(net_version[1]) - 1) + net_text[net_version.end(1):])
         else:
             updater.write_text(updater_text)
+            net.write_text(net_text)
         replace_version(game, version)
         launcher_project = project / "launcher/project.godot"
         replace_version(launcher_project, "1.0.0" if version == "0.2.0" else "1.0.1")
@@ -416,9 +582,12 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
     user = data / "R3D Fishing"
     user.mkdir(exist_ok=True)
     (user / "launcher-test-save.json").write_text('{"test": true}')
-    probe = work / "game arguments.json"
+    def play_from(program, *user_args, extra_env=None, log=None):
+        return subprocess.Popen([*LIMITS, program, "--headless", "--audio-driver", "Dummy", "--", *user_args],
+                                cwd=project, env=env | (extra_env or {}), stdout=log, stderr=log)
 
     def run_phase(phase, http_port, program=launcher):
+        probe = work / f"{phase} result.json"
         args = [str(program), "--headless", "--audio-driver", "Dummy", "--",
                 "--launcher-test", "--launcher-probe", f"--phase={phase}", f"--probe-file={probe}",
                 "--keep=fish with spaces", f"--server-test-port={port}",
@@ -436,10 +605,103 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
         print(text, end="", flush=True)
         require(result.returncode == 0 and "FAIL " not in text
                 and "SCRIPT ERROR" not in text, f"{phase} test failed.")
+        if phase in ("fast", "prefetch"):
+            require("while the network was silent" in text, f"{phase} did not measure the warm start.")
 
     def stopped_http(server):
         server.shutdown()
         server.server_close()
+
+    def use_catalog(folder):
+        for name in ("versions.json", "versions.json.sig"):
+            shutil.copy2(folder / name, latest / name)
+
+    def wait_for(check, seconds=30):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if check():
+                return True
+            time.sleep(0.05)
+        return False
+
+    def status_card():
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.25) as peer:
+                peer.sendall(b"fishing?")
+                return json.loads(peer.makefile().readline())
+        except (OSError, ValueError):
+            return {}
+
+    def switch_and_join(server):
+        client = user / "versions/0.2.1"
+        require(client.is_dir(), "Missing the installed newer game before the switch test.")
+        shutil.rmtree(client)
+        dedicated = work / "switch server"
+        dedicated.mkdir()
+        with ZipFile(release / "R3D-Fishing-0.2.1-linux.zip") as archive:
+            archive.extractall(dedicated)
+        program = dedicated / "R3D Fishing/R3D Fishing.x86_64"
+        program.chmod(0o755)
+        (dedicated / "server.json").write_text(json.dumps({"name": "Switch test", "port": port,
+                                                          "password": "switch-test-password"}))
+        server_log = work / "switch-server.log"
+        with server_log.open("w") as output:
+            dedicated_run = play_from(program, f"--server={dedicated}", log=output)
+        try:
+            require(wait_for(lambda: status_card().get("game_version") == "0.2.1"), server_log.read_text())
+            result_path = work / "joined.json"
+            game_log = work / "switch-client.log"
+            older = user / "versions/0.2.0/R3D Fishing.x86_64"
+            address = f"127.0.0.1:{port}"
+            extra = {"R3D_TEST_JOIN_FLOW": "switch", "R3D_TEST_JOIN_RESULT": str(result_path),
+                     "R3D_TEST_JOIN_ADDRESS": address, "R3D_TEST_LAUNCHER_MIRROR": f"http://127.0.0.1:{server.server_port}/"}
+            with game_log.open("w") as output:
+                old_run = play_from(older, f"--launcher={launcher}", extra_env=extra, log=output)
+                require(old_run.wait(timeout=30) == 0, game_log.read_text())
+                require(wait_for(lambda: result_path.is_file() and result_path.stat().st_size), game_log.read_text())
+            log = game_log.read_text()
+            print(log, end="", flush=True)
+            result = json.loads(result_path.read_text())
+            require(result["version"] == "0.2.1" and result["asked"] and result["joined"], result)
+            require(f"--join={address}" in result["args"] and not any("switch-test-password" in arg for arg in result["args"]), result)
+            require("SCRIPT ERROR" not in log and "PASS older game offered Switch and join" in log, log)
+            require("/download/v0.2.1/R3D-Fishing-0.2.1.pck" in server.paths, "The switch did not download the missing game.")
+            require(json.loads((user / "launcher_settings.json").read_text())["picked"] == "", "Switch changed Newest.")
+            print("PASS installed the server version, asked for its password in game, and joined without changing Newest", flush=True)
+            invalid = work / "invalid.json"
+            bad_run = play_from(client / "R3D Fishing.x86_64", "--launcher",
+                                "--join=https://127.0.0.1/nonsense",
+                                extra_env={"R3D_TEST_JOIN_FLOW": "invalid", "R3D_TEST_JOIN_RESULT": str(invalid)})
+            require(bad_run.wait(timeout=30) == 0 and invalid.is_file(), "The invalid address probe did not run.")
+            require(json.loads(invalid.read_text()) == {"refused": True, "validation": True, "legacy_launcher": True},
+                    invalid.read_text())
+            print("PASS rejected nonsense in --join and accepted host names, IPv4 and IPv6", flush=True)
+        finally:
+            (dedicated / ".stop").touch()
+            dedicated_run.wait(timeout=20)
+
+    def desktop_entry(http_port):
+        share = home / ".local/share"
+        desktop = share / "applications/r3d-fishing.desktop"
+        desktop.parent.mkdir(parents=True)
+        desktop.write_text("Someone else's entry\n")
+        run_phase("desktop_conflict", http_port)
+        require(desktop.read_text() == "Someone else's entry\n", "An existing entry changed.")
+        desktop.unlink()
+        run_phase("desktop_add", http_port)
+        install = share / "r3d-fishing"
+        program = install / launcher.name
+        icon = install / "r3d-fishing.svg"
+        entry = desktop.read_text()
+        require(f'Exec="{program}"\n' in entry and f"Icon={icon}\n" in entry and os.access(program, os.X_OK)
+                and program.with_suffix(".pck").is_file() and icon.read_bytes() == (root / "icon.svg").read_bytes(),
+                "The desktop entry did not point to an installed program and matching icon.")
+        unrelated = install / "keep.txt"
+        unrelated.write_text("keep this")
+        run_phase("desktop_remove", http_port)
+        require(not desktop.exists() and list(install.iterdir()) == [unrelated] and unrelated.read_text() == "keep this",
+                "Removal left launcher files or removed a file it did not create.")
+        print("PASS made and removed the desktop entry in a throwaway HOME and kept unrelated files", flush=True)
 
     try:
         signature = latest / "versions.json.sig"
@@ -451,7 +713,7 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
         finally:
             stopped_http(server)
         signature.write_bytes(valid_sig)
-        server = http(site, tamper=True)
+        server = http(site, tamper=True, delay=0.25)
         try:
             run_phase("online", server.server_port)
             keep_port = server.server_port
@@ -459,6 +721,12 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
             require(not any(path.endswith("-linux.zip") for path in server.paths), "Unexpected full download.")
         finally:
             stopped_http(server)
+        silent = http(site, delay=2)
+        try:
+            run_phase("fast", silent.server_port)
+        finally:
+            stopped_http(silent)
+        time.sleep(0.8)
         run_phase("offline", keep_port)
         server_folder, = user.glob("servers/*")
         require((server_folder / ".closed").is_file()
@@ -477,8 +745,35 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
             require("/download/v0.2.1/R3D-Fishing-Launcher-linux.zip" in server.paths,
                     "The launcher update was not downloaded.")
             run_phase("update_reopen", server.server_port, old_launcher)
+            desktop_entry(server.server_port)
+            switch_and_join(server)
+            run_phase("configure_auto", server.server_port)
+            for phase in ("wait", "shift", "auto"):
+                run_phase(phase, server.server_port)
         finally:
             stopped_http(server)
+        prefs = user / "launcher_settings.json"
+        prefs.write_text(json.dumps(json.loads(prefs.read_text()) | {"start_right_away": False, "stay_open": False}))
+        time.sleep(0.8)
+        shutil.rmtree(user / "versions/0.2.1")
+        use_catalog(site / "download/v0.2.0")
+        server = http(site)
+        try:
+            run_phase("cache_old", server.server_port)
+        finally:
+            stopped_http(server)
+        use_catalog(release)
+        server = http(site, delay=2)
+        try:
+            run_phase("prefetch", server.server_port)
+            ready = user / "versions/0.2.1/ready.json"
+            require("/download/v0.2.1/R3D-Fishing-0.2.1.pck" in server.paths and ready.is_file()
+                    and json.loads(ready.read_text())["release"]["version"] == "0.2.1",
+                    "The launcher closed before the background install finished.")
+            print("PASS downloaded and installed the next version in the background before the launcher closed", flush=True)
+        finally:
+            stopped_http(server)
+        print("RESULT launcher seamless start and switch tests ok", flush=True)
     except (RuntimeError, subprocess.TimeoutExpired):
         for log in user.glob("servers/*/server.log"):
             print(log.read_text(), end="")

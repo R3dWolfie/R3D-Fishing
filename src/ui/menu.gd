@@ -12,8 +12,11 @@ var _root := Control.new()
 var _page := ""
 var _status := ""
 var _joining := false
+var _looking_up := false
+var _launcher := ""
 var _cards := {}                 # address -> what the server said
 var _lan: Array = []
+var _lan_checked := false
 var _lists := {}                 # mod list address -> what it said
 var _play_tab := "Singleplayer"
 var _tab := "Installed"
@@ -38,6 +41,15 @@ func _ready() -> void:
 		if Updates.state != _update_seen and _page == "title" and not get_viewport().gui_get_focus_owner() is LineEdit:
 			_update_seen = Updates.state
 			_title())
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--launcher="):
+			var program := arg.trim_prefix("--launcher=")
+			if program.is_absolute_path() and FileAccess.file_exists(program):
+				_launcher = program
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--join="):
+			_join_from_command.call_deferred(arg.trim_prefix("--join="))
+			break
 
 
 func _on_started() -> void:
@@ -51,7 +63,10 @@ func _on_ended(reason: String) -> void:
 	_joining = false
 	_status = reason
 	if trying:
-		_servers()
+		if reason == "This server has a password":
+			_ask_password(str(Save.last_played.get("address", "")))
+		else:
+			_servers()
 	else:
 		_title()
 
@@ -324,15 +339,7 @@ func _multiplayer(col: Control) -> void:
 	address.secret = Settings.now.hide_addresses
 	add.add_child(address)
 	var go := func() -> void:
-		var at := address.text.strip_edges()
-		if at.is_empty():
-			return
-		Save.last_address = at
-		# Servers you go to are remembered, the X forgets them.
-		if not Save.servers.any(func(s: Dictionary) -> bool: return s.address == at):
-			Save.servers.append({"address": at, "name": at})
-		Save.store()
-		_try(at)
+		_remember_and_try(address.text.strip_edges())
 	address.text_submitted.connect(func(_t: String) -> void: go.call())
 	var join := UiKit.button("Joining" if _joining else "Join")
 	join.custom_minimum_size.x = 100
@@ -342,6 +349,7 @@ func _multiplayer(col: Control) -> void:
 	var again := UiKit.button("Refresh", Color("a08a78"))
 	again.pressed.connect(func() -> void:
 		_cards.clear()
+		_lan_checked = false
 		_servers())
 	add.add_child(again)
 	var list := _scroll(left)
@@ -355,8 +363,8 @@ func _multiplayer(col: Control) -> void:
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.add_child(none)
 	_host_card(both)
-	if not _cards.has("lan"):
-		_cards["lan"] = true
+	if not _lan_checked:
+		_lan_checked = true
 		_lan = await Net.status.look_around()
 		if _page == "play" and _play_tab == "Multiplayer" and not _lan.is_empty():
 			_servers()
@@ -462,16 +470,95 @@ func _server_row(list: Control, s: Dictionary, saved: bool) -> void:
 	if saved and s.name != card.name:
 		s.name = card.name
 		Save.store(false)
-	about.text = ("Other version of the game. " if card.version != Net.VERSION else "") + (card.message if card.message else ("" if hide else s.address)) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
+	if card.version != Net.VERSION:
+		about.text = _version_message(card)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if _can_switch(s.address, card):
+			join.text = "Switch and join"
+		else:
+			join.disabled = true
+	else:
+		about.text = (card.message if card.message else ("" if hide else s.address)) + ("   Mods: " + ", ".join(card.mods) if card.mods else "")
 	count.text = "%d/%d%s\n%d ms, day %d" % [card.players, card.max, ", locked" if card.locked else "", card.ping, card.day]
 
 
-func _try(address: String) -> void:
-	var card: Dictionary = _cards.get(address, {})
+func _join_from_command(address: String) -> void:
+	await get_tree().process_frame
+	if not Net.valid_join_address(address):
+		_status = "That address doesn't work"
+		_title()
+		return
+	_remember_and_try(address, false)
+
+
+func _remember_and_try(address: String, allow_switch := true) -> void:
+	if address.is_empty() or _joining or _looking_up:
+		return
+	Save.last_address = address
+	# The X in the server list forgets an address.
+	if not Save.servers.any(func(s: Dictionary) -> bool: return s.address == address):
+		Save.servers.append({"address": address, "name": address})
+	Save.store()
+	_try(address, allow_switch)
+
+
+func _try(address: String, allow_switch := true) -> void:
+	if _joining or _looking_up:
+		return
+	if not _cards.has(address):
+		var from := _page
+		_looking_up = true
+		_cards[address] = await Net.status.look_at(address)
+		_looking_up = false
+		if _page != from or Net.active:
+			return
+	var card: Dictionary = _cards[address]
+	if card.get("version", Net.VERSION) != Net.VERSION:
+		if allow_switch and _can_switch(address, card):
+			_switch_and_join(address, card.game_version)
+		else:
+			_status = _version_message(card)
+			_servers()
+		return
 	if card.get("locked", false):
 		_ask_password(address)
 		return
 	_connect(address, "")
+
+
+func _version_message(card: Dictionary) -> String:
+	var version: String = card.get("game_version", "")
+	if version.is_empty():
+		return "Other version of the game"
+	var line := "This server runs %s" % version
+	if _launcher.is_empty():
+		line += ". The launcher can switch versions for you."
+	return line
+
+
+func _can_switch(address: String, card: Dictionary) -> bool:
+	var version: String = card.get("game_version", "")
+	return not _launcher.is_empty() and ServerStatus.valid_release(version) and Net.valid_join_address(address) \
+		and version != ProjectSettings.get_setting("application/config/version", "")
+
+
+func _switch_and_join(address: String, version: String) -> void:
+	var args := PackedStringArray()
+	if DisplayServer.get_name() == "headless":
+		args.append_array(["--headless", "--audio-driver", "Dummy"])
+	args.append_array(["--", "--play=" + version, "--join=" + address])
+	var pid := 0
+	if OS.get_name() == "Linux" and DisplayServer.get_name() == "headless" and OS.has_environment("R3D_LAUNCHER_TEST_LIMITS"):
+		var limited := PackedStringArray(["120", "nice", "-n", "19", "taskset", "-c", "16-19", _launcher])
+		limited.append_array(args)
+		pid = OS.create_process("timeout", limited)
+	else:
+		pid = OS.create_process(_launcher, args)
+	if pid > 0:
+		get_tree().quit()
+	else:
+		_status = "Could not open the launcher"
+		_servers()
 
 
 func _ask_password(address: String) -> void:

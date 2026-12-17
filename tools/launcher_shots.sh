@@ -12,9 +12,9 @@ if [ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]; then
 fi
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-timeout 120 nice -n 19 taskset -c 12-15 godot --headless --audio-driver Dummy \
+timeout 120 nice -n 19 taskset -c 16-19 godot --headless --audio-driver Dummy \
 	--path launcher --import >"$log" 2>&1
 if grep -E 'SCRIPT ERROR' "$log"; then exit 1; fi
 xvfb-run -a -s "-screen 0 900x600x24" \
-	timeout 120 nice -n 19 taskset -c 12-15 godot --headless --audio-driver Dummy \
+	timeout 120 nice -n 19 taskset -c 16-19 godot --audio-driver Dummy \
 	--path launcher --display-driver x11 --resolution 900x600 --script res://shots.gd -- --out="$out"
