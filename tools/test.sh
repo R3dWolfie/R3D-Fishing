@@ -52,6 +52,28 @@ if [ "$name" = neighbours ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = races ]; then
+	run_races() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/races.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	run_races solo --fixed-fps 60 || bad=1
+	if [ "$1" != --solo ]; then
+		roles="solo host guest"
+		run_races host & host=$!
+		run_races guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== races, $role"
+		grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR)' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = isles ]; then
 	run_isles() {
 		role=$1; shift

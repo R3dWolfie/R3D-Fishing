@@ -29,6 +29,7 @@ var _hot_left := 0.0
 var _build_hint: Label
 var _when: Label
 var _isle_line: Label
+var _race_time: Label
 var _pickups := {}              # item -> {n, label, left}
 var _pickup_box := VBoxContainer.new()
 
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_prompt = _centered(UiKit.label("", 26), 0.62)
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note = _centered(UiKit.label("", 30, UiKit.GOLD), 0.3)
+	_race_time = _centered(UiKit.label("", 24, UiKit.GOLD), 0.045)
 
 	_when = UiKit.label("", 20)
 	left.add_child(_when)
@@ -143,6 +145,8 @@ func _ready() -> void:
 		Sfx.play("pickup", -6.0)
 		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
 	world.base.said.connect(func(t: String) -> void: note(t, 2.2))
+	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
+	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
 		if needed > 1 and asleep > 0:
 			note("%d of %d asleep" % [asleep, needed], 4.0))
@@ -360,6 +364,7 @@ func _process(delta: float) -> void:
 	var names := ["Morning", "Noon", "Afternoon", "Evening", "Night"]
 	_when.text = "Day %d, %s" % [Clock.day(), names[4 if part > Clock.NIGHT_AT else mini(3, int(part / Clock.NIGHT_AT * 4.0))].to_lower()]
 	_isle_line.text = world.isles.quests.tracked_line
+	_race_time.text = world.racing.timer()
 	var me := world.me
 	var near := 1.0 - clampf((world.lurker.net_head.distance_to(me.global_position) - 8.0) / 22.0, 0.0, 1.0) if me.under and Rules.on("scary") else 0.0
 	var air := 1.0 - clampf(me.oxygen / (Save.tank_seconds() * 0.3), 0.0, 1.0) if me.under else 0.0

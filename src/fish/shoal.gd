@@ -36,6 +36,11 @@ class Fish:
 	var school := -1
 	var offset := Vector3.ZERO
 	var fight_age := 0.0
+	var contest_depth := 0.0
+	var contest_fight := 0.0
+	var contest_bait := 0
+	var contest_night := 0.0
+	var contest_day := 0
 	var min_landing_age := 0.0
 	var landing_until := 0.0
 	var landing_pass := 0
@@ -300,7 +305,9 @@ func _lure(p: Player) -> void:
 		best.mode = Mode.LURED
 		best.peer = p.id
 		best.timer = 14.0
-		best.bite_rate = rate * (1.65 if targets.has(FishDB.get_species(best.species).id) else 1.0)
+		var selected_bait := targets.has(FishDB.get_species(best.species).id)
+		best.contest_bait = p.fishing_bait if selected_bait else 0
+		best.bite_rate = rate * (1.65 if selected_bait else 1.0)
 		_waits[p.id] = 0.0
 
 
@@ -346,6 +353,8 @@ func _step(f: Fish, delta: float) -> void:
 				f.timer = 1.5
 				f.pos = p.hook if p.local else f.pos.move_toward(p.hook, delta * 25.0)
 				f.peak_tension = maxf(f.peak_tension, p.tension)
+				if f.landing_pass == 0:
+					f.contest_fight += delta
 			elif f.timer <= 0.0:
 				_flee(f, p.global_position)
 			return
@@ -634,10 +643,15 @@ func request_hook(id: int) -> void:
 	f.mode = Mode.HOOKED
 	f.timer = 1.5
 	f.fight_age = 0.0
+	f.contest_fight = 0.0
+	f.contest_depth = maxf(0.0, world.base.water_level(f.pos) - f.pos.y)
+	f.contest_night = Clock.part()
+	f.contest_day = FishingContest.day_at()
 	f.min_landing_age = 2.05 + maxf(0.0, world.base.water_level(f.pos) - f.pos.y) * 0.095
 	f.landing_pass = 0
 	f.landing_until = 0.0
 	f.peak_tension = 0.0
+	world.contest.note_hook(peer)
 	fish_hooked.emit(peer, id, -f.pos.y)
 
 
@@ -696,6 +710,7 @@ func request_land(id: int, tier := 0) -> void:
 	var clean := f.landing_pass == 1 and f.peak_tension <= FishFight.CLEAN_MARK
 	_scooped.rpc(peer, tier, f.pos)
 	_take(f)
+	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day)
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
 	_tell_catch.rpc(landed_for, f.species, f.weight)
 	Net.ask_mods("on_catch", [landed_for, f.species, f.weight])

@@ -944,6 +944,8 @@ func _correct(id: int, lease: int, seq: int, at: Vector3, yaw: float) -> void:
 
 
 func _scuff(ship: Ship) -> void:
+	if world.racing.racing_ship(ship):
+		return
 	ship.scuffed = true
 	ship.look_finished()
 	_publish(ship)

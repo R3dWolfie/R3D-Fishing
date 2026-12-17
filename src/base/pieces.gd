@@ -133,6 +133,8 @@ static func _static_init() -> void:
 	LIST.merge(RoomFurniture.PIECES)
 	LIST.merge(AnimalHome.PIECES)
 	LIST.merge(FindData.PIECES)
+	LIST.merge(RacePieces.LIBRARY)
+	NeighbourPeople.add_pieces(LIST)
 
 
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
@@ -144,10 +146,6 @@ const COPPER := Color("d98850")
 const STONE := Color("8f9098")
 
 static var _cache := {}
-
-
-static func _static_init() -> void:
-	NeighbourPeople.add_pieces(LIST)
 
 
 static func role(kind: String) -> String:
@@ -228,6 +226,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if RoomFurniture.build(k, kind):
 		return
 	if AnimalModels.build(k, kind):
+		return
+	if RaceLooks.build(k, kind):
 		return
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)

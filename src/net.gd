@@ -504,6 +504,7 @@ func _profile(data: Dictionary, receipt := 0) -> void:
 	if _world != null:
 		data["neighbour_book"] = _world.neighbours.talk.server_book(sender())
 	data["companion"] = Companion.tidy(data.get("companion"))
+	RaceProfile.tidy(data)
 	if data.has("rods"):
 		data.rods = Save.tidy_rods(data.rods)
 		var rod: Variant = data.get("rod")

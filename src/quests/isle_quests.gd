@@ -267,6 +267,11 @@ func _request_talk(isle: int, stock: Dictionary, fish: String) -> void:
 
 func _line(peer: int, isle: int, caught: String) -> String:
 	var seen: Dictionary = _banter.get_or_add(peer, {})
+	var topic := "contest_%d" % isle
+	var today := FishingContest.day_at()
+	if seen.get(topic, 0) != today:
+		seen[topic] = today
+		return IsleBanter.contest_line(isle, isles.world.contest.card)
 	var count: int = seen.get(isle, int(Clock.day() + isle * 7) % 34)
 	seen[isle] = count + 1
 	var lines: Array = IsleBanter.LINES[isle]

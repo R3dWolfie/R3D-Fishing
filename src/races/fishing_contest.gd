@@ -1,0 +1,384 @@
+class_name FishingContest
+extends Node3D
+
+signal said(line: String)
+
+const TITLES := ["Biggest fish", "Most kinds", "Longest fight", "Deepest catch", "Smallest fish", "Night glow", "One lure"]
+const BIG_FISH := ["sprat", "butterbelly", "twain", "lampion"]
+const LURE := "bread_bead"
+const LIGHT_FISH := "nightbloom"
+const REWARDS := [24, 16, 10]
+const FAVORITES := [2, 0, 3, 5, 4]
+const CELEBRATION := 8.0
+# The board sits at the shore end of the pier, off the walking line.
+const BOARD_AT := Vector3(-1.45, Scenery.DECK, -29.4)
+const BOARD_YAW := PI * 0.5
+
+var world: World
+var board: Node3D
+var words: Label3D
+var lamps: Array[MeshInstance3D] = []
+var entries := {}
+var prizes := {}
+var contest_day := 0
+var card := {}
+var recent := {}
+var world_key := ""
+var _until := 0.0
+var _refresh := 0.0
+var _prize_due := false
+var _retry := 0.0
+
+
+static func day_at() -> int:
+	return floori(Clock.now / Clock.DAY + 1.0 - Clock.NIGHT_AT) + 1
+
+
+static func event_for(day: int) -> Dictionary:
+	var kind := posmod(day - 1, TITLES.size())
+	var fish := ""
+	if kind == 0:
+		fish = BIG_FISH[posmod(floori(float(day - 1) / TITLES.size()), BIG_FISH.size())]
+	elif kind == 5:
+		fish = LIGHT_FISH
+	return {"day": day, "kind": kind, "fish": fish}
+
+
+static func subject(event: Dictionary) -> String:
+	var fish: String = event.fish
+	if fish != "":
+		var at := FishDB.ids().find(fish)
+		return FishDB.get_species(at).name if at >= 0 else ""
+	if event.kind == 6:
+		return Baits.LIST[LURE][0]
+	return "Any fish"
+
+
+static func title(event: Dictionary) -> String:
+	var name: String = TITLES[event.kind]
+	return "%s / %s" % [name, subject(event)] if event.fish != "" or event.kind == 6 else name
+
+
+func reset() -> void:
+	contest_day = 0
+	entries = {}
+	prizes = {}
+	card = {}
+	recent = {}
+	world_key = ""
+	_until = 0.0
+	_prize_due = false
+	_retry = 0.0
+	_refresh = 0.0
+	if board != null:
+		board.queue_free()
+		board = null
+	lamps.clear()
+	set_process(false)
+
+
+func begin() -> void:
+	if multiplayer.is_server():
+		if world_key.is_empty():
+			world_key = Crypto.new().generate_random_bytes(12).hex_encode()
+		_roll()
+		_publish(_rank(event_for(contest_day), _progress()))
+	if not Net.dedicated:
+		board = Node3D.new()
+		add_child(board)
+		refresh_site()
+		words = RaceLooks.notice(board, lamps)
+		_draw()
+	set_process(true)
+
+
+func refresh_site() -> void:
+	if board == null:
+		return
+	var at := BOARD_AT
+	# An old pier may have furniture on either rail.
+	for side: float in [-1.0, 1.0]:
+		at.x = absf(BOARD_AT.x) * side
+		if not _board_blocked(at):
+			break
+	if _board_blocked(at):
+		at = world.scenery.shop_spot + Vector3(1.2, 0, 1.0)
+		at.y = world.terrain.height(at.x, at.z)
+	board.position = at
+	board.rotation.y = BOARD_YAW if at.x < 0.0 else -BOARD_YAW
+
+
+func _board_blocked(at: Vector3) -> bool:
+	for p: Base.Piece in world.base.pieces.values():
+		var gap := p.at() - at
+		if Vector2(gap.x, gap.z).length_squared() >= 1.65 ** 2 or gap.y < -0.65 or gap.y > 2.75:
+			continue
+		if Pieces.role(p.kind) != "floor" or gap.y > 0.35:
+			return true
+	for piece: Array in world.base.strangers:
+		var old: Vector3 = piece[4]
+		if old == Vector3.ZERO:
+			old = Pieces.center(piece[2])
+		if old.distance_to(at) < 1.65:
+			return true
+	return false
+
+
+static func token(peer: int) -> String:
+	return Save.token.sha256_text() if peer == 1 else str(Net.people.get(peer, {}).get("token", ""))
+
+
+func record(peer: int, species: int, weight: float, depth: float, fight: float, bait: int, hooked_at: float, hooked_day: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_roll()
+	var event := event_for(contest_day)
+	var spec := FishDB.get_species(species)
+	var id := token(peer)
+	if id.is_empty():
+		return
+	var entry := note_hook(peer)
+	var score := weight
+	var fish: String = spec.id
+	match event.kind:
+		0:
+			if fish != event.fish:
+				return
+		1:
+			entry.kinds[fish] = true
+			score = entry.kinds.size()
+		2:
+			score = fight
+		3:
+			score = depth
+		4:
+			score = -weight
+		5:
+			if fish != LIGHT_FISH or hooked_at <= Clock.NIGHT_AT or hooked_day != contest_day:
+				return
+		6:
+			if Baits.item(bait) != LURE:
+				return
+	if score <= float(entry.score):
+		return
+	entry.score = score
+	entry.weight = weight
+	var top := _rank(event, _progress())
+	_publish(top)
+	for i in mini(top.size(), 3):
+		if top[i].id == id:
+			_note.rpc_id(peer, "On the fishing board, place %d" % (i + 1))
+			break
+
+
+func note_hook(peer: int) -> Dictionary:
+	_roll()
+	var id := token(peer)
+	if id.is_empty():
+		return {}
+	return entries.get_or_add(id, {"name": Net.name_of(peer).left(16), "score": -INF, "weight": 0.0, "kinds": {}})
+
+
+func _progress() -> float:
+	return fposmod(Clock.now / Clock.DAY + 1.0 - Clock.NIGHT_AT, 1.0)
+
+
+func _roll() -> void:
+	var today := day_at()
+	if contest_day == today:
+		return
+	if contest_day > 0:
+		_award()
+	entries = {}
+	contest_day = today
+	_publish(_rank(event_for(today), _progress()))
+
+
+func _rank(event: Dictionary, progress: float) -> Array:
+	var list: Array = []
+	for id: String in entries:
+		var entry: Dictionary = entries[id]
+		if is_finite(float(entry.score)):
+			list.append({"id": id, "name": entry.name, "score": entry.score, "weight": entry.weight})
+	for i in IsleStories.PEOPLE.size():
+		var entry := islander(event, progress, i)
+		if not entry.is_empty():
+			list.append(entry)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.id < b.id if a.score == b.score else a.score > b.score)
+	return list
+
+
+static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
+	var night: bool = event.kind == 5
+	var clock := minf(progress * 2.8, 1.0) if night else maxf(0.0, (progress - 0.34) / 0.66)
+	var slots := floori(clock * 5.0 - i * 0.15)
+	if slots < 1:
+		return {}
+	var person: Dictionary = IsleStories.PEOPLE[i]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(event.day, event.kind, i))
+	var best := -INF
+	var weight := 0.0
+	var strength := 0.14 if FAVORITES[i] == event.kind or (i == 4 and event.kind == 1) else 0.0
+	var fish := Vector2(0.32, 3.5)
+	if not str(event.fish).is_empty():
+		fish = FishDB.get_species(FishDB.ids().find(event.fish)).weight
+	elif event.kind == 6:
+		fish = Vector2(0.1, 2.2)
+	for slot in slots:
+		var luck := clampf(rng.randf_range(0.12, 0.72) + strength, 0.0, 0.9)
+		var kilos := snappedf(lerpf(fish.x, fish.y, luck), 0.01)
+		var score := kilos
+		match event.kind:
+			1: score = mini(slot + 1, 3 + i % 2 + int(strength > 0.0))
+			2: score = snappedf(7.0 + luck * 23.0, 0.1)
+			3: score = snappedf(2.0 + luck * 11.0, 0.1)
+			4:
+				kilos = snappedf(lerpf(0.12, 0.5, 1.0 - luck), 0.01)
+				score = -kilos
+		if score > best:
+			best = score
+			weight = kilos
+	return {"id": person.id, "name": person.name, "score": best, "weight": weight}
+
+
+static func result(kind: int, row: Dictionary) -> String:
+	match kind:
+		1: return "%d kinds  %.2f kg" % [row.score, row.weight]
+		2: return "%.1f s  %.2f kg" % [row.score, row.weight]
+		3: return "%.1f m  %.2f kg" % [row.score, row.weight]
+	return "%.2f kg" % row.weight
+
+
+func _award() -> void:
+	var event := event_for(contest_day)
+	var list := _rank(event, 1.0)
+	var places := {}
+	for i in mini(list.size(), 3):
+		places[list[i].id] = i
+	for id: String in entries:
+		var rank: int = places.get(id, -1)
+		var ledger: Dictionary = prizes.get_or_add(id, {"count": 0, "cash": 0, "ribbons": []})
+		ledger.count += 1
+		ledger.cash += REWARDS[rank] if rank >= 0 else 3
+		if rank >= 0:
+			ledger.ribbons.append([ledger.count, rank, contest_day, title(event)])
+	recent = event
+	recent["top"] = _public_rows(list)
+	recent["lantern_at"] = Clock.now
+	_until = CELEBRATION
+	_prize_due = true
+	_retry = 0.0
+
+
+func deliver(peer: int) -> void:
+	if _prize_due:
+		return
+	var ledger: Dictionary = prizes.get(token(peer), {})
+	if not ledger.is_empty():
+		_prize.rpc_id(peer, world_key, ledger.count, ledger.cash, ledger.ribbons)
+
+
+@rpc("authority", "reliable", "call_local")
+func _prize(key: String, count: int, cash: int, ribbons: Array) -> void:
+	var old: Array = Save.contest_receipts.get(key, [0, 0])
+	if count <= int(old[0]) or cash < int(old[1]):
+		return
+	var gift := cash - int(old[1])
+	Save.money += gift
+	for ribbon: Array in ribbons:
+		if int(ribbon[0]) <= int(old[0]):
+			continue
+		var item: String = RacePieces.RIBBONS[int(ribbon[1])]
+		var tags: Array = Save.contest_ribbons.get_or_add(item, [])
+		tags.append("Day %d\n%s" % [ribbon[2], ribbon[3]])
+		Save.give({item: 1})
+	Save.contest_receipts[key] = [count, cash]
+	Save.store()
+	said.emit("Fishing prize, $%d" % gift)
+
+
+static func _public_rows(list: Array) -> Array:
+	return list.slice(0, 3).map(func(row: Dictionary) -> Dictionary:
+		return {"name": row.name, "score": row.score, "weight": row.weight})
+
+
+func _publish(top: Array) -> void:
+	var update := event_for(contest_day)
+	update["top"] = _public_rows(top)
+	if update != card:
+		_board.rpc(update, recent, _until)
+
+
+func send_to(peer: int) -> void:
+	_board.rpc_id(peer, card, recent, _until)
+	deliver(peer)
+
+
+@rpc("authority", "reliable", "call_local")
+func _board(update: Dictionary, prize: Dictionary, seconds: float) -> void:
+	card = update
+	recent = prize
+	_until = seconds
+	_draw()
+
+
+@rpc("authority", "reliable", "call_local")
+func _note(line: String) -> void:
+	said.emit(line)
+
+
+func _draw() -> void:
+	if board == null or card.is_empty():
+		return
+	var showing := recent if not recent.is_empty() and _until > 0.0 else card
+	var lines := PackedStringArray([TITLES[showing.kind], subject(showing)])
+	for i in showing.top.size():
+		var row: Dictionary = showing.top[i]
+		lines.append("%d  %s  %s" % [i + 1, str(row.name).left(16), result(showing.kind, row)])
+	if showing.top.is_empty():
+		lines.append("Waiting for the first catch")
+	lines.append("Sunset prizes" if showing == recent else "Day %d" % showing.day)
+	words.text = "\n".join(lines)
+	RaceLooks.fit_lines(words, 1.81, 33)
+
+
+func _process(delta: float) -> void:
+	var was := _until
+	if recent.has("lantern_at"):
+		_until = clampf(CELEBRATION - (Clock.now - float(recent.lantern_at)), 0.0, CELEBRATION)
+	else:
+		_until = maxf(0.0, _until - delta)
+	if was > 0.0 and _until <= 0.0:
+		recent = {}
+		_draw()
+	if board != null and (_until > 0.0 or was > 0.0):
+		board.get_node("Ribbons").visible = _until > 0.0 and _until < 5.0
+		for i in lamps.size():
+			lamps[i].visible = _until > 0.0 and (int((CELEBRATION - _until) * 8.0) % lamps.size() == i or _until < 4.8)
+	if not Net.active or not multiplayer.is_server():
+		return
+	_roll()
+	_retry -= delta
+	if _prize_due and _retry <= 0.0:
+		_retry = 2.0
+		if world.save_world():
+			_prize_due = false
+			for peer: int in world.players:
+				deliver(peer)
+	_refresh -= delta
+	if _refresh <= 0.0:
+		_refresh = 2.0
+		_publish(_rank(event_for(contest_day), _progress()))
+
+
+func save_state() -> Dictionary:
+	return {"key": world_key, "day": contest_day, "entries": entries, "prizes": prizes}
+
+
+func load_state(data: Dictionary) -> void:
+	world_key = data.get("key", "")
+	contest_day = data.get("day", 0)
+	entries = data.get("entries", {})
+	prizes = data.get("prizes", {})

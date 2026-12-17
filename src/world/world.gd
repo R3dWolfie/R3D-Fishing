@@ -32,6 +32,8 @@ var clock := Clock.new()
 var harvest := Harvest.new()
 var base := Base.new()
 var shipyard := Shipyard.new()
+var contest := FishingContest.new()
+var racing := RaceMeet.new()
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
@@ -89,6 +91,12 @@ func _ready() -> void:
 	neighbours.name = "Neighbours"
 	neighbours.world = self
 	add_child(neighbours)
+	contest.name = "FishingContest"
+	contest.world = self
+	add_child(contest)
+	racing.name = "RaceMeet"
+	racing.world = self
+	add_child(racing)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -136,6 +144,10 @@ func _on_started() -> void:
 	_sync_players()
 	if hosting:
 		finds.new_world()
+	contest.begin()
+	racing.begin()
+	if hosting and me != null:
+		contest.deliver(me.id)
 	if hosting and me != null:
 		isles.quests.start_local()
 		base.animals.send_baskets(1)
@@ -193,6 +205,8 @@ func _on_ended(_reason: String) -> void:
 		p.queue_free()
 	players.clear()
 	me = null
+	contest.reset()
+	racing.reset()
 	isles.reset()
 	shoal.clear()
 	shipyard.reset()
@@ -285,23 +299,30 @@ static func _forget_thrown(at: String) -> void:
 			DirAccess.remove_absolute(at + ".deleted" + end)
 
 
-func save_world() -> void:
+func save_world() -> bool:
 	var path := world_path(Save.world_slot)
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
-		return
+		return false
 	var state := {"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()}
 	state["animals"] = base.animals.save()
 	state["kitchen_receipts"] = base.kitchen.journal
 	state["finds"] = finds.save()
 	state["neighbours"] = neighbours.save_state()
+	state["contest"] = contest.save_state()
+	state["race_times"] = racing.records
 	f.store_var(state)
+	var wrote := f.get_error() == OK
 	f.close()
+	if not wrote:
+		return false
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
 	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
 		_forget_thrown(path)       # the slot is taken now
+		return true
+	return false
 
 
 func load_world() -> void:
@@ -320,6 +341,8 @@ func load_world() -> void:
 			isles.configure(data.get("isles", data))
 			base.animals.load_saved(data.get("animals", {}))
 			base.kitchen.shift_times(data.pieces, Clock.now - float(data.now))
+			contest.load_state(data.get("contest", {}))
+			racing.records = data.get("race_times", {})
 			base.load_state(data.pieces)
 			base.kitchen.journal = data.get("kitchen_receipts", {})
 			neighbours.load_state(data.get("neighbours", {}))
@@ -508,6 +531,8 @@ func _process(delta: float) -> void:
 		_visit_shop()
 		if multiplayer.get_peers().size() > 0:
 			var flags := int(me.swimming) | int(me.lamp) << 1 | int(me.glow_bait) << 2 | int(me.swinging) << 3 | int(me.asleep) << 4 | int(me.sitting) << 5 | int(me.lure) << 6 | int(me.in_hammock()) << 7 | me.held_code() << 8
+			if me.riding != null:
+				flags |= (me.riding.id + 1) << 16
 			_player_state.rpc(me.global_position, me.yaw, me.pitch, flags, me.line, me.bobber, me.hook, me.tension, me.fishing_bait)
 			var friend := me.companion
 			if friend != null:
@@ -532,7 +557,8 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	p.sitting = flags & 32
 	p.lure = flags & 64
 	p.net_hammock = flags & 128
-	p.see_held(flags >> 8)
+	p.see_held((flags >> 8) & 255)
+	p.net_race_ray = (flags >> 16) & 255
 	p.line = clampi(line, 0, 3) as Player.Line
 	p.bobber = bobber
 	p.hook = hook
@@ -560,6 +586,8 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		finds.send_to(peer)
 		neighbours.send_to(peer, neighbour_book)
 		shipyard.send_to(peer)
+		contest.send_to(peer)
+		racing.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)
 		shoal.send_all_to(peer)

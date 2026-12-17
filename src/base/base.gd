@@ -189,7 +189,7 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 
 ## Free building still uses the sapling that goes in the ground.
 static func price(kind: String, level: int) -> Dictionary:
-	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) else Pieces.cost_of(kind, level)
+	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS else Pieces.cost_of(kind, level)
 
 
 static func slot_key(kind: String, c: Vector3i, dir: int) -> Vector4i:
@@ -446,6 +446,10 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Ships need a newer host"
 	if Trees.SECONDS.has(kind):
 		return Trees.why_not(self, pos)
+	if kind in RacePieces.FLOATS:
+		return RacePieces.why_not(self, kind, pos, yaw)
+	if kind in RacePieces.RIBBONS:
+		return RacePieces.why_ribbon(self, kind, pos, yaw)
 	if info.slot == "free":
 		return _why_not_free(kind, pos, yaw)
 	if c.y > TOP_LEVEL:
@@ -642,6 +646,8 @@ static func top_of(p: Piece) -> float:
 ## Is this spot on top of that piece of furniture?
 func _holds(p: Piece, at: Vector3) -> bool:
 	var info: Dictionary = Pieces.LIST[p.kind]
+	if p.kind == "trophy_shelf":
+		return RacePieces.holds(p, at)
 	if info.has("top"):
 		var holds := RoomFurniture.holds(p, at) if p.kind == "cushion_table" else Homely.holds(p, at)
 		return absf(top_of(p) - at.y) <= 0.25 and holds
@@ -807,6 +813,10 @@ func why_keep(id: int) -> String:
 		if f.data.get("mounted_on") == id:
 			return "Take down the %s first" % Pieces.LIST[f.kind].name.to_lower()
 	var k := slot_key(p.kind, p.cell, p.dir)
+	if Pieces.role(p.kind) == "wall":
+		for f: Piece in pieces.values():
+			if f.data.get("race_wall", 0) == id:
+				return "Take the ribbon down first"
 	if k.w <= 1 and (k.w == 0 or is_room(p.cell)):
 		for f: Piece in pieces.values():
 			if Pieces.LIST[f.kind].slot == "free":
@@ -1058,6 +1068,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	if kind in RoomFurniture.PIECES:
 		return room_requests.send(self, 0, "room_build", {"kind": kind, "pos": pos, "yaw": yaw, "from": pay[1]}, pay[0])
+	if kind in RacePieces.LIBRARY:
+		return world.racing.place_piece(kind, pos, yaw, pay)
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
 	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or NeighbourPeople.own_piece(kind)):
@@ -1209,6 +1221,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	if AnimalHome.managed(kind):
 		return
+	if kind in RacePieces.LIBRARY:
+		return
 	if not world.isles.island_build(peer, kind, c, pos, paid, from):
 		var level := c.y if Pieces.LIST[kind].slot != "free" else 0
 		if Power.paid_for(price(kind, level), paid, from):
@@ -1331,6 +1345,11 @@ func _request_remove(id: int) -> void:
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
 	var why := why_keep(id)
+	if why.is_empty() and p.kind in RacePieces.LIBRARY:
+		if not world.racing.piece_near(peer, p.pos):
+			why = "Too far away"
+		elif power.limited(peer, "race remove"):
+			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
 	if why.is_empty() and p.kind in Garden.PIECES and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -1358,6 +1377,8 @@ func _request_remove(id: int) -> void:
 		return
 	var cost := _refund_cost(p)
 	_remove.rpc(id)
+	if p.kind in RacePieces.RIBBONS:
+		world.racing.ribbon_back.rpc_id(peer, p.kind, p.data.get("inscription", ""))
 	_give.rpc_id(peer, cost)
 
 
@@ -1950,6 +1971,8 @@ func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	_measure_power()
 	power.invalidate()
 	_model(pieces[id])
+	if kind in RacePieces.FLOATS:
+		world.racing.added(pieces[id])
 	_refresh_around(pieces[id])
 	if loud and world != null and world.hosting:
 		world.neighbours.built(pieces[id])
@@ -2011,6 +2034,8 @@ func _remove(id: int) -> void:
 	pieces.erase(id)
 	if world != null:
 		world.neighbours.layout_changed()
+	if p.kind in RacePieces.FLOATS:
+		world.racing.removed(p)
 	if p.kind in ["campfire", "kiln", "fireplace"]:
 		_smoke_emit(p, false)
 	if Pieces.LIST[p.kind].slot != "free":
@@ -2113,6 +2138,8 @@ func load_state(list: Array) -> void:
 		_model(p)
 	_update_holes()
 	power.rebuild()
+	world.racing.rebuild()
+	world.contest.refresh_site()
 
 
 # ------------------------------------------------------------------ models
@@ -2192,7 +2219,7 @@ func _model(p: Piece) -> void:
 	match info.slot:
 		"free":
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
-			if p.kind != "wax_lily":
+			if p.kind != "wax_lily" and not p.kind in RacePieces.FLOATS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2206,6 +2233,8 @@ func _model(p: Piece) -> void:
 		return
 	var up := Vector3i(0, 1, 0)
 	match p.kind:
+		"start_bell", "race_buoy":
+			RacePieces.dress_float(p, root, body)
 		"boat_dock", "boathouse", "walnut_pool":
 			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine":
@@ -2382,6 +2411,8 @@ func _model(p: Piece) -> void:
 					NeighbourLooks.pick_mat(root, p.id, size)
 				"castle":
 					pass
+				"trophy_shelf":
+					RacePieces.fit_shelf(self, body)
 				"trophy", "tool_wall":
 					_block(body, Vector3(0, 1.55, 0), Vector3(size.x, 1.0, 0.14))
 				"sunfurnace":
@@ -2575,6 +2606,8 @@ func _furnish(p: Piece, root: Node3D) -> void:
 		Homely._watch(self, p, root, 1.75)
 	if is_machine(p.kind):
 		_making.furnish(self, p, root)
+	if p.kind in RacePieces.RIBBONS:
+		RacePieces.ribbon_label(root, p.data.get("inscription", ""))
 	match p.kind:
 		"trophy":
 			var words := Label3D.new()

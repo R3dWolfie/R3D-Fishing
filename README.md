@@ -97,6 +97,8 @@ The **Docks** tab of the hammer has three. Two go on the water right beside a fl
 
 Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
 
+[Contests and races](docs/RACES.md) has the daily fishing board and courses you can sail, swim or build.
+
 Plant and tend six places in each bed with a hoe, seeds, water and compost. [Farming](docs/FARMING.md) covers crop care, flower crosses and mod crops.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.
 
