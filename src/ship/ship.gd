@@ -19,6 +19,10 @@ const SEATS := [
 	Vector3(-0.73, 0.02, 0.52), Vector3(0.73, 0.02, 0.52),
 ]
 
+## Big heads, small bubble: whoever sits inside is drawn this much smaller, on a cushion.
+const SNUG := 0.72
+const CUSHION := 0.31
+
 var yard: Shipyard
 var id := 0
 var title := "Walnut"

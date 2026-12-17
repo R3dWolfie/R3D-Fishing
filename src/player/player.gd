@@ -855,7 +855,10 @@ func _process(delta: float) -> void:
 		_critter.asleep = asleep
 		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
-		_critter.sitting = sitting or (ship != null and ship.rider(id) < 2)
+		var inside := ship != null and ship.rider(id) < 2
+		_critter.sitting = sitting or inside
+		_critter.scale = Vector3.ONE * (Ship.SNUG if inside else 1.0)
+		_critter.position.y = Ship.CUSHION if inside else 0.0
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)

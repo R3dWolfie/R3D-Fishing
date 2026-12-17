@@ -709,6 +709,21 @@ func _walnut_shots() -> void:
 	]:
 		await view(pose[0], at + pose[1], at + Vector3.UP * 0.37, 0.21, "rod", 0.25)
 	await view("walnut_inside", at + Ship.SEATS[0] + Vector3(0, 0.025, 0.08), at + Vector3(-0.16, 0.52, -1.54), 0.23, "rod", 0.30)
+	if wanted("walnut_crew"):
+		var crew: Array[Critter] = []
+		for i in 2:
+			var c := Critter.new()
+			var look := Wardrobe.of_animal(["cat", "dog"][i])
+			look.merge([{"eyes": 2, "eye_style": "sparkly", "wear": {"top": ["striped_shirt", 13], "hat": ["straw_hat", 10]}}, {"wear": {"top": ["raincoat", 10]}}][i], true)
+			c.look = look
+			c.sitting = true
+			world.add_child(c)
+			c.global_transform = ship.seat_pose(i, true).translated(Vector3.UP * Ship.CUSHION).scaled_local(Vector3.ONE * Ship.SNUG)
+			crew.append(c)
+		await wait(0.6)
+		await view("walnut_crew", at + Vector3(1.9, 0.5, -3.0), at + Vector3.UP * 0.6, 0.28, "rod", 0.25)
+		for c in crew:
+			c.queue_free()
 	if wanted("walnut_dive"):
 		at = Vector3(39, -4.40, 44)
 		yard._snap(ship, at, -0.35)
