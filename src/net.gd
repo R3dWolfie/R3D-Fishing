@@ -501,6 +501,8 @@ func _profile(data: Dictionary, receipt := 0) -> void:
 		var kept: Variant = _read_profile(people[sender()].token)
 		book = kept.get("islander_book", {}) if kept is Dictionary else {}
 	data["islander_book"] = book
+	if _world != null:
+		data["neighbour_book"] = _world.neighbours.talk.server_book(sender())
 	data["companion"] = Companion.tidy(data.get("companion"))
 	if data.has("rods"):
 		data.rods = Save.tidy_rods(data.rods)

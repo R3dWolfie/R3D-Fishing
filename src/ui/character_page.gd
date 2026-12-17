@@ -691,6 +691,8 @@ func _refresh() -> void:
 				if not Save.can_wear(id):
 					if piece.has("price"):
 						row.status.text = "$%d" % piece.price
+					elif piece.has("neighbour"):
+						row.status.text = "A gift from %s" % NeighbourPeople.PEOPLE[piece.neighbour].name
 					elif piece.has("islander"):
 						row.status.text = "A letter from %s" % IsleStories.PEOPLE[piece.islander].name
 					else:
@@ -718,7 +720,9 @@ func _refresh_fitting() -> void:
 	_details.text = "Trying on %s" % Wardrobe.CLOTHES[preview].name if preview != worn[0] and not preview.is_empty() else ""
 	var viewed: Dictionary = Wardrobe.CLOTHES.get(preview, {})
 	if not Save.can_wear(preview):
-		if viewed.has("islander"):
+		if viewed.has("neighbour"):
+			_details.text = "A gift from %s" % NeighbourPeople.PEOPLE[viewed.neighbour].name
+		elif viewed.has("islander"):
 			_details.text = "In a letter from %s" % IsleStories.PEOPLE[viewed.islander].name
 		elif viewed.has("trophy"):
 			_details.text = Wardrobe.TROPHIES[viewed.trophy].name

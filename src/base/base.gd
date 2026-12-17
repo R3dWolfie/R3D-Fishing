@@ -415,6 +415,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Hang the cable between two posts or boxes"
 	if kind in PowerLooks.NEW and not Power.available():
 		return "This world has no spark grid"
+	if not world.neighbours.knows(kind):
+		return "A neighbour can teach you this piece"
 	if not world.isles.knows_plan(kind):
 		return world.isles.need_plan(kind)
 	var idea := Ideas.for_piece(kind)
@@ -1019,7 +1021,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind)):
+	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or NeighbourPeople.own_piece(kind)):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1164,6 +1166,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if Power.paid_for(price(kind, level), paid, from):
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 		return
+	if NeighbourPeople.own_piece(kind):
+		if not Power.paid_for(Pieces.cost_of(kind, 0), paid, from) and not (paid.is_empty() and from.is_empty()):
+			return
+		if not world.isles.aimed(p, pos, Builder.REACH, -1.0, false) or power.limited(peer, "neighbour build"):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	var spark_piece := kind in PowerLooks.NEW
 	if Waterworks.CAPACITY.has(kind):
 		if not Power.paid_for(price(kind, 0), paid, from):
@@ -1252,7 +1260,7 @@ func _request_remove(id: int) -> void:
 		return
 	var peer := Net.sender()
 	var p: Piece = pieces.get(id)
-	if p != null and p.kind in Homely.NEW and not Homely.near(world.players.get(peer), p, Builder.REACH):
+	if p != null and (p.kind in Homely.NEW or NeighbourPeople.own_piece(p.kind)) and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
 	var why := why_keep(id)
@@ -1347,6 +1355,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if p.kind in PowerLooks.NEW and not power._near(peer, p, Power.USE_REACH):
 		return
+	if NeighbourPeople.own_piece(p.kind):
+		if what != "paint" or not with.get("color") is int or not Homely.near(who, p, Hands.ARM + 0.7):
+			return
 	if p.kind in Homely.NEW:
 		if not Homely.near(who, p, Hands.ARM + 0.7):
 			return
@@ -1368,6 +1379,8 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				return
 			var flag := "open" if p.kind in ["door", "gate"] else "on"
 			d[flag] = not d.get(flag, p.kind == "wall_lantern")
+			if flag == "open":
+				world.neighbours.door_used(p.id)
 			if p.kind == "gate":
 				if d.open:
 					d["swing_side"] = -1.0 if p.node.to_local(who.global_position).z < 0.0 else 1.0
@@ -1744,7 +1757,7 @@ func is_dark(at: Vector3) -> bool:
 	if world.cover_at(at + Vector3(0, 0.8, 0)) < 0.5:
 		return false
 	for p: Piece in pieces.values():
-		if p.kind == "crystal_lamp" and p.pos.distance_to(at) < 7.0:
+		if p.kind == "crystal_lamp" and not p.data.get("neighbour_dark", false) and p.pos.distance_to(at) < 7.0:
 			return false
 	return true
 
@@ -1857,6 +1870,8 @@ func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	power.invalidate()
 	_model(pieces[id])
 	_refresh_around(pieces[id])
+	if loud and world != null and world.hosting:
+		world.neighbours.built(pieces[id])
 	if loud:
 		Sfx.play_at("build", pieces[id].at(), 2.0, randf_range(0.9, 1.1), 45.0)
 	if loud and not ShipDock.is_dock(kind):
@@ -1884,6 +1899,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
 		slots[slot_key(kind, c, dir)] = id
+	if world != null:
+		world.neighbours.layout_changed()
 
 
 @rpc("authority", "reliable", "call_local")
@@ -1907,6 +1924,8 @@ func _remove(id: int) -> void:
 	if p.node != null:
 		p.node.queue_free()
 	pieces.erase(id)
+	if world != null:
+		world.neighbours.layout_changed()
 	if p.kind in ["campfire", "kiln", "fireplace"]:
 		_smoke_emit(p, false)
 	if Pieces.LIST[p.kind].slot != "free":
@@ -2254,6 +2273,8 @@ func _model(p: Piece) -> void:
 			p.parts["body"] = body
 			var size := size_of(p.kind, p.data)
 			match p.kind:
+				NeighbourPeople.MAT:
+					NeighbourLooks.pick_mat(root, p.id, size)
 				"castle":
 					pass
 				"trophy", "tool_wall":
@@ -2278,7 +2299,10 @@ func _model(p: Piece) -> void:
 					_block(body, Vector3(0, info.seat * 0.5, 0), Vector3(size.x, info.seat, 0.55))
 					_block(body, Vector3(0, 0.8, 0.3), Vector3(size.x, 0.7, 0.1))
 				_:
-					_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94 + Vector3(0, size.y * 0.06, 0))
+					if p.kind.begins_with(NeighbourPeople.PORTRAIT):
+						_block(body, Vector3(0, 1.28, 0), Vector3(0.79, 0.76, 0.19))
+					else:
+						_block(body, Vector3(0, size.y * 0.5, 0), size * 0.94 + Vector3(0, size.y * 0.06, 0))
 			_furnish(p, root)
 			PowerLooks.furnish(self, p, root)
 			if Waterworks.CAPACITY.has(p.kind):
@@ -2478,7 +2502,7 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["glow"] = glow
 			p.parts["light"] = _glow(root, Vector3(0, 1.34, 0), Color("ffcf87"), 11.0, 1.8)
 		"crystal_lamp":
-			_glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
+			p.parts["light"] = _glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
 		"planter", "compost_bin", "scarecrow":
 			GardenLooks.setup(self, p, root)
 		"sprinkler", "garden_pump":
@@ -2583,7 +2607,9 @@ func _dress(p: Piece) -> void:
 				p.parts["fish"] = f
 				p.parts.words.text = "%s, %s   %s" % [FishDB.LIST[int(d.species)].name, Hud.kilos(d.weight), d.get("who", "")]
 		"moon_lamp", "candle", "work_light":
-			p.parts.light.visible = d.get("on", true)
+			p.parts.light.visible = d.get("on", true) and not d.get("neighbour_dark", false)
+		"crystal_lamp":
+			p.parts.light.visible = not d.get("neighbour_dark", false)
 		"pot", "vase":
 			if p.parts.has("plants"):
 				p.parts.plants.queue_free()
@@ -2614,8 +2640,8 @@ func _dress(p: Piece) -> void:
 				Sfx.play_at("door", p.node.global_position, 0.0, 1.0 if open else 0.85)
 			leaf.create_tween().tween_property(leaf, "rotation:y", 1.75 if open else 0.0, 0.25)
 		"lamp":
-			p.parts.glow.visible = d.get("on", true)
-			p.parts.light.visible = d.get("on", true)
+			p.parts.glow.visible = d.get("on", true) and not d.get("neighbour_dark", false)
+			p.parts.light.visible = p.parts.glow.visible
 		"planter", "compost_bin":
 			GardenLooks.dress(self, p)
 		"trap":

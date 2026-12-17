@@ -1136,13 +1136,13 @@ static func dress(base: Base, p: Base.Piece) -> void:
 				Sfx.play_at("door", leaf.global_position, -8.0, 1.24)
 			p.parts["swing"] = tween
 		"fireplace":
-			var lit: bool = p.data.get("on", false)
+			var lit: bool = p.data.get("on", false) and not p.data.get("neighbour_dark", false)
 			p.parts.fire.visible = lit
 			p.parts.light.visible = lit
 			if base.world != null:
 				base._smoke_emit(p, lit)
 		"wall_lantern":
-			p.parts.glow.visible = p.data.get("on", true)
+			p.parts.glow.visible = p.data.get("on", true) and not p.data.get("neighbour_dark", false)
 			p.parts.light.visible = p.parts.glow.visible
 
 
@@ -1173,7 +1173,7 @@ static func ambience(base: Base, effects: Dictionary) -> void:
 			continue
 		if p.kind == "garden_light":
 			var light: OmniLight3D = p.parts.light
-			light.visible = dusk > 0.025 and ear.global_position.distance_squared_to(p.pos) < 484.0
+			light.visible = dusk > 0.025 and not p.data.get("neighbour_dark", false) and ear.global_position.distance_squared_to(p.pos) < 484.0
 			light.light_energy = 1.05 * dusk
 			continue
 		if absf(Clock.now - _nature_played) < 8.0 or ear.global_position.distance_squared_to(p.pos) > 100.0:

@@ -1,0 +1,46 @@
+# Neighbours
+
+![Reed arrives in a little rowing boat](neighbours/arrival.webp)
+
+Build a room and put a **Welcome mat** from the hammer's **Home** tab beside its door or gate. The mat costs 3 fibre. Look down at it to see what the room needs.
+
+- Close the room with walls, windows and a door or gate. Put a roof, skylight or another storey's floor above it. Put a bed, a light and a seat inside.
+- An underwater pod or dug cave room works too. Put the mat beside the room's entry hatch or the opening of the dug room. A mat can go on either side of the threshold.
+- Each room takes one neighbour. A wall between two rooms keeps them separate. Up to eight neighbours can live in a world.
+
+When the room is ready, someone comes the next morning. Right-click the mat to choose who to invite from three names. They'll arrive from the pier or beach, look around and tell you what they noticed.
+
+![Morning on the porch](neighbours/morning.webp)
+
+## Living together
+
+Look at a neighbour and press **E**. Choose an answer with **1–3** or click it. Press **E** again or **Esc** to close the answers. Talking for the first time that day gives a heart. Offer a present from your pack if you have one. A favourite earns two hearts. If they decline, it stays with you.
+
+Some neighbours have a small wish today. Ask to hear it, then use **Check the wish** after you've put what they wanted nearby. A sea-facing seat needs a clear view of the water. They check the room and the build in the world.
+
+Neighbours stretch in the morning. They might water two dry beds, sweep, go fishing, sit on a chair, watch the aquarium or visit each other. At dusk they head to a fire if you have one. They go indoors when it rains and switch out the room light while they sleep. You can walk past them even in a narrow hallway. If there's a wrapped parcel on the mat, look down and press **E** to take it.
+
+| Hearts | What you get |
+| --- | --- |
+| 2 | Their framed picture in the hammer's **Home** tab. Aim the hammer at a wall to hang it. |
+| 4 | A piece of their clothing on the **Character** page. |
+| 6 | A building plan they teach you. Find it in **Home**. |
+
+If you remove part of their room, they wait near the fire and tell you what needs fixing. Put their mat back near its old spot if you took it up. To say goodbye, right-click their mat and choose **Wish a good journey**, then confirm. It takes a little while for them to pack up and walk away.
+
+The world keeps its neighbours, their houses and the plans you've learned. Hearts stay with each player's pack. On servers that keep packs, friendship is saved in your pack on that server.
+
+![Neighbours around the campfire at dusk](neighbours/evening-fire.webp)
+
+## Who might come
+
+| Neighbour | Job | Neighbour | Job |
+| --- | --- | --- | --- |
+| [Briar](neighbours/briar.webp) | Gardener | [Fig](neighbours/fig.webp) | Baker |
+| [Reed](neighbours/reed.webp) | Net mender | [Vesper](neighbours/vesper.webp) | Star watcher |
+| [Stamp](neighbours/stamp.webp) | Postal gull's friend | [Dune](neighbours/dune.webp) | Sand castle builder |
+| [Dew](neighbours/dew.webp) | Snail keeper | [Kip](neighbours/kip.webp) | Bell tuner |
+| [Sol](neighbours/sol.webp) | Tea blender | [Brisk](neighbours/brisk.webp) | Weather reader |
+| [Mica](neighbours/mica.webp) | Kiln keeper | [Tansy](neighbours/tansy.webp) | Quilt maker |
+| [Brine](neighbours/brine.webp) | Tide pool guide | [Nell](neighbours/nell.webp) | Sign painter |
+| [Pike](neighbours/pike.webp) | Pier angler | [Wisp](neighbours/wisp.webp) | Lamp lighter |

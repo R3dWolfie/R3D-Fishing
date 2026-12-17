@@ -202,6 +202,9 @@ func _aim_free() -> void:
 	var look := player.look_basis() * Vector3.FORWARD
 	var space := player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, player.collision_mask))
+	if kind.begins_with(NeighbourPeople.PORTRAIT) and not hit.is_empty() and NeighbourLooks.hang_picture(self, hit):
+		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
 	var at: Vector3 = hit.position if not hit.is_empty() else eye + look * 4.0
 	if Trees.SECONDS.has(kind):
 		_aim_tree(hit, at)

@@ -503,7 +503,7 @@ func _wants(p: Base.Piece, spec: Dictionary, grid: Grid) -> bool:
 		return false
 	if spec.has("speed"):
 		return grid.open and not p.data.get("queue", []).is_empty()
-	if not grid.open or (spec.get("light", false) and not grid.dark) or not p.data.get("power_on", p.kind != "music_box"):
+	if not grid.open or (spec.get("light", false) and (not grid.dark or p.data.get("neighbour_dark", false))) or not p.data.get("power_on", p.kind != "music_box"):
 		return false
 	return p.kind != "garden_pump" or _pump_ready(p.id)
 

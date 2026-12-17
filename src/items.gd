@@ -183,6 +183,7 @@ static var first_new_recipe := RECIPES.size() - new_recipes
 
 static func _static_init() -> void:
 	LIST.merge(Larder.ITEMS)
+	LIST.merge(NeighbourPeople.ITEMS)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -284,6 +285,9 @@ static func _build(id: String) -> ArrayMesh:
 	if LIST.has(id) and LIST[id].has("place"):
 		return Pieces.sample(LIST[id].place)
 	var k := MeshKit.new()
+	if NeighbourPeople.ITEMS.has(id):
+		NeighbourLooks.knit(k)
+		return k.commit()
 	if id in GardenLooks.ITEMS:
 		GardenLooks.item(k, id)
 		return k.commit()

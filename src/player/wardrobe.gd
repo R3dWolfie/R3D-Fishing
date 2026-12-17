@@ -130,6 +130,10 @@ const TROPHIES := {
 }
 
 
+static func _static_init() -> void:
+	NeighbourPeople.add_clothes(CLOTHES)
+
+
 static func color(i: int) -> Color:
 	return COLORS[posmod(i, COLORS.size())]
 

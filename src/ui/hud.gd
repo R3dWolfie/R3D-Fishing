@@ -90,8 +90,10 @@ func _ready() -> void:
 	var isle_dialog := IsleDialog.new()
 	isle_dialog.name = "IslandTalk"
 	isle_dialog.quests = world.isles.quests
+	isle_dialog.neighbours = world.neighbours.talk
 	_root.add_child(isle_dialog)
 	world.isles.notice.connect(note)
+	world.neighbours.notice.connect(note)
 	Voice.speaking.connect(func(id: int, on: bool) -> void:
 		_talkers.erase(id)
 		if on:

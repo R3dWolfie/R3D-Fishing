@@ -19,6 +19,7 @@ const OLD_GEAR := ["copper_axe", "copper_pick", "flippers", "rebreather", "big_p
 
 var terrain := Terrain.new()
 var isles := Isles.new()
+var neighbours := Neighbours.new()
 var caves := Caves.new()
 var ocean := Ocean.new()
 var wind := Wind.new()
@@ -81,6 +82,9 @@ func _ready() -> void:
 	isles.name = "Isles"
 	isles.world = self
 	add_child(isles)
+	neighbours.name = "Neighbours"
+	neighbours.world = self
+	add_child(neighbours)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -105,6 +109,7 @@ func _on_started() -> void:
 	hosting = multiplayer.is_server()
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	zone = ""
+	neighbours.reset()
 	isles.reset()
 	shipyard.reset()
 	base.reset()
@@ -125,10 +130,11 @@ func _on_started() -> void:
 	_sync_players()
 	if hosting and me != null:
 		isles.quests.start_local()
+		neighbours.talk.join(1, Save.neighbour_book)
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
-		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book)
+		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book, Save.neighbour_book)
 	if not clock.new_day.is_connected(_tell_day):
 		clock.new_day.connect(_tell_day)
 
@@ -156,6 +162,7 @@ func _move(at: Vector3) -> void:
 
 
 func _on_ended(_reason: String) -> void:
+	neighbours.talk.close()
 	_return_payments()
 	_shop_near = false
 	if _shop_voice != null:
@@ -167,6 +174,7 @@ func _on_ended(_reason: String) -> void:
 	Save.store(false)
 	if hosting:
 		save_world()
+	neighbours.reset()
 	hosting = false
 	for p: Player in players.values():
 		p.queue_free()
@@ -270,7 +278,7 @@ func save_world() -> void:
 	if f == null:
 		push_warning("Could not save the world: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()})
+	f.store_var({"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save(), "neighbours": neighbours.save_state()})
 	f.close()
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(path, path + ".bak")
@@ -293,6 +301,7 @@ func load_world() -> void:
 				Garden.shift_old_recipes(data.pieces)
 			isles.configure(data.get("isles", data))
 			base.load_state(data.pieces)
+			neighbours.load_state(data.get("neighbours", {}))
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
@@ -511,7 +520,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 
 
 @rpc("any_peer", "reliable")
-func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
+func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}) -> void:
 	if multiplayer.is_server() and Net.active:
 		var peer := multiplayer.get_remote_sender_id()
 		if not Net.roster.has(peer):
@@ -524,6 +533,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary) -> void:
 		isles.send_to(peer)
 		isles.quests.join(peer, islander_book)
 		base.send_to(peer)
+		neighbours.send_to(peer, neighbour_book)
 		shipyard.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)

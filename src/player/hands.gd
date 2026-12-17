@@ -121,13 +121,27 @@ func _physics_process(delta: float) -> void:
 		prompt = island
 		if Controls.tapped("interact"):
 			return
+	var neighbours := player.world.neighbours.talk
+	var hello := neighbours.hands(player)
+	if not hello.is_empty():
+		prompt = hello
+		if Controls.tapped("interact"):
+			return
+	var piece := aimed_piece()
+	if piece != null and piece.kind == NeighbourPeople.MAT:
+		prompt = neighbours.mat_hint(piece)
+		if Controls.tapped("pick_piece"):
+			neighbours.choices(piece.id)
+			return
+		if Controls.tapped("interact"):
+			neighbours.collect(piece.id)
+			return
 	if player.held == "rod" and not player.swimming and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		wants_panel.emit("rod", 0)
 		return
 	if player.building() and builder.kind == "power_cable":
 		builder.run(aimed_piece(Power.END_REACH))
 		return
-	var piece := aimed_piece()
 	if piece != null and Power.available():
 		power_hint = player.world.base.power.hint(piece)
 	if player.held == "bucket" and not player.swimming:
