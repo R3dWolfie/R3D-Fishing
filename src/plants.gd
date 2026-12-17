@@ -3,6 +3,9 @@ class_name Plants
 
 
 static func flower(k: MeshKit, id: String, at: Vector3, size := 1.0, turn := 0.0) -> void:
+	if id in GardenLooks.NEW_FLOWERS:
+		GardenLooks.flower(k, id, at, size, turn)
+		return
 	var c: Color = Items.LIST[id].flower
 	var green := Color("5f9c48")
 	var tall: float = {"daisy": 0.3, "poppy": 0.36, "tulip": 0.36, "sunflower": 0.72, "bluebell": 0.34, "lavender": 0.42}[id] * size

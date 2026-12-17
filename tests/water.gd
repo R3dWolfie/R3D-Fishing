@@ -157,7 +157,7 @@ func _machines() -> void:
 	b.water.step(2.0, noon, true)
 	check(Waterworks.fills(b.pieces[2]) == 80 and Waterworks.fills(b.pieces[3]) == 4 and Waterworks.fills(b.pieces[4]) == 0, "nearby tank fills first, then the barrel, no transfers past 9 m")
 	b._run(0.5, false)
-	check(b.pieces[6].data.water == Base.WET_FOR and Waterworks.fills(b.pieces[3]) == 3, "sprinkler takes a fill through its hose")
+	check(b.pieces[6].data.moisture == Garden.AUTO_WATER and Waterworks.fills(b.pieces[3]) == 3, "sprinkler takes a fill through its hose")
 	b.load_state([
 		_row(1, "sun_still", PIER + Vector3(0, 0, -3), {"water": 4}),
 		_row(2, "garden_pump", PIER + Vector3(0, 0, 2.0)),
@@ -165,7 +165,7 @@ func _machines() -> void:
 		_row(4, "planter", PIER + Vector3(0, 0, 5), {"crop": "potato", "grown": 0.1, "water": 0.0}),
 	])
 	b.power.step(4.0, noon)
-	check(b.pieces[4].data.water == Base.WET_FOR and Waterworks.fills(b.pieces[1]) == 3, "powered garden pump draws from a still")
+	check(b.pieces[4].data.moisture == Garden.AUTO_WATER and Waterworks.fills(b.pieces[1]) == 3, "powered garden pump draws from a still")
 
 
 func _hands() -> void:
@@ -187,7 +187,7 @@ func _hands() -> void:
 	face(b.pieces[2].pos + Vector3.UP * 0.35)
 	await tap("reel")
 	await wait(0.33)
-	check(me().can_water == 8 and is_zero_approx(b.pieces[2].data.water) and me().hands.prompt.contains("fresh"), "salt water stays out of the planter and the hint explains why")
+	check(me().can_water == 8 and is_zero_approx(b.pieces[2].data.moisture) and me().hands.prompt.contains("fresh"), "salt water stays out of the planter and the hint explains why")
 	b.water.ask(1, "draw")
 	await wait(0.33)
 	check(me().can_water == 8 and me().can_salt and Waterworks.fills(b.pieces[1]) == 5, "a direct draw cannot mix fresh and salt")
@@ -201,7 +201,7 @@ func _hands() -> void:
 	face(b.pieces[2].pos + Vector3.UP * 0.35)
 	await tap("reel")
 	await wait(0.4)
-	check(me().can_water == 4 and b.pieces[2].data.water > 239.0, "the existing planter request spends one fresh fill")
+	check(me().can_water == 4 and b.pieces[2].data.moisture > 0.25, "watering a bed spends one fresh fill")
 	face(PIER + Vector3(2.3, -1.0, 0.0))
 	Save.drink = 40.0
 	await tap("reel")

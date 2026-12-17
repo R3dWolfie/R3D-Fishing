@@ -4,6 +4,30 @@ cd "$(dirname "$0")/.."
 name=$1; shift
 export XDG_DATA_HOME="$PWD/.test_home"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ "$name" = garden ]; then
+	run_garden() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/garden.tscn -- --role="$role" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	if [ "$1" = --coop ]; then
+		shift
+		run_garden host "$@" & host=$!
+		run_garden guest "$@" || bad=1
+		wait "$host" || bad=1
+		for role in host guest; do
+			echo "== garden, $role"
+			grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		done
+	else
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/garden.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+		grep -vE '^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/solo.log"
+	fi
+	for log in "$tmp"/*.log; do
+		if grep -qE '^SCRIPT ERROR|^FAIL' "$log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = power ] || [ "$name" = water ]; then
 	run_pair() {
 		role=$1; shift

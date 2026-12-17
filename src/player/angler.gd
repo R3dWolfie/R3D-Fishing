@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 		if state != State.IDLE:
 			cancel()
 		return
-	if player.frozen or player.asleep or player.held != "rod":
+	if player.frozen or player.asleep or player.held != "rod" or not player.held_item.is_empty():
 		return
 	if Controls.tapped("bait") and state == State.IDLE and not player.swimming:
 		if Save.glow_bait > 0 or want_glow:

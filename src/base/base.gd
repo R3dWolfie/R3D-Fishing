@@ -31,7 +31,6 @@ const POWER_LOAD := 5             # machines per wind turbine
 const TRAP_ROOM := 4
 const TRAP_EVERY := Vector2(70, 130)
 const SMOKE_TILE := 24.0
-const WET_FOR := 240.0
 const SPRINKLER_REACH := 4.5
 const SPRINKLER_PIPE := 9.0
 const PIER := -1                  # stands in for the pier in the slot table
@@ -91,7 +90,7 @@ var _door_map: ImageTexture
 var _floor_map: ImageTexture
 var _glass: StandardMaterial3D
 var _wind_rooms := {}
-var _wet_crop: ShaderMaterial
+var garden_last := {}
 var _smoke_sources := {}
 var _smoke_tiles := {}
 var _smoke_dirty := {}
@@ -107,10 +106,10 @@ func _ready() -> void:
 	add_child(power)
 	water.name = "Waterworks"
 	add_child(water)
-	Net.left.connect(func(peer: int, _who: String) -> void: power.forget_peer(peer))
+	Net.left.connect(func(peer: int, _who: String) -> void:
+		power.forget_peer(peer)
+		garden_last.erase(peer))
 	_wood = Scenery.material()
-	_wet_crop = Scenery.material(0.9)
-	_wet_crop.set_shader_parameter("wind_anchor", 0.42)
 	_pool = ShaderMaterial.new()
 	_pool.shader = preload("res://shaders/pool.gdshader")
 	_glass = StandardMaterial3D.new()
@@ -151,6 +150,7 @@ func reset() -> void:
 	water.clear()
 	world.weather.invalidate()
 	sleepers.clear()
+	garden_last.clear()
 	_next_id = 1
 	_clear_slots()
 	_update_holes()
@@ -905,7 +905,7 @@ func _update_holes() -> void:
 		m.set_shader_parameter("doors", _door_map)
 	_update_wind_rooms()
 	for p: Piece in pieces.values():
-		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "turbine"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
+		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "scarecrow", "turbine"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
 			continue
 		for child: Node in p.node.get_children():
 			if child is MeshInstance3D and child.has_meta("wind") and not child.is_queued_for_deletion():
@@ -995,6 +995,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why:
 		return why
+	if kind in Garden.PIECES and world.me.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH:
+		return "Stand close to where you want to build"
 	if ShipDock.is_dock(kind):
 		return world.shipyard.place(kind, c, dir)
 	if kind == "dug" and Save.tool_for("pick").is_empty():
@@ -1009,7 +1011,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or Waterworks.CAPACITY.has(kind)):
+	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind)):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1127,6 +1129,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
+	if kind in Garden.PIECES:
+		if not Power.paid_for(price(kind, 0), paid, from):
+			return
+		if (not p.local and power.limited(peer, "garden build")) or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why.is_empty():
 		var word: Variant = Net.ask_mods("on_build", [peer, kind, pos if Pieces.LIST[kind].slot == "free" else Pieces.center(c)])
@@ -1183,6 +1191,8 @@ func _request_remove(id: int) -> void:
 		return
 	var why := why_keep(id)
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
+	if why.is_empty() and p.kind in Garden.PIECES and not power._near(peer, p, Builder.REACH):
+		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
 		if who == null or who.global_position.distance_to(p.pos) > 9.0:
@@ -1244,6 +1254,12 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if what == "garden":
+		var serial: Variant = with.get("serial")
+		if serial is int and serial > 0:
+			var why := Garden.request(self, p, who, with)
+			_garden_reply.rpc_id(peer, serial, why)
+		return
 	if what == "power_toggle":
 		if p != null and who != null:
 			power.toggle(p, peer)
@@ -1274,8 +1290,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if Waterworks.CAPACITY.has(p.kind):
 		if what != "paint" or not with.get("color") is int or not power._near(peer, p, Waterworks.USE_REACH):
 			return
-	if what == "water" and not water.water_plant(who, p):
-		return
+	if p.kind in Garden.PIECES:
+		if what != "paint" or with.get("color") is not int or not power._near(peer, p, Hands.ARM):
+			return
 	var d := p.data
 	match what:
 		"toggle":
@@ -1325,38 +1342,6 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		"get":
 			if is_store(p.kind):
 				_give.rpc_id(peer, store_take(d.items, with.items))
-		"plant":
-			var crop: String = with.crop
-			var wet := is_wet(p.pos + Vector3(0, 0.6, 0))
-			if p.kind != "planter" or d.has("crop") or not Items.CROPS.has(crop) or Items.CROPS[crop].get("wet", false) != wet:
-				_refund.rpc_id(peer, with.paid, "That won't grow here")
-				return
-			if not wet and Items.CROPS[crop].get("dark", false) != is_dark(p.pos):
-				_refund.rpc_id(peer, with.paid, "Too bright for glowcaps" if not is_dark(p.pos) else "Too dark. Put a crystal lamp close by")
-				return
-			d["crop"] = crop
-			d["grown"] = 0.0
-			d["fed"] = false
-			d["water"] = maxf(d.get("water", 0.0), 0.0)
-			_count_placement(peer, "planted")
-		"water":
-			d["water"] = WET_FOR
-		"feed":
-			if not d.has("crop") or d.get("fed", false):
-				_refund.rpc_id(peer, with.paid, "It has enough")
-				return
-			d["fed"] = true
-		"harvest":
-			if d.get("grown", 0.0) < 1.0:
-				return
-			var got: Dictionary = Items.CROPS[d.crop].gives.duplicate()
-			if d.get("fed", false):
-				for item: String in got:
-					if not item.begins_with("seed_"):
-						got[item] = ceili(got[item] * 1.6)
-			d.erase("crop")
-			d.erase("grown")
-			_give.rpc_id(peer, got)
 		"empty":
 			for f: Dictionary in d.get("fish", []):
 				if p.kind == "trap" and _tracks_character(peer):
@@ -1504,18 +1489,22 @@ func _physics_process(delta: float) -> void:
 
 
 func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
-	seconds *= Rules.much("growth")
+	var growth := Rules.much("growth")
 	var sprinklers: Array[Piece] = []
 	var dry: Array[Piece] = []
 	for p: Piece in pieces.values():
 		var step: bool = not skip_grid or not Power.KINDS.get(p.kind, {}).has("speed")
-		var changed: bool = step and _advance(p, seconds)
+		var changed := false
+		if p.kind in ["planter", "compost_bin"]:
+			changed = Garden.advance(self, p, seconds, growth)
+		else:
+			changed = step and _advance(p, seconds * growth)
 		if changed or (tell_all and not p.data.is_empty() and not Trees.SECONDS.has(p.kind)):
 			_tell(p)
 		match p.kind:
 			"sprinkler": sprinklers.append(p)
 			"planter":
-				if p.data.get("water", 0.0) <= 0.0:
+				if Garden.wants_water(p):
 					dry.append(p)
 	for p: Piece in sprinklers:
 		_sprinkle(p, water.sprinkler_sources(p), dry)
@@ -1524,7 +1513,7 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
 	var sprayed := false
 	for planter: Piece in dry:
-		if planter.data.get("water", 0.0) > 0.0 or p.pos.distance_to(planter.pos) > SPRINKLER_REACH:
+		if not Garden.wants_water(planter) or is_wet(planter.pos + Garden.WET_OFFSET) or p.pos.distance_squared_to(planter.pos) > SPRINKLER_REACH * SPRINKLER_REACH:
 			continue
 		var barrel: Piece
 		var reach := SPRINKLER_PIPE
@@ -1536,7 +1525,7 @@ func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
 		if barrel == null:
 			return
 		barrel.data.water -= 1
-		planter.data["water"] = WET_FOR
+		Garden.sprinkle(planter)
 		_tell(barrel)
 		_tell(planter)
 		if not sprayed:
@@ -1581,16 +1570,6 @@ func _advance(p: Piece, seconds: float) -> bool:
 			var before := Trees.stage(p)
 			d["grown"] = minf(1.0, d.get("grown", 0.0) + seconds / Trees.SECONDS[p.kind])
 			return Trees.stage(p) != before
-		"planter":
-			if not d.has("crop") or d.grown >= 1.0:
-				return false
-			var crop: Dictionary = Items.CROPS[d.crop]
-			var stage := stage_of(d.grown)
-			var wet: float = seconds if crop.get("wet", false) else minf(seconds, d.get("water", 0.0))
-			var was_wet: bool = d.get("water", 0.0) > 0.0
-			d.grown = minf(1.0, d.grown + (wet + (seconds - wet) / 3.0) / crop.seconds)
-			d.water = maxf(0.0, d.get("water", 0.0) - seconds)
-			return stage_of(d.grown) != stage or was_wet != (d.water > 0.0)
 		"trap":
 			var any := false
 			d["next"] = d.get("next", 60.0) - seconds
@@ -1678,6 +1657,19 @@ func _trap_catch(at: Vector3) -> Dictionary:
 
 # ------------------------------------------------------------------ host to everyone
 
+@rpc("authority", "reliable", "call_local")
+func _garden_reply(ticket: int, why: String) -> void:
+	if world.me != null and world.me.hands != null:
+		world.me.hands.garden.reply(ticket, why)
+
+
+@rpc("authority", "unreliable", "call_local")
+func _garden_pop(id: int, slot: int, stars: int) -> void:
+	var p: Piece = pieces.get(id)
+	if p != null and p.kind == "planter":
+		GardenHands.pop(self, p, slot, stars)
+
+
 func _tell(p: Piece) -> void:
 	_set_data.rpc(p.id, p.data.duplicate(true))
 
@@ -1727,6 +1719,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	p.pos = pos
 	p.yaw = yaw
 	p.data = data
+	if kind == "planter":
+		Garden.prepare(p.data)
 	pieces[id] = p
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
@@ -2326,8 +2320,8 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["light"] = _glow(root, Vector3(0, 1.34, 0), Color("ffcf87"), 11.0, 1.8)
 		"crystal_lamp":
 			_glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
-		"planter":
-			p.parts["soil"] = _mesh(root, Pieces.plain("soil_dry"))
+		"planter", "compost_bin", "scarecrow":
+			GardenLooks.setup(self, p, root)
 		"sprinkler", "garden_pump":
 			if p.kind == "sprinkler":
 				p.parts["head"] = _mesh(root, Pieces.plain("sprinkler_head"))
@@ -2463,20 +2457,8 @@ func _dress(p: Piece) -> void:
 		"lamp":
 			p.parts.glow.visible = d.get("on", true)
 			p.parts.light.visible = d.get("on", true)
-		"planter":
-			var under := is_wet(p.pos + Vector3(0, 0.6, 0))
-			p.parts.soil.mesh = Pieces.plain("soil_wet" if d.get("water", 0.0) > 0.0 or under else "soil_dry")
-			if p.parts.has("plants"):
-				p.parts.plants.queue_free()
-				p.parts.erase("plants")
-			if d.has("crop"):
-				var mat := _wet_crop if Items.CROPS[d.crop].get("wet", false) else Scenery.moving(Scenery.Motion.STEM, 0.42)
-				var plants := _mesh(p.node, Pieces.crop(Items.CROPS[d.crop].get("looks", d.crop), stage_of(d.grown)), mat)
-				_wind_mesh(p, plants)
-				p.parts["plants"] = plants
-				if d.grown >= 1.0 and was.get("grown", 1.0) < 1.0:
-					plants.scale = Vector3(1, 0.7, 1)
-					plants.create_tween().tween_property(plants, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		"planter", "compost_bin":
+			GardenLooks.dress(self, p)
 		"trap":
 			var pen: Node3D = p.parts.fish
 			for c in pen.get_children():

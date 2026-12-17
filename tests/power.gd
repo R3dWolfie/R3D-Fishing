@@ -166,7 +166,7 @@ func _machines_and_pump() -> void:
 		if b._advance(printer, 1.0):
 			b._tell(printer)
 	check(printer.data.get("out", {}).get("tugboat") == 1, "a powered unattended printer finishes at twice the hand speed")
-	check(b.pieces[4].data.water == 1 and b.pieces[5].data.water == Base.WET_FOR, "the pump waters a dry crop and uses a barrel measure")
+	check(b.pieces[4].data.water == 1 and absf(b.pieces[5].data.moisture - Garden.AUTO_WATER) < 0.01, "the pump waters a dry crop and uses a barrel measure")
 	me().teleport(_at(-0.46, -1.3))
 	b.ask(7, "power_toggle")
 	grid.step(1.0, Clock.DAY * 0.92)

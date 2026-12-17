@@ -826,7 +826,7 @@ func _take_up() -> void:
 	else:
 		held = "item"
 		held_item = _slot
-		build = Items.LIST[_slot].get("place", "")
+		build = Items.LIST.get(_slot, {}).get("place", "")
 	if building():
 		hands.builder.take(build)
 	if held + held_item != was:
@@ -982,7 +982,7 @@ func _process(delta: float) -> void:
 		_grip.position = _sway.offset.value.limit_length(0.14) * much
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_camera(delta)
-		view_rod.visible = not swimming and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = held_item.is_empty() and not swimming and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)

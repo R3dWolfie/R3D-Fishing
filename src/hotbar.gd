@@ -14,7 +14,7 @@ static func now() -> String:
 static func fits(entry: String) -> bool:
 	if entry.begins_with("piece:"):
 		return Pieces.LIST.get(entry.trim_prefix("piece:"), {}).has("tab")
-	if entry in Items.HOTBAR:
+	if entry in Items.HOTBAR or entry == "glow_bait":
 		return true
 	var info: Dictionary = Items.LIST.get(entry, {})
 	return info.has("food") or info.has("place") or info.has("crop") or info.has("hold")

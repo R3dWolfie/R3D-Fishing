@@ -14,10 +14,11 @@ const COLORS := [
 	Color("ffd9b8"), Color("f7b27a"), Color("e98b5a"), Color("a5673f"), Color("d9b98c"), Color("fff3d6"),
 	Color("a9d8f5"), Color("7e8fd6"), Color("4a3b6b"), Color("ff7fa8"), Color("ffd3e0"), Color("cbe58a"),
 	Color("2f6b4f"), Color("24305e"), Color("5fd0e0"), Color("b7b3bd"), Color("55525f"), Color("ffd98c"),
+	Color("ee9e82"), Color("a6659c"), Color("e1a950"),
 ]
 const COLOR_NAMES := ["Brown", "Red", "Blue", "Leaf", "Purple", "Cream", "Charcoal", "White", "Grey", "Pink", "Yellow", "Orange",
 	"Dark brown", "Denim", "Teal", "Mint", "Lavender", "Wine", "Peach", "Apricot", "Ginger", "Chestnut", "Sand", "Vanilla",
-	"Sky", "Periwinkle", "Plum", "Hot pink", "Baby pink", "Lime", "Forest", "Navy", "Aqua", "Light grey", "Slate", "Honey"]
+	"Sky", "Periwinkle", "Plum", "Hot pink", "Baby pink", "Lime", "Forest", "Navy", "Aqua", "Light grey", "Slate", "Honey", "Peachbloom", "Plum bell", "Honey spire"]
 
 ## What can be painted, and what it's called.
 const PAINTS := {"fur": "Fur", "mark": "Markings", "inner": "Ears and paws", "nose": "Nose", "eyes": "Eyes", "hair_color": "Hair", "horn_color": "Horns"}
@@ -57,9 +58,9 @@ const SLOTS := {"hat": "Hats", "face": "Glasses", "neck": "Necks", "top": "Tops"
 ## `price` is bought with money, `trophy` comes with that achievement, neither is free.
 ## `dye` is the colour it starts in.
 static var CLOTHES := {
-	"cap": {"name": "Cap", "slot": "hat", "price": 40, "dye": 1}, "straw_hat": {"name": "Straw hat", "slot": "hat", "price": 50, "dye": 10},
+	"cap": {"name": "Cap", "slot": "hat", "price": 40, "dye": 1}, "straw_hat": {"name": "Straw hat", "slot": "hat", "price": 50, "dye": 10, "trophy": "giant_grower"},
 	"beanie": {"name": "Beanie", "slot": "hat", "price": 60, "dye": 13}, "beret": {"name": "Beret", "slot": "hat", "price": 70, "dye": 17},
-	"big_bow": {"name": "Big bow", "slot": "hat", "price": 70, "dye": 9}, "flower_crown": {"name": "Flower crown", "slot": "hat", "price": 80, "dye": 9},
+	"big_bow": {"name": "Big bow", "slot": "hat", "price": 70, "dye": 9}, "flower_crown": {"name": "Flower crown", "slot": "hat", "price": 80, "dye": 9, "trophy": "flower_cross"},
 	"frog_hat": {"name": "Frog hat", "slot": "hat", "price": 90, "dye": 3}, "headphones": {"name": "Headphones", "slot": "hat", "price": 120, "dye": 9},
 	"bucket_hat": {"name": "Fishing hat", "slot": "hat", "trophy": "first_ten", "dye": 3}, "party_hat": {"name": "Party hat", "slot": "hat", "trophy": "ten_days", "dye": 2},
 	"witch_hat": {"name": "Witch hat", "slot": "hat", "trophy": "nightblooms", "dye": 6}, "pirate_hat": {"name": "Pirate hat", "slot": "hat", "trophy": "grumpy", "dye": 6},
@@ -120,6 +121,8 @@ const TROPHIES := {
 	"rich": {"name": "Rolling in it", "about": "Have $2000 at once", "count": "money", "goal": 2000},
 	"deep": {"name": "Under pressure", "about": "Dive to 100 m", "count": "depth", "goal": 100},
 	"ten_days": {"name": "Settled in", "about": "See ten mornings", "count": "days", "goal": 10},
+	"giant_grower": {"name": "Big patch", "about": "Chop a giant pumpkin", "count": "giant_pumpkin", "goal": 1},
+	"flower_cross": {"name": "A new colour", "about": "Pick a flower your garden crossed", "count": "garden_cross", "goal": 1},
 	"gardener": {"name": "Green paws", "about": "Plant 15 trees or crops", "count": "planted", "goal": 15},
 	"castles": {"name": "King of the beach", "about": "Build with 150 pieces of sand", "count": "castle", "goal": 150},
 	"friend": {"name": "It likes you", "about": "Make friends with a manta or turtle", "count": "friend", "goal": 1},

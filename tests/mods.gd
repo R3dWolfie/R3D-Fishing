@@ -114,17 +114,19 @@ func _play() -> void:
 	var table := await stand("picnic_table", Vector3(0.0, 1.3, -48.0))
 	check(table != null, "its furniture stands")
 	var bed := await stand("planter", Vector3(0.25, 1.3, -52.0))
-	b.ask(bed.id, "plant", {"crop": "strawberry", "paid": {"strawberry": 1}})
-	Save.take({"strawberry": 1})
-	await wait(0.1)
-	me().teleport(bed.pos + Vector3(0, 0.1, 1.4))
-	me().can_water = 1
-	b.ask(bed.id, "water")
-	b._run(200.0, true)
-	await wait(0.1)
-	b.ask(bed.id, "harvest")
-	await wait(0.1)
-	check(Save.count("strawberry") == 10, "its crop grows: %s" % Save.pack)
+	me().teleport(bed.pos + Vector3(0, 0.1, 1.3))
+	await wait(0.22)
+	me().hands.garden.order(bed, 4, "plant", "strawberry")
+	await wait(0.22)
+	for i in 5:
+		bed.data.moisture = 0.60
+		b._run(60.0, true)
+	me().hands.garden.order(bed, 4, "pick")
+	await wait(0.2)
+	var berries := Save.count("strawberry")
+	check(berries > 5, "its crop grows: %s" % Save.pack)
+	bed.data.plots[1] = Garden.plant("strawberry", 2, 0.49, 0.32)
+
 	var bream := FishDB.ids().find("berry_bream")
 	Save.bag = [{"species": bream, "weight": 1.0, "value": 20}, {"species": 2, "weight": 5.0, "value": 30}]
 	Save.log_book = {str(bream): {"count": 1, "best": 1.0}}
@@ -136,16 +138,18 @@ func _play() -> void:
 	Save.load_file()
 	Save.mods_on = []
 	check(Save.bag.size() == 1 and int(Save.bag[0].species) == 2, "without the mod, its fish aren't mixed up with others")
-	check(not Save.pack.has("strawberry") and Save.strangers.get("strawberry", 0) == 10, "strawberries wait aside")
+	check(not Save.pack.has("strawberry") and Save.strangers.get("strawberry", 0) == berries, "strawberries wait aside")
 	Net.play_solo()
 	await wait(0.4)
 	check(b.pieces.size() == 1 and b.strangers.size() == 1, "the table waits too, the planter is fine")
+	check(is_equal_approx(b.pieces[bed.id].data.plots[1].grown, 0.49), "the strawberry keeps its age while the mod is away")
 	Net.leave()
 	await wait(0.2)
 	Save.mods_on = ["strawberry_bay"]
 	Net.play_solo()
 	await wait(0.4)
 	check(b.pieces.size() == 2 and b.strangers.is_empty(), "and it's back with the mod")
+	check(b.pieces[bed.id].parts.garden_plants.has(1), "the strawberry wakes up with the mod")
 	Net.leave()
 	await wait(0.2)
 	ModShop.remove("party_server")

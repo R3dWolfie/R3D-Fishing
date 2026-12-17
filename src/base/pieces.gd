@@ -38,12 +38,14 @@ static var LIST := {
 	"sawbench": {"name": "Saw bench", "tab": "Work", "slot": "free", "cost": {"plank": 6, "stone": 4, "copper": 2}, "size": Vector3(2.0, 1.0, 1.0), "station": true, "dry": true, "about": "Three planks from every log"},
 	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "store": true, "about": "Building and crafting nearby uses what's inside"},
 	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Set it on the sea floor. Deeper gets better fish"},
-	"planter": {"name": "Planter", "tab": "Garden", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Grows food on land and glow bait under water"},
+	"planter": {"name": "Planter", "tab": "Garden", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Six places for crops or flowers, under water for glow bait"},
 	"barrel": {"name": "Rain barrel", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Catches up to 20 fills of fresh water when it rains"},
 	"water_tank": {"name": "Water tank", "tab": "Garden", "slot": "free", "cost": {"plank": 12, "copper": 3, "glass": 1, "rope": 2}, "size": Vector3(1.28, 1.62, 1.44), "dry": true, "about": "Holds 80 fills. Nearby stills and filters fill it through a hose"},
 	"sun_still": {"name": "Sun still", "tab": "Garden", "slot": "free", "cost": {"plank": 3, "sand": 2, "glass": 1}, "size": Vector3(1.77, 0.80, 1.14), "dry": true, "about": "Pour in sea water and leave it in the sun. Its jar catches rain too"},
 	"kettle_still": {"name": "Kettle still", "tab": "Garden", "slot": "free", "cost": {"plank": 4, "copper": 7, "stone": 4, "glass": 2}, "size": Vector3(1.67, 1.49, 1.13), "dry": true, "about": "Boils sea water over a wood fire and leaves sea salt"},
 	"water_filter": {"name": "Water filter", "tab": "Garden", "slot": "free", "cost": {"plank": 8, "glass": 5, "copper": 9, "gear": 3, "rope": 2}, "size": Vector3(1.42, 1.83, 1.06), "about": "Pumps sea water with sparks. Add sand, charcoal and fibre when the filling wears out"},
+	"compost_bin": {"name": "Compost bin", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(1.10, 1.08, 1.10), "dry": true, "about": "Turns weeds, spare crops, fibre and small fish into compost"},
+	"scarecrow": {"name": "Scarecrow", "tab": "Garden", "slot": "free", "cost": {"wood": 2, "fibre": 4, "rope": 1}, "size": Vector3(1.52, 1.92, 0.54), "dry": true, "about": "Keeps gulls away from seeds within 12 m"},
 	"bed": {"name": "Bed", "tab": "Home", "slot": "free", "cost": {"plank": 5, "fibre": 8}, "size": Vector3(1.2, 0.8, 2.2), "dry": true, "about": "Sleep through the night. You wake up here from now on"},
 	"lamp": {"name": "Lamp", "tab": "Home", "slot": "free", "cost": {"wood": 1, "fibre": 1}, "size": Vector3(0.4, 1.6, 0.4)},
 	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
@@ -183,6 +185,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 static func sample(kind: String) -> ArrayMesh:
 	if kind in Homely.NEW:
 		return Homely.sample(kind)
+	if kind in ["planter", "compost_bin", "scarecrow"]:
+		return GardenLooks.sample(kind)
 	if kind in PowerLooks.NEW:
 		return PowerLooks.sample(kind)
 	match kind:
@@ -210,7 +214,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
-	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind):
+	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind):
 		return
 	match kind:
 		"boat_dock", "boathouse", "walnut_pool":
@@ -351,14 +355,6 @@ static func _build(k: MeshKit, kind: String) -> void:
 				for i in 3:
 					var y := 0.26 + i * 0.13
 					k.rod(Vector3(0, y, 0), Vector3(0, y + 0.24, 0), 0.22 - i * 0.05, 0.01, 7, Color("4d8a54").lightened(0.07 * i))
-		"planter":
-			k.box(Vector3(0, 0.2, 0), Vector3(1.8, 0.4, 1.0), WOOD)
-			for s: float in [-0.46, 0.46]:
-				k.box(Vector3(0, 0.38, s), Vector3(1.86, 0.12, 0.1), PALE)
-			for s: float in [-0.88, 0.88]:
-				k.box(Vector3(s, 0.38, 0), Vector3(0.1, 0.12, 1.0), PALE)
-		"soil_dry", "soil_wet":
-			k.box(Vector3(0, 0.4, 0), Vector3(1.66, 0.06, 0.84), Color("a98460") if kind == "soil_dry" else Color("5e4230"))
 		"bed":
 			k.box(Vector3(0, 0.2, 0), Vector3(1.2, 0.2, 2.2), DARK)
 			k.box(Vector3(0, 0.38, 0.02), Vector3(1.08, 0.2, 2.04), Color("f3ead8"))
@@ -510,59 +506,4 @@ static func _build_dug(k: MeshKit, mask: int, look: int) -> void:
 
 
 static func crop(kind: String, stage: int) -> ArrayMesh:
-	return _cached("crop_%s%d" % [kind, stage], func(k: MeshKit) -> void: _build_crop(k, kind, stage))
-
-
-static func _build_crop(k: MeshKit, kind: String, stage: int) -> void:
-	k.parts = kind == "tomato"
-	var size: float = [0.22, 0.5, 0.8, 1.0][stage]
-	for i in 4:
-		var at := Vector3(-0.6 + i * 0.4, 0.42, 0.14 if i % 2 else -0.14)
-		match kind:
-			"daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender":
-				if stage < 2:
-					for j in 3:
-						k.fin(at, at + Vector3(cos(j * 2.1 + i), 1.2, sin(j * 2.1 + i)) * 0.2 * size, at + Vector3(0.03, 0, 0.03), Color("5f9c48"))
-				else:
-					for j in (2 if stage == 2 else 4):
-						Plants.flower(k, kind, at + Vector3(cos(j * 1.7 + i) * 0.11, 0, sin(j * 1.7 + i) * 0.13), size * 1.15, j * 1.5 + i)
-			"potato", "tomato":
-				var tall := (0.45 if kind == "potato" else 0.85) * size
-				if kind == "tomato" and stage > 0:
-					k.part = -1.0
-					k.rod(at, at + Vector3(0, 0.95, 0), 0.02, 0.02, 4, DARK)
-					k.part = 0.0
-				for j in 6:
-					var a := j * 1.1 + i
-					var up := at + Vector3(0, tall * (0.3 + 0.12 * j), 0)
-					k.fin(up, up + Vector3(cos(a), 0.5, sin(a)) * 0.26 * size, up + Vector3(cos(a + 0.6), 0.1, sin(a + 0.6)) * 0.2 * size, Color("5c9e48").lightened(0.05 * j))
-				if stage == 3:
-					for j in 3:
-						var a := j * 2.1 + i
-						if kind == "tomato":
-							k.blob(at + Vector3(cos(a) * 0.12, 0.35 + j * 0.2, sin(a) * 0.12), Vector3.ONE * 0.08, Color("e2483a"), 4, 6)
-						else:
-							k.blob(at + Vector3(cos(a) * 0.14, 0.02, sin(a) * 0.14), Vector3(0.1, 0.07, 0.08), Color("c99a5e"), 4, 6)
-			"pumpkin":
-				for j in 4:
-					var a := j * 1.6 + i
-					k.fin(at, at + Vector3(cos(a) * 0.3, 0.16, sin(a) * 0.3) * size, at + Vector3(cos(a + 0.7) * 0.24, 0.08, sin(a + 0.7) * 0.24) * size, Color("5f8d3a"))
-				if stage >= 2 and i % 2 == 0:
-					k.blob(at + Vector3(0.12, 0.1, 0), Vector3(0.2, 0.16, 0.2) * (0.5 if stage == 2 else 1.0), Color("a9b04a") if stage == 2 else Color("ee8a2c"), 5, 7)
-			"flax":
-				for j in 5:
-					var a := j * 1.3 + i
-					var foot := at + Vector3(cos(a), 0, sin(a)) * 0.08
-					var top := foot + Vector3(cos(a) * 0.06, 0.85 * size, sin(a) * 0.06)
-					k.fin(foot + Vector3(0.02, 0, 0), top, foot - Vector3(0.02, 0, 0), Color("9dbf6a"))
-					if stage >= 2:
-						k.box(top, Vector3.ONE * 0.07, Color("6f9be0") if stage == 2 else Color("d8c27a"))
-			"glowcap":
-				for j in 3:
-					var foot := at + Vector3(cos(j * 2.1 + i), 0, sin(j * 2.1 + i)) * 0.11
-					var tall := (0.2 + 0.1 * j) * size
-					k.rod(foot, foot + Vector3(0, tall, 0), 0.025, 0.02, 4, Color("cfe0d8"))
-					k.rod(foot + Vector3(0, tall, 0), foot + Vector3(0, tall + 0.08, 0), 0.11 * size, 0.02, 7, MeshKit.glow(Color("5fe0b0"), 0.2 + 0.5 * size))
-			"glow":
-				k.rod(at, at + Vector3(0, 0.45 * size, 0), 0.04, 0.03, 4, Color("6b5a3a"))
-				k.blob(at + Vector3(0, 0.5 * size, 0), Vector3(0.13, 0.16, 0.13) * size, MeshKit.glow(Color("ffb52e"), 0.25 + 0.75 * size), 4, 6)
+	return GardenLooks.crop(kind, stage)
