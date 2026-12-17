@@ -27,7 +27,7 @@ class Station:
 
 class Display extends Node3D:
 	var slots := {}
-	var job := -1
+	var job := ""
 	var model := ""
 	var fuel := 0
 	var shown_out := {}
@@ -320,7 +320,7 @@ func render(station: Station, r: Dictionary, done: float, working: bool, now: fl
 	var show := station.look
 	if station.dirty:
 		station.dirty = false
-		var job := -1 if r.is_empty() else int(station.jobs[0])
+		var job := "" if r.is_empty() else str(station.jobs[0])
 		if show.job != job:
 			_job(show, p, r, job)
 		if show.shown_out != station.output:
@@ -329,7 +329,7 @@ func render(station: Station, r: Dictionary, done: float, working: bool, now: fl
 		if p.kind == "campfire" and show.shown_wait != station.jobs:
 			_waiting(show, p, station.jobs.size())
 			show.shown_wait = station.jobs
-	if show.job >= 0:
+	if show.job:
 		_progress(show, p, r, done, working, t)
 	if p.kind in SMELTERS and show.slots.has("Ready"):
 		var cool := Vector2.ONE - ((Vector2.ONE * now - station.cast_at) / COOL_FOR).clamp(Vector2.ZERO, Vector2.ONE)
@@ -370,12 +370,12 @@ static func _machine(p: Base.Piece, r: Dictionary, done: float, working: bool, t
 				p.parts.bed.position.z = 0.04 + (sin(t * 3.1) * 0.08 if working else 0.0)
 
 
-func _job(show: Display, p: Base.Piece, r: Dictionary, index: int) -> void:
+func _job(show: Display, p: Base.Piece, r: Dictionary, job: String) -> void:
 	for key: String in ["Work", "Stock", "Tool", "Steam", "Fuel"]:
 		show.hide_mesh(key)
-	show.job = index
+	show.job = job
 	show.fuel = 0
-	if index < 0:
+	if job.is_empty():
 		return
 	var item: String = r.gives
 	show.model = item
