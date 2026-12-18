@@ -793,6 +793,8 @@ func _shop() -> void:
 		var shop_note: String = Items.LIST.get(item, {}).get("shop", "")        # a word on the bag, like cocoa's
 		var l := UiKit.label("%s\n%d in pack%s" % [Items.name_of(item), Save.count(item), "\n" + shop_note if shop_note else ""], 18, UiKit.INK, false)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART        # a long note wraps instead of widening the window
+		l.custom_minimum_size.x = 150
 		row.add_child(l)
 		var b := UiKit.button("$%d" % Items.SEED_PRICES[item])
 		b.custom_minimum_size.x = 76
