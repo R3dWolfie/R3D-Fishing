@@ -192,6 +192,7 @@ func advance(delta: float, at: Vector3, dry: bool) -> void:
 		_rain_mat.set_shader_parameter("rain_amount", amount)
 		_rain_mat.set_shader_parameter("rain_time", Clock.now)
 		_rain_mat.set_shader_parameter("rain_center", center)
+		WillowRain.cover(world, _rain_mat, center)        # houseboat roofs, which move
 		_rain_mat.set_shader_parameter("snow", snow)
 	var bow := rainbow(Clock.now, Clock.DAY, Rules.much("rain")) if Net.active and dry else 0.0
 	bow *= smoothstep(0.0, 0.13, Clock.sun()) * (1.0 - smoothstep(0.0, 0.25, amount)) * (1.0 - snow)

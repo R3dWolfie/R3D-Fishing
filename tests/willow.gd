@@ -222,7 +222,7 @@ func _rooms() -> void:
 	check(ship.cabin._lights.size() == 1, "the lamp lights up when it's put down")
 	# Pieces are drawn as one mesh that leans with the boat.
 	var meshes := ship.cabin._root.find_children("*", "MeshInstance3D", true, false).size()
-	check(meshes <= 2 and ship.cabin._solid.mesh != null and ship.cabin._root.get_parent() == ship._body, "%d pieces share %d meshes, riding with the hull" % [ship.cabin.rooms.size(), meshes])
+	check(meshes <= 3 and ship.cabin._solid.mesh != null and ship.cabin._roof.mesh.get_surface_count() == 2 and ship.cabin._root.get_parent() == ship._body, "%d pieces share %d meshes, the roofs apart, riding with the hull" % [ship.cabin.rooms.size(), meshes])
 	var bare := Node3D.new()
 	var test := Cabin.new(ship, bare)
 	var wall := test.add("wall", Vector3i(0, 0, 2), Vector3.ZERO, 0.0)
@@ -349,6 +349,37 @@ func _home_things() -> void:
 	var out := _point(Vector3(0, WillowModel.DECK_Y + 1.2, -3.1))
 	check(Houseboat.roofed(world, under) and not world.weather.exposed(under), "under its roof the rain stays off")
 	check(not Houseboat.roofed(world, out) and world.weather.exposed(out), "out on the porch it doesn't")
+	await _rain_on_roofs()
+
+
+## The drops are drawn on the graphics card around the camera. They end at the boat's
+## roofs however the boat turns and leans, and still fall on the open deck.
+func _rain_on_roofs() -> void:
+	var source := FileAccess.get_file_as_string("res://shaders/rain.gdshader")
+	check(source.contains("roof_stop(at)") and source.contains("uniform vec4 boat_rows[%d]" % (WillowRain.MOST * 3)), "the rain shader asks about boat roofs")
+	var bits := 1 << (2 * Cabin.COLS) | 1 << (2 * Cabin.COLS + 1)
+	check(ship.cabin.roof_cells == bits, "the boat knows which cells are roofed (%d)" % ship.cabin.roof_cells)
+	var turn := ship.rotation.y
+	for lean: Vector3 in [Vector3.ZERO, Vector3(0.08, 0.9, -0.06)]:
+		ship.rotation.y = turn + lean.y
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		ship._body.rotation = Vector3(lean.x, 0, lean.z)
+		var found := WillowRain.gather(world, ship.global_position)
+		var space := ship.get_global_transform_interpolated() * ship._body.transform
+		var bed := space * Vector3(Cabin.cell_mid(Vector3i(0, 2, 1)).x, WillowRain.ROOF_TOP, Cabin.cell_mid(Vector3i(0, 2, 1)).z + 0.6)
+		var pane := space * Vector3(Cabin.cell_mid(Vector3i(1, 2, 1)).x - 0.5, WillowRain.ROOF_TOP, Cabin.cell_mid(Vector3i(1, 2, 1)).z - 0.6)
+		var porch := space * Vector3(0.3, WillowModel.DECK_Y, -3.1)
+		var middle := space * Vector3(0.9, WillowModel.DECK_Y, Cabin.cell_mid(Vector3i(1, 0, 1)).z)
+		var under := WillowRain.stop(found, Vector2(bed.x, bed.z))
+		var ceiling := WillowModel.DECK_Y + Cabin.TALL + (Pieces.ROOF_RISE - 0.1) * Cabin.ROOF_LOOK.y
+		var high := (space.affine_inverse() * Vector3(bed.x, under, bed.z)).y
+		check(found[2] == 1 and absf(under - bed.y) < 0.03 and high > ceiling, "rain stops at the bedroom roof, %.2f m over the deck, above its ceiling (lean %v)" % [high - WillowModel.DECK_Y, lean])
+		check(absf(WillowRain.stop(found, Vector2(pane.x, pane.z)) - pane.y) < 0.03, "and under the skylight")
+		check(is_inf(WillowRain.stop(found, Vector2(porch.x, porch.z))) and is_inf(WillowRain.stop(found, Vector2(middle.x, middle.z))), "but falls on the porch and the open deck")
+	ship.rotation.y = turn
+	await get_tree().physics_frame
+	check(WillowRain.gather(world, ship.global_position + Vector3(WillowRain.NEAR + 5.0, 0, 0))[2] == 0, "boats out of the rain's reach cost nothing")
 
 
 func _refusals() -> void:
@@ -420,6 +451,13 @@ func _sail_and_dock() -> void:
 	await tap("interact")
 	await wait(0.3)
 	check(not me().deck.up and ship.rider(me().id) == 0, "back in the captain's chair")
+	await wait(0.8)
+	var eye := ship.global_transform.affine_inverse() * me().camera.global_position
+	var ridge := WillowModel.DECK_Y + Cabin.TALL + Pieces.ROOF_RISE * Cabin.ROOF_LOOK.y
+	check(ship.cabin.see_through() > Cabin.HELM_SEE - 0.02, "the roofs go see-through for whoever steers (%.2f)" % ship.cabin.see_through())
+	check(eye.y > ridge + Cabin.HELM_LIFT, "and the captain sits up taller under a roof (%.2f m up, ridges at %.2f)" % [eye.y, ridge])
+	var sea := Vector3(0, 0, WillowModel.SEATS[0].z - 18.0)
+	check(_in_sight(eye, sea, false) and not _in_sight(eye, sea, true), "from the wheel the sea 18 m ahead is in sight over the walls, though the roofs would hide it")
 	var rooms := ship.cabin.rooms.size()
 	await tap("forward")
 	check(await until(func() -> bool: return ship.berth == Ship.Berth.FREE, 1.5), "casts off with the forward key")
@@ -451,6 +489,23 @@ func _sail_and_dock() -> void:
 	check(ship.cabin.rooms.size() == rooms, "with everything still on board")
 	var exit := yard.exit_at(ship, 0)
 	check(exit.is_finite() and ShipDock.seen_from(dock, exit).z < HouseboatDock.REACH, "steps off onto the jetty (%v)" % ShipDock.seen_from(dock, exit))
+	await tap("up")
+	await wait(0.7)
+	check(me().deck.up and ship.cabin.see_through() == 0.0, "standing up, the roofs are solid again")
+
+
+## Is the line from `eye` to `to`, both in the boat's space, clear of walls and furniture,
+## and of roofs too when they count?
+func _in_sight(eye: Vector3, to: Vector3, roofs: bool) -> bool:
+	var look := (to - eye).normalized()
+	for room: Cabin.Room in ship.cabin.rooms.values():
+		if room.kind in Cabin.TOPS and not roofs:
+			continue
+		var box := ship.cabin._box(room)
+		var t := Cabin._ray_box(eye, look, box[0], box[1])
+		if t >= 0.0 and t < eye.distance_to(to):
+			return false
+	return true
 
 
 func _save_and_load() -> void:
@@ -541,6 +596,10 @@ func _host() -> void:
 	check(await until(func() -> bool: return _seen("guest_door"), 20.0), "the guest opened the door")
 	var door: int = ship.cabin.slots.get(Vector3i(0, 0, 3), 0)
 	check(door > 0 and ship.cabin.rooms[door].data.get("open", false), "the host sees the door open")
+	check(await until(func() -> bool: return _seen("guest_helm"), 20.0), "the guest took the wheel")
+	await wait(0.3)
+	check(ship.cabin.slots.has(Vector3i(0, 0, 1)) and ship.crew[0] > 1 and ship.cabin.see_through() == 0.0, "the host sees the guest's roof, solid as ever (%.2f)" % ship.cabin.see_through())
+	check(WillowRain.gather(world, ship.global_position)[2] == 1, "and the rain stops at it here too")
 	_mark("host_done")
 	await until(func() -> bool: return _seen("guest_done"), 20.0)
 
@@ -598,6 +657,17 @@ func _guest() -> void:
 	await tap("interact")
 	check(await until(func() -> bool: return ship.cabin.rooms[ship.cabin.slots[Vector3i(0, 0, 3)]].data.get("open", false), 3.0), "the guest opens the door on board")
 	_mark("guest_door")
+	Save.give({"plank": 3})
+	why = await _build_at("roof", Cabin.cell_mid(Vector3i(0, 0, 1)) + Vector3.UP * 2.4, Vector3(-0.6, 0, 0.5))
+	await until(func() -> bool: return ship.cabin.slots.has(Vector3i(0, 0, 1)), 2.0)
+	check(ship.cabin.slots.has(Vector3i(0, 0, 1)) and ship.cabin.roof_cells == 1, "the guest puts a roof over the front room (%s)" % why)
+	await _feet(Vector3(0, 0, 3.25))
+	face(ship.deck_pose(WillowModel.SEATS[0] + Vector3.UP * 0.36).origin)
+	await wait(0.15)
+	await tap("interact")
+	await wait(0.9)
+	check(not me().deck.up and ship.rider(me().id) == 0 and ship.cabin.see_through() > Cabin.HELM_SEE - 0.02, "at the wheel the guest sees through it (%.2f)" % ship.cabin.see_through())
+	_mark("guest_helm")
 	await until(func() -> bool: return _seen("host_done"), 20.0)
 	_mark("guest_done")
 	Net.leave()
