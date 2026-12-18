@@ -375,7 +375,9 @@ func desktop() -> void:
 	button.pressed.emit()
 	var expected := {"desktop_add": "Added to your programs", "desktop_remove": "Removed from your programs",
 		"desktop_conflict": "Could not add to your programs"}
-	if check(launcher.note == expected[mode], launcher.note):
+	# A failed add says why after the sentence.
+	if check(launcher.note == expected[mode] or (mode == "desktop_conflict" and launcher.note.begins_with(expected[mode] + ". ")),
+			launcher.note):
 		launcher.quit()
 
 
