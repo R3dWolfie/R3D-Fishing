@@ -48,8 +48,15 @@ static func price_of(id: String) -> int:
 	if shop > 0:
 		return shop + maxi(1, shop / 10)
 	var info: Dictionary = Items.LIST.get(id, {})
+	if info.has("worth"):
+		return int(info.worth) + 1        # honey kinds, the flower ones dearer
 	if info.has("dish"):
-		return 12 + 6 * int(info.get("stars", 1))
+		var meal := 12 + 6 * int(info.get("stars", 1))
+		if info.get("whole", false):
+			return meal * 4               # six slices, a little cheaper together
+		if str(info.dish).begins_with("piece"):
+			return meal / 2               # one cookie or bun of a tray of four
+		return meal
 	if id in Items.FLOWERS:
 		return 4
 	return maxi(3, roundi(2.0 + float(info.get("food", 2)) * 0.45))
