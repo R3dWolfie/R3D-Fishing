@@ -75,6 +75,8 @@ On Linux, **Add to your programs** copies the launcher under `~/.local/share/r3d
 
 Launcher updates use their own version from `launcher/project.godot`. The launcher downloads the matching signed-list zip into a staged folder under `user://launcher_updates/`. When ready, restart from Settings or reopen the launcher to use the new copy. The original download can still start if an updated copy fails its first run.
 
+Godot 4.8 can't start programs on Windows when it has no console and runs in a job that forbids breaking away, as happens when some Explorers open it. The launcher checks for this when it opens. If it can't start anything, it writes `launcher_console.cmd` and `launcher_console.js` to the user data folder and uses them to reopen itself with a hidden console.
+
 ## Keys
 
 `assets/update_key.pub` and `launcher/assets/update_key.pub` contain the same public half (PEM, RSA 4096). The private half is `~/.config/r3d-fishing/update_key.pem`, only on Red's computer, never in the repo. Lose it and no copy out there accepts another update.

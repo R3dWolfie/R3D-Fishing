@@ -86,11 +86,18 @@ func _ready() -> void:
 
 
 func console_copy_started(token: String) -> bool:
-	var until := Time.get_ticks_msec() + 15000
+	var waiting := LauncherUi.label("Starting", 34, LauncherUi.PAPER)
+	waiting.theme = LauncherUi.theme()
+	waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	waiting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(waiting)
+	var until := Time.get_ticks_msec() + 25000
 	while Time.get_ticks_msec() < until:
 		await get_tree().create_timer(0.2).timeout
 		if LauncherCatalog.read_json(LauncherProcesses.CONSOLE_MARK).get("token") != token:
 			return true
+	waiting.queue_free()
 	DirAccess.remove_absolute(LauncherProcesses.CONSOLE_MARK)
 	push_error("Launcher copy with a console did not start. Staying in this one.")
 	return false

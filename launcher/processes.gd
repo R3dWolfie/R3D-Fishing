@@ -6,6 +6,7 @@ signal playing_changed
 const PLAYING := "user://launcher_playing.json"
 const TOKEN := "--launcher-run="
 const CONSOLE := "--launcher-console="
+const CONSOLE_START := "user://launcher_console.cmd"
 const CONSOLE_SCRIPT := "user://launcher_console.js"
 const CONSOLE_MARK := "user://launcher_console.json"
 
@@ -128,20 +129,43 @@ static func start_in_console() -> String:
 			push_error("Launcher could not restart with a console: unusual argument " + arg)
 			return ""
 		command += ' "%s"' % arg
-	var script := "var shell = new ActiveXObject(\"WScript.Shell\");\r\nshell.Run(%s, 0, false);\r\n" \
-		% JSON.stringify("cmd.exe /d /s /c \"%s\"" % command)
-	var file := FileAccess.open(CONSOLE_SCRIPT, FileAccess.WRITE)
-	# Windows Script Host reads UTF-16 with a byte order mark, so paths with any letters survive.
-	if file == null or not file.store_buffer(PackedByteArray([0xFF, 0xFE]) + script.to_utf16_buffer()):
+	if not write_console_files(command):
 		return ""
-	file.close()
 	if not LauncherCatalog.write_json(CONSOLE_MARK, {"token": token}):
 		return ""
 	push_warning("Launcher cannot start programs from this process. Restarting it with a hidden console.")
-	if OS.shell_open(LauncherLibrary.absolute(CONSOLE_SCRIPT)) != OK:
+	if OS.shell_open(LauncherLibrary.absolute(CONSOLE_START)) != OK:
 		DirAccess.remove_absolute(CONSOLE_MARK)
 		return ""
 	return token
+
+
+## The .cmd names wscript.exe itself, because .js files may open in an editor. The script answers 7 once it has started
+## the copy with its window hidden. Any other answer, as when script hosting is turned off, and the .cmd starts
+## the copy from its own window, minimized.
+static func write_console_files(command: String) -> bool:
+	var script := "try {\r\n\tnew ActiveXObject(\"WScript.Shell\").Run(%s, 0, false);\r\n" \
+		% JSON.stringify("cmd.exe /d /s /c \"%s\"" % command) + "\tWScript.Quit(7);\r\n} catch (e) {\r\n\tWScript.Quit(1);\r\n}\r\n"
+	var start := "\r\n".join(PackedStringArray([
+		"@echo off",
+		"cd /d \"%~dp0\"",
+		"if \"%~1\"==\"shown\" goto shown",
+		"\"%SystemRoot%\\System32\\wscript.exe\" //B //Nologo //E:JScript \"%~dp0" + CONSOLE_SCRIPT.get_file() + "\"",
+		"if %errorlevel%==7 exit",
+		"start \"R3D Fishing Launcher\" /min .\\" + CONSOLE_START.get_file() + " shown",
+		"exit",
+		":shown",
+		"chcp 65001 >nul",
+		command.replace("%", "%%"),
+		"exit", ""]))
+	# Windows Script Host reads UTF-16 with a byte order mark, so paths with any letters survive.
+	return write_bytes(CONSOLE_SCRIPT, PackedByteArray([0xFF, 0xFE]) + script.to_utf16_buffer()) \
+		and write_bytes(CONSOLE_START, start.to_utf8_buffer())
+
+
+static func write_bytes(path: String, bytes: PackedByteArray) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	return file != null and file.store_buffer(bytes)
 
 
 ## The copy started by start_in_console tells the first launcher it is running.

@@ -10,6 +10,8 @@ Fish from the pier, dive under it, build in between. Alone or with friends.
 
 Windows may say it protected your PC, because the program isn't signed. **More info**, then **Run anyway**.
 
+If an older launcher on Windows says it could not start the game, download the launcher again. Versions before 1.1.2 can't start programs on some PCs, and that includes their own update.
+
 The Mac version is tested on Apple silicon. It should run on Intel Macs too, but nobody has tried yet. If macOS blocks the app because it hasn't been notarized, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple's instructions](https://support.apple.com/en-us/102445)
 
 ![Six round animals in little outfits standing on the beach](site/friends.webp)
