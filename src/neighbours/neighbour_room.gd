@@ -6,7 +6,7 @@ extends RefCounted
 const MAX_CELLS := Base.MAX_PIECES
 const LIGHTS := ["lamp", "wall_lantern", "moon_lamp", "candle", "work_light", "crystal_lamp",
 	"garden_light", "shell_lamp", "petal_lamp", "string_lights", "fireplace"]
-const PLANTS := ["planter", "flower_bed", "pot", "vase", "rose_trellis", "tree_palm", "tree_pine"]
+const PLANTS := ["planter", "flower_bed", "pot", "vase", "rose_trellis", "tree_palm", "tree_pine"] + Orchard.KINDS
 const DOORS := ["door", "gate"]
 
 var base: Base

@@ -10,6 +10,8 @@ const FOODS := {
 	"coconut": Color("fff0d8"), "egg": Color("f9d27c"), "honey": Color("ecad3f"),
 	"crab": Color("e67b69"), "shrimp": Color("ff9d87"), "mussel": Color("746a97"),
 	"sea_salt": Color("f5ece0"),
+	"apple": Color("e0473c"), "cherry": Color("b3223a"), "lemon": Color("f6d34a"),
+	"sweetcorn": Color("f6cf4f"), "radish": Color("e5506b"), "kale": Color("4f8f6c"),
 }
 const PREP_PAN := "prep_pan"
 const PAN_RECIPE := {"at": "workbench", "gives": PREP_PAN, "cost": {"copper": 1, "plank": 1}}
@@ -36,6 +38,11 @@ const DISHES := {
 	"shrimp_pumpkin": ["Shrimp and pumpkin soup", "pot", ["shrimp", "pumpkin"], "eyes", "prawns", "e99d52", "f9b29b"],
 	"garden_soup": ["Pea and carrot soup", "pot", ["pea", "carrot"], "legs", "peas", "93a85b", "f68d58"],
 	"honey_custard": ["Honey custard", "pot", ["egg", "honey", "coconut"], "full", "swirl", "efc673", "e3974e"],
+	"baked_apples": ["Baked apples with honey", "pan", ["apple", "honey"], "full", "cakes", "d4703f", "ecad3f"],
+	"cherry_compote": ["Cherry compote", "pot", ["cherry", "honey"], "legs", "swirl", "b8324a", "f4d9a8"],
+	"lemon_sprat": ["Lemon sprat", "pan", ["catch:sprat", "lemon"], "grip", "fillet", "e9c46a", "f6d34a"],
+	"corn_chowder": ["Sweetcorn chowder", "pot", ["sweetcorn", "potato"], "full", "cubes", "f2d470", "f6efd7"],
+	"spring_greens": ["Kale and radish fry", "pan", ["kale", "radish"], "legs", "hash", "6f9a5a", "e5506b"],
 	"mixed_pan": ["Mixed pan", "pan", [], "full", "hash", "d5a05d", "a7b966"],
 	"odd_stew": ["Odd stew", "pot", [], "full", "cubes", "ad855e", "e0ab76"],
 }

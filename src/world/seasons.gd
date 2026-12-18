@@ -102,6 +102,8 @@ static func fish_pull(id: String, day := Clock.day()) -> float:
 ## How fast a crop grows today. `outside` means no roof or skylight over it.
 static func crop_pace(crop: String, outside: bool, at := Clock.now) -> float:
 	var season := of(int(at / Clock.DAY) + 1)
+	if FieldCrops.LOVES.has(crop):
+		return FieldCrops.pace(crop, season, outside)       # each loves its own season
 	if season == WINTER and outside:
 		return WINTER_PACE if TENDER.has(crop) else WINTER_HARDY_PACE
 	if season == SPRING and SPRING_FLOWERS.has(crop):

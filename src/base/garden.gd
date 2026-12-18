@@ -133,6 +133,8 @@ static func compostable(id: String) -> bool:
 		return index.is_valid_int() and fish_scrap(index.to_int()) and id == "fish:%d" % index.to_int()
 	if id in ["potato", "tomato", "pumpkin", "carrot", "pea", "coconut"] or id in Items.FLOWERS:
 		return true
+	if id in FieldCrops.PRODUCE or Orchard.FRUIT.values().has(id):
+		return true
 	return Items.LIST.get(id, {}).has("food") and not crop_of(id).is_empty()
 
 
@@ -159,7 +161,7 @@ static func moisture_word(crop: Dictionary, moisture: float) -> String:
 	return "soil feels right"
 
 
-static func hint(plot: Dictionary, moisture: float) -> String:
+static func hint(plot: Dictionary, moisture: float, season := "") -> String:
 	var id: String = plot.get("crop", "")
 	if id.is_empty():
 		return "Firm earth. Loosen it with a hoe" if plot.get("firm", false) else "Loose earth"
@@ -171,7 +173,61 @@ static func hint(plot: Dictionary, moisture: float) -> String:
 	if plot.grown >= 1.0:
 		return "%s, ripe, %s    E  Pick" % [crop.name, STARS[stars(plot)]]
 	var word := moisture_word(crop, moisture)
-	return "%s, %s%s" % [crop.name, STAGES[stage(plot.grown)], ", " + word if word else ""]
+	return "%s, %s%s%s" % [crop.name, STAGES[stage(plot.grown)], ", " + word if word else "", ", " + season if season else ""]
+
+
+## Whether the open air helps or holds back what grows here today.
+static func season_word(base: Base, p: Base.Piece, plot: Dictionary) -> String:
+	var id: String = plot.get("crop", "")
+	if not Items.CROPS.has(id) or float(plot.get("grown", 1.0)) >= 1.0 or simple(Items.CROPS[id]):
+		return ""
+	return FieldCrops.season_word(id, Seasons.crop_pace(id, outdoors(base, p)))
+
+
+static func outdoors(base: Base, p: Base.Piece) -> bool:
+	if base.is_wet(p.pos + WET_OFFSET) or base.is_dark(p.pos):
+		return false
+	return base.under_sky(p.pos) and not Seasons.roofed(base, p.pos)
+
+
+## What the whole bed needs right now, in a few words, shortest first.
+static func summary(base: Base, p: Base.Piece) -> String:
+	var ripe := 0
+	var weeds := 0
+	var thirsty := false
+	var soggy := false
+	var cold := false
+	var out := outdoors(base, p)
+	var wet := base.is_wet(p.pos + WET_OFFSET)
+	for plot: Dictionary in p.data.plots:
+		weeds += int(plot.get("weed", false))
+		var id: String = plot.get("crop", "")
+		var crop: Dictionary = Items.CROPS.get(id, {})
+		if crop.is_empty() or plot.has("giant"):
+			continue
+		if float(plot.grown) >= 1.0:
+			ripe += 1
+			continue
+		if simple(crop):
+			continue
+		var span := liking(crop)
+		thirsty = thirsty or not wet and p.data.moisture < span.x
+		soggy = soggy or p.data.moisture > span.y
+		cold = cold or Seasons.crop_pace(id, out) < 0.99
+	var words := PackedStringArray()
+	if ripe > 0:
+		words.append("%d ripe" % ripe)
+	if weeds > 0:
+		words.append("a weed" if weeds == 1 else "%d weeds" % weeds)
+	if thirsty:
+		words.append("needs water")
+	elif soggy:
+		words.append("too wet")
+	if cold:
+		words.append("waiting for warmer days")
+	var list := Array(words)
+	list.sort_custom(func(a: String, b: String) -> bool: return a.length() < b.length())
+	return ", ".join(PackedStringArray(list))
 
 
 static func wants_water(p: Base.Piece) -> bool:

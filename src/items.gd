@@ -187,6 +187,8 @@ static func _static_init() -> void:
 	TOOLS.merge(RoomFinishes.TOOLS)
 	LIST.merge(AnimalHome.ITEMS)
 	SEED_PRICES["egg"] = AnimalHome.EGG_PRICE
+	Orchard.install(LIST, SEED_PRICES)                  # fruit is food the kitchen knows
+	FieldCrops.install(LIST, CROPS, SEED_PRICES)
 	Cookbook.register(LIST)
 	LIST.merge(FindData.items())
 	LIST.merge(NeighbourPeople.ITEMS)
@@ -333,6 +335,8 @@ static func _build(id: String) -> ArrayMesh:
 	if Larder.shape(k, id) or FindLooks.item(k, id):
 		return k.commit()
 	if SmoresLooks.item(k, id):
+		return k.commit()
+	if OrchardLooks.item(k, id) or FieldCropLooks.item(k, id):
 		return k.commit()
 	if LIST.has(id) and LIST[id].has("charm"):
 		Cute.charm(k, LIST[id].charm)

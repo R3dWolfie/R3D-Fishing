@@ -102,7 +102,7 @@ Now and then somebody rows over: next to your boat while you fish, or to the pie
 
 [Contests and races](docs/RACES.md) has the daily fishing board and courses you can sail, swim or build.
 
-Plant and tend six places in each bed with a hoe, seeds, water and compost. [Farming](docs/FARMING.md) covers crop care, flower crosses and mod crops.
+Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand and mod crops.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.
 
 Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
@@ -177,6 +177,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
+    tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps
     tools/server_test.py           # a real server with several players, bans, voice, mods
     tools/mods_test.sh             # mod lists, including ones that misbehave

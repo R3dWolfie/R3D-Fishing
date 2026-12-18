@@ -138,6 +138,8 @@ static func _static_init() -> void:
 	NeighbourPeople.add_pieces(LIST)
 	LIST.merge(HouseboatDock.PIECES)
 	LIST.merge(Greenhouse.PIECES)
+	LIST.merge(Orchard.PIECES)
+	LIST.merge(FarmStand.PIECES)
 
 
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
@@ -249,7 +251,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if KitchenLooks.build(k, kind):
 		return
-	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind):
+	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind):
 		return
 	match kind:
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
