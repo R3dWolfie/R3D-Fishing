@@ -121,8 +121,8 @@ func _roof(column: Vector2i) -> float:
 			var cell := Vector3i(column.x, y, column.y)
 			var plane := world.base.kind_in(Base.key(cell, 0))
 			var room := world.base.kind_in(Base.key(cell, 1))
-			if room in ["roof", "pod", "dug", "boathouse"]:
-				height = Pieces.level_y(y) + (1.05 if room == "roof" else Pieces.LEVEL)
+			if room in ["roof", "skylight", "pod", "dug", "boathouse"]:
+				height = Pieces.level_y(y) + (1.05 if room in ["roof", "skylight"] else Pieces.LEVEL)
 				break
 			if plane in ["floor", "hatch", "walnut_pool"]:
 				height = Pieces.level_y(y)
