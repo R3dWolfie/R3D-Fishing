@@ -952,8 +952,15 @@ func _idea_card(tree: Control, key: String, at: Vector2) -> void:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_theme_constant_override("separation", -2)
 	b.add_child(words)
-	var name_label := UiKit.label(idea.name, 15 if str(idea.name).length() > 16 else 17, ink, false)
+	var name_label := UiKit.label(idea.name, 17, ink, false)
 	name_label.clip_text = true
+	# Long names step down until they fit the card instead of being cut off.
+	var font := name_label.get_theme_font("font")
+	var room := IDEA_SIZE.x - 47.0
+	for size: int in [17, 15, 14, 13, 12]:
+		name_label.add_theme_font_size_override("font_size", roundi(size * 1.15))
+		if font == null or font.get_string_size(idea.name, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size * 1.15)).x <= room:
+			break
 	words.add_child(name_label)
 	var price := "$%d" % idea.price
 	if done:
