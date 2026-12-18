@@ -61,6 +61,7 @@ var _rng := RandomNumberGenerator.new()
 var _pending := {}
 var _rocks := {}
 var _dirty := {}
+var _dirty_spots := PackedVector2Array()
 var _shafts: MultiMeshInstance3D
 
 
@@ -575,25 +576,38 @@ func _base_changed(node: Node) -> void:
 	for x in range(low.x, high.x + 1):
 		for z in range(low.y, high.y + 1):
 			_dirty[Vector2i(x, z)] = true
+	_dirty_spots.append(Vector2(p.x, p.z))
 
 
+## A piece only hides the plants right around it, so only those are looked at again.
+## Asking the base about every plant of a 75 m tile held up the frame for 10 to 60 ms.
 func _refresh_cover() -> void:
 	if not is_inside_tree():
 		return
 	for tile: Vector2i in _dirty:
 		var batches: Dictionary = _pending.get(tile, {})
 		for batch: Batch in batches.values():
-			_paint(batch)
+			_paint(batch, _dirty_spots)
 	_dirty.clear()
+	_dirty_spots.clear()
 
 
-func _paint(batch: Batch) -> void:
+func _paint(batch: Batch, near := PackedVector2Array()) -> void:
 	for i in batch.turns.size():
 		var at := batch.turns[i].origin
+		if not near.is_empty() and not _close_to(Vector2(at.x, at.z), near, 5.0 + batch.reach[i]):
+			continue
 		var color := batch.tints[i]
 		color.a = float(covered(at, batch.reach[i]))
 		batch.tints[i] = color
 		batch.mesh.set_instance_custom_data(i, color)
+
+
+static func _close_to(at: Vector2, spots: PackedVector2Array, reach: float) -> bool:
+	for spot: Vector2 in spots:
+		if absf(spot.x - at.x) < reach and absf(spot.y - at.y) < reach:
+			return true
+	return false
 
 
 func covered(at: Vector3, radius: float) -> bool:

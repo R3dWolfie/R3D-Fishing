@@ -16,6 +16,9 @@ var _look_left := 0.0
 var _want := 0.0
 var _phase := randf() * TAU
 var _facing := Vector3.FORWARD
+var stride := 1              # far fish move every few frames; the shoal sets it
+var _held := 0.0
+var _count := 0
 
 
 func setup(kind: int, kilos: float, at: Vector3) -> void:
@@ -71,6 +74,14 @@ func _decide() -> void:
 
 
 func _process(delta: float) -> void:
+	if stride > 1:
+		_held += delta
+		_count += 1
+		if _count < stride:
+			return
+		delta = _held
+		_held = 0.0
+		_count = 0
 	var before := position
 	position = target if pinned else position.lerp(target, 1.0 - exp(-9.0 * delta))
 	var moved := (position - before) / maxf(delta, 0.0001)

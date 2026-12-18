@@ -54,6 +54,7 @@ var world: World
 var fish := {}                   # host only: id -> Fish
 var _pinned: FishView
 var views := {}                  # id -> FishView
+var _rest_left := 0.0
 var rng := RandomNumberGenerator.new()
 var _schools: Array = []         # [{home, goal, left}]
 var _waits := {}                 # peer -> seconds the hook has been ignored
@@ -194,6 +195,25 @@ func _physics_process(delta: float) -> void:
 	if _snap_left <= 0.0:
 		_snap_left = SNAPSHOT_EVERY
 		_send_snapshot()
+
+
+## Fish out of sight don't swim on screen: they wait where the host last put them
+## and wake when someone could see them. Most of the sea is far from any one eye.
+func _rest_far() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position
+	var far := 80.0 * float(Settings.now.get("distance", 1.0)) + 10.0
+	far *= far
+	for v: FishView in views.values():
+		var d := v.position.distance_squared_to(eye)
+		var near := v.pinned or d < far
+		if v.is_processing() != near:
+			v.set_process(near)
+		if not near:
+			v.position = v.target
+		v.stride = 1 if v.pinned or d < 400.0 else (2 if d < 2025.0 else 4)
 
 
 ## Fish nobody is near move house to where somebody is.
@@ -443,10 +463,14 @@ func _send_snapshot() -> void:
 	_snapshot.rpc(bytes.data_array)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Our own hooked fish sits exactly on our hook, whatever the host last said.
 	if not Net.active or world.me == null:
 		return
+	_rest_left -= delta
+	if _rest_left <= 0.0:
+		_rest_left = 0.25
+		_rest_far()
 	var a := world.me.angler
 	var mine: FishView = views.get(a.fish) if a.state == Angler.State.FIGHT else null
 	if _pinned != null and _pinned != mine:
