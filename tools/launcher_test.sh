@@ -782,7 +782,7 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
             require(not any(path.endswith("-linux.zip") for path in server.paths), "Unexpected full download.")
         finally:
             stopped_http(server)
-        silent = http(site, delay=2)
+        silent = http(site, delay=4)
         try:
             run_phase("fast", silent.server_port)
         finally:
@@ -824,7 +824,7 @@ with TemporaryDirectory(prefix="r3d-launcher-") as temporary:
         finally:
             stopped_http(server)
         use_catalog(release)
-        server = http(site, delay=2)
+        server = http(site, delay=4)
         try:
             run_phase("prefetch", server.server_port)
             ready = user / "versions/0.2.1/ready.json"
