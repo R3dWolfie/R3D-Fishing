@@ -121,6 +121,6 @@ func _process(delta: float) -> void:
 	_panel.position = Vector2(-box.x * 0.5, -box.y - 9.0)
 	_tail.position = Vector2(0, -12.0)
 	scale = Vector2.ONE * shrink
-	# Somebody right next to us: keep the bubble on the screen, under the top edge.
-	spot.y = maxf(spot.y, (box.y + 18.0) * shrink)
+	# Somebody right next to us: keep the bubble on the screen, under the top edge and the compass.
+	spot.y = maxf(spot.y, (box.y + 18.0) * shrink + (56.0 if Settings.now.compass else 0.0))
 	position = spot.round()

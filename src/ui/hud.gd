@@ -33,6 +33,9 @@ var _isle_line: Label
 var _race_time: Label
 var _pickups := {}              # item -> {n, label, left}
 var _pickup_box := VBoxContainer.new()
+var steps := FirstSteps.new()
+var _stock := {}                # what nearby chests hold, for the cost line, looked up now and then
+var _stock_at := -1000
 
 
 func _ready() -> void:
@@ -63,6 +66,9 @@ func _ready() -> void:
 	_prompt = _centered(UiKit.label("", 26), 0.62)
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note = _centered(UiKit.label("", 30, UiKit.GOLD), 0.3)
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.offset_left = 110
+	_note.offset_right = -110
 	_race_time = _centered(UiKit.label("", 24, UiKit.GOLD), 0.045)
 
 	_when = UiKit.label("", 20)
@@ -86,6 +92,8 @@ func _ready() -> void:
 	_pickup_box.alignment = BoxContainer.ALIGNMENT_END
 	_root.add_child(_pickup_box)
 	add_child(icons)
+	steps.hud = self
+	add_child(steps)
 	panels.world = world
 	panels.icons = icons
 	panels.hud = self
@@ -157,7 +165,8 @@ func _ready() -> void:
 			note("%d of %d asleep" % [asleep, needed], 4.0))
 	world.base.woke_up.connect(func() -> void: note("Day %d" % Clock.day(), 3.0))
 	world.zone_entered.connect(func(zone: String) -> void:
-		if zone != "Open sea" and Settings.now.places:
+		# A tip that's up matters more to someone new than the name of the place.
+		if zone != "Open sea" and Settings.now.places and not (_cast_tip and _note_left > 0.0):
 			note(zone, 2.5))
 	world.goal.found.connect(func(_i: int, who: String) -> void:
 		Sfx.play("jingle", -2.0, 0.8)
@@ -200,20 +209,7 @@ func begin() -> void:
 	world.me.hands.wants_panel.connect(panels.open)
 	_hotbar_state = ""
 	_refresh()
-	if not Settings.now.tips:
-		return
-	if Save.log_book.is_empty():
-		note("Hold %s to cast. Press it again when the float goes under" % Controls.key("reel"), 7.0)
-		_cast_tip = true
-	elif Save.tools.size() == 1:
-		note("Pick up driftwood and stones, then press %s to make a hammer" % Controls.key("log"), 8.0)
-
-
-	var here := world.me
-	if world.goal.count() == 0 and Clock.day() == 1:
-		await get_tree().create_timer(14.0).timeout
-		if is_instance_valid(here) and world.me == here and here.angler.state != Angler.State.FIGHT:
-			note("The lighthouse in the west is out. Maybe you can fix it? Follow the red mark", 8.0)
+	steps.begin()
 
 
 func finish() -> void:
@@ -223,13 +219,30 @@ func finish() -> void:
 
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
-	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label)
+	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label) + _pickup_box.get_children()
 
 
 func note(text: String, seconds := 2.0) -> void:
 	_cast_tip = false
 	_note.text = text
 	_note_left = seconds
+
+
+## A first-steps tip: it waits for a quiet moment and gives way to a fish on the line.
+func tip(text: String, seconds: float) -> void:
+	note(text, seconds)
+	_cast_tip = true
+
+
+## A tip for a step that's just been done goes away instead of staying on.
+func drop_tip(text: String) -> void:
+	if _cast_tip and _note.text == text:
+		_note_left = minf(_note_left, 0.4)
+
+
+func free_for_tip() -> bool:
+	var me := world.me
+	return _note_left <= 0.0 and panels.kind.is_empty() and not Controls.menu_open and me != null and not me.frozen and me.angler.state != Angler.State.FIGHT and me.line != Player.Line.BITE
 
 
 func feed(text: String, color := UiKit.FOAM) -> void:
@@ -401,13 +414,19 @@ func _prompts() -> void:
 	var b := me.hands.builder
 	if me.held == "hammer" and b.kind and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
 		var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
-		var stock := world.base.stock_near(me.global_position)
+		# Looking through every piece for chests is too much for each frame in a big base.
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _stock_at > 300:
+			_stock_at = now_ms
+			_stock = world.base.stock_near(me.global_position)
+		var stock := _stock
 		var parts := PackedStringArray()
 		var cost := Pieces.cost_of(b.kind, level)
 		for item: String in cost:
 			parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
 		lines.append("%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)])
-	if me.building() and b.kind and b.why and _prompt.text.is_empty() and world.shipyard.aboard(me.id) == null:
+	# Not twice when the same words just came up as a note.
+	if me.building() and b.kind and b.why and _prompt.text.is_empty() and world.shipyard.aboard(me.id) == null and not (_note.text == b.why and _note_left > 0.0):
 		_prompt.text = b.why
 	if Settings.now.build_help and me.hands.keys:
 		lines.append(Controls.say(me.hands.keys))

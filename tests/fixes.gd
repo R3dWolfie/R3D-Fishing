@@ -36,6 +36,7 @@ func _ready() -> void:
 	_unanswered_payments()
 	_resume_rules()
 	_web_join()
+	_first_steps()
 	finish()
 
 
@@ -381,3 +382,42 @@ func _guest_fish_orders() -> void:
 	check(replies.has("It can't take any more") and Save.bag.has(cook), "the network refund returns the exact cooking fish")
 	check(replies.has("It's gone") and Save.bag.has(show), "the network refund returns the exact display fish")
 	check(replies.has("That fish is gone") and Save.bag.size() == 2, "the stale row never takes the other fish")
+
+
+## The first-hour steps read only what a save already has, and a tip outranks a place name.
+func _first_steps() -> void:
+	var kept := [Save.log_book.duplicate(true), Save.tally.duplicate(true), Save.tools.duplicate(), Ideas.bought.duplicate(), world.goal.have.duplicate(), world.base.save_state()]
+	var hud: Hud = main.hud
+	Save.log_book = {}
+	Save.tally.erase("sold")
+	Save.tools = ["rod"]
+	Ideas.bought = {}
+	world.goal.have = [false, false, false, false]
+	world.base.load_state([])
+	check(FirstSteps.current(world) == 0, "someone new starts at the first step")
+	Save.log_book = {"0": {"count": 1, "best": 0.4}}
+	check(FirstSteps.current(world) == 1, "a fish in the log moves on to selling")
+	Save.log_book = {}
+	Save.tools = ["rod", "hammer"]
+	check(FirstSteps.current(world) == 3, "an older save with a hammer skips the steps before it")
+	Ideas.bought = {"windows": true}
+	check(FirstSteps.current(world) == 5, "a world with ideas bought skips to the lens")
+	world.goal.have = [true, false, false, false]
+	check(FirstSteps.current(world) == FirstSteps.STEPS.size(), "a lens piece found means no more steps")
+	var col := VBoxContainer.new()
+	FirstSteps.fill(col, world)
+	check(col.get_child_count() == 0, "the Lighthouse window has no step list once they're done")
+	col.free()
+	check(FirstSteps.tip(0).contains(Controls.key("reel")), "the casting tip names the player's own key")
+	hud.tip("Hold to cast", 5.0)
+	world.zone_entered.emit("Kelp Shelf")
+	check(hud._note.text == "Hold to cast", "a place name waits while a tip is up")
+	hud.drop_tip("Hold to cast")
+	check(hud._note_left <= 0.4, "a tip for a step just done fades away")
+	hud.note("", 0.0)
+	Save.log_book = kept[0]
+	Save.tally = kept[1]
+	Save.tools = kept[2]
+	Ideas.bought = kept[3]
+	world.goal.have = kept[4]
+	world.base.load_state(kept[5])

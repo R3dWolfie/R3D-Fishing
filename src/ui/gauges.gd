@@ -4,6 +4,13 @@ extends Control
 
 var hud: Hud
 var _font := preload("res://assets/fonts/Jersey15.ttf")
+var _sizes := {}                 # words -> how much room they take, measured once
+var _soft := StyleBoxFlat.new()
+
+
+func _ready() -> void:
+	_soft.set_corner_radius_all(10)
+	_soft.corner_detail = 4
 
 
 func _text(at: Vector2, text: String, font_size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -27,8 +34,7 @@ func _draw() -> void:
 	var a := me.angler
 	if not Controls.menu_open:
 		_aim(Vector2(mid, low * 0.5).round())
-	if Settings.now.plates:
-		_plates()
+	_plates(Settings.now.plates)
 	if Settings.now.show_fps:
 		_text(Vector2(24, 128 if hud.world.isles.quests.tracked_line.is_empty() else 154), "%d fps" % Engine.get_frames_per_second(), 18, UiKit.FOAM)
 	if Settings.now.compass:
@@ -117,7 +123,7 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 			tip = "A quick lift gets it moving"
 		elif fight.elapsed > 6.0:
 			tip = "Lean the rod away from the run"
-		_text(at + Vector2(-230, -22), tip, 18, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 460)
+		_text(at + Vector2(-230, -22), tip, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 460)
 
 
 ## Compass letters plus the places worth finding: home (or your bed), the light and your ship.
@@ -131,6 +137,8 @@ func _compass(at: Vector2, me: Player) -> void:
 	var ship: Ship = hud.world.shipyard.latest
 	if is_instance_valid(ship) and ship.rider(me.id) < 0:
 		marks.append([ship.global_position, Color("f3c98d")])
+	if hud.steps.wants_shop():
+		marks.append([Scenery.SHOP, UiKit.FOAM])
 	var quest := hud.world.isles.quests.tracked_at
 	if quest.is_finite():
 		marks.append([quest, Color("9ce9da")])
@@ -162,16 +170,30 @@ func _aim(at: Vector2) -> void:
 				draw_rect(Rect2(at - half, half * 2.0), c)
 
 
-## Dark boxes behind the words, for people who find them hard to read otherwise.
-func _plates() -> void:
+## Something behind the words so they read over bright sky and shallow water: a soft
+## rounded shade for everyone, and dark boxes for people who asked for them.
+func _plates(dark: bool) -> void:
+	if _sizes.size() > 96:
+		_sizes.clear()
 	for l: Label in hud.words():
 		if not l.is_visible_in_tree() or l.text.is_empty() or l.modulate.a < 0.05:
 			continue
-		var want := l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size"))
+		var font_size := l.get_theme_font_size("font_size")
 		var r := l.get_global_rect()
+		var wrap := r.size.x if l.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
+		var known: Variant = _sizes.get(l.text)
+		if known == null or known.z != font_size or known.w != wrap:
+			var measured := l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, wrap, font_size)
+			known = Vector4(measured.x, measured.y, font_size, wrap)
+			_sizes[l.text] = known
+		var want := Vector2(known.x, known.y)
 		var x := r.position.x
 		if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
 			x += (r.size.x - want.x) * 0.5
 		elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
 			x += r.size.x - want.x
-		draw_rect(Rect2(x - 12, r.position.y - 3, want.x + 24, want.y + 8), Color(UiKit.INK, 0.78 * l.modulate.a))
+		if dark:
+			draw_rect(Rect2(x - 12, r.position.y - 3, want.x + 24, want.y + 8), Color(UiKit.INK, 0.78 * l.modulate.a))
+		else:
+			_soft.bg_color = Color(UiKit.INK, 0.3 * l.modulate.a)
+			draw_style_box(_soft, Rect2(x - 10, r.position.y, want.x + 20, want.y + 4))
