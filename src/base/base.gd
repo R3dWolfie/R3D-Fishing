@@ -266,6 +266,7 @@ func _wind_mesh(p: Piece, mesh: MeshInstance3D) -> void:
 	mesh.set_meta("wind", true)
 	mesh.extra_cull_margin = maxf(mesh.extra_cull_margin, 0.85)
 	mesh.set_instance_shader_parameter("wind_shelter", world.wind_sheltered(p.at() + Vector3.UP * 0.65))
+	mesh.set_instance_shader_parameter("tended", true)       # the seasons leave players' plants their own colours
 
 
 ## What's just past one side of a cell: "rock", "wet" or "open".

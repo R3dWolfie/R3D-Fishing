@@ -35,7 +35,8 @@ static func _roll(day: int, salt: int) -> float:
 
 static func _shower(day: int, length: float, second: int, rule: float) -> Vector3:
 	var wet := _roll(day, 1)
-	if day < 0 or wet >= (0.5 if rule < 1.5 else 0.89):
+	var usual := 0.5 if rule < 1.5 else 0.89
+	if day < 0 or wet >= usual + Seasons.spring_showers(day):
 		return Vector3.ZERO
 	var two := length >= 240.0 and _roll(day, 2) < (0.13 if rule < 1.5 else 0.48)
 	if second == 1 and not two:
@@ -50,7 +51,11 @@ static func _shower(day: int, length: float, second: int, rule: float) -> Vector
 		first = maxf(first, length * 0.59 - span)
 		last = maxf(first, length * 0.65 - span)
 	var start := length * day + lerpf(first, maxf(first, last), _roll(day, 4 + offset))
-	return Vector3(start, start + span, lerpf(0.43, 1.0, _roll(day, 5 + offset)))
+	# The seasons: extra spring showers are light ones, summer evenings stay clear.
+	if start > length * (day + Seasons.last_shower(day)):
+		return Vector3.ZERO
+	var light := 0.55 if wet >= usual else 1.0
+	return Vector3(start, start + span, lerpf(0.43, 1.0, _roll(day, 5 + offset)) * light)
 
 
 static func strength(now: float, day_length: float) -> float:

@@ -69,8 +69,8 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	env.fog_height_density = 0.0
 	var s := Clock.sun()
 	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
-	var day := smoothstep(-0.12, 0.28, s)
-	var dusk := exp(-pow((s - 0.05) / 0.22, 2.0))
+	var day := smoothstep(-0.12 - Seasons.evening(SeasonSky.weights), 0.28, s)
+	var dusk := exp(-pow((s - 0.05) / (0.22 + Seasons.evening(SeasonSky.weights)), 2.0))
 	_sky.sky_top_color = NIGHT_TOP.lerp(Color("5aa9d6"), day)
 	_sky.sky_horizon_color = NIGHT_LOW.lerp(Color("ffe3bd"), day).lerp(Color("ff9a6b"), dusk * 0.75)
 	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("abbfd1"), rain * (0.10 + day * 0.44))
@@ -106,6 +106,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.fog_sky_affect = fog_bank * 0.6
 		env.fog_light_color = env.fog_light_color.lerp(Color("dfe6ea").lerp(NIGHT_LOW, 1.0 - day), fog_bank * 0.7)
 		env.volumetric_fog_enabled = false
+		SeasonSky.dress(env, _sky, day, dusk, rain)
 		_go_under_rock(cover, true)
 		return
 	if dry and not glass:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dn4mgroefpquh"
-path="res://.godot/imported/home_winter.webp-b97436cbf2d73e81d81730e0771d7d76.ctex"
+uid="uid://5o7nfrslubii"
+path="res://.godot/imported/year_isle.webp-4cdf49eefc72af918d6601f45f347f5d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/seasons/home_winter.webp"
-dest_files=["res://.godot/imported/home_winter.webp-b97436cbf2d73e81d81730e0771d7d76.ctex"]
+source_file="res://docs/seasons/year_isle.webp"
+dest_files=["res://.godot/imported/year_isle.webp-4cdf49eefc72af918d6601f45f347f5d.ctex"]
 
 [params]
 

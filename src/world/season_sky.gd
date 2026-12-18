@@ -14,6 +14,8 @@ static var weights := Vector4(1, 0, 0, 0)
 static var snow := 0.0
 static var fog := 0.0
 static var lights := 0.0
+static var look: Array[Color] = Seasons.sky(weights)
+static var haze := 0.0
 
 var world: World
 var _left := 0.0
@@ -115,6 +117,20 @@ func _tick() -> void:
 	world.mood.season_arc = Seasons.sun_arc(weights)
 	world.mood.season_tint = Seasons.light_tint(weights)
 	world.mood.fog_bank = fog
+	look = Seasons.sky(weights)
+	haze = Seasons.haze(weights, now)
+
+
+## Mood calls this every frame in open air: the season's sky, haze and shade on
+## top of the time of day, from the colours of the last tick.
+static func dress(env: Environment, sky: ProceduralSkyMaterial, day: float, dusk: float, rain: float) -> void:
+	var clear := day * (1.0 - dusk * 0.8) * (1.0 - rain * 0.7)
+	sky.sky_top_color = sky.sky_top_color.lerp(look[0], look[0].a * clear)
+	sky.sky_horizon_color = sky.sky_horizon_color.lerp(look[1], look[1].a * clear)
+	sky.ground_horizon_color = sky.sky_horizon_color
+	env.fog_light_color = env.fog_light_color.lerp(look[2], look[2].a * day)
+	env.fog_density = maxf(env.fog_density + haze * 0.0014 * day, 0.0006)
+	env.ambient_light_color = env.ambient_light_color.lerp(look[3], look[3].a * day)
 
 
 ## Autumn leaves, and petals in spring. Only near the camera, moved by the shader.

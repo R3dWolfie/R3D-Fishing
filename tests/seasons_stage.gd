@@ -1,9 +1,13 @@
 extends Bot
-## tools/shots.sh /folder seasons[:name,name]: the home island in each season, the
-## weather and the four festivals.
+## tools/shots.sh /folder seasons[:name,name]: four spots in each season, the
+## weather and the four festivals. `year_pier`, `year_isle`, `year_forest` and
+## `year_sea` put one spot in all four seasons side by side.
 
 const HOME_EYE := Vector3(9.5, 7.2, -47.0)
 const HOME_LOOK := Vector3(-5.0, 2.6, -17.0)
+## The four spots and the part of the day each is seen at.
+const YEAR := ["pier", "isle", "forest", "sea"]
+const YEAR_PART := [0.12, 0.2, 0.24, 0.34]
 
 var _folder := ""
 var _only := ""
@@ -36,10 +40,9 @@ func _ready() -> void:
 	me().set_physics_process(false)
 	me().hands.set_physics_process(false)
 	Controls.clean = true
-	for season in 4:
-		if _wanted("home_" + Seasons.NAMES[season]):
-			await _time(_quiet_day(2 + season * 7, 0.3))
-			await _shot("home_" + Seasons.NAMES[season], HOME_EYE, HOME_LOOK, 62)
+	for spot: String in YEAR:
+		if _wanted("year_" + spot):
+			await _year(spot)
 	if _wanted("fog"):
 		await _time(_find(func(t: float) -> bool: return Seasons.fog_bank(t, 1.0) > 0.85 and Weather.intensity(t) < 0.01, 0.07))
 		await _shot("fog", HOME_EYE, HOME_LOOK, 62)
@@ -116,7 +119,7 @@ func _time(at: float) -> void:
 	await wait(0.5)
 
 
-func _shot(label: String, at: Vector3, target: Vector3, fov: float) -> void:
+func _shot(label: String, at: Vector3, target: Vector3, fov: float) -> Image:
 	_cam.global_position = at
 	_cam.look_at(target)
 	_cam.fov = fov
@@ -129,3 +132,52 @@ func _shot(label: String, at: Vector3, target: Vector3, fov: float) -> void:
 	var path := _folder.path_join(label + ".webp")
 	var result := image.save_webp(path, true, 0.9)
 	check(result == OK and image.get_size() == Vector2i(900, 600), "picture %s %s, day %d %s" % [label, image.get_size(), Clock.day(), Seasons.corner_text(Clock.day())])
+	return image
+
+
+## One spot in all four seasons, each saved alone and the four in one picture:
+## spring and summer above, autumn and winter below.
+func _year(spot: String) -> void:
+	var grid := Image.create_empty(900, 600, false, Image.FORMAT_RGB8)
+	var part: float = YEAR_PART[YEAR.find(spot)]
+	me().hide()
+	for season in 4:
+		await _time(_clear_time(season, part))
+		var view := _year_view(spot)
+		var label := "%s_%s" % [spot, Seasons.NAMES[season]]
+		var image := await _shot(label, view[0], view[1], view[2])
+		image.convert(Image.FORMAT_RGB8)
+		image.resize(450, 300, Image.INTERPOLATE_LANCZOS)
+		grid.blit_rect(image, Rect2i(0, 0, 450, 300), Vector2i((season % 2) * 450, (season / 2) * 300))
+	me().show()
+	var path := _folder.path_join("year_%s.webp" % spot)
+	check(grid.save_webp(path, true, 0.9) == OK, "picture year_%s, the four seasons side by side" % spot)
+
+
+## A morning in this season with no rain and no fog bank, so only the season shows.
+func _clear_time(season: int, part: float) -> float:
+	for year in 6:
+		for day: int in [2, 3, 5, 6]:
+			var t := (year * 28 + season * 7 + day - 1 + part) * Clock.DAY
+			if Weather.intensity(t) < 0.01 and Weather.intensity(t - 80.0) < 0.01 and Seasons.fog_bank(t, 1.0) < 0.01:
+				return t
+	return _quiet_day(2 + season * 7, part)
+
+
+## Eye, target and field of view for each spot.
+func _year_view(spot: String) -> Array:
+	match spot:
+		"pier":
+			return [Vector3(0.6, Scenery.DECK + 1.7, -47.0), Vector3(-3.0, 3.4, -8.0), 64.0]
+		"isle":
+			var site: IsleSite = world.isles.sites.values()[0]
+			var c := Vector3(site.center.x, 0, site.center.y)
+			var out := Vector3(0.25, 0, 1.0).normalized()
+			return [c + out * 34.0 + Vector3.UP * 2.6, c + Vector3.UP * 3.0, 58.0]
+		"forest":
+			var eye := Vector3(-271.0, 0, 3.0)
+			var at := Vector3(-286.0, 0, -14.0)
+			eye.y = world.terrain.height(eye.x, eye.z) + 1.7
+			at.y = world.terrain.height(at.x, at.z) + 3.0
+			return [eye, at, 64.0]
+	return [Vector3(34.0, 2.4, -46.0), Vector3(22.0, -1.0, -22.0), 64.0]

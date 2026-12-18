@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjrxod8r68kje"
-path="res://.godot/imported/home_autumn.webp-a5f9b49be219f2480b7a4231feaa819d.ctex"
+uid="uid://c4eaqybkpm3lm"
+path="res://.godot/imported/year_forest.webp-324b2948e9cc60c731b9878417d5fa34.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/seasons/home_autumn.webp"
-dest_files=["res://.godot/imported/home_autumn.webp-a5f9b49be219f2480b7a4231feaa819d.ctex"]
+source_file="res://docs/seasons/year_forest.webp"
+dest_files=["res://.godot/imported/year_forest.webp-324b2948e9cc60c731b9878417d5fa34.ctex"]
 
 [params]
 

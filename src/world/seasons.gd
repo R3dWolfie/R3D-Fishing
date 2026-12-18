@@ -118,30 +118,83 @@ static func roofed(base: Base, at: Vector3) -> bool:
 	return false
 
 
-## Sun height and colour of the light for each season.
+## Sun height and colour of the light for each season: soft pastel spring,
+## golden summer high up, low amber autumn, low cool winter.
 static func sun_arc(weights: Vector4) -> float:
-	return weights.dot(Vector4(64.0, 72.0, 56.0, 44.0))
+	return weights.dot(Vector4(60.0, 76.0, 52.0, 40.0))
 
 
 static func light_tint(weights: Vector4) -> Color:
-	var c := Color(0, 0, 0)
+	return _mix([Color("fff0f0"), Color("ffe6b0"), Color("ffd2a0"), Color("e2ecff")], weights)
+
+
+## Shallow and deep sea colour for each season. Summer is the most turquoise.
+static func sea(weights: Vector4) -> Array[Color]:
+	var shallow := [Color(0.46, 0.84, 0.78), Color(0.16, 0.86, 0.84), Color(0.33, 0.68, 0.6), Color(0.44, 0.64, 0.72)]
+	var deep := [Color(0.06, 0.25, 0.38), Color(0.02, 0.24, 0.46), Color(0.05, 0.19, 0.3), Color(0.08, 0.17, 0.3)]
+	return [_mix(shallow, weights), _mix(deep, weights)]
+
+
+## The sky by day: top, horizon, the haze in the distance and the shade. Alpha
+## is how much of it shows.
+static func sky(weights: Vector4) -> Array[Color]:
+	var top := [Color("86c3ea", 0.55), Color("3f9be0", 0.55), Color("6ea4c8", 0.45), Color("a6c8e2", 0.6)]
+	var low := [Color("ffdde6", 0.6), Color("ffe2a6", 0.5), Color("ffcf9c", 0.55), Color("e6eef8", 0.65)]
+	var haze := [Color("f1dfe9", 0.45), Color("d6f0f4", 0.2), Color("efd6bc", 0.45), Color("e4ecf4", 0.5)]
+	var shade := [Color("e6cfe6", 0.35), Color("f6e2bc", 0.3), Color("ecceb0", 0.25), Color("c4d4ee", 0.3)]
+	return [_mix(top, weights), _mix(low, weights), _mix(haze, weights), _mix(shade, weights)]
+
+
+## Spring mornings are a little hazy; summer air is the clearest. -0.3 to 1.
+static func haze(weights: Vector4, at := Clock.now) -> float:
+	var part := fposmod(at / Clock.DAY, 1.0) if Clock.DAY > 0.0 else 0.3
+	var morning := 1.0 - smoothstep(0.1, 0.24, part)
+	return weights.x * (0.3 + 0.7 * morning) - weights.y * 0.3 + weights.z * 0.3 * morning + weights.w * 0.2
+
+
+## Long light summer evenings: how much further below the horizon the sun can go
+## before the sky turns dark.
+static func evening(weights: Vector4) -> float:
+	return 0.16 * weights.y
+
+
+static func _mix(colors: Array, weights: Vector4) -> Color:
+	var c := Color(0, 0, 0, 0)
 	for i in 4:
-		c += [Color("fff8ec"), Color("fff2d6"), Color("ffe6c8"), Color("e8f0ff")][i] * weights[i]
+		c += colors[i] * weights[i]
 	return c
 
 
-## Shallow and deep sea colour for each season.
-static func sea(weights: Vector4) -> Array[Color]:
-	var shallow := [Color(0.38, 0.8, 0.76), Color(0.34, 0.82, 0.8), Color(0.36, 0.72, 0.66), Color(0.36, 0.68, 0.75)]
-	var deep := [Color(0.04, 0.22, 0.38), Color(0.03, 0.22, 0.42), Color(0.05, 0.2, 0.32), Color(0.07, 0.19, 0.33)]
-	var a := Color(0, 0, 0)
-	var b := Color(0, 0, 0)
-	for i in 4:
-		a += shallow[i] * weights[i]
-		b += deep[i] * weights[i]
-	a.a = 1.0
-	b.a = 1.0
-	return [a, b]
+## Leaves and grass in linear colour, the same sums as season_leaf() in
+## shaders/season.gdshaderinc, for the tests.
+static func leaf(c: Color, weights: Vector4, spot := 0.8, turns := 1.0, tip := 0.0) -> Color:
+	var green := smoothstep(0.008, 0.05, c.g - maxf(c.r, c.b))
+	if green <= 0.0:
+		return c
+	var v := Vector3(c.r, c.g, c.b)
+	var luma := Vector3(0.2126, 0.7152, 0.0722)
+	var lum := v.dot(luma)
+	var spring := v * Vector3(1.22, 1.18, 0.72) + Vector3(0.04, 0.05, 0.016)
+	var summer := v * Vector3(0.5, 0.74, 0.6)
+	var summer_lum := summer.dot(luma)
+	summer = (Vector3.ONE * summer_lum + (summer - Vector3.ONE * summer_lum) * 1.1).max(Vector3.ZERO)
+	var autumn := Vector3(0.56, 0.1, 0.03).lerp(Vector3(0.72, 0.38, 0.04), spot) * clampf(lum / 0.26, 0.55, 1.15)
+	autumn = (v * Vector3(1.08, 0.92, 0.62)).lerp(autumn, turns)
+	var winter := v.lerp(Vector3.ONE * lum * Vector3(1.06, 1.1, 1.02) + Vector3(0.03, 0.03, 0.032), 0.55 * turns + 0.15)
+	winter = winter.lerp(Vector3(0.86, 0.9, 0.96), tip * 0.75)
+	var now := spring * weights.x + summer * weights.y + autumn * weights.z + winter * weights.w
+	var out := v.lerp(now, green)
+	return Color(out.x, out.y, out.z)
+
+
+## Spring brings more light showers: extra chance on top of the usual one.
+static func spring_showers(day: int) -> float:
+	return 0.16 if of(day + 1) == SPRING else 0.0
+
+
+## Summer evenings stay clear: no shower starts after this share of the day.
+static func last_shower(day: int) -> float:
+	return 0.5 if of(day + 1) == SUMMER else 1.0
 
 
 ## Autumn wind is a little stronger. Spread over the season so nothing jumps.

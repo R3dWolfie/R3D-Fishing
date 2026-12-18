@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdprqfgwkm71m"
-path="res://.godot/imported/home_spring.webp-490bf350082df7a65be6cd09f01cdc32.ctex"
+uid="uid://nbkn1hidoxx5"
+path="res://.godot/imported/year_pier.webp-a90888eb3f7b26d234c8081fa9eaf5ed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/seasons/home_spring.webp"
-dest_files=["res://.godot/imported/home_spring.webp-490bf350082df7a65be6cd09f01cdc32.ctex"]
+source_file="res://docs/seasons/year_pier.webp"
+dest_files=["res://.godot/imported/year_pier.webp-a90888eb3f7b26d234c8081fa9eaf5ed.ctex"]
 
 [params]
 

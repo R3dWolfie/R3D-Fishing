@@ -4,19 +4,21 @@ The year on the islands has four seasons of seven days each: spring, summer, aut
 
 Everybody in a world sees the same season and the same weather at the same time. Old worlds keep their day number, so they simply carry on in whatever season that day falls.
 
-| | |
-|---|---|
-| ![Spring](seasons/home_spring.webp) | ![Summer](seasons/home_summer.webp) |
-| ![Autumn](seasons/home_autumn.webp) | ![Winter](seasons/home_winter.webp) |
+Each picture below is one spot in the four seasons: spring top left, summer top right, autumn bottom left, winter bottom right.
+
+![The home island from the pier, in spring, summer, autumn and winter](seasons/year_pier.webp)
+![An island from the sea in the four seasons](seasons/year_isle.webp)
+![The edge of the pine wood on Lighthouse Isle in the four seasons](seasons/year_forest.webp)
+![The shallows at noon in the four seasons](seasons/year_sea.webp)
 
 ## What changes
 
-- **Spring**: fresh green grass and leaves, and pink blossom on some of the trees. A few petals drift about.
-- **Summer**: deep green, the sun climbs highest, and warm evenings bring out the most fireflies.
-- **Autumn**: leaves and grass turn red and gold, and a few leaves blow past. The wind is a little stronger.
-- **Winter**: the grass goes pale with frost on the tips, the sun stays low, and a little snow sits on the hills and on roofs. Showers come down as snow, which settles in a thin white layer and melts again. On cold mornings you can see everybody's breath.
+- **Spring**: fresh light green grass and leaves, a little yellow. Some palms and bushes are dotted with pink and white blossom, thickest at the tips, and small white, yellow and lilac flowers dot the grass. The morning light is soft and pastel, with a little haze over the water that lifts by mid morning. Light showers come more often. A few petals drift about.
+- **Summer**: deep full green, golden light and the sun at its highest. The sea is at its most turquoise and the shallows glitter in the sun. Grass tips bleach pale near the sand. The air is clear, evenings stay light for longer and never bring a shower, and warm evenings bring out the most fireflies.
+- **Autumn**: leaves and grass turn red and gold, and a few leaves blow past. The light is low and amber and the wind is a little stronger.
+- **Winter**: the grass goes pale with frost on the tips, the sun stays low and the light is cool, and a little snow sits on the hills and on roofs. Showers come down as snow, which settles in a thin white layer and melts again. On cold mornings you can see everybody's breath.
 
-The sea changes colour a touch with the seasons too. Snow never gets in the way of anything.
+The sky, the haze in the distance and the colour of the sea change with the seasons too. Snow never gets in the way of anything. What players plant and build keeps its own colours: crops, pots, roses and saplings in a base stay as they are all year. Trees grown from a sapling follow the seasons like the wild ones.
 
 ## Weather
 
@@ -78,5 +80,7 @@ A decorated tree stands by the pier, with little lights along the rails. Look at
 ## For people who make things
 
 - `Seasons` in `src/world/seasons.gd` has the calendar: `Seasons.of(day)`, `Seasons.day_in(day)`, `Seasons.festival(day)` and `Seasons.festival_now()`. Spring is 0, summer 1, autumn 2, winter 3, the same numbers the islanders' wishes use.
-- Shaders can include `shaders/season.gdshaderinc`: the global `season` holds how much of each season is showing and `season_snow` how much snow is lying.
-- `tools/test.sh seasons` runs the tests, alone and with a guest. `tools/shots.sh /folder seasons` takes the pictures on this page.
+- Shaders can include `shaders/season.gdshaderinc`: the global `season` holds how much of each season is showing and `season_snow` how much snow is lying. `season_leaf()` turns greens, `season_blossom()` dots blossom on leaves, `season_ground()` puts spring flowers and the dry summer edge on the ground, `season_dry_tip()` bleaches grass tips and `season_glitter()` makes the sparkles on shallow water. `Seasons.leaf()` does the same sums as `season_leaf()` so the tests can check the colours; change both together.
+- The sky, haze and light come from `Seasons.sky()`, `Seasons.haze()`, `Seasons.light_tint()`, `Seasons.sun_arc()` and `Seasons.evening()`, and `SeasonSky.dress()` lays them over the time of day in `Mood`. The sea colours are `Seasons.sea()`.
+- A lowpoly piece with the instance parameter `tended` set keeps its own colours through the year. `Base` sets it on every plant and piece that moves in the wind.
+- `tools/test.sh seasons` runs the tests, alone and with a guest. `tools/shots.sh /folder seasons` takes the pictures on this page; `seasons:year_pier,year_isle,year_forest,year_sea` only the four-season spots.

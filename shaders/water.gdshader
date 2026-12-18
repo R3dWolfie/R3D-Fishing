@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_lambert, depth_draw_opaque, shadows_disabled;
 global uniform float wave_time;
 global uniform float daylight;
 #include "wind.gdshaderinc"
+#include "season.gdshaderinc"
 varying float breeze;
 uniform float rain_amount = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -94,5 +95,6 @@ void fragment() {
 		}
 		ALBEDO = c;
 		ALPHA = clamp(mix(0.35, 0.97, murk) + edge + pow(1.0 - facing, 4.0) * 0.4, 0.0, 1.0);
+		EMISSION = season_glitter(world.xz, wave_time, (1.0 - smoothstep(0.45, 0.92, murk)) * ripple_fade * smoothstep(0.55, 1.0, daylight) * (1.0 - edge), length(VERTEX));
 	}
 }
