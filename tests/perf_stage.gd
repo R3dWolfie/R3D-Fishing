@@ -2,7 +2,7 @@ extends "res://tests/shots.gd"
 ## Where the frame goes, on the real card: tools/gpu.sh /folder perf_stage
 ## Frame time with each part of the world switched off in turn. PERF_HITCHES=1 looks
 ## for slow frames while walking, at nightfall and when building; PERF_HITCHES=2
-## times each step of placing a wall.
+## times each step of placing a wall; PERF_HITCHES=3 the first frames in each new place.
 
 
 func _ready() -> void:
@@ -25,6 +25,10 @@ func _ready() -> void:
 	face(Vector3(5, 2.6, -46))
 	await wait(1.5)
 	_counts()
+	if OS.get_environment("PERF_HITCHES") == "3":
+		await _first_sights()
+		finish()
+		return
 	if OS.get_environment("PERF_HITCHES") == "2":
 		await _parts_of_a_wall()
 		finish()
@@ -157,3 +161,21 @@ func _box(at: Vector3) -> StaticBody3D:
 	body.add_child(c)
 	body.position = at
 	return body
+
+
+## The first frames after arriving somewhere new, where materials are seen the first time.
+func _first_sights() -> void:
+	for spot: Array in [["base", Vector3(-9, 4.2, -62), Vector3(5, 2.6, -46), 0.3], ["pods", Vector3(-9.5, -3.2, -59.5), Vector3(0.5, -2.8, -51.0), 0.3], ["coral", Vector3(160, -9, -20), Vector3(200, -16, -25), 0.3], ["ferry", Vector3(-122, -47, -232), Vector3(-150, -52, -262), 0.3], ["pines", Vector3(-262, 4.5, -10), Vector3(-289, 12, -30), 0.4], ["night", Vector3(-8, 3.2, -58), Vector3(6, 2.6, -44), 0.85], ["isle", Vector3(world.isles.sites[0].fire.x + 8, world.isles.sites[0].fire.y + 3, world.isles.sites[0].fire.z + 8), world.isles.sites[0].fire, 0.5]]:
+		Clock.now = Clock.DAY * spot[3]
+		me().lamp = spot[1].y < -20.0
+		me().teleport(spot[1])
+		face(spot[2])
+		var slow := []
+		var last := Time.get_ticks_usec()
+		for i in 60:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			if now - last > 12000:
+				slow.append("%d:%.0f" % [i, (now - last) / 1000.0])
+			last = now
+		print("FIRST %-6s slow frames (frame:ms) %s" % [spot[0], " ".join(slow)])
