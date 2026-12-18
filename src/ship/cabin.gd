@@ -36,6 +36,8 @@ const LIGHTS := {
 	"fireplace": [Vector3(0, 0.55, 0.45), Color("ff9a52"), 6.5, 1.6, false],
 }
 const MOST_LIGHTS := 6
+const HELM_SEE := 0.5              # how see-through the roofs get for whoever steers
+const HELM_LIFT := 0.6             # and how much taller the captain sits under a roof
 
 
 class Room:
@@ -87,15 +89,15 @@ class Merge:
 			norms.append_array(turn * n)
 			cols.append_array(c)
 
-	func commit() -> ArrayMesh:
+	func commit(into: ArrayMesh = null) -> ArrayMesh:
 		if verts.is_empty():
-			return null
+			return into
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = verts
 		arrays[Mesh.ARRAY_NORMAL] = norms
 		arrays[Mesh.ARRAY_COLOR] = cols
-		var mesh := ArrayMesh.new()
+		var mesh := into if into != null else ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		return mesh
 
@@ -108,10 +110,12 @@ var _next := 1
 var _root: Node3D
 var _solid: MeshInstance3D
 var _glass: MeshInstance3D
+var _roof: MeshInstance3D          # roofs and skylights, apart so the helmsman can see through them
 var _lights: Array[OmniLight3D] = []
 var _walls: Array = []             # [from, to] in the boat's space, flat
 var _things: Array = []            # [middle, yaw, half size]
 var beds := 0                      # so asking whose bed is where stays cheap
+var roof_cells := 0                # a bit for each roofed cell, row * COLS + column, for the rain
 var _roofs := 0
 var _heard := 0
 
@@ -135,6 +139,8 @@ func _init(boat: Ship, body: Node3D) -> void:
 	_glass.material_override = _glass_mat
 	_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(_glass)
+	_roof = MeshInstance3D.new()
+	_root.add_child(_roof)
 
 
 # ------------------------------------------------------------------ the little grid
@@ -455,21 +461,34 @@ func load_rows(list: Variant) -> void:
 func refresh() -> void:
 	var solid := Merge.new()
 	var glass := Merge.new()
+	var top := Merge.new()
+	var top_glass := Merge.new()
 	_walls.clear()
 	_things.clear()
 	for light: OmniLight3D in _lights:
 		light.queue_free()
 	_lights.clear()
 	_roofs = 0
+	roof_cells = 0
 	beds = 0
 	for room: Room in rooms.values():
-		_draw(room, solid, glass)
 		if room.kind in TOPS:
+			_draw(room, top, top_glass)
 			_roofs += 1
-		elif room.kind == "bed":
+			roof_cells |= 1 << (room.slot.y * COLS + room.slot.x)
+			continue
+		_draw(room, solid, glass)
+		if room.kind == "bed":
 			beds += 1
 	_solid.mesh = solid.commit()
 	_glass.mesh = glass.commit()
+	var roof := top.commit()
+	var boards := roof.get_surface_count() if roof != null else 0
+	_roof.mesh = top_glass.commit(roof)
+	for i in boards:
+		_roof.set_surface_override_material(i, _solid.material_override)
+	if _roof.mesh != null and _roof.mesh.get_surface_count() > boards:
+		_roof.set_surface_override_material(boards, _glass_mat)
 
 
 func _draw(room: Room, solid: Merge, glass: Merge) -> void:
@@ -583,6 +602,24 @@ func _blocked(p: Vector2) -> bool:
 
 func has_roof() -> bool:
 	return _roofs > 0
+
+
+## The roofs sit between the high chair and the bow, so whoever steers sees through them.
+## Only on their own screen: everybody else sees the roofs as they are.
+func helm_view(delta: float) -> void:
+	var me := ship.yard.world.me
+	var steering := _roofs > 0 and me != null and not me.deck.up and ship.rider(Net.my_id()) == 0
+	var want := HELM_SEE if steering else 0.0
+	if _roof.transparency != want:
+		_roof.transparency = move_toward(_roof.transparency, want, delta * 1.8)
+
+
+func see_through() -> float:
+	return _roof.transparency
+
+
+func helm_lift() -> float:
+	return HELM_LIFT if _roofs > 0 else 0.0
 
 
 ## Is this spot in the boat's space under a roof?

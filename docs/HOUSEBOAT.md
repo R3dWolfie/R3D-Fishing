@@ -18,6 +18,10 @@ The dock does the same as the other docks: rename and paint the boat (the paint 
 
 There is room for six. The first one aboard sits on the captain's barrel at the stern, high enough to see over the roofs. The movement keys steer, the run key goes a little faster, **F** lights the lantern at the bow. The Willow makes about 3.5 m/s, turns slowly and never dives. The paddle wheel at the back turns as it goes.
 
+With rooms on deck the captain sits up a little taller, and while you steer, the roofs turn see-through on your screen: you look over the walls and down into your rooms, and the sea ahead stays in view. Everybody else sees the roofs as they are. Stand up and they are solid again.
+
+![From the wheel of a Willow with a full roof: the roofs see-through, the rooms below, the sea ahead](houseboat/helm.webp)
+
 Near its own dock, press **E** and it comes in by itself, turned round and ready to leave. Drifting in slowly by hand works too. Press **E** at a beach or a pier to step off.
 
 ## Walking about
@@ -47,11 +51,18 @@ Everything you build works as it does at home.
 - **Chests** keep their things, wherever the boat goes.
 - **Chairs, stools, sofas and benches**: look and press **E** to sit, and **Space** to get up.
 - **Beds**: by day, **E** makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed.
-- Rain stays off you under the roof, and the wind does too.
+- Rain and snow stay outside: none falls inside a roofed room, however the boat turns or rocks, and you stay dry under the roof, out of the wind too.
 
 ![The bed in the back room, under its own round window](houseboat/bedroom.webp)
+![A rainy night on the porch, seen from the dry front room](houseboat/rain.webp)
 
 Everything on board is saved with the boat and comes back with it, at its dock or wherever you left it. Friends see what you build and can build too. The host checks every piece: it has to be in reach, paid for and in a place it can stand.
 
 ![The Willow at dusk, the lantern lit](houseboat/dusk.webp)
 ![At night, a lit window and the paddle wheel](houseboat/night.webp)
+
+## How it works
+
+The rain is drawn on the graphics card around the camera and stops at a height map of roofs ashore. A boat moves, so `WillowRain` (`src/ship/willow_rain.gd`) hands `shaders/rain.gdshader` the few roofed houseboats nearby each frame: each boat's own space and which cells of its grid have a roof. A drop under one of them ends at the ceiling. `WillowRain.stop()` does the same sum for tests. The roofs are their own mesh in `Cabin`, so the helmsman's copy can make just them see-through (`Cabin.helm_view`, `HELM_SEE`); `Cabin.HELM_LIFT` is how much taller the captain sits.
+
+Pictures: `tools/shots.sh /tmp/shots willow`, or name some: `helm_dock,helm_wheel,helm_sea,helm_rain,rain_window,snow_window`. Named on its own, `rain_proof` saves eight frames of a room on a rainy night with the roofs handed to the rain and eight without, to compare.

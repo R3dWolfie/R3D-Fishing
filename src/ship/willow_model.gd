@@ -497,6 +497,7 @@ static func _smoke() -> GPUParticles3D:
 static func looks(ship: Ship, model: Dictionary, body: Node3D, delta: float, near: bool, going: float) -> void:
 	var smoke: GPUParticles3D = model.smoke
 	smoke.emitting = near and ship.berth != Ship.Berth.BUILDING
+	ship.cabin.helm_view(delta)
 	if not near or ship.berth == Ship.Berth.BUILDING:
 		return
 	var at := ship.global_position

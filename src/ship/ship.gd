@@ -342,7 +342,7 @@ func eye_drop(up: bool, asleep: bool) -> float:
 	if kind == WILLOW and asleep:
 		return Player.EYE - 0.55
 	if kind == WILLOW and not up and rider(Net.my_id()) == 0:
-		return -0.3                       # the captain sits up tall to see over the roofs
+		return -0.3 - cabin.helm_lift()   # the captain sits up tall to see over the roofs
 	return 0.17 if kind == ACORN and not up else 0.0
 
 

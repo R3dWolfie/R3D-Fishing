@@ -53,6 +53,9 @@ func _ready() -> void:
 	ship.look_finished()
 	await _view("dusk", Vector3(5.5, 1.6, -6.8), Vector3(0, 1.5, 0.2), 0.665)
 	await _view("night", Vector3(-6.0, 2.0, 5.5), Vector3(0, 1.5, 0.6), 0.75)
+	ship.lamp = false
+	ship.look_finished()
+	await _roofed(berth)
 	ship.global_transform = berth
 	finish()
 
@@ -98,6 +101,96 @@ func _furnish() -> void:
 		["candle", Vector3(-0.3, y + 0.77, -1.75), 0.0], ["garden_light", Vector3(-1.45, y, -2.05), 0.0],
 	]:
 		cabin.add(thing[0], Vector3i(-1, -1, 0), thing[1], thing[2], {})
+
+
+## A whole house on deck: the view from the wheel, docked and out at sea, and rain that
+## stays outside the windows.
+func _roofed(berth: Transform3D) -> void:
+	var cabin := ship.cabin
+	for edge: Array in [["window", Vector3i(0, 0, 2)], ["round_window", Vector3i(2, 0, 2)], ["window", Vector3i(0, 0, 3)], ["glass_wall", Vector3i(1, 0, 3)]]:
+		cabin.add(edge[0], edge[1], Vector3.ZERO, 0.0)
+	for top: Vector3i in [Vector3i(0, 0, 1), Vector3i(1, 0, 1)]:
+		cabin.add("roof", top, Vector3.ZERO, 0.0)
+	for c: Critter in crew:
+		c.queue_free()
+	crew.clear()
+	ship.global_transform = berth
+	await _helm("helm_dock", 0.36)
+	await _helm("helm_wheel", 0.36, -0.75)
+	_out_to_sea(Vector3(-30, 0, -95), 2.2)
+	await _helm("helm_sea", 0.30)
+	Net.set_rule("rain", 2.0)          # showers on most days, so there is one at night
+	var rainy := _rainy(false, 0.5, 0.9)
+	await _helm("helm_rain", rainy / Clock.DAY - 2.0)
+	yard._clear_seat(ship, me().id)
+	if Save.hotbar.has(""):
+		me().pick(Save.hotbar.find(""))     # empty paws, so no rod stands in the picture
+	# Shut the door into the front room, and look out of it at the porch in a shower at night.
+	cabin.rooms[cabin.slots[Vector3i(1, 1, 3)]].data["open"] = false
+	cabin.refresh()
+	rainy = _rainy(false, -1.0, -0.2)
+	var front := [Vector3(0.25, WillowModel.DECK_Y + 0.05, -1.0), Vector3(0.35, WillowModel.DECK_Y + 1.1, -4.6)]
+	await _view("rain_window", front[0], front[1], rainy / Clock.DAY - 2.0, true)
+	if wanted("rain_window"):
+		check(world.weather._rain_mat.get_shader_parameter("boat_count") == 1, "the rain knows about the roofed boat")
+	await _view("snow_window", front[0], front[1], _rainy(true, -1.0, -0.2) / Clock.DAY - 2.0, true)
+	# Only when asked by name: frames of the room on a rainy night, with and without the
+	# boat's roofs handed to the rain, to lay over each other and compare.
+	if "rain_proof" in only:
+		var dark := _rainy(false, -1.0, -0.2)
+		for covered: bool in [true, false]:
+			ship.cabin.roof_cells = ship.cabin.roof_cells if covered else 0
+			Clock.now = dark
+			var space := ship._body.global_transform
+			me().set_physics_process(false)
+			me().teleport(space * Vector3(1.2, WillowModel.DECK_Y + 0.05, -0.85))
+			face(space * Vector3(-0.9, WillowModel.DECK_Y + 0.7, -2.0))
+			await wait(0.5)
+			for i in 8:
+				await wait(0.12)
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/proof_%s_%d.png" % [out, "on" if covered else "off", i])
+		ship.cabin.refresh()
+		me().set_physics_process(true)
+		print("took rain_proof")
+
+
+func _out_to_sea(at: Vector3, heading: float) -> void:
+	yard._empty_cradle(ship)
+	ship.berth = Ship.Berth.FREE
+	yard._snap(ship, at, heading)
+	ship.global_position.y = Ocean.height(at.x, at.z)
+
+
+## Up in the captain's chair, looking over the bow.
+func _helm(title: String, time: float, down := 0.0) -> void:
+	if not wanted(title):
+		return
+	Clock.now = Clock.DAY * (2.0 + time)
+	if ship.rider(me().id) != 0:
+		me().set_physics_process(true)
+		me().teleport(ship._body.global_transform * Vector3(0, WillowModel.HIGH + 0.1, 3.4))
+		await wait(0.2)
+		yard.order(ship.id, "board")
+		await until(func() -> bool: return ship.rider(me().id) == 0, 3.0)
+	face(ship._body.global_transform * Vector3(0, 0.4, -26.0))
+	me().pitch += down
+	await wait(1.4)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/willow_%s.png" % [out, title])
+	print("took ", title, " (roofs %.2f see-through)" % ship.cabin.see_through())
+
+
+## A time in a good shower, in spring or in winter, with the sun between these.
+func _rainy(snow: bool, low: float, high: float) -> float:
+	var from := (21 if snow else 1) * Clock.DAY
+	var t := from
+	while t < from + 7.0 * Clock.DAY:
+		if Weather.intensity(t) > 0.7 and Weather.intensity(t + 20.0) > 0.7 and Clock.sun(t) > low and Clock.sun(t) < high:
+			return t + 20.0
+		t += 15.0
+	check(false, "found a shower with the sun between %.2f and %.2f" % [low, high])
+	return from + Clock.DAY * 0.3
 
 
 func _friends() -> void:
