@@ -557,11 +557,11 @@ static func _plate(k: MeshKit) -> void:
 
 static func setup(base: Base, p: Base.Piece, root: Node3D) -> void:
 	match p.kind:
-		"planter":
+		"planter", "greenhouse":
 			var soils: Array[MeshInstance3D] = []
 			for i in Garden.PLACES:
 				var s := base._mesh(root, soil(p.data.moisture, p.data.rich > 0, false))
-				s.position = Garden.center(i)
+				s.position = Garden.center(i, p.kind)
 				Settings.draw_until(s, 55.0)
 				soils.append(s)
 			p.parts["garden_soils"] = soils
@@ -611,7 +611,7 @@ static func dress(base: Base, p: Base.Piece) -> void:
 			mi.set_instance_shader_parameter("day_length", Clock.DAY)
 			mi.set_instance_shader_parameter("working", p.data.has("compost_left"))
 		return
-	if p.kind != "planter":
+	if not Garden.bed(p.kind):
 		return
 	var d := p.data
 	p.parts["garden_skin"] = Garden.skin(d)
@@ -638,7 +638,7 @@ static func _dress_gull(base: Base, p: Base.Piece) -> void:
 		node.extra_cull_margin = 9.0
 		Settings.draw_until(node, 95.0)
 		p.parts["gull"] = node
-	node.position = Garden.center(gull.slot) + Vector3.UP * 0.022
+	node.position = Garden.center(gull.slot, p.kind) + Vector3.UP * 0.022
 	node.rotation.y = PI if gull.slot < 3 else 0.0
 	node.set_instance_shader_parameter("opened", gull.at)
 	node.set_instance_shader_parameter("departed", gull.get("off", -1.0))
@@ -658,7 +658,7 @@ static func _dress_weed(base: Base, p: Base.Piece, plot: Dictionary, i: int) -> 
 		p.parts.garden_weeds[i] = weed
 		weed.scale = Vector3.ONE * 0.12
 		weed.create_tween().tween_property(weed, "scale", Vector3.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	weed.position = Garden.center(i) + (Vector3(0.11, 0.009, 0.13 if i >= 3 else -0.13) if plot.has("crop") else Vector3.UP * 0.009)
+	weed.position = Garden.center(i, p.kind) + (Vector3(0.11, 0.009, 0.13 if i >= 3 else -0.13) if plot.has("crop") else Vector3.UP * 0.009)
 
 
 static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, wet: bool) -> void:
@@ -688,7 +688,7 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 	base._wind_mesh(p, node)
 	node.set_meta("garden_skin", key)
 	node.mesh = mesh("giant_pumpkin") if mate >= 0 else Pieces.crop(id, step)
-	node.position = (Garden.center(i) + Garden.center(mate)) * 0.5 if mate >= 0 else Garden.center(i)
+	node.position = (Garden.center(i, p.kind) + Garden.center(mate, p.kind)) * 0.5 if mate >= 0 else Garden.center(i, p.kind)
 	node.rotation.y = 0.41 * i
 	var rest := Vector3(1.05, 0.57, 1.05) if droop else Vector3.ONE
 	var tilt := 0.43 if droop else 0.0

@@ -440,6 +440,33 @@ if [ "$name" = smores ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = greenhouse ]; then
+	# The greenhouse: building it, its door, warm beds, cocoa, rain, alone, then a host and a guest.
+	wait_memory() {
+		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+	}
+	run_greenhouse() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/greenhouse.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles="solo"
+	wait_memory
+	run_greenhouse solo --fixed-fps 60 || bad=1
+	if [ "${1:-}" != --solo ]; then
+		roles="solo host guest"
+		wait_memory
+		run_greenhouse host & host=$!
+		run_greenhouse guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== greenhouse, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = cooking ]; then
 	wait_memory() {
 		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done

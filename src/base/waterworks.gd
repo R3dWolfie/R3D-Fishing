@@ -399,7 +399,7 @@ func _use_open_water(who: Player, action: String, at: Vector3) -> String:
 
 
 func water_plant(who: Player, p: Base.Piece) -> bool:
-	if p.kind != "planter" or who.frozen or who.asleep or who.eye().distance_squared_to(p.pos + Vector3.UP * 0.35) > USE_REACH ** 2:
+	if not Garden.bed(p.kind) or who.frozen or who.asleep or who.eye().distance_squared_to(p.pos + Vector3.UP * 0.35) > USE_REACH ** 2:
 		return false
 	if who.can_water <= 0 or who.can_salt or base.power.limited(who.id, "water use", 0.23):
 		return false

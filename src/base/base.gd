@@ -228,7 +228,7 @@ func is_room(c: Vector3i) -> bool:
 
 func wind_room(at: Vector3) -> bool:
 	var cell := Pieces.cell_of(at)
-	return is_room(cell) or _wind_rooms.has(cell)
+	return is_room(cell) or _wind_rooms.has(cell) or Greenhouse.covers(self, at)
 
 
 func _update_wind_rooms() -> void:
@@ -968,7 +968,7 @@ func _update_holes() -> void:
 		m.set_shader_parameter("doors", _door_map)
 	_update_wind_rooms()
 	for p: Piece in pieces.values():
-		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "scarecrow", "turbine", "sea_glass_chime"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
+		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "greenhouse", "scarecrow", "turbine", "sea_glass_chime"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
 			continue
 		for child: Node in p.node.get_children():
 			if child is MeshInstance3D and child.has_meta("wind") and not child.is_queued_for_deletion():
@@ -1407,6 +1407,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 	if ShipDock.is_dock(p.kind):
 		return price(p.kind, level)
 	var cost: Dictionary = p.data.get("build_cost", Pieces.cost_of(p.kind, level)).duplicate()
+	if p.kind == Greenhouse.KIND:
+		Greenhouse.add_plants(p, cost)          # what grows inside comes back too
 	if Power.is_port(p):
 		power.add_cable_refunds(p.id, cost)
 	for side in 2:
@@ -1796,7 +1798,7 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 	for p: Piece in pieces.values():
 		var step: bool = not skip_grid or not Power.KINDS.get(p.kind, {}).has("speed")
 		var changed := false
-		if p.kind in ["planter", "compost_bin"]:
+		if p.kind in ["planter", "compost_bin", "greenhouse"]:
 			changed = Garden.advance(self, p, seconds, growth)
 		else:
 			changed = step and _advance(p, seconds * growth)
@@ -1804,7 +1806,7 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 			_tell(p)
 		match p.kind:
 			"sprinkler": sprinklers.append(p)
-			"planter":
+			"planter", "greenhouse":
 				if Garden.wants_water(p):
 					dry.append(p)
 	for p: Piece in sprinklers:
@@ -1978,7 +1980,7 @@ func _garden_reply(ticket: int, why: String) -> void:
 @rpc("authority", "unreliable", "call_local")
 func _garden_pop(id: int, slot: int, stars: int) -> void:
 	var p: Piece = pieces.get(id)
-	if p != null and p.kind == "planter":
+	if p != null and Garden.bed(p.kind):
 		GardenHands.pop(self, p, slot, stars)
 
 
@@ -2038,7 +2040,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	p.pos = pos
 	p.yaw = yaw
 	p.data = data
-	if kind == "planter":
+	if Garden.bed(kind):
 		Garden.prepare(p.data)
 	if data.has("queue"):
 		StationJobs.load_queue(data, kind)
@@ -2486,6 +2488,8 @@ func _model(p: Piece) -> void:
 					_block(body, Vector3(0, 0.015, 0), Vector3(2.4, 0.03, 1.6))
 				"flower_bed":
 					_block(body, Vector3(0, 0.1, 0), Vector3(2.7, 0.2, 1.4))
+				Greenhouse.KIND:
+					GreenhouseLooks.furnish(self, p, root, body)
 				"chair", "rocking_chair", "bench":
 					_block(body, Vector3(0, info.seat * 0.5, 0), Vector3(size.x, info.seat, 0.55))
 					_block(body, Vector3(0, 0.8, 0.3), Vector3(size.x, 0.7, 0.1))
@@ -2699,7 +2703,7 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["light"] = _glow(root, Vector3(0, 1.34, 0), Color("ffcf87"), 11.0, 1.8)
 		"crystal_lamp":
 			p.parts["light"] = _glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
-		"planter", "compost_bin", "scarecrow":
+		"planter", "compost_bin", "scarecrow", "greenhouse":
 			GardenLooks.setup(self, p, root)
 		"sprinkler", "garden_pump":
 			if p.kind == "sprinkler":
@@ -2845,8 +2849,10 @@ func _dress(p: Piece) -> void:
 		"lamp":
 			p.parts.glow.visible = d.get("on", true) and not d.get("neighbour_dark", false)
 			p.parts.light.visible = p.parts.glow.visible
-		"planter", "compost_bin":
+		"planter", "compost_bin", "greenhouse":
 			GardenLooks.dress(self, p)
+			if p.kind == Greenhouse.KIND:
+				GreenhouseLooks.dress(p, was)
 		"trap":
 			var pen: Node3D = p.parts.fish
 			for c in pen.get_children():

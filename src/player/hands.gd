@@ -75,7 +75,7 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 	var p: Base.Piece = player.world.base.pieces.get(hit.collider.get_meta("piece"))
 	if p != null:
 		cooking.aim(hit)
-	if p != null and p.kind == "planter":
+	if p != null and Garden.bed(p.kind):
 		garden.aim(p, hit)
 	return p
 
@@ -205,7 +205,7 @@ func _physics_process(delta: float) -> void:
 		_brush(piece)
 		return
 	var tree := piece != null and Trees.SECONDS.has(piece.kind)
-	if player.held == "can" and (piece == null or piece.kind != "planter" and not Waterworks.CAPACITY.has(piece.kind)):
+	if player.held == "can" and (piece == null or not Garden.bed(piece.kind) and not Waterworks.CAPACITY.has(piece.kind)):
 		# Sets the hints too, but whatever can be used here still gets its turn.
 		WaterHands.in_world(self)
 		if Controls.tapped("reel") or Controls.tapped("take_down"):
@@ -675,7 +675,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  %s" % Making.prompt(p, base)
 			if go:
 				wants_panel.emit("station", p.id)
-		"planter":
+		"planter", "greenhouse":
 			_use_planter(p, go)
 		"compost_bin":
 			garden.use(p, go)

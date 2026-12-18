@@ -12,6 +12,25 @@ Glow bait grows under water. Glowcaps grow in the dark. Switch off a crop's mod 
 
 [See the garden and the five stages of each crop](garden).
 
+## Greenhouse
+
+Buy the **Greenhouse** idea in the Garden branch, after the flower garden, for $120. Build it from the Garden tab of the hammer with 6 planks and 10 glass, on open ground or a floor. It is a little glasshouse with a round door. Look at the door and press E to open or close it, then walk in down the path.
+
+Inside are two warm beds, three places down each side. They work like a planter: the same seeds, hoe, watering can, compost, weeds and harvest. Everything in them grows at full pace in every season, winter too, and gulls can't get in.
+
+No rain falls inside, so water the beds with the can or put a sprinkler or garden pump nearby, as for any dry bed.
+
+Cocoa wants the warmth of glass. In a greenhouse, or in a bed under a skylight, it grows at its normal pace. Out in the open it creeps along at about a quarter of that, and looking at it says so. Cocoa already growing outside keeps growing, just slowly.
+
+Taking a greenhouse down with X gives back all its materials. Ripe plants in its beds come back as a harvest and young ones as their seeds, so nothing planted is lost.
+
+![The greenhouse on a sunny day](garden/greenhouse-sunny.webp)
+![Inside, cocoa pods ripening in the warm beds](garden/greenhouse-inside.webp)
+![In winter snow, green plants inside](garden/greenhouse-winter.webp)
+![At dusk with a lamp](garden/greenhouse-dusk.webp)
+
+Run `tools/test.sh greenhouse` for the greenhouse alone and with a host and a guest. `tools/shots.sh docs/garden greenhouse` takes the pictures.
+
 ## Mod crops
 
 Use `"liking": "dry"`, `"middle"` or `"thirsty"` in a crop entry. The default is `"middle"`. Give the time in game days with `"days": 0.4`, or use `"seconds"` for a fixed base duration as in older mods. Use `"looks"` to choose an existing crop model. `"wet": true` and `"dark": true` keep the simpler underwater and dark growing rules. See [Strawberry Bay](../examples/mods/strawberry_bay/mod.json).

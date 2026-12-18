@@ -4,6 +4,7 @@ extends Node3D
 
 var hands: Hands
 var slot := 0
+var shell := false                # looking at a greenhouse's glass or door, not its beds
 var _bed := 0
 var _serial := 0
 var _pending := {}
@@ -35,16 +36,20 @@ func place_for(p: Base.Piece) -> int:
 
 func aim(p: Base.Piece, hit: Dictionary) -> void:
 	_bed = p.id
+	shell = false
 	var body: CollisionObject3D = hit.collider
 	if body.has_meta("garden_pick"):
 		var shape := body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
 		slot = shape.get_meta("plot")
 		return
+	if p.kind == Greenhouse.KIND and not body.has_meta("greenhouse_bed"):
+		shell = true
+		return
 	var eye := hands.player.eye()
 	var at: Vector3 = hit.position
 	var ray := at - eye
 	if absf(ray.y) > 0.01:
-		at = eye + ray * clampf((p.pos.y + Garden.SOIL - eye.y) / ray.y, 0.8, 1.14)
+		at = eye + ray * clampf((p.pos.y + Garden.center(0, p.kind).y - eye.y) / ray.y, 0.8, 1.14)
 	slot = Garden.nearest(p, at)
 
 
@@ -67,6 +72,9 @@ func use(p: Base.Piece, go: bool) -> void:
 			order(p, 0, "compost")
 		return
 
+	if p.kind == Greenhouse.KIND and shell and _bed == p.id:
+		_door(p, go)
+		return
 	var i := place_for(p)
 	_ring.global_transform = Transform3D(Basis(Vector3.UP, p.yaw), Garden.at(p, i) + Vector3.UP * 0.044)
 	_ring.visible = not Controls.clean
@@ -78,6 +86,8 @@ func use(p: Base.Piece, go: bool) -> void:
 	var tool := who.held if item.is_empty() else ""
 	var wet := who.world.base.is_wet(p.pos + Garden.WET_OFFSET)
 	hands.prompt = Garden.hint(plot, d.moisture)
+	if float(plot.get("grown", 1.0)) < 1.0:
+		hands.prompt += Greenhouse.note(who.world.base, p, plot.get("crop", ""))
 	var action := ""
 	var paid := ""
 	if tool == "axe" and plot.has("giant"):
@@ -105,7 +115,7 @@ func use(p: Base.Piece, go: bool) -> void:
 		if why.is_empty():
 			action = "plant"
 			paid = item
-			hands.prompt = "LMB  Plant %s" % Items.name_of(item).to_lower()
+			hands.prompt = "LMB  Plant %s" % Items.name_of(item).to_lower() + Greenhouse.note(who.world.base, p, crop)
 		else:
 			hands.prompt = why
 	if loose and tool != "hammer" and Controls.tapped("pick_piece") and not item.is_empty():
@@ -124,6 +134,18 @@ func use(p: Base.Piece, go: bool) -> void:
 		hands.prompt += "    E  Seeds"
 		if go:
 			hands.wants_panel.emit("planter", p.id)
+
+
+## The glass and the door of a greenhouse: E opens or closes the door.
+func _door(p: Base.Piece, go: bool) -> void:
+	var piece_hit: Dictionary = hands._piece_hit
+	var at: Vector3 = piece_hit.get("position", p.pos)
+	if not Greenhouse.is_door(p, at):
+		hands.prompt = Pieces.LIST[p.kind].name
+		return
+	hands.prompt = "E  Close" if p.data.get("open", false) else "E  Open"
+	if go:
+		order(p, 0, "door")
 
 
 func _small_fish() -> String:
@@ -165,7 +187,7 @@ func order(p: Base.Piece, i: int, action: String, item := "") -> void:
 		return
 	_serial += 1
 	_pending = {"item": item, "fish": fish, "action": action}
-	var rev: int = p.data.plots[i].rev if p.kind == "planter" else 0
+	var rev: int = p.data.plots[i].rev if Garden.bed(p.kind) else 0
 	var order_data := {"serial": _serial, "action": action, "item": item, "slot": i, "rev": rev}
 	if hands.player.world.base.rpc_id(1, &"_request_use", p.id, "garden", order_data) != OK:
 		reply(_serial, "Could not reach the host")

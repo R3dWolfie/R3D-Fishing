@@ -99,7 +99,7 @@ func _cocoa() -> void:
 	await wait(0.1)
 	check(p.data.plots[4].get("crop", "") == Smores.CROP and Save.count(Smores.BEANS) == 0, "a bean planted in loose earth grows cocoa")
 	var stages: Array[int] = []
-	for i in 40:
+	for i in 160:                 # out in the open cocoa creeps, see tests/greenhouse.gd
 		if p.data.plots[4].grown >= 1.0:
 			break
 		p.data.moisture = 0.72

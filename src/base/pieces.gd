@@ -137,6 +137,7 @@ static func _static_init() -> void:
 	LIST.merge(RacePieces.LIBRARY)
 	NeighbourPeople.add_pieces(LIST)
 	LIST.merge(HouseboatDock.PIECES)
+	LIST.merge(Greenhouse.PIECES)
 
 
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
@@ -202,6 +203,8 @@ static func sample(kind: String) -> ArrayMesh:
 		return Homely.sample(kind)
 	if kind in ["planter", "compost_bin", "scarecrow"]:
 		return GardenLooks.sample(kind)
+	if kind == Greenhouse.KIND:
+		return GreenhouseLooks.sample()
 	if kind in PowerLooks.NEW:
 		return PowerLooks.sample(kind)
 	if kind == "sea_glass_chime":
@@ -246,7 +249,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if KitchenLooks.build(k, kind):
 		return
-	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind):
+	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind):
 		return
 	match kind:
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":

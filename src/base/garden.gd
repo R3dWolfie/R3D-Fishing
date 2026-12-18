@@ -1,7 +1,9 @@
 class_name Garden
 ## Bed state belongs to the host. Each place keeps its crop even when its mod is away.
 
-const PIECES := ["planter", "compost_bin", "scarecrow"]
+const PIECES := ["planter", "compost_bin", "scarecrow", "greenhouse"]
+## Pieces with six places to grow things. A greenhouse is a planter with walls.
+const BEDS := ["planter", "greenhouse"]
 const PLACES := 6
 const SOIL := 0.415
 const CAN_WATER := 0.30
@@ -23,19 +25,27 @@ const CROSSES := {
 	"lavender/sunflower": "honey_spire",
 }
 const NEIGHBORS := [[1, 3], [0, 2, 4], [1, 5], [0, 4], [1, 3, 5], [2, 4]]
-const ACTIONS := ["plant", "hoe", "water", "feed", "weed", "pick", "chop", "scrap", "compost"]
+const ACTIONS := ["plant", "hoe", "water", "feed", "weed", "pick", "chop", "scrap", "compost", "door"]
 
 
-static func center(slot: int) -> Vector3:
+static func center(slot: int, kind := "planter") -> Vector3:
+	if kind == Greenhouse.KIND:
+		return Greenhouse.center(slot)
 	return Vector3((slot % 3 - 1) * 0.53, SOIL, -0.22 if slot < 3 else 0.22)
 
 
 static func at(p: Base.Piece, slot: int) -> Vector3:
-	return p.pos + center(slot).rotated(Vector3.UP, p.yaw)
+	return p.pos + center(slot, p.kind).rotated(Vector3.UP, p.yaw)
+
+
+static func bed(kind: String) -> bool:
+	return kind in BEDS
 
 
 static func nearest(p: Base.Piece, spot: Vector3) -> int:
 	var here := (spot - p.pos).rotated(Vector3.UP, -p.yaw)
+	if p.kind == Greenhouse.KIND:
+		return Greenhouse.nearest(here)
 	var x := clampi(roundi(here.x / 0.53), -1, 1)
 	return x + (1 if here.z < 0.0 else 4)
 
@@ -165,7 +175,7 @@ static func hint(plot: Dictionary, moisture: float) -> String:
 
 
 static func wants_water(p: Base.Piece) -> bool:
-	if p.kind != "planter" or p.data.moisture >= AUTO_LOW:
+	if not bed(p.kind) or p.data.moisture >= AUTO_LOW:
 		return false
 	for plot: Dictionary in p.data.plots:
 		var crop: Dictionary = Items.CROPS.get(plot.get("crop", ""), {})
@@ -208,6 +218,7 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 	var rain := Weather.rain_at(p.pos + WET_OFFSET, base.world) if open else 0.0
 	var sheltered := not open and base.world.wind_sheltered(p.pos + WET_OFFSET)
 	var outside := open and not Seasons.roofed(base, p.pos)     # for the seasons
+	var glass := open and not outside                           # cocoa wants it
 	var from := Clock.now - elapsed
 	var before: PackedInt64Array = p.parts.get("garden_skin", PackedInt64Array())
 	if before.is_empty():
@@ -224,18 +235,18 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 		var moisture: float = d.moisture
 		if not wet:
 			d.moisture = clampf(moisture + (rain * 1.8 - drying) * step / Clock.DAY, 0.0, 1.0)
-		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open, outside, middle)
+		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open, outside, middle, glass)
 		if not wet and not dark:
 			_events(p, floori(from / (Clock.DAY / 8.0)), floori((from + step) / (Clock.DAY / 8.0)))
 		from += step
 		left -= step
-	var gull_changed := _gulls(base, p, open, old_turn != int(d.get("garden_turn", -1)))
+	var gull_changed := _gulls(base, p, open and p.kind != Greenhouse.KIND, old_turn != int(d.get("garden_turn", -1)))
 	var after := skin(d)
 	p.parts["garden_skin"] = after
 	return gull_changed or before != after
 
 
-static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, wet: bool, dark: bool, open: bool, outside := false, at := Clock.now) -> void:
+static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, wet: bool, dark: bool, open: bool, outside := false, at := Clock.now, glass := true) -> void:
 	var weeds := 0
 	for plot: Dictionary in d.plots:
 		weeds += int(plot.get("weed", false))
@@ -255,7 +266,7 @@ static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, we
 			speed = damp * speed_weeds * light * (1.14 if d.rich > 0 else 1.0) * (0.8 if plot.get("weed", false) else 1.0)
 			care = 0.43 * damp + (0.28 if d.rich > 0 else 0.0) + 0.15 * (speed_weeds if not plot.get("weed", false) else 0.0) + 0.14 * (1.0 if open else 0.48)
 		var duration: float = crop.days * Clock.DAY if crop.has("days") else crop.seconds
-		speed *= Seasons.crop_pace(plot.crop, outside, at)
+		speed *= Seasons.crop_pace(plot.crop, outside, at) * Greenhouse.pace(plot.crop, glass)
 		if plot.get("picked", 0) > 0:
 			duration *= 0.65
 		var change := minf(1.0 - plot.grown, seconds * speed / duration)
@@ -389,9 +400,16 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 	var item: Variant = with.get("item")
 	if action is not String or action not in ACTIONS or slot is not int or slot < 0 or slot >= PLACES or rev is not int or item is not String or item.length() > 80:
 		return "That won't work"
-	if p == null or who == null or not p.kind in ["planter", "compost_bin"]:
+	if p == null or who == null or not p.kind in ["planter", "compost_bin", "greenhouse"]:
 		return "It's gone"
-	var point := at(p, slot) if p.kind == "planter" else p.pos + Vector3.UP * 0.65
+	if action == "door":
+		if p.kind != Greenhouse.KIND or who.asleep or who.frozen or not who.eye().is_finite():
+			return "That won't work"
+		if Engine.get_physics_frames() < int(base.garden_last.get(who.id, -100)) + 10:
+			return "One thing at a time"
+		base.garden_last[who.id] = Engine.get_physics_frames()
+		return Greenhouse.toggle_door(base, p, who)
+	var point := at(p, slot) if bed(p.kind) else p.pos + Vector3.UP * 0.65
 	var reach := Hands.ARM + (0.25 if not who.local else 0.0)
 	if who.asleep or who.frozen or not who.eye().is_finite() or who.eye().distance_squared_to(point) > reach * reach:
 		return "Move closer"

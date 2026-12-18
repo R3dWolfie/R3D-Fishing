@@ -376,7 +376,7 @@ func _find_farms() -> void:
 		farms.get_or_add(k, []).append(id)
 	for p: Base.Piece in base.pieces.values():
 		var source := Waterworks.CAPACITY.has(p.kind)
-		if not source and p.kind != "planter":
+		if not source and not Garden.bed(p.kind):
 			continue
 		var radius := Base.SPRINKLER_PIPE if source else Base.SPRINKLER_REACH
 		var slot := 0 if source else 1

@@ -16,7 +16,7 @@ const BROWN := 5.2
 const BLACK := 8.0
 
 const ITEMS := {
-	"cocoa_beans": {"name": "Cocoa beans", "crop": "cocoa", "about": "Plant them in a warm, well watered bed, or melt them into chocolate at a campfire"},
+	"cocoa_beans": {"name": "Cocoa beans", "crop": "cocoa", "shop": "wants a greenhouse", "about": "Grow them under glass, in a greenhouse or under a skylight. In the open they grow very slowly. Or melt them into chocolate at a campfire"},
 	"chocolate": {"name": "Chocolate", "food": 8},
 	"marshmallow": {"name": "Marshmallow", "food": 4, "about": "Hold it by a fire and hold left mouse to toast it"},
 	"honey_biscuit": {"name": "Honey biscuit", "food": 9},
@@ -24,7 +24,7 @@ const ITEMS := {
 	"burnt_marshmallow": {"name": "Burnt marshmallow", "food": 8, "about": "A little crunchy, still sweet inside"},
 	"smore": {"name": "S'more", "food": 34, "buff": "legs", "buff_seconds": 300.0, "about": "Quick legs for a good while"},
 }
-## A bit slower than potatoes, and it wants water. Outside in winter it slows down (Seasons.TENDER).
+## A bit slower than potatoes, and it wants water. Away from glass it creeps (Greenhouse.pace).
 const CROP_SPEC := {"name": "Cocoa", "days": 0.62, "liking": "thirsty", "gives": {"cocoa_beans": 6}}
 const PRICE := 20
 ## Appended after every other recipe, so older recipe numbers keep their meaning.

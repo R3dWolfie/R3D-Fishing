@@ -109,8 +109,11 @@ static func crop_pace(crop: String, outside: bool, at := Clock.now) -> float:
 	return 1.0
 
 
-## Is anything overhead, even glass? Beds under a skylight stay warm.
+## Is anything overhead, even glass? Beds under a skylight stay warm, and so does
+## everything inside a greenhouse.
 static func roofed(base: Base, at: Vector3) -> bool:
+	if Greenhouse.covers(base, at + Vector3(0, 0.2, 0)):
+		return true
 	var c := Pieces.cell_of(at + Vector3(0, 0.2, 0))
 	for l in range(1, 6):
 		if base.kind_in(Vector4i(c.x, c.y + l, c.z, 1)) == "skylight":

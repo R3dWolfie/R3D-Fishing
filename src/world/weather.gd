@@ -105,6 +105,8 @@ static func rain_at(pos: Vector3, in_world: World = null, at := Clock.now) -> fl
 func exposed(at: Vector3) -> bool:
 	if world.base.is_wet(at) or world.sheltered(at) or world.wind_sheltered(at):
 		return false
+	if Greenhouse.covers(world.base, at):
+		return false
 	var cell := Pieces.cell_of(at)
 	return at.y >= _roof(Vector2i(cell.x, cell.z)) - 0.04
 
@@ -216,6 +218,7 @@ func _update_heights(at: Vector3) -> void:
 	if origin == _origin:
 		return
 	_origin = origin
+	var glass := Greenhouse.near(world.base, Vector3(center.x, 0, center.y), SIDE * 0.5)
 	# The outside surface also stops the rain when a window is the view.
 	for z in SIDE:
 		for x in SIDE:
@@ -223,7 +226,8 @@ func _update_heights(at: Vector3) -> void:
 			var pz := float(origin.y + z)
 			var column := Vector2i(roundi(px / Pieces.CELL), roundi(pz / Pieces.CELL))
 			var ground := world.terrain.height(px, pz)
-			_map.set_pixel(x, z, Color(maxf(ground, _roof(column)), 0, 0))
+			var top := Greenhouse.rain_stop(glass, px, pz) if not glass.is_empty() else -INF
+			_map.set_pixel(x, z, Color(maxf(maxf(ground, _roof(column)), top), 0, 0))
 	if _heights == null:
 		_heights = ImageTexture.create_from_image(_map)
 		_rain_mat.set_shader_parameter("rain_floor", _heights)

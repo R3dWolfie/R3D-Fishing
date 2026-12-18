@@ -780,7 +780,8 @@ func _shop() -> void:
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(row)
 		row.add_child(icons.rect(item, 44))
-		var l := UiKit.label("%s\n%d in pack" % [Items.name_of(item), Save.count(item)], 18, UiKit.INK, false)
+		var shop_note: String = Items.LIST.get(item, {}).get("shop", "")        # a word on the bag, like cocoa's
+		var l := UiKit.label("%s\n%d in pack%s" % [Items.name_of(item), Save.count(item), "\n" + shop_note if shop_note else ""], 18, UiKit.INK, false)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var b := UiKit.button("$%d" % Items.SEED_PRICES[item])
