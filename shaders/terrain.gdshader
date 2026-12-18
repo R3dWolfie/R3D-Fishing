@@ -67,6 +67,7 @@ void fragment() {
 	// Grass turns with the seasons; snow lies on the hills, and lower after a fall.
 	if (world.y > 0.6) {
 		c = season_leaf(c, 0.7 + 0.3 * k, 0.45, 0.0);
+		c = season_ground(c, world, up, length(VERTEX));
 		float line = mix(9.5, 1.4, smoothstep(0.35, 0.9, season_snow));
 		float drift = smoothstep(line - 1.5, line + 1.5, world.y + (k - 0.5) * 2.4);
 		c = season_snow_on(c, up, drift * smoothstep(0.02, 0.2, season_snow));

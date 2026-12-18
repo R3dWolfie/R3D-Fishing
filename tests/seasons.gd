@@ -18,6 +18,8 @@ func _ready() -> void:
 	_calendar()
 	_weather()
 	_leanings()
+	_colours()
+	_showers()
 	_words()
 	await start()
 	if role == "host":
@@ -126,6 +128,93 @@ func _leanings() -> void:
 	check(cold > 0.0 and cold < float(snug.plots[0].grown), "a winter tomato outside still grows, just slower (%.4f < %.4f)" % [cold, snug.plots[0].grown])
 
 
+## How far apart two colours are, roughly as the eye sees it (sRGB distance).
+static func apart(a: Color, b: Color) -> float:
+	var x := a.linear_to_srgb()
+	var y := b.linear_to_srgb()
+	return Vector3(x.r - y.r, x.g - y.g, x.b - y.b).length()
+
+
+## The same for colours that are already in screen colour.
+static func gap(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+static func one(season: int) -> Vector4:
+	var w := Vector4.ZERO
+	w[season] = 1.0
+	return w
+
+
+## Every season looks like itself: grass, leaves, sea, light and sky all differ
+## by a clear amount, and spring and summer most of all where they used to match.
+func _colours() -> void:
+	var samples := {"grass": Color8(132, 158, 104), "palm leaf": Color8(92, 158, 72), "pine": Color8(63, 122, 82), "meadow blade": Color8(107, 168, 67)}
+	for what: String in samples:
+		var c: Color = samples[what].srgb_to_linear()
+		var least := 10.0
+		for a in 4:
+			for b in range(a + 1, 4):
+				least = minf(least, apart(Seasons.leaf(c, one(a)), Seasons.leaf(c, one(b))))
+		var spring := Seasons.leaf(c, one(Seasons.SPRING)).linear_to_srgb()
+		var summer := Seasons.leaf(c, one(Seasons.SUMMER)).linear_to_srgb()
+		check(least > 0.12 and spring.get_luminance() > summer.get_luminance() + 0.08 and summer.s > spring.s - 0.02,
+			"%s: every season its own colour (closest pair %.2f), spring light, summer deep" % [what, least])
+	var mid := Seasons.leaf(samples.grass.srgb_to_linear(), Vector4(0.5, 0.5, 0, 0))
+	check(apart(mid, Seasons.leaf(samples.grass.srgb_to_linear(), one(0))) > 0.04 and apart(mid, Seasons.leaf(samples.grass.srgb_to_linear(), one(1))) > 0.04,
+		"the first day of summer fades in from spring")
+	var flowers := Color8(220, 90, 120).srgb_to_linear()
+	check(Seasons.leaf(flowers, one(Seasons.AUTUMN)) == flowers, "flowers and painted things keep their colours")
+	var seas := []
+	var tints := []
+	var skies := []
+	for season in 4:
+		seas.append(Seasons.sea(one(season))[0])
+		tints.append(Seasons.light_tint(one(season)))
+		skies.append(Seasons.sky(one(season)))
+	var sea_gap := 10.0
+	var tint_gap := 10.0
+	var sky_gap := 10.0
+	for a in 4:
+		for b in range(a + 1, 4):
+			sea_gap = minf(sea_gap, apart(seas[a].srgb_to_linear(), seas[b].srgb_to_linear()))
+			tint_gap = minf(tint_gap, apart(tints[a].srgb_to_linear(), tints[b].srgb_to_linear()))
+			sky_gap = minf(sky_gap, apart(skies[a][0].srgb_to_linear(), skies[b][0].srgb_to_linear()) + apart(skies[a][1].srgb_to_linear(), skies[b][1].srgb_to_linear()))
+	check(sea_gap > 0.08 and tint_gap > 0.05 and sky_gap > 0.15, "sea (%.2f), sunlight (%.2f) and sky (%.2f) differ between every two seasons" % [sea_gap, tint_gap, sky_gap])
+	var summer_sea: Color = seas[Seasons.SUMMER]
+	check(summer_sea.b - summer_sea.r > 0.5 and summer_sea.r < seas[Seasons.SPRING].r - 0.2, "the summer sea is the most turquoise")
+	check(tints[Seasons.SUMMER].b < tints[Seasons.SPRING].b - 0.1 and Seasons.sun_arc(one(Seasons.SUMMER)) > Seasons.sun_arc(one(Seasons.SPRING)) + 10.0,
+		"summer light is golden and the sun climbs higher than in spring")
+	Clock.DAY = 840.0
+	var spring_morning := Seasons.haze(one(Seasons.SPRING), at_day(2, 0.05))
+	check(spring_morning > Seasons.haze(one(Seasons.SPRING), at_day(2, 0.4)) and spring_morning > 0.8 and Seasons.haze(one(Seasons.SUMMER), at_day(9, 0.05)) < 0.0,
+		"spring mornings are hazy, summer air is clear")
+	check(Seasons.evening(one(Seasons.SUMMER)) > 0.1 and Seasons.evening(one(Seasons.WINTER)) == 0.0, "summer evenings stay light longer")
+
+
+## More light showers in spring; summer evenings stay dry.
+func _showers() -> void:
+	Rules.reset()
+	var wet := [0, 0, 0, 0]
+	var late_summer := 0
+	var light := true
+	for day in range(1, 28 * 12):
+		var season := Seasons.of(day + 1)
+		var showers := 0
+		for second in 2:
+			var q := Weather._shower(day, 840.0, second, 1.0)
+			if q.z <= 0.0:
+				continue
+			showers += 1
+			if season == Seasons.SUMMER and q.x > 840.0 * (day + 0.5):
+				late_summer += 1
+			if Weather._roll(day, 1) >= 0.5:
+				light = light and q.z <= 0.56
+		wet[season] += int(showers > 0)
+	check(wet[Seasons.SPRING] > wet[Seasons.SUMMER] + 8 and wet[Seasons.SPRING] > wet[Seasons.AUTUMN] and late_summer == 0 and light,
+		"spring has the most rainy days (%s), the extra ones light; no summer evening showers" % [wet])
+
+
 func _words() -> void:
 	var all: Array = []
 	for group: Array in [SeasonWords.ISLANDERS, SeasonWords.NEIGHBOURS, SeasonWords.SEASON]:
@@ -171,6 +260,20 @@ func _looks() -> void:
 	check(SeasonSky.weights == Vector4(0, 1, 0, 0) and SeasonSky.snow == 0.0 and world.mood.season_arc > 65.0, "summer is high and green, no snow")
 	var sea: Color = world.ocean.mat.get_shader_parameter("shallow")
 	check(sea.is_equal_approx(Seasons.sea(Vector4(0, 1, 0, 0))[0]), "the sea takes the summer colour")
+	# The same morning in spring and in summer, looking out over the sea.
+	var looks := []
+	for day: int in [2, 9]:
+		await _set_time(at_day(day, 0.08))
+		Net.set_rule("rain", 0)
+		world.seasons._tick()
+		world.mood.fog_bank = 0.0
+		world.mood.apply(Vector3(0, 4, -60))
+		looks.append([world.mood.env.fog_density, world.mood.env.fog_light_color, world.mood.sun.light_color, world.mood.env.ambient_light_color])
+	Net.set_rule("rain", 1)
+	var gaps := [gap(looks[0][1], looks[1][1]), gap(looks[0][2], looks[1][2]), gap(looks[0][3], looks[1][3])]
+	check(looks[0][0] > looks[1][0] * 2.0 and gaps.min() > 0.04,
+		"a spring morning is soft and hazy, a summer one clear and golden (fog %.4f and %.4f; haze, sun and shade %.2f %.2f %.2f apart)"
+		% [looks[0][0], looks[1][0], gaps[0], gaps[1], gaps[2]])
 
 
 func _festival_days() -> void:
@@ -351,7 +454,9 @@ func _read(label: String) -> String:
 
 
 func _state() -> String:
-	return "%d %s %.2f %d %.2f %.2f" % [Clock.day(), SeasonSky.weights, SeasonSky.snow, world.festivals.showing, SeasonSky.fog, SeasonSky.lights]
+	var sea: Color = world.ocean.mat.get_shader_parameter("shallow")
+	return "%d %s %.2f %d %.2f %.2f %s %s %s %.2f" % [Clock.day(), SeasonSky.weights, SeasonSky.snow, world.festivals.showing, SeasonSky.fog, SeasonSky.lights,
+		sea.to_html(false), world.mood.season_tint.to_html(false), SeasonSky.look[0].to_html(), SeasonSky.haze]
 
 
 func _host() -> void:

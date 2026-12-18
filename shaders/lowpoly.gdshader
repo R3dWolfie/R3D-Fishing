@@ -25,12 +25,17 @@ instance uniform float rope_slack = 0.2;
 instance uniform vec4 paint : source_color = vec4(1.0, 1.0, 1.0, 0.0);   // a is how much
 instance uniform vec4 paint_trim : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 instance uniform float cut = 1000.0;                                       // nothing above this: half-printed things
+instance uniform bool tended = false;                                      // players' own plants keep their colours
 varying float tall;
 varying flat float trim_region;
 varying vec3 where;
+varying vec3 rest;                                                         // stays on a leaf while it sways
+varying float bloom_reach;                                                     // 1 at the tip of a palm frond
 
 void vertex() {
 	tall = VERTEX.y;
+	rest = VERTEX + vec3(MODEL_MATRIX[3].x, 0.0, MODEL_MATRIX[3].z) * 0.31;
+	bloom_reach = deform == PALM && CUSTOM0.w > 0.0 && CUSTOM0.w < 9.0 ? min(length(VERTEX.xz - CUSTOM0.xz) / 2.5, 1.0) : 0.4;
 	trim_region = deform == 0 && CUSTOM0.w == -11.0 ? CUSTOM0.x : 0.0;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	if (deform == CLOUD) {
@@ -106,11 +111,11 @@ void fragment() {
 	float grain = dot(c, vec3(0.3, 0.59, 0.11));
 	vec4 coat = mix(paint, paint_trim, step(0.5, trim_region));
 	c = mix(c, coat.rgb * clamp(0.45 + grain * 1.35, 0.0, 1.15), coat.a * step(0.99, COLOR.a));
-	if ((deform == PALM || deform == PINE || deform == STEM) && COLOR.a > 0.99) {
+	if ((deform == PALM || deform == PINE || (deform == STEM && !tended)) && COLOR.a > 0.99) {
 		// Leaves follow the seasons, and some trees blossom in spring.
 		float spot = season_hash(MODEL_MATRIX[3].xz);
 		c = season_leaf(c, spot, deform == PINE ? 0.2 : 1.0, 0.0);
-		c = season_blossom(c, where, deform == PINE ? spot - 0.35 : spot);
+		c = season_blossom(c, rest, deform == PINE ? 0.0 : spot, bloom_reach, length(VERTEX));
 		if (deform == PINE && season_snow > 0.01) {
 			float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + 0.4 * step(0.45, season_hash(floor(where.xz * 1.6) + floor(where.y * 1.6)));
 			c = season_snow_on(c, up, season_snow * 1.3);

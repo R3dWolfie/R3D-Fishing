@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de881jvapnfm3"
-path="res://.godot/imported/home_summer.webp-f50b7ec495fe5332a26bccf195304cb8.ctex"
+uid="uid://brodmvvpl4wnx"
+path="res://.godot/imported/year_sea.webp-236b79690905354e441ab6dd63346902.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/seasons/home_summer.webp"
-dest_files=["res://.godot/imported/home_summer.webp-f50b7ec495fe5332a26bccf195304cb8.ctex"]
+source_file="res://docs/seasons/year_sea.webp"
+dest_files=["res://.godot/imported/year_sea.webp-236b79690905354e441ab6dd63346902.ctex"]
 
 [params]
 

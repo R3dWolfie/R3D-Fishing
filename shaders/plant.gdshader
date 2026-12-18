@@ -8,11 +8,13 @@ uniform sampler2D floors : filter_nearest, repeat_disable;
 instance uniform bool wind_shelter = false;
 varying float season_tip;
 varying flat float season_spot;
+varying flat float season_low;
 
 void vertex() {
 	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	season_tip = smoothstep(0.12, 0.5, VERTEX.y);
 	season_spot = 0.55 + 0.45 * season_hash(root.xz);
+	season_low = 1.0 - smoothstep(1.4, 3.0, root.y);
 	ivec2 cell = ivec2(floor(root.xz / 3.0 + 0.5)) + 168;
 	float f = texelFetch(floors, clamp(cell, ivec2(0), ivec2(335)), 0).r;
 	if (abs(f - 0.05 - root.y) < 1.35) {
@@ -35,6 +37,7 @@ void vertex() {
 void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	c = season_leaf(c, season_spot, 0.6, season_tip);
+	c = season_dry_tip(c, season_tip, season_low);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	EMISSION = c * (1.0 - COLOR.a) * 2.0;
