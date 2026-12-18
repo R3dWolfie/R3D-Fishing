@@ -36,7 +36,26 @@ Islanders take dishes under **Give a present**. Hold the dish you want to give, 
 
 You can chop while someone else tends the pot. Everyone sees the food on the board, the spoon in the pot and the moment the pan flips.
 
+## S'mores by the fire
+
+![A marshmallow on a stick turns golden over an island fire](cooking/toast-golden.webp)
+
+- **Cocoa.** Buy cocoa beans at the shop and plant them in a bed like any seed. Cocoa wants plenty of water and a little warmth: outside in winter it grows slower, under a roof or a skylight it doesn't mind. It takes a bit longer than potatoes. Ripe plants hang round orange pods, and picking them gives beans to cook with and to plant again.
+- **At the campfire.** Two cocoa beans and a jar of honey make two bars of chocolate. An egg and a jar of honey make three marshmallows. A coconut and a jar of honey make three honey biscuits.
+- **Toast.** Hold a marshmallow near any lit fire: a campfire, a lit fireplace, an islander's fire or the autumn festival fire. Hold the left mouse button to hold it out on a stick. After a few seconds it turns golden, then toasty brown, and if you keep going it turns black with a tiny flame. Let go to take it back. A burnt one is still sweet, just a little crunchy. Sitting on an islander's log works too.
+- **Squish.** Take a golden one back while you have chocolate and a honey biscuit, and they squish into a s'more right away. A toasted marshmallow, chocolate and a biscuit also make one at the campfire.
+
+A toasted marshmallow gives quick legs for a little while. A s'more fills you up best and gives them for much longer. With **Tap to reel** under Comfort, click once to hold it out and again to take it back.
+
+![Cocoa plants with ripe orange pods in a garden bed](cooking/cocoa-plant.webp)
+![Cocoa beans, chocolate, marshmallows, honey biscuits, a toasted and a burnt marshmallow and a s'more](cooking/sweets.webp)
+![A marshmallow on fire at the end of a stick](cooking/toast-burnt.webp)
+![An islander toasting a marshmallow by their fire at dusk](cooking/islander-toasting.webp)
+
+Friends see your stick and how brown it's getting. In the evening the islanders toast one now and then by their fires, and neighbours do the same at yours.
+
 ## Tests and pictures
 
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cooking` runs solo, host and guest.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking cooking` renders the views at 900 × 600 on the hidden display.
+- `flock /tmp/r3d-fishing-coop.lock tools/test.sh smores` grows cocoa, makes every sweet, toasts golden and burnt, and checks the host with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking smores` renders its pictures.

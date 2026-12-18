@@ -109,6 +109,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if WillowHands.resting(self, delta):
 		return
+	if player.world.toasting.hands(self, delta):
+		return
 	if player.sitting:
 		prompt = "E  Stand up"
 		if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
@@ -253,6 +255,8 @@ func _held_keys() -> String:
 		"brush":
 			return "LMB  Paint    RMB  Colours    X  Wash off"
 		"item":
+			if player.world.toasting.by_fire:
+				return "LMB  Hold over the fire"
 			if player.held_item in PetCatalogue.HATS or player.held_item == PetCatalogue.TREAT:
 				return "LMB  Use on a pet"
 			var animal_keys := AnimalHands.keys(player.held_item)

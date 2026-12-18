@@ -44,6 +44,7 @@ var wildlife := Wildlife.new()
 var sealife := Sealife.new()
 var seasons := SeasonSky.new()
 var festivals := Festivals.new()
+var toasting := Toasting.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -114,6 +115,9 @@ func _ready() -> void:
 	festivals.name = "Festivals"
 	festivals.world = self
 	add_child(festivals)
+	toasting.name = "Toasting"
+	toasting.world = self
+	add_child(toasting)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)

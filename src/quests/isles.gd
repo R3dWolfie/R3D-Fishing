@@ -228,7 +228,7 @@ func hands(p: Player) -> String:
 
 ## The free end of the log by the fire, the warm spring on Kettle Bank, and the front door.
 func _seats(p: Player, site: IsleSite) -> String:
-	if p.swimming or not p.held_item.is_empty():
+	if p.swimming or not (p.held_item.is_empty() or Smores.ITEMS.has(p.held_item)):
 		return ""
 	var door := site.home + Vector3(0, 0.92, (2.08 if site.index == 0 else 2.33) + 0.62)
 	if aimed(p, door, REACH, 0.88):

@@ -1111,10 +1111,13 @@ func can_room() -> int:
 
 ## One number for what's held, for the packet that says where we are.
 func held_code() -> int:
+	if local and world.toasting.seconds >= 0.0:
+		return world.toasting.code()
 	return Items.HOTBAR.find(held) if held in Items.HOTBAR else (62 if held == "item" else 63)
 
 
 func see_held(code: int) -> void:
+	code = world.toasting.seen(self, code)
 	held = Items.HOTBAR[code] if code >= 0 and code < Items.HOTBAR.size() else ("item" if code == 62 else "hand")
 
 
@@ -1367,6 +1370,8 @@ func _show_tool(delta: float) -> void:
 		mi.scale = Vector3.ONE * (0.75 if held != "item" or mi.mesh == null else 0.42 / maxf(mi.mesh.get_aabb().get_longest_axis_size(), 0.01))
 
 	DiveView.tool_pose(self, mi)
+	if world.toasting.draw(self, _critter, delta):
+		mi.visible = false
 
 
 func _camera(delta: float) -> void:

@@ -12,6 +12,7 @@ var _boat: MeshInstance3D
 var _oars: Array[MeshInstance3D] = []
 var _gear := {}
 var _boat_case: MeshInstance3D
+var _stick: ToastStick
 var _last_job := ""
 var luggage := true               # somebody on a visit leaves the suitcase at home
 
@@ -49,6 +50,8 @@ func _ready() -> void:
 		_boat.add_child(oar)
 		_oars.append(oar)
 	_boat.hide()
+	_stick = ToastStick.new()
+	add_child(_stick)
 
 
 func show_near(near: bool) -> void:
@@ -126,6 +129,11 @@ func _process(delta: float) -> void:
 	critter.wave = Vector2(stretch, 0.36) if job == NeighbourPose.STRETCH else (Vector2(0.31, 0.13) if job == NeighbourPose.FIRE else Vector2.ZERO)
 	if rowing:
 		critter.wave = Vector2(critter.working * 0.62, -0.21)
+	var fire := Toasting.spot_of(world.base.pieces.get(target)) if job == NeighbourPose.FIRE and not pose.moving else Vector3.INF
+	if fire.is_finite():
+		Toasting.fireside(_stick, critter, fire, Clock.now + critter.animation_offset * 9.0, 0.42, delta)
+	elif _stick.visible:
+		_stick.hide()
 	if job == NeighbourPose.FISH or afloat:
 		_gear.rod.rotation.z = sin(Clock.now * 1.38) * 0.13
 	if job != _last_job:

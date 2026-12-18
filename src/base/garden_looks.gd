@@ -155,7 +155,7 @@ static func crop(id: String, step: int) -> ArrayMesh:
 static func _crop(k: MeshKit, id: String, step: int) -> void:
 	var size: float = [0.24, 0.47, 0.76, 0.94, 1.0][step]
 	var ripe := step == 4
-	if IsleCraft.crop(k, id, Vector3.ZERO, size):
+	if IsleCraft.crop(k, id, Vector3.ZERO, size) or SmoresLooks.crop(k, id, step):
 		return
 	if id in Items.FLOWERS:
 		if step >= 3:

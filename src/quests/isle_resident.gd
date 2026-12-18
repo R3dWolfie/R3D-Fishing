@@ -4,6 +4,8 @@ extends Node3D
 
 const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Under cover", "Visiting"]
 const TIMES := [0.0, 0.11, 0.34, 0.54, 0.73, 1.0]
+## How fast each one's marshmallow browns. Velvet Brim likes theirs burnt.
+const TOAST_PACE := [0.36, 0.4, 0.33, 0.8, 0.38]
 var site: IsleSite
 var critter: Critter
 var speech: Speech
@@ -11,6 +13,7 @@ var mark: Label3D
 var display_name: Label3D
 var rod: Node3D
 var tool: MeshInstance3D
+var stick: ToastStick
 var job := 0
 var visiting := Vector3.INF
 var visit_peer := 0
@@ -62,6 +65,8 @@ func _ready() -> void:
 	tool.material_override = Scenery.material()
 	critter.hand.add_child(tool)
 	tool.hide()
+	stick = ToastStick.new()
+	add_child(stick)
 
 
 func _label(text: String, y: float, height: int, color: Color) -> Label3D:
@@ -107,7 +112,7 @@ func schedule(at: float) -> Dictionary:
 	return {"at": to, "move": movement, "job": stage}
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var player := site.world.me
 	var where := visiting if visiting.is_finite() else site.home
 	var near := player != null and player.global_position.distance_squared_to(where) < 73.0 * 73.0
@@ -117,6 +122,7 @@ func _process(_delta: float) -> void:
 	if not near:
 		mark.hide()
 		display_name.hide()
+		stick.hide()
 		_present = false
 		return
 	var pose := schedule(Clock.now)
@@ -139,7 +145,9 @@ func _process(_delta: float) -> void:
 		face = site.bed_face
 		if job == 4:
 			position.y += 0.07
-	if close and job != 4:
+	# Sitting together by the fire, they keep looking into the flames.
+	var fireside := job == 3 and walking.is_zero_approx() and player.sitting
+	if close and job != 4 and not fireside:
 		face = to
 	if Vector2(face.x, face.z).length_squared() > 0.002:
 		rotation.y = atan2(-face.x, -face.z)
@@ -154,6 +162,11 @@ func _process(_delta: float) -> void:
 	if rod.visible:
 		critter.working = 0.46 + sin(Clock.now * 1.38) * 0.12
 		rod.rotation.z = sin(Clock.now * 1.38) * 0.13
+	if job == 3 and walking.is_zero_approx() and (not close or fireside):
+		Toasting.fireside(stick, critter, Toasting.isle_spot(site), Clock.now + site.index * 7.3, TOAST_PACE[site.index], delta)
+	elif stick.visible:
+		stick.hide()
+		critter.talking = 0.0
 	display_name.visible = close and not Controls.clean
 	mark.visible = close and job != 4 and not Controls.clean and site.world.isles.quests.has_news(site.index)
 	mark.position.y = 1.99 + sin(Clock.now * 2.4) * 0.055
