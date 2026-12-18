@@ -7,6 +7,8 @@ const WORK := [Vector2(-3, 1), Vector2(0, 3), Vector2(13, 0), Vector2(-4, 3), Ve
 const FISH := [Vector2(2, 16), Vector2(5, 18), Vector2(0, 8), Vector2(4, 16), Vector2(3, 17)]
 const FIRE := [Vector2(-6, 9), Vector2(5, 9), Vector2(7, 11), Vector2(-5, 9), Vector2(-7, 6)]
 const PLOT := [Vector2(6, 5), Vector2(10, 5), Vector2(13, 7), Vector2(4, 6), Vector2(5, 7)]
+## Where each islander rolls out a bed, from their fire: close enough to feel it, off the paths.
+const BED := [Vector2(-2.4, 0.6), Vector2(1.8, -2.0), Vector2(-2.2, -0.4), Vector2(-1.0, -2.2), Vector2(-2.4, 0.6)]
 const FISHING := [Vector2(10, -25), Vector2(-11, -24), Vector2(-25, -8), Vector2(4, -24), Vector2(13, -23)]
 const CLUES := [{"ribbon": Vector2(6, -10)}, {"cup": Vector2(-10, -7)}, {},
 	{"tag": Vector2(7, -8), "hat": Vector2(-22.0, 12.3)}, {"measure": Vector2(-9.8, -11.0)}]
@@ -28,6 +30,12 @@ var fish: Vector3
 var fire: Vector3
 var plot: Vector3
 var secret: Vector3
+var bed: Vector3
+var bed_face := Vector3.BACK
+var seat: Vector3                  # the free end of the log by the fire
+var seat_face := Vector3.FORWARD
+var spring := Vector3.INF          # warm water to sit in, on Kettle Bank
+var ladders: Array = []            # [foot, top, inward]
 var marks: Dictionary = {}
 var lost_hat: MeshInstance3D
 var hat_tie: MeshInstance3D
@@ -46,6 +54,21 @@ func setup() -> void:
 	fish = ground(FISH[index])
 	fire = ground(FIRE[index])
 	plot = ground(PLOT[index])
+	var ring := fire + Vector3(0.85, 0.0, 0.15)
+	bed = ground(FIRE[index] + BED[index])
+	bed_face = Vector3(ring.x - bed.x, 0.0, ring.z - bed.z).normalized()
+	seat = ground(FIRE[index] + Vector2(-0.62, 0.0))
+	seat_face = Vector3(ring.x - seat.x, 0.0, ring.z - seat.z).normalized()
+	if index == 1:
+		# The pool only shows where the ground dips under its surface: soak in the deepest part.
+		var surface := ground(Vector2(-7, 1)).y + 0.09
+		var deepest := ground(Vector2(-7, 1))
+		for x in range(-6, 7):
+			for z in range(-6, 7):
+				var at := Vector2(-7, 1) + Vector2(x, z) * 0.4
+				if at.distance_to(Vector2(-7, 1)) < 2.6 and ground(at).y < deepest.y:
+					deepest = ground(at)
+		spring = Vector3(deepest.x, surface, deepest.z)
 	secret = ground(FISHING[index])
 	secret.y = clampf(secret.y + 1.4, -6.5, -1.6)
 	for key: String in CLUES[index]:

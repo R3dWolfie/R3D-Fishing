@@ -210,6 +210,9 @@ func hands(p: Player) -> String:
 				if Controls.tapped("interact"):
 					_find.rpc_id(1, site.index, id)
 				return "E  Look at the hat tie" if id == "hat" and found.has(id) else "E  %s" % CLUE_NAMES[id]
+		var seated := _seats(p, site)
+		if seated:
+			return seated
 		for i in site.resources.size():
 			var key := _plant_key(site.index, i)
 			if not regrow.has(key) and aimed(p, site.resources[i] + Vector3.UP * 0.33, 3.5, 0.88):
@@ -221,6 +224,52 @@ func hands(p: Player) -> String:
 						notice.emit("Your pack is full")
 				return "E  Pick up %s" % Items.name_of(item).to_lower()
 	return ""
+
+
+## The free end of the log by the fire, the warm spring on Kettle Bank, and the front door.
+func _seats(p: Player, site: IsleSite) -> String:
+	if p.swimming or not p.held_item.is_empty():
+		return ""
+	var door := site.home + Vector3(0, 0.92, (2.08 if site.index == 0 else 2.33) + 0.62)
+	if aimed(p, door, REACH, 0.88):
+		if Controls.tapped("interact"):
+			_knock(site, door)
+		return "E  Knock"
+	if aimed(p, site.seat + Vector3.UP * 0.3, REACH, 0.9):
+		if Controls.tapped("interact"):
+			p.sit_at(site.seat, atan2(-site.seat_face.x, -site.seat_face.z), site.seat - site.seat_face * 0.7 + Vector3.UP * 0.2)
+		return "E  Sit by the fire"
+	if site.spring.is_finite() and aimed(p, site.spring + Vector3.UP * 0.2, REACH + 2.5, 0.86):
+		if Controls.tapped("interact"):
+			var spot := site.spring + (Vector3(p.global_position.x, 0, p.global_position.z) - Vector3(site.spring.x, 0, site.spring.z)).limit_length(0.5)
+			var face := Vector3(site.spring.x - spot.x, 0, site.spring.z - spot.z)
+			if face.length_squared() < 0.01:
+				face = Vector3.BACK
+			p.sit_at(Vector3(spot.x, site.spring.y - 0.2, spot.z), atan2(-face.x, -face.z), Vector3(p.global_position.x, maxf(world.terrain.height(p.global_position.x, p.global_position.z), site.spring.y) + 0.2, p.global_position.z))
+		return "E  Sit in the warm water"
+	return ""
+
+
+func _knock(site: IsleSite, door: Vector3) -> void:
+	Sfx.play_at("knock", door, -6.0)
+	var who: String = IsleStories.PEOPLE[site.index].name
+	var job: int = site.actor.schedule(Clock.now).job
+	if job == 5:
+		site.actor.say("I'm right here, keeping dry. Come under, there's room.")
+		return
+	var where: String = ["is rolling up the bedroll by the fire", "is at the work table", "has gone fishing",
+		"is sitting by the fire", "is asleep by the fire. Best let them be", "", "has gone visiting"][job]
+	notice.emit("No answer. %s %s." % [who, where])
+
+
+func ladders_near(at: Vector3) -> Array:
+	var out: Array = []
+	for site: IsleSite in sites.values():
+		for ladder: Array in site.ladders:
+			var foot: Vector3 = ladder[0]
+			if Vector2(at.x - foot.x, at.z - foot.z).length_squared() < 64.0:
+				out.append(ladder)
+	return out
 
 
 func _plant_key(isle: int, i: int) -> String:

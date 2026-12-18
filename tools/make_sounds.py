@@ -315,3 +315,17 @@ animals()
 kitchen()
 
 scooter()
+
+
+def knock():
+    """Three soft knocks on a round wooden door."""
+    r = np.random.default_rng(11)
+    x = t(0.62); out = np.zeros(len(x))
+    for at, loud in ((0.0, 1.0), (0.16, 0.85), (0.33, 0.95)):
+        y = t(0.14); i = int(SR * at)
+        hit = band(r.uniform(-1, 1, len(y)), 160, 1300) * env(y, 0.001, 0.018) + 0.85 * sweep(y, 190, 105) * env(y, 0.001, 0.045)
+        out[i:i + len(y)] += hit * loud
+    save("knock", out, 0.62)
+
+
+knock()

@@ -215,6 +215,9 @@ func cover_by_isles(land: IsleLand) -> void:
 		var at := spots[i]
 		var island := land.which(Vector2(at.x, at.z), true)
 		var cover := island >= 0 and (at.y > -3.0 or world.terrain.height(at.x, at.z) > at.y + 0.4)
+		# Past the beach the island still reshapes the ground; nothing may hang over the new slope.
+		if not cover and at.y > -3.0 and land.which(Vector2(at.x, at.z)) >= 0:
+			cover = absf(world.terrain.height(at.x, at.z) - at.y) > 0.2
 		if int(cover) != _under_isles[i]:
 			_under_isles[i] = int(cover)
 			_visible_node(i, is_there(i))

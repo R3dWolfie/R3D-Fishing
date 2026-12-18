@@ -66,6 +66,7 @@ var _seat_next := -1
 var _deck_steps := 0.0
 var _overboard := 0.0             # jumped, and the host hasn't heard yet
 var _low := 0.0                   # sitting in a boat, our eyes are lower
+var _exit := Vector3.INF          # where to stand up from a seat that is not a piece
 var _ship_heading := 0.0
 var shake := 0.0
 var kick := Vector2.ZERO
@@ -871,6 +872,23 @@ func _climb(move: Vector2) -> bool:
 			else:
 				velocity = Vector3(to.x * 5.0, 3.2, to.y * 5.0)
 			return true
+	for ladder: Array in world.isles.ladders_near(global_position):
+		var foot: Vector3 = ladder[0]
+		var top: Vector3 = ladder[1]
+		var inward: Vector3 = ladder[2]
+		var line := foot.lerp(top, clampf(inverse_lerp(foot.y, top.y, global_position.y), 0.0, 1.0)) - inward * 0.32
+		var to := Vector2(line.x - global_position.x, line.z - global_position.z)
+		if to.length() > 0.95 or global_position.y > top.y + 0.1 or global_position.y < foot.y - 0.6 or (standing and global_position.y > top.y - 0.1):
+			continue
+		if _stepped_off(Vector2(top.x, top.z), inward, top.y):
+			continue
+		var facing := (Basis(Vector3.UP, yaw) * Vector3.FORWARD).dot(inward) > 0.2
+		if Controls.held("up") or (move.y < -0.1 and facing):
+			if global_position.y > top.y - 0.1:
+				velocity = Vector3(0, 3.4, 0) + inward * 3.0
+			else:
+				velocity = Vector3(to.x * 5.0, 3.2, to.y * 5.0)
+			return true
 	return false
 
 
@@ -886,6 +904,12 @@ func near_ladder() -> bool:
 			return true
 	for ladder: Array in world.base.ladders_near(global_position):
 		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.1 and global_position.y < ladder[1] - 0.3 and global_position.y > ladder[1] - 3.4:
+			return true
+	for ladder: Array in world.isles.ladders_near(global_position):
+		var foot: Vector3 = ladder[0]
+		var top: Vector3 = ladder[1]
+		var line := foot.lerp(top, clampf(inverse_lerp(foot.y, top.y, global_position.y), 0.0, 1.0))
+		if Vector2(global_position.x - line.x, global_position.z - line.z).length() < 1.2 and global_position.y < top.y - 0.3 and global_position.y > foot.y - 0.6:
 			return true
 	return false
 
@@ -1122,7 +1146,20 @@ func in_hammock() -> bool:
 	return sitting and (net_hammock or _homely_seat != null and _homely_seat.kind == "hammock")
 
 
+## Sitting where nothing was built: a log by an island fire, a warm spring.
+func sit_at(at: Vector3, turn: float, exit: Vector3) -> void:
+	_homely_seat = null
+	_exit = exit
+	sitting = true
+	angler.cancel()
+	teleport(at)
+	yaw = turn
+	_facing = yaw
+	pitch = 0.0
+
+
 func sit(p: Base.Piece) -> void:
+	_exit = Vector3.INF
 	var homely := p.kind in Homely.SEAT_IN or p.kind in RoomFurniture.SEAT_IN
 	if homely and not Homely.exit_at(self, p).is_finite():
 		angler.message.emit("Needs room to stand up")
@@ -1140,7 +1177,10 @@ func sit(p: Base.Piece) -> void:
 
 func stand_up() -> void:
 	var at := Homely.exit_at(self, _homely_seat) if _homely_seat != null else global_position + Vector3(0, 0.36, -0.65).rotated(Vector3.UP, yaw)
+	if _homely_seat == null and _exit.is_finite():
+		at = _exit
 	if at.is_finite():
+		_exit = Vector3.INF
 		_homely_seat = null
 		sitting = false
 		teleport(at)

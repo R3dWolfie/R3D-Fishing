@@ -94,6 +94,7 @@ func _host() -> void:
 	check(world.base.is_pod(pod_cell) and not world.base.is_wet(water_home) and not world.is_rock(water_home),
 		"an old pod inside the skipped disc stays dry and accessible")
 	await _routines()
+	await _comforts()
 	if _role == "host":
 		var joined := await until(func() -> bool: return world.players.size() == 2, 16.0)
 		check(joined, "guest joined the old world over ENet")
@@ -244,6 +245,62 @@ func _routines() -> void:
 	rain.on = false
 	rain.queue_free()
 	await wait(0.55)
+
+
+func _comforts() -> void:
+	var beds := true
+	for site: IsleSite in world.isles.sites.values():
+		var pose := site.actor.schedule(Clock.DAY * 0.89)
+		var ray := PhysicsRayQueryParameters3D.create(site.bed + Vector3.UP * 12, site.bed + Vector3.DOWN * 0.8, World.ROCK)
+		var hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
+		beds = beds and pose.at == site.bed and pose.job == 4 and site.bed.y > 0.3 and not hit.is_empty() and hit.position.distance_to(site.bed) < 0.06
+	check(beds, "every resident sleeps on their own bedroll on dry ground")
+	var site: IsleSite = world.isles.sites[0]
+	await _go(site.seat + Vector3.UP * 0.3, false)
+	await tap("interact")
+	var sat := me().sitting and me().global_position.distance_to(site.seat) < 0.1
+	await tap("interact")
+	await wait(0.2)
+	check(sat and not me().sitting and me().global_position.y > world.terrain.height(me().global_position.x, me().global_position.z) - 0.1,
+		"E sits on the log by an island fire and E stands up again")
+	var door := site.home + Vector3(0, 0.92, 2.08 + 0.62)
+	_notice = ""
+	await _go(door, false)
+	var knock := me().hands.prompt
+	await tap("interact")
+	await wait(0.1)
+	check(knock == "E  Knock" and _notice.begins_with("No answer. Purl "), "E knocks on an island door and says where its islander is (%s, %s)" % [knock, _notice])
+	var kettle: IsleSite = world.isles.sites[1]
+	await _go(kettle.spring + Vector3.UP * 0.2, false)
+	await tap("interact")
+	var soaking := me().sitting and me().global_position.y < kettle.spring.y
+	await tap("interact")
+	await wait(0.2)
+	check(soaking and not me().sitting, "E sits in Kettle Bank's warm spring and E climbs out")
+	var tree: IsleSite = world.isles.sites[4]
+	var ladder: Array = tree.ladders[0]
+	var foot: Vector3 = ladder[0]
+	var top: Vector3 = ladder[1]
+	var inward: Vector3 = ladder[2]
+	me().teleport(Vector3(foot.x, world.terrain.height(foot.x, foot.z) + 0.1, foot.z) - inward * 0.7)
+	me().swimming = false
+	face(top)
+	await wait(0.3)
+	var prompt := me().hands.prompt
+	me().set_physics_process(true)
+	press("forward")
+	var up := await until(func() -> bool: return me().global_position.y > top.y - 0.05 and me().is_on_floor(), 6.0)
+	press("forward", false)
+	me().velocity = Vector3.ZERO
+	await wait(0.3)
+	me().set_physics_process(false)
+	var on_deck := Vector2(me().global_position.x - top.x, me().global_position.z - top.z).dot(Vector2(inward.x, inward.z)) > 0.2
+	check(prompt.contains("Climb") and up and on_deck and absf(me().global_position.y - top.y) < 0.3,
+		"the Bobbin Hill tree ladder offers a climb and leads to the tree house deck")
+	if not (up and on_deck):
+		print("  ladder: prompt '%s', at %s, top %s, frozen %s sitting %s swimming %s menu %s physics %s" % [prompt, me().global_position, top,
+			me().frozen, me().sitting, me().swimming, Controls.menu_open, me().is_physics_processing()])
+	await _go(site.work + Vector3.UP * 0.88, false)
 
 
 func _mod_story() -> void:

@@ -8,6 +8,7 @@ const DARK := Color("634450")
 const GREEN := Color("91ac68")
 const LEAF := Color("668d62")
 const CLOTH := Color("fff0c7")
+const STONE := Color("a99b8b")
 const HOUSE := [Color("e9c079"), Color("e6a282"), Color("76b7aa"), Color("b495c4"), Color("b7a16d")]
 const ROOF := [Color("a45a53"), Color("974b5d"), Color("486b8c"), Color("774e91"), Color("53755b")]
 
@@ -19,6 +20,7 @@ static func dress(site: IsleSite) -> void:
 	var paint := Scenery.material()
 	var k := MeshKit.new()
 	_house(k, n)
+	_porch_feet(site, k, n)
 	_show(site, k, site.home, paint, true)
 	_block(site, site.home, 2.6)
 	_lamp(site, site.home + Vector3(-1.55, 1.61, 2.77), Color("ffd29c"), 9.0, 1.3)
@@ -26,6 +28,7 @@ static func dress(site: IsleSite) -> void:
 	_jetty(site, yard)
 	_paths(site, yard)
 	_work_site(yard, site)
+	_camp(site)
 	_decoration(site, yard, rng)
 	_show(site, yard, Vector3.ZERO, paint)
 	_plants(site, rng)
@@ -49,7 +52,8 @@ static func dress(site: IsleSite) -> void:
 		_lagoon_bridge(site)
 		_lamp(site, site.ground(Vector2(-1, -4)) + Vector3.UP, Color("5cfcdf"), 13, 1.28)
 		_lamp(site, site.ground(Vector2(4, -5)) + Vector3.UP, Color("92b4ff"), 10, 0.9)
-	var fire := site.fire + Vector3(0.85, 0.16, 0.15)
+	var fire := site.fire + Vector3(0.85, 0.0, 0.15)
+	fire.y = site.world.terrain.height(fire.x, fire.z) + 0.16
 	var flame := MeshInstance3D.new()
 	flame.position = fire
 	flame.mesh = Pieces.plain("flame")
@@ -141,6 +145,33 @@ static func _entry(k: MeshKit, w: float, roof: Color) -> void:
 		k.rod(Vector3(x, -0.64, z + 1.14), Vector3(x, 2.13, z + 1.14), 0.093, 0.072, 8, WOOD)
 
 
+## The doorstep and the porch posts reach the ground wherever the hill falls away in front.
+static func _porch_feet(site: IsleSite, k: MeshKit, n: int) -> void:
+	var z := (2.08 if n == 0 else 2.33) + 0.15
+	var home := site.home
+	var low := func(x0: float, z0: float) -> float:
+		var lowest := INF
+		for dx: float in [-0.75, 0.0, 0.75]:
+			for dz: float in [-0.35, 0.0, 0.35]:
+				lowest = minf(lowest, site.world.terrain.height(home.x + x0 + dx, home.z + z0 + dz))
+		return lowest - home.y
+	var under: float = low.call(0.0, z + 0.53)
+	# Round stones under the step, and a lower step where the drop is tall.
+	if under < -0.04:
+		var tall := 0.3 - under
+		k.blob(Vector3(0, 0.02 - tall * 0.5, z + 0.5), Vector3(0.86, tall * 0.5 + 0.06, 0.5), STONE, 5, 12)
+	var front: float = low.call(0.0, z + 1.22)
+	if front < -0.3:
+		var top := front * 0.5
+		k.blob(Vector3(0, top, z + 1.22), Vector3(0.74, 0.11, 0.34), WOOD.darkened(0.06), 4, 10)
+		var tall := top - front + 0.28
+		k.blob(Vector3(0, top - 0.02 - tall * 0.5, z + 1.2), Vector3(0.62, tall * 0.5 + 0.05, 0.32), STONE.darkened(0.05), 5, 11)
+	for x: float in [-1.44, 1.44]:
+		var foot := site.world.terrain.height(home.x + x, home.z + z + 1.14) - home.y
+		if foot < -0.5:
+			k.rod(Vector3(x, foot - 0.25, z + 1.14), Vector3(x, -0.45, z + 1.14), 0.093, 0.093, 8, WOOD)
+
+
 static func _window(k: MeshKit, mid: Vector3, out: Vector3, size: float) -> void:
 	k.rod(mid - out * 0.10, mid + out * 0.11, size, size, 12, WOOD)
 	k.rod(mid + out * 0.11, mid + out * 0.21, size * 0.78, size * 0.74, 12, MeshKit.glow(Color("ffe0a3"), 0.86))
@@ -163,10 +194,17 @@ static func _jetty(site: IsleSite, k: MeshKit) -> void:
 		at.y = lerpf(top, 0.52, f)
 		k.box(at, Vector3(2.25 + sin(i * 1.9) * 0.09, 0.13, 0.53), WOOD.lightened(0.05 * (i % 3)))
 		if i in [1, 6, 10]:
+			k.rod(at + Vector3(-1.01, -0.14, 0), at + Vector3(1.01, -0.14, 0), 0.07, 0.07, 6, BARK)
 			for x: float in [-1.01, 1.01]:
 				var post := at + Vector3(x, 0, 0)
 				k.rod(post - Vector3.UP * 3.5, post + Vector3.UP * 0.52, 0.13, 0.10, 8, BARK)
 				k.rod(post + Vector3.UP * 0.34, post + Vector3.UP * 0.44, 0.133, 0.132, 8, CREAM)
+	# Two beams under the planks, the length of the jetty.
+	for x: float in [-0.78, 0.78]:
+		var a := Vector3(short.x + x, top - 0.13, short.z)
+		var b := Vector3(end.x + x, 0.52 - 0.13, end.z)
+		var along := (b - a).normalized()
+		k.rod(a - along * 0.3, b + along * 0.3, 0.075, 0.075, 6, BARK)
 	var planks := MeshKit.new()
 	var mid := Vector3(short.x, (top + 0.52) * 0.5 - 0.04, (short.z + end.z) * 0.5)
 	planks.box(mid, Vector3(2.2, 0.13, 6.6), WOOD, Basis(Vector3.RIGHT, atan2(top - 0.52, 6)))
@@ -195,23 +233,35 @@ static func _paths(site: IsleSite, k: MeshKit) -> void:
 
 
 static func _work_site(k: MeshKit, site: IsleSite) -> void:
+	var ground := site.world.terrain
 	var work := site.work + Vector3(1.15, 0, 0.2)
-	k.rod(work, work + Vector3.UP * 0.67, 0.32, 0.17, 9, BARK)
+	work.y = ground.height(work.x, work.z)
+	k.rod(work + Vector3.DOWN * 0.3, work + Vector3.UP * 0.67, 0.32, 0.17, 9, BARK)
 	k.blob(work + Vector3.UP * 0.74, Vector3(0.59, 0.10, 0.49), CREAM, 5, 11)
 	for j in 3:
 		var p := work + Vector3(j * 0.22 - 0.22, 0.86, -0.13 + 0.1 * (j % 2))
 		k.rod(p, p + Vector3.UP * (0.20 - j * 0.03), 0.106, 0.11, 9, HOUSE[site.index].lightened(j * 0.06))
 	_work_details(k, work + Vector3.UP * 0.79, site.index)
 	var fire := site.fire + Vector3(0.85, 0, 0.15)
+	fire.y = ground.height(fire.x, fire.z)
 	for j in 9:
 		var a := j * TAU / 9.0
-		k.blob(fire + Vector3(cos(a) * 0.52, 0.06, sin(a) * 0.52), Vector3(0.18, 0.13, 0.19), Color("987c6e").lightened(j * 0.013), 4, 7)
+		var stone := fire + Vector3(cos(a) * 0.52, 0.0, sin(a) * 0.52)
+		stone.y = ground.height(stone.x, stone.z) + 0.05
+		k.blob(stone, Vector3(0.18, 0.13, 0.19), Color("987c6e").lightened(j * 0.013), 4, 7)
 	for j in 4:
 		var a := j * 2.44
 		var side := Vector3(cos(a), 0, sin(a)) * 0.33
 		k.rod(fire - side, fire + side + Vector3.UP * 0.25, 0.075, 0.065, 7, BARK)
-	var seat := site.fire + Vector3(-0.32, 0, 0)
-	k.blob(seat + Vector3.UP * 0.13, Vector3(0.54, 0.19, 0.36), WOOD, 5, 10)
+	# A log to sit on, lying along the ground.
+	var ends: Array[Vector3] = []
+	for x: float in [-0.86, 0.22]:
+		var p := site.fire + Vector3(x, 0, 0)
+		ends.append(Vector3(p.x, ground.height(p.x, p.z) + 0.16, p.z))
+	k.rod(ends[0], ends[1], 0.18, 0.17, 9, WOOD)
+	for e in ends:
+		var out := (e - ends[1] if e == ends[0] else e - ends[0]).normalized()
+		k.rod(e, e + out * 0.012, 0.15, 0.15, 9, CREAM.darkened(0.12))
 
 
 static func _work_details(k: MeshKit, at: Vector3, n: int) -> void:
@@ -254,6 +304,46 @@ static func hand_prop(i: int) -> ArrayMesh:
 			k.rod(at + Vector3.FORWARD * 0.24, at + Vector3.BACK * 0.09, 0.022, 0.022, 7, CREAM)
 			k.rod(at + Vector3.FORWARD * 0.25, at + Vector3.FORWARD * 0.29, 0.022, 0.004, 6, DARK)
 	return k.commit()
+
+
+## A bedroll by the fire under a little awning: islanders sleep out, but not on the bare ground.
+static func _camp(site: IsleSite) -> void:
+	var tint: Color = HOUSE[site.index]
+	var k := MeshKit.new()
+	# +Z runs from the pillow to the feet, which point at the fire.
+	k.blob(Vector3(0, 0.03, -0.42), Vector3(0.47, 0.05, 0.9), tint.darkened(0.24), 4, 16)
+	k.blob(Vector3(0, 0.06, -0.42), Vector3(0.42, 0.055, 0.85), CLOTH.darkened(0.06), 4, 16)
+	k.blob(Vector3(0, 0.13, -1.0), Vector3(0.3, 0.08, 0.17), CREAM, 5, 10)
+	# The quilt, rolled up at the feet for the day.
+	k.rod(Vector3(-0.43, 0.17, 0.3), Vector3(0.43, 0.17, 0.3), 0.12, 0.12, 12, tint.lightened(0.06))
+	for x: float in [-0.22, 0.22]:
+		k.rod(Vector3(x - 0.035, 0.17, 0.3), Vector3(x + 0.035, 0.17, 0.3), 0.125, 0.125, 12, CREAM, false)
+	# An arched awning over the pillow end, on four poles with round tops.
+	var back := -1.34
+	var front := -0.5
+	for x: float in [-0.56, 0.56]:
+		k.rod(Vector3(x, -0.2, back), Vector3(x, 1.0, back), 0.036, 0.03, 6, WOOD)
+		k.rod(Vector3(x, -0.2, front), Vector3(x, 0.74, front), 0.036, 0.03, 6, WOOD)
+		k.blob(Vector3(x, 1.03, back), Vector3.ONE * 0.05, CREAM, 4, 7)
+		k.blob(Vector3(x, 0.77, front), Vector3.ONE * 0.05, CREAM, 4, 7)
+	var steps := 8
+	for i in steps:
+		var x0 := lerpf(-0.64, 0.64, float(i) / steps)
+		var x1 := lerpf(-0.64, 0.64, float(i + 1) / steps)
+		var arch := func(x: float) -> float: return 0.13 * cos(x / 0.64 * PI * 0.5)
+		var a := Vector3(x0, 1.0 + arch.call(x0), back - 0.08)
+		var b := Vector3(x1, 1.0 + arch.call(x1), back - 0.08)
+		var c := Vector3(x1, 0.72 + arch.call(x1), front + 0.12)
+		var d := Vector3(x0, 0.72 + arch.call(x0), front + 0.12)
+		var shade := tint.lightened(0.2) if i % 2 == 0 else CLOTH
+		k.quad_out(a, b, c, d, shade, Vector3(0, -3, 0))
+		k.quad_out(a, b, c, d, shade.darkened(0.1), Vector3(0, 3, 0))
+		var tip := (c + d) * 0.5 + Vector3(0, -0.09, 0.01)
+		k.tri(d, c, tip, shade)
+		k.tri(c, d, tip, shade.darkened(0.1))
+	var turn := site.world.terrain.lean(site.bed.x, site.bed.z, 0.7) * Basis(Vector3.UP, atan2(site.bed_face.x, site.bed_face.z))
+	_show(site, k, site.bed + Vector3.DOWN * 0.02, Scenery.material(), false, turn)
+	_block(site, site.bed - site.bed_face * 0.4, 0.9)
 
 
 static func _decoration(site: IsleSite, k: MeshKit, rng: RandomNumberGenerator) -> void:
@@ -353,15 +443,21 @@ static func _tree(site: IsleSite, at: Vector3, size: float, rng: RandomNumberGen
 		_tree_room(site, at + Vector3(0.92, y - 0.03, 0.84))
 		bole.rod(Vector3.UP * (y - 0.22), Vector3.UP * y, 2.85, 2.95, 15, WOOD)
 		for j in 10:
+			if j == 4:
+				continue          # left open where the ladder comes up
 			var a := TAU * j / 12.0
 			var p := Vector3(cos(a) * 2.84, y, sin(a) * 2.84)
 			bole.rod(p, p + Vector3.UP * 0.74, 0.067, 0.059, 6, WOOD)
 			_lantern(bole, p + Vector3.UP * 0.84, Color("edba67"), 0.105)
+		# The ladder is climbed, not bumped into, so it has no collision.
+		var climb := MeshKit.new()
 		for j in 11:
 			var p := Vector3(-2.1, 0.39 + j * 0.47, 3.7 - j * 0.09)
-			bole.rod(p + Vector3.LEFT * 0.42, p + Vector3.RIGHT * 0.42, 0.072, 0.07, 6, CREAM)
+			climb.rod(p + Vector3.LEFT * 0.42, p + Vector3.RIGHT * 0.42, 0.072, 0.07, 6, CREAM)
 		for x: float in [-2.52, -1.68]:
-			bole.rod(Vector3(x, 0, 3.73), Vector3(x, y, 2.65), 0.087, 0.087, 7, WOOD)
+			climb.rod(Vector3(x, -0.2, 3.77), Vector3(x, y + 0.05, 2.64), 0.087, 0.087, 7, WOOD)
+		_show(site, climb, at, Scenery.material())
+		site.ladders.append([at + Vector3(-2.1, 0, 3.73), at + Vector3(-2.1, y, 2.65), Vector3(2.1, 0, -2.65).normalized()])
 	_show(site, bole, at, Scenery.material(), true)
 	_show(site, crown, at, Scenery.material(0.002))
 	_block(site, at, 1.4 * size)
@@ -386,6 +482,12 @@ static func _lagoon_bridge(site: IsleSite) -> void:
 		var z := c.y - 4.1 + j * 0.74
 		var y := 1.43 + 0.45 * sin(PI * j / 11.0)
 		k.box(Vector3(c.x, y, z), Vector3(1.75, 0.14, 0.76), WOOD.lightened((j % 3) * 0.06))
+		if j < 11:
+			var y2 := 1.43 + 0.45 * sin(PI * (j + 1) / 11.0)
+			for x: float in [-0.55, 0.55]:
+				k.rod(Vector3(c.x + x, y - 0.13, z - 0.04), Vector3(c.x + x, y2 - 0.13, z + 0.78), 0.065, 0.065, 6, BARK)
+		if j % 3 == 0 or j == 11:
+			k.rod(Vector3(c.x - 0.78, y - 0.13, z), Vector3(c.x + 0.78, y - 0.13, z), 0.06, 0.06, 6, BARK)
 		for x: float in [-0.78, 0.78]:
 			if j % 3 == 0 or j == 11:
 				var p := Vector3(c.x + x, y, z)

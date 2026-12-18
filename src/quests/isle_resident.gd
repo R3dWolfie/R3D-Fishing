@@ -20,7 +20,7 @@ var _places: Array[Vector3] = []
 
 
 func _ready() -> void:
-	_places = [site.cover, site.work, site.fish, site.fire, site.cover]
+	_places = [site.bed, site.work, site.fish, site.fire, site.bed]
 	if Net.dedicated:
 		set_process(false)
 		return
@@ -135,6 +135,10 @@ func _process(_delta: float) -> void:
 		face = Vector3(0.8, 0, 0.15) if walking.is_zero_approx() else walking
 	if job == 2 and site.index == 2 and walking.is_zero_approx():
 		face = Vector3.FORWARD
+	if job in [0, 4] and walking.is_zero_approx():
+		face = site.bed_face
+		if job == 4:
+			position.y += 0.07
 	if close and job != 4:
 		face = to
 	if Vector2(face.x, face.z).length_squared() > 0.002:

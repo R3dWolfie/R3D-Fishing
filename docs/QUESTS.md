@@ -13,6 +13,10 @@ A new wish is available after a day passes. An accepted wish stays open across d
 
 At two, four, six, eight and ten hearts you get a letter. It brings seeds, a building plan, clothes, a fishing spot or news of a visit. Build a mailbox with your hammer and check it with **E**, or send for the letter from the pack while you're in the open air. Clothes appear on the Character page. The islander can visit near your bed or the pier during the day. If you're away, you can catch the visit another day.
 
+## Around the islands
+
+Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. Sit on the free end of the log by any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
+
 ## Add a quest
 
 The built-in stories are in `src/quests/isle_stories.gd`. A story has a stable ID, an islander's ID, a title, steps in order, and rewards. Give each step a unique ID within the story. Saves keep the ID of the current step. Preserve these IDs when editing lines or inserting later steps.
