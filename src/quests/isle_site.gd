@@ -9,6 +9,8 @@ const FIRE := [Vector2(-6, 9), Vector2(5, 9), Vector2(7, 11), Vector2(-5, 9), Ve
 const PLOT := [Vector2(6, 5), Vector2(10, 5), Vector2(13, 7), Vector2(4, 6), Vector2(5, 7)]
 ## Where each islander rolls out a bed, from their fire: close enough to feel it, off the paths.
 const BED := [Vector2(-2.4, 0.6), Vector2(1.8, -2.0), Vector2(-2.2, -0.4), Vector2(-1.0, -2.2), Vector2(-2.4, 0.6)]
+## A second log for visitors, across the fire from the islander's, from the middle of the fire ring.
+const GUEST_LOG := [Vector2(1.15, 0.05), Vector2(1.15, 0.05), Vector2(0.0, -1.15), Vector2(1.15, 0.05), Vector2(1.15, 0.05)]
 const FISHING := [Vector2(10, -25), Vector2(-11, -24), Vector2(-25, -8), Vector2(4, -24), Vector2(13, -23)]
 const CLUES := [{"ribbon": Vector2(6, -10)}, {"cup": Vector2(-10, -7)}, {},
 	{"tag": Vector2(7, -8), "hat": Vector2(-22.0, 12.3)}, {"measure": Vector2(-9.8, -11.0)}]
@@ -32,7 +34,7 @@ var plot: Vector3
 var secret: Vector3
 var bed: Vector3
 var bed_face := Vector3.BACK
-var seat: Vector3                  # the free end of the log by the fire
+var seat: Vector3                  # the visitors' log, across the fire from the islander
 var seat_face := Vector3.FORWARD
 var spring := Vector3.INF          # warm water to sit in, on Kettle Bank
 var ladders: Array = []            # [foot, top, inward]
@@ -57,7 +59,7 @@ func setup() -> void:
 	var ring := fire + Vector3(0.85, 0.0, 0.15)
 	bed = ground(FIRE[index] + BED[index])
 	bed_face = Vector3(ring.x - bed.x, 0.0, ring.z - bed.z).normalized()
-	seat = ground(FIRE[index] + Vector2(-0.62, 0.0))
+	seat = ground(FIRE[index] + Vector2(0.85, 0.15) + GUEST_LOG[index])
 	seat_face = Vector3(ring.x - seat.x, 0.0, ring.z - seat.z).normalized()
 	if index == 1:
 		# The pool only shows where the ground dips under its surface: soak in the deepest part.

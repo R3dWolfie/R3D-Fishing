@@ -262,6 +262,16 @@ static func _work_site(k: MeshKit, site: IsleSite) -> void:
 	for e in ends:
 		var out := (e - ends[1] if e == ends[0] else e - ends[0]).normalized()
 		k.rod(e, e + out * 0.012, 0.15, 0.15, 9, CREAM.darkened(0.12))
+	# The visitors' log across the fire, so nobody toasts behind the islander's back.
+	var side := site.seat_face.cross(Vector3.UP)
+	var guest: Array[Vector3] = []
+	for d: float in [-0.56, 0.56]:
+		var p := site.seat + side * d
+		guest.append(Vector3(p.x, ground.height(p.x, p.z) + 0.16, p.z))
+	k.rod(guest[0], guest[1], 0.18, 0.17, 9, WOOD.darkened(0.05))
+	for e in guest:
+		var out := (e - guest[1] if e == guest[0] else e - guest[0]).normalized()
+		k.rod(e, e + out * 0.012, 0.15, 0.15, 9, CREAM.darkened(0.12))
 
 
 static func _work_details(k: MeshKit, at: Vector3, n: int) -> void:

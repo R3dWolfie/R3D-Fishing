@@ -767,7 +767,9 @@ func _captain_afoot(rider: int) -> Ship:
 	press("forward", false)
 	_mark("captain_up")
 	check(await until(func() -> bool: return boat.crew[0] == rider and _seen("took_stem"), 10.0), "the crew took over the stem")
-	check(me().deck.up and me().global_position.distance_to(boat.deck_pose(me().deck.at).origin) < 0.05, "the captain still stands at the bow of the moving boat")
+	# The guest now steers, so the boat moves when its packets arrive: give the deck a frame or two to catch up.
+	check(await until(func() -> bool: return me().deck.up and me().global_position.distance_to(boat.deck_pose(me().deck.at).origin) < 0.05, 0.5),
+		"the captain still stands at the bow of the moving boat")
 	var crew: Player = world.players[rider]
 	check(await until(func() -> bool: return crew.deck.up and _seen("crew_up"), 8.0), "host sees the crew get up")
 	await wait(0.4)

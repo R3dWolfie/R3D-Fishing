@@ -226,7 +226,7 @@ func hands(p: Player) -> String:
 	return ""
 
 
-## The free end of the log by the fire, the warm spring on Kettle Bank, and the front door.
+## The visitors' log across the fire, the warm spring on Kettle Bank, and the front door.
 func _seats(p: Player, site: IsleSite) -> String:
 	if p.swimming or not (p.held_item.is_empty() or Smores.ITEMS.has(p.held_item)):
 		return ""

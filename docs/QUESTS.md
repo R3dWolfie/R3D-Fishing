@@ -15,7 +15,7 @@ At two, four, six, eight and ten hearts you get a letter. It brings seeds, a bui
 
 ## Around the islands
 
-Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. Sit on the free end of the log by any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
+Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. Sit on the log across any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
 
 ## Add a quest
 
