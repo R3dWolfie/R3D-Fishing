@@ -80,6 +80,10 @@ The **Baking** idea in Home costs $150 once you have Kitchen craft. It opens a c
 | Honey buns | flour, honey | four buns |
 | Cocoa cookies | flour, chocolate, honey | four cookies |
 | Coconut macaroons | coconut, egg, honey | four macaroons |
+| Apple pie | flour, apple, honey | a pie with a pastry lattice |
+| Cherry tart | flour, cherry, egg | a pie with a pastry lattice |
+| Lemon cake | flour, egg, lemon, honey | a round cake with lemon slices |
+| Corn bread | flour, sweetcorn | a loaf |
 
 Anything else bakes into odd buns. Taking a bake out teaches you its recipe. Right click the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
 
@@ -92,6 +96,7 @@ Hold a whole loaf, cake or pie and click a clear place at a table. It stands the
 Islanders and neighbours take bakes and slices as presents. Fig the baker adores honey cake.
 
 ![Breads, cakes, pies, buns, cookies and macaroons on two tables](cooking/bakes.webp)
+![Apple pie, cherry tart, lemon cake and corn bread from the orchard and the summer beds](cooking/fruit-bakes.webp)
 ![Wheat at every stage in a garden bed](cooking/wheat-bed.webp)
 
 ## Tests and pictures

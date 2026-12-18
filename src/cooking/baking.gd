@@ -56,6 +56,15 @@ const BAKES := {
 		"crust": "a06a43", "crumb": "c48d5c", "top": "4f2c1d", "deco": "chips"},
 	"coconut_macaroons": {"name": "Coconut macaroons", "one": "Coconut macaroon", "tin": "tray", "needs": ["coconut", "egg", "honey"], "buff": "lungs",
 		"crust": "e6b878", "crumb": "fff4e2", "top": "fffaf0", "deco": "toasted"},
+	# Fruit from the orchard and corn from the summer beds.
+	"apple_pie": {"name": "Apple pie", "slice": "Slice of apple pie", "tin": "pie", "needs": ["flour", "apple", "honey"], "buff": "full",
+		"crust": "e2a85e", "crumb": "f3d58c", "top": "f2c070", "deco": "lattice"},
+	"cherry_tart": {"name": "Cherry tart", "slice": "Slice of cherry tart", "tin": "pie", "needs": ["flour", "cherry", "egg"], "buff": "eyes",
+		"crust": "e4ad66", "crumb": "c23a4a", "top": "b3223a", "deco": "lattice"},
+	"lemon_cake": {"name": "Lemon cake", "slice": "Slice of lemon cake", "tin": "cake", "needs": ["flour", "egg", "lemon", "honey"], "buff": "lungs",
+		"crust": "d9a24f", "crumb": "fbe9a0", "top": "fff1a8", "deco": "lemons"},
+	"corn_bread": {"name": "Corn bread", "slice": "Slice of corn bread", "tin": "loaf", "needs": ["flour", "sweetcorn"], "buff": "full",
+		"crust": "d99a3c", "crumb": "f6d468", "top": "e8b04a", "deco": "score"},
 	"odd_buns": {"name": "Odd buns", "one": "Odd bun", "tin": "tray", "needs": [], "buff": "full",
 		"crust": "cf9a5e", "crumb": "eccb93", "top": "d9aa6e", "deco": "lumps"},
 }

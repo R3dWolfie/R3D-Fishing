@@ -713,11 +713,26 @@ static func _decorate(k: MeshKit, at: Vector3, bake: String, tone: Array[Color],
 				k.blob(fish, Vector3(0.07, 0.016, 0.07) * Vector3(1, 1, 1), top.lightened(0.12), 4, 9)
 				k.tri_out(fish + side * 0.06, fish + side * 0.11 + out * 0.035 + Vector3.UP * 0.004, fish + side * 0.11 - out * 0.035 + Vector3.UP * 0.004, top.lightened(0.12), fish + Vector3.DOWN)
 				k.blob(fish - side * 0.035 + out * 0.012 + Vector3.UP * 0.012, Vector3.ONE * 0.008, INK, 3, 5)
+		"lemons":
+			var wheel := at + out * 0.22 + Vector3.UP * 0.305
+			k.blob(wheel, Vector3(0.05, 0.014, 0.05), Color("f2c935"), 4, 10)
+			k.blob(wheel + Vector3.UP * 0.007, Vector3(0.039, 0.009, 0.039), Color("fff3b0"), 4, 10)
+			k.blob(wheel + out * 0.07 + Vector3.UP * 0.004, Vector3(0.014, 0.01, 0.014), Color("7fb35a"), 3, 6)
 		"lattice":
-			var across := Vector3(-out.z, 0, out.x)
-			for s: float in [0.14, 0.28]:
-				var c := at + out * s + Vector3.UP * 0.178
-				k.rod(c - across * s * 0.45, c + across * s * 0.45, 0.012, 0.012, 6, tone[0].lightened(0.1))
+			# Crossed pastry strips over the whole pie, each slice keeping its own share.
+			for along: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+				var side := Vector3(-along.z, 0, along.x)
+				for c: float in [-0.24, -0.12, 0.0, 0.12, 0.24]:
+					var run := []
+					for i in 25:
+						var p := side * c + along * (-0.36 + 0.03 * i)
+						var inside := Vector2(p.x, p.z).length() < 0.34 and absf(wrapf(atan2(p.z, p.x) - mid, -PI, PI)) < step * 0.5
+						if inside:
+							run.append(p)
+						if (not inside or i == 24) and run.size() > 1:
+							k.rod(at + run[0] + Vector3.UP * 0.178, at + run[-1] + Vector3.UP * 0.178, 0.014, 0.014, 6, tone[0].lightened(0.12))
+						if not inside:
+							run = []
 		"dust", "score", "glaze", "chips", "toasted", "lumps":
 			pass
 

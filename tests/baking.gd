@@ -254,7 +254,7 @@ func _milling() -> void:
 
 
 func _tins() -> void:
-	var wanted := {"bread_loaf": "loaf", "honey_cake": "cake", "pumpkin_pie": "pie", "honey_buns": "tray", "fish_pie": "pie"}
+	var wanted := {"bread_loaf": "loaf", "honey_cake": "cake", "pumpkin_pie": "pie", "honey_buns": "tray", "fish_pie": "pie", "apple_pie": "pie", "lemon_cake": "cake"}
 	for bake: String in wanted:
 		var needs: Array = Baking.BAKES[bake].needs.map(func(id: String) -> String: return "catch:sprat" if id == Baking.ANY_FISH else id)
 		var tin := await _mix(needs)

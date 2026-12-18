@@ -30,7 +30,7 @@ func _ready() -> void:
 	world.clock.set_process(false)
 	world.add_child(cam)
 	cam.far = 900.0
-	for scene: String in ["oven-dusk", "honey-cake", "mill-flour", "bakes", "wheat-bed", "mixing-bowl"]:
+	for scene: String in ["oven-dusk", "honey-cake", "mill-flour", "bakes", "fruit-bakes", "wheat-bed", "mixing-bowl"]:
 		if only.is_empty() or only == scene:
 			await call("_" + scene.replace("-", "_"))
 	Net.leave()
@@ -118,6 +118,19 @@ func _bakes() -> void:
 	_pose(AT + Vector3(0.0, 2.2, 2.15), AT + Vector3(0, 0.72, -0.1), 60.0)
 	await wait(0.5)
 	await _snap("bakes")
+
+
+func _fruit_bakes() -> void:
+	Clock.now = Clock.DAY * 1.30
+	world.base.load_state([
+		row(1, "dinner_table", AT, {"plates": {0: Baking.item("apple_pie", 3), 1: Baking.item("cherry_tart", 3), 2: Baking.item("lemon_cake", 3), 3: Baking.item("corn_bread", 3)}}),
+	])
+	me().teleport(AT + Vector3(0, 0, 12))
+	Controls.clean = true
+	cam.make_current()
+	_pose(AT + Vector3(0.0, 1.75, 1.45), AT + Vector3(0, 0.72, -0.05), 55.0)
+	await wait(0.5)
+	await _snap("fruit-bakes")
 
 
 func _wheat_bed() -> void:
