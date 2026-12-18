@@ -40,6 +40,9 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 	var kind := p.kind
 	if kind == "wax_lily":
 		_decor(base, root, Pieces.plain(kind), Vector3.RIGHT)
+	elif kind == BeeHouse.KIND:
+		p.parts["house"] = base._mesh(root, BeeHouse.mesh(BeeHouse.boxes(p), BeeHouse.paint(p)))
+		p.parts["shown_house"] = Vector2i(BeeHouse.boxes(p), BeeHouse.paint(p))
 	else:
 		base._mesh(root, Pieces.plain(kind))
 	match kind:
@@ -73,6 +76,19 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			for i in 3:
 				var comb := base._mesh(root, null)
 				comb.position = Vector3((i - 1) * 0.124, 0.678, 0.454)
+				p.parts.tokens.append(comb)
+			_swarm(root, p)
+		"bee_house":
+			_solid(body, Vector3(0, BeeHouse.STAND * 0.5, 0), 0.46, BeeHouse.STAND, 0.92)
+			p.parts["body"] = body
+			p.parts["walls"] = 0
+			_house_walls(p)
+			p.parts["tokens"] = []
+			for i in BeeHouse.COMBS + BeeHouse.PER_BOX * BeeHouse.MAX_BOXES:
+				var comb := base._mesh(root, null)
+				comb.position = BeeHouse.comb_spot(i)
+				comb.scale = Vector3.ONE * 0.9
+				comb.hide()
 				p.parts.tokens.append(comb)
 			_swarm(root, p)
 		_:
@@ -112,8 +128,29 @@ static func _egg(k: MeshKit) -> void:
 	k.blob(Vector3.ZERO, Vector3(0.064, 0.088, 0.062), Color("fff2d9"), 6, 10, 0.0, null, Color("d9e6cd"))
 
 
-static func _comb(k: MeshKit, grade: int) -> void:
+static func bees_of(p: Base.Piece) -> int:
+	return BEE_COUNT + walkers_of(p)
+
+
+static func walkers_of(p: Base.Piece) -> int:
+	return BeeHouse.QUEUE if p.kind == BeeHouse.KIND else 0
+
+
+## A solid for every box, added as the house grows.
+static func _house_walls(p: Base.Piece) -> void:
+	var body: StaticBody3D = p.parts.body
+	while int(p.parts.walls) < BeeHouse.boxes(p) + 1:
+		var n: int = p.parts.walls
+		_solid(body, Vector3(0, BeeHouse.STAND + BeeHouse.BOX * (n + 0.5), 0), 0.44, BeeHouse.BOX, 0.9)
+		p.parts.walls = n + 1
+
+
+static func _comb(k: MeshKit, grade: int, taste := Honey.PLAIN) -> void:
 	var tint: Color = [Color("ffd570"), Color("eea444"), Color("cf7137")][grade]
+	if taste != Honey.PLAIN:
+		tint = Honey.TINT[taste].lerp(tint, 0.25 * grade)
+		if taste == "glowcap_honey":
+			tint = MeshKit.glow(tint, 0.5)
 	k.rod(Vector3(0, 0, -0.006), Vector3(0, 0, 0.039), 0.041, 0.045, 6, tint)
 	k.rod(Vector3(0, 0, 0.039), Vector3(0, 0, 0.044), 0.028, 0.027, 6, MeshKit.glow(tint.lightened(0.17), 0.32))
 
@@ -126,9 +163,11 @@ static func _swarm(root: Node3D, p: Base.Piece) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = AnimalModels.mesh("bee", AnimalModels.bee, true)
-	mm.instance_count = BEE_COUNT
-	for i in BEE_COUNT:
+	mm.instance_count = bees_of(p)
+	for i in mm.instance_count:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
+	if p.kind == BeeHouse.KIND:
+		mat.set_shader_parameter("entrance", BeeHouse.DOOR)
 	group.multimesh = mm
 	group.material_override = mat
 	group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -158,21 +197,32 @@ static func dress(p: Base.Piece) -> void:
 				var species := FishDB.ids().find(fish)
 				p.parts.offer.mesh = FishMesh.get_mesh(species) if species >= 0 else null
 				p.parts["shown_fish"] = fish
-		"bee_hive":
+		"bee_hive", "bee_house":
+			if p.kind == BeeHouse.KIND:
+				var shown := Vector2i(BeeHouse.boxes(p), BeeHouse.paint(p))
+				if p.parts.get("shown_house") != shown:
+					p.parts["shown_house"] = shown
+					p.parts.house.mesh = BeeHouse.mesh(shown.x, shown.y)
+					_house_walls(p)
 			var combs: Array = p.data.combs
+			var tastes: Array = p.data.get("tastes", [])
 			var tokens: Array = p.parts.tokens
 			for i in tokens.size():
 				tokens[i].visible = i < combs.size()
 				if i < combs.size():
 					var grade: int = combs[i]
-					tokens[i].mesh = AnimalModels.mesh("comb%d" % grade, _comb.bind(grade))
+					var taste: String = tastes[i] if i < tastes.size() and tastes[i] is String and Honey.TINT.has(tastes[i]) else Honey.PLAIN
+					var tag := "comb%d" % grade if taste == Honey.PLAIN else "comb_%s" % taste
+					tokens[i].mesh = AnimalModels.mesh(tag, _comb.bind(grade, taste))
 			var paths: PackedVector3Array = p.data.get("flowers", PackedVector3Array())
 			var group: MultiMeshInstance3D = p.parts.swarm
 			if paths != p.parts.get("flown"):
 				p.parts["flown"] = paths
-				for i in BEE_COUNT:
-					var target := p.node.to_local(paths[i % paths.size()]) if not paths.is_empty() else ENTRANCE
-					group.multimesh.set_instance_custom_data(i, Color(target.x, target.y, target.z, 1))
+				var walkers := walkers_of(p)
+				var home := BeeHouse.DOOR if p.kind == BeeHouse.KIND else ENTRANCE
+				for i in group.multimesh.instance_count:
+					var target := p.node.to_local(paths[i % paths.size()]) if not paths.is_empty() else home
+					group.multimesh.set_instance_custom_data(i, Color(target.x, target.y, target.z, 2.0 if i < walkers else 1.0))
 		_:
 			var on: bool = p.data.get("on", true)
 			p.parts.flame.visible = on
@@ -186,7 +236,8 @@ static func swarm(p: Base.Piece, fly: bool, now: float, player: Player) -> void:
 	var angry := fly and player != null and now < float(p.data.get("grumpy", -1.0)) and not smoky
 	var paths: PackedVector3Array = p.data.get("flowers", PackedVector3Array())
 	group.visible = smoky or fly
-	group.multimesh.visible_instance_count = BEE_COUNT if smoky or angry or not paths.is_empty() else 2
+	var walkers := walkers_of(p)
+	group.multimesh.visible_instance_count = BEE_COUNT + walkers if smoky or angry or not paths.is_empty() else 2 + walkers
 	mat.set_shader_parameter("grumpy", angry)
 	if smoky != group.has_meta("puffs"):
 		if smoky:

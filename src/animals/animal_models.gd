@@ -34,6 +34,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"duck_house": _house(k)
 		"otter_den": _den(k)
 		"bee_hive": _skep(k)
+		"bee_house": BeeHouse.build(k, 0, 0)
 		"wax_lily": _lily(k)
 		"wax_lantern": _lantern(k)
 		_: return false

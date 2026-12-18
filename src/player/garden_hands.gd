@@ -88,6 +88,8 @@ func use(p: Base.Piece, go: bool) -> void:
 	hands.prompt = Garden.hint(plot, d.moisture)
 	if float(plot.get("grown", 1.0)) < 1.0:
 		hands.prompt += Greenhouse.note(who.world.base, p, plot.get("crop", ""))
+	if not is_empty and who.world.base.animals.pollinated(Garden.at(p, i)):
+		hands.prompt += "\nBees visit here, a little more at harvest"
 	var action := ""
 	var paid := ""
 	if tool == "axe" and plot.has("giant"):

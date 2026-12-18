@@ -413,6 +413,33 @@ if [ "$name" = willow ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = bees ]; then
+	# The bee suit, the bee house, bees in the garden and honey kinds, alone, then a host and a guest.
+	wait_memory() {
+		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+	}
+	run_bees() {
+		role=$1; shift
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/bees.tscn -- --role="$role" --save="$tmp/$role.json" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles="solo"
+	wait_memory
+	run_bees solo --fixed-fps 60 || bad=1
+	if [ "${1:-}" != --solo ]; then
+		roles="solo host guest"
+		wait_memory
+		run_bees host & host=$!
+		run_bees guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== bees, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = smores ]; then
 	# Cocoa, the campfire sweets, toasting and s'mores, alone, then a host and a guest.
 	wait_memory() {

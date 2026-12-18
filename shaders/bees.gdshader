@@ -24,13 +24,22 @@ void vertex() {
 	float drift = (0.08 + 0.13 * sin(PI * lap)) * smoothstep(0.0, 0.06, lap) * (1.0 - smoothstep(0.94, 1.0, lap));
 	at += vec3(cos(a) * drift, sin(a * 0.7) * drift + sin(PI * flight) * 0.74, sin(a) * drift);
 	vec3 facing = (target - entrance) * (lap < 0.5 ? 1.0 : -1.0);
+	// Bee house: a few walk up the landing board in a line and go in at the door.
+	bool walker = INSTANCE_CUSTOM.w > 1.5 && !grumpy && !smoking;
+	if (walker) {
+		float q = fract(t * 0.085 + i * 0.25);
+		vec3 board = vec3(sin(i * 2.3) * 0.06 * (1.0 - q), 0.006 - 0.016 * (1.0 - q) + abs(sin(t * 7.0 + i * 1.7)) * 0.006, 0.03 + 0.23 * (1.0 - q));
+		at = entrance + board;
+		facing = vec3(-sin(i * 2.3) * 0.06, 0.0, -0.23);
+		VERTEX *= smoothstep(1.0, 0.9, q) * smoothstep(0.0, 0.07, q);
+	}
 	if (grumpy) {
 		a = t * 3.1 + i * 0.79;
 		at = bothered_head + vec3(cos(a) * (0.6 + mod(i, 3.0) * 0.10), sin(t * 3.12 + i * 2.11) * 0.21, sin(a) * 0.69);
 		facing = vec3(-sin(a), 0.0, cos(a));
 	}
 	if (CUSTOM0.w > 0.4) {
-		float wing = sin(t * 94.0 + i * 1.13) * sign(CUSTOM0.x) * 0.76;
+		float wing = sin(t * (walker ? 31.0 : 94.0) + i * 1.13) * sign(CUSTOM0.x) * (walker ? 0.22 : 0.76);
 		VERTEX.xy = CUSTOM0.xy + spin(wing) * (VERTEX.xy - CUSTOM0.xy);
 	}
 	float yaw = atan(facing.x + 0.00001, facing.z);

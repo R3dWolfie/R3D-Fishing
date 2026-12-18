@@ -2,7 +2,8 @@ class_name AnimalHome
 ## The small records kept with each home, and the catalogue entries for them.
 
 const FIELDS := ["animal_baskets"]
-const HOMES := ["duck_house", "bee_hive", "otter_den"]
+const HOMES := ["duck_house", "bee_hive", "otter_den", "bee_house"]
+const HIVES := ["bee_hive", "bee_house"]
 const LIGHTS := ["wax_lily", "wax_lantern"]
 const BASKET := "animal_basket"
 const FOOD := ["pea", "weed", "carrot", "fibre"]
@@ -19,12 +20,13 @@ const PIECES := {
 	"duck_house": {"name": "Duck house", "tab": "Garden", "slot": "free", "size": Vector3(2.08, 1.65, 2.54), "cost": {"plank": 8, "fibre": 4, "rope": 1}, "dry": true, "about": "Set eggs in the straw nest. Room for six ducks"},
 	"otter_den": {"name": "Otter den", "tab": "Garden", "slot": "free", "size": Vector3(2.78, 1.35, 2.75), "cost": {"stone": 12, "plank": 4, "fibre": 4}, "dry": true, "about": "Leave a fish on two different days"},
 	"bee_hive": {"name": "Bee hive", "tab": "Garden", "slot": "free", "size": Vector3(1.46, 1.93, 1.25), "cost": {"plank": 5, "fibre": 10, "rope": 2}, "dry": true, "about": "Grow several kinds of flowers nearby for darker honey"},
+	"bee_house": BeeHouse.PIECE,
 	"wax_lily": {"name": "Floating lily candle", "tab": "Home", "slot": "free", "size": Vector3(0.68, 0.33, 0.68), "cost": {"beeswax": 1, "fibre": 1, "wood": 1}, "small": true, "about": "Floats on the surface of the sea"},
 	"wax_lantern": {"name": "Wax lantern", "tab": "Home", "slot": "free", "size": Vector3(0.60, 0.78, 0.60), "cost": {"beeswax": 2, "copper": 1, "glass": 1, "fibre": 1}, "small": true, "dry": true, "about": "Three beeswax lights in an amber lantern"},
 }
 const IDEAS := {
 	"ducks": {"name": "Ducks", "price": 90, "branch": "Garden", "card": Vector2i(0, 2), "pieces": ["duck_house"]},
-	"bees": {"name": "Bees", "price": 140, "branch": "Garden", "card": Vector2i(1, 2), "pieces": ["bee_hive", "wax_lily", "wax_lantern"], "recipes": ["smoke_pot"]},
+	"bees": {"name": "Bees", "price": 140, "branch": "Garden", "card": Vector2i(1, 2), "pieces": ["bee_hive", "wax_lily", "wax_lantern", "bee_house"], "recipes": ["smoke_pot", "bee_suit_folded"]},
 	"otter": {"name": "Pond otter", "price": 210, "needs": "ducks", "branch": "Garden", "card": Vector2i(2, 2), "pieces": ["otter_den"]},
 }
 const RECIPES := [
@@ -47,6 +49,7 @@ static func fresh(kind: String) -> Dictionary:
 		"duck_house": return {"pets": [], "hatching": [], "eggs": 0, "dawn": floori(day())}
 		"otter_den": return {"pets": [], "visits": 0, "last_fish": -2, "gift": "", "next_gift": 0.0}
 		"bee_hive": return {"combs": [], "nectar": 0.0, "blend": 0.0, "last_nectar": day()}
+		"bee_house": return {"combs": [], "tastes": [], "nectar": 0.0, "blend": 0.0, "last_nectar": day(), "boxes": 0, "paint": 0}
 	return {"on": true}
 
 
@@ -110,7 +113,7 @@ static func produce(p: Base.Piece, packing := false) -> Dictionary:
 		"otter_den":
 			var gift: String = p.data.gift
 			return {gift: 1} if gift else {}
-		"bee_hive": return honey(p.data.combs)
+		"bee_hive", "bee_house": return Honey.from_combs(p.data.combs, p.data.get("tastes", []))
 	return {}
 
 

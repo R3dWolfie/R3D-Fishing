@@ -19,7 +19,7 @@ static func _add(out: Array, kinds: Dictionary, id: String, at: Vector3, home: V
 		kinds[id] = int(kinds.get(id, 0)) + 1
 
 
-static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3) -> void:
+static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3, crops := []) -> void:
 	var pose: Transform3D = p.node.transform
 	match p.kind:
 		"planter", "greenhouse":
@@ -27,8 +27,10 @@ static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3
 			for i in plots.size():
 				var plot: Dictionary = plots[i]
 				var flower: String = plot.get("crop", "")
-				if plot.get("grown", 0.0) >= 0.68 and Items.LIST.get(flower, {}).has("flower"):
+				if plot.get("grown", 0.0) >= 0.68 and (Items.LIST.get(flower, {}).has("flower") or flower == "glowcap"):
 					_add(out, kinds, flower, Garden.at(p, i) + Vector3.UP * 0.32, origin)
+				elif not flower.is_empty() and plot.get("grown", 0.0) >= 0.2 and crops.size() < 4 and Garden.at(p, i).distance_squared_to(origin) <= REACH * REACH:
+					crops.append(Garden.at(p, i) + Vector3.UP * 0.42)
 		"pot", "vase":
 			var flower: String = p.data.get("flower", "")
 			if Items.LIST.get(flower, {}).has("flower"):
@@ -52,47 +54,54 @@ static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3
 static func forage(harvest: Harvest, pieces: Array[Base.Piece], origin: Vector3) -> Dictionary:
 	var found: Array = []
 	var kinds := {}
+	var crops := []
 	for p: Base.Piece in pieces:
-		_piece(found, kinds, p, origin)
+		_piece(found, kinds, p, origin, crops)
 	var cell := Vector2i(floori(origin.x / 8.0), floori(origin.z / 8.0))
 	for x in range(-2, 3):
 		for z in range(-2, 3):
 			for i: int in harvest._near.get(cell + Vector2i(x, z), []):
 				var id := harvest.kinds[i]
-				if id in Items.FLOWERS and harvest.is_there(i):
+				if (id in Items.FLOWERS or id == "glowcap") and harvest.is_there(i):
 					_add(found, kinds, id, harvest.spots[i] + Vector3.UP * 0.4, origin)
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 	var paths := PackedVector3Array()
 	var chosen := {}
+	# A bee or two goes over the crops too, but only from a hive that has flowers.
+	var flowers := MAX_TARGETS - (mini(crops.size(), 2) if not found.is_empty() else 0)
 	# Give each kind a first flight before sending more bees to the same flowers.
 	for row: Array in found:
 		if not chosen.has(row[1]):
 			chosen[row[1]] = row[0]
 			paths.append(row[0])
-			if paths.size() == MAX_TARGETS:
+			if paths.size() == flowers:
 				break
 	for row: Array in found:
-		if paths.size() >= MAX_TARGETS:
+		if paths.size() >= flowers:
 			break
 		if not paths.has(row[0]):
 			paths.append(row[0])
-	return {"paths": paths, "kinds": kinds.size(), "count": found.size()}
+	if not found.is_empty():
+		for at: Vector3 in crops.slice(0, MAX_TARGETS - paths.size()):
+			paths.append(at)
+	return {"paths": paths, "kinds": kinds.size(), "count": found.size(), "taste": Honey.taste(kinds)}
 
 
-static func fill(p: Base.Piece, now: float, count: int, kinds: int) -> bool:
+static func fill(p: Base.Piece, now: float, count: int, kinds: int, taste := Honey.PLAIN) -> bool:
 	var data := p.data
 	var today := now / Clock.DAY
 	var before: float = data.get("last_nectar", today)
 	data.last_nectar = today
 	var combs: Array = data.combs
-	if count == 0 or combs.size() >= 3 or before >= today:
+	var room := BeeHouse.room(p)
+	if count == 0 or combs.size() >= room or before >= today:
 		return false
 	# Use weather along the interval, including a night skipped by sleeping.
 	var left := maxf(before, today - 3.0)
 	var grade := clampi(kinds - 1, 0, 2)
 	var rate := 2.1 + minf(count, 16) * 0.24 + grade * 0.65
 	var changed := false
-	while left < today and combs.size() < 3:
+	while left < today and combs.size() < room:
 		var right := minf(today, left + 0.025)
 		if AnimalHome.can_fly((left + right) * 0.5 * Clock.DAY):
 			var step := (right - left) * rate
@@ -102,8 +111,18 @@ static func fill(p: Base.Piece, now: float, count: int, kinds: int) -> bool:
 			else:
 				var used: float = 1.0 - data.nectar
 				combs.append(clampi(roundi(data.blend + used * grade), 0, 2))
-				data.nectar = step - used if combs.size() < 3 else 0.0
+				_taste(data, taste)
+				data.nectar = step - used if combs.size() < room else 0.0
 				data.blend = data.nectar * grade
 				changed = true
 		left = right
 	return changed
+
+
+## Each comb remembers the honey it holds. Combs from before tastes were kept are ordinary.
+static func _taste(data: Dictionary, taste: String) -> void:
+	var tastes: Array = data.get_or_add("tastes", [])
+	while tastes.size() < data.combs.size() - 1:
+		tastes.append(Honey.PLAIN)
+	tastes.resize(data.combs.size() - 1)
+	tastes.append(taste)

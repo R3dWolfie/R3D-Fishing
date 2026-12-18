@@ -1019,6 +1019,7 @@ func stock_near(at: Vector3) -> Dictionary:
 ## Returns [] if there isn't enough.
 func split_cost(cost: Dictionary, at: Vector3) -> Array:
 	var stock := stock_near(at)
+	cost = Honey.settle(cost, Save.count, stock)      # any honey pays for honey
 	var mine := {}
 	var theirs := {}
 	for id: String in cost:

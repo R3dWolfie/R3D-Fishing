@@ -125,7 +125,8 @@ func _cocoa() -> void:
 
 func _sweets() -> void:
 	var first := Items.RECIPES.find_custom(func(r: Dictionary) -> bool: return r in Smores.RECIPES)
-	check(first == Items.RECIPES.size() - Smores.RECIPES.size(), "the new recipes come after every older one")
+	# Later additions (the bee suit) come after these, so look at what comes before.
+	check(first > 0 and Items.RECIPES[first - 1] == PetCatalogue.recipes().back(), "the new recipes come after every older one")
 	for id: String in Smores.ITEMS:
 		var mesh := Items.mesh_of(id)
 		check(mesh != null and mesh.get_aabb().size.length() > 0.3 and Hotbar.fits(id), "%s has its own model and fits the hotbar" % Items.name_of(id))
