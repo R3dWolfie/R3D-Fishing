@@ -691,6 +691,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 				return "The board has to stay dry"
 			if table == null or not KitchenRules.surface_fits(self, table, pos, yaw):
 				return "Put the board on a table or counter"
+		if kind in Baking.ON_TABLE and (table == null or is_wet(pos + Vector3.UP * 0.12) or not KitchenRules.surface_fits(self, table, pos, yaw)):
+			return "Put it on a dry table or counter"
 		if table != null:
 			if KitchenRules.clashes(self, table, kind, pos, yaw):
 				return "Leave room around the board and plates"

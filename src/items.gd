@@ -196,6 +196,7 @@ static func _static_init() -> void:
 	TOOLS.merge(DiveGear.TOOLS)
 	LIST.merge(ShipLooks.ITEMS)
 	Smores.install(LIST, CROPS, SEED_PRICES)
+	Baking.install(LIST, CROPS, SEED_PRICES)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -332,7 +333,7 @@ static func _build(id: String) -> ArrayMesh:
 		return k.commit()
 	if Larder.shape(k, id) or FindLooks.item(k, id):
 		return k.commit()
-	if SmoresLooks.item(k, id):
+	if SmoresLooks.item(k, id) or BakeLooks.item(k, id):
 		return k.commit()
 	if LIST.has(id) and LIST[id].has("charm"):
 		Cute.charm(k, LIST[id].charm)

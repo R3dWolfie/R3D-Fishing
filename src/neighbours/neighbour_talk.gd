@@ -136,6 +136,7 @@ func _stock(who: String) -> Array:
 	var row: Dictionary = NeighbourPeople.PEOPLE[who]
 	var options: Array = row.likes.duplicate()
 	options.append(row.dislike)
+	options.append_array(Baking.pack_family(row.get("adores", "")))
 	var held := Hotbar.now()
 	if Items.LIST.has(held) and not held in options:
 		options.push_front(held)
@@ -466,10 +467,11 @@ func _gift(peer: int, id: int, item: String, payment: String, session: Dictionar
 			return
 	data.gift = payment
 	days.gift_day = Clock.day()
-	_heart(peer, who, 2 if item in row.likes else 1)
+	var adored: bool = not Baking.family(item).is_empty() and Baking.family(item) == row.get("adores", "")
+	_heart(peer, who, 3 if adored else (2 if item in row.likes else 1))
 	neighbours.world.save_world()
 	_paid.rpc_id(peer, neighbours.world.isles.world_id, payment, true)
-	_chat(peer, id, NeighbourWords.line(who, "thanks"), session.stock, session.fish)
+	_chat(peer, id, Baking.ADORED_THANKS if adored else NeighbourWords.line(who, "thanks"), session.stock, session.fish)
 
 
 func _wish(peer: int, id: int, wish: int, session: Dictionary) -> void:

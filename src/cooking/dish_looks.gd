@@ -8,6 +8,8 @@ static var _dishes := {}
 
 
 static func mesh(id: String) -> ArrayMesh:
+	if id.contains(":"):
+		return BakeLooks.dish(id)
 	if not _dishes.has(id):
 		var k := MeshKit.new()
 		var row: Array = Cookbook.DISHES[id]

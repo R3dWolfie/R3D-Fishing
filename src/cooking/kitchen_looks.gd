@@ -55,7 +55,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"dinner_table":
 			_table(k)
 		_:
-			return false
+			return BakeLooks.build(k, kind)
 	return true
 
 
@@ -196,6 +196,9 @@ static func _runner(k: MeshKit) -> void:
 
 
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
+	if p.kind in Baking.PIECES:
+		BakeLooks.furnish(base, p, root, body)
+		return
 	if p.kind == "dinner_table":
 		base._mesh(root, _cached("dinner_table_wood", _table.bind(false)))
 		var cloth := base._mesh(root, _cached("dinner_table_runner", _runner), move())
@@ -358,6 +361,9 @@ static func plate_mesh(id: String) -> Mesh:
 
 
 static func dress(base: Base, p: Base.Piece) -> void:
+	if p.kind in Baking.PIECES:
+		BakeLooks.dress(base, p)
+		return
 	if p.kind == "stove":
 		_dress_stove(base, p)
 	elif p.kind == "chopping_board":
@@ -529,9 +535,10 @@ static func _vapour(k: MeshKit, bubble: bool) -> void:
 
 static func _dress_table(base: Base, p: Base.Piece) -> void:
 	var plates: Dictionary = p.data.get("plates", {})
-	if p.parts.get("seen_plates") == plates:
+	var seen := [plates, p.data.get("slices", {})]
+	if p.parts.get("seen_plates") == seen:
 		return
-	p.parts.seen_plates = plates.duplicate()
+	p.parts.seen_plates = seen.duplicate(true)
 	var root: Node3D = p.parts.get("plate_root")
 	if root == null:
 		root = Node3D.new()
@@ -542,7 +549,8 @@ static func _dress_table(base: Base, p: Base.Piece) -> void:
 	for n: int in plates:
 		if n < 0 or n >= where.size() or not Cookbook.serving(plates[n]):
 			continue
-		var m := base._mesh(root, plate_mesh(plates[n]))
+		var left: int = p.data.get("slices", {}).get(n, Baking.SLICES)
+		var m := base._mesh(root, BakeLooks.on_table(plates[n], left) if Baking.whole(plates[n]) else plate_mesh(plates[n]))
 		m.scale = Vector3.ONE * 0.44
 		m.position = where[n]
 		m.rotation.y = n * 1.53

@@ -263,7 +263,7 @@ func _held_keys() -> String:
 			if animal_keys:
 				return animal_keys
 			if Cookbook.serving(player.held_item):
-				return "LMB  Eat or serve at a table"
+				return "LMB  Set it on a table" if Baking.whole(player.held_item) else "LMB  Eat or serve at a table"
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
 			if info.has("place"):
 				return "LMB  Place    R  Turn    X  Take away"
