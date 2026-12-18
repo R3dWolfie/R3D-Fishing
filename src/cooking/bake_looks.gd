@@ -103,29 +103,24 @@ static func _oven(k: MeshKit) -> void:
 	# A round stone plinth with chubby cobbles round its middle.
 	_lathe(k, Vector3.ZERO, [Vector2(0.62, 0.0), Vector2(0.72, 0.012), Vector2(0.76, 0.07), Vector2(0.775, 0.22),
 		Vector2(0.755, 0.36), Vector2(0.70, 0.405), Vector2(0.0, 0.41)], STONE, 32)
-	for i in 18:
-		var a := TAU * (i + 0.5 * (i % 2)) / 18.0
-		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.42:
-			continue                          # leave the hearth's mouth clear
-		var y := 0.13 + 0.13 * (i % 2)
-		k.blob(Vector3(cos(a) * 0.765, y, sin(a) * 0.765), Vector3(0.105, 0.072, 0.105), COBBLE.lightened(0.08 * (i % 3)), 4, 8)
+	for row in 2:
+		for i in 22:
+			var a := TAU * (i + 0.5 * row) / 22.0
+			if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.40:
+				continue                          # leave the hearth's mouth clear
+			var y := 0.12 + 0.135 * row
+			k.blob(Vector3(cos(a) * 0.752, y, sin(a) * 0.752), Vector3(0.118, 0.068, 0.07), COBBLE.lightened(0.07 * ((i + row) % 3)), 6, 10)
 	# The dome, like a beehive, patted smooth.
 	_lathe(k, Vector3.ZERO, [Vector2(0.70, 0.40), Vector2(0.70, 0.52), Vector2(0.685, 0.70), Vector2(0.64, 0.90),
 		Vector2(0.56, 1.08), Vector2(0.44, 1.23), Vector2(0.28, 1.34), Vector2(0.12, 1.39), Vector2(0.0, 1.40)], CLAY, 36)
 	Homely._hoop(k, Vector3.UP * 0.43, 0.705, 0.035, CLAY_LIGHT, Basis.IDENTITY, 36)
-	for i in 7:
-		var a := 2.2 + i * 0.85
-		var y := 0.62 + 0.22 * (i % 3)
-		var r := 0.69 - 0.05 * (i % 3)
-		k.blob(Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.07, 0.05, 0.07), CLAY_LIGHT.lightened(0.06), 4, 7)
 	# The porch round the door, with a light clay brow.
 	var front := Basis(Vector3.RIGHT, PI * 0.5)
 	var at := Vector3(0, DOOR_Y, 0)
 	_lathe(k, at, [Vector2(0.235, 0.52), Vector2(0.31, 0.52), Vector2(0.325, 0.80), Vector2(0.305, DOOR_Z - 0.01),
 		Vector2(0.255, DOOR_Z), Vector2(0.235, DOOR_Z - 0.03), Vector2(0.235, 0.52)], CLAY, 28, 0.0, TAU, front)
-	for i in 9:
-		var a := PI * (0.08 + 0.84 * i / 8.0)
-		k.blob(at + Vector3(cos(a) * 0.33, sin(a) * 0.33, DOOR_Z - 0.10), Vector3(0.045, 0.045, 0.06), CLAY_LIGHT.lightened(0.04 * (i % 2)), 4, 7)
+	# A soft clay lip round the porch, thumbed smooth.
+	Homely._hoop(k, at + Vector3.BACK * (DOOR_Z - 0.02), 0.315, 0.04, CLAY_LIGHT, front, 30)
 	# A rack inside, seen through the window.
 	for x: float in [-0.1, -0.05, 0.0, 0.05, 0.1]:
 		k.rod(RACK + Vector3(x, -0.004, -0.1), RACK + Vector3(x, -0.004, 0.1), 0.006, 0.006, 5, IRON)
@@ -153,7 +148,7 @@ static func _oven(k: MeshKit) -> void:
 		k.blob(log_at + Vector3(0, 0, 0.172), Vector3(0.034, 0.034, 0.008), Color("e8d3a8"), 4, 8)
 
 
-## A round wooden door with a round window, iron rim, rivets and a brass knob.
+## A round wooden door with a round window, a dark rim and a brass knob.
 static func _door(k: MeshKit) -> void:
 	var front := Basis(Vector3.RIGHT, PI * 0.5)
 	var at := Vector3(0, DOOR_Y, 0)
@@ -167,9 +162,7 @@ static func _door(k: MeshKit) -> void:
 			var near := 0.15 if x == 0.0 else 0.14
 			var far := sqrt(0.255 * 0.255 - x * x) - 0.02
 			k.rod(face + Vector3(x, s * near, 0.002), face + Vector3(x, s * far, 0.002), 0.006, 0.006, 4, WOOD.darkened(0.18))
-	for i in 8:
-		var a := TAU * (i + 0.5) / 8.0
-		k.blob(face + Vector3(cos(a) * 0.232, sin(a) * 0.232, 0.008), Vector3.ONE * 0.015, BRASS.darkened(0.1), 4, 6)
+
 	k.blob(face + Vector3(0.20, -0.02, 0.03), Vector3(0.035, 0.035, 0.03), BRASS, 5, 9)
 	for y: float in [-0.16, 0.16]:
 		k.rod(face + Vector3(-0.28, y, 0.006), face + Vector3(-0.15, y, 0.006), 0.016, 0.013, 6, WOOD.darkened(0.35))
