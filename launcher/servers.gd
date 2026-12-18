@@ -147,7 +147,7 @@ func start(server: Dictionary, program: String) -> bool:
 	if run.is_empty():
 		save(server, old_meta)
 		server.phase = "Stopped"
-		error = "Could not start the server"
+		error = "Could not start the server. " + processes.error
 		changed.emit()
 		return false
 	server.run = run

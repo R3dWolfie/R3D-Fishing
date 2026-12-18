@@ -6,6 +6,8 @@ const MAC_RECEIPT := "user://programs.json"
 const ICON := "res://icon.svg"
 
 static var removing := false
+## Why the last add or remove failed, in words for the launcher's note.
+static var error := ""
 
 
 static func supported() -> bool:
@@ -37,9 +39,13 @@ static func shortcut_path() -> String:
 		return install_folder().get_base_dir().path_join("applications/r3d-fishing.desktop")
 	var output: Array = []
 	if not powershell("[Console]::WriteLine([Environment]::GetFolderPath('Programs'))", output) or output.is_empty():
+		error = "Could not find your Start menu folder. " + error
 		return ""
 	var folder := str(output[0]).strip_edges().replace("\\", "/")
-	return folder.path_join("R3D Fishing.lnk") if folder.is_absolute_path() else ""
+	if not folder.is_absolute_path():
+		error = "Could not find your Start menu folder."
+		return ""
+	return folder.path_join("R3D Fishing.lnk")
 
 
 static func files() -> PackedStringArray:
@@ -48,37 +54,75 @@ static func files() -> PackedStringArray:
 
 
 static func add() -> bool:
+	error = ""
 	var folder := install_folder()
 	if OS.get_name() == "macOS":
-		return add_mac(folder)
+		return add_mac(folder) or fail("Could not copy the launcher to your Applications folder.")
+	if not folder.is_absolute_path():
+		return fail("Could not find your user data folder.")
 	var shortcut := shortcut_path()
-	if not folder.is_absolute_path() or shortcut.is_empty() or occupied(shortcut):
-		return false
-	if DirAccess.make_dir_recursive_absolute(folder.get_base_dir()) != OK or occupied(folder):
-		return false
+	if shortcut.is_empty():
+		return fail(error)
+	if occupied(shortcut):
+		return fail("Something named %s is already in your programs." % shortcut.get_file())
+	if DirAccess.make_dir_recursive_absolute(folder.get_base_dir()) != OK:
+		return fail("Could not make the folder %s." % folder.get_base_dir())
+	if occupied(folder) and not clear_leftover(folder, shortcut.get_file()):
+		return fail("%s is already there. Remove it and try again." % folder)
 	if DirAccess.make_dir_absolute(folder) != OK:
-		return false
+		return fail("Could not make the folder %s." % folder)
 	var names := files()
 	var source := OS.get_executable_path()
-	var made := install_files(folder, names, source)
 	var staged := folder.path_join(shortcut.get_file())
-	if made:
-		made = make_shortcut(staged, folder.path_join(names[0]), folder.path_join(names[2]))
-	var hashes := {}
-	if made:
+	var problem := ""
+	if not install_files(folder, names, source):
+		problem = "Could not copy the launcher into %s." % folder
+	if problem.is_empty() and not make_shortcut(staged, folder.path_join(names[0]), folder.path_join(names[2])):
+		problem = "Could not make the shortcut. " + error
+	if problem.is_empty():
+		var hashes := {}
 		for file: String in names:
 			hashes[file] = FileAccess.get_sha256(folder.path_join(file))
-		made = LauncherCatalog.write_json(folder.path_join(RECEIPT), {"owner": LauncherLibrary.LAUNCHER,
-			"files": hashes, "shortcut": shortcut, "hash": FileAccess.get_sha256(staged)})
-	if made:
-		made = DirAccess.make_dir_recursive_absolute(shortcut.get_base_dir()) == OK and publish(staged, shortcut)
+		if not LauncherCatalog.write_json(folder.path_join(RECEIPT), {"owner": LauncherLibrary.LAUNCHER,
+				"files": hashes, "shortcut": shortcut, "hash": FileAccess.get_sha256(staged)}):
+			problem = "Could not save %s." % folder.path_join(RECEIPT)
+	if problem.is_empty() and (DirAccess.make_dir_recursive_absolute(shortcut.get_base_dir()) != OK
+			or not publish(staged, shortcut)):
+		problem = "Could not put the shortcut in %s. %s" % [shortcut.get_base_dir(), error]
 	DirAccess.remove_absolute(staged)
-	if not made:
+	if not problem.is_empty():
 		for file: String in names:
 			DirAccess.remove_absolute(folder.path_join(file))
 		DirAccess.remove_absolute(folder.path_join(RECEIPT))
 		DirAccess.remove_absolute(folder)
-	return made
+		return fail(problem.strip_edges())
+	return true
+
+
+static func fail(message: String) -> bool:
+	error = message
+	push_error("Launcher programs: " + message)
+	return false
+
+
+## A try that stopped part way can leave the folder behind. Clear it only when it holds nothing but the launcher's
+## own files, so a later try can start over.
+static func clear_leftover(folder: String, staged: String) -> bool:
+	var parent := DirAccess.open(folder.get_base_dir())
+	var dir := DirAccess.open(folder)
+	if added() or parent == null or parent.is_link(folder.get_file()) or dir == null:
+		return false
+	dir.include_hidden = true
+	var ours := Array(files()) + [RECEIPT, staged]
+	if not dir.get_directories().is_empty():
+		return false
+	for file: String in dir.get_files():
+		if file not in ours or dir.is_link(file):
+			return false
+	for file: String in dir.get_files():
+		if dir.remove(file) != OK:
+			return false
+	return DirAccess.remove_absolute(folder) == OK
 
 
 static func add_mac(app: String) -> bool:
@@ -148,8 +192,9 @@ static func publish(staged: String, shortcut: String) -> bool:
 
 
 static func remove() -> bool:
+	error = ""
 	if not added():
-		return false
+		return fail("The launcher is not in your programs.")
 	var folder := install_folder()
 	if OS.get_name() == "macOS":
 		var items: Variant = LauncherCatalog.read_json(MAC_RECEIPT).get("files")
@@ -157,27 +202,29 @@ static func remove() -> bool:
 			and LauncherMacBundle.erase_tree(folder, items) and DirAccess.remove_absolute(MAC_RECEIPT) == OK
 	var receipt := LauncherCatalog.read_json(folder.path_join(RECEIPT))
 	var shortcut := shortcut_path()
-	if shortcut.is_empty() or shortcut != receipt.get("shortcut") or receipt.get("files") is not Dictionary:
-		return false
+	if shortcut.is_empty():
+		return fail(error)
+	if shortcut != receipt.get("shortcut") or receipt.get("files") is not Dictionary:
+		return fail("%s does not match this launcher's shortcut." % folder.path_join(RECEIPT))
 	var paths := {shortcut: receipt.get("hash", "")}
 	for file: String in files():
 		paths[folder.path_join(file)] = receipt.files.get(file, "")
 	for path: String in paths:
 		var dir := DirAccess.open(path.get_base_dir())
 		if dir != null and dir.is_link(path.get_file()):
-			return false
+			return fail("%s is a link, so it was left alone." % path)
 		if occupied(path) and (str(paths[path]).length() != 64 or FileAccess.get_sha256(path) != paths[path]):
-			return false
+			return fail("%s changed since it was added, so it was left alone." % path)
 	if OS.get_name() == "Windows" and LauncherLibrary.absolute(OS.get_executable_path().get_base_dir()).nocasecmp_to(folder) == 0:
 		if occupied(shortcut) and DirAccess.remove_absolute(shortcut) != OK:
-			return false
+			return fail("Could not delete %s." % shortcut)
 		paths.erase(shortcut)
-		return remove_after_exit(folder, paths)
+		return remove_after_exit(folder, paths) or fail("Could not start PowerShell to finish removing it after the launcher closes.")
 	for path: String in paths:
 		if occupied(path) and DirAccess.remove_absolute(path) != OK:
-			return false
+			return fail("Could not delete %s." % path)
 	if DirAccess.remove_absolute(folder.path_join(RECEIPT)) != OK:
-		return false
+		return fail("Could not delete %s." % folder.path_join(RECEIPT))
 	# Leave anything someone added to the folder.
 	DirAccess.remove_absolute(folder)
 	return true
@@ -211,7 +258,17 @@ static func ps_quote(value: String) -> String:
 
 
 static func powershell(code: String, output: Array) -> bool:
-	return OS.execute("powershell.exe", ps_args(code), output) == 0
+	var code_out := OS.execute("powershell.exe", ps_args(code), output, true)
+	if code_out == 0:
+		return true
+	var said := str(output[0]).strip_edges().get_slice("\n", 0) if not output.is_empty() else ""
+	if code_out < 0:
+		error = "PowerShell did not start." if LauncherProcesses.can_start_programs() \
+			else "This computer is not letting the launcher start other programs."
+	else:
+		error = "PowerShell failed" + (": " + said if not said.is_empty() else ".")
+	push_error("Launcher PowerShell exit %d: %s" % [code_out, str(output[0]).strip_edges() if not output.is_empty() else ""])
+	return false
 
 
 static func ps_args(code: String) -> PackedStringArray:

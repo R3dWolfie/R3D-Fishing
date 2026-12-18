@@ -5,9 +5,13 @@ signal playing_changed
 
 const PLAYING := "user://launcher_playing.json"
 const TOKEN := "--launcher-run="
+const CONSOLE := "--launcher-console="
+const CONSOLE_SCRIPT := "user://launcher_console.js"
+const CONSOLE_MARK := "user://launcher_console.json"
 
 var started: Dictionary = {}
 var playing: Dictionary = {}
+var error := ""
 var test_limits := false
 var _play_check: Thread
 var _next_check := 0
@@ -28,6 +32,7 @@ func _ready() -> void:
 
 func spawn(program: String, version: String, options: PackedStringArray,
 		user_args: PackedStringArray, game := false) -> Dictionary:
+	error = ""
 	var token := Crypto.new().generate_random_bytes(16).hex_encode()
 	var args := options.duplicate()
 	args.append("--")
@@ -58,6 +63,8 @@ func spawn(program: String, version: String, options: PackedStringArray,
 			args = PackedStringArray(["--headless", "--audio-driver", "Dummy"]) + args
 		pid = create_process(program, args, game)
 	if pid <= 0:
+		error = start_problem(program)
+		push_error("Launcher could not start %s: %s" % [program, error])
 		return {}
 	started[token] = pid
 	return {"pid": pid, "token": token, "version": version}
@@ -73,6 +80,76 @@ static func create_process(program: String, args: PackedStringArray, game: bool)
 	if add_gate:
 		OS.unset_environment(LEGACY_GATE)
 	return pid
+
+
+## Says why a program did not start, as far as the launcher can tell.
+static func start_problem(program: String) -> String:
+	if not FileAccess.file_exists(program):
+		return "The program file is missing. Remove this version and install it again."
+	var file := FileAccess.open(program, FileAccess.READ)
+	if file == null:
+		if FileAccess.get_open_error() == ERR_FILE_NO_PERMISSION:
+			return "Access to the program file was denied. An antivirus may have blocked it."
+		return "The program file is in use, perhaps by an antivirus scan. Try again in a moment."
+	file.close()
+	if not can_start_programs():
+		return "This computer is not letting the launcher start other programs. Close the launcher and open it again."
+	return "The program did not start. Details are in logs/godot.log."
+
+
+static func can_start_programs() -> bool:
+	if OS.get_name() == "Windows":
+		var root := OS.get_environment("SystemRoot")
+		var shell := root.path_join("System32/cmd.exe") if not root.is_empty() else "cmd.exe"
+		return OS.execute(shell, ["/d", "/c", "rem"]) == 0
+	return OS.execute("/bin/sh", ["-c", ":"]) == 0
+
+
+## Godot 4.8 adds CREATE_BREAKAWAY_FROM_JOB to every program it starts while its own process has no console,
+## and Windows refuses the whole start when the launcher runs in a job that forbids breaking away. Programs
+## opened from Explorer can run in such a job. A launcher started from a hidden console is spared the flag,
+## so this starts a copy that way and returns a token the copy clears from CONSOLE_MARK once it runs.
+static func start_in_console() -> String:
+	if OS.get_name() != "Windows" or not OS.has_feature("template") or can_start_programs():
+		return ""
+	var args := OS.get_cmdline_args()
+	var user_args := OS.get_cmdline_user_args()
+	for arg: String in user_args:
+		if arg.begins_with(CONSOLE):
+			return ""
+	var token := Crypto.new().generate_random_bytes(16).hex_encode()
+	args.append("--")
+	args.append_array(user_args)
+	args.append(CONSOLE + token)
+	var command := '"%s"' % OS.get_executable_path().replace("/", "\\")
+	for arg: String in args:
+		# cmd expands % even inside quotes, and a quote or a final backslash would end the argument early.
+		if arg.contains('"') or arg.contains("%") or arg.ends_with("\\") or arg.contains("\n") or arg.contains("\r"):
+			push_error("Launcher could not restart with a console: unusual argument " + arg)
+			return ""
+		command += ' "%s"' % arg
+	var script := "var shell = new ActiveXObject(\"WScript.Shell\");\r\nshell.Run(%s, 0, false);\r\n" \
+		% JSON.stringify("cmd.exe /d /s /c \"%s\"" % command)
+	var file := FileAccess.open(CONSOLE_SCRIPT, FileAccess.WRITE)
+	# Windows Script Host reads UTF-16 with a byte order mark, so paths with any letters survive.
+	if file == null or not file.store_buffer(PackedByteArray([0xFF, 0xFE]) + script.to_utf16_buffer()):
+		return ""
+	file.close()
+	if not LauncherCatalog.write_json(CONSOLE_MARK, {"token": token}):
+		return ""
+	push_warning("Launcher cannot start programs from this process. Restarting it with a hidden console.")
+	if OS.shell_open(LauncherLibrary.absolute(CONSOLE_SCRIPT)) != OK:
+		DirAccess.remove_absolute(CONSOLE_MARK)
+		return ""
+	return token
+
+
+## The copy started by start_in_console tells the first launcher it is running.
+static func confirm_console() -> void:
+	var mark: Variant = LauncherCatalog.read_json(CONSOLE_MARK).get("token")
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with(CONSOLE) and mark is String and arg == CONSOLE + mark:
+			DirAccess.remove_absolute(CONSOLE_MARK)
 
 
 func play(program: String, version: String, args: PackedStringArray) -> bool:
@@ -182,7 +259,7 @@ static func alive(run: Variant, program: String, folder := "") -> bool:
 		return command == program + args or command == program + " --headless --audio-driver Dummy" + args
 	if OS.get_name() == "Windows":
 		var output: Array = []
-		var code := '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $p=Get-CimInstance Win32_Process -Filter "ProcessId=%d"; ' % pid 			+ 'if($p){[Console]::WriteLine($p.ExecutablePath);[Console]::WriteLine($p.CommandLine)}'
+		var code := '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $p=Get-CimInstance Win32_Process -Filter \'ProcessId=%d\'; ' % pid 			+ 'if($p){[Console]::WriteLine($p.ExecutablePath);[Console]::WriteLine($p.CommandLine)}'
 		if OS.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", code], output) != 0 				or output.is_empty():
 			return false
 		var lines := str(output[0]).split("\n", false, 1)

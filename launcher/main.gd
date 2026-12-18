@@ -55,6 +55,12 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	LauncherProcesses.confirm_console()
+	if not preview:
+		var token := LauncherProcesses.start_in_console()
+		if not token.is_empty() and await console_copy_started(token):
+			get_tree().quit()
+			return
 	get_tree().auto_accept_quit = false
 	get_window().min_size = Vector2i(900, 600)
 	current = ProjectSettings.get_setting("application/config/version")
@@ -77,6 +83,17 @@ func _ready() -> void:
 	draw_page()
 	if not preview:
 		boot.call_deferred()
+
+
+func console_copy_started(token: String) -> bool:
+	var until := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < until:
+		await get_tree().create_timer(0.2).timeout
+		if LauncherCatalog.read_json(LauncherProcesses.CONSOLE_MARK).get("token") != token:
+			return true
+	DirAccess.remove_absolute(LauncherProcesses.CONSOLE_MARK)
+	push_error("Launcher copy with a console did not start. Staying in this one.")
+	return false
 
 
 func boot() -> void:
@@ -128,7 +145,8 @@ func game_arguments() -> PackedStringArray:
 	var args := PackedStringArray()
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--launcher" or arg == "--launcher-test" or arg.begins_with("--launcher=") \
-				or arg.begins_with(LauncherProcesses.TOKEN) or arg.begins_with("--server=") \
+				or arg.begins_with(LauncherProcesses.TOKEN) or arg.begins_with(LauncherProcesses.CONSOLE) \
+				or arg.begins_with("--server=") \
 				or arg.begins_with("--launcher-update-trial=") or arg.begins_with("--updates=") \
 				or arg.begins_with("--updates-key=") or arg.begins_with("--play=") or arg.begins_with("--join="):
 			continue
@@ -169,7 +187,7 @@ func play(version: String, address := "", newest_request := false) -> bool:
 	if not address.is_empty():
 		args.append("--join=" + address)
 	if program.is_empty() or not await processes.play(program, version, args):
-		finish_task(library.error if not library.error.is_empty() else "Could not start the game")
+		finish_task(library.error if not library.error.is_empty() else "Could not start the game. " + processes.error)
 		return false
 	prune(version)
 	_prefetch = true
@@ -261,12 +279,16 @@ func restart_launcher(version: String) -> bool:
 	task = "launcher"
 	var program := await library.checked_program(version, true)
 	if not program.is_empty() and LauncherCatalog.write_json(TRIAL, {"version": version}):
-		var args := OS.get_cmdline_user_args()
+		var args := PackedStringArray()
+		for arg: String in OS.get_cmdline_user_args():
+			if not arg.begins_with(LauncherProcesses.CONSOLE):
+				args.append(arg)
 		args.append("--launcher-update-trial=" + version)
 		if not (await processes.spawn(program, version, [], args)).is_empty():
 			quit()
 			return true
-	finish_task("Could not start the launcher update")
+	finish_task("Could not start the launcher update. " + processes.error if not processes.error.is_empty() \
+		else "Could not start the launcher update")
 	return false
 
 
@@ -793,6 +815,8 @@ func change_programs(add: bool) -> void:
 	var ok := LauncherPrograms.add() if add else LauncherPrograms.remove()
 	note = ("Added to your programs" if add else "Removed from your programs") if ok \
 		else ("Could not add to your programs" if add else "Could not remove from your programs")
+	if not ok and not LauncherPrograms.error.is_empty():
+		note += ". " + LauncherPrograms.error
 	if ok and LauncherPrograms.removing:
 		note = "The launcher copy will be removed when it closes"
 	draw_page()
