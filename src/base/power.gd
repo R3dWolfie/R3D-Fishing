@@ -126,6 +126,9 @@ static func available() -> bool:
 
 
 static func paid_for(cost: Dictionary, paid: Dictionary, from: Dictionary) -> bool:
+	if cost.has(Honey.PLAIN):
+		paid = Honey.folded(paid)
+		from = Honey.folded(from)
 	if paid.size() > cost.size() or from.size() > cost.size():
 		return false
 	for part: Dictionary in [paid, from]:

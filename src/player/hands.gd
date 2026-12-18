@@ -216,6 +216,8 @@ func _physics_process(delta: float) -> void:
 		builder.run(piece)
 		if builder.kind or tree:
 			return
+	if BeeWear.use_held(self):
+		return
 	if player.held == "item" and Controls.tapped("reel"):
 		player.eat_held()
 	if _harvest():

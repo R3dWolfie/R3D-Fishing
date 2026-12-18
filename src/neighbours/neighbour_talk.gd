@@ -135,6 +135,8 @@ func hands(p: Player) -> String:
 func _stock(who: String) -> Array:
 	var row: Dictionary = NeighbourPeople.PEOPLE[who]
 	var options: Array = row.likes.duplicate()
+	if Honey.PLAIN in options:
+		options.append_array(Honey.ITEMS.keys())
 	options.append(row.dislike)
 	var held := Hotbar.now()
 	if Items.LIST.has(held) and not held in options:
@@ -305,6 +307,8 @@ func _banter(peer: int, record: Dictionary, fish: String, turn: int) -> String:
 			if Wardrobe.CLOTHES.has(article[0]):
 				options.append(["wear", String(Wardrobe.CLOTHES[article[0]].name).to_lower()])
 				break
+		if BeeWear.dressed(look) and posmod(turn, 3) == 1:
+			return BeeWear.remark(turn)
 	if neighbours.recent_build(record.at):
 		options.append(["build", ""])
 	for other: Dictionary in neighbours.homes.values():
@@ -312,7 +316,7 @@ func _banter(peer: int, record: Dictionary, fish: String, turn: int) -> String:
 			options.append(["company", NeighbourPeople.PEOPLE[other.who].name])
 			break
 	for kind: String in ["duck_house", "otter_den", "bee_hive", "stove"]:
-		if Pieces.LIST.has(kind) and neighbours._closest([kind], record.at, 37.0) != null:
+		if Pieces.LIST.has(kind) and neighbours._closest(AnimalHome.HIVES if kind == "bee_hive" else [kind], record.at, 37.0) != null:
 			options.append([kind, ""])
 	var choice: Array = options[posmod(turn, options.size())]
 	return NeighbourWords.line(who, choice[0], choice[1], turn / options.size())
@@ -466,7 +470,7 @@ func _gift(peer: int, id: int, item: String, payment: String, session: Dictionar
 			return
 	data.gift = payment
 	days.gift_day = Clock.day()
-	_heart(peer, who, 2 if item in row.likes else 1)
+	_heart(peer, who, 2 if Honey.likes(row.likes, item) else 1)
 	neighbours.world.save_world()
 	_paid.rpc_id(peer, neighbours.world.isles.world_id, payment, true)
 	_chat(peer, id, NeighbourWords.line(who, "thanks"), session.stock, session.fish)

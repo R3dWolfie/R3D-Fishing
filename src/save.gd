@@ -148,7 +148,7 @@ func count(id: String) -> int:
 
 func has_all(cost: Dictionary) -> bool:
 	for id: String in cost:
-		if count(id) < cost[id]:
+		if Honey.count(id, count) < cost[id]:
 			return false
 	return true
 
@@ -184,6 +184,7 @@ func take(cost: Dictionary, fish_taken: Array = []) -> bool:
 		return false
 	if not has_all(cost):
 		return false
+	cost = Honey.settle(cost, count)      # any honey pays for honey
 	var after := bag
 	var caught: Array = []
 	var keys := cost.keys()

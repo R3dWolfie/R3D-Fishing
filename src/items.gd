@@ -183,6 +183,7 @@ static var first_new_recipe := RECIPES.size() - new_recipes
 
 static func _static_init() -> void:
 	LIST.merge(Larder.ITEMS)
+	Honey.install(LIST)             # before the kitchen makes cuts of every honey
 	LIST.merge(RoomFinishes.ITEMS)
 	TOOLS.merge(RoomFinishes.TOOLS)
 	LIST.merge(AnimalHome.ITEMS)
@@ -196,9 +197,15 @@ static func _static_init() -> void:
 	TOOLS.merge(DiveGear.TOOLS)
 	LIST.merge(ShipLooks.ITEMS)
 	Smores.install(LIST, CROPS, SEED_PRICES)
+	BeeWear.install(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
+
+
+## Every jar that pays where a recipe asks for "honey". The rule itself is in Honey.
+static func honey_kinds() -> Array:
+	return Honey.kinds()
 
 
 static func add_bait_recipes() -> void:
@@ -330,7 +337,7 @@ static func _build(id: String) -> ArrayMesh:
 		return k.commit()
 	if AnimalModels.item(k, id):
 		return k.commit()
-	if Larder.shape(k, id) or FindLooks.item(k, id):
+	if Honey.jar(k, id) or BeeWear.item(k, id) or Larder.shape(k, id) or FindLooks.item(k, id):
 		return k.commit()
 	if SmoresLooks.item(k, id):
 		return k.commit()

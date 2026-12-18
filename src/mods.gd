@@ -239,6 +239,7 @@ func use(list: Array) -> void:
 	Items.RECIPES.append_array(FindData.RECIPES)
 	Items.RECIPES.append_array(PetCatalogue.recipes())
 	Items.RECIPES.append_array(Smores.RECIPES)
+	Items.RECIPES.append_array(BeeWear.RECIPES)
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():

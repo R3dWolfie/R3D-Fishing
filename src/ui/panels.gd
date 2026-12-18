@@ -395,7 +395,7 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 	var stock := world.base.stock_near(world.me.global_position)
 	var enough := true
 	for item: String in cost:
-		var have: int = Save.count(item) + stock.get(item, 0)
+		var have: int = Honey.count(item, Save.count) + Honey.count(item, func(id: String) -> int: return stock.get(id, 0))
 		var ok: bool = have >= cost[item]
 		enough = enough and ok
 		# Kept together, so a long list wraps between items and never inside one.

@@ -159,7 +159,7 @@ func nearby(at: Vector3, reach: float, kinds: Array) -> Array[Base.Piece]:
 func pollinated(at: Vector3) -> bool:
 	if not _flying or base.is_wet(at):
 		return false
-	for hive: Base.Piece in nearby(at, AnimalFlowers.REACH, ["bee_hive"]):
+	for hive: Base.Piece in nearby(at, AnimalFlowers.REACH, AnimalHome.HIVES):
 		if hive.data.get("flower_count", 0) > 0 and float(hive.data.get("smoke", -100.0)) + 2.8 <= Clock.now:
 			return true
 	return false
@@ -208,9 +208,9 @@ func _watch_players() -> void:
 		if not who.swimming and not who.frozen and hurry and drift.length_squared() < 9.0:
 			_agitated[who.id] = Engine.get_physics_frames() + ceili(0.46 * Engine.physics_ticks_per_second)
 			if _flying:
-				for hive: Base.Piece in nearby(who.eye(), 4.0, ["bee_hive"]):
+				for hive: Base.Piece in nearby(who.eye(), 4.0, AnimalHome.HIVES):
 					var d := hive.data
-					if Clock.now >= maxf(float(d.get("calm", -1.0)), float(d.get("grumpy", -1.0))) and who.eye().distance_squared_to(hive.pos + ENTRANCE_HEIGHT) <= 3.1 ** 2:
+					if Clock.now >= maxf(float(d.get("calm", -1.0)), float(d.get("grumpy", -1.0))) and who.eye().distance_squared_to(hive.pos + _entrance(hive)) <= 3.1 ** 2 and not BeeWear.dressed(BeeWear.look_of(who)):
 						_angry(hive, who.id)
 						base._tell(hive)
 
@@ -220,7 +220,7 @@ func _rushing(who: Player) -> bool:
 
 
 func _tick_home(p: Base.Piece) -> void:
-	if p.kind == "bee_hive":
+	if p.kind in AnimalHome.HIVES:
 		_bees(p)
 		return
 	var changed := _life(p)
@@ -297,21 +297,26 @@ func _life(p: Base.Piece) -> bool:
 
 
 func _bees(p: Base.Piece) -> void:
-	var at := p.pos + ENTRANCE_HEIGHT
+	var at := p.pos + _entrance(p)
 	var r := AnimalFlowers.REACH
 	var found := AnimalFlowers.forage(base.world.harvest, nearby(at, r + 1.8, AnimalFlowers.SOURCES), at)
 	var d := p.data
-	var changed: bool = d.get("flowers") != found.paths or d.get("flower_kinds") != found.kinds or d.get("flower_count") != found.count
+	var changed: bool = d.get("flowers") != found.paths or d.get("flower_kinds") != found.kinds or d.get("flower_count") != found.count or d.get("taste", Honey.PLAIN) != found.taste
 	# The old forage is what was available since the last check.
-	changed = AnimalFlowers.fill(p, Clock.now, d.get("flower_count", 0), d.get("flower_kinds", 0)) or changed
+	changed = AnimalFlowers.fill(p, Clock.now, d.get("flower_count", 0), d.get("flower_kinds", 0), d.get("taste", Honey.PLAIN)) or changed
 	d["flowers"] = found.paths
 	d["flower_kinds"] = found.kinds
 	d["flower_count"] = found.count
+	d["taste"] = found.taste
 	if changed:
 		base._tell(p)
 
 
 const ENTRANCE_HEIGHT := Vector3(0, 0.88, 0)
+
+
+static func _entrance(p: Base.Piece) -> Vector3:
+	return Vector3.UP * BeeHouse.DOOR.y if p.kind == BeeHouse.KIND else ENTRANCE_HEIGHT
 
 
 func _angry(p: Base.Piece, peer: int) -> void:
@@ -370,7 +375,7 @@ func _order(ticket: int, id: int, action: String, data: Dictionary) -> void:
 	var why := "Wait a moment"
 	var rates: Dictionary = _rate.get_or_add(peer, {})
 	var now := Engine.get_physics_frames()
-	var group := action if action in ["build", "pet", "name", "collect", "smoke", "take_down"] else "care"
+	var group := action if action in ["build", "pet", "name", "collect", "smoke", "take_down", "add_box"] else "care"
 	if now >= int(rates.get(group, 0)):
 		rates[group] = now + ceili((0.25 if group == "build" else 0.33) * Engine.physics_ticks_per_second)
 		why = _apply(who, id, action, data)
@@ -390,7 +395,7 @@ func _apply(who: Player, id: int, action: String, data: Dictionary) -> String:
 	if action in ["pet", "name", "feed_duck"] and data.has("slot"):
 		return _touch(who, p, action, data)
 	var reach := Builder.REACH if action == "take_down" else CARE_REACH
-	var at := p.pos + Vector3.UP * (0.74 if p.kind == "bee_hive" else 0.28)
+	var at := p.pos + Vector3.UP * (0.74 if p.kind in AnimalHome.HIVES else 0.28)
 	if _eye(who).distance_squared_to(at) > reach * reach:
 		return "Stand closer"
 	match action:
@@ -419,8 +424,12 @@ func _apply(who: Player, id: int, action: String, data: Dictionary) -> String:
 			if hungry < 0 or not data.get("item") in AnimalHome.FOOD:
 				return "The ducks have eaten today"
 			_feed(who, p, hungry)
+		"add_box", "paint":
+			var why := BeeHouse.change(p, action)
+			if why:
+				return why
 		"smoke":
-			if p.kind != "bee_hive" or data.get("item") != "smoke_pot" or who.held_item != "smoke_pot":
+			if not p.kind in AnimalHome.HIVES or data.get("item") != "smoke_pot" or who.held_item != "smoke_pot":
 				return "Hold a smoke pot by the hive"
 			p.data["grumpy"] = 0.0
 			p.data["bothered"] = 0
@@ -438,6 +447,8 @@ static func _payment_ok(who: Player, action: String, data: Dictionary) -> bool:
 		return false
 	if action == "leave_fish":
 		return Power.paid_for({"fish:any": 1}, paid, {})
+	if action == "add_box":
+		return Power.paid_for(BeeHouse.BOX_COST, paid, {})
 	if action in ["set_egg", "feed_duck"]:
 		var item: Variant = data.get("item")
 		if item is not String or who.held_item != item:
@@ -479,6 +490,9 @@ func _build(who: Player, data: Dictionary) -> String:
 
 func _refund(p: Base.Piece) -> Dictionary:
 	var cost := base._refund_cost(p)
+	for item: String in BeeHouse.BOX_COST:
+		if p.kind == BeeHouse.KIND and BeeHouse.boxes(p) > 0:
+			cost[item] = int(cost.get(item, 0)) + BeeHouse.BOX_COST[item] * BeeHouse.boxes(p)
 	var extra := AnimalHome.produce(p, true)
 	for item: String in extra:
 		cost[item] = int(cost.get(item, 0)) + extra[item]
@@ -505,7 +519,7 @@ func _take(who: Player, p: Base.Piece) -> String:
 	var parked := false
 	if p.kind in AnimalHome.HOMES:
 		var d := p.data
-		parked = not d.get("pets", []).is_empty() or int(d.get("visits", 0)) > 0 or p.kind == "bee_hive"
+		parked = not d.get("pets", []).is_empty() or int(d.get("visits", 0)) > 0 or p.kind in AnimalHome.HIVES
 		if parked:
 			var own := _owner(who.id)
 			if own.is_empty():
@@ -534,7 +548,7 @@ func _unpack(who: Player, p: Base.Piece) -> String:
 	var d := p.data
 	for ticket: String in pocket:
 		var card: Dictionary = pocket[ticket]
-		if card.kind != p.kind:
+		if card.kind != p.kind and not (card.kind in AnimalHome.HIVES and p.kind in AnimalHome.HIVES):
 			continue
 		var packed: Dictionary = card.data
 		if p.kind == "duck_house":
@@ -572,14 +586,16 @@ func _collect(who: Player, p: Base.Piece) -> String:
 	match p.kind:
 		"duck_house": p.data.eggs = 0
 		"otter_den": p.data.gift = ""
-		"bee_hive":
-			if Clock.now >= float(p.data.get("calm", -1.0)) and AnimalHome.can_fly(Clock.now):
+		"bee_hive", "bee_house":
+			var suited := BeeWear.dressed(BeeWear.look_of(who))
+			if not suited and Clock.now >= float(p.data.get("calm", -1.0)) and AnimalHome.can_fly(Clock.now):
 				if _rushing(who):
 					_angry(p, who.id)
 					base._tell(p)
 				if Clock.now < float(p.data.get("grumpy", -1.0)):
 					return "Wait for the bees to settle"
 			p.data.combs.clear()
+			p.data.get("tastes", []).clear()
 	base._tell(p)
 	base._give.rpc_id(who.id, goods)
 	return ""
@@ -728,8 +744,8 @@ func _pet_seen(id: int, slot: int, at: float, reaction: int) -> void:
 
 
 func _voice(p: Base.Piece, at: Vector3, pitch: float) -> void:
-	var key: String = {"duck_house": "duck_talk", "otter_den": "otter_chirp", "bee_hive": "bee_hum"}[p.kind]
-	Sfx.play_at(key, at, -22.0 if p.kind == "bee_hive" else -16.0, pitch, AnimalView.SOUND_REACH)
+	var key: String = {"duck_house": "duck_talk", "otter_den": "otter_chirp", "bee_hive": "bee_hum", "bee_house": "bee_hum"}[p.kind]
+	Sfx.play_at(key, at, -22.0 if p.kind in AnimalHome.HIVES else -16.0, pitch, AnimalView.SOUND_REACH)
 
 
 func _actor_pose(p: Base.Piece, i: int) -> void:
@@ -786,15 +802,16 @@ func refresh_view(at: Vector3) -> void:
 			actor_node.show()
 	for p: Base.Piece in _swarms:
 		p.parts.swarm.hide()
-	_swarms = nearby(at, VIEW + 7.0, ["bee_hive"])
+	_swarms = nearby(at, VIEW + 7.0, AnimalHome.HIVES)
 	var now := Clock.now
 	for p: Base.Piece in _swarms:
 		AnimalView.swarm(p, _flying, now, base.world.players.get(p.data.get("bothered", 0)))
+	BeeWear.refresh_rests(base.world, self, _flying, now)
 	if now >= _sound_at or _sound_at - now > 13.6:
 		_sound_at = now + 8.0 + fposmod(now * 0.063, 5.5)
 		if not Clock.is_night():
 			for p: Base.Piece in nearby(at, AnimalView.SOUND_REACH, AnimalHome.HOMES):
-				if p.kind == "bee_hive" and _flying and p.data.get("flower_count", 0) > 0 or not p.data.get("pets", []).is_empty():
+				if p.kind in AnimalHome.HIVES and _flying and p.data.get("flower_count", 0) > 0 or not p.data.get("pets", []).is_empty():
 					_voice(p, p.pos + Vector3.UP * 0.5, 0.92 + fposmod(now * 0.03, 0.27))
 					break
 

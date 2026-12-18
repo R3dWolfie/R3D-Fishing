@@ -10,6 +10,7 @@ const FOODS := {
 	"coconut": Color("fff0d8"), "egg": Color("f9d27c"), "honey": Color("ecad3f"),
 	"crab": Color("e67b69"), "shrimp": Color("ff9d87"), "mussel": Color("746a97"),
 	"sea_salt": Color("f5ece0"),
+	"lavender_honey": Color("c4a6e0"), "sunflower_honey": Color("e58d12"), "bluebell_honey": Color("a9c2e6"), "spire_honey": Color("d27a36"), "glowcap_honey": Color("9d72e0"),
 }
 const PREP_PAN := "prep_pan"
 const PAN_RECIPE := {"at": "workbench", "gives": PREP_PAN, "cost": {"copper": 1, "plank": 1}}
@@ -74,7 +75,7 @@ static func meal(recipe: String, stars: int) -> String:
 
 
 static func pick(vessel: String, contents: Array) -> String:
-	var ingredients: Array = contents.map(func(it: Dictionary) -> String: return it.id)
+	var ingredients: Array = contents.map(func(it: Dictionary) -> String: return Honey.plain(it.id))
 	ingredients.sort()
 	for key: String in DISHES:
 		var spec: Array = DISHES[key]

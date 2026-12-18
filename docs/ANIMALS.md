@@ -28,6 +28,28 @@ Look at the house and press **E** to take the eggs. Grown ducks lay most morning
 
 Walk up to the hive and press **E** once it has at least one full comb. It can hold up to three. Running or jumping close by can stir up the bees. They'll buzz around your head for a bit. Make a **Smoke pot** at a campfire or workbench. Hold it and left-click the hive to settle the bees. The bees go inside at night and in the rain.
 
+### Honey that tastes of its flowers
+
+![A row of honey jars, each in its own colour](animals/honey-jars.webp)
+
+When one kind of flower makes more than half of a hive's patch, its combs fill with that flower's honey: **lavender honey** (pale violet), **sunflower honey** (deep gold), **bluebell honey**, **honey spire honey**, and **glowcap honey**, which glows a little in the jar. Glowcaps in beds or in the wild count as blooms. A mixed patch gives **wildflower honey**. Each kind has its own jar and is worth a little more than wildflower honey. Any honey works wherever a recipe asks for honey: at the campfire, in s'mores, in the kitchen's pans and pots, and as a present for a neighbour who likes honey.
+
+### The bee house
+
+![A stack of pastel bee boxes with a little roof among lavender, sunflowers and carrots](animals/bee-house.webp)
+
+The **Bee house** comes with the Bees idea. It is a stack of painted boxes with a little roof, a landing board and a tiny door where a few bees queue to go in. It holds five combs. Look at it with the hammer and left-click to add a box for 4 planks: each box holds two more combs and the house stands taller, up to three added boxes. Right-click it to paint it the next colour: mint, butter, blush, sky, lilac, peach, or patchwork. Every full comb shows as a small window in its box, in the colour of its honey ([a closer look at the door](animals/bee-house-door.webp)). Taking it down gives back the planks of every box.
+
+Bees fly from every working hive to the open blooms around it, and now and then over the crops nearby. Look at a bed they visit and it says so: those crops give a little more at harvest.
+
+### The bee suit
+
+![Animals of every shape in round cream bee suits with veiled hats](animals/bee-suits.webp)
+
+With the Bees idea, sew a **Bee suit** at the sewing table from 2 beeswax, 8 fibre and a rope. Hold it and left-click to put it on. It stays in your wardrobe: a puffy suit with a yellow pocket and a bee patch, a round hat with a veil, chunky mittens and boots, each in a colour of your choosing. In the suit or under the veil the bees never get stirred up by you, and you can take combs without smoke. Near a working hive a bee sometimes lands on the veiled hat for a rest. Neighbours notice the suit too. It fits every animal and shape ([more of them](animals/bee-shapes.webp)).
+
+![A bee resting on a veiled hat](animals/bee-on-hat.webp)
+
 ![A wax lantern on a bank beside floating flower candles](animals/wax-lights.webp)
 
 Make a **Candlestick** with beeswax and fibre at the workbench. The hammer's **Home** tab has the **Floating lily candle** for open water and the **Wax lantern** for land or a table. Press **E** on a candle to light it or put it out.
@@ -38,4 +60,4 @@ Make a **Candlestick** with beeswax and fibre at the workbench. The hammer's **H
 
 Take a home down with **X** while holding the hammer. You get back the building materials and what was ready to collect. The animals go into a basket in your pack. Build a matching home in the same world, hold the basket and left-click the home. Names and ages travel with the animals. When hungry, ducks and otters still stay near home and can be petted.
 
-Run the solo and co-op tests with `flock /tmp/r3d-fishing-coop.lock tools/test.sh animals`. The picture stage runs on a hidden display with `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/animals animals`.
+Run the solo and co-op tests with `flock /tmp/r3d-fishing-coop.lock tools/test.sh animals` and `flock /tmp/r3d-fishing-coop.lock tools/test.sh bees`. The picture stages run on a hidden display with `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/animals animals` and `... docs/animals bees`.

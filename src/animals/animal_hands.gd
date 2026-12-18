@@ -74,15 +74,38 @@ static func home(hands: Hands, p: Base.Piece, use: bool) -> bool:
 				hands.prompt = "E  Leave your least valuable fish"
 				if use:
 					_say(hands, animals.order(p.id, "leave_fish", {}, {"fish:any": 1}))
-		"bee_hive":
-			hands.prompt = "Bee hive"
+		"bee_hive", "bee_house":
+			var room := BeeHouse.room(p)
+			hands.prompt = Pieces.LIST[p.kind].name
 			if d.combs.size() > 0:
-				hands.prompt = "E  Take honey and wax    %d of 3 combs" % d.combs.size()
-				if d.combs.max() > 0:
+				hands.prompt = "E  Take honey and wax    %d of %d combs" % [d.combs.size(), room]
+				var taste: String = d.get("tastes", [Honey.PLAIN]).back() if not d.get("tastes", []).is_empty() else Honey.PLAIN
+				if taste != Honey.PLAIN:
+					hands.prompt += "\n" + Honey.name_of(taste)
+				elif d.combs.max() > 0:
 					hands.prompt += "\nDark honey"
 			elif d.get("flower_count", 0) == 0:
 				hands.prompt += "\nGrow flowers within 14 m"
-			if Clock.now < float(d.get("grumpy", -1.0)) and AnimalHome.can_fly(Clock.now):
+			elif d.get("taste", Honey.PLAIN) != Honey.PLAIN:
+				hands.prompt += "\nThe bees are making %s" % Honey.name_of(d.taste).to_lower()
+			var suited := BeeWear.dressed(Save.look_of_me)
+			if p.kind == BeeHouse.KIND:
+				if who.building() and hands.builder.kind.is_empty():
+					hands.keys = "LMB  Add a box, %d planks" % BeeHouse.BOX_COST.plank if BeeHouse.boxes(p) < BeeHouse.MAX_BOXES else "The house is as tall as it goes"
+					if Controls.tapped("reel") and BeeHouse.boxes(p) < BeeHouse.MAX_BOXES:
+						if Save.has_all(BeeHouse.BOX_COST):
+							_say(hands, animals.order(p.id, "add_box", {}, BeeHouse.BOX_COST))
+						else:
+							_say(hands, "Bring %d planks" % BeeHouse.BOX_COST.plank)
+						return true
+				elif not who.building():
+					hands.prompt += "    RMB  " + BeeHouse.PAINT_NAMES[(BeeHouse.paint(p) + 1) % BeeHouse.PAINT_NAMES.size()]
+					if Controls.tapped("pick_piece"):
+						_say(hands, animals.order(p.id, "paint"))
+						return true
+			if suited and d.combs.size() > 0:
+				hands.prompt += "\nYour suit keeps the bees calm"
+			elif Clock.now < float(d.get("grumpy", -1.0)) and AnimalHome.can_fly(Clock.now):
 				hands.prompt = "The bees need a moment"
 			elif Clock.is_night():
 				hands.prompt += "\nBees are asleep"
@@ -102,6 +125,8 @@ static func home(hands: Hands, p: Base.Piece, use: bool) -> bool:
 
 
 static func keys(item: String) -> String:
+	if item == BeeWear.FOLDED:
+		return BeeWear.keys(item)
 	if item == AnimalHome.BASKET:
 		return "LMB  Open at an animal home"
 	if item == "smoke_pot":
