@@ -50,7 +50,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind not in ["sign", "animal_name"]) or kind in ["workbench", "pack", "build", "station"]:
+		if (which == id and kind not in ["sign", "animal_name"]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
@@ -63,6 +63,14 @@ func _ready() -> void:
 	world.shipyard.said.connect(func(words: String) -> void:
 		if kind in ["dock", "basket", "ship_looks", "boat_chest"]:
 			_try(words))
+
+
+## Only pieces near enough to lend from a chest can change these windows. A rebuild takes
+## a few milliseconds, too much for every machine and planter in a big shared world.
+func _near_me(which: int) -> bool:
+	var p: Base.Piece = world.base.pieces.get(which)
+	var me := world.me
+	return p == null or me == null or p.pos.distance_squared_to(me.global_position) < (Base.NEARBY + 6.0) * (Base.NEARBY + 6.0)
 
 
 func open(what: String, piece := 0) -> void:
@@ -1076,6 +1084,7 @@ func _goal() -> void:
 			g.request_light.rpc_id(1)
 			close())
 		col.add_child(b)
+	FirstSteps.fill(col, world)
 
 
 ## Flowers to paint with, or to put in a pot.
