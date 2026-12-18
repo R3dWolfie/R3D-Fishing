@@ -6,8 +6,8 @@ var head: Node3D
 var critter: Critter
 var speaker: Player
 var compact := false
-var bubble: Label3D
-var _paper: Sprite3D
+var bubble: SpeechBubble
+var _page_of := {}                # words said so far: the whole page they grow into
 var _line: Talk.Phrase
 var _out: Node
 var _playback: AudioStreamPlaybackPolyphonic
@@ -33,10 +33,27 @@ func say(text: String, look: Dictionary, db: float) -> void:
 	_next = 0
 	if head != null and Settings.now.bubbles:
 		_make_bubble()
+		_pages(line)
 	set_process(true)
 	# The next tick also lets a new spatial stream register with the mixer.
 	if _audible():
 		_open_audio()
+
+
+## A page fills word by word; each step is the start of the last one.
+func _pages(line: Talk.Phrase) -> void:
+	_page_of.clear()
+	var steps: Array[String] = []
+	for beat: Talk.Beat in line.beats:
+		if beat.words.is_empty():
+			continue
+		if not steps.is_empty() and not beat.words.begins_with(steps[-1]):
+			for step in steps:
+				_page_of[step] = steps[-1]
+			steps.clear()
+		steps.append(beat.words)
+	for step in steps:
+		_page_of[step] = steps[-1]
 
 
 func _audible() -> bool:
@@ -67,26 +84,7 @@ func _open_audio() -> void:
 func _make_bubble() -> void:
 	if bubble != null:
 		return
-	_paper = Sprite3D.new()
-	_paper.texture = Talk.paper
-	_paper.pixel_size = 0.013 if compact else 0.021
-	_paper.render_priority = -1
-	_paper.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_paper.position.y = 2.19 if compact else 2.50
-	_paper.visible = false
-	get_parent().add_child(_paper)
-	bubble = Label3D.new()
-	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bubble.position.y = 2.25 if compact else 2.59
-	bubble.font_size = 38
-	bubble.outline_size = 0
-	bubble.pixel_size = 0.0035 if compact else 0.005
-	bubble.width = 460
-	bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bubble.modulate = Color("213345")
-	bubble.render_priority = 1
-	bubble.visible = false
-	get_parent().add_child(bubble)
+	bubble = SpeechBubble.make(get_parent(), 2.25 if compact else 2.62)
 
 
 func stop() -> void:
@@ -98,7 +96,6 @@ func stop() -> void:
 	if bubble != null:
 		bubble.hide()
 		bubble.text = ""
-		_paper.hide()
 	if critter != null:
 		critter.talking = 0.0
 
@@ -115,6 +112,7 @@ func _process(delta: float) -> void:
 		beat = _line.beats[_next]
 		_next += 1
 		if bubble != null and not beat.words.is_empty():
+			bubble.whole = _page_of.get(beat.words, beat.words)
 			bubble.text = beat.words
 	if beat != null and _playback != null:
 		_playback.play_stream(Talk.clip_for(_line.animal, beat.slot), 0.0, _db + beat.db, beat.pitch)
@@ -124,7 +122,6 @@ func _process(delta: float) -> void:
 		critter.talking = sin(phase * PI) * current.loud
 	if bubble != null:
 		bubble.visible = Settings.now.bubbles and not Controls.clean and not bubble.text.is_empty()
-		_paper.visible = bubble.visible
 	if _time >= _line.duration + (0.9 if head != null else 0.0):
 		stop()
 		return
