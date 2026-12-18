@@ -784,6 +784,8 @@ func _shop() -> void:
 	var list := _list(col)
 	list.add_child(grid)
 	for item: String in Items.SEED_PRICES:
+		if not Ideas.has(Items.LIST.get(item, {}).get("idea", "")):
+			continue                    # saplings wait for their idea
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(row)

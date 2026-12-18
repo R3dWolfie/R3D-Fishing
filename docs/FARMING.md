@@ -12,6 +12,64 @@ Glow bait grows under water. Glowcaps grow in the dark. Switch off a crop's mod 
 
 [See the garden and the five stages of each crop](garden).
 
+## A whole bed at once
+
+A quick press still does one place. Keep the key down and it carries on through the rest of the bed, one place after another with a little pop each, while a ring round the middle of the screen fills up:
+
+- **Hold E** picks every ripe crop and pulls every weed. Plants still growing stay in the ground.
+- **Hold left mouse** with seeds plants every free patch of loose earth, while you have seeds.
+- **Hold left mouse** with the hoe loosens all the firm earth.
+
+Let go to stop. If a place can't be done, it is left as it was, the seed comes back to your pack and the rest carry on.
+
+Looking at a bed, the last line says what the whole bed needs right now: how many crops are ripe, weeds, water, or that it is waiting for warmer days.
+
+## Crops for the seasons
+
+Each season has a crop that loves it. It grows about a third faster in the season it loves, and its seed packet in the shop says which one.
+
+| Crop | Loves | Notes |
+|---|---|---|
+| Radish | Spring | Very quick, low round leaves and pink roots |
+| Sweetcorn | Summer | Tall and swaying. Slow outside in winter, like tomatoes |
+| Kale | Winter | Keeps growing in the cold, even outside |
+| Pumpkin | Autumn | Already in the shop. Slow outside in winter |
+
+Looking at a growing crop says when it is loving its season, or when it is waiting for warmer days. A roof, a skylight or a greenhouse keeps the cold off.
+
+![Sweetcorn, radishes and kale](garden/new-crops.webp)
+
+## Fruit trees
+
+Buy the **Orchard** idea in the Garden branch, after the flower garden, for $110. The shop then sells apple ($35), cherry ($40) and lemon ($50) saplings. Click one in your pack and plant it on open ground, like a palm or pine sapling.
+
+A sapling grows over two or three days: young, then a round crown. Grown trees follow the seasons:
+
+- **Spring**: big soft blossom, white on apples and lemons, pink on cherries. Bees count a tree in blossom as flowers.
+- **Summer and autumn**: fruit ripens a little at a time, up to six apples, eight bunches of cherries or five lemons. Apple leaves turn gold and cherry leaves red in autumn.
+- **Winter**: apples and cherries rest with bare branches and snow. Lemons are evergreen and keep their fruit, but grow no new ones until spring.
+
+Look at a tree with fruit and press **E** to shake it. The fruit tumbles down, rolls a little and hops into your pack, with one more if bees are busy nearby. The hammer's X takes a tree out and gives the sapling back. An axe only takes out young ones, so a stray swing never fells a grown tree.
+
+Apples, cherries and lemons are food. In the kitchen they make **Baked apples with honey** (pan), **Cherry compote** (pot) and **Lemon sprat** (pan). Sweetcorn and potatoes make **Sweetcorn chowder** (pot), kale and radishes a **Kale and radish fry** (pan).
+
+![An orchard in spring blossom](garden/orchard-spring.webp)
+![The same trees heavy with fruit in summer](garden/orchard-summer.webp)
+![Gold and red leaves in autumn](garden/orchard-autumn.webp)
+![Bare branches and snow in winter, the lemon tree still green](garden/orchard-winter.webp)
+
+## Farm stand
+
+Buy the **Farm stand** idea in the Garden branch for $60, then build it from the Garden tab with 6 planks, 6 fibre and a rope. It is a little stall with a striped awning and three baskets.
+
+Hold something you grew, gathered, baked or cooked and click the stand to put one in a basket. Hold the button to keep going. Each basket holds eight of one thing. Now and then a neighbour or a visiting islander walks up and buys one thing. The price is what the shop asks plus a bit, or what it would be worth there, and the stand shows it before you put anything out.
+
+The coins wait in the tin for whoever put that thing out, so friends can sell from the same stand. Press **E** to take your coins, or, when the tin has none for you, to take your goods back. Buyers only come while somebody is in the world, and a stand never sells more than it holds. Empty the baskets and the tin before taking it down.
+
+![The farm stand with full baskets](garden/farm-stand.webp)
+
+Run `tools/test.sh farming` for all of this alone and with a host and a guest. `tools/shots.sh docs/garden farming` takes the pictures.
+
 ## Greenhouse
 
 Buy the **Greenhouse** idea in the Garden branch, after the flower garden, for $120. Build it from the Garden tab of the hammer with 6 planks and 10 glass, on open ground or a floor. It is a little glasshouse with a round door. Look at the door and press E to open or close it, then walk in down the path.

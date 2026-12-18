@@ -41,7 +41,9 @@ Each season a few kinds of fish come to the hook a little sooner. Every fish can
 | Autumn | Grumpfish, Beadle, Noodle eel |
 | Winter | Blind loach, Moonjaw, Lantern gob |
 
-In winter, crops in the open grow more slowly: tomatoes, pumpkins, sunflowers, peas, peachblooms and honey spires take a quarter longer, the rest a little longer. A roof or a skylight over the bed keeps them growing at their usual pace. In spring the wild flowers grow a little faster.
+In winter, crops in the open grow more slowly: tomatoes, pumpkins, sweetcorn, sunflowers, peas, peachblooms and honey spires take a quarter longer, the rest a little longer. A roof or a skylight over the bed keeps them growing at their usual pace. In spring the wild flowers grow a little faster.
+
+Some crops love one season and grow about a third faster in it: radishes in spring, sweetcorn in summer, pumpkins in autumn and kale in winter, even out in the cold. Fruit trees blossom in spring, carry fruit in summer and autumn and stand bare in winter, apart from lemons, which stay green. [Farming](FARMING.md#crops-for-the-seasons) has more.
 
 ## Festivals
 

@@ -1,7 +1,7 @@
 class_name AnimalFlowers
 ## Uses the actual planted and wild flowers, with the same reach for flight and harvest.
 
-const SOURCES := ["planter", "greenhouse", "flower_bed", "pot", "vase", "rose_trellis", "arch", "frog_pond"]
+const SOURCES := ["planter", "greenhouse", "flower_bed", "pot", "vase", "rose_trellis", "arch", "frog_pond"] + Orchard.KINDS
 const REACH := AnimalHome.FLOWER_REACH
 const MAX_TARGETS := 8
 
@@ -49,6 +49,15 @@ static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3
 			for i: int in [1, 3]:
 				var a := i * TAU / 5.0 + 0.28
 				_add(out, kinds, "water_lily", pose * Vector3(cos(a) * 0.55, 0.33, sin(a) * 0.47), origin)
+		_:
+			_blossom(out, kinds, p, origin)
+
+
+## Fruit trees in spring blossom count as flowers, a few spots round each crown.
+static func _blossom(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3) -> void:
+	if Orchard.is_tree(p.kind):
+		for at: Vector3 in Orchard.blossom_spots(p):
+			_add(out, kinds, Orchard.BLOSSOM[p.kind], at, origin)
 
 
 static func forage(harvest: Harvest, pieces: Array[Base.Piece], origin: Vector3) -> Dictionary:

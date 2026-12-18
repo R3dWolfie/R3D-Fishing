@@ -1,7 +1,8 @@
 class_name Trees
 ## Trees stand on the ground and grow with the rest of the base.
 
-const SECONDS := {"tree_palm": 480.0, "tree_pine": 600.0}
+## Fruit trees grow by game days instead, in orchard.gd; they're here so they plant like the rest.
+const SECONDS := {"tree_palm": 480.0, "tree_pine": 600.0, "tree_apple": 0.0, "tree_cherry": 0.0, "tree_lemon": 0.0}
 const SPACING := 1.6
 const TRUNK_HEIGHT := 4.0
 const PICK_LAYER := 4
@@ -72,6 +73,9 @@ static func blocks_floor(p: Base.Piece, at: Vector3) -> bool:
 
 
 static func dress(base: Base, p: Base.Piece) -> void:
+	if Orchard.is_tree(p.kind):
+		OrchardLooks.dress(base, p)
+		return
 	var next := stage(p)
 	var before: int = p.parts.get("stage", -1)
 	if before == next:

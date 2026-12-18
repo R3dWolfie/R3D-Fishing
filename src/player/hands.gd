@@ -536,6 +536,8 @@ func _harvest() -> bool:
 
 
 func _use_tree(p: Base.Piece) -> bool:
+	if Orchard.is_tree(p.kind):
+		return FarmHands.tree(self, p)
 	var stage := Trees.stage(p)
 	if stage == 3:
 		if player.building() and Controls.tapped("take_down"):
@@ -682,6 +684,8 @@ func _use_piece(p: Base.Piece) -> bool:
 			_use_planter(p, go)
 		"compost_bin":
 			garden.use(p, go)
+		FarmStand.KIND:
+			FarmHands.stand(self, p, go)
 		"trap":
 			var n: int = d.get("fish", []).size()
 			var room := mini(n, Save.fish_room())

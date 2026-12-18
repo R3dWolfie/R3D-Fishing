@@ -76,6 +76,7 @@ var water := Waterworks.new()
 var animals := Animals.new()
 var _pet_fish_views := PetFish.new()
 var kitchen := Kitchen.new()
+var stand := FarmStand.new()
 var _animated := {}
 var _making := Making.new()
 var cleared := {}                 # cells where a floor is set into the ground
@@ -120,6 +121,9 @@ func _ready() -> void:
 	add_child(animals)
 	kitchen.name = "Kitchen"
 	add_child(kitchen)
+	stand.name = "FarmStand"
+	stand.base = self
+	add_child(stand)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -800,10 +804,12 @@ func why_keep(id: int) -> String:
 	var kitchen_why := KitchenRules.guarded(p)
 	if not kitchen_why.is_empty():
 		return kitchen_why
-	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
+	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
 		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
 		return "Empty it first"
+	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
+		return "Empty the baskets and the tin first"
 	if not p.data.get("out", {}).is_empty() or not p.data.get("queue", []).is_empty():
 		return "Empty it first"
 	if p.kind == "trap" and not p.data.get("fish", []).is_empty():
@@ -1295,6 +1301,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if (not p.local and power.limited(peer, "garden build")) or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
+	if kind == FarmStand.KIND:
+		if not Power.paid_for(cost, paid, from):
+			return
+		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	if kind in Cookbook.PIECES:
 		if not Power.paid_for(cost, paid, from):
 			return
@@ -1319,8 +1331,9 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"lamp", "moon_lamp", "candle", "work_light": data = {"on": true}
 		"sign": data = {"text": ""}
 		"figurine": data = {"species": 0}
-		"tree_palm", "tree_pine": data = {"grown": 0.0}
+		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon": data = {"grown": 0.0}
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
+		FarmStand.KIND: data = FarmStand.fresh()
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
 		"castle":
@@ -1374,7 +1387,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and p.kind in Garden.PIECES and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -1456,6 +1469,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if p != null and AnimalHome.managed(p.kind):
 		return
+	if what.begins_with("stand_"):
+		stand.request(peer, p, who, what, with)
+		return
 	if what == "garden":
 		var serial: Variant = with.get("serial")
 		if serial is int and serial > 0:
@@ -1476,6 +1492,11 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		if what == "toggle":
 			return
 		_refund.rpc_id(peer, with.get("paid", {}), "It's gone")
+		return
+	if what == "shake" and Orchard.is_tree(p.kind):
+		var shook := Orchard.shake(self, p, who, peer)
+		if shook:
+			_refund.rpc_id(peer, {}, shook)
 		return
 	if Trees.SECONDS.has(p.kind) or ShipDock.is_dock(p.kind):
 		return
@@ -1741,7 +1762,7 @@ func _use_display(peer: int, p: Piece, what: String, data: Dictionary, receipt: 
 
 
 func _chop_tree(p: Piece, peer: int, hits: int) -> void:
-	if Trees.stage(p) < 3:
+	if Trees.stage(p) < 3 or Orchard.is_tree(p.kind):
 		_request_remove(p.id)
 		return
 	var kind := Trees.species(p.kind)
@@ -1856,6 +1877,10 @@ func _advance(p: Piece, seconds: float) -> bool:
 	var d := p.data
 	if is_machine(p.kind) and not d.get("queue", []).is_empty() and idle(p):
 		return false
+	if Orchard.is_tree(p.kind):
+		return Orchard.advance(p, seconds)
+	if p.kind == FarmStand.KIND:
+		return stand.tick(p)
 	match "machine" if is_machine(p.kind) else p.kind:
 		"machine":
 			seconds *= power.speed(p) if Power.available() else 1.0
@@ -2079,7 +2104,7 @@ func _remove(id: int) -> void:
 	_homely_effects.erase(id)
 	_making.forget(id)
 	kitchen.forget_piece(id)
-	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3:
+	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
 		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
 	else:
 		Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
@@ -2297,7 +2322,7 @@ func _model(p: Piece) -> void:
 			RacePieces.dress_float(p, root, body)
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
 			ShipDock.setup(self, p, root, body)
-		"tree_palm", "tree_pine":
+		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon":
 			body.set_meta("tree", true)
 			p.parts["body"] = body
 		"floor", "glass_floor":
@@ -2449,6 +2474,11 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind in Homely.NEW:
 				Homely.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind == FarmStand.KIND:
+				FarmStandLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return
@@ -2761,6 +2791,9 @@ func _dress(p: Piece) -> void:
 			return
 	if p.kind in Homely.NEW:
 		Homely.dress(self, p)
+		return
+	if p.kind == FarmStand.KIND:
+		FarmStandLooks.dress(self, p)
 		return
 	var old_turbine := p.kind == "turbine" and not Power.available()
 	if old_turbine or p.kind == "sprinkler":
