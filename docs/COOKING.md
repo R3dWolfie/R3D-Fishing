@@ -54,8 +54,49 @@ A toasted marshmallow gives quick legs for a little while. A s'more fills you up
 
 Friends see your stick and how brown it's getting. In the evening the islanders toast one now and then by their fires, and neighbours do the same at yours.
 
+## Baking
+
+![A round clay oven glowing at dusk, smoke puffing from its chimney](cooking/oven-dusk.webp)
+
+The **Baking** idea in Home costs $150 once you have Kitchen craft. It opens a clay oven, a hand mill and a mixing bowl. The mill and the bowl stand on a table or kitchen counter, the oven on the floor.
+
+- **Wheat.** Buy wheat seeds at the shop and plant them in a bed. Wheat likes it a bit dry and is golden in about half a day. Picking gives wheat and a seed to plant again.
+- **Flour.** Hold wheat and click the hand mill to pour some in, up to three at a time. Then hold the left mouse button and move the mouse in circles: the stone turns and flour puffs into the little sack. Press **E** to take the flour.
+- **Mix.** Click ingredients into the mixing bowl, up to four. Hold the left mouse button and circle to mix. The batter takes its colour from what's in it, and what's in it picks the tin: a loaf tin, a round cake tin, a pie dish or a baking tray. When the batter is smooth the tin fills, and **E** takes it.
+- **Bake.** Hold wood or charcoal and click the little fire under the oven door. Click the door with a filled tin to put it in. Through the window you can watch it rise and turn golden. Press **E** to take it out. Golden is three stars. Taken early it is pale, with two stars. Left too long it is dark, with one star, and still good to eat. A cold oven just waits, so you can come back later.
+
+![A hand mill with a sack of flour on a kitchen counter](cooking/mill-flour.webp)
+![A mixing bowl with honey cake batter and a round cake tin](cooking/mixing-bowl.webp)
+
+| Bake | In the bowl | Comes out as |
+|---|---|---|
+| Bread loaf | flour, egg | a loaf |
+| Potato bread | flour, potato | a loaf |
+| Honey cake | flour, egg, honey | a round cake with a little icing bee |
+| Carrot cake | flour, carrot, egg, honey | a round cake |
+| Chocolate cake | flour, egg, chocolate | a round cake |
+| Pumpkin custard pie | flour, pumpkin, egg | a pie |
+| Fish pie | flour, potato, any fish you caught | a pie |
+| Honey buns | flour, honey | four buns |
+| Cocoa cookies | flour, chocolate, honey | four cookies |
+| Coconut macaroons | coconut, egg, honey | four macaroons |
+
+Anything else bakes into odd buns. Taking a bake out teaches you its recipe. Right click the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
+
+## Cakes to share
+
+![A honey cake on a table with two slices gone](cooking/honey-cake.webp)
+
+Hold a whole loaf, cake or pie and click a clear place at a table. It stands there whole. Anybody can look at it and press **E** to take a slice, and it gets smaller each time until the sixth slice is gone. A slice is a meal with the bake's stars. Taking slices at the same table as a friend within a minute gives you both the same little extra as dinner.
+
+Islanders and neighbours take bakes and slices as presents. Fig the baker adores honey cake.
+
+![Breads, cakes, pies, buns, cookies and macaroons on two tables](cooking/bakes.webp)
+![Wheat at every stage in a garden bed](cooking/wheat-bed.webp)
+
 ## Tests and pictures
 
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cooking` runs solo, host and guest.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking cooking` renders the views at 900 × 600 on the hidden display.
+- `flock /tmp/r3d-fishing-coop.lock tools/test.sh baking` grows wheat, mills flour, mixes every kind of tin, bakes golden, pale and dark, shares a cake at a table with a guest, and saves mid-bake. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking baking` renders its pictures.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh smores` grows cocoa, makes every sweet, toasts golden and burnt, and checks the host with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking smores` renders its pictures.

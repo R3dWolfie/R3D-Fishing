@@ -55,6 +55,8 @@ func shift_times(list: Array, by: float) -> void:
 			"chopping_board":
 				_shift(data.get("board", {}), ["cut_at"], by)
 				_shift(data.get("slide", {}), ["at"], by)
+			_:
+				BakeRules.shift(row[1], data, by)
 
 
 func _shift(data: Dictionary, keys: Array[String], by: float) -> void:
@@ -107,7 +109,10 @@ func exchange(p: Base.Piece, action: String, lane: String, item: String, spot :=
 		out = Cookbook.loaded_pan(item)
 	elif action == "load" and Items.LIST.get(item, {}).has("pan_load"):
 		out = Cookbook.PREP_PAN
-	if item.is_empty() or not (out.is_empty() or _room_for(out, pay)):
+	elif action == "slice":
+		out = Baking.slice_of(item)
+	var many := int(p.data.get("mill", {}).get("flour", 1)) if p.kind == "flour_mill" and action == "take" else BakeRules.count_of(out)
+	if item.is_empty() or not (out.is_empty() or _room_for(out, pay, many)):
 		if not item.is_empty():
 			base.said.emit("Your pack is full")
 		return
@@ -133,14 +138,14 @@ func _save_pack() -> void:
 		Net._profile.rpc_id(1, Save.profile())
 
 
-func _room_for(item: String, pay: String) -> bool:
+func _room_for(item: String, pay: String, many := 1) -> bool:
 	if item.begins_with("catch:"):
 		return Save.fish_room() > 0
 	if pay.is_empty() or not Save.pack.has(pay):
-		return Save.room_for({item: 1})
+		return Save.room_for({item: many})
 	var rest := Save.pack.duplicate()
 	rest[pay] -= 1
-	rest[item] = rest.get(item, 0) + 1
+	rest[item] = rest.get(item, 0) + many
 	return Save.slots_used(rest) <= Save.slots()
 
 
@@ -179,6 +184,8 @@ func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String
 	var who: Player = base.world.players[peer]
 	if action in ["load", "fuel", "serve"] and who.held_item != item:
 		return "Hold it in your paws"
+	if p.kind in Baking.PIECES or action == "slice" or Baking.whole(item):
+		return BakeRules.apply(self, peer, p, action, lane, item, spot, reply, fish)
 	match action:
 		"fuel":
 			if p.kind != "stove" or lane != "fire" or not Cookbook.FUEL.has(item):
@@ -287,13 +294,15 @@ func _complete(world_key: String, reply: Dictionary) -> void:
 		if item.begins_with("catch:"):
 			_return_fish(reply.get("fish", {}))
 		else:
-			Save.give({item: 1})
+			Save.give({item: maxi(1, int(reply.get("count", 1)))})
 		var dish: String = reply.get("learn", "")
 		if not dish.is_empty():
 			Save.kitchen_learned[dish] = true
 			base.said.emit(Items.name_of(item) + "  " + "★".repeat(Items.LIST[item].stars))
 		if reply.get("hold", false) and base.world.me != null:
 			base.world.me.hold_item(item)
+		if reply.get("company", false):
+			_shared_meal()
 	elif reply.has("eat"):
 		Save.feed(reply.eat)
 		Sfx.play("eat", -4.0)
@@ -375,6 +384,10 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 	var now := _arrival()
 	var p: Base.Piece = base.pieces.get(id)
 	if not _reach(peer, p, lane) or not _allowed(peer, "hands", now, 0.14):
+		return
+	if p.kind in Baking.PIECES:
+		if BakeRules.work(self, peer, p, action, phase, card, now):
+			base._tell(p)
 		return
 	match action:
 		"chop":
@@ -463,7 +476,9 @@ func _reach(peer: int, p: Base.Piece, lane: String, spot := -1) -> bool:
 				return false
 			local = {"pan": KitchenRules.PAN, "pot": KitchenRules.POT, "fire": KitchenRules.FIRE, "card": KitchenRules.CARD}[lane]
 		_:
-			return false
+			local = BakeRules.lane_at(p, lane)
+			if not local.is_finite():
+				return false
 	var at := p.node.to_global(local)
 	if not base.world.isles.aimed(who, at, Hands.ARM + 0.28, 0.70, false):
 		return false

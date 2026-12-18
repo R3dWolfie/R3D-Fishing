@@ -10,7 +10,7 @@ const PEOPLE := {
 	"fig": {
 		"name": "Fig", "animal": "cat", "job": "baker", "fur": 21, "voice": 2,
 		"likes": ["honey", "pumpkin", "coconut"], "dislike": "grump_chili", "keepsake_clothes": "big_bow", "other_clothes": "cafe_apron",
-		"dye": 36, "plan": "Pie stand", "parcel": "pumpkin_pie"
+		"dye": 36, "plan": "Pie stand", "parcel": "pumpkin_pie", "adores": "honey_cake"
 	},
 	"reed": {
 		"name": "Reed", "animal": "otter", "job": "net mender", "fur": 12, "voice": 1,

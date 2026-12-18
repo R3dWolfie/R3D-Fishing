@@ -19,9 +19,12 @@ var _ghost_check := 0.0
 var _ghost_key := ""
 var _ghosts := Node3D.new()
 var _ghost_mat: StandardMaterial3D
+var baking := BakeHands.new()
 
 
 func _ready() -> void:
+	baking.cooking = self
+	add_child(baking)
 	_ghosts.top_level = true
 	add_child(_ghosts)
 	var ring := MeshKit.new()
@@ -48,6 +51,7 @@ func aim(result: Dictionary) -> void:
 
 
 func pause() -> void:
+	baking.pause()
 	_stir_pot = 0
 	_drop_pot = 0
 	_place.hide()
@@ -55,6 +59,8 @@ func pause() -> void:
 
 
 func mouse(motion: Vector2) -> bool:
+	if baking.mouse(motion):
+		return true
 	if _stir_pot == 0 or not Controls.held("reel") or hands.player.frozen:
 		return false
 	var next := (_spoon + motion).limit_length(55.0)
@@ -65,7 +71,8 @@ func mouse(motion: Vector2) -> bool:
 
 
 func use(p: Base.Piece, delta: float) -> bool:
-	using_kitchen = p != null and p.kind in ["chopping_board", "stove"]
+	using_kitchen = p != null and (p.kind in ["chopping_board", "stove"] or p.kind in Baking.PIECES)
+	baking.look(p, delta)
 	_place.hide()
 	_ghosts.visible = not Controls.clean
 	var who := hands.player
@@ -86,6 +93,9 @@ func use(p: Base.Piece, delta: float) -> bool:
 	var raw := _raw(item)
 	var left := Controls.tapped("reel")
 	var take := Controls.tapped("interact")
+	if p.kind in Baking.PIECES:
+		baking.use(p, lane, item, left, take, kitchen)
+		return true
 	if p.kind == "chopping_board":
 		_board(p, item, left, take, kitchen)
 		return true
@@ -154,6 +164,8 @@ func _table(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitche
 	var plates: Dictionary = p.data.get("plates", {})
 	if spot >= 0 and plates.has(spot):
 		var food: String = plates[spot]
+		if Baking.whole(food):
+			return baking.cake(p, spot, food, take, kitchen)
 		hands.prompt = "E  Eat %s" % Cookbook.name_of(food).to_lower()
 		hands.keys = "★".repeat(Items.LIST[food].stars)
 		if take:

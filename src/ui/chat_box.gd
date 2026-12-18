@@ -51,6 +51,7 @@ func _on_roster() -> void:
 		for id: int in now:
 			if not _here.has(id):
 				_on_heard(0, "", "%s came by" % now[id])
+				Sfx.play("jingle", -12.0, 1.15)
 		for id: int in _here:
 			if not now.has(id):
 				_on_heard(0, "", "%s went home" % _here[id])
@@ -64,7 +65,7 @@ func _on_heard(id: int, who: String, text: String) -> void:
 	l.scroll_active = false
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.custom_minimum_size.x = 470
-	l.add_theme_font_size_override("normal_font_size", 21)
+	l.add_theme_font_size_override("normal_font_size", 24)
 	l.add_theme_color_override("default_color", UiKit.FOAM)
 	l.add_theme_color_override("font_outline_color", UiKit.INK)
 	l.add_theme_constant_override("outline_size", 7)

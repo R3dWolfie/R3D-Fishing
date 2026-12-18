@@ -2,7 +2,7 @@ class_name Cookbook
 ## Stable dish and ingredient IDs also serve as stack IDs.
 
 const FIELDS := ["kitchen_learned", "kitchen_payment"]
-const PIECES := ["stove", "chopping_board", "dinner_table"]
+const PIECES := ["stove", "chopping_board", "dinner_table"] + Baking.PIECES
 const SURFACES := ["table", "dinner_table", "kitchen", "workbench", "sewing", "solder_bench"]
 const FOODS := {
 	"potato": Color("e5ba78"), "tomato": Color("eb6547"), "pumpkin": Color("ffa04c"),
@@ -145,5 +145,8 @@ static func tidy_book(raw: Variant) -> Dictionary:
 		for key: String in DISHES:
 			if raw.get(key) == true:
 				known[key] = true
+		for bake: String in Baking.BAKES:
+			if raw.get(Baking.learned_key(bake)) == true:
+				known[Baking.learned_key(bake)] = true
 	return known
 

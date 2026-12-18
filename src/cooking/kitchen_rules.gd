@@ -102,6 +102,8 @@ static func refuel(p: Base.Piece, id: String) -> void:
 static func guarded(p: Base.Piece) -> String:
 	if not p.data.get("plates", {}).is_empty():
 		return "Clear the plates first"
+	if p.kind in Baking.PIECES:
+		return BakeRules.guarded(p)
 	if p.kind == "chopping_board" and p.data.has("board"):
 		return "Clear the board first"
 	if p.kind == "stove" and (p.data.has("pan") or p.data.has("pot")):
@@ -176,7 +178,7 @@ static func clashes(base: Base, table: Base.Piece, kind: String, pos: Vector3, y
 		var at := table.node.to_global(spots(table)[n])
 		if Base._overlap(at, table.yaw, Vector3(0.22, 0, 0.22), pos, yaw, half):
 			return true
-	var nearby := base.pieces.values() if kind == "chopping_board" else base.kitchen.boards.values()
+	var nearby := base.pieces.values() if kind == "chopping_board" or kind in Baking.ON_TABLE else base.kitchen.boards.values()
 	for p: Base.Piece in nearby:
 		if Pieces.LIST[p.kind].get("small", false) and absf(p.pos.y - pos.y) < 0.18:
 			if Base._overlap(pos, yaw, half, p.pos, p.yaw, Base.size_of(p.kind, p.data) * 0.5):

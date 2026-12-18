@@ -77,11 +77,11 @@ static func button(text: String, color := SEA) -> Button:
 	b.add_theme_font_size_override("font_size", 28)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(state, PAPER)
-	b.add_theme_color_override("font_disabled_color", Color(PAPER, 0.45))
+	b.add_theme_color_override("font_disabled_color", Color(PAPER, 0.8))
 	b.add_theme_stylebox_override("normal", box(color, INK))
 	b.add_theme_stylebox_override("hover", box(color.lightened(0.15), INK))
 	b.add_theme_stylebox_override("pressed", box(color.darkened(0.2), INK))
-	b.add_theme_stylebox_override("disabled", box(Color("7b8794"), INK))
+	b.add_theme_stylebox_override("disabled", box(Color("6f7883"), INK))
 	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, GOLD))
 	b.pressed.connect(func() -> void: Sfx.play("click", -6.0))
 	return b
