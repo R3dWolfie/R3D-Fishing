@@ -15,6 +15,13 @@ var _boat_case: MeshInstance3D
 var _stick: ToastStick
 var _last_job := ""
 var luggage := true               # somebody on a visit leaves the suitcase at home
+var _shown := Vector3.INF         # where the body is drawn, a step behind any jump in the plan
+var _catching := Vector3.ZERO     # what's left of such a jump
+var _eye_on := Vector3.INF        # the nearest player's head, looked at
+var _look_left := 0.0
+var _wave_at := -100.0
+var _waved := false
+var _chat_slot := -1
 
 
 func _ready() -> void:
@@ -91,8 +98,20 @@ func _process(delta: float) -> void:
 	if rowing or afloat:
 		at.y = Ocean.height(at.x, at.z) + RIDE
 		height = 0.32
+	at = _catch_up(at, delta)
 	position = at
-	rotation.y = lerp_angle(rotation.y, turn, 1.0 - exp(-9.0 * delta))
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = 0.22
+		_look_around(job, pose.moving)
+	if _catching.length_squared() > 0.06:
+		turn = atan2(-_catching.x, -_catching.z)
+	var idle: bool = _catching.length_squared() < 0.06 and not pose.moving and job in [NeighbourPose.WAIT, NeighbourPose.VISIT, NeighbourPose.FOLLOW, NeighbourPose.STRETCH, NeighbourPose.RAIN]
+	# Somebody standing about turns to whoever comes close, not only the head.
+	if idle and _eye_on.is_finite():
+		turn = atan2(position.x - _eye_on.x, position.z - _eye_on.z)
+	rotation.y = lerp_angle(rotation.y, turn, 1.0 - exp(-6.5 * delta))
+	critter.head.rotation.y = lerp_angle(critter.head.rotation.y, clampf(_glance(job, pose.moving), -1.0, 1.0), 1.0 - exp(-5.0 * delta))
 	# On a visit ashore the boat waits where it was tied up.
 	var moored: Vector3 = plan.get("moored", Vector3.INF)
 	_boat.visible = rowing or afloat or moored.is_finite()
@@ -118,7 +137,8 @@ func _process(delta: float) -> void:
 			_oars[i].position = Vector3(sign_ * 0.63, 0.46, -0.18)
 			_oars[i].rotation = Vector3(0.25 + lift * 0.29, sign_ * (1.39 + cycle * 0.47), 0)
 	critter.position.y = height
-	critter.pace = 3.4 if pose.moving and not rowing else 0.0
+	var hurry := float(plan.get("pace", NeighbourWalk.SPEED)) > NeighbourLead.BRISK - 0.1
+	critter.pace = (5.6 if hurry else 3.4) if (pose.moving or _catching.length_squared() > 0.06) and not rowing else 0.0
 	critter.sitting = sitting or rowing or afloat
 	critter.asleep = sleeping
 	var small := sin(Clock.now * 2.8)
@@ -129,6 +149,10 @@ func _process(delta: float) -> void:
 	critter.wave = Vector2(stretch, 0.36) if job == NeighbourPose.STRETCH else (Vector2(0.31, 0.13) if job == NeighbourPose.FIRE else Vector2.ZERO)
 	if rowing:
 		critter.wave = Vector2(critter.working * 0.62, -0.21)
+	var waving := Clock.now - _wave_at
+	if waving >= 0.0 and waving < 1.2:
+		var up := sin(waving / 1.2 * PI)
+		critter.wave = Vector2(up, (0.62 + 0.36 * sin(waving * 17.0)) * up)
 	var fire := Toasting.spot_of(world.base.pieces.get(target)) if job == NeighbourPose.FIRE and not pose.moving else Vector3.INF
 	if fire.is_finite():
 		Toasting.fireside(_stick, critter, fire, Clock.now + critter.animation_offset * 9.0, 0.42, delta)
@@ -142,3 +166,67 @@ func _process(delta: float) -> void:
 		_gear.broom.visible = job == NeighbourPose.SWEEP
 		_gear.rod.visible = job == NeighbourPose.FISH or afloat
 		_last_job = job
+
+
+## Plans can jump when the host changes its mind. Walk the gap instead of popping,
+## unless it is too far to be a step.
+func _catch_up(at: Vector3, delta: float) -> Vector3:
+	if not _shown.is_finite() or _shown.distance_squared_to(at) > 7.0 ** 2:
+		_shown = at
+		_catching = Vector3.ZERO
+		return at
+	_shown = _shown.move_toward(at, maxf(4.6, _shown.distance_to(at) * 3.0) * delta)
+	_catching = (at - _shown).slide(Vector3.UP)
+	return _shown
+
+
+## The nearest player within a few steps, and a wave for this one when they first come near.
+func _look_around(job: String, moving: bool) -> void:
+	_eye_on = Vector3.INF
+	if job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.LEAVE] or world == null:
+		return
+	var best := 5.5 ** 2
+	for p: Player in world.players.values():
+		var head := world.isles.player_pos(p) + Vector3.UP * (Player.EYE - 0.1)
+		var gap := head.distance_squared_to(position)
+		if gap < best and not p.asleep:
+			best = gap
+			_eye_on = head
+	var me := world.me
+	var near := me != null and me.global_position.distance_squared_to(position) < 4.8 ** 2
+	if near and not _waved and not moving and job not in [NeighbourPose.SIT, NeighbourPose.FISH, NeighbourPose.AFLOAT]:
+		_wave_at = Clock.now
+	_waved = near or (_waved and me != null and me.global_position.distance_squared_to(position) < 9.0 ** 2)
+	_chat_with_neighbour(job, moving)
+
+
+## How far to turn the head toward whoever they're looking at.
+func _glance(job: String, moving: bool) -> float:
+	if not _eye_on.is_finite() or job in [NeighbourPose.SLEEP, NeighbourPose.BOAT]:
+		return 0.0
+	var to := _eye_on - position
+	var rel := wrapf(atan2(-to.x, -to.z) - rotation.y, -PI, PI)
+	if moving:
+		return clampf(rel, -0.6, 0.6) if to.length_squared() < 3.0 ** 2 else 0.0
+	return rel if absf(rel) < 2.4 else 0.0
+
+
+## Two neighbours standing together pass the time, one line each in turn, on the shared clock.
+func _chat_with_neighbour(job: String, moving: bool) -> void:
+	if moving or job != NeighbourPose.VISIT or speech == null or world.me == null \
+		or world.me.global_position.distance_squared_to(position) > 11.0 ** 2:
+		return
+	var names := NeighbourPeople.PEOPLE.keys()
+	for other: NeighbourActor in get_parent().get_children().filter(func(n: Node) -> bool: return n is NeighbourActor):
+		if other == self or other.plan.is_empty() or other.position.distance_squared_to(position) > 2.3 ** 2:
+			continue
+		var pose := NeighbourPose.read(other.plan)
+		if pose.moving or pose.job not in [NeighbourPose.VISIT, NeighbourPose.WAIT]:
+			continue
+		var mine := names.find(who)
+		var theirs := names.find(other.who)
+		var slot := floori((Clock.now + (mine + theirs) * 3.1) / 6.5)
+		if slot != _chat_slot and (slot % 2 == 0) == (mine < theirs):
+			_chat_slot = slot
+			speech.say(NeighbourWords.line(who, ["idle", "work", "day"][posmod(slot, 3)], "", slot / 3), critter.look, -21.0)
+		return

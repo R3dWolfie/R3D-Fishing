@@ -2,7 +2,8 @@ class_name IsleResident
 extends Node3D
 ## The host and every guest use the same walk and the same world time.
 
-const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Under cover", "Visiting"]
+const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Under cover", "Visiting", "Out walking"]
+const WALKING := 7                # walking with a player, from the host's plan
 const TIMES := [0.0, 0.11, 0.34, 0.54, 0.73, 1.0]
 ## How fast each one's marshmallow browns. Velvet Brim likes theirs burnt.
 const TOAST_PACE := [0.36, 0.4, 0.33, 0.8, 0.38]
@@ -20,6 +21,9 @@ var visit_peer := 0
 var _present := false
 var _wave := -10.0
 var _places: Array[Vector3] = []
+var walk_plan := {}               # while walking with a player: the host's plan, played from the clock
+var _shown := Vector3.INF         # where the body is drawn: it walks across any jump in the day
+var _catching := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -85,6 +89,15 @@ func _label(text: String, y: float, height: int, color: Color) -> Label3D:
 
 
 func schedule(at: float) -> Dictionary:
+	if not walk_plan.is_empty():
+		var pose := NeighbourPose.read(walk_plan)
+		var face: Vector3 = pose.face
+		return {"at": pose.at, "move": face if pose.moving else Vector3.ZERO, "job": WALKING, "face": face}
+	return day_pose(at)
+
+
+## Where their own day has them, walking with nobody.
+func day_pose(at: float) -> Dictionary:
 	if visiting.is_finite():
 		return {"at": visiting, "move": Vector3.ZERO, "job": 6}
 	var stops := _places
@@ -126,15 +139,19 @@ func _process(delta: float) -> void:
 		_present = false
 		return
 	var pose := schedule(Clock.now)
-	position = pose.at
+	position = _catch_up(pose.at, delta)
 	job = pose.job
 	var walking: Vector3 = pose.move
+	if not _catching.is_zero_approx():
+		walking = _catching
 	var to := player.global_position - position
 	var close := to.length_squared() < 8.0 * 8.0 and not player.swimming
 	if close and not _present and job != 4:
 		_wave = Clock.now
 	_present = close
 	var face := Vector3.BACK if walking.is_zero_approx() else walking
+	if job == WALKING and walking.is_zero_approx():
+		face = pose.face
 	if job == 1:
 		face = Vector3(1.15, 0, 0.2) if walking.is_zero_approx() else walking
 	if job == 3:
@@ -147,11 +164,18 @@ func _process(delta: float) -> void:
 			position.y += 0.07
 	# Sitting together by the fire, they keep looking into the flames.
 	var fireside := job == 3 and walking.is_zero_approx() and player.sitting
-	if close and job != 4 and not fireside:
+	# Standing, they turn to you. Walking, only the head does: nobody walks sideways.
+	if close and job != 4 and not fireside and walking.is_zero_approx():
 		face = to
 	if Vector2(face.x, face.z).length_squared() > 0.002:
-		rotation.y = atan2(-face.x, -face.z)
-	critter.pace = 2.0 if not walking.is_zero_approx() else 0.0
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-7.0 * delta))
+	var glance := 0.0
+	if close and job != 4 and not walking.is_zero_approx() and to.length_squared() < 4.5 * 4.5:
+		glance = clampf(wrapf(atan2(-to.x, -to.z) - rotation.y, -PI, PI), -0.75, 0.75)
+	critter.head.rotation.y = lerp_angle(critter.head.rotation.y, glance, 1.0 - exp(-5.0 * delta))
+	var brisk := job == WALKING and float(walk_plan.get("pace", 0.0)) > NeighbourLead.BRISK - 0.1
+	var pace := 4.6 if brisk else (3.6 if not _catching.is_zero_approx() else 2.0)
+	critter.pace = pace if not walking.is_zero_approx() else 0.0
 	critter.asleep = job == 4
 	critter.sitting = job in [2, 3] and walking.is_zero_approx()
 	rod.visible = job == 2 and walking.is_zero_approx() and not close
@@ -180,3 +204,17 @@ func _process(delta: float) -> void:
 func say(line: String) -> void:
 	if speech != null:
 		speech.say(line, critter.look, -13.0)
+
+
+## The day can jump (rain, a visit ending, a walk handed back). Walk the gap if it's short.
+func _catch_up(at: Vector3, delta: float) -> Vector3:
+	if not _shown.is_finite() or _shown.distance_squared_to(at) > 12.0 ** 2:
+		_shown = at
+		_catching = Vector3.ZERO
+		return at
+	_shown = _shown.move_toward(at, (5.0 if job == WALKING else 2.6) * delta)
+	_shown.y = maxf(_shown.y, site.world.terrain.height(_shown.x, _shown.z)) if _shown.distance_squared_to(at) > 0.01 else at.y
+	_catching = (at - _shown).slide(Vector3.UP)
+	if _catching.length_squared() < 0.04:
+		_catching = Vector3.ZERO
+	return _shown

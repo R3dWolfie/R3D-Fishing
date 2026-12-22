@@ -152,6 +152,16 @@ func _at_home() -> void:
 	check(me().hands.prompt.begins_with("E  Talk to"), "you can talk (%s)" % me().hands.prompt)
 	await tap("interact")
 	check(await until(func() -> bool: return Save.count(gift) == had + 1, 2.0), "another present: %s" % gift)
+	# Walk off across the deck: they come along instead of waiting where you were.
+	me().teleport(Vector3(3.3, 1.4, -38.8))
+	check(await until(func() -> bool:
+		var points: PackedVector3Array = v.visit.plan.points
+		return v.visit.get("phase", "") == "ashore" and points[-1].distance_to(me().global_position) < 3.0, 6.0), "they come along when you move off")
+	var caught := await until(func() -> bool: return v.actor.global_position.distance_to(me().global_position) < 2.7, 9.0)
+	var plan_end: PackedVector3Array = v.visit.plan.points
+	check(caught, "and catch up (%.1f m, plan ends %.1f m away, %s)" % [v.actor.global_position.distance_to(me().global_position),
+		plan_end[-1].distance_to(me().global_position), v.visit.phase])
+	check(v.visit.plan.get("moored", Vector3.INF) == v.visit.dock, "their boat stays tied up meanwhile")
 	check(v._about_home(me()).size() >= 4 and v._about_home(me()).all(func(l: String) -> bool: return not "%" in l), "they have something to say about the place")
 	var lines := {}
 	for i in 40:

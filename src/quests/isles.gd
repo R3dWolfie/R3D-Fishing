@@ -14,6 +14,7 @@ const CLUE_LINES := {"ribbon": "The ribbon is straight out to sea. The mill is s
 var world: World
 var land := IsleLand.new()
 var quests := IsleQuests.new()
+var walks := IsleWalks.new()
 var sites: Dictionary = {}
 var world_id := ""
 var found: Dictionary = {}
@@ -31,6 +32,9 @@ func _ready() -> void:
 	quests.name = "Talk"
 	quests.isles = self
 	add_child(quests)
+	walks.name = "Walks"
+	walks.isles = self
+	add_child(walks)
 	Controls.photo_pressed.connect(quests.photo)
 	quests.delivery.connect(_post)
 
@@ -56,6 +60,7 @@ func save() -> Dictionary:
 
 func reset() -> void:
 	quests.reset()
+	walks.reset()
 	world_id = ""
 	found = {}
 	regrow = {}
@@ -95,6 +100,7 @@ func send_to(peer: int) -> void:
 	for site: IsleSite in sites.values():
 		if site.actor.visiting.is_finite():
 			_visit.rpc_id(peer, site.index, site.actor.visit_peer, site.actor.visiting)
+	walks.send_to(peer)
 
 
 @rpc("authority", "reliable")
@@ -258,7 +264,7 @@ func _knock(site: IsleSite, door: Vector3) -> void:
 		site.actor.say("I'm right here, keeping dry. Come under, there's room.")
 		return
 	var where: String = ["is rolling up the bedroll by the fire", "is at the work table", "has gone fishing",
-		"is sitting by the fire", "is asleep by the fire. Best let them be", "", "has gone visiting"][job]
+		"is sitting by the fire", "is asleep by the fire. Best let them be", "", "has gone visiting", "is out walking"][job]
 	notice.emit("No answer. %s %s." % [who, where])
 
 
@@ -390,7 +396,7 @@ func _tick_visits() -> void:
 			if actor.visit_peer != 0:
 				_visit.rpc(site.index, 0, Vector3.INF)
 			continue
-		if actor.visit_peer != 0:
+		if actor.visit_peer != 0 or walks.walks.has(site.index):
 			continue
 		var who: String = IsleStories.PEOPLE[site.index].id
 		for p: Player in world.players.values():
@@ -405,6 +411,7 @@ func _tick_visits() -> void:
 			var home: Vector3 = homes[p.id]
 			if home != Vector3.INF:
 				_visit.rpc(site.index, p.id, home)
+				walks.arrive(site.index, home)
 				break
 
 

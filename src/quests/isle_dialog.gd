@@ -109,7 +109,17 @@ func _show(card: Dictionary) -> void:
 			var back := UiKit.label("In return: " + parts[1], 20, Color("8f5063"), false)
 			back.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			col.add_child(back)
-	var picks := UiKit.row(col, 8)
+	var picks: Container
+	if card.picks.size() > 3 and _source != "pet":
+		# Four answers sit two by two, so none gets cut short.
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 6)
+		col.add_child(grid)
+		picks = grid
+	else:
+		picks = UiKit.row(col, 8)
 	for i in card.picks.size():
 		var choice: Dictionary = card.picks[i]
 		var b := UiKit.button("%d   %s" % [i + 1, choice.text], UiKit.SEA.darkened(0.24))
@@ -137,9 +147,16 @@ func _input(event: InputEvent) -> void:
 		_close()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode in [KEY_1, KEY_2, KEY_3] or _source == "pet" and event.physical_keycode == KEY_4):
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode in [KEY_1, KEY_2, KEY_3] or event.physical_keycode == KEY_4 and _answers() > 3):
 		var now := Time.get_ticks_msec()
 		if now >= _hush_until:
 			_hush_until = now + 155
 			_answer(event.physical_keycode - KEY_1)
 		get_viewport().set_input_as_handled()
+
+
+func _answers() -> int:
+	match _source:
+		"pet": return 4
+		"neighbours": return neighbours.panel.get("picks", []).size()
+		_: return quests.panel.get("picks", []).size()

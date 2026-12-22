@@ -16,6 +16,8 @@ const RAIN := "rain"
 const SLEEP := "sleep"
 const ARRIVE := "arrive"
 const LEAVE := "leave"
+const FOLLOW := "follow"          # walking with a player, or come over to say hello
+const AHEAD := 0.45               # seconds ahead they look while walking, so corners turn in an arc
 
 
 static func make(route: Dictionary, job: String, target: int, face: Vector3, pace := NeighbourWalk.SPEED) -> Dictionary:
@@ -27,7 +29,7 @@ static func make(route: Dictionary, job: String, target: int, face: Vector3, pac
 		if route.doors.has(i):
 			doors[route.doors[i]] = times[i]
 	return {"points": points, "times": times, "start": Clock.now / Clock.DAY, "day_seconds": Clock.DAY,
-		"doors": doors, "job": job, "target": target, "face": face}
+		"doors": doors, "job": job, "target": target, "face": face, "pace": pace}
 
 
 static func still(at: Vector3, job: String, target := 0, face := Vector3.FORWARD) -> Dictionary:
@@ -58,14 +60,26 @@ static func read(plan: Dictionary) -> Dictionary:
 			hi = mid
 		else:
 			lo = mid
-	var a := points[lo]
-	var b := points[hi]
-	var where := a.lerp(b, clampf(inverse_lerp(times[lo], times[hi], t), 0.0, 1.0))
-	var way := b - a
+	var where := _along(points, times, lo, hi, t)
+	# Face a point a little further on, so they start turning before a corner.
+	var ahead := minf(t + AHEAD, times[-1])
+	var later := points[-1]
+	if ahead < times[-1]:
+		var k := hi
+		while k < times.size() - 1 and times[k] < ahead:
+			k += 1
+		later = _along(points, times, k - 1, k, ahead)
+	var way := later - where
+	if Vector2(way.x, way.z).length_squared() < 0.0004:
+		way = points[hi] - points[lo]
 	if way.length_squared() < 0.001 or Vector2(way.x, way.z).length_squared() < 0.001:
 		way = plan.face
 	var moving_job: String = job if job in [BOAT, ARRIVE, LEAVE] else WALK
 	return {"at": where, "face": way, "job": moving_job, "target": plan.target, "moving": true}
+
+
+static func _along(points: PackedVector3Array, times: PackedFloat32Array, lo: int, hi: int, t: float) -> Vector3:
+	return points[lo].lerp(points[hi], clampf(inverse_lerp(times[lo], times[hi], t), 0.0, 1.0))
 
 
 static func rest_at(pose: Dictionary, world: World) -> Vector3:

@@ -103,6 +103,7 @@ func _host() -> void:
 		await _concurrent()
 	await _stories()
 	_check_banter()
+	await _walk_with()
 	await _friendship()
 	await _fish_wishes()
 	if _role == "host":
@@ -508,6 +509,53 @@ func _check_banter() -> void:
 	for lines: Array in IsleBanter.LINES:
 		all = all and lines.size() >= 40 and lines.all(func(line: String) -> bool: return not line.contains("!") and not line.contains("—"))
 	check(all, "every resident has at least 40 distinct quiet lines")
+
+
+## Asked for a walk, an islander keeps to the path you take and goes back to their day after.
+func _walk_with() -> void:
+	var site: IsleSite = world.isles.sites[1]
+	var walks := world.isles.walks
+	Clock.now = floorf(Clock.now / Clock.DAY) * Clock.DAY + Clock.DAY * 0.30
+	if not await _talk(1):
+		check(false, "Marm can be talked to before a walk")
+		return
+	var ask := _pick("walk")
+	check(ask >= 0 and _quest.panel.picks.size() == 4, "an islander can be asked for a walk, a fourth answer")
+	await _answer(ask)
+	check(walks.walking_with(1) == me().id and _quest.panel.is_empty(), "Walk with me starts a walk")
+	var from := me().global_position
+	var to := site.ground(Vector2(5, 8))
+	for i in 10:
+		var at := from.lerp(to, (i + 1) / 10.0)
+		at.y = world.terrain.height(at.x, at.z) + 0.08
+		me().teleport(at)
+		# This test holds the clock; walks run on world time.
+		Clock.now += 0.3
+		await wait(0.3)
+	for i in 10:
+		Clock.now += 0.3
+		await wait(0.3)
+	var pose := site.actor.schedule(Clock.now)
+	var gap: float = pose.at.distance_to(me().global_position)
+	check(pose.job == IsleResident.WALKING and gap > 0.9 and gap < 3.2, "%s keeps a step behind (%.1f m)" % [IsleStories.PEOPLE[1].name, gap])
+	if not await _talk(1):
+		check(false, "Marm can be talked to on the walk")
+		return
+	await _answer(_pick("part"))
+	check(walks.walks.has(1) and walks.walks[1].home, "That's all, thanks sends them back")
+	check(await until(func() -> bool:
+		Clock.now += 0.1
+		return site.actor.walk_plan.is_empty(), 30.0), "and they pick their day up again")
+	var day := site.actor.schedule(Clock.now)
+	check(day.job != IsleResident.WALKING and site.actor.day_pose(Clock.now).at.distance_to(day.at) < 0.01, "back on their own routine")
+
+
+func _pick(action: String) -> int:
+	var picks: Array = _quest.panel.get("picks", [])
+	for i in picks.size():
+		if picks[i].action == action:
+			return i
+	return -1
 
 
 func _friendship() -> void:

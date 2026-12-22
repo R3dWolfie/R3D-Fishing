@@ -271,6 +271,11 @@ func _chat(peer: int, id: int, text: String, stock: Array, fish := "") -> void:
 	var row: Dictionary = NeighbourPeople.PEOPLE[who]
 	var days: Dictionary = _peers[peer].days.get(who, {})
 	var picks := [_reply("Talk a little", "chat")]
+	var company := neighbours.company
+	if int(company.walking.get(id, {}).get("peer", 0)) == peer:
+		picks.append(_reply("That's all, thanks", "part"))
+	elif company.can_come(id, peer):
+		picks.append(_reply("Come along", "follow"))
 	if int(days.get("gift_day", 0)) != Clock.day() and not stock.is_empty():
 		picks.append(_reply("Offer a present", "gifts", 0))
 	var wish := _wish_index(who)
@@ -414,6 +419,17 @@ func _answer(serial: int, which: int, payment: String) -> void:
 				neighbours.farewell(pick.value)
 			_show.rpc_id(peer, {})
 		"close":
+			_show.rpc_id(peer, {})
+		"follow":
+			var name_: String = NeighbourPeople.PEOPLE[who].name
+			if neighbours.company.come_along(id, _valid_player(peer)):
+				_note.rpc_id(peer, "%s walks with you" % name_)
+				neighbours._greet.rpc(id, NeighbourCompany.COME[posmod(Clock.day() + id, NeighbourCompany.COME.size())])
+			else:
+				_note.rpc_id(peer, "%s can't come right now" % name_)
+			_show.rpc_id(peer, {})
+		"part":
+			neighbours.company.send_home(id, NeighbourCompany.PART[posmod(Clock.day() + id, NeighbourCompany.PART.size())])
 			_show.rpc_id(peer, {})
 		"chat":
 			var days: Dictionary = data.days[who]

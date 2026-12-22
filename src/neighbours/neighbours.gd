@@ -18,6 +18,7 @@ var rooms := NeighbourRoom.new()
 var walk := NeighbourWalk.new()
 var talk := NeighbourTalk.new()
 var visits := BoatVisits.new()
+var company := NeighbourCompany.new()
 var homes: Dictionary = {}
 var invitations: Dictionary = {}
 var known: Dictionary = {}
@@ -33,6 +34,7 @@ var _round := 0
 var _doors: Dictionary = {}
 var _parcels: Dictionary = {}
 var _built: Dictionary = {}
+var _visit_pick := 0
 
 
 func _ready() -> void:
@@ -44,11 +46,14 @@ func _ready() -> void:
 	visits.neighbours = self
 	visits.name = "Visits"
 	add_child(visits)
+	company.setup(self)
+	Net.left.connect(func(peer: int, _who: String) -> void: company.forget(peer))
 
 
 func reset() -> void:
 	talk.reset()
 	visits.reset()
+	company.reset()
 	for actor: NeighbourActor in actors.values():
 		actor.queue_free()
 	for parcel: Node3D in _parcels.values():
@@ -187,6 +192,7 @@ func _process(delta: float) -> void:
 	if not world.hosting:
 		return
 	_service_doors()
+	company.tick(STEP)
 	if _index_dirty:
 		rooms.index()
 		_check_queue.clear()
@@ -435,6 +441,8 @@ func _step(id: int) -> void:
 			homes.erase(id)
 			publish(id)
 		return
+	if company.busy(id):
+		return
 	if record.phase == "rowing" and done:
 		_finish_row(id, room, at)
 		return
@@ -474,6 +482,7 @@ func chat_pause(id: int, peer: Player) -> void:
 	if job in [NeighbourPose.ARRIVE, NeighbourPose.BOAT, NeighbourPose.LEAVE, NeighbourPose.SLEEP]:
 		return
 	record.chat_until = Clock.now / Clock.DAY + CHAT_SECONDS / Clock.DAY
+	company.greeting.erase(id)
 	if job in [NeighbourPose.SIT, NeighbourPose.FISH, NeighbourPose.RAIN] or record.phase == "waiting":
 		return
 	var at: Vector3 = pose.at
@@ -505,6 +514,8 @@ func _finish_row(id: int, room: Dictionary, at: Vector3) -> void:
 	trail.doors = shifted
 	record.phase = "arriving"
 	record.plan = NeighbourPose.make(trail, NeighbourPose.ARRIVE, 0, Vector3.FORWARD, 1.5)
+	# The boat stays tied up while they carry the suitcase up the pier.
+	record.plan.moored = at
 	publish(id)
 
 
@@ -537,6 +548,15 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 	var job := NeighbourPose.WAIT
 	var face := Vector3.FORWARD
 	var near: Vector3 = record.at
+	record.erase("visit_to")
+	# At the door they look out of it, not at whatever wall is north. Mornings are on the porch by the mat.
+	var door := walk.stand(room.entry_cell) if room.has("entry_cell") else Vector3.INF
+	var out: Vector3 = (room.entry - door).slide(Vector3.UP) if door.is_finite() and room.has("entry") else Vector3.ZERO
+	var door_face := out if out.length_squared() > 0.04 else Vector3.FORWARD
+	var porch := walk.stand(NeighbourRoom.cell_at(near)) if record.mat > 0 else Vector3.INF
+	if not porch.is_finite() or porch.distance_squared_to(near) > 2.4 ** 2 or room.has("cells") and room.cells.has(NeighbourRoom.cell_at(porch)):
+		porch = door
+	var porch_face: Vector3 = (porch - room.entry).slide(Vector3.UP) if porch != door and room.has("entry") else door_face
 	match stage:
 		"waiting", "fire":
 			target = _closest(["campfire", "fireplace"], near, 44.0, true)
@@ -545,32 +565,42 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 				goal = walk.stand(NeighbourRoom.cell_at(near))
 				job = NeighbourPose.WAIT
 		"stretch":
-			goal = walk.stand(room.entry_cell)
+			goal = porch
 			job = NeighbourPose.STRETCH
+			face = porch_face
 		"work_one", "work_two":
 			target = _dry_bed(near, record.watered)
 			if target != null:
 				job = NeighbourPose.WATER
 			elif record.who in ["reed", "brine", "pike"] or (id + Clock.day()) % 3 == 0:
-				goal = PIER + Vector3(0.95, 0, -3 + id % 6)
+				goal = _pier_seat(id)
 				job = NeighbourPose.FISH
 				face = Vector3.RIGHT
 			else:
-				goal = walk.stand(room.entry_cell)
+				goal = porch
 				job = NeighbourPose.SWEEP
+				face = porch_face
 		"seat", "rain":
 			target = _seat(record, room, stage == "rain")
 			job = NeighbourPose.SIT if target != null else NeighbourPose.RAIN
 			if target == null:
-				goal = walk.stand(room.entry_cell)
+				goal = door
+				face = door_face
 		"tank":
 			target = _closest(["aquarium", "tank"], near, 40.0)
 			job = NeighbourPose.TANK
 		"visit":
-			var other := _visit_point(id, near)
-			goal = other if other.is_finite() else walk.stand(room.entry_cell)
+			# Somebody already on their way here: stay put and turn to them.
+			var guest := _guest_of(id)
+			var other := at if guest >= 0 else _visit_point(id, near)
+			goal = other if other.is_finite() else door
 			job = NeighbourPose.VISIT
-			face = other - at if other.is_finite() and other.distance_squared_to(at) > 0.1 else Vector3.FORWARD
+			face = other - at if other.is_finite() and other.distance_squared_to(at) > 0.1 else door_face
+			if guest >= 0:
+				var points: PackedVector3Array = homes[guest].plan.points
+				face = (points[-1] - at).slide(Vector3.UP)
+			elif other.is_finite():
+				record.visit_to = _visit_pick
 		"sleep":
 			target = world.base.pieces.get(room.bed)
 			job = NeighbourPose.SLEEP
@@ -585,8 +615,7 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 			_set_plan(id, NeighbourPose.still(goal, job, target.id if target != null else 0, face))
 			return
 	if stage != "waiting" and not room.why:
-		var door := walk.stand(room.entry_cell)
-		if _travel(id, at, door, NeighbourPose.RAIN if stage == "rain" else NeighbourPose.WAIT, 0, Vector3.FORWARD):
+		if _travel(id, at, door, NeighbourPose.RAIN if stage == "rain" else NeighbourPose.WAIT, 0, door_face):
 			return
 	_set_plan(id, NeighbourPose.still(at, NeighbourPose.WAIT))
 	record["retry"] = Clock.now / Clock.DAY + 5.0 / Clock.DAY
@@ -692,11 +721,12 @@ func _seat_free(seat: Base.Piece, record: Dictionary) -> bool:
 func _visit_point(id: int, near: Vector3) -> Vector3:
 	var best := Vector3.INF
 	var distance := 35.0 ** 2
+	_visit_pick = 0
 	for other: int in homes:
-		if other == id or homes[other].leaving:
+		if other == id or homes[other].leaving or homes[other].has("visit_to") or company.busy(other):
 			continue
 		var pose := NeighbourPose.read(homes[other].plan)
-		if pose.job in [NeighbourPose.BOAT, NeighbourPose.SLEEP] or pose.moving:
+		if pose.job in [NeighbourPose.BOAT, NeighbourPose.SLEEP, NeighbourPose.FOLLOW] or pose.moving:
 			continue
 		var at := NeighbourPose.rest_at(pose, world)
 		var way := (near - at).slide(Vector3.UP)
@@ -706,7 +736,32 @@ func _visit_point(id: int, near: Vector3) -> Vector3:
 		if gap < distance and spot.is_finite() and spot.distance_squared_to(at) < 3.5 ** 2:
 			best = spot
 			distance = gap
+			_visit_pick = other
 	return best
+
+
+## The neighbour on their way over to this one, or -1.
+func _guest_of(id: int) -> int:
+	for other: int in homes:
+		if other != id and int(homes[other].get("visit_to", 0)) == id and homes[other].plan.job == NeighbourPose.VISIT:
+			return other
+	return -1
+
+
+## A place on the pier edge nobody else is fishing from.
+func _pier_seat(id: int) -> Vector3:
+	for k in 6:
+		var spot := PIER + Vector3(0.95, 0, -3 + posmod(id + k, 6))
+		var free := true
+		for other: int in homes:
+			var plan: Dictionary = homes[other].plan
+			var points: PackedVector3Array = plan.points
+			if other != id and plan.job == NeighbourPose.FISH and points[-1].distance_squared_to(spot) < 0.6:
+				free = false
+				break
+		if free:
+			return spot
+	return PIER + Vector3(0.95, 0, -3 + id % 6)
 
 
 func _unseen(at: Vector3) -> bool:

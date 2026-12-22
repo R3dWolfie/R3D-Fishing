@@ -348,6 +348,10 @@ func _page(peer: int, isle: int, page: String, line: String, stock: Dictionary) 
 				picks.append(_option("A little chat", "chat"))
 			picks.append(_option("A small wish", "wish"))
 			picks.append(_option("Give a present", "gift"))
+			if isles.walks.walking_with(isle) == peer:
+				picks.append(_option("That's all, thanks", "part"))
+			elif isles.walks.walking_with(isle) == 0 and not isles.sites[isle].actor.visiting.is_finite():
+				picks.append(_option("Walk with me", "walk"))
 		"story":
 			if story.is_empty():
 				_page(peer, isle, "main", line, stock)
@@ -501,6 +505,13 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 	match str(choice.action):
 		"back", "chat":
 			_page(peer, isle, "main", _line(peer, isle, ""), stock)
+		"walk":
+			if not isles.walks.start(isle, isles.world.players.get(peer)):
+				_sync(peer, "%s can't come right now" % IsleStories.PEOPLE[isle].name)
+			_card.rpc_id(peer, -1, 0, "", [])
+		"part":
+			isles.walks.stop(isle, IsleWalks.PART[posmod(Clock.day() + isle, IsleWalks.PART.size())])
+			_card.rpc_id(peer, -1, 0, "", [])
 		"story", "wish", "gift", "gift_more":
 			_page(peer, isle, choice.action, "", stock)
 		"track":

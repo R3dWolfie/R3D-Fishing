@@ -43,6 +43,24 @@ if [ "$2" = firsthour ]; then
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
+if [ "${2%%:*}" = npc ]; then
+	# Neighbours and islanders moving, six frames in a row per sheet: tools/shots.sh /folder npc[:walk,hello,follow,visitor,isle,isle_walk]
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	only=${2#npc:}; if [ "$only" = npc ]; then only="walk,hello,follow,visitor,isle,isle_walk"; fi
+	case $only in *,*)
+		for scene in $(echo "$only" | tr ',' ' '); do tools/shots.sh "$1" "npc:$scene" || exit 1; done
+		exit 0;;
+	esac
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 300 nice -n 19 taskset -c 12-19 godot \
+		--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 8 \
+		res://tests/npc_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$only" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
+	exit 0
+fi
 if [ "${2%%:*}" = tour ]; then
 	# A look over the islands: pictures from every side, and "tour:float" lists pieces that rest on nothing.
 	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done

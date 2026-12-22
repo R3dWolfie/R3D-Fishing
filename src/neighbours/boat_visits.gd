@@ -238,20 +238,30 @@ func _carry_on() -> void:
 					_head_home(at)
 		"landing":
 			if done:
-				var goal := _next_to(p) if p != null and not p.swimming else Vector3.INF
-				var trail := neighbours.walk.route(visit.pier, goal) if goal.is_finite() else {}
+				var trail := _toward(visit.pier, p)
 				if trail.is_empty():
 					trail = {"points": PackedVector3Array([visit.pier]), "doors": {}}
 				_walk(trail, p)
 				visit.phase = "walking"
+				visit.planned = Clock.now
 				_publish()
 		"walking":
 			neighbours._plan_doors(plan, at)
-			if done:
+			# You've moved on since they tied up: they come to where you are now.
+			var points: PackedVector3Array = plan.points
+			if p != null and Clock.now - float(visit.get("planned", 0.0)) > 1.2 \
+				and neighbours.world.isles.player_pos(p).distance_to(points[-1]) > 3.5:
+				var trail := _toward(at, p)
+				if not trail.is_empty():
+					_walk(trail, p)
+					_publish()
+				visit.planned = Clock.now
+			elif done or p != null and neighbours.world.isles.player_pos(p).distance_to(at) < NeighbourLead.GAP + 1.2:
 				_stay("ashore", plan, AT_HOME)
 		"ashore":
 			_chatter(_about_home(p))
-			if Clock.now > visit.until or p == null:
+			_keep_near(p, at, plan)
+			if Clock.now > visit.until or p == null or float(visit.get("lost", 0.0)) > 20.0:
 				_say.rpc(_pick(GOODBYE))
 				var trail := neighbours.walk.route(at, visit.pier)
 				if trail.is_empty():
@@ -269,6 +279,44 @@ func _carry_on() -> void:
 			if done:
 				visit = {}
 				_show.rpc({})
+
+
+## A way from `from` to beside the player, or {}.
+func _toward(from: Vector3, p: Player) -> Dictionary:
+	if p == null:
+		return {}
+	var lead := neighbours.company.lead
+	var foot := lead.footing(p)
+	var trail := neighbours.walk.route(from, foot) if foot.is_finite() else {}
+	if trail.is_empty():
+		var goal := _next_to(p) if not p.swimming else Vector3.INF
+		trail = neighbours.walk.route(from, goal) if goal.is_finite() else {}
+		return trail
+	return NeighbourLead.short_of(trail, NeighbourLead.GAP)
+
+
+## Ashore they keep you company, a step behind, the way residents do on a walk.
+func _keep_near(p: Player, at: Vector3, plan: Dictionary) -> void:
+	if p == null:
+		return
+	var lead := neighbours.company.lead
+	lead.track(p)
+	if not lead.footing(p).is_finite() or neighbours.world.isles.player_pos(p).distance_to(at) > 30.0:
+		visit.lost = float(visit.get("lost", 0.0)) + STEP
+		return
+	visit.lost = 0.0
+	if not NeighbourPose.finished(plan) and Clock.now - float(visit.get("planned", 0.0)) < 0.45:
+		return
+	neighbours._plan_doors(plan, at)
+	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}
+	var next := lead.follow(p, at, neighbours.company.with(p.id).size(), current, NeighbourPose.VISIT)
+	if next.is_empty():
+		return
+	next.lead = p.id
+	next.moored = visit.dock
+	visit.plan = next
+	visit.planned = Clock.now
+	_publish()
 
 
 ## The boat stays tied up while they walk.

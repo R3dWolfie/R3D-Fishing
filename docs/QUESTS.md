@@ -1,6 +1,6 @@
 # Island quests
 
-Five small islands sit beyond the home bay. Each has a landing, someone living there and a spot to build. Sail, swim or dive out, then look at the islander and press **E**. Use **1**, **2** and **3**, or click a reply. Press **E** again or **Esc** to leave the conversation. You can come back whenever the islander is awake.
+Five small islands sit beyond the home bay. Each has a landing, someone living there and a spot to build. Sail, swim or dive out, then look at the islander and press **E**. Use **1** to **4**, or click a reply. Press **E** again or **Esc** to leave the conversation. You can come back whenever the islander is awake.
 
 The pack's **Letters** page keeps your open quests, wishes and letters. Follow a quest there to put it under the day and mark its direction on the compass. On the map, islands appear after you visit them. A friend can mark a fishing spot on the map in a letter.
 
@@ -20,6 +20,8 @@ Answer with **I'll catch it** and the wish goes on your list: "Catch a Twain for
 At two, four, six, eight and ten hearts you get a letter. It brings seeds, a building plan, clothes, a fishing spot or news of a visit. Build a mailbox with your hammer and check it with **E**, or send for the letter from the pack while you're in the open air. Clothes appear on the Character page. The islander can visit near your bed or the pier during the day. If you're away, you can catch the visit another day.
 
 ## Around the islands
+
+Ask an islander **Walk with me** and they come along a step behind you, the way you went, until you say **That's all, thanks**, leave their island or it gets late. Then they walk back to whatever their day has got to. Close by, they turn their head to you as they pass.
 
 Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. Sit on the log across any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
 

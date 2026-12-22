@@ -281,6 +281,7 @@ func _life(record: Dictionary, first_planter: int, second_planter: int) -> void:
 	n.rooms.index()
 	check(n.home_room(record).why.is_empty(), "putting the bed back restores the same home")
 	await _social(id, who, false)
+	await _company(id, who)
 	var before: Dictionary = Save.neighbour_book.duplicate()
 	var saved := n.save_state().duplicate(true)
 	world.save_world()
@@ -293,6 +294,87 @@ func _life(record: Dictionary, first_planter: int, second_planter: int) -> void:
 	n.talk.join(1, Save.neighbour_book)
 	await _leave_from_mat(id)
 	await _cost()
+
+
+## Residents come over to say hello once a day, walk along when asked and pair up on visits.
+func _company(id: int, who: String) -> void:
+	var c := n.company
+	var record: Dictionary = n.homes[id]
+	_set_part(0.33)
+	await _at_pier(id)
+	await tap("interact")
+	if not await until(func() -> bool: return not n.talk.panel.is_empty(), 2.0):
+		check(false, "E opens the talk card before a walk")
+		return
+	var dialog := main.hud._root.get_node("IslandTalk") as IsleDialog
+	await wait(0.1)
+	check(_button("follow") >= 0 and get_viewport().get_visible_rect().encloses(dialog._box.get_global_rect()),
+		"the talk card offers a walk and still fits a small window")
+	await _answer(_button("follow"))
+	check(c.walking.has(id) and n.talk.panel.is_empty() and _lines.has("%s walks with you" % NeighbourPeople.PEOPLE[who].name),
+		"come along starts a walk and closes the card")
+	# Up the pier towards the shore, clear of the fixture's planters and bench.
+	var start := Vector3(0.45, 1.3, -42.6)
+	for i in 16:
+		me().teleport(start + Vector3(0, 0, 0.7 * (i + 1)))
+		Clock.now += 0.25
+		c.tick(0.25)
+	for i in 3:
+		Clock.now += 3.0
+		c.tick(0.25)
+	var at: Vector3 = NeighbourPose.read(record.plan).at
+	var gap := at.distance_to(me().global_position)
+	check(int(record.plan.get("lead", 0)) == me().id and gap > 1.0 and gap < 3.0 and at.z < me().global_position.z
+		and not world.base.is_wet(at + Vector3.UP * 0.3), "they keep a step behind on the path you took (%.1f m)" % gap)
+	var points: PackedVector3Array = record.plan.points
+	check(points.size() >= 2 or NeighbourPose.finished(record.plan), "the walk is a short timed path everybody can play")
+	n._step(id)
+	check(c.walking.has(id) and int(record.plan.get("lead", 0)) == me().id, "the day's routine waits while they walk with you")
+	me().teleport(start + Vector3(0, 0, 60))
+	Clock.now += 0.3
+	c.tick(0.3)
+	check(not c.walking.has(id) and record.phase == "", "too far away and they head home")
+	# Once a day they walk over to say hello.
+	record.phase = "fire"
+	var porch := Vector3(0.4, 1.3, -40.0)
+	n._set_plan(id, NeighbourPose.still(porch, NeighbourPose.STRETCH))
+	c._greeted.clear()
+	me().teleport(Vector3(0.45, 1.3, -32.0))
+	c._notice()
+	var hello: Dictionary = record.plan
+	var ends: PackedVector3Array = hello.points
+	check(c.greeting.has(id) and ends[-1].distance_to(me().global_position) < 2.2,
+		"a resident nearby comes over to say hello (route %s)" % str(not n.walk.route(porch, me().global_position).is_empty()))
+	Clock.now += float(hello.times[-1]) + 0.2
+	c.tick(0.1)
+	check(not c.greeting.has(id) and Clock.now / Clock.DAY < float(record.get("chat_until", 0.0)), "they stop beside you and stay a moment")
+	record.phase = "fire"
+	c._notice()
+	check(not c.greeting.has(id), "but only once a day")
+	record.erase("chat_until")
+	# Somebody already on their way over is waited for.
+	var guest_at := Vector3(0.4, 1.3, -50.0)
+	var host_at: Vector3 = NeighbourPose.read(record.plan).at
+	n.homes[999] = {"who": "fig", "mat": 0, "at": guest_at, "phase": "visit", "leaving": false, "visit_to": id,
+		"plan": NeighbourPose.make({"points": PackedVector3Array([guest_at, host_at + Vector3(0, 0, 1.2)]), "doors": {}}, NeighbourPose.VISIT, 0, Vector3.FORWARD)}
+	n._choose(id, record, n.home_room(record), "visit", host_at)
+	var stay: PackedVector3Array = record.plan.points
+	var turn: Vector3 = record.plan.face
+	check(record.plan.job == NeighbourPose.VISIT and stay[-1].distance_to(host_at) < 0.3 and turn.dot(Vector3.BACK) > 0.7,
+		"a neighbour being visited stays put and turns to the visitor")
+	var taken := n._pier_seat(1000)
+	n.homes[999].plan = NeighbourPose.still(taken, NeighbourPose.FISH)
+	check(n._pier_seat(1000).distance_to(taken) > 0.5, "two anglers never share one spot on the pier")
+	n.homes.erase(999)
+	# Asked along, then thanked.
+	check(c.come_along(id, me()), "a resident can be asked along directly")
+	await _at_pier(id)
+	c.walking[id].peer = me().id
+	await tap("interact")
+	await until(func() -> bool: return not n.talk.panel.is_empty(), 2.0)
+	await _answer(_button("part"))
+	check(not c.walking.has(id) and record.phase == "", "that's all, thanks sends them back to their day")
+	n.talk.close()
 
 
 func _rain_sample() -> float:
