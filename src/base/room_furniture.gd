@@ -21,6 +21,7 @@ const PIECES := {
 	"window_seat": {"name": "Window seat", "tab": "Home", "slot": "free", "cost": {"plank": 4, "fibre": 4}, "size": Vector3(2.03, 0.44, 0.83), "seat": 0.42, "wall_prop": true},
 	"coat_rack": {"name": "Coat rack", "tab": "Home", "slot": "free", "cost": {"plank": 2, "copper": 1}, "size": Vector3(1.15, 0.93, 0.37), "wall_prop": true},
 	"book_ledge": {"name": "Metre of books", "tab": "Home", "slot": "free", "cost": {"plank": 2, "fibre": 1}, "size": Vector3(1.00, 0.49, 0.36), "wall_prop": true},
+	Keepsakes.KIND: Keepsakes.PIECE,
 }
 const OAK := Color("ae6950")
 const DARK := Color("70443d")
@@ -155,6 +156,8 @@ static func build(k: MeshKit, kind: String) -> bool:
 	if not PIECES.has(kind):
 		return false
 	match kind:
+		Keepsakes.KIND:
+			Keepsakes.build(k)
 		"picture_small", "picture_medium", "picture_large":
 			_frame(k, PIECES[kind].size)
 		"round_mirror":
@@ -281,6 +284,8 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 		base._block(body, Vector3(0, 2.20, 0), Vector3(2.84, 0.13, 0.15))
 		for s: float in [-1.0, 1.0]:
 			base._block(body, Vector3(s * 1.05, 1.13, 0.065), Vector3(0.70, 2.10, 0.11))
+	elif p.kind == Keepsakes.KIND:
+		Keepsakes.furnish(base, p, root, body)
 	else:
 		base._block(body, Vector3(0, size.y * 0.5, 0), size * Vector3(0.96, 0.97, 0.92))
 	if p.kind in FRAMES:
@@ -410,6 +415,7 @@ static func sample(kind: String) -> ArrayMesh:
 			"wall_plant": _vines(k)
 			"long_curtains": _drapes(k)
 			"paper_lamp": _shade(k)
+			Keepsakes.KIND: Keepsakes.bunting(k)
 			"round_mirror":
 				k.blob(Vector3(0, 0.46, 0.045), Vector3(0.385, 0.388, 0.038), Color("b5d9d4"), 7, 16)
 			_:
@@ -510,7 +516,9 @@ static func paint(p: Base.Piece, coat: Color, trim: Color) -> void:
 
 
 static func dress(p: Base.Piece, was: Dictionary) -> void:
-	if p.kind in FRAMES:
+	if p.kind == Keepsakes.KIND:
+		Keepsakes.dress(p)
+	elif p.kind in FRAMES:
 		p.parts.picture.mesh = picture(clampi(int(p.data.get("picture", 0)), 0, 2))
 	elif p.kind == "paper_lamp":
 		var on: bool = p.data.get("on", true)

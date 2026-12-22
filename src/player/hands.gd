@@ -672,6 +672,10 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				Sfx.play("squeak", -4.0, randf_range(0.95, 1.1))
 				_say("Soft")
+		Keepsakes.KIND:
+			Keepsakes.use(self, p, go)
+		"tall_clock":
+			prompt = Cosy.clock_words(Clock.part())
 		"chair", "rocking_chair", "bench", "stool", "tide_stool":
 			prompt = "E  Sit"
 			if go:
@@ -694,6 +698,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				base.ask(p.id, "empty", {"n": room})
 		"bed":
 			prompt = "E  Sleep" if Clock.is_night() else "E  Wake up here from now on"
+			prompt += "\n" + Cosy.line(Cosy.of_bed(base, p))
 			if go:
 				var nap := Clock.is_night()
 				if nap:

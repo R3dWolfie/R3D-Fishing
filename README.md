@@ -119,7 +119,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
-[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim and room furniture.
+[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms that leave you well rested, and the keepsake shelf.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.

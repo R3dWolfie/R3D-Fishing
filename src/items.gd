@@ -85,7 +85,7 @@ static var LIST := {
 }
 
 const BUFF_SECONDS := 420.0
-const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs"}
+const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs", "rested": "Well rested"}
 
 ## Tools are owned once and never break.
 static var TOOLS := {

@@ -818,6 +818,8 @@ func why_keep(id: int) -> String:
 		return "Take the fish out first"
 	if p.kind in ["tank", "trophy"] and p.data.get("species", -1) >= 0:
 		return "Take the fish out first"
+	if p.kind == Keepsakes.KIND and Keepsakes.count(p.data) > 0:
+		return "Take the keepsakes off first"
 	var info: Dictionary = Pieces.LIST[p.kind]
 	if info.has("top") or info.slot == "free" and not info.get("small", false):
 		for f: Piece in pieces.values():

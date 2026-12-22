@@ -141,6 +141,7 @@ static func _static_init() -> void:
 	LIST.merge(Greenhouse.PIECES)
 	LIST.merge(Orchard.PIECES)
 	LIST.merge(FarmStand.PIECES)
+	Cosy.add_about(LIST)
 
 
 const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
@@ -235,6 +236,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 		DiveLooks.piece(k, kind)
 		return
 	if RoomFurniture.build(k, kind):
+		return
+	if HomeLooks.build(k, kind):
 		return
 	if AnimalModels.build(k, kind):
 		return

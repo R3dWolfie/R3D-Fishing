@@ -227,6 +227,7 @@ static func _use(hands: Hands, ship: Ship, room: Cabin.Room) -> bool:
 				hands.wants_panel.emit("boat_chest", ship.id << 16 | room.id)
 		"bed":
 			hands.prompt = "E  Sleep" if Clock.is_night() else "E  Wake up here from now on"
+			hands.prompt += "\n" + Cosy.line(Cosy.of_cabin(ship.cabin, room))
 			if go:
 				var nap := Clock.is_night()
 				if nap:

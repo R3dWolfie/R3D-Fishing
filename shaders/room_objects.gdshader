@@ -19,6 +19,17 @@ void vertex() {
 	} else if (room_motion.x == 3.0) {
 		float swaying = min(1.0, 2.17 - VERTEX.y);
 		VERTEX.z += 0.049 * sin(phase + abs(VERTEX.x) * 9.8) * swaying;
+	} else if (room_motion.x == 6.0) {
+		// A keepsake turning slowly on its plate.
+		float turn = t * 0.42 + room_motion.y * 2.39;
+		mat2 spin = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
+		VERTEX.xz = spin * VERTEX.xz;
+		NORMAL.xz = spin * NORMAL.xz;
+	} else if (room_motion.x == 7.0) {
+		// Pennants hung from the shelf's crown.
+		float hang = max(0.0, 1.56 - VERTEX.y);
+		VERTEX.z += hang * sin(phase * 0.93 + VERTEX.x * 4.1) * 0.55;
+		VERTEX.x += hang * cos(phase * 0.71) * 0.2;
 	} else if (room_motion.x > 3.0) {
 		float anchor = room_motion.x == 4.0 ? 0.5 : 0.78;
 		VERTEX.x += (anchor - VERTEX.y) * sin(phase * 0.84) * 0.036;

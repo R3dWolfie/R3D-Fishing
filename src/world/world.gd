@@ -132,6 +132,7 @@ func _ready() -> void:
 			me.shake = maxf(me.shake, 0.7))
 	base.woke_up.connect(func() -> void:
 		if me != null:
+			Cosy.woke(me)
 			me.asleep = false)
 	Net.started.connect(_on_started)
 	Net.ended.connect(_on_ended)

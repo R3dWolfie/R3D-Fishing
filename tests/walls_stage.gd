@@ -1,9 +1,10 @@
 extends Control
 ## Pattern sheets and cutaway rooms, lit with the game materials.
 
-const NAMES := ["Tea by the window", "The reading room", "A place to come home", "Lantern light", "The compass room"]
-const FILES := ["tea-room", "reading-room", "coat-room", "lantern-room", "compass-room"]
-const BACK := [Color("e4b18e"), Color("aebfbb"), Color("c4c49d"), Color("696b8e"), Color("92b0c0")]
+const NAMES := ["Tea by the window", "The reading room", "A place to come home", "Lantern light", "The compass room", "Things we found", "Keepsakes", "A cosy bed"]
+const FILES := ["tea-room", "reading-room", "coat-room", "lantern-room", "compass-room", "keepsake-room", "keepsake-shelf", "cosy-bed"]
+const BACK := [Color("e4b18e"), Color("aebfbb"), Color("c4c49d"), Color("696b8e"), Color("92b0c0"), Color("d9a98f"), Color("b7a6c4"), Color("c9a2a0")]
+const SHOWN := ["sea_glass_rose", "pumpkin", "tomato", "charm_star", "lavender_honey", "sea_glass_blue"]
 const INK := Color("463137")
 const PAPER := Color("f6e4c4")
 const Y := Pieces.DATUM
@@ -256,7 +257,7 @@ func _room(index: int) -> void:
 	Clock.now = Clock.DAY * (0.82 if index == 3 else 0.23)
 	Homely.sky()
 	var wide := 3 if index == 4 else 2
-	var floor_pattern: int = [21, 17, 23, 16, 22][index]
+	var floor_pattern: int = [21, 17, 23, 16, 22, 18, 26, 18][index]
 	for x in wide:
 		for z in wide:
 			_struct("floor", Vector3i(x, 0, z), 0, floor_pattern, 0)
@@ -336,10 +337,41 @@ func _room(index: int) -> void:
 			_furniture("round_mirror", Vector3(1.08, 1.18, -1.27))
 			_planter(Vector3(7.05, 0, 0.17), 1.04)
 			_set_camera(Vector3(3, Y + 0.96, 2.78), Vector3(6.5, 9.1, 11.0), 10.65)
+		5, 6, 7:
+			_keepsake_room(index - 5)
 	for p: Base.Piece in _base.pieces.values():
 		_base.room_surfaces.dress(_base, p)
 	var label_color := PAPER if index == 3 else INK
 	_label(NAMES[index], Vector2(31, 18), 35 if index == 4 else 39, label_color)
+
+
+## A bedroom with a keepsake shelf full of finds, and the shelf up close.
+func _keepsake_room(view: int) -> void:
+	_struct("wall", Vector3i.ZERO, 3, 5, 1, Vector3i(12, 3, 2))
+	_struct("round_window", Vector3i.RIGHT, 3, 5, 1, Vector3i(12, 3, 2))
+	_struct("wall", Vector3i.ZERO, 2, 5, 1, Vector3i(12, 3, 2))
+	_struct("half_wall", Vector3i(0, 0, 1), 2, 9, 1)
+	_furniture(Keepsakes.KIND, Vector3(0.05, 0, -1.13), 0, {"keep": SHOWN})
+	_furniture("bed", Vector3(2.95, 0, -0.25), PI * 0.5)
+	_furniture("rug", Vector3(1.5, 0.012, 1.1), 0.12)
+	_furniture("picture_small", Vector3(1.2, 1.35, -1.27), 0, {"picture": 1})
+	_furniture("wall_plant", Vector3(-1.15, 1.3, -0.25), PI * 0.5)
+	_furniture("rocking_chair", Vector3(1.35, 0, 1.25), 2.75)
+	_furniture("lamp", Vector3(1.5, 0, -1.05))
+	_furniture("table", Vector3(3.3, 0, 1.75), 0.05)
+	_tea(Vector3(3.2, 0.79, 1.78))
+	_planter(Vector3(4.05, 0, 3.4), 0.8)
+	match view:
+		1:
+			_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+			_camera.fov = 38.0
+			_set_camera(Vector3(0.05, Y + 0.98, -1.13), Vector3(-0.75, 0.3, 2.75), 4.0)
+		2:
+			_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+			_camera.fov = 46.0
+			_set_camera(Vector3(2.6, Y + 0.6, -0.4), Vector3(0.4, 1.7, 3.9), 4.0)
+		_:
+			_set_camera(MID, Vector3(7.6, 5.4, 10.4), 7.6)
 
 
 func _planter(at: Vector3, size: float) -> void:

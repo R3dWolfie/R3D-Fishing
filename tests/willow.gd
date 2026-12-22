@@ -332,7 +332,7 @@ func _home_things() -> void:
 	face(_point(bed.pos + Vector3.UP * 0.4))
 	Clock.now = Clock.DAY * 0.4
 	await wait(0.1)
-	check(me().hands.prompt == "E  Wake up here from now on", "looking at the bed by day (%s)" % me().hands.prompt)
+	check(me().hands.prompt == "E  Wake up here from now on\nCosy 4 of 8. It wants a table", "looking at the bed by day says how cosy the cabin is (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("interact")
 	await wait(0.2)
 	check(bed.data.get("who", "") == Net.name_of(me().id) and Houseboat.bed_spot(world, Net.name_of(me().id)).is_finite(), "we wake up on board from now on")
@@ -342,6 +342,7 @@ func _home_things() -> void:
 	await tap("interact")
 	await wait(0.4)
 	check(Clock.day() == day + 1 and not Clock.is_night() and not me().asleep, "slept till morning on the boat, day %d" % Clock.day())
+	check(absf(float(Save.buffs.get(Cosy.BUFF, 0.0)) - Clock.DAY * Cosy.PER_COMFORT * 4.0) < 2.0, "and woke up a little rested in the cosy cabin (%.0f s)" % float(Save.buffs.get(Cosy.BUFF, 0.0)))
 	await wait(0.2)
 	check(not me().deck.resting and me().deck.up, "and got up")
 	# Rain stays off under the roof, not out on deck.

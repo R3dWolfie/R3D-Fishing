@@ -1200,11 +1200,12 @@ func _get_hungry(delta: float) -> void:
 		Save.food = maxf(Save.food, 60.0)
 	if Save.buffs.has("full"):
 		rate *= 0.5
+	rate *= Cosy.pace()
 	var ship := boat()
 	if can_rush() and (velocity.length() > 2.0 or ship != null and ship.crew[0] == id and ship.motion.length() > 2.0):
 		rate *= 1.3
 	Save.food = maxf(0.0, Save.food - rate * delta)
-	Save.drink = maxf(0.0, Save.drink - 100.0 / 1300.0 * Rules.much("thirst") * delta)
+	Save.drink = maxf(0.0, Save.drink - 100.0 / 1300.0 * Rules.much("thirst") * Cosy.pace() * delta)
 	for b: String in Save.buffs.keys():
 		Save.buffs[b] -= delta
 		if Save.buffs[b] <= 0.0:

@@ -206,11 +206,14 @@ func _furniture() -> void:
 	var frame: Base.Piece
 	var lamp: Base.Piece
 	var rack: Base.Piece
+	var shelf: Base.Piece
 	for kind: String in RoomFurniture.PIECES:
 		var at := Pieces.center(cells[3] + Vector3i.RIGHT)
 		var yaw := 0.0
 		if kind == "cushion_table":
 			at = Pieces.center(cells[4] + Vector3i.RIGHT)
+		if kind == Keepsakes.KIND:
+			at = Pieces.center(cells[1] + Vector3i.RIGHT)
 		if RoomFurniture.mounted(kind):
 			var mount := b.piece_in(Base.edge_key(cells[0], 2))
 			var local := Vector3(-0.8, 1.6, 0.085)
@@ -263,6 +266,7 @@ func _furniture() -> void:
 			"picture_large": frame = p
 			"paper_lamp": lamp = p
 			"coat_rack": rack = p
+			Keepsakes.KIND: shelf = p
 	check(built == RoomFurniture.PIECES.size(), "built all %d furnishings with meshes and colliders" % built)
 	if seat != null:
 		var front := Basis(Vector3.UP, seat.yaw).z
@@ -299,6 +303,117 @@ func _furniture() -> void:
 	await tap("reel")
 	check(door.data.get("paint") == 4 and door.data.get("paint_trim") == 0 and Save.count("daisy") == daisies - 1,
 		"a second colour paints just the door trim and preserves its old main colour")
+	if shelf != null:
+		await _keepsakes(shelf)
+	await _cosy()
+
+
+func _keepsakes(shelf: Base.Piece) -> void:
+	stock({"tomato": 2, "sea_glass_rose": 1, "plank": 4})
+	me().hold("rod")
+	var front := Basis(Vector3.UP, shelf.yaw).z
+	var stand_at := Vector3(shelf.pos.x, Pieces.DATUM + 0.05, shelf.pos.z) + front * 1.45
+	var plate := shelf.node.to_global(Keepsakes.SPOTS[2] + Vector3.UP * 0.12)
+	await _aim(stand_at, plate)
+	check(me().hands.prompt == "E  Show your rose sea glass    RMB  Something else",
+		"an empty plate offers a find from the pack, not planks (%s)" % me().hands.prompt.replace("\n", " / "))
+	me().hold_item("tomato")
+	await _aim(stand_at, plate)
+	check(me().hands.prompt.begins_with("E  Show your tomato"), "what's in your paw comes first")
+	await tap("pick_piece")
+	await wait(0.1)
+	check(me().hands.prompt.begins_with("E  Show your rose sea glass"), "right click offers something else")
+	await tap("pick_piece")
+	await wait(0.1)
+	await tap("interact")
+	check(await until(func() -> bool: return Keepsakes.items(shelf.data)[2] == "tomato", 3.0) and Save.count("tomato") == 1,
+		"E puts the tomato on the plate you look at")
+	check(shelf.parts.keepsakes[2].mesh != null and shelf.parts.keepsakes[3].mesh == null, "the tomato stands on its plate")
+	check(Cosy.given(Keepsakes.KIND, shelf.data) == ["keepsake"], "a shelf with something on it is a keepsake")
+	check(b.why_keep(shelf.id) == "Take the keepsakes off first", "the shelf stays up while something stands on it")
+	await wait(0.2)
+	b.room_requests.send(b, shelf.id, "room_keep", {"point": me().hands._piece_hit.position, "side": 2, "item": "sea_glass_rose"}, {"sea_glass_rose": 1})
+	await wait(0.4)
+	check(Save.count("sea_glass_rose") == 1 and Keepsakes.items(shelf.data)[2] == "tomato", "a taken plate gives the sea glass back")
+	await _aim(stand_at, plate)
+	check(me().hands.prompt == "E  Take the tomato", "a full plate offers to take it back")
+	await tap("interact")
+	check(await until(func() -> bool: return Keepsakes.count(shelf.data) == 0, 3.0) and Save.count("tomato") == 2, "E takes it back into the pack")
+	await wait(0.2)
+	b.room_requests.send(b, shelf.id, "room_unkeep", {"point": me().hands._piece_hit.position, "side": 2, "item": "tomato"}, {})
+	await wait(0.4)
+	check(Save.count("tomato") == 2, "taking from an empty plate gives nothing")
+	check(Pieces.LIST[Keepsakes.KIND].has("about") and Pieces.LIST["sofa"].about != "" and Pieces.LIST["bed"].about.contains("cosy"),
+		"home pieces say what they are for")
+	check(not Cabin.allowed(Keepsakes.KIND).is_empty(), "the keepsake shelf stays ashore")
+	check(Cosy.clock_words(0.0) == "Six o'clock in the morning" and Cosy.clock_words(0.25) == "Noon"
+		and Cosy.clock_words(13.25 / 24.0) == "Quarter past seven in the evening", "the tall clock says the time in words")
+
+
+## A little room grows cosier with each comfort, and a night in it leaves you well rested.
+func _cosy() -> void:
+	var c := Vector3i(7, 0, -16)
+	_put_piece("floor", c)
+	var walls: Array[Base.Piece] = []
+	for d in 3:
+		walls.append(_put_piece("wall", c, d))
+	_put_piece("door", c, 3)
+	var mid := Pieces.center(c)
+	var bed := _put_piece("bed", Vector3i.ZERO, 0, {}, mid + Vector3(-0.6, 0, -0.3), 0.0)
+	var open := Cosy.of_bed(b, bed)
+	check(not open.room and Cosy.line(open) == "Walls and a roof around the bed make it cosy", "a bed under the sky isn't cosy yet")
+	_put_piece("roof", c + Vector3i.UP)
+	Cosy.forget()
+	var bare := Cosy.of_bed(b, bed)
+	check(bare.room and Cosy.count(bare) == 0 and Cosy.line(bare) == "Cosy 0 of 8. It wants a lamp", "a bare room asks for a lamp first")
+	stock({"plank": 20, "stone": 8, "copper": 4})
+	Save.give({"hammer": 1})
+	me().hold("hammer")
+	me().hands.builder.choose("kitchen")
+	await _aim(mid + Vector3(-0.2, 0.05, 0.4), mid + Vector3(1.05, -0.02, 0.55))
+	var snapped: float = Pieces.CELL * 0.5 - WallSnap.GAP - Pieces.LIST["kitchen"].size.z * 0.5
+	check(is_equal_approx(me().hands.builder._pos.x, mid.x + snapped) and is_equal_approx(me().hands.builder._yaw, -PI * 0.5) and me().hands.builder.why.is_empty(),
+		"aiming near a wall stands the counter with its back flush to it (%v, %.2f, %s)" % [me().hands.builder._pos - mid, me().hands.builder._yaw, me().hands.builder.why])
+	await tap("reel")
+	await wait(0.2)
+	var counter: Base.Piece = b.pieces.values()[-1]
+	check(counter.kind == "kitchen" and is_equal_approx(counter.pos.x, mid.x + snapped), "the counter went where the ghost showed")
+	var back := WallSnap.site(b, "sofa", mid + Vector3(0.2, 0, 1.2), mid.y, 0)
+	var turned := WallSnap.site(b, "sofa", mid + Vector3(0.2, 0, 1.2), mid.y, 1)
+	check(absf(angle_difference(back[1], PI)) < 0.001 and is_equal_approx(back[0].z, mid.z + Pieces.CELL * 0.5 - WallSnap.GAP - 0.5)
+		and absf(angle_difference(turned[1], PI * 1.5)) < 0.001 and is_equal_approx(turned[0].z, mid.z + Pieces.CELL * 0.5 - WallSnap.GAP - 1.04),
+		"a sofa turns its back to the nearest wall, and R stands it along the wall")
+	var chair := WallSnap.site(b, "rocking_chair", mid + Vector3(0.2, 0, 1.2), mid.y, 0)
+	check(absf(angle_difference(chair[1], 0.0)) < 0.001, "a carved chair, which faces its -Z, also ends up with its back to the wall")
+	check(WallSnap.site(b, "sofa", mid + Vector3(0.1, 0, 0.1), mid.y, 0).is_empty() and not WallSnap.fits("stool") and not WallSnap.fits("pot"),
+		"the middle of the room, stools and small things keep free placement")
+	me().hands.builder.choose("")
+	me().hold("rod")
+	var things := {"lamp": Vector3(1.0, 0, -1.0), "chair": Vector3(0.9, 0, 0.6), "table": Vector3(0.2, 0, 0.9),
+		"fireplace": Vector3(-1.0, 0, 0.9), "rug": Vector3(0.2, 0, -0.2), "pot": Vector3(1.1, 0, 1.1), "plush": Vector3(0.6, 0, -1.1)}
+	for kind: String in things:
+		_put_piece(kind, Vector3i.ZERO, 0, {}, mid + things[kind], 0.0)
+	_coat(walls[1], 0, 3)
+	_coat(walls[1], 1, 3)
+	Cosy.forget()
+	var full := Cosy.of_bed(b, bed)
+	check(Cosy.count(full) == 8 and Cosy.line(full) == "Cosy 8 of 8. You'll wake up well rested", "eight comforts make it fully cosy: %s" % [full.have.keys()])
+	me().hold("rod")
+	await _aim(mid + Vector3(0.9, 0.05, -0.5), bed.pos + Vector3.UP * 0.4)
+	check(me().hands.prompt.contains("\nCosy 8 of 8"), "looking at the bed says how cosy the room is")
+	Save.buffs.erase(Cosy.BUFF)
+	me().asleep = true
+	me().bed_id = bed.id
+	me().teleport(bed.pos + Vector3.UP * 0.5)
+	b.woke_up.emit()
+	check(not me().asleep and is_equal_approx(float(Save.buffs.get(Cosy.BUFF, 0.0)), Clock.DAY * Cosy.PER_COMFORT * 8.0) and Cosy.pace() < 1.0,
+		"a night in a cosy room leaves you well rested")
+	var food := Save.food
+	await wait(1.0)
+	check(food - Save.food < 100.0 / 1500.0 * Rules.much("hunger") * 0.75, "you get hungry slower while rested")
+	Save.buffs.erase(Cosy.BUFF)
+	b.woke_up.emit()
+	check(not Save.buffs.has(Cosy.BUFF), "waking up without having slept gives nothing")
 
 
 func _host() -> void:
@@ -314,6 +429,7 @@ func _host() -> void:
 	var window := _put_piece("window", SITE, 2)
 	var seat_at := window.node.global_position + Vector3.RIGHT * RoomFurniture._wall_offset("window_seat", "window")
 	_put_piece("window_seat", Vector3i.ZERO, 0, {"mounted_on": window.id}, seat_at, PI * 0.5)
+	var shelf := _put_piece(Keepsakes.KIND, Vector3i.ZERO, 0, {}, Pieces.center(SITE + Vector3i(-1, 0, 0)), 0.0)
 	b._measure()
 	check(await until(func() -> bool: return world.players.size() == 2, 12.0), "guest joined")
 	var wall := fixtures[1]
@@ -330,6 +446,8 @@ func _host() -> void:
 				return true
 		return false, 8.0)
 	check(seated, "the host sees the guest seated at the window")
+	check(await until(func() -> bool: return Keepsakes.items(shelf.data)[0] == "sea_glass_rose", 12.0), "the host sees the guest's sea glass on the keepsake shelf")
+	check(await until(func() -> bool: return Keepsakes.count(shelf.data) == 0, 8.0), "and sees it taken back")
 	await until(func() -> bool: return world.players.size() == 1, 12.0)
 
 
@@ -414,3 +532,33 @@ func _guest() -> void:
 	check(me().sitting, "the guest can sit on the shared window seat")
 	await wait(0.9)
 	await tap("interact")
+	await _guest_keepsakes()
+
+
+func _guest_keepsakes() -> void:
+	var shelf: Base.Piece = null
+	for p: Base.Piece in b.pieces.values():
+		if p.kind == Keepsakes.KIND:
+			shelf = p
+	if shelf == null:
+		check(false, "the guest has the keepsake shelf")
+		return
+	stock({"sea_glass_rose": 1})
+	me().hold("rod")
+	var plate := shelf.node.to_global(Keepsakes.SPOTS[0] + Vector3.UP * 0.12)
+	var stand_at := shelf.pos + Basis(Vector3.UP, shelf.yaw).z * 1.45 + Vector3.UP * 0.05
+	await _aim(stand_at, plate)
+	await tap("interact")
+	check(await until(func() -> bool: return Keepsakes.items(shelf.data)[0] == "sea_glass_rose", 4.0) and Save.count("sea_glass_rose") == 0,
+		"the guest puts sea glass on the host's shelf")
+	await wait(0.4)
+	await _aim(stand_at, plate)
+	await tap("interact")
+	check(await until(func() -> bool: return Keepsakes.count(shelf.data) == 0 and Save.count("sea_glass_rose") == 1, 4.0), "and takes it back")
+	await wait(0.4)
+	b.room_requests.send(b, shelf.id, "room_unkeep", {"point": plate, "side": 0, "item": "sea_glass_rose"}, {})
+	await wait(0.5)
+	check(Save.count("sea_glass_rose") == 1, "asking for it again gives nothing more")
+	b.room_requests.send(b, shelf.id, "room_keep", {"point": plate, "side": 5, "item": "sea_glass_rose"}, {"sea_glass_rose": 1})
+	await wait(0.5)
+	check(Save.count("sea_glass_rose") == 1 and Keepsakes.count(shelf.data) == 0, "a plate you aren't looking at hands the sea glass back")
