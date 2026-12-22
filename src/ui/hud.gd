@@ -335,7 +335,13 @@ static func portrait(species: int, size: Vector2, spin := false, known := true) 
 		mat.set_shader_parameter("glow_strength", 0.0)
 	mi.material_override = mat
 	mi.rotation.y = PI / 2 + 0.35
-	vp.add_child(mi)
+	# Flat fish lean toward you, or all you would see is their edge.
+	var stand := Node3D.new()
+	var box := mi.mesh.get_aabb()
+	if box.size.x > box.size.y * 2.5:
+		stand.rotation.x = 0.75
+	vp.add_child(stand)
+	stand.add_child(mi)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0, 0)

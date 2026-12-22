@@ -31,8 +31,11 @@ static func fish_hat(species: int) -> Transform3D:
 	var triangles := body.get_faces()
 	var best := Vector3.ZERO
 	var height := -INF
-	# A narrow band behind the mouth leaves room for eyes and dorsal fins.
-	for proportion: float in [0.16, 0.20, 0.12, 0.25, 0.09, 0.30]:
+	# A narrow band behind the mouth leaves room for eyes and dorsal fins. Flat fish,
+	# far wider than tall, wear it on the crown behind their eyes instead.
+	var flat := box.size.x > box.size.y * 2.5
+	var bands: Array = [0.38, 0.34, 0.42, 0.30] if flat else [0.16, 0.20, 0.12, 0.25, 0.09, 0.30]
+	for proportion: float in bands:
 		var z := box.position.z + box.size.z * proportion
 		for i in range(0, triangles.size(), 3):
 			var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(0, box.end.y + 0.2, z),
@@ -42,7 +45,8 @@ static func fish_hat(species: int) -> Transform3D:
 				height = hit.y
 		if height > -INF:
 			break
-	var width := clampf(box.size.x * 0.23, 0.069, 0.17)
+	# Sized for the head: a flat fish's width is its wings.
+	var width := clampf(box.size.x * 0.12, 0.069, 0.11) if flat else clampf(box.size.x * 0.23, 0.069, 0.17)
 	var fit := Transform3D(Basis.from_scale(Vector3.ONE * width), best)
 	_fish_fits[id] = fit
 	return fit

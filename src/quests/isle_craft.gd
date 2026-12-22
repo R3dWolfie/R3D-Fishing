@@ -57,6 +57,7 @@ static func install() -> void:
 			"top": Color(f[2]), "belly": Color(f[3]), "fin": Color(f[4]), "shine": Color(f[4]),
 			"weight": Vector2(0.45, 2.2), "value": Vector2(17, 34), "strength": 0.5 + i * 0.08,
 			"act": "night" if i == 2 else "scare"})
+		FishDB.LIST[-1].merge(IsleFish.SWIM[i])
 
 
 static func crop(k: MeshKit, id: String, at: Vector3, size := 1.0) -> bool:

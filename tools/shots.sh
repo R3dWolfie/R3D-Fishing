@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|finds|animals[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|willow [name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|willow [name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -99,6 +99,21 @@ case "$2" in
 			res://tests/animals_stage.tscn -- --out="$out" --save="$saves/stage.json" --only="$only" >"$log" 2>&1 || { cat "$log"; exit 1; }
 		cat "$log"
 		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$log"; then exit 1; fi
+		exit 0
+		;;
+	fish|fish:*)
+		# The island fish from every side and with their acts, a lineup in silhouette, tamed ones in hats, the fish log.
+		# Names: seam_fin, brickback, wickflash, velvet_dace, acorn_skate, lineup, acts, pets, log.
+		mkdir -p "$1"; out=$(realpath "$1")
+		log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+		only=${2#fish:}; if [ "$only" = fish ]; then only=""; fi
+		while [ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/fish_stage.tscn -- --out="$out" --save="$saves/stage.json" --only="$only" >"$log" 2>&1 || { cat "$log"; exit 1; }
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine" "$log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$log"; then exit 1; fi
 		exit 0
 		;;
 	cooking)
