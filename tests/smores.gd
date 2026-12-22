@@ -283,7 +283,8 @@ func _island() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var actor := site.actor
-	check(actor.job == 3 and actor.stick.visible, "the islander holds a marshmallow over their fire at dusk")
+	# They walk over from wherever the afternoon left them, then the next one goes on the stick.
+	check(await until(func() -> bool: return actor.job == 3 and actor.stick.visible, 45.0), "the islander holds a marshmallow over their fire at dusk")
 	Clock.now = start + Toasting.FIRESIDE_EAT + 3.0 - phase
 	world.isles._rain = false
 	await get_tree().process_frame
