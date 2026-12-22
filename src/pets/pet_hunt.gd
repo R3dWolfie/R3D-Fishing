@@ -199,6 +199,8 @@ static func _find(world: World, kind: String, at: Vector3, bond: int, rng: Rando
 			var site: IsleSite = world.isles.sites.get(f.isle)
 			if site == null or site.secret.distance_squared_to(at) > 32.0 ** 2:
 				continue
+		if f.has("zone") and SeaMap.zone_at(at.x, at.z) != f.zone:
+			continue
 		choices.append(f)
 	if choices.is_empty():
 		return {"items": {"charm_shell": 1}}

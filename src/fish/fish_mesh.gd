@@ -185,6 +185,9 @@ static func _build(species: int) -> ArrayMesh:
 	if s.has("isle"):
 		IsleFish.shape(kit, s)
 		return kit.commit()
+	if s.has("zone"):
+		DeepFish.shape(kit, s)
+		return kit.commit()
 	match int(s.get("body", species)):
 		0: _sprat(kit, top, belly, fin)
 		1: _butterbelly(kit, top, belly, fin)

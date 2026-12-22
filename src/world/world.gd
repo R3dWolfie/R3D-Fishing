@@ -36,6 +36,7 @@ var shipyard := Shipyard.new()
 var contest := FishingContest.new()
 var racing := RaceMeet.new()
 var diving := DiveWorld.new()
+var deep := DeepSea.new()
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
@@ -106,6 +107,9 @@ func _ready() -> void:
 	diving.name = "Diving"
 	diving.world = self
 	add_child(diving)
+	deep.name = "Deep"
+	deep.world = self
+	add_child(deep)
 	racing.name = "RaceMeet"
 	racing.world = self
 	add_child(racing)
@@ -163,6 +167,7 @@ func _on_started() -> void:
 	_fish_gift_after.clear()
 	diving.reset()
 	together.reset()
+	deep.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08

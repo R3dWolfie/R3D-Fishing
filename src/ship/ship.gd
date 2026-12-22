@@ -29,7 +29,7 @@ const BENCHES := [
 ## The Walnut dives, the Acorn sails. The first seat steers.
 const KINDS := {
 	WALNUT: {"name": "Walnut", "about": "A submarine for four. Dives to 60 m", "speed": BASE_SPEED, "turn": 1.1, "dives": true, "seats": SEATS,
-		"seconds": BUILD_SECONDS, "cost": {"plank": 26, "copper": 12, "glass": 10, "rope": 5, "gear": 3}, "upgrades": ["shell", "bright", "roomy"]},
+		"seconds": BUILD_SECONDS, "cost": {"plank": 26, "copper": 12, "glass": 10, "rope": 5, "gear": 3}, "upgrades": ["shell", "hearth", "bright", "roomy"]},
 	ACORN: {"name": "Acorn", "about": "A sailing boat for four. Fish from any seat", "speed": 7.4, "turn": 1.3, "dives": false, "seats": BENCHES,
 		"seconds": 16.0, "cost": {"plank": 18, "rope": 5, "fibre": 12}, "upgrades": ["fast", "bright", "roomy"]},
 	WILLOW: {"name": "Willow", "about": "A houseboat for six. Build rooms on its deck", "speed": 3.5, "turn": 0.55, "dives": false, "seats": WillowModel.SEATS,
@@ -51,6 +51,7 @@ var items := {}
 var missing_cargo := {}
 var cargo_reserved := 0
 var shell := false
+var hearth := false                # warm stones in the shell, see DeepData
 var bright := false
 var roomy := false
 var fast := false
@@ -260,7 +261,7 @@ func slots() -> int:
 
 
 func depth_limit() -> float:
-	return 120.0 if shell else 60.0
+	return DeepData.safe_depth(self)
 
 
 func top_speed(rush := false) -> float:
@@ -416,6 +417,7 @@ func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 	global_position = arrived
 	if pressing:
 		creak()
+		DepthWords.push_on(self)
 	return hit
 
 
@@ -522,6 +524,8 @@ func look_finished() -> void:
 	_model.wick.visible = _spot.visible
 	if rig != null:
 		rig.refresh()
+	if kind == WALNUT:
+		DeepLooks.line_shell(_model, hearth and berth != Berth.BUILDING)
 
 
 func _process(delta: float) -> void:

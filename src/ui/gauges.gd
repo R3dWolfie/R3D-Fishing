@@ -50,6 +50,9 @@ func _draw() -> void:
 	if hud._hotbar.visible and bar.size.x > 0.0 and bar.position.x < LEFT_WORDS:
 		foot = minf(low, bar.position.y - 4.0)
 		long = 120.0
+	var ship := me.boat()
+	if ship != null and foot < low:
+		foot -= 30.0              # the ship's keys are written right over the hotbar
 	var food := Save.food / 100.0
 	_bar(Rect2(28, foot - 30, long, 12), food, Color("f0a04a") if food > 0.2 else UiKit.alarm())
 	_text(Vector2(36 + long, foot - 18), "Food" if food > 0.0 else "Starving", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
@@ -60,21 +63,19 @@ func _draw() -> void:
 		var drink := Save.drink / 100.0
 		_bar(Rect2(28, foot - 54, long, 12), drink, Color("62b7dd") if drink > 0.2 else UiKit.GOLD)
 		_text(Vector2(36 + long, foot - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.FOAM if drink > 0.2 else UiKit.GOLD)
-	var up := foot - high - (120.0 if me.swimming or me.oxygen < Save.tank_seconds() - 0.5 else 48.0)
+	var breathing := me.swimming or me.oxygen < Save.tank_seconds() - 0.5
+	var under := ship != null and ship.dives() and ship.berth == Ship.Berth.FREE
+	var up := foot - high - (142.0 if breathing else 48.0) - (58.0 if under else 0.0)
+	if under:
+		DepthWords.draw_ship(self, ship, foot - high - (120.0 if breathing else 36.0))
 	for b: String in Save.buffs:
 		_text(Vector2(28, up), "%s %d:%02d" % [Items.BUFFS[b], int(Save.buffs[b]) / 60, int(Save.buffs[b]) % 60], 18, UiKit.GOLD)
 		up -= 24.0
 
-	if me.swimming or me.oxygen < Save.tank_seconds() - 0.5:
-		var left := me.oxygen / Save.tank_seconds()
-		var color := UiKit.FOAM if left > 0.3 else UiKit.alarm()
-		if left <= 0.3 and Settings.now.flashes and fmod(Time.get_ticks_msec() * 0.001, 0.5) < 0.25:
-			color = UiKit.GOLD
-		_bar(Rect2(28, foot - high - 72, 260, 22), left, color)
-		_text(Vector2(28, foot - high - 86), "Air %d" % ceili(me.oxygen), 24, UiKit.FOAM)
-		_text(Vector2(170, foot - high - 86), "%d m" % maxi(0, roundi(me.depth)), 24, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 118)
+	if breathing:
+		DepthWords.draw_air(self, me, foot - high)
 
-	if not me.swimming and me.held == "rod":
+	if not me.swimming and me.held == "rod" and not (under and ship.in_cabin(ship.rider(me.id))):
 		var deep := "Hook %d m" % roundi(a.set_depth)
 		if a.state == Angler.State.WAIT:
 			deep = "Hook %d / %d m" % [roundi(-me.hook.y), roundi(a.set_depth)]

@@ -12,14 +12,50 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 | Coral Steps | east | 8 to 35 m | Most of the copper. **Lens 1** | done, could use its own fish |
 | Lighthouse Isle | west | land | Pines (twice the wood), the goal | done |
 | Ferry Flats | north west | 58 m | Ship scrap for plating and flippers. **Lens 2** | wreck and scrap are in, no danger yet |
-| Smoker Field | north east | 100 m | Hot vents. **Lens 3** | shape only |
-| The Well | far north | 190 m | The bottom. **Lens 4** | shape only |
+| Smoker Field | north east | 100 m | Warm stones for the Walnut's lining and a kettle, Kettlefin, water that carries you up. **Lens 3** | done |
+| The Well | far north | 190 m | Lanterns with air, wish pearls, Wishpenny. **Lens 4** | done |
 
 The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
 
-After the six first steps the Lighthouse window lists ten **further steps** for the first weeks: a longer line, a boat, an islander, a machine on sparks, a sea friend, eight kinds of fish, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+After the six first steps the Lighthouse window lists eleven **further steps** for the first weeks: a longer line, a boat, an islander, a machine on sparks, a sea friend, eight kinds of fish, a ribbon, two lens pieces, the Walnut, its lining and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
 
-Lens 1 and 2 can be reached with what's in the game now. 3 and 4 need something new: a sub, a better suit, or a chain of deep pods.
+## The way down
+
+| Piece | Depth | What gets you there |
+|---|---:|---|
+| 1 | 25 m | A bigger air tank ($100) |
+| 2 | 56 m | The next tank ($380), or a Walnut |
+| 3 | 99 m | A Walnut with the thicker shell (120 m). It parks beside the piece, and the first air tank is enough for the swim |
+| 4 | 186 m | A Walnut with the hearth lining (200 m). The lining takes eight warm stones, and those lie round the chimneys of the Smoker Field |
+
+So the Smoker Field is what opens the Well. A diver with a big tank, a rebreather and good flippers or the scooter can reach both without a ship, and so can someone riding a manta. The lighthouse window and the map say what gets this world to the next piece, with the ship it has.
+
+`tools/test.sh deep` swims and steers to all four with the real keys and comes home again.
+
+## The Smoker Field
+
+The chimneys puff warm water. Swim into one of the big plumes and it carries you up about 30 m without a stroke. Round their feet live mittens, which duck when you come close and wave from a little further off, and crabs that keep a warm pebble on their backs. Dig the heaps of **warm stones** with a pickaxe, or take them with the Walnut's drill or claw. **Kettlefin** swim here and nowhere else, 76 to 102 m down.
+
+![Round clay chimneys with lit windows puff warm water in the dark](deep/field.webp)
+[A crab with its pebble](deep/crab.webp)
+
+## The Well
+
+A pale light falls down the middle to the last piece. Round it **lanterns** drift from the floor to the rim and back, each with a bubble under its bell. Swim up close to one for a breath: 45 seconds of air at the surface, a good few even at the bottom. The bubble grows back in under a minute. On the floor lie coins, an old bucket and **wish shells**. A shell opens by itself for nine seconds out of every twenty two. Take its pearl while it's open. **Wishpenny** live in the shaft, 92 to 122 m down, and take glow bait.
+
+![Small warm lights all the way down the Well, seen from its rim](deep/well.webp)
+[A sleeping lantern](deep/lantern.webp), [the floor of the Well](deep/floor.webp), [Kettlefin and Wishpenny](deep/fish.webp)
+
+| Made from | What | Where |
+|---|---|---|
+| 8 warm stones, 8 copper, 4 glass, 2 gears | Hearth lining: the Walnut goes to 200 m | at its dock |
+| 4 warm stones, 6 copper, 2 gears | Warm kettle: 5 sparks a second day and night, and a fire for a cosy room | hammer, Power |
+| 1 wish pearl, 2 glass, 1 copper | Wish lamp | hammer, Home |
+| 2 wish pearls, 1 copper, 1 rope | Pearl drop: a lure the glow fish take without glow bait | workbench |
+
+[A wish lamp and a warm kettle](deep/kettle.webp)
+
+Fresh pictures: `flock /tmp/r3d-fishing-pics.lock tools/shots.sh /folder deep`, or `deep:rim,fish` for some of them.
 
 Pods can go down to about 45 m. Below 10 m they cost ship scrap for plating, so the wrecks are what let a base go deep.
 
@@ -29,6 +65,8 @@ Saved bases sit at real positions, and saves refer to trees and ore by number. O
 
 - don't change heights where people build
 - don't add or remove things in the middle of the `scatter(...)` list, only at the end
+
+Warm stones and wish shells aren't in the baked list. `DeepData.nodes` puts them after it when the world opens, from its own seed, so the baked numbers stay.
 
 ## The inhabited islands
 

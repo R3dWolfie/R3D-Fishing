@@ -202,6 +202,7 @@ static func _static_init() -> void:
 	BeeWear.install(LIST)
 	Baking.install(LIST, CROPS, SEED_PRICES)
 	GrowWords.install(LIST)                 # after every dish exists: what each one does
+	DeepData.install(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -348,6 +349,8 @@ static func _build(id: String) -> ArrayMesh:
 	if SmoresLooks.item(k, id) or BakeLooks.item(k, id):
 		return k.commit()
 	if OrchardLooks.item(k, id) or FieldCropLooks.item(k, id):
+		return k.commit()
+	if DeepLooks.item(k, id):
 		return k.commit()
 	if LIST.has(id) and LIST[id].has("charm"):
 		Cute.charm(k, LIST[id].charm)

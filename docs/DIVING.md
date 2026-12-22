@@ -22,6 +22,14 @@ Hold a **home line**, look at a boat, pier, floor or pod, and click to clip it t
 
 Look down at your left paw with the **dive watch** on. It shows metres below the sea, seconds of air and the direction to the next bend in your line. Without a line it points towards the home pier.
 
+## Enough air for the way back
+
+Deep water uses air faster: at 100 m a breath costs six times what it does at the top, or four times with a **rebreather**. The gauge counts in real seconds at the depth you're at, so the number grows again as you come up.
+
+The line above it says how long an easy swim to the nearest air takes: "24 s up", "9 s to Walnut" or "6 s to the bell". The gold notch in the bar is the air that swim needs. When you get close to it the bar turns gold and says "Time to turn back". Red means go now. In a cave there's no straight way up, so it leaves that line out.
+
+[The gauge at the smokers](deep/swimmer.webp)
+
 ![A diver's watch shows depth and air beside a soft green guide line](diving/watch.webp)
 
 ## Swim, scoot or walk
@@ -40,7 +48,7 @@ Look down at your left paw with the **dive watch** on. It shows metres below the
 
 Hold an **air bottle** underwater and click for a breath. Aim it at a friend within reach and click to give them the breath instead. Each bottle is used once.
 
-Build an **air bell** on a flat spot under at least two metres of water. Look at it and press **E** to sit on the bench. Two divers can share the air. **E**, **Space** or moving lets you leave. The bell fills slowly on its own, faster near a running garden pump or when connected to sparks. In the reef, move close to a bubble coral when it bubbles for a small breath.
+Build an **air bell** on a flat spot under at least two metres of water. Look at it and press **E** to sit on the bench. Two divers can share the air. **E**, **Space** or moving lets you leave. The bell fills slowly on its own, faster near a running garden pump or when connected to sparks. In the reef, move close to a bubble coral when it bubbles for a small breath. A bell works at any depth, also on the floor of the Well. There the [lanterns](MAP.md#the-well) carry air too.
 
 ![Two divers rest in a round brass and glass air bell](diving/bell.webp)
 ![A head lamp, glow suit and bottle underwater](diving/lights.webp)

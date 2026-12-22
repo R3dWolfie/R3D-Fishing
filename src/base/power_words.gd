@@ -3,7 +3,7 @@ class_name PowerWords
 ## sparks, why it isn't, and its grid at a glance. Only reads what every player has.
 
 const NO_GRID := "Not on a grid. Put a crank, jar or cable post beside it"
-const HUB := ["hand_crank", "sunflower_panel", "sail_wheel", "tide_wheel", "turbine", "spark_jar", "spark_bank", "wire_post", "power_switch", "dusk_sensor"]
+const HUB := ["hand_crank", "sunflower_panel", "sail_wheel", "tide_wheel", "turbine", "spark_jar", "spark_bank", "wire_post", "power_switch", "dusk_sensor", DeepData.KETTLE]
 
 
 ## For pieces known by name: the name and how it's doing.

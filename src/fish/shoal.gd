@@ -82,6 +82,8 @@ func start() -> void:
 				_schools.append({"home": home, "goal": home, "left": 0.0})
 				school = _schools.size() - 1
 			_add_fish(i, school)
+		for n in int(s.get("lives", 0)):
+			_add_fish(i, -1)
 		if s.has("isle") and world.isles.sites.has(s.isle):
 			for j in 3:
 				_add_fish(i, -1, s.isle)
@@ -126,6 +128,8 @@ func _home_for(species: int, around := Vector3.INF) -> Vector3:
 			return Vector3(p.x, -rng.randf_range(band.x, minf(band.y, ground - 1.0)), p.y)
 	if around != Vector3.INF:
 		return Vector3.INF
+	if FishDB.get_species(species).has("zone"):
+		return _zone_home(species, band)
 	for attempt in 200:
 		var near := rng.randf() < 0.65
 		var a := rng.randf() * TAU
@@ -136,6 +140,20 @@ func _home_for(species: int, around := Vector3.INF) -> Vector3:
 		if ground > band.x + 2.0:
 			return Vector3(p.x, -rng.randf_range(band.x, minf(band.y, ground - 1.0)), p.y)
 	return Vector3(0, -(band.x + band.y) * 0.5, -100)
+
+
+## Some fish never leave their own part of the sea.
+func _zone_home(species: int, band: Vector2) -> Vector3:
+	var rect := SeaMap.zone_rect(FishDB.get_species(species).zone)
+	var at := Vector2(rect[1], rect[2])
+	for attempt in 80:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 0.6
+		var p := Vector2(rect[1] + cos(a) * r * rect[3], rect[2] + sin(a) * r * rect[4])
+		var ground := -world.terrain.height(p.x, p.y)
+		if ground > band.x + 4.0:
+			return Vector3(p.x, -rng.randf_range(band.x, minf(band.y, ground - 1.5)), p.y)
+	return Vector3(at.x, -(band.x + band.y) * 0.5, at.y)
 
 
 func _add_fish(species: int, school: int, isle := -1, nursery := false) -> void:
@@ -226,7 +244,7 @@ func _follow_players() -> void:
 		return
 	var moved := 0
 	for f: Fish in fish.values():
-		if f.mode != Mode.SWIM or f.school >= 0 or f.isle >= 0:
+		if f.mode != Mode.SWIM or f.school >= 0 or f.isle >= 0 or FishDB.get_species(f.species).has("zone"):
 			continue
 		var near := INF
 		for p: Player in people:
@@ -305,7 +323,7 @@ func _lure(p: Player) -> void:
 	var best_score := INF
 	var targets := Baits.targets(p.fishing_bait, -p.hook.y)
 	for f: Fish in fish.values():
-		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait, caved):
+		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait or Baits.item(p.fishing_bait) == DeepData.LURE, caved):
 			continue
 		if f.isle >= 0 and (f.nursery or not world.isles.quests.allows_hook(p.id, f.isle) or f.home.distance_squared_to(p.hook) > 15.0 * 15.0):
 			continue

@@ -1990,7 +1990,7 @@ func _trap_catch(at: Vector3) -> Dictionary:
 	var able: Array[int] = []
 	for i in FishDB.LIST.size():
 		var s := FishDB.get_species(i)
-		if not s.has("isle") and not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
+		if not s.has("isle") and not s.has("zone") and not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
 			able.append(i)
 	if able.is_empty():
 		return {}
@@ -2481,6 +2481,11 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind == FarmStand.KIND:
 				FarmStandLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if DeepData.PIECES.has(p.kind):
+				DeepLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

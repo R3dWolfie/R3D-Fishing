@@ -12,7 +12,7 @@ Looking at any spark piece shows its grid: what it makes and uses each second, h
 
 ## Pieces
 
-Hold **Use** at the hand crank for 6 sparks per second. Two people can turn it together for 12. A sun flower needs open sky and makes up to 8. A sail wheel makes up to 9 in a good breeze. A tide wheel sits on the sea floor and makes up to 6.5. Deeper water and the current at the edge of the map help it turn.
+Hold **Use** at the hand crank for 6 sparks per second. Two people can turn it together for 12. A sun flower needs open sky and makes up to 8. A sail wheel makes up to 9 in a good breeze. A tide wheel sits on the sea floor and makes up to 6.5. Deeper water and the current at the edge of the map help it turn. A warm kettle boils on [warm stones](MAP.md#the-smoker-field) and makes 5 indoors, day and night. It has to stay dry, so a pod is fine.
 
 Pieces on touching parts of a building share sparks up to 7.5 m apart. Pieces on the ground or the sea floor count as one building, so a crank on the sand lights the lamp beside it. You can extend that reach with another piece on the grid. The older wind turbine reaches 18 m on the same building. For a gap, pick **Copper cable**. Every cable end nearby wears a soft ring: posts, generators, jars, switches and the filter. Click one, and a cable follows your aim, gold where it can hang and rose where it can't, with its length in the prompt. Then click the other end. Lamps and machines don't take cables; they share sparks with any end within 7.5 m. Stand within reach of both ends. A cable spans up to 16 m and an end takes four. Pick the same two ends again to take down the cable and get the materials back.
 

@@ -25,11 +25,13 @@ const KINDS := {
 	"duck_reeds": AnimalHome.REEDS,
 	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},
 	"kelp": {"name": "Kelp", "tool": "", "hp": 1, "gives": {"fibre": 3, "kelp": 1}, "again": 240.0, "reach": 3.4, "tall": 1.6, "range": 70.0},
+	DeepData.STONE: DeepData.STONES,
+	DeepData.PEARL_NODE: DeepData.SHELL,
 	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
 }
 
 ## These lie on the ground, so they lean with it. Trees and flowers grow straight up.
-const LYING := ["driftwood", "pebble", "scrap", "copper", "sandpile", "boulder"]
+const LYING := ["driftwood", "pebble", "scrap", "copper", "sandpile", "boulder", DeepData.STONE, DeepData.PEARL_NODE]
 
 var world: World
 var kinds := PackedStringArray()
@@ -48,7 +50,7 @@ func _ready() -> void:
 	var meshes := {}
 	var paint := Scenery.material()
 	var swaying := Scenery.material(0.012)
-	for n: Array in places.nodes:
+	for n: Array in places.nodes + DeepData.nodes(world.terrain, world.scenery.chimneys, world.scenery.deep_rocks):
 		var kind: String = n[0]
 		# Things in caves come with their own height.
 		var at := Vector3(n[1], n[5] if n.size() > 5 else world.terrain.height(n[1], n[2]), n[2])
@@ -80,7 +82,7 @@ func _ready() -> void:
 			mi.material_override = world.scenery.plants
 			mi.extra_cull_margin = 0.85
 		else:
-			mi.material_override = paint
+			mi.material_override = DeepLooks.node_material(kind, paint)
 		if n.size() > 5 and world.caves.is_inside(at + Vector3.UP * 0.3):
 			mi.set_instance_shader_parameter("wind_shelter", true)
 		Settings.draw_until(mi, KINDS[kind].range)
@@ -152,7 +154,7 @@ func diving_glints(at: Vector3, reach: float) -> PackedVector3Array:
 	for x in range(-radius, radius + 1):
 		for z in range(-radius, radius + 1):
 			for i: int in _near.get(cell + Vector2i(x, z), []):
-				if not is_there(i) or not kinds[i] in ["scrap", "copper", "kelp", "crystal", "glowcap", "pebble"]:
+				if not is_there(i) or not kinds[i] in ["scrap", "copper", "kelp", "crystal", "glowcap", "pebble", DeepData.STONE, DeepData.PEARL_NODE]:
 					continue
 				var spot := middle(i) + Vector3.UP * 0.17
 				if at.distance_squared_to(spot) < reach * reach and world.base.is_wet(spot):
@@ -246,6 +248,8 @@ func request_hit(i: int, strength: int) -> void:
 			return
 		if world.base.power.limited(p.id, "reed egg", 0.27):
 			return
+	if kinds[i] == DeepData.PEARL_NODE and DeepData.shell_open(spots[i]) < 0.35:
+		return
 	var kind: Dictionary = KINDS[kinds[i]]
 	_hp[i] = _hp.get(i, kind.hp) - clampi(strength, 1, 3)
 	if _hp[i] > 0:
@@ -369,6 +373,8 @@ static func _mesh(kind: String) -> ArrayMesh:
 	if kind in Items.FLOWERS:
 		return Plants.clump(kind)
 	var k := MeshKit.new()
+	if DeepLooks.node(k, kind):
+		return k.commit()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
 	match kind:

@@ -215,7 +215,7 @@ func _check_watch() -> void:
 			way = "↓"
 		if to.length() < 2.0:
 			way = "•"
-		_depth_text = "%d m   %ds\n%s %s" % [roundi(maxf(player.depth, 0.0)), ceili(player.oxygen), way,
+		_depth_text = "%d m   %ds\n%s %s" % [roundi(maxf(player.depth, 0.0)), ceili(DepthWords.seconds_left(player)), way,
 			"Line" if player.dive.line.attached() else "Pier"]
 		_words.text = _depth_text
 

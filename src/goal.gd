@@ -88,6 +88,10 @@ func map_note(side: Control) -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 250
 	side.add_child(hint)
+	var way := UiKit.label(DepthWords.way_there(world, i), 18, UiKit.SEA.darkened(0.4), false)
+	way.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	way.custom_minimum_size.x = 250
+	side.add_child(way)
 
 
 func reset() -> void:

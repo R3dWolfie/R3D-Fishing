@@ -11,6 +11,7 @@ const DOCK_REACH := 8.0             # how far off a ship can be brought in
 const UPGRADES := {
 	"fast": {"name": "Wider leaf", "detail": "Sails faster", "cost": {"plank": 4, "rope": 6, "fibre": 14}},
 	"shell": {"name": "Thicker shell", "detail": "Dive to 120 m", "cost": {"plank": 14, "copper": 12, "scrap": 6}},
+	"hearth": DeepData.HEARTH,
 	"bright": {"name": "Stronger lantern", "detail": "Light farther ahead", "cost": {"glass": 5, "copper": 5, "crystal": 4}},
 	"roomy": {"name": "Bigger basket", "detail": "Carry 24 stacks", "cost": {"plank": 8, "fibre": 16, "rope": 4}},
 	"arm": {"name": "Claw arm", "detail": "Picks up rocks, ore, chests, pots and bottles", "cost": {"plank": 6, "copper": 10, "gear": 2, "rope": 3}},
@@ -258,7 +259,7 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_dock_action(peer, player, receipt, id, action, data)
 		"board", "leave", "detach", "helm", "launch", "lamp", "dock", "sit":
 			_crew_action(peer, player, id, action, data)
-		"write", "paint", "shell", "fast", "bright", "roomy", "put", "get", "looks", "arm", "drill", "bowl":
+		"write", "paint", "shell", "hearth", "fast", "bright", "roomy", "put", "get", "looks", "arm", "drill", "bowl":
 			_manage(peer, player, receipt, id, action, data)
 		"room", "unroom", "cabin":
 			Houseboat.act(self, peer, player, receipt, id, action, data)
@@ -470,6 +471,9 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 	else:
 		if ship.get(action) or not (action in ship.spec.upgrades or SubTools.can_fit(ship, action)):
 			_result(peer, receipt, "That upgrade is already fitted")
+			return
+		if action == "hearth" and not ship.shell:
+			_result(peer, receipt, "The lining goes inside a thicker shell")
 			return
 		if not _pay(peer, receipt, price(UPGRADES[action].cost), data, player.global_position):
 			return
@@ -1076,7 +1080,7 @@ func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
 
 
 static func _in_map(at: Vector3) -> bool:
-	return Vector2(at.x, at.z).length_squared() <= SeaMap.EDGE * SeaMap.EDGE and at.y >= -122.0 and at.y < 6.0
+	return Vector2(at.x, at.z).length_squared() <= SeaMap.EDGE * SeaMap.EDGE and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < 6.0
 
 
 func _snap(ship: Ship, at: Vector3, yaw: float) -> void:
@@ -1094,7 +1098,7 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 	if for_save:
 		cargo.merge(ship.missing_cargo)
 	var card := {"id": ship.id, "kind": ship.kind, "fast": ship.fast, "at": ship.position, "yaw": ship.rotation.y, "title": ship.title,
-		"paint": ship.paint, "items": cargo, "reserved": ship.cargo_reserved, "shell": ship.shell, "bright": ship.bright,
+		"paint": ship.paint, "items": cargo, "reserved": ship.cargo_reserved, "shell": ship.shell, "hearth": ship.hearth, "bright": ship.bright,
 		"roomy": ship.roomy, "scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
 		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left, "looks": ship.looks}
 	card.merge(SubTools.card(ship))
@@ -1152,6 +1156,7 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 	ship.paint = clampi(data.get("paint", -1), -1, Items.FLOWERS.size() - 1)
 	ship.looks = ShipLooks.tidy(ship.kind, data.get("looks", {}))
 	ship.shell = data.get("shell", false)
+	ship.hearth = data.get("hearth", false) == true and ship.kind == Ship.WALNUT
 	ship.bright = data.get("bright", false)
 	ship.roomy = data.get("roomy", false)
 	var cargo: Variant = data.get("items", {})

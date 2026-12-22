@@ -44,7 +44,7 @@ const HOTBAR := ["dive_mask", "snorkel", "sea_scooter", "weight_belt", "head_lam
 	"swim_ring", "home_line", "dive_watch"]
 const ITEMS := {"air_bottle": {"name": "Air bottle", "hold": true, "about": "One breath for you or a friend"}}
 const PIECES := {
-	"air_bell": {"name": "Air bell", "tab": "Home", "slot": "free", "cost": {"glass": 5, "copper": 3, "plank": 3, "rope": 2}, "size": Vector3(2.62, 2.24, 2.38), "wet": true, "about": "A glass shelter and a bench for two"},
+	"air_bell": {"name": "Air bell", "tab": "Home", "slot": "free", "cost": {"glass": 5, "copper": 3, "plank": 3, "rope": 2}, "size": Vector3(2.62, 2.24, 2.38), "wet": true, "about": "Air and a bench for two, at any depth"},
 	"scooter_stand": {"name": "Scooter stand", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 2, "gear": 1}, "size": Vector3(1.09, 1.02, 0.76), "dry": true, "about": "Hold Use with a scooter to wind its spring"},
 }
 const RECIPES := [

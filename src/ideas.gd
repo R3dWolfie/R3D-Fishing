@@ -16,7 +16,7 @@ static var LIST := {
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
 	"crystal": {"name": "Crystal light", "price": 120, "needs": "pods", "branch": "Home", "card": Vector2i(2, 0), "pieces": ["crystal_lamp"]},
 	"acorn": {"name": "Sailing boat", "about": "A boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
-	"walnut": {"name": "Submarine", "about": "Sit dry inside, down to 60 m, with three friends", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
+	"walnut": {"name": "Submarine", "about": "Sit dry inside with friends, 60 m down and later deeper", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
 	"races": {"name": "Boat races", "about": "Lay your own course with a bell and buoys", "price": 45, "branch": "Sea", "card": Vector2i(0, 2), "pieces": RacePieces.FLOATS},
 	"walnut_pool": {"name": "Submarine pool", "about": "The Walnut comes up inside your base", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
 	"kitchen_craft": {"name": "Kitchen craft", "price": 120, "branch": "Home", "card": Vector2i(2, 1), "pieces": ["stove", "dinner_table"], "recipes": [Cookbook.PREP_PAN]},

@@ -472,6 +472,8 @@ func _physics_process(delta: float) -> void:
 		pass
 	elif swimming:
 		_swim(move, sunk, delta)
+		if dive.bell == 0 and not dive.weighted:
+			velocity.y += world.deep.lift(self) * delta      # warm water over the smokers
 	else:
 		_walk(move, delta)
 	var out := Vector2(global_position.x, global_position.z)
@@ -990,7 +992,7 @@ func _breathe(delta: float) -> void:
 	var full := Save.tank_seconds()
 	if under and not frozen:
 		Save.tally_most("depth", depth)
-		var rate := 1.0 + depth / (34.0 if Save.tools.has("rebreather") else 20.0)
+		var rate := DepthWords.air_rate(depth)
 		if can_rush() and velocity.length() > 2.0 and not dive.motor and not dive.weighted:
 			rate *= 1.4
 		if dive.bell != 0 and Clock.now < dive.resting_air_until:
@@ -1421,7 +1423,7 @@ func _draw_line() -> void:
 	if bait > 0:
 		_hook_node.rotation.z = sin(Clock.now * 4.3) * 0.32
 		_hook_node.rotation.y = Clock.now * 1.8
-	_hook_glow.visible = glow_bait
+	_hook_glow.visible = glow_bait or Baits.item(bait) == DeepData.LURE
 	var dunk := 0.0
 	if line == Line.BITE:
 		dunk = 0.35 + 0.12 * sin(Time.get_ticks_msec() * 0.03)

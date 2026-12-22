@@ -16,8 +16,8 @@ const SCOOP_TIME := 0.9
 const DRILL_EVERY := 0.27               # a stone pickaxe lands a blow every 0.55 s
 const BOWL_ROOM := 3
 const HOME_REACH := 14.0                # aquariums this close to the dock fill from the bowl
-const ARM_TAKES := ["pebble", "copper", "scrap", "crystal"]
-const DRILL_MINES := ["boulder", "pebble", "copper", "scrap", "crystal"]
+const ARM_TAKES := ["pebble", "copper", "scrap", "crystal", DeepData.STONE]
+const DRILL_MINES := ["boulder", "pebble", "copper", "scrap", "crystal", DeepData.STONE]
 const FINDS := ["chest", "bottle", "beach_bottle", "wash", "pot"]
 const NAMES := {"arm": "Claw", "drill": "Drill", "bowl": "Fish bowl"}
 

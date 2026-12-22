@@ -1043,13 +1043,26 @@ func _goal() -> void:
 		col.add_child(UiKit.label("The light is burning. Ships can find the bay again.", 22, UiKit.INK, false))
 		col.add_child(UiKit.label("With more buyers, every fish sells for a tenth more.", 20, UiKit.SEA.darkened(0.4), false))
 	else:
-		var why := UiKit.label("Its lens broke in a storm, and four pieces rolled off into the sea. Bring them back and the light will shine again.", 20, UiKit.INK, false)
-		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(why)
+		if g.count() == 0:
+			var why := UiKit.label("Its lens broke in a storm, and four pieces rolled off into the sea. Bring them back and the light will shine again.", 20, UiKit.INK, false)
+			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			col.add_child(why)
+		else:
+			# What's found takes one line, so there's room for the steps below.
+			var back := PackedStringArray()
+			for i in 4:
+				if g.have[i]:
+					back.append(str(i + 1))
+			var found := "Piece %s is back" % back[0] if back.size() == 1 else "Pieces %s and %s are back" % [", ".join(back.slice(0, -1)), back[-1]]
+			col.add_child(UiKit.label(found, 21, UiKit.SEA.darkened(0.35), false))
 		for i in 4:
+			if g.have[i]:
+				continue
 			var at: Vector2 = SeaMap.LENS[i].at
-			var text: String = "Found" if g.have[i] else "%s. About %d m down" % [SeaMap.LENS[i].hint, roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10]
-			col.add_child(UiKit.label("%d.  %s" % [i + 1, text], 21, UiKit.SEA.darkened(0.35) if g.have[i] else UiKit.INK, false))
+			var text := "%s. About %d m down" % [SeaMap.LENS[i].hint, roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10]
+			col.add_child(UiKit.label("%d.  %s" % [i + 1, text], 21, UiKit.INK, false))
+			if i == g.next_piece():
+				col.add_child(UiKit.label("      " + DepthWords.way_there(world, i), 18, UiKit.SEA.darkened(0.4), false))
 		var near := world.me.global_position.distance_to(world.scenery.light_door) < Goal.LIGHT_REACH - 4.0
 		var b := UiKit.button("Light the lamp" if near or g.count() < 4 else "Light it at the lighthouse", UiKit.CORAL)
 		b.disabled = g.count() < 4 or not near
@@ -1208,13 +1221,16 @@ func _ship_dock() -> void:
 		swatch.tooltip_text = Items.name_of(Items.FLOWERS[i])
 		swatch.accessibility_name = "%s, %d in pack" % [swatch.tooltip_text, Save.count(Items.FLOWERS[i])]
 	for upgrade: String in ship.spec.upgrades:
+		# One row for the shell: the thicker one first, then its lining.
+		if upgrade == ("hearth" if not ship.shell else "shell") and ship.dives():
+			continue
 		var spec: Dictionary = Shipyard.UPGRADES[upgrade]
 		if ship.get(upgrade):
 			col.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
 		else:
 			_ship_purchase(col, spec.name, spec.detail, Shipyard.price(spec.cost), ship.id, upgrade)
 	yard.tools.dock_row(self, col, ship)
-	_info.text = "A dock mends scuffs while the ship is in it"
+	_info.text = "Warm stones lie round the chimneys of the Smoker Field" if ship.shell and not ship.hearth else "A dock mends scuffs while the ship is in it"
 
 
 func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionary, target: int, action: String) -> void:

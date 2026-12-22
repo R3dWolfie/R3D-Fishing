@@ -531,6 +531,8 @@ func _harvest() -> bool:
 	var kind: Dictionary = Harvest.KINDS[h.kinds[i]]
 	if kind.tool == "":
 		prompt = "E  %s" % kind.name
+		if h.kinds[i] == DeepData.PEARL_NODE and not DeepSea.shell_ready(self, h.spots[i]):
+			return true
 		if Controls.tapped("interact"):
 			if Save.room_for(kind.gives):
 				h.request_hit.rpc_id(1, i, 1)
@@ -641,7 +643,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				prompt = "E  Turn off" if on else "E  Turn on"
 			if go:
 				base.ask(p.id, "power_toggle")
-		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post":
+		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post", DeepData.KETTLE:
 			prompt = base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
 			prompt = "E  %s" % Pieces.LIST[p.kind].name

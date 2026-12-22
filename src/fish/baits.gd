@@ -10,6 +10,7 @@ const LIST := {
 	"moon_moth": ["Moon moth", "Nightbloom and Twain after dark", "lathe", {"plank": 1, "lavender": 2, "glass": 1}, Color("c6bfff"), ["nightbloom", "twain"], Vector2(4, 26), "night", "moth"],
 	"prism_fry": ["Prism fry", "Prismit and Lantern Gob, 22 to 48 m", "printer", {"filament": 2, "glass": 1, "crystal": 1}, Color("7ce1d6"), ["prismit", "lantern_gob"], Vector2(22, 48), "any", "minnow"],
 	"trench_bell": ["Trench bell", "Moonjaw and Echo, 44 m or more", "printer", {"filament": 3, "copper": 2, "crystal": 1}, Color("8abaff"), ["moonjaw", "echo"], Vector2(44, 135), "any", "bell"],
+	DeepData.LURE: DeepData.PEARL_LURE,
 }
 static var _ids := LIST.keys()
 
@@ -65,6 +66,10 @@ static func mesh(id: String) -> ArrayMesh:
 			for x: float in [-1.0, 1.0]:
 				k.blob(Vector3(x * 0.17, 0.05, 0), Vector3(0.19, 0.2, 0.055), color, 4, 7)
 				k.blob(Vector3(x * 0.19, 0.09, 0.046), Vector3.ONE * 0.053, cream, 3, 6)
+		"pearl":
+			k.blob(Vector3.ZERO, Vector3.ONE * 0.2, MeshKit.glow(color, 0.55), 7, 12)
+			k.rod(Vector3(0, 0.16, 0), Vector3(0, 0.27, 0), 0.1, 0.05, 9, Color("e0a060"))
+			k.blob(Vector3(-0.07, 0.08, 0.15), Vector3(0.05, 0.035, 0.03), MeshKit.glow(Color.WHITE, 0.9), 4, 6)
 		"bell":
 			k.blob(Vector3(0, 0.06, 0), Vector3(0.19, 0.27, 0.16), color, 5, 8)
 			k.rod(Vector3(0, -0.2, 0), Vector3(0, -0.14, 0), 0.21, 0.19, 10, cream)

@@ -118,7 +118,7 @@ Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pi
 
 The host's computer keeps the world (three slots). Each player keeps their own pack.
 
-The map and the goal: `docs/MAP.md`.
+The map and the goal: `docs/MAP.md`, with the way down to all four lens pieces.
 
 Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. [Electricity](docs/POWER.md) covers cables, the workshop, and power for mods.
 
@@ -183,6 +183,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh ship --coop      # host, driver, and late passenger over ENet
     tools/test.sh shiplooks        # every ship look on both ships, prices, refusals, saves, the window, and a guest
     tools/test.sh subtools         # the Walnut's claw, drill and fish bowl, alone and over ENet
+    tools/test.sh deep             # the way to all four lens pieces, the Smoker Field and the Well; --coop with a friend
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus

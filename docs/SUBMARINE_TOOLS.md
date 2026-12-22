@@ -4,9 +4,15 @@ The Walnut can carry three tools under its bow: a claw arm, a brass drill and a 
 
 | Tool | Costs | Does |
 |---|---|---|
-| Claw arm | 6 planks, 10 copper, 2 gears, 3 rope | Picks up stones, copper and scrap, opens dug-up chests, brings in crab pots and bottles |
-| Brass drill | 12 copper, 3 gears, 2 glass, 2 crystal | Mines rocks, ore and crystal twice as fast as a pickaxe, and digs at a chart's cross |
+| Claw arm | 6 planks, 10 copper, 2 gears, 3 rope | Picks up stones, warm stones, copper and scrap, opens dug-up chests, brings in crab pots and bottles |
+| Brass drill | 12 copper, 3 gears, 2 glass, 2 crystal | Mines rocks, ore, crystal and warm stones twice as fast as a pickaxe, and digs at a chart's cross |
 | Fish bowl | 6 glass, 3 copper, 2 rope | Keeps up to three small fish alive until you are home |
+
+## How deep it goes
+
+Inside, the gauge shows the depth and what the shell is safe to, like "96 m, safe to 120 m". A new Walnut goes to 60 m. The **thicker shell** takes it to 120 m, which reaches the Smoker Field. Eight **warm stones** from there make the **hearth lining**, and with that it goes to 200 m, down to the floor of the Well. When you push against the limit the ship says what would take it further. Both are at the dock, in one row: the lining shows up once the thicker shell is in.
+
+[The lining, glowing round the shell](deep/lining.webp)
 
 ## Using them
 

@@ -355,3 +355,23 @@ def together():
 
 
 together()
+
+
+def deep():
+    """The deep places: a smoker muttering like a kettle on a low fire, and a shell opening."""
+    r = np.random.default_rng(23)
+    x = t(1.7); out = np.zeros(len(x))
+    for _ in range(19):
+        y = t(r.uniform(0.05, 0.13)); i = r.integers(0, len(x) - len(y))
+        low = r.uniform(120, 260)
+        out[i:i + len(y)] += sweep(y, low, low * r.uniform(1.5, 2.1)) * np.sin(np.pi * np.linspace(0, 1, len(y))) * r.uniform(0.3, 1.0)
+    out += 0.35 * norm(band(r.uniform(-1, 1, len(x)), 70, 330))
+    save("smoker_mutter", out * np.sin(np.pi * np.linspace(0, 1, len(x))) ** 0.6, 0.5)
+    x = t(1.9); chime = np.zeros(len(x))
+    for at, hz, loud in ((0.0, 659.3, 0.7), (0.16, 880.0, 0.8), (0.34, 1318.5, 0.6)):
+        i = int(SR * at); y = x[:len(x) - i]
+        chime[i:] += loud * (np.sin(2 * np.pi * hz * y) + 0.28 * np.sin(2 * np.pi * hz * 2.76 * y) * np.exp(-y / 0.12)) * env(y, 0.012, 0.42)
+    save("shell_chime", chime, 0.42)
+
+
+deep()

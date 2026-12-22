@@ -33,6 +33,9 @@ const MOORING := Vector3(-1.4, 1.38, -55.2)
 const BOAT_AT := Vector3(-4.0, -0.49, -53.9)
 const BOAT_BOW := Vector3(0, 1.62, -3.0)
 const PIER_HINGE := Vector3(0.65, 3.97, -61.1)
+var chimneys: Array[Transform3D] = []  # the smokers, for what lives round them
+var deep_rocks: Array[Transform3D] = []
+var _last_turns: Array[Transform3D] = []
 var plants := ShaderMaterial.new()      # grass and flowers: stays out of houses
 
 
@@ -222,6 +225,7 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 		var s := _rng.randf_range(size.x, size.y)
 		turns.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), p - Vector3(0, sink * s, 0)))
 		spots.append(p)
+	_last_turns = turns
 	# Split into squares so only what's in view gets drawn.
 	var squares := {}
 	for t in turns:
@@ -273,7 +277,9 @@ func _rocks() -> void:
 		_scatter(mesh, "Lantern Trench", 50, -64.0, -14.0, 3.0, Vector2(0.8, 3.0), dark, 0.25)
 		_scatter(mesh, "Ferry Flats", 45, -70.0, -40.0, 2.0, Vector2(0.6, 2.2), dark, 0.25)
 		_scatter(mesh, "Smoker Field", 60, -120.0, -60.0, 3.0, Vector2(0.8, 3.5), dark, 0.25)
+		deep_rocks.append_array(_last_turns)
 		_scatter(mesh, "The Well", 50, -200.0, -70.0, 4.0, Vector2(1.0, 4.0), dark, 0.25)
+		deep_rocks.append_array(_last_turns)
 		_scatter(mesh, "", 170, -90.0, -18.0, 2.0, Vector2(0.8, 3.0), dark, 0.25)
 
 
@@ -307,18 +313,13 @@ func _deep_light(at: Vector3, color: Color, reach: float, energy: float) -> void
 func _smokers() -> void:
 	# Keep the chimney and cloud locations from before the reef.
 	_rng.state = -1557550173763482545
-	var kit := MeshKit.new()
-	for i in 4:
-		kit.rod(Vector3(0, i * 1.3, 0), Vector3(0.15 * i, (i + 1) * 1.3, 0), 1.1 - i * 0.2, 0.9 - i * 0.2, 7, Color("4a3b40").lightened(0.04 * (i % 2)))
-	kit.rod(Vector3(0.45, 5.2, 0), Vector3(0.45, 5.4, 0), 0.34, 0.26, 7, MeshKit.glow(Color("ff7a3c"), 1.0))
-	for i in 6:
-		# Hot cracks, so you can make out the shape in the dark.
-		var a := i * 1.9
-		kit.box(Vector3(cos(a) * 0.85 + i * 0.08, 0.6 + i * 0.75, sin(a) * 0.8), Vector3(0.14, 0.6, 0.14), MeshKit.glow(Color("ff5a2c"), 0.8), Basis(Vector3.UP, -a))
-	var mesh := kit.commit()
-	var tips := _scatter(mesh, "Smoker Field", 130, -120.0, -62.0, 4.0, Vector2(0.7, 2.2), _paint, 0.2, 0.75)
+	var first := get_child_count()
+	var tips := _scatter(DeepLooks.chimney(), "Smoker Field", 130, -120.0, -62.0, 4.0, Vector2(0.7, 2.2), DeepLooks.material(DeepLooks.Mode.STILL), 0.2, 0.75)
+	chimneys = _last_turns
+	for node: Node in get_children().slice(first):
+		Settings.draw_until(node as GeometryInstance3D, 115.0)      # the haze hides them long before that
 	for i in mini(tips.size(), 26):
-		_deep_light(tips[i] + Vector3(0, 8, 0), Color("ff7a3c"), 20.0, 4.0)
+		_deep_light(tips[i] + Vector3(0, 8, 0), Color("ffa36b"), 18.0, 1.7)
 
 
 func _lighthouse() -> void:

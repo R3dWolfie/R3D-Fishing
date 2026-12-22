@@ -90,7 +90,7 @@ static func fill_baits(col: VBoxContainer, panels: Panels) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 9)
-	grid.add_theme_constant_override("v_separation", 9)
+	grid.add_theme_constant_override("v_separation", 4)
 	col.add_child(grid)
 	grid.add_child(_bait(panels, ""))
 	for id: String in Baits.LIST:
@@ -104,7 +104,7 @@ static func _bait(panels: Panels, id: String) -> Control:
 	var picked := Save.fishing_bait == id
 	var card := _card(Color("d6e6d6") if picked else Color("eee0bd"))
 	var row := UiKit.row(card, 5)
-	var pic := panels.icons.rect("gear:hook" if bare else id, 61)
+	var pic := panels.icons.rect("gear:hook" if bare else id, 58)
 	row.add_child(pic)
 	if not owned:
 		pic.modulate.a = 0.76
@@ -114,20 +114,22 @@ static func _bait(panels: Panels, id: String) -> Control:
 	row.add_child(col)
 	var title := "Bare hook" if bare else str(Baits.LIST[id][0])
 	var detail := "Any fish at its usual depth" if bare else str(Baits.LIST[id][1]).replace(", ", "\n")
-	col.add_child(UiKit.label(title, 23, UiKit.INK, false))
+	col.add_theme_constant_override("separation", 0)
+	col.add_child(UiKit.label(title, 20, UiKit.INK, false))
 	var about := UiKit.label(detail, 16, UiKit.INK, false)
+	about.add_theme_constant_override("line_spacing", -3)       # four rows of cards have to fit
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.custom_minimum_size = Vector2(156, 35)
+	about.custom_minimum_size = Vector2(156, 30)
 	col.add_child(about)
 	if picked:
 		var on_hook := UiKit.label("On the hook", 18, UiKit.good(), false)
-		on_hook.custom_minimum_size.y = 37
+		on_hook.custom_minimum_size.y = 28
 		on_hook.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		col.add_child(on_hook)
 	elif owned:
 		var b := UiKit.button("Use bare hook" if bare else "Use lure")
-		b.add_theme_font_size_override("font_size", 20)
-		b.custom_minimum_size.y = 37
+		b.add_theme_font_size_override("font_size", 17)
+		b.custom_minimum_size.y = 28
 		b.pressed.connect(func() -> void:
 			Save.pick_bait(id)
 			panels._show())
