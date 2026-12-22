@@ -9,6 +9,9 @@ const SOIL := 0.415
 const CAN_WATER := 0.30
 const AUTO_LOW := 0.37
 const AUTO_WATER := 0.56
+## A shower soaks an open bed this much a day at full rain, up to AUTO_WATER, where
+## every crop is happy. A short light shower still does most of a can's work.
+const RAIN_SOAK := 12.0
 const RICH_HARVESTS := 4
 const COMPOST_ROOM := 8
 const COMPOST_DAYS := 0.24
@@ -271,7 +274,6 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 	var wet := base.is_wet(p.pos + WET_OFFSET)
 	var dark := not wet and base.is_dark(p.pos)
 	var open := not wet and not dark and base.under_sky(p.pos)
-	var rain := Weather.rain_at(p.pos + WET_OFFSET, base.world) if open else 0.0
 	var sheltered := not open and base.world.wind_sheltered(p.pos + WET_OFFSET)
 	var outside := open and not Seasons.roofed(base, p.pos)     # for the seasons
 	var glass := open and not outside                           # cocoa wants it
@@ -289,8 +291,11 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 		var air := Wind.sample(p.pos, Wind.weather(middle, Clock.DAY), sheltered, wet).length()
 		var drying := (0.11 + 0.46 * sun + air * (0.22 + 0.24 * sun)) * (1.0 if open else 0.54)
 		var moisture: float = d.moisture
-		if not wet:
-			d.moisture = clampf(moisture + (rain * 1.8 - drying) * step / Clock.DAY, 0.0, 1.0)
+		var rain := Weather.rain_at(p.pos + WET_OFFSET, base.world, middle) if open else 0.0
+		if rain > 0.0:
+			d.moisture = maxf(moisture, minf(AUTO_WATER, moisture + rain * RAIN_SOAK * step / Clock.DAY))
+		elif not wet:
+			d.moisture = clampf(moisture - drying * step / Clock.DAY, 0.0, 1.0)
 		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open, outside, middle, glass)
 		if not wet and not dark:
 			_events(p, floori(from / (Clock.DAY / 8.0)), floori((from + step) / (Clock.DAY / 8.0)))

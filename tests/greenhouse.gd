@@ -274,7 +274,10 @@ func _rain(p: Base.Piece) -> void:
 	p.data.moisture = 0.3
 	out.data.moisture = 0.3
 	_step(30.0)
-	check(out.data.moisture > 0.3 and p.data.moisture < 0.3, "the beds outside drink the rain, the warm beds need a can or a sprinkler (%.2f, %.2f)" % [out.data.moisture, p.data.moisture])
+	check(out.data.moisture > 0.5 and out.data.moisture <= Garden.AUTO_WATER and p.data.moisture < 0.3, "the beds outside soak up the rain like a sprinkler gives, the warm beds need a can or a sprinkler (%.2f, %.2f)" % [out.data.moisture, p.data.moisture])
+	out.data.moisture = 0.8
+	_step(10.0)
+	check(out.data.moisture == 0.8, "rain neither dries nor floods a bed that was already watered (%.2f)" % out.data.moisture)
 	check(Garden.wants_water(p) or p.data.moisture >= Garden.AUTO_LOW or p.data.plots.all(func(plot: Dictionary) -> bool: return not plot.has("crop")), "sprinklers look after greenhouse beds too")
 	Clock.now = Clock.DAY * 8.2
 
