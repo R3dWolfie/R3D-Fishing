@@ -62,7 +62,9 @@ func _say_where() -> void:
 	if Net.dedicated or multiplayer.is_server():
 		return
 	await get_tree().create_timer(3.0, false).timeout
-	var others := FriendView.others(world) if world.me != null else []
+	var others: Array[Player] = []
+	if world.me != null:
+		others = FriendView.others(world)
 	if not others.is_empty():
 		var first: Player = others[0]
 		told.emit("%s is %s, %s" % [Net.name_of(first.id), FriendView.doing(world, first), FriendView.far(world.me.global_position, first.global_position)])
