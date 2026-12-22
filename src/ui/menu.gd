@@ -852,6 +852,8 @@ func _pause() -> void:
 		close()
 		await get_tree().create_timer(0.15).timeout
 		Controls.take_photo(), Color("a08a78")))
+	if Net.active and multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		left.add_child(_wide("Open to LAN", _open_to_lan, Color("6f8f6a")))
 	left.add_child(_wide("Leave", func() -> void: Net.leave(), Color("8a6a5c")))
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -867,6 +869,14 @@ func _pause() -> void:
 			at.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			right.add_child(at)
 	_keys(right, 1)
+
+
+func _open_to_lan(port := Net.PORT) -> void:
+	_status = Net.open_to_lan({"port": port, "max_players": Save.host_with.max_players, "password": Save.host_with.password})
+	_pause()
+	_status = ""
+	# Time can't stop for one person any more.
+	Controls.menus_changed.emit()
 
 
 func _addresses() -> PackedStringArray:

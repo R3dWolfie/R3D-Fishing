@@ -12,6 +12,8 @@ var _door := TCPServer.new()
 var _callers: Array = []         # [{peer, left, heard}]
 var _ears := PacketPeerUDP.new()
 var _port := 0
+var _game_port := 0
+var _doors := {}                 # post box port -> {carry, address}: players coming in over TCP
 
 
 var public_list := "https://fishing.r3dwolfie.com/servers.json"
@@ -20,8 +22,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func open(port: int) -> void:
+## `game_port` is where the game itself listens, if not on the same number.
+func open(port: int, game_port := 0) -> void:
 	_port = port
+	_game_port = game_port if game_port > 0 else port
 	if _door.listen(port) != OK:
 		push_warning("No status on TCP %d, the server list won't see this one" % port)
 	_ears.bind(LAN_PORT)            # only one server per computer gets this; that's fine
@@ -31,6 +35,14 @@ func close() -> void:
 	_door.stop()
 	_ears.close()
 	_callers.clear()
+	for d: Dictionary in _doors.values():
+		d.carry.close()
+	_doors.clear()
+
+
+## Where a player who came in over TCP really is, by the post box port the game sees.
+func door_address(box_port: int) -> String:
+	return _doors[box_port].address if _doors.has(box_port) else ""
 
 
 static func card() -> Dictionary:
@@ -69,6 +81,14 @@ func _process(delta: float) -> void:
 					peer.put_data((JSON.stringify(card()) + "\n").to_utf8_buffer())
 					c["done"] = true
 					c.left = 0.5
+				elif c.heard == TcpCarry.HELLO:
+					_callers.erase(c)
+					_let_in(peer)
+	for box_port: int in _doors.keys():
+		var d: Dictionary = _doors[box_port]
+		if not d.carry.carry():
+			d.carry.close()
+			_doors.erase(box_port)
 	while _ears.is_bound() and _ears.get_available_packet_count() > 0:
 		var said := _ears.get_packet()
 		# The question has to be as long as the answer may be, so this can't be used
@@ -81,13 +101,24 @@ func _process(delta: float) -> void:
 			_ears.put_packet(JSON.stringify(answer).to_utf8_buffer().slice(0, 1000))
 
 
+## Someone whose UDP doesn't get through comes in over this TCP connection instead. Their
+## packets reach our game from a post box on this computer.
+func _let_in(peer: StreamPeerTCP) -> void:
+	var box := PacketPeerUDP.new()
+	if _doors.size() >= mini(MOST, int(Net.settings.max_players) + 4) or box.bind(0, "127.0.0.1") != OK:
+		peer.disconnect_from_host()
+		return
+	peer.put_data(TcpCarry.OPEN.to_utf8_buffer())
+	_doors[box.get_local_port()] = {"carry": TcpCarry.new(peer, box, ["127.0.0.1", _game_port]), "address": peer.get_connected_host()}
+
+
 ## Looks at one server. Returns its card with "ping", or {"error": ...}.
 func look_at(address: String, patience := 3500) -> Dictionary:
 	var web := Net.web_way(address)
 	if web:
 		return _card_of(await _fetch(WebDoor.card_page(web)), -1)
 	var parts := Net.split_address(address)
-	var host := await _number_of(parts[0])
+	var host := await number_of(parts[0])
 	var peer := StreamPeerTCP.new()
 	var began := Time.get_ticks_msec()
 	if host.is_empty() or peer.connect_to_host(host, parts[1]) != OK:
@@ -126,7 +157,7 @@ static func _card_of(data: Variant, ping: int) -> Dictionary:
 
 
 ## Looks up a name without holding up the game. "" if nobody has it.
-func _number_of(host: String) -> String:
+func number_of(host: String) -> String:
 	if host.is_valid_ip_address():
 		return host
 	var question := IP.resolve_hostname_queue_item(host)

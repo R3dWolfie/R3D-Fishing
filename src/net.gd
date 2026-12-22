@@ -15,6 +15,8 @@ const SITE := "fishing.r3dwolfie.com"      # its public server is joined through
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
 const PROFILE_WAIT_MS := 3000
+## How long a direct join waits for an answer before trying the host's TCP port instead.
+const QUICK_KNOCK_MS := 3000
 
 ## How the host runs things. Servers read all of this from their own file.
 const SETTINGS := {
@@ -37,7 +39,9 @@ var profile_folder := ""         # host: where packs are kept, if the server kee
 var password := ""               # what we'll say when joining
 var remote_settings := {}        # what the host told us
 var _world: World
-var _door: WebDoor               # when we came in through a website
+var _door: Node                  # WebDoor or LanDoor, when we came in through one
+var _lan_way := []               # [host, port] while a direct join may still go over TCP
+var _replies := 0                # packets that came back on the direct way, to say why it failed
 var _waiting := {}               # host: peer -> seconds since they connected
 var _profile_left := 0.0
 var _profile_due := false
@@ -51,7 +55,7 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func() -> void: leave("Could not reach that server"))
+	multiplayer.connection_failed.connect(_on_failed)
 	multiplayer.server_disconnected.connect(func() -> void: leave("The server closed"))
 
 
@@ -92,6 +96,35 @@ func host(with: Dictionary = {}) -> String:
 	if not dedicated:
 		settings.rules = Save.world_rules[Save.world_slot - 1].duplicate()
 	settings.merge(with, true)
+	var problem := _open_door()
+	if problem:
+		return problem
+	_begin_as_host()
+	return ""
+
+
+## A world played alone opens to others while it runs, and goes on as it was: same
+## world, same time of day. `with` is any part of SETTINGS. Returns what went wrong, or "".
+func open_to_lan(with: Dictionary = {}) -> String:
+	if not active or not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return "This world is already open"
+	var alone := settings
+	settings = SETTINGS.duplicate(true)
+	settings.name = "%s's world" % Save.player_name
+	settings.mods = alone.mods
+	settings.rules = alone.rules
+	settings.merge(with, true)
+	var problem := _open_door()
+	if problem:
+		settings = alone
+		return problem
+	# Our id stays 1, so everything we own stays ours, and nothing is sent until someone comes.
+	roster_changed.emit()
+	return ""
+
+
+## Takes the game's port for others to come in, with what settings says.
+func _open_door() -> String:
 	settings.max_players = clampi(int(settings.max_players), 1, MOST_PLAYERS)
 	var peer := ENetMultiplayerPeer.new()
 	# One more than we want, so a full server can say so instead of going quiet.
@@ -99,7 +132,6 @@ func host(with: Dictionary = {}) -> String:
 		return "Could not open port %d. Is another server using it?" % settings.port
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	multiplayer.multiplayer_peer = peer
-	_begin_as_host()
 	status.open(int(settings.port))
 	return ""
 
@@ -141,19 +173,49 @@ func join(address: String, with_password := "") -> String:
 	var web := web_way(address)
 	if web.is_empty():
 		var parts := split_address(address)
-		return _knock(parts[0], parts[1])
+		_lan_way = parts
+		_replies = 0
+		return _knock(parts[0], parts[1], true)
 	_door = WebDoor.new()
 	add_child(_door)
 	_go_through(_door, web)
 	return ""
 
 
-func _go_through(door: WebDoor, web: String) -> void:
-	var port := await door.open(web)
+func _go_through(door: Node, where: Variant) -> void:
+	var port: int = await door.open(where)
 	if door != _door:
 		return
 	if port == 0 or _knock("127.0.0.1", port) != "":
-		leave("Could not reach that server")
+		leave(_why_not() if door is LanDoor else "Could not reach that server")
+
+
+## Nobody answered the direct way. Before giving up, try the host's TCP port, which gets
+## through firewalls that drop the game's UDP. Nothing for anyone to set up.
+func _on_failed() -> void:
+	if _lan_way.is_empty() or _door != null:
+		leave(_why_not())
+		return
+	print("Join: no answer the direct way (%d packets came back), trying the TCP way" % _replies)
+	var way := _lan_way
+	_lan_way = []
+	_door = LanDoor.new()
+	add_child(_door)
+	_go_through(_door, way)
+
+
+## Why a join didn't work, as plainly as we can tell, with the details in the log.
+func _why_not() -> String:
+	var door := _door as LanDoor
+	var tcp := door.result if door != null else ""
+	print("Join failed: %d packets came back the direct way, the TCP way: %s" % [_replies, tcp if tcp else "not tried"])
+	if tcp == "old":
+		return "That world runs an older game. Update both and try again"
+	if _replies > 0:
+		return "The world answers, but the game couldn't connect"
+	if tcp == "closed":
+		return "Nothing answers at that address"
+	return "Could not reach that server"
 
 
 func _cancel_door() -> void:
@@ -162,11 +224,14 @@ func _cancel_door() -> void:
 		_door = null
 
 
-func _knock(host: String, port: int) -> String:
+func _knock(host: String, port: int, quick := false) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_client(host, port) != OK:
 		return "That address doesn't work"
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	if quick:
+		for line: ENetPacketPeer in peer.host.get_peers():
+			line.set_timeout(32, QUICK_KNOCK_MS, QUICK_KNOCK_MS)
 	multiplayer.multiplayer_peer = peer
 	return ""
 
@@ -262,6 +327,7 @@ func leave(reason := "", send_profile := true) -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_cancel_door()
+	_lan_way = []
 	Save.come_home()
 	if was:
 		Rules.reset()
@@ -286,6 +352,13 @@ func leave_gracefully() -> void:
 
 
 func _on_connected() -> void:
+	if _door is LanDoor:
+		print("Join: in over the TCP way; %d packets had come back the direct way" % _replies)
+	_lan_way = []
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer != null:
+		for line: ENetPacketPeer in peer.host.get_peers():
+			line.set_timeout(32, 5000, 30000)       # ENet's own, now that we're in
 	_hello.rpc_id(1, {"version": VERSION, "power": true, "walnut": true, "name": Save.player_name, "color": Save.color, "look": Save.look(), "token": Save.token, "password": password.sha256_text()})
 
 
@@ -302,6 +375,10 @@ func _on_peer(id: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if not active and _door == null and not _lan_way.is_empty():
+		var knocking := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if knocking != null and knocking.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING:
+			_replies += int(knocking.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS))
 	if not active:
 		return
 	if multiplayer.is_server():
@@ -321,7 +398,10 @@ func _process(delta: float) -> void:
 func _address(id: int) -> String:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	var conn := peer.get_peer(id) if peer != null else null
-	return conn.get_remote_address() if conn != null else ""
+	if conn == null:
+		return ""
+	var came := status.door_address(conn.get_remote_port()) if conn.get_remote_address() == "127.0.0.1" else ""
+	return came if came else conn.get_remote_address()
 
 
 func _drop(id: int) -> void:
