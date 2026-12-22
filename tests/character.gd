@@ -214,8 +214,11 @@ func _explore_progress() -> void:
 	me()._breathe(0.0)
 	check(Save.tally.get("depth", 0) >= 100 and Save.trophies.has("deep"), "breathing records the deepest dive")
 	for i in 4:
+		# The host checks reach, so pick each piece up where it lies.
+		me().teleport(world.goal._nodes[i].position - Vector3.UP * Player.EYE)
 		world.goal.request_lens.rpc_id(1, i)
 		world.goal.request_lens.rpc_id(1, i)
+	me().teleport(Scenery.SPAWN)
 	check(Save.tally.get("lens", 0) == 4 and won.count("lens") == 1, "the shared lens count comes from real pickups")
 	var beast: Sealife.Beast = world.sealife.beasts.filter(func(b: Sealife.Beast) -> bool: return b.can_ride())[0]
 	for i in 3:
