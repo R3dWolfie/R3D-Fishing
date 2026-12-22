@@ -42,21 +42,24 @@ func _draw() -> void:
 		_compass(Vector2(mid, 34), me)
 	# On a narrow window the hotbar reaches under the bars and their words, so the
 	# left-hand gauges sit just above it.
+	# Shorter there too, so their words end before the line of hints in the middle.
 	var foot := low
+	var long := 180.0
 	var bar := hud._hotbar.get_global_rect()
 	bar.position -= get_global_rect().position
 	if hud._hotbar.visible and bar.size.x > 0.0 and bar.position.x < LEFT_WORDS:
 		foot = minf(low, bar.position.y - 4.0)
+		long = 120.0
 	var food := Save.food / 100.0
-	_bar(Rect2(28, foot - 30, 180, 12), food, Color("f0a04a") if food > 0.2 else UiKit.alarm())
-	_text(Vector2(216, foot - 18), "Food" if food > 0.0 else "Starving", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
+	_bar(Rect2(28, foot - 30, long, 12), food, Color("f0a04a") if food > 0.2 else UiKit.alarm())
+	_text(Vector2(36 + long, foot - 18), "Food" if food > 0.0 else "Starving", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
 	var high := 0.0
 	if Rules.much("thirst") > 0.0:
 		# Water sits right above food, and the air bar moves up for it.
 		high = 24.0
 		var drink := Save.drink / 100.0
-		_bar(Rect2(28, foot - 54, 180, 12), drink, Color("62b7dd") if drink > 0.2 else UiKit.GOLD)
-		_text(Vector2(216, foot - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.FOAM if drink > 0.2 else UiKit.GOLD)
+		_bar(Rect2(28, foot - 54, long, 12), drink, Color("62b7dd") if drink > 0.2 else UiKit.GOLD)
+		_text(Vector2(36 + long, foot - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.FOAM if drink > 0.2 else UiKit.GOLD)
 	var up := foot - high - (120.0 if me.swimming or me.oxygen < Save.tank_seconds() - 0.5 else 48.0)
 	for b: String in Save.buffs:
 		_text(Vector2(28, up), "%s %d:%02d" % [Items.BUFFS[b], int(Save.buffs[b]) / 60, int(Save.buffs[b]) % 60], 18, UiKit.GOLD)
