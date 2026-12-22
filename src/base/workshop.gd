@@ -34,12 +34,6 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.blob(Vector3.ZERO, Vector3(0.72, 0.72, 0.12), Color("dff6ff"), 7, 14)
 		"sun_beam":
 			k.rod(Vector3(0, 0, 0), Vector3(0, -1, 0), 0.5, 0.04, 10, Color(1.0, 0.93, 0.6, 0.5), false)
-		"trophy":
-			k.box(Vector3(0, 1.62, -0.02), Vector3(1.24, 0.82, 0.07), dark)
-			k.box(Vector3(0, 1.62, 0.02), Vector3(1.08, 0.66, 0.05), pale)
-			k.box(Vector3(0, 1.36, 0.05), Vector3(0.82, 0.14, 0.03), Color("e2b84a"))
-			for x: float in [-0.5, 0.5]:
-				k.blob(Vector3(x, 1.92, 0.05), Vector3.ONE * 0.035, Color("e2b84a"), 3, 6)
 		"turbine_blades":
 			k.blob(Vector3.ZERO, Vector3(0.14, 0.14, 0.16), Color("e2604f"), 4, 7)
 			for i in 3:
@@ -96,29 +90,6 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.box(Vector3(0, 0.02, -0.02), Vector3(0.16, 0.16, 0.14), CASE)
 			k.rod(Vector3(0, -0.06, 0), Vector3(0, -0.14, 0), 0.035, 0.008, 5, copper)
 			k.box(Vector3(0, 0.02, 0.055), Vector3(0.1, 0.1, 0.01), MeshKit.glow(Color("ff8ab0"), 0.6))
-		"cnc":
-			for x: float in [-0.95, 0.95]:
-				for z: float in [-0.6, 0.6]:
-					k.box(Vector3(x, 0.35, z), Vector3(0.12, 0.7, 0.12), CASE)
-			k.box(Vector3(0, 0.74, 0), Vector3(2.1, 0.1, 1.4), METAL)
-			k.box(Vector3(0, 0.81, 0), Vector3(1.7, 0.05, 1.2), pale)
-			for z: float in [-0.66, 0.66]:
-				k.box(Vector3(0, 0.86, z), Vector3(2.1, 0.08, 0.08), CASE)
-			k.box(Vector3(0.0, 0.42, 0.62), Vector3(0.6, 0.36, 0.14), CASE)
-			k.box(Vector3(0.0, 0.46, 0.7), Vector3(0.3, 0.14, 0.02), MeshKit.glow(Color("7dffcf"), 0.7))
-			k.blob(Vector3(0.2, 0.4, 0.71), Vector3(0.05, 0.05, 0.03), Color("e2483a"), 4, 6)
-		"cnc_gantry":
-			for z: float in [-0.66, 0.66]:
-				k.box(Vector3(0, 0.28, z), Vector3(0.16, 0.6, 0.08), CASE)
-			k.box(Vector3(0, 0.5, 0), Vector3(0.12, 0.16, 1.4), METAL)
-		"cnc_spindle":
-			k.box(Vector3(0.1, 0.02, 0), Vector3(0.12, 0.3, 0.2), CASE)
-			k.rod(Vector3(0.18, 0.2, 0), Vector3(0.18, -0.16, 0), 0.08, 0.08, 8, copper)
-			k.rod(Vector3(0.18, -0.16, 0), Vector3(0.18, -0.3, 0), 0.025, 0.01, 5, METAL.lightened(0.3))
-		"cnc_work":
-			k.box(Vector3(0, 0.86, 0), Vector3(1.1, 0.06, 0.7), wood)
-			k.rod(Vector3(0, 0.885, 0), Vector3(0, 0.895, 0), 0.24, 0.24, 10, dark)
-			k.rod(Vector3(0, 0.89, 0), Vector3(0, 0.9, 0), 0.18, 0.18, 10, pale)
 		"lathe":
 			_table(k, 1.9, 0.7, 0.72)
 			_slab(k, Vector3(-0.68, 1.0, 0), 0.4, 0.42, 0.46, 0.1, Color("4fa3a5"))
@@ -143,38 +114,6 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.rod(Vector3(0.1, 1.22, 0), Vector3(0.1, 1.34, 0), 0.05, 0.05, 7, PINK)
 			k.box(Vector3(-0.42, 0.84, 0.1), Vector3(0.42, 0.05, 0.4), Color("a07fd8"), Basis(Vector3.UP, 0.2))
 			k.box(Vector3(-0.42, 0.89, 0.1), Vector3(0.36, 0.04, 0.34), Color("f7c23a"), Basis(Vector3.UP, 0.1))
-		"parts_shelf":
-			for x: float in [-0.75, 0.75]:
-				k.box(Vector3(x, 0.95, 0), Vector3(0.07, 1.9, 0.44), dark)
-			for i in 5:
-				k.box(Vector3(0, 0.06 + i * 0.45, 0), Vector3(1.5, 0.05, 0.44), wood)
-			for row in 4:
-				for col in 5:
-					var c: Color = [Color("e2604f"), Color("4fa3a5"), Color("f7c23a"), Color("5f8fe0"), PINK, Color("7fb34f")][(row * 2 + col) % 6]
-					k.box(Vector3(-0.58 + col * 0.29, 0.2 + row * 0.45, 0.03), Vector3(0.25, 0.2, 0.36), c)
-					k.box(Vector3(-0.58 + col * 0.29, 0.19 + row * 0.45, 0.215), Vector3(0.12, 0.06, 0.01), CREAM)
-		"tool_wall":
-			k.box(Vector3(0, 1.45, -0.04), Vector3(1.9, 1.1, 0.06), pale)
-			k.box(Vector3(0, 2.02, -0.02), Vector3(1.98, 0.06, 0.1), dark)
-			k.box(Vector3(0, 0.9, -0.02), Vector3(1.98, 0.06, 0.1), dark)
-			for i in 4:                        # screwdrivers
-				k.rod(Vector3(-0.8 + i * 0.13, 1.85, 0.03), Vector3(-0.8 + i * 0.13, 1.68, 0.03), 0.035, 0.03, 6, [Color("e2604f"), Color("f7c23a"), Color("4fa3a5"), PINK][i])
-				k.rod(Vector3(-0.8 + i * 0.13, 1.68, 0.03), Vector3(-0.8 + i * 0.13, 1.45 + 0.03 * i, 0.03), 0.012, 0.012, 4, METAL)
-			k.box(Vector3(0.0, 1.86, 0.03), Vector3(0.26, 0.1, 0.08), METAL)
-			k.rod(Vector3(0.0, 1.82, 0.03), Vector3(0.0, 1.42, 0.03), 0.025, 0.03, 5, wood)
-			k.box(Vector3(0.5, 1.72, 0.02), Vector3(0.6, 0.16, 0.02), METAL.lightened(0.2))
-			k.box(Vector3(0.82, 1.72, 0.03), Vector3(0.14, 0.22, 0.05), Color("e2604f"))
-			for i in 3:
-				k.rod(Vector3(-0.65 + i * 0.22, 1.28, 0.03), Vector3(-0.65 + i * 0.22, 1.02, 0.03), 0.02, 0.02, 4, METAL)
-				k.box(Vector3(-0.65 + i * 0.22, 1.3, 0.03), Vector3(0.09, 0.07, 0.04), METAL)
-			k.rod(Vector3(0.4, 1.22, 0.0), Vector3(0.4, 1.22, 0.06), 0.13, 0.13, 10, Color("f7c23a"))
-		"work_light":
-			for i in 3:
-				var a := TAU * i / 3.0
-				k.rod(Vector3(0, 0.9, 0), Vector3(cos(a) * 0.4, 0, sin(a) * 0.4), 0.03, 0.03, 4, CASE)
-			k.rod(Vector3(0, 0.8, 0), Vector3(0, 1.9, 0), 0.035, 0.03, 5, METAL)
-			k.box(Vector3(0, 2.0, 0), Vector3(0.6, 0.3, 0.12), Color("f7c23a"))
-			k.box(Vector3(0, 2.0, 0.07), Vector3(0.5, 0.22, 0.02), MeshKit.glow(Color("fff6dc"), 1.0))
 		# ------- made things
 		"pot":
 			k.rod(Vector3.ZERO, Vector3(0, 0.22, 0), 0.12, 0.17, 9, Color("d98850"))
@@ -189,63 +128,9 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.blob(Vector3(0, 0.36, 0), Vector3.ONE * 0.28, MeshKit.glow(Color("fff0c8"), 0.75), 7, 11)
 			for p: Vector3 in [Vector3(0.14, 0.46, 0.2), Vector3(-0.12, 0.3, 0.24), Vector3(0.22, 0.28, -0.1), Vector3(-0.2, 0.46, -0.1)]:
 				k.blob(p, Vector3.ONE * 0.06, MeshKit.glow(Color("e3cf9c"), 0.5), 4, 6)
-		"tugboat":
-			k.loft([[-0.3, 0.1, 0.02, 0.14], [-0.18, 0.1, 0.11, 0.12], [0.1, 0.09, 0.13, 0.1], [0.24, 0.09, 0.11, 0.11]], 8, PINK, PINK.darkened(0.1))
-			k.box(Vector3(0, 0.28, 0.02), Vector3(0.15, 0.16, 0.16), PINK.lightened(0.12))
-			k.box(Vector3(0, 0.38, 0.02), Vector3(0.21, 0.03, 0.24), PINK)
-			k.rod(Vector3(0, 0.18, 0.16), Vector3(0, 0.36, 0.16), 0.04, 0.035, 8, PINK.lightened(0.05))
-			k.box(Vector3(0, 0.3, -0.065), Vector3(0.1, 0.07, 0.01), Color("7a3d58"))
 		"figurine":
 			k.rod(Vector3.ZERO, Vector3(0, 0.06, 0), 0.2, 0.18, 10, dark)
 			k.rod(Vector3(0, 0.06, 0), Vector3(0, 0.2, 0), 0.015, 0.015, 4, METAL)
-		"chair":
-			_chair(k, 0.0)
-		"rocking_chair":
-			_chair(k, 0.1)
-			for x: float in [-0.26, 0.26]:
-				for i in 6:
-					var a := -0.75 + i * 0.3
-					k.rod(Vector3(x, 0.1 - cos(a) * 0.1 + 0.05, sin(a) * 0.62), Vector3(x, 0.1 - cos(a + 0.3) * 0.1 + 0.05, sin(a + 0.3) * 0.62), 0.03, 0.03, 5, dark)
-			k.box(Vector3(0, 0.58, 0.02), Vector3(0.5, 0.08, 0.46), Color("e2604f"))
-		"bench":
-			for i in 3:
-				k.box(Vector3(0, 0.46, -0.18 + i * 0.18), Vector3(1.7, 0.06, 0.15), pale)
-			for i in 2:
-				k.box(Vector3(0, 0.72 + i * 0.2, 0.3), Vector3(1.7, 0.13, 0.05), pale.darkened(0.05 * i))
-			for x: float in [-0.75, 0.75]:
-				k.box(Vector3(x, 0.22, 0), Vector3(0.1, 0.44, 0.5), dark)
-				k.box(Vector3(x, 0.72, 0.32), Vector3(0.1, 0.6, 0.07), dark)
-				k.box(Vector3(x, 0.66, 0.02), Vector3(0.1, 0.06, 0.6), dark)
-			k.blob(Vector3(0, 0.94, 0.32), Vector3(0.1, 0.09, 0.04), Color("e2604f"), 4, 6)
-		"bookshelf":
-			for x: float in [-0.6, 0.6]:
-				k.box(Vector3(x, 0.95, 0), Vector3(0.07, 1.9, 0.36), dark)
-			k.box(Vector3(0, 0.95, -0.16), Vector3(1.2, 1.9, 0.04), wood.darkened(0.15))
-			var rng := RandomNumberGenerator.new()
-			rng.seed = 4
-			for i in 5:
-				k.box(Vector3(0, 0.05 + i * 0.45, 0), Vector3(1.2, 0.06, 0.36), wood)
-				if i == 4:
-					break
-				var x := -0.52
-				while x < 0.42:
-					var w := rng.randf_range(0.05, 0.1)
-					var h := rng.randf_range(0.24, 0.35)
-					k.box(Vector3(x + w * 0.5, 0.08 + i * 0.45 + h * 0.5, 0.02), Vector3(w * 0.92, h, 0.24), [Color("e2604f"), Color("4fa3a5"), Color("f7c23a"), Color("a07fd8"), PINK, Color("7fb34f"), CREAM][rng.randi() % 7])
-					x += w
-					if rng.randf() < 0.12:
-						x += 0.1
-		"sign", "sign_post", "sign_board":
-			if kind != "sign_board":
-				for x: float in [-0.68, 0.68]:
-					k.rod(Vector3(x, 0, -0.035), Vector3(x, 1.54, -0.035), 0.063, 0.05, 6, dark)
-				k.box(Vector3(0, 1.52, -0.035), Vector3(1.55, 0.10, 0.13), dark)
-			if kind != "sign_post":
-				k.box(Vector3(0, 1.06, 0.035), Vector3(1.5, 0.54, 0.08), pale)
-				for y: float in [0.78, 1.34]:
-					k.box(Vector3(0, y, 0.035), Vector3(1.54, 0.06, 0.11), dark)
-				for x: float in [-0.44, 0.44]:
-					k.rod(Vector3(x, 1.48, 0), Vector3(x, 1.35, 0.035), 0.018, 0.018, 5, CREAM)
 		"fence":
 			for i in 8:
 				var x := -1.31 + i * 0.375
@@ -369,14 +254,3 @@ static func _slab(k: MeshKit, center: Vector3, w: float, d: float, h: float, r: 
 		for sz: float in [-1.0, 1.0]:
 			var c := center + Vector3(sx * (w * 0.5 - r), 0, sz * (d * 0.5 - r))
 			k.rod(c - Vector3.UP * h * 0.5, c + Vector3.UP * h * 0.5, r, r, 10, color)
-
-
-static func _chair(k: MeshKit, up: float) -> void:
-	k.box(Vector3(0, 0.45 + up, 0), Vector3(0.56, 0.07, 0.52), Pieces.PALE)
-	for x: float in [-0.23, 0.23]:
-		for z: float in [-0.2, 0.2]:
-			k.rod(Vector3(x, 0, z), Vector3(x, 0.45 + up, z), 0.03, 0.04, 6, Pieces.DARK)
-		k.rod(Vector3(x, 0.45 + up, 0.22), Vector3(x, 1.12 + up, 0.3), 0.035, 0.03, 6, Pieces.DARK)
-	for i in 3:
-		k.rod(Vector3(-0.12 + i * 0.12, 0.48 + up, 0.23), Vector3(-0.12 + i * 0.12, 1.0 + up, 0.29), 0.02, 0.02, 5, Pieces.WOOD)
-	k.box(Vector3(0, 1.08 + up, 0.295), Vector3(0.56, 0.16, 0.05), Pieces.PALE)

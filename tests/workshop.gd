@@ -13,6 +13,7 @@ func _ready() -> void:
 	await _slope()
 	await _power()
 	await _make()
+	_rounded()
 	await _decorate()
 	await _cute()
 	await _castle()
@@ -133,6 +134,63 @@ func _make() -> void:
 				bad.append("%s costs unknown %s" % [k, item])
 	check(bad.is_empty(), "everything has a picture %s" % bad)
 
+
+## The rounded models keep their old footprints, stand on the floor and seat people where
+## they always sat. The saw's log still has room to roll over the top.
+func _rounded() -> void:
+	var bad := PackedStringArray()
+	for kind: String in RoundLooks.KINDS:
+		if not Pieces.LIST.has(kind):
+			continue
+		var size: Vector3 = Pieces.LIST[kind].size
+		var box := Pieces.plain(kind).get_aabb()
+		var tall: float = {"trap": 2.8, "sign": 1.75}.get(kind, size.y + 0.08)
+		if box.position.y < -0.005 or box.position.y > 0.03 or box.end.y > tall:
+			bad.append("%s stands %.2f to %.2f" % [kind, box.position.y, box.end.y])
+		# The CNC's tray for finished things has always hung off its side.
+		var wide := size * (0.75 if kind == "cnc" else 0.6)
+		if -box.position.x > wide.x or box.end.x > wide.x or -box.position.z > wide.z or box.end.z > wide.z:
+			bad.append("%s spreads to %v" % [kind, box.size])
+	for seat: Array in [["chair", 0.0], ["rocking_chair", 0.0], ["bench", 0.07], ["stool", 0.0]]:
+		var kind: String = seat[0]
+		var top := _top_at(Pieces.plain(kind), 0.0, seat[1], 0.75)
+		var want: float = Pieces.LIST[kind].seat
+		if top < want - 0.01 or top > want + 0.09:
+			bad.append("%s seat at %.2f, sat at %.2f" % [kind, top, want])
+	var saw := Pieces.plain("sawbench")
+	for x: float in [-0.5, -0.25, 0.25, 0.5]:
+		for z: float in [-0.15, -0.035, 0.08]:
+			var under := _top_at(saw, x, z, 1.3)
+			if under > 0.86:
+				bad.append("the saw's log hits something at %.2f, %.2f (%.2f)" % [x, z, under])
+	if absf(_top_at(saw, 0.6, 0.33, 1.3) - 0.982) > 0.02:
+		bad.append("new planks don't sit on their rest")
+	var glass := Pieces.plain("tank_water").get_aabb()
+	if glass.position.y > 0.8 or glass.end.y < 0.95 or glass.size.x < 0.6:
+		bad.append("the tank's water doesn't hold the fish's swim %s" % glass)
+	check(bad.is_empty(), "rounded pieces keep their size, seats and work spots %s" % bad)
+
+
+## The highest point of the mesh straight above (x, z), below `under`.
+func _top_at(mesh: Mesh, x: float, z: float, under: float) -> float:
+	var v: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var best := -INF
+	var p := Vector2(x, z)
+	for i in range(0, v.size(), 3):
+		var a := Vector2(v[i].x, v[i].z)
+		var b2 := Vector2(v[i + 1].x, v[i + 1].z)
+		var c := Vector2(v[i + 2].x, v[i + 2].z)
+		var d := (b2 - a).cross(c - a)
+		if absf(d) < 1e-9:
+			continue
+		var u := (p - a).cross(c - a) / d
+		var w := (b2 - a).cross(p - a) / d
+		if u < 0.0 or w < 0.0 or u + w > 1.0:
+			continue
+		var y := v[i].y + (v[i + 1].y - v[i].y) * u + (v[i + 2].y - v[i].y) * w
+		if y < under:
+			best = maxf(best, y)
+	return best
 
 func _decorate() -> void:
 	me().teleport(Vector3(6.0, 1.4, -53.0))

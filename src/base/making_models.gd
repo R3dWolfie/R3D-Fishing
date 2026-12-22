@@ -53,9 +53,6 @@ static func shell(k: MeshKit, kind: String) -> bool:
 				k.blob(Vector3(s * 0.72, 0.075, 0.10), Vector3(0.14, 0.10, 0.16), CLAY, 6, 10, 0, null, IRON)
 				k.blob(Vector3(s * 0.78, 1.96, -0.10), Vector3(0.09, 0.083, 0.095), BRASS, 5, 9)
 			shelf(k, Vector3(0.76, 0.57, 0.44), Vector2(0.36, 0.29), CLAY)
-		"cnc":
-			Workshop.build(k, kind)
-			shelf(k, Vector3(0.81, 0.88, 0.76), Vector2(0.31, 0.20), Color("647c80"))
 		"printer":
 			Workshop.build(k, kind)
 			shelf(k, Vector3(0.25, 0.66, 0.46), Vector2(0.30, 0.20), Color("526175"))

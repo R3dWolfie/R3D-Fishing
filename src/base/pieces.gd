@@ -255,6 +255,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if KitchenLooks.build(k, kind):
 		return
+	if RoundLooks.build(k, kind):
+		return
 	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind):
 		return
 	match kind:
@@ -326,16 +328,6 @@ static func _build(k: MeshKit, kind: String) -> void:
 			k.box(Vector3(0, 1.25, 0), Vector3(2.7, 2.2, 0.05), Color("bfeef2"))
 		"window_pane":
 			k.box(Vector3(0, 1.5, 0), Vector3(1.6, 1.2, 0.04), Color("bfeef2"))
-		"workbench":
-			k.box(Vector3(0, 0.88, 0), Vector3(1.8, 0.12, 0.8), PALE)
-			for x: float in [-0.8, 0.8]:
-				k.box(Vector3(x, 0.42, 0), Vector3(0.12, 0.84, 0.7), DARK)
-			k.box(Vector3(0, 0.3, 0), Vector3(1.6, 0.08, 0.6), WOOD)
-			k.box(Vector3(-0.5, 1.0, 0.05), Vector3(0.5, 0.05, 0.16), STONE.lightened(0.1), Basis(Vector3.UP, 0.5))
-			k.box(Vector3(-0.78, 1.0, -0.1), Vector3(0.16, 0.07, 0.1), Color("e2604f"), Basis(Vector3.UP, 0.5))
-			k.rod(Vector3(0.35, 0.98, 0.15), Vector3(0.7, 0.98, -0.1), 0.03, 0.03, 5, WOOD)
-			k.box(Vector3(0.72, 0.99, -0.12), Vector3(0.2, 0.1, 0.1), STONE, Basis(Vector3.UP, 0.6))
-			k.box(Vector3(0.1, 0.43, 0), Vector3(0.4, 0.16, 0.3), PALE.darkened(0.1))
 		"mine_door":
 			k.box(Vector3(0, -0.07, -1.92), Vector3(3.0, 0.14, 0.86), Color("968777"))
 			for x: float in [-1.3, 1.3]:
@@ -350,37 +342,11 @@ static func _build(k: MeshKit, kind: String) -> void:
 			for i in 5:
 				var a := i * TAU / 5.0
 				k.rod(Vector3(cos(a) * 0.1, 0.0, sin(a) * 0.1), Vector3(cos(a) * 0.05, 0.42 + 0.12 * (i % 2), sin(a) * 0.05), 0.11, 0.0, 5, MeshKit.glow(Color("ff9a3c") if i % 2 else Color("ffd25e"), 1.0))
-		"sawbench":
-			k.box(Vector3(0, 0.8, 0), Vector3(2.0, 0.1, 1.0), PALE)
-			for x: float in [-0.85, 0.85]:
-				for z: float in [-0.4, 0.4]:
-					k.box(Vector3(x, 0.38, z), Vector3(0.12, 0.76, 0.12), DARK)
-			k.box(Vector3(0, 0.45, 0), Vector3(0.7, 0.4, 0.5), COPPER.darkened(0.15))
-			k.box(Vector3(0.62, 0.92, 0.32), Vector3(0.6, 0.12, 0.16), WOOD)
 		"blade":
 			k.rod(Vector3(0, 0, -0.02), Vector3(0, 0, 0.02), 0.36, 0.36, 12, Color("d5dce4"))
 			for i in 12:
 				var a := i * TAU / 12.0
 				k.fin(Vector3(cos(a) * 0.34, sin(a) * 0.34, 0), Vector3(cos(a + 0.2) * 0.46, sin(a + 0.2) * 0.46, 0), Vector3(cos(a + 0.35) * 0.34, sin(a + 0.35) * 0.34, 0), Color("b9c3cf"))
-		"chest":
-			k.box(Vector3(0, 0.28, 0), Vector3(1.1, 0.56, 0.7), WOOD)
-			k.box(Vector3(0, 0.66, 0), Vector3(1.14, 0.22, 0.74), PALE)
-			for x: float in [-0.42, 0.42]:
-				k.box(Vector3(x, 0.39, 0), Vector3(0.1, 0.8, 0.78), COPPER)
-			k.box(Vector3(0, 0.52, 0.38), Vector3(0.16, 0.2, 0.06), Color("ffcf5c"))
-		"trap":
-			for y: float in [0.06, 0.74]:
-				for s: float in [-0.55, 0.55]:
-					k.box(Vector3(s, y, 0), Vector3(0.08, 0.08, 1.2), DARK)
-					k.box(Vector3(0, y, s), Vector3(1.2, 0.08, 0.08), DARK)
-			for i in 5:
-				var p := -0.55 + i * 0.275
-				for s: float in [-0.55, 0.55]:
-					k.rod(Vector3(p, 0.06, s), Vector3(p, 0.74, s), 0.025, 0.025, 4, PALE)
-					k.rod(Vector3(s, 0.06, p), Vector3(s, 0.74, p), 0.025, 0.025, 4, PALE)
-				k.rod(Vector3(p, 0.74, -0.55), Vector3(p, 0.74, 0.55), 0.02, 0.02, 4, Color("d8c27a"))
-			k.rod(Vector3(0, 0.74, 0), Vector3(0, 2.4, 0), 0.02, 0.02, 4, Color("d8c27a"))
-			k.blob(Vector3(0, 2.5, 0), Vector3.ONE * 0.16, Color("ff4b3e"), 4, 7, 0.0, null, Color("ffffff"))
 		"tree_palm", "tree_pine":
 			k.blob(Vector3(0, 0.06, 0), Vector3(0.29, 0.11, 0.24), Color("79563e"), 4, 7)
 			if kind == "tree_palm":
@@ -430,21 +396,6 @@ static func _build(k: MeshKit, kind: String) -> void:
 			for x: float in [-0.62, 0.62]:
 				for z: float in [-0.38, 0.38]:
 					k.box(Vector3(x, 0.35, z), Vector3(0.1, 0.7, 0.1), DARK)
-		"stool":
-			k.rod(Vector3(0, 0.4, 0), Vector3(0, 0.48, 0), 0.25, 0.25, 8, PALE)
-			for i in 3:
-				var a := i * TAU / 3.0
-				k.rod(Vector3(cos(a) * 0.14, 0.42, sin(a) * 0.14), Vector3(cos(a) * 0.22, 0, sin(a) * 0.22), 0.035, 0.03, 5, DARK)
-		"tank":
-			k.box(Vector3(0, 0.22, 0), Vector3(1.5, 0.44, 0.8), WOOD)
-			k.box(Vector3(0, 1.26, 0), Vector3(1.5, 0.06, 0.8), COPPER)
-			for x: float in [-0.72, 0.72]:
-				for z: float in [-0.37, 0.37]:
-					k.box(Vector3(x, 0.84, z), Vector3(0.06, 0.8, 0.06), COPPER)
-			k.box(Vector3(0, 0.47, 0), Vector3(1.4, 0.06, 0.7), Color("f0dca8"))
-			k.blob(Vector3(-0.45, 0.55, 0.1), Vector3(0.14, 0.12, 0.12), Color("ef7d8e"), 4, 6)
-		"tank_water":
-			k.box(Vector3(0, 0.84, 0), Vector3(1.4, 0.74, 0.7), Color("8fe0ea"))
 
 
 static func _posts(k: MeshKit) -> void:

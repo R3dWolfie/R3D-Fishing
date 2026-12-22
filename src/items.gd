@@ -331,6 +331,8 @@ static func _build(id: String) -> ArrayMesh:
 	if LIST.has(id) and LIST[id].has("place"):
 		return Pieces.sample(LIST[id].place)
 	var k := MeshKit.new()
+	if ToolLooks.build(k, id):
+		return k.commit()
 	if NeighbourPeople.ITEMS.has(id):
 		NeighbourLooks.knit(k)
 		return k.commit()
@@ -423,12 +425,6 @@ static func _build(id: String) -> ArrayMesh:
 			k.rod(Vector3(-0.38, -0.42, 0), Vector3(-0.2, -0.2, 0), 0.07, 0.05, 8, Color("8a4f33"))
 			k.rod(Vector3(-0.2, -0.2, 0), Vector3(0.4, 0.44, 0), 0.04, 0.012, 6, Color("c98a55"))
 			k.blob(Vector3(-0.2, -0.26, 0.06), Vector3(0.12, 0.12, 0.08), Color("e0a060"), 4, 8)
-		"bucket":
-			k.rod(Vector3(-0.1, -0.34, 0), Vector3(-0.1, 0.1, 0), 0.2, 0.28, 10, Color("e2604f"))
-			k.rod(Vector3(-0.1, 0.08, 0), Vector3(-0.1, 0.13, 0), 0.31, 0.31, 10, Color("f7c23a"))
-			k.blob(Vector3(-0.1, 0.12, 0), Vector3(0.26, 0.1, 0.26), Color("f0dca8"), 4, 9)
-			k.rod(Vector3(0.3, 0.42, 0.1), Vector3(0.3, -0.02, 0.1), 0.03, 0.03, 5, Color("4fa3a5"))
-			k.box(Vector3(0.3, -0.18, 0.1), Vector3(0.2, 0.32, 0.04), Color("4fa3a5"))
 		"paper_roll", "paper_roller":
 			RoomFurniture.roller(k, id == "paper_roller")
 		"brush":
@@ -506,25 +502,6 @@ static func _build(id: String) -> ArrayMesh:
 			k.rod(Vector3(0, -0.18, 0), Vector3(0, 0.0, 0), 0.36, 0.45, 10, Color("d9a05a"))
 			k.rod(Vector3(0, 0.0, 0), Vector3(0, 0.04, 0), 0.38, 0.36, 10, Color("e8892f"))
 			k.blob(Vector3(0, 0.07, 0), Vector3(0.12, 0.09, 0.12), Color("fff8ea"), 4, 6)
-		"axe", "copper_axe":
-			_handle(k)
-			var head := copper if id == "copper_axe" else grey
-			k.box(Vector3(0.0, 0.3, 0), Vector3(0.2, 0.2, 0.12), head)
-			k.box(Vector3(0.2, 0.3, 0), Vector3(0.22, 0.36, 0.06), head.lightened(0.15))
-		"pick", "copper_pick":
-			_handle(k)
-			var head := copper if id == "copper_pick" else grey
-			k.rod(Vector3(0, 0.34, 0), Vector3(0.42, 0.18, 0), 0.08, 0.015, 5, head)
-			k.rod(Vector3(0, 0.34, 0), Vector3(-0.42, 0.18, 0), 0.08, 0.015, 5, head)
-		"hoe":
-			_handle(k)
-			k.box(Vector3(0.0, 0.35, 0), Vector3(0.17, 0.17, 0.14), grey)
-			k.box(Vector3(0.22, 0.37, 0), Vector3(0.36, 0.08, 0.08), grey)
-			k.box(Vector3(0.36, 0.22, 0), Vector3(0.06, 0.38, 0.24), grey.lightened(0.15), Basis(Vector3.BACK, -0.3))
-		"hammer":
-			_handle(k)
-			k.box(Vector3(0, 0.32, 0), Vector3(0.46, 0.2, 0.2), grey)
-			k.box(Vector3(0.24, 0.32, 0), Vector3(0.06, 0.24, 0.24), grey.lightened(0.15))
 		"can":
 			k.rod(Vector3(0, -0.3, 0), Vector3(0, 0.12, 0), 0.27, 0.24, 8, wood)
 			k.rod(Vector3(0, -0.2, 0), Vector3(0, -0.14, 0), 0.28, 0.28, 8, copper.darkened(0.2))
@@ -547,7 +524,3 @@ static func _build(id: String) -> ArrayMesh:
 			k.rod(Vector3(0.38, 0.42, 0), Vector3(0.38, -0.1, 0), 0.008, 0.008, 4, Color.WHITE)
 			k.blob(Vector3(0.38, -0.15, 0), Vector3.ONE * 0.08, Color("ff4b3e"), 4, 6)
 	return k.commit()
-
-
-static func _handle(k: MeshKit) -> void:
-	k.rod(Vector3(0, -0.48, 0), Vector3(0, 0.4, 0), 0.045, 0.04, 6, Color("a87a50"))

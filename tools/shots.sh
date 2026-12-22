@@ -359,6 +359,20 @@ if [ "${2%%:*}" = garden ]; then
 	fi
 	exit 0
 fi
+if [ "${2%%:*}" = round ]; then
+	# One picture per piece or held tool, the same way each time: tools/shots.sh /folder round[:kind,tool:hammer|all]
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	log=$(mktemp); trap 'rm -f "$log"' EXIT
+	only=${2#round:}; if [ "$only" = round ]; then only=""; fi
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 900x600x24 -noreset -extension GLX" timeout 300 nice -n 19 taskset -c 12-19 \
+		godot --path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed \
+		res://tests/round_stage.tscn -- --out="$out" --only="$only" >"$log" 2>&1 || { cat "$log"; exit 1; }
+	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed' "$log"; then exit 1; fi
+	exit 0
+fi
 if [ "$2" = making ]; then
 	mkdir -p "$1"; out=$(realpath "$1")
 	log=$(mktemp); trap 'rm -f "$log"' EXIT
