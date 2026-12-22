@@ -260,6 +260,7 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 		if d.compost_left > 0.0:
 			return false
 		d.erase("compost_left")
+		d.erase("compost_due")
 		d["compost_ready"] = ceili(float(d.get("scraps", 0)) / 2.0)
 		d.erase("scraps")
 		return true
@@ -412,6 +413,7 @@ static func _gulls(base: Base, p: Base.Piece, open: bool, new_turn: bool) -> boo
 			if here and plot.rev == gull.rev and plot.grown < 0.25:
 				var next := empty(plot.rev + 1)
 				next["weed"] = plot.get("weed", false)
+				next["pecked"] = true                # a feather stays until something new is planted
 				d.plots[gull.slot] = next
 			return true
 		return false
@@ -565,6 +567,7 @@ static func _bin(base: Base, p: Base.Piece, peer: int, action: String, item: Str
 		d["scraps"] = scraps + 1
 		if scraps == 1:
 			d["compost_left"] = COMPOST_DAYS
+			Compost.started(d)
 	else:
 		return "Use weeds, spare crops, fibre or small fish"
 	d["lid_at"] = Clock.now

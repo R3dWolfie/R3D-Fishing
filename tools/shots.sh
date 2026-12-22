@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|willow [name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|willow [name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -211,6 +211,23 @@ case "$2" in
 		grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine" "$log"
 		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$log"; then exit 1; fi
 		exit 0
+		;;
+	grow|grow:*)
+		# What the compost bin, beds, scarecrow and pack say, with the words on screen. Two runs, each under the time limit.
+		mkdir -p "$1"; out=$(realpath "$1")
+		log=$(mktemp); saves=$(mktemp -d); trap 'rm -f "$log"; rm -rf "$saves"' EXIT
+		only=${2#grow:}; if [ "$only" = grow ]; then only="bin-empty,bin-warming,bin-ready,bed-growing,bed-compost,bed-feather,bed-cross;bed-pumpkins,scarecrow,pack-carrot,pack-meal,new-dishes,shop-seeds,farm-stand"; fi
+		bad=0
+		for group in $(echo "$only" | tr ';' ' '); do
+			while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+			VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+				xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+					--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+					res://tests/grow_stage.tscn -- --out="$out" --save="$saves/stage.json" --only="$group" >"$log" 2>&1 || { cat "$log"; bad=1; }
+			grep -vE "^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine" "$log"
+			if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$log"; then bad=1; fi
+		done
+		exit "$bad"
 		;;
 	isles)
 		for scene in threadwind kettle-bank wickwater velvet-brim bobbin-hill talk; do

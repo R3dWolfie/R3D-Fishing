@@ -88,12 +88,16 @@ func _hands() -> void:
 
 	var bin: Base.Piece = b.pieces[2]
 	await _look(bin)
+	check(Compost.words(bin.data) == "Compost bin, empty", "an empty bin says so")
 	me().hold_item("weed")
 	await tap("reel")
 	await wait(0.20)
+	check(Compost.words(bin.data).contains("One more starts it") and not bin.data.has("compost_left"), "one scrap says another starts it: " + Compost.words(bin.data))
 	me().hold_item("fibre")
 	await tap("reel")
 	check(bin.data.scraps == 2 and not bin.data.has("compost_ready"), "weeds and fibre go into a warming compost bin")
+	check(bin.data.has("compost_due") and Compost.words(bin.data).contains("2 scraps in: 1 compost"), "a warming bin says what comes out and when: " + Compost.words(bin.data))
+	check(bin.parts.has("compost_top") and bin.parts.compost_top.visible, "the heap shows inside the bin")
 	var small := 0
 	Save.bag = [{"species": small, "weight": 0.2, "value": 4}]
 	await wait(0.20)
@@ -103,8 +107,11 @@ func _hands() -> void:
 	check(bin.data.scraps == 3 and Save.bag.is_empty(), "a small fish can be composted by hand")
 	_step(Clock.DAY * Garden.COMPOST_DAYS + 2.0)
 	await wait(0.20)
+	check(Compost.words(bin.data) == "Compost bin, 2 compost ready" and not bin.data.has("compost_due"), "a ready bin says how much is in it")
+	check(bin.parts.compost_top.get_meta("look") == "compost_rich", "ready compost looks dark and crumbly")
 	await tap("interact")
 	check(Save.count("compost") == 2 and not bin.data.has("compost_ready"), "E collects the finished compost")
+	check(not bin.parts.compost_top.visible, "the bin is empty again inside")
 
 	var barrel: Base.Piece = b.pieces[3]
 	await _look(barrel)
@@ -256,6 +263,63 @@ func _gulls() -> void:
 	Garden._gulls(b, p, true, true)
 	Clock.now += Garden.GULL_DINE + 0.1
 	check(Garden._gulls(b, p, true, false) and not p.data.plots[5].has("crop"), "an unattended gull takes only the newly planted seed")
+	GardenLooks.dress(b, p)
+	check(p.data.plots[5].get("pecked", false) and p.parts.get("garden_feathers", {}).has(5), "a feather stays where the gull ate")
+	check(BedWords.note(p, 5).contains("A gull took"), "the place says a gull took the seedling")
+	p.data.plots[5] = Garden.plant("pea", p.data.plots[5].rev + 1)
+	GardenLooks.dress(b, p)
+	check(not p.parts.garden_feathers.has(5), "planting again clears the feather")
+	b._add(21, "scarecrow", Vector3i.ZERO, 0, p.pos + Vector3(0, 0, 7.0), 0.0, {}, false)
+	check(BedWords.scarecrow(b, b.pieces[21]).contains("keeping gulls off"), "a scarecrow says how many beds it guards")
+	b._remove(21)
+	_words()
+
+
+## What things say: times of day, meals, ingredients, seed bags, beds.
+func _words() -> void:
+	var dawn := floorf(Clock.now / Clock.DAY) * Clock.DAY
+	check(GrowWords.when(10.0, dawn) == "soon", "a moment away is soon")
+	check(GrowWords.when(Clock.DAY * 0.55, dawn + Clock.DAY * 0.05) == "this evening", "later the same day is this evening")
+	check(GrowWords.when(Clock.DAY * 0.3, dawn + Clock.DAY * 0.8) == "by morning", "from the night the next morning is by morning")
+	check(GrowWords.when(Clock.DAY * 1.05, dawn + Clock.DAY * 0.1) == "tomorrow morning", "a day on is tomorrow")
+	check(GrowWords.when(Clock.DAY * 3.1, dawn) == "in about 3 days", "far off is in days")
+	var meal := Cookbook.meal("honey_carrots", 2)
+	check(str(Items.LIST[meal].about).begins_with("Quick legs for 6 min"), "a meal says what it does: " + Items.LIST[meal].about)
+	check(str(Items.LIST.salted_fish.about).begins_with("Full for 7 min"), "campfire dishes say how long they last")
+	check(str(Items.LIST[Baking.slice_item("honey_cake", 3)].about).contains("Quick legs"), "a slice of cake says what it does")
+	for id: String in Items.LIST:
+		if Items.LIST[id].has("dish") and Items.LIST[id].has("food"):
+			var line := Panels.describe(id)
+			if UiKit.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x > 850.0:
+				check(false, "the pack line fits: " + line)
+	Save.kitchen_learned = {}
+	check(GrowWords.uses("kale").contains("still to find") or GrowWords.uses("kale").contains("Goes into"), "kale says it goes into dishes: " + GrowWords.uses("kale"))
+	Save.kitchen_learned = {"honey_carrots": true}
+	var carrot := Panels.describe("carrot")
+	check(carrot.contains("honey carrots") and UiKit.FONT.get_string_size(carrot, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x <= 850.0, "a carrot names the dishes you know: " + carrot)
+	check(GrowWords.uses("plank").is_empty() and GrowWords.uses(meal).is_empty(), "planks and meals go into nothing")
+	for seed: String in ["seed_potato", "seed_tomato", "seed_flax", "seed_pumpkin", "seed_carrot", "seed_pea"]:
+		check(not str(Items.LIST[seed].get("shop", "")).is_empty(), "%s has a word on the bag" % Items.name_of(seed))
+	for dish: String in ["kale_soup", "kale_crisps", "honey_radishes", "corn_fritters", "lemon_tea"]:
+		check(Items.LIST.has(Cookbook.meal(dish, 3)), "the kitchen knows %s" % Cookbook.DISHES[dish][0])
+	check(Cookbook.pick("pot", [{"id": "lemon"}, {"id": "lavender_honey"}]) == "lemon_tea" and Items.LIST[Cookbook.meal("lemon_tea", 2)].drink > 30, "honey lemon tea is mostly drink, with any honey")
+	var bed: Base.Piece = b.pieces[1]
+	var rain := Garden.outdoors(b, bed) and Weather.rain_at(bed.pos + Garden.WET_OFFSET, world, Clock.now) > 0.0
+	var thirsty := BedWords.bed_line("needs water", bed, b)
+	check(thirsty.contains("the rain is watering it") if rain else thirsty.contains("A sprinkler by a rain barrel"), "a thirsty bed points to the rain or a sprinkler: " + thirsty)
+	b._add(22, "sprinkler", Vector3i.ZERO, 0, bed.pos + Vector3(1.5, 0, 0), 0.0, {}, false)
+	bed.parts.erase("grow_near_sprinkler_garden_pump")
+	check(not BedWords.bed_line("needs water", bed, b).contains("A sprinkler"), "a bed with a sprinkler near doesn't ask for one")
+	b._remove(22)
+	bed.data.rich = 2
+	check(BedWords.bed_line("", bed) == "rich earth for 2 more harvests", "rich earth counts down its harvests")
+	bed.data.plots[0] = Garden.plant("carrot", bed.data.plots[0].rev + 1, 0.5, 0.36)
+	bed.data.moisture = 0.6
+	bed.data.rich = 0
+	var outlook := BedWords.outlook(b, bed, bed.data.plots[0])
+	check(outlook.begins_with("Ripe ") and outlook.contains("Compost for three"), "a growing crop in plain earth says when it's ripe and points to compost: " + outlook)
+	bed.data.rich = 3
+	check(not BedWords.outlook(b, bed, bed.data.plots[0]).contains("Compost"), "in rich earth it doesn't ask for compost")
 
 
 func _legacy() -> void:

@@ -291,7 +291,7 @@ static func describe(item: String) -> String:
 		text += ". Click to take it in hand and plant it"
 	if info.has("about"):
 		text += ". " + info.about
-	return text
+	return GrowWords.with_uses(text, item)          # what a crop or ingredient goes into
 
 
 func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:

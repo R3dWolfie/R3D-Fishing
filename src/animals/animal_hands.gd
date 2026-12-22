@@ -88,6 +88,8 @@ static func home(hands: Hands, p: Base.Piece, use: bool) -> bool:
 				hands.prompt += "\nGrow flowers within 14 m"
 			elif d.get("taste", Honey.PLAIN) != Honey.PLAIN:
 				hands.prompt += "\nThe bees are making %s" % Honey.name_of(d.taste).to_lower()
+			else:
+				hands.prompt += "\nWildflower honey. Plant mostly one flower for its own kind"
 			var suited := BeeWear.dressed(Save.look_of_me)
 			if p.kind == BeeHouse.KIND:
 				if who.building() and hands.builder.kind.is_empty():

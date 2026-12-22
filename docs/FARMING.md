@@ -4,9 +4,17 @@ Build a planter and look at one of its six places. Each place can grow something
 
 Fill the watering can at a rain barrel with E, then click to water the whole bed. Potatoes and most flowers like soil that's a little damp. Tomatoes and pumpkins like more water. Flax, lavender and sunflowers like it on the drier side. Sad, drooping leaves perk up after watering. A sprinkler or garden pump keeps a growing bed in the middle range.
 
-Press E to pull a weed or pick a ripe crop. Click a weed, fibre or compost in the pack to hold it. Right click an edible crop to hold it for compost, or use **Hold a small fish** in the pack. Click the compost bin with scraps in hand. When it's ready, take the compost with E and click a bed while holding it. Rich earth lasts for a few harvests.
+Press E to pull a weed or pick a ripe crop. Click a weed, fibre or compost in the pack to hold it. Right click an edible crop to hold it for compost, or use **Hold a small fish** in the pack. Click the compost bin with scraps in hand.
 
-Crops grow while you do other things and while you sleep. Light, good moisture, rich soil and clear beds make better harvests. Tomatoes fruit three times. Give flowering neighbours a free patch of loose soil. Different flowers can set a new colour there. Two well-tended pumpkins can grow into one giant pumpkin for your axe. A scarecrow keeps gulls away within 12 metres.
+## Compost
+
+The compost bin turns weeds, fibre, spare crops and small fish into compost. Look at it and it says what's inside and when the compost will be ready: "5 scraps in: 3 compost this evening". Two scraps start it warming and every two scraps make one compost, up to eight scraps at a time. You can see the heap rise when the lid opens. When it's ready the lid rests open on dark, crumbly compost with a little seedling in it. Take it with E.
+
+Hold compost and click a bed for rich earth. It lasts four harvests in that bed, and the bed's last line counts them down. Rich earth grows a bit faster, and it's the only way to three stars: a growing crop says how many stars it's heading for and, in plain earth, "Compost for three". Three-star crops give the most, and two three-star pumpkins side by side may grow into a giant.
+
+Crops grow while you do other things and while you sleep. Light, good moisture, rich soil and clear beds make better harvests. Looking at a growing crop says when it will be ripe at today's pace, "Ripe this evening" or "tomorrow morning", and how many stars it has earned so far. Tomatoes fruit three times. Give flowering neighbours a free patch of loose soil. Different flowers can set a new colour there, and a flower next to one it can cross with says so. Two well-tended pumpkins can grow into one giant pumpkin for your axe.
+
+Gulls come down for fresh seedlings when nobody is near. Where one ate, a feather lies on the earth and the place says a gull took it. A scarecrow keeps gulls away within 12 metres, and looking at it says how many beds it guards. When a thirsty bed has no sprinkler near, its last line suggests one.
 
 Glow bait grows under water. Glowcaps grow in the dark. Switch off a crop's mod and its plants sleep at their current age until you put it back.
 

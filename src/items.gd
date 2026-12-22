@@ -201,6 +201,7 @@ static func _static_init() -> void:
 	Smores.install(LIST, CROPS, SEED_PRICES)
 	BeeWear.install(LIST)
 	Baking.install(LIST, CROPS, SEED_PRICES)
+	GrowWords.install(LIST)                 # after every dish exists: what each one does
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}

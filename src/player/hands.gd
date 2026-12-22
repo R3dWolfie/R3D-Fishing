@@ -276,6 +276,8 @@ func _held_keys() -> String:
 				return "LMB  Plant in loose earth"
 			if player.held_item == "compost":
 				return "LMB  Feed a bed"
+			if player.held_item in ["weed", "spoiled_fish"]:
+				return "LMB  Into a compost bin"
 		"hoe":
 			return "LMB  Loosen firm earth"
 	return ""
@@ -688,6 +690,8 @@ func _use_piece(p: Base.Piece) -> bool:
 			_use_planter(p, go)
 		"compost_bin":
 			garden.use(p, go)
+		"scarecrow":
+			prompt = BedWords.scarecrow(base, p)
 		FarmStand.KIND:
 			FarmHands.stand(self, p, go)
 		"trap":

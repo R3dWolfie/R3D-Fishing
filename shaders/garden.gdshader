@@ -7,6 +7,7 @@ instance uniform float opened = -10.0;
 instance uniform float departed = -1.0;
 instance uniform float day_length = 840.0;
 instance uniform bool working = false;
+instance uniform bool ready = false;          // compost waiting: the lid rests open
 instance uniform bool wind_shelter = false;
 varying float fade;
 
@@ -18,7 +19,7 @@ void vertex() {
 	float peek = smoothstep(0.0, 0.85, visit) * (1.0 - smoothstep(2.8, 4.1, visit));
 	fade = 1.0;
 	if (mode == 0) {
-		float angle = -0.95 * max(lid, 0.24 * peek);
+		float angle = -0.95 * max(max(lid, 0.24 * peek), ready ? 0.58 : 0.0);
 		mat2 turn = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
 		vec2 hinge = vec2(0.89, -0.43);
 		VERTEX.yz = turn * (VERTEX.yz - hinge) + hinge;

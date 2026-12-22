@@ -162,6 +162,9 @@ func _bowl(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitchen
 	var card: String = p.data.get("card", "")
 	if food.is_empty():
 		hands.prompt = "Mixing bowl" if not Baking.BAKES.has(card) else "Mixing bowl  ·  %s card" % Baking.BAKES[card].name
+		var found := Baking.BAKES.keys().filter(func(key: String) -> bool: return Baking.known(key)).size()
+		if found > 0:
+			hands.prompt += "\n%d of %d bakes found" % [found, Baking.BAKES.size()]
 	else:
 		var bake := Baking.pick(food)
 		hands.prompt = "%s, in a %s" % [Baking.BAKES[bake].name, Baking.TIN_NAMES[Baking.BAKES[bake].tin]]

@@ -253,7 +253,7 @@ func _menus(b: Base) -> void:
 	var dock_cell := Vector3i(1, 0, -18)
 	b._add(10, ShipDock.HOUSE, dock_cell, 2, Vector3.ZERO, 0.0, {}, false)
 	me().teleport(Vector3(0.67, 1.35, -54.0))
-	world.shipyard.buy(10, "build", Shipyard.price(Shipyard.BUILD_COST))
+	world.shipyard.buy(10, "build", Shipyard.price(Ship.KINDS.walnut.cost))
 	var ship := world.shipyard.moored(10)
 	if ship != null:
 		ship.build_left = 0.0

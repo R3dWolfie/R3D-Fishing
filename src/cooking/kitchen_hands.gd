@@ -118,6 +118,8 @@ func use(p: Base.Piece, delta: float) -> bool:
 					kitchen.exchange(p, "fuel", "fire", item)
 			"card":
 				hands.prompt = p.parts.card_text.text.replace("\n", "  ·  ")
+				var found := Cookbook.DISHES.keys().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)).size()
+				hands.prompt += "\n%d of %d recipes found" % [found, Cookbook.DISHES.size()]       # always one more to look for
 				hands.keys = "RMB  Next known recipe"
 				_guide = p.id
 			"pan", "pot":

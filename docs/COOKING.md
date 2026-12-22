@@ -26,6 +26,10 @@ Taking a dish teaches you its recipe and leaves the card up on the stove. Right 
 
 Even a one-star dish is a meal. Chopping, flipping at the golden edges and keeping the pot moving earn more stars. Higher stars fill you up more and make the dish's effect last longer. The little stars stay with a dish in your pack or in storage. Dishes with the same stars stack.
 
+Point at a dish in the pack to see what eating it does and for how long, like "Quick legs for 6 min: run and swim faster". Point at a crop or another ingredient to see what it goes into: the dishes you've made by name, and how many more there are.
+
+Kale, radishes, sweetcorn and lemons have dishes of their own: **Kale and potato soup** (pot), **Salted kale crisps** with sea salt (pan), **Honey radishes** (pan), **Corn fritters** with an egg (pan) and **Honey lemon tea** (pot), which is more drink than food.
+
 ## At the table
 
 ![Four different dishes on a round dinner table](cooking/table-for-four.webp)

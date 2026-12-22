@@ -67,4 +67,6 @@ static func stand(hands: Hands, p: Base.Piece, go: bool) -> void:
 		if int(b.get("n", 0)) > 0:
 			shown.append("%s: %d at $%d" % [Items.name_of(b.item), b.n, b.price])
 	lines.append(", ".join(shown) if shown else "Empty baskets")
+	if not shown.is_empty() and p.data.has("next_sale"):
+		lines.append("A buyer may come " + GrowWords.when(maxf(0.0, float(p.data.next_sale) - Clock.now)))
 	hands.prompt = "\n".join(lines)

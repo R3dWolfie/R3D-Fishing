@@ -17,6 +17,8 @@ const FOODS := {
 const PREP_PAN := "prep_pan"
 const PAN_RECIPE := {"at": "workbench", "gives": PREP_PAN, "cost": {"copper": 1, "plank": 1}}
 const FUEL := {"wood": 48.0, "charcoal": 105.0}
+## Dishes you drink more than eat: this much more water, and half the food.
+const DRINKS := {"lemon_tea": 30}
 
 # Name, vessel, exact ingredients, buff, serving shape, main colour, garnish.
 const DISHES := {
@@ -44,6 +46,12 @@ const DISHES := {
 	"lemon_sprat": ["Lemon sprat", "pan", ["catch:sprat", "lemon"], "grip", "fillet", "e9c46a", "f6d34a"],
 	"corn_chowder": ["Sweetcorn chowder", "pot", ["sweetcorn", "potato"], "full", "cubes", "f2d470", "f6efd7"],
 	"spring_greens": ["Kale and radish fry", "pan", ["kale", "radish"], "legs", "hash", "6f9a5a", "e5506b"],
+	# More for the season crops, so every bed has a second dish to grow for.
+	"kale_soup": ["Kale and potato soup", "pot", ["kale", "potato"], "full", "cubes", "86a868", "f3e2b0"],
+	"kale_crisps": ["Salted kale crisps", "pan", ["kale", "sea_salt"], "grip", "tiles", "5f9a62", "f5ece0"],
+	"honey_radishes": ["Honey radishes", "pan", ["radish", "honey"], "legs", "batons", "e5506b", "ecad3f"],
+	"corn_fritters": ["Corn fritters", "pan", ["sweetcorn", "egg"], "legs", "cakes", "efc65a", "f6cf4f"],
+	"lemon_tea": ["Honey lemon tea", "pot", ["lemon", "honey"], "grip", "swirl", "f3dc8a", "ecad3f"],
 	"mixed_pan": ["Mixed pan", "pan", [], "full", "hash", "d5a05d", "a7b966"],
 	"odd_stew": ["Odd stew", "pot", [], "full", "cubes", "ad855e", "e0ab76"],
 }
@@ -116,8 +124,8 @@ static func register(items: Dictionary) -> void:
 	for id: String in DISHES:
 		var spec: Array = DISHES[id]
 		for n in range(1, 4):
-			items[meal(id, n)] = {"name": spec[0], "dish": id, "stars": n, "food": 23 + n * 10,
-				"drink": n * 4 if spec[1] == "pot" else 0, "buff": spec[3],
+			items[meal(id, n)] = {"name": spec[0], "dish": id, "stars": n, "food": (23 + n * 10) / (2 if DRINKS.has(id) else 1),
+				"drink": DRINKS.get(id, 0) + (n * 4 if spec[1] == "pot" else 0), "buff": spec[3],
 				"buff_seconds": 160.0 + 95.0 * n, "about": "%d %s" % [n, "star" if n == 1 else "stars"]}
 
 

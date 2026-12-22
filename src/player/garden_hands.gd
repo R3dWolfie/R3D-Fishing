@@ -88,19 +88,7 @@ func use(p: Base.Piece, go: bool) -> void:
 	var who := hands.player
 	var item := who.held_item
 	if p.kind == "compost_bin":
-		var ready: int = p.data.get("compost_ready", 0)
-		hands.prompt = "E  Take compost" if ready > 0 else ("Compost is warming" if p.data.has("compost_left") else "Compost bin")
-		if Garden.compostable(item) and ready == 0 and p.data.get("scraps", 0) < Garden.COMPOST_ROOM:
-			hands.prompt += "    LMB  Add %s" % Items.name_of(item).to_lower()
-			if Controls.tapped("reel"):
-				order(p, 0, "scrap", item)
-		elif ready == 0:
-			var fish := _small_fish() if p.data.get("scraps", 0) < Garden.COMPOST_ROOM else ""
-			hands.prompt += "\nE  Add a small fish" if fish else "\nHold weeds, spare crops or fibre to add them"
-			if go and fish:
-				order(p, 0, "scrap", fish)
-		if go and ready > 0:
-			order(p, 0, "compost")
+		Compost.use(self, p, go)
 		return
 
 	if p.kind == Greenhouse.KIND and shell and _bed == p.id:
@@ -122,6 +110,8 @@ func use(p: Base.Piece, go: bool) -> void:
 	hands.prompt = Garden.hint(plot, d.moisture, Garden.season_word(base, p, plot))
 	if float(plot.get("grown", 1.0)) < 1.0:
 		hands.prompt += Greenhouse.note(base, p, plot.get("crop", ""))
+	for line: String in [BedWords.outlook(base, p, plot), BedWords.note(p, i)]:
+		hands.prompt += "\n" + line if line else ""
 	if not is_empty and base.animals.pollinated(Garden.at(p, i)):
 		hands.prompt += "\nBees visit here, a little more at harvest"
 	var action := ""
@@ -143,9 +133,7 @@ func use(p: Base.Piece, go: bool) -> void:
 		if d.rich < Garden.RICH_HARVESTS:
 			action = "feed"
 			paid = item
-			hands.prompt += "    LMB  Add compost"
-		else:
-			hands.prompt += "\nThe earth is rich"
+		hands.prompt += BedWords.compost_keys(p)
 	elif loose and not crop.is_empty() and Save.count(item) > 0:
 		var why := Garden.can_plant(who.world.base, p, Items.CROPS.get(crop, {}))
 		if why.is_empty():
@@ -170,7 +158,7 @@ func use(p: Base.Piece, go: bool) -> void:
 			_begin(p, sweep, item, i)
 	var ripe := _left(p, "pick", "")
 	if plot.get("weed", false):
-		hands.prompt += "\nE  Pull weed"
+		hands.prompt += "\nE  Pull weed. Weeds slow the bed and cost stars"
 		if go:
 			collect(p, i, "weed", {"weed": 1})
 	elif not is_empty and Items.CROPS.has(plot.crop) and plot.grown >= 1.0 and not plot.has("giant"):
@@ -186,7 +174,7 @@ func use(p: Base.Piece, go: bool) -> void:
 		_begin(p, "pick", "", i)
 	if not holds.is_empty():
 		hands.prompt += "\n" + "    ".join(holds)
-	var summary := Garden.summary(base, p)
+	var summary := BedWords.bed_line(Garden.summary(base, p), p, base)
 	if not summary.is_empty():
 		hands.prompt += "\nBed: " + summary
 

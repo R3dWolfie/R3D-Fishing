@@ -99,7 +99,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 			for i in 5:
 				_leaf(k, Vector3(0, 0.03, 0), i * 2.4, 0.44, 0.12, GREEN)
 		_:
-			return false
+			return Compost.build(k, kind) or GrowLooks.build(k, kind)
 	return true
 
 
@@ -395,11 +395,7 @@ static func _bin(k: MeshKit) -> void:
 		var along := Vector3(cos(a), 0, sin(a))
 		k.rod(along * 0.375 + Vector3.UP * 0.13, along * 0.456 + Vector3.UP * 0.51, 0.103, 0.119, 8, WOOD.lightened(0.04 * (i % 4)))
 		k.rod(along * 0.456 + Vector3.UP * 0.51, along * 0.403 + Vector3.UP * 0.84, 0.119, 0.098, 8, WOOD.lightened(0.04 * (i % 4)))
-	k.rod(Vector3.UP * 0.725, Vector3.UP * 0.756, 0.405, 0.405, 16, Color("68513a"))
-	for i in 8:
-		var a := i * 2.4
-		var at_ := Vector3(cos(a) * i * 0.036, 0.77, sin(a) * i * 0.036)
-		k.blob(at_, Vector3(0.07, 0.033, 0.062), Color("866248").lightened(i * 0.035), 4, 7)
+	k.rod(Vector3.UP * (Compost.FLOOR - 0.03), Vector3.UP * Compost.FLOOR, 0.405, 0.405, 16, Color("5c4433"))
 	var soft := Soft.new()
 	soft.ring(Vector3.UP * 0.265, Vector2.ONE * 0.512, 0.022, IRON)
 	soft.ring(Vector3.UP * 0.700, Vector2.ONE * 0.534, 0.023, IRON)
@@ -610,6 +606,7 @@ static func dress(base: Base, p: Base.Piece) -> void:
 			mi.set_instance_shader_parameter("opened", p.data.get("lid_at", -10.0))
 			mi.set_instance_shader_parameter("day_length", Clock.DAY)
 			mi.set_instance_shader_parameter("working", p.data.has("compost_left"))
+		Compost.dress(base, p)
 		return
 	if not Garden.bed(p.kind):
 		return
@@ -623,6 +620,7 @@ static func dress(base: Base, p: Base.Piece) -> void:
 		p.parts.garden_soils[i].mesh = soil(damp, d.rich > 0, plot.get("firm", false))
 		_dress_weed(base, p, plot, i)
 		_dress_plant(base, p, plot, i, wet)
+		GrowLooks.feather(base, p, plot, i)
 
 
 static func _dress_gull(base: Base, p: Base.Piece) -> void:
