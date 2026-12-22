@@ -128,7 +128,7 @@ func _place(where: String, i: int, item: String, n: int, first: bool) -> Button:
 		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		l.offset_right = -3
-		l.offset_bottom = 2
+		l.offset_bottom = 1
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
 	var on_bar := Save.hotbar.find(item)
