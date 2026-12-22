@@ -101,6 +101,7 @@ func _host() -> void:
 		if not joined:
 			return
 		await _concurrent()
+		await _walk_together()
 	await _stories()
 	_check_banter()
 	await _walk_with()
@@ -137,6 +138,7 @@ func _guest() -> void:
 	await wait(0.35)
 	_setup_player()
 	await _concurrent()
+	await _walk_together()
 	await _stories()
 	await _guest_fish()
 	Save.store()
@@ -548,6 +550,72 @@ func _walk_with() -> void:
 		return site.actor.walk_plan.is_empty(), 30.0), "and they pick their day up again")
 	var day := site.actor.schedule(Clock.now)
 	check(day.job != IsleResident.WALKING and site.actor.day_pose(Clock.now).at.distance_to(day.at) < 0.01, "back on their own routine")
+
+
+## A guest walks with Purl: both copies agree where she is, and she goes back to her day after.
+func _walk_together() -> void:
+	var site: IsleSite = world.isles.sites[0]
+	var walks := world.isles.walks
+	if _role == "host":
+		check(await _host_clock(func() -> bool: return _seen("isle-walk-pos"), 40.0), "the guest walked with Purl")
+		var theirs: Vector3 = str_to_var(_read("isle-walk-pos"))
+		var ours: Vector3 = site.actor.schedule(Clock.now).at
+		var guest := 0
+		for peer: int in world.players:
+			if peer != 1:
+				guest = peer
+		var you: Vector3 = world.players[guest].net_position if world.players.has(guest) else Vector3.INF
+		check(walks.walking_with(0) == guest and theirs.distance_to(ours) < 0.3 and ours.distance_to(you) < 3.2,
+			"host and guest agree where Purl walks (%.2f m apart), close behind the guest (%.1f m)" % [theirs.distance_to(ours), ours.distance_to(you)])
+		_write("isle-walk-agreed", "")
+		check(await _host_clock(func() -> bool: return _seen("isle-walk-done"), 40.0) and not walks.walks.has(0),
+			"Purl is back on her own day for everybody")
+		return
+	if not await _talk(0) or _pick("walk") < 0:
+		check(false, "the guest can ask Purl for a walk")
+		_write("isle-walk-pos", var_to_str(Vector3.INF))
+		return
+	await _answer(_pick("walk"))
+	check(await until(func() -> bool: return not site.actor.walk_plan.is_empty(), 3.0), "the guest's copy sees Purl come along")
+	for target: Vector3 in [site.ground(Vector2(2, 6)), site.ground(Vector2(4, 10))]:
+		var from := me().global_position
+		for i in 8:
+			var at := from.lerp(target, (i + 1) / 8.0)
+			at.y = world.terrain.height(at.x, at.z) + 0.08
+			me().teleport(at)
+			await wait(0.3)
+	await wait(3.0)
+	var pose := site.actor.schedule(Clock.now)
+	var gap: float = pose.at.distance_to(me().global_position)
+	check(pose.job == IsleResident.WALKING and gap > 0.9 and gap < 3.2 and site.actor.position.distance_to(pose.at) < 0.4,
+		"on the guest's own copy Purl keeps a step behind (%.1f m)" % gap)
+	_write("isle-walk-pos", var_to_str(pose.at))
+	await until(func() -> bool: return _seen("isle-walk-agreed"), 10.0)
+	if await _talk(0):
+		await _answer(_pick("part"))
+	check(await until(func() -> bool: return site.actor.walk_plan.is_empty(), 30.0), "the guest sees Purl go back to her day")
+	_write("isle-walk-done", "")
+
+
+## Wait while moving world time on, as a host would.
+func _host_clock(done: Callable, seconds: float) -> bool:
+	var send := [0.0]
+	return await until(func() -> bool:
+		var step := get_physics_process_delta_time()
+		Clock.now += step
+		send[0] -= step
+		if send[0] <= 0.0:
+			send[0] = 0.25
+			world.clock._set_now.rpc(Clock.now)
+		return done.call(), seconds)
+
+
+func _seen(key: String) -> bool:
+	return FileAccess.file_exists(_sync.path_join(key))
+
+
+func _read(key: String) -> String:
+	return FileAccess.get_file_as_string(_sync.path_join(key))
 
 
 func _pick(action: String) -> int:

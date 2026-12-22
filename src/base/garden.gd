@@ -361,13 +361,15 @@ static func _events(p: Base.Piece, before: int, turn: int) -> void:
 	if before == turn or turn <= p.data.get("garden_turn", -1):
 		return
 	p.data["garden_turn"] = turn
-	for i in PLACES:
-		var plot: Dictionary = p.data.plots[i]
-		var chance := (0.036 if plot.has("crop") else 0.085) + (0.055 if p.data.rich > 0 else 0.0)
+	# A bed saved with fewer plots than usual only grows what it has.
+	var plots: Array = p.data.get("plots", [])
+	for i in mini(PLACES, plots.size()):
+		var plot: Dictionary = plots[i]
+		var chance := (0.036 if plot.has("crop") else 0.085) + (0.055 if p.data.get("rich", 0) > 0 else 0.0)
 		if not plot.get("weed", false) and not plot.has("giant") and roll(p.id, i, turn, 7) < chance:
 			plot["weed"] = true
 		for j: int in NEIGHBORS[i]:
-			if j > i:
+			if j > i and j < plots.size():
 				_pair(p, i, j, turn)
 
 
@@ -406,6 +408,9 @@ static func _gulls(base: Base, p: Base.Piece, open: bool, new_turn: bool) -> boo
 				d.erase("gull")
 				return true
 			return false
+		if int(gull.slot) >= d.plots.size():
+			d.erase("gull")
+			return true
 		var plot: Dictionary = d.plots[gull.slot]
 		var here := Items.CROPS.has(plot.get("crop", "")) and open and not Clock.is_night() and not _watched(base, p) and not _scared(base, p)
 		if not here or plot.rev != gull.rev or Clock.now - gull.at >= GULL_DINE:
@@ -420,7 +425,7 @@ static func _gulls(base: Base, p: Base.Piece, open: bool, new_turn: bool) -> boo
 	if not new_turn or not open or Clock.is_night():
 		return false
 	var turn: int = d.get("garden_turn", 0)
-	for i in PLACES:
+	for i in mini(PLACES, d.get("plots", []).size()):
 		var plot: Dictionary = d.plots[i]
 		if not Items.CROPS.has(plot.get("crop", "")) or Clock.now - float(plot.get("sown_at", -1e9)) > Clock.DAY * 0.14 or plot.get("grown", 1.0) >= 0.25:
 			continue

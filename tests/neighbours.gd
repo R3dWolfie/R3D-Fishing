@@ -603,6 +603,7 @@ func _with_guest(record: Dictionary) -> void:
 	_write("host-checked", "yes")
 	check(await until(func() -> bool: return FileAccess.file_exists(_sync.path_join("rejoined")), 18.0),
 		"guest rejoined and verified its new server-kept pack")
+	await _guest_walks(record)
 
 
 func _guest() -> void:
@@ -638,6 +639,164 @@ func _guest() -> void:
 	check(returned and Save.count(item) == exact_count and payment_clear and parcel_serial == 1,
 		"server-kept hearts and the exact pack survive reconnect (%d of %s, parcel receipt %d)" % [Save.count(item), item, parcel_serial])
 	_write("rejoined", "yes")
+	await _guest_walk(id, address)
+
+
+## Host side of a guest's walk: world time runs, the host keeps the companion going and
+## checks it agrees with what the guest sees.
+func _guest_walks(record: Dictionary) -> void:
+	var c := n.company
+	var id: int = info.mat
+	var name_: String = NeighbourPeople.PEOPLE[record.who].name
+	n.visits.set_process(false)
+	world.clock.set_process(true)
+	var guest := _guest_id()
+	for peer: int in [1, guest]:
+		c._greeted["%d:%d" % [id, peer]] = Clock.day()
+	record.phase = "fire"
+	n._set_plan(id, NeighbourPose.still(Vector3(0.1, 1.3, -44), NeighbourPose.FIRE))
+	me().teleport(Vector3(-1.0, 1.3, -54.0))
+	_write("walk-ready", "")
+	check(await _ticking(func() -> bool: return _seen("walk-walked"), 30.0) and int(c.walking.get(id, {}).get("peer", 0)) == guest,
+		"the host has %s walking with the guest" % name_)
+	var theirs: Vector3 = str_to_var(_read("walk-walked"))
+	var ours: Vector3 = NeighbourPose.read(record.plan).at
+	var you: Vector3 = world.players[guest].net_position
+	check(theirs.distance_to(ours) < 0.3 and ours.distance_to(you) < 3.2,
+		"host and guest agree where the companion is (%.2f m apart), close behind the guest (%.1f m)" % [theirs.distance_to(ours), ours.distance_to(you)])
+	_write("walk-agreed", "")
+	check(await _ticking(func() -> bool: return _seen("walk-sat") and world.players[guest].sitting, 10.0), "a guest's sitting reaches the host")
+	for i in 30:
+		c.tick(1.0)
+	ours = NeighbourPose.read(record.plan).at
+	check(c.walking.has(id) and ours.distance_to(world.players[guest].net_position) < 3.4,
+		"the companion waits beside the seated guest past the time it would give up elsewhere")
+	_write("walk-sat-ok", "")
+	await _ticking(func() -> bool: return _seen("walk-on"), 30.0)
+	check(await _ticking(func() -> bool: return _seen("walk-leaving") and not world.players.has(guest), 20.0), "the guest left in the middle of the walk")
+	await _ticking(func() -> bool: return false, 0.4)
+	check(not c.walking.has(id) and record.phase == "" and n.homes.has(id), "the companion goes home when the guest leaves")
+	_write("walk-left-ok", "")
+	check(await _ticking(func() -> bool: return _seen("walk-again"), 30.0) and int(c.walking.get(id, {}).get("peer", 0)) == _guest_id(),
+		"after rejoining the guest can ask again")
+	c.send_home(id)
+	# Both ask at once.
+	await _at_pier(id)
+	await tap("interact")
+	await until(func() -> bool: return not n.talk.panel.is_empty(), 2.0)
+	var ask := _button("follow")
+	_write("contest-ready", "")
+	await _ticking(func() -> bool: return _seen("contest-open"), 20.0)
+	_write("contest-go", "")
+	if ask >= 0:
+		n.talk.answer(ask)
+	await _ticking(func() -> bool: return _seen("contest-guest"), 10.0)
+	var winner := int(c.walking.get(id, {}).get("peer", 0))
+	var told := _read("contest-guest") if winner == 1 else "\n".join(_lines)
+	check(ask >= 0 and winner in [1, _guest_id()] and told.contains("%s is already walking with " % name_),
+		"two ask at once: one gets %s, the other hears who has them (%s)" % [name_, told.get_slice("\n", told.get_slice_count("\n") - 1)])
+	n.talk.close()
+	c.send_home(id)
+	world.clock.set_process(false)
+
+
+## The guest asks along, walks, sits, walks on, leaves and comes back.
+func _guest_walk(id: int, address: String) -> void:
+	if not await until(func() -> bool: return _seen("walk-ready"), 30.0):
+		check(false, "host got ready for a walk")
+		return
+	world.clock.set_process(true)
+	var record: Dictionary = n.homes[id]
+	await _point(Vector3(0.1, 1.3, -44), Vector3(0.0, 0.0, 1.42), 0.78)
+	await tap("interact")
+	await until(func() -> bool: return not n.talk.panel.is_empty(), 2.0)
+	await _answer(_button("follow"))
+	check(await until(func() -> bool: return int(n.homes[id].plan.get("lead", 0)) == me().id, 3.0),
+		"the guest's copy sees the resident get up to come along")
+	var start := Vector3(0.45, 1.3, -42.6)
+	for i in 16:
+		me().teleport(start + Vector3(0, 0, 0.7 * (i + 1)))
+		await wait(0.25)
+	await wait(3.0)
+	record = n.homes[id]
+	var at: Vector3 = NeighbourPose.read(record.plan).at
+	var gap := at.distance_to(me().global_position)
+	check(gap > 1.0 and gap < 3.2 and at.z < me().global_position.z and n.actors[id].position.distance_to(at) < 0.3,
+		"on the guest's own copy the companion ends close behind (%.1f m)" % gap)
+	_write("walk-walked", var_to_str(at))
+	await until(func() -> bool: return _seen("walk-agreed"), 10.0)
+	var seat := me().global_position
+	me().sit_at(seat + Vector3.UP * 0.45, me().yaw, seat)
+	_write("walk-sat", "")
+	await until(func() -> bool: return _seen("walk-sat-ok"), 20.0)
+	me().stand_up()
+	# Back the way we came, past the companion.
+	var turn := me().global_position
+	for i in 9:
+		me().teleport(turn + Vector3(0, 0, -0.7 * (i + 1)))
+		await wait(0.25)
+	await wait(3.5)
+	at = NeighbourPose.read(n.homes[id].plan).at
+	gap = at.distance_to(me().global_position)
+	check(int(n.homes[id].plan.get("lead", 0)) == me().id and gap > 1.0 and gap < 3.2,
+		"after the guest stands up and walks on, the companion follows again (%.1f m)" % gap)
+	_write("walk-on", "")
+	for i in 3:
+		me().teleport(me().global_position + Vector3(0, 0, -0.7))
+		await wait(0.25)
+	_write("walk-leaving", "")
+	Net.leave()
+	await wait(0.4)
+	await until(func() -> bool: return _seen("walk-left-ok"), 20.0)
+	Net.join(address)
+	if not await until(func() -> bool: return Net.active and world.me != null and n.homes.has(id), 16.0):
+		check(false, "the guest came back")
+		return
+	world.clock.set_process(true)
+	await wait(0.3)
+	var standing: Vector3 = NeighbourPose.read(n.homes[id].plan).at
+	await _point(standing, Vector3(0.0, 0.0, 1.42), 0.78)
+	await tap("interact")
+	await until(func() -> bool: return not n.talk.panel.is_empty(), 2.0)
+	await _answer(_button("follow"))
+	check(await until(func() -> bool: return int(n.homes[id].plan.get("lead", 0)) == me().id, 3.0), "the guest asks again and they come")
+	_write("walk-again", "")
+	await until(func() -> bool: return _seen("contest-ready"), 20.0)
+	await _point(Vector3(0.1, 1.3, -44), Vector3(0.0, 0.0, -1.42), 0.78)
+	await tap("interact")
+	await until(func() -> bool: return not n.talk.panel.is_empty(), 2.0)
+	var ask := _button("follow")
+	# Past the talk rate limit, so the answer is judged on who asked first.
+	await wait(0.32)
+	_write("contest-open", "")
+	await until(func() -> bool: return _seen("contest-go"), 10.0)
+	if ask >= 0:
+		n.talk.answer(ask)
+	await wait(1.2)
+	_write("contest-guest", "\n".join(_lines))
+	n.talk.close()
+
+
+func _guest_id() -> int:
+	for peer: int in world.players:
+		if peer != 1:
+			return peer
+	return 0
+
+
+## Wait, keeping the host's companions going on world time.
+func _ticking(done: Callable, seconds: float) -> bool:
+	return await until(func() -> bool:
+		n.company.tick(get_physics_process_delta_time())
+		return done.call(), seconds)
+
+
+func _seen(key: String) -> bool:
+	return FileAccess.file_exists(_sync.path_join(key))
+
+
+func _read(key: String) -> String:
+	return FileAccess.get_file_as_string(_sync.path_join(key))
 
 
 func _write(key: String, value: String) -> void:

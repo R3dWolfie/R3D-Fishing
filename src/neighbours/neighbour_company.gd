@@ -148,7 +148,7 @@ func _keep_up(id: int, delta: float) -> void:
 		return
 	if Clock.now / Clock.DAY < float(record.get("chat_until", 0.0)) and neighbours.world.isles.player_pos(p).distance_to(at) < 3.2:
 		return
-	if not NeighbourPose.finished(plan) and Clock.now - float(row.planned) < REPLAN:
+	if not NeighbourPose.finished(plan) and absf(Clock.now - float(row.planned)) < REPLAN:
 		return
 	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}
 	var next := lead.follow(p, at, with(p.id).find(id), current, NeighbourPose.FOLLOW)

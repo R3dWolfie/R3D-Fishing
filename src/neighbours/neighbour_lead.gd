@@ -13,6 +13,7 @@ const BEHIND := 5.5               # path left before they trot
 const BRISK := 2.6                # pace when a few steps behind
 const REPLAN := 0.85              # the stop moved this far: plan again
 const OFF_TRAIL := 2.4            # further than this from the steps: find a way instead
+const HOP := 5.0                  # unless a straight step this long reaches them, clear of walls and water
 
 var world: World
 var walk: NeighbourWalk
@@ -43,7 +44,7 @@ func footing(p: Player) -> Vector3:
 
 ## Remember a new step. Safe to call from several places in one tick.
 func track(p: Player) -> void:
-	if p == null or Clock.now - float(_sampled.get(p.id, -INF)) < 0.18:
+	if p == null or absf(Clock.now - float(_sampled.get(p.id, -INF))) < 0.18:  # the host may set the clock back
 		return
 	_sampled[p.id] = Clock.now
 	var at := footing(p)
@@ -92,7 +93,8 @@ func follow(p: Player, from: Vector3, rank: int, current: Dictionary, job: Strin
 			return {}
 	var near := _nearest(trail, from, int(stop[0]))
 	var route: Dictionary
-	if near[1] > OFF_TRAIL:
+	var hop: bool = near[1] <= OFF_TRAIL or near[1] < HOP and _open_hop(from, trail[int(near[0])])
+	if not hop:
 		# Away from the steps (they started far off, or the player jumped): find a way to the
 		# player and stop short of them.
 		if not current.is_empty():
@@ -120,6 +122,25 @@ func follow(p: Player, from: Vector3, rank: int, current: Dictionary, job: Strin
 		return NeighbourPose.still(from, job, 0, face)
 	var pace := TROT if length > BEHIND else (BRISK if length > 2.4 else NeighbourWalk.SPEED)
 	return NeighbourPose.make(route, job, 0, face, pace)
+
+
+## A straight step with nothing built in the way, no wall between cells and no water.
+func _open_hop(a: Vector3, b: Vector3) -> bool:
+	if absf(a.y - b.y) > 1.0 or not walk._clear_line(a, b):
+		return false
+	var steps := maxi(1, ceili(a.distance_to(b) / 0.5))
+	var last := NeighbourRoom.cell_at(a)
+	for i in range(1, steps + 1):
+		var at := a.lerp(b, float(i) / steps)
+		var c := NeighbourRoom.cell_at(at)
+		if c != last:
+			var d := Pieces.DIRS.find(Vector3i(c.x - last.x, 0, c.z - last.z))
+			if d < 0 or c.y != last.y or walk._across(last, d) < 0:
+				return false
+			last = c
+		if walk.room.base.is_wet(at + Vector3.UP * 0.25):
+			return false
+	return true
 
 
 ## [index, point]: the spot `metres` back along the steps from the newest one.

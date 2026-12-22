@@ -426,7 +426,9 @@ func _answer(serial: int, which: int, payment: String) -> void:
 				_note.rpc_id(peer, "%s walks with you" % name_)
 				neighbours._greet.rpc(id, NeighbourCompany.COME[posmod(Clock.day() + id, NeighbourCompany.COME.size())])
 			else:
-				_note.rpc_id(peer, "%s can't come right now" % name_)
+				# Two people asked at once: say plainly who has them.
+				var other := int(neighbours.company.walking.get(id, {}).get("peer", 0))
+				_note.rpc_id(peer, "%s is already walking with %s" % [name_, Net.name_of(other)] if other not in [0, peer] else "%s can't come right now" % name_)
 			_show.rpc_id(peer, {})
 		"part":
 			neighbours.company.send_home(id, NeighbourCompany.PART[posmod(Clock.day() + id, NeighbourCompany.PART.size())])

@@ -305,7 +305,7 @@ func _keep_near(p: Player, at: Vector3, plan: Dictionary) -> void:
 		visit.lost = float(visit.get("lost", 0.0)) + STEP
 		return
 	visit.lost = 0.0
-	if not NeighbourPose.finished(plan) and Clock.now - float(visit.get("planned", 0.0)) < 0.45:
+	if not NeighbourPose.finished(plan) and absf(Clock.now - float(visit.get("planned", 0.0))) < 0.45:
 		return
 	neighbours._plan_doors(plan, at)
 	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}

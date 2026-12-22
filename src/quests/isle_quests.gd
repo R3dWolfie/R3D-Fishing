@@ -507,7 +507,9 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 			_page(peer, isle, "main", _line(peer, isle, ""), stock)
 		"walk":
 			if not isles.walks.start(isle, isles.world.players.get(peer)):
-				_sync(peer, "%s can't come right now" % IsleStories.PEOPLE[isle].name)
+				var other := isles.walks.walking_with(isle)
+				var name_: String = IsleStories.PEOPLE[isle].name
+				_sync(peer, "%s is already walking with %s" % [name_, Net.name_of(other)] if other not in [0, peer] else "%s can't come right now" % name_)
 			_card.rpc_id(peer, -1, 0, "", [])
 		"part":
 			isles.walks.stop(isle, IsleWalks.PART[posmod(Clock.day() + isle, IsleWalks.PART.size())])

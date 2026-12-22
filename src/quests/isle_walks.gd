@@ -123,7 +123,7 @@ func _keep_up(isle: int) -> void:
 			stop(isle, AT_EDGE[posmod(Clock.day() + isle, AT_EDGE.size())])
 		return
 	row.off = 0.0
-	if not NeighbourPose.finished(plan) and Clock.now - float(row.planned) < 0.45:
+	if not NeighbourPose.finished(plan) and absf(Clock.now - float(row.planned)) < 0.45:
 		return
 	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}
 	var next := lead.follow(p, at, 0, current, NeighbourPose.FOLLOW)
