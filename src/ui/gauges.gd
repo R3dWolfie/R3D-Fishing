@@ -161,6 +161,7 @@ func _compass(at: Vector2, me: Player) -> void:
 		var x := clampf(off / 1.1, -1.08, 1.08) * half
 		draw_rect(Rect2(at + Vector2(x - 7, 10), Vector2(14, 14)), UiKit.INK)
 		draw_rect(Rect2(at + Vector2(x - 4, 13), Vector2(8, 8)), m[1])
+	FriendView.compass(self, at, half, me)
 
 
 func _aim(at: Vector2) -> void:

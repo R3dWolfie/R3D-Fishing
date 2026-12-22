@@ -1373,6 +1373,8 @@ func _show_tool(delta: float) -> void:
 	DiveView.tool_pose(self, mi)
 	if world.toasting.draw(self, _critter, delta):
 		mi.visible = false
+	if world.together.draw(self, _critter, delta):
+		mi.visible = false
 
 
 func _camera(delta: float) -> void:

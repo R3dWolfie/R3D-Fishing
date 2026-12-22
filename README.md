@@ -55,6 +55,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | V | Hold to talk to people nearby |
 | B | Glow bait on or off, or give a fish to a nearby ray or turtle |
 | H | Call your sea companion or recall a hunting pet |
+| Z | Wave to a friend, or point at what you look at |
 | F | Lamp, on a ship its lantern |
 | Space / Ctrl | Up and down: jump, climb, swim, dive |
 | Shift | Faster: run, swim, sail |
@@ -131,6 +132,18 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Seasons and festivals](docs/SEASONS.md) covers the four seasons, fog, snow, northern lights and a festival in each season.
 [Submarine tools](docs/SUBMARINE_TOOLS.md) covers the Walnut's claw arm, drill and fish bowl.
 
+## With friends
+
+Look at a friend who stands close and press **E**.
+
+- With something in your hand you hold it out, and **E** again adds one more. Hold **E** for all of it. They look at you and press **E** to take it. **Right mouse** shows everything in your pack and tackle box you could give, planks and fish too. **X** puts it away.
+- With empty paws, or a tool, you hold up a paw. They press **E** for a high five, or hold it for a hug.
+- When they have a big fish on, hold **E** to hold on to them. The line bears more and the fish tires sooner. **Left mouse** heaves together: do it while the line isn't hot. Everybody sees what was caught held up.
+
+**Z** waves when you look at a friend and points when you look at anything else. The others see a drop hanging over the spot and a mark on their compass. Friends are on the compass too, with their name and how far they are when you turn to them, and the map says what each of them is doing. A little book or cloud over somebody means they're in their pack or writing.
+
+The **Picture box** in the hammer's Home tab takes a picture of everyone in front of it. Press **E**, then you have six seconds to run round. You all keep the picture, in every world: press **E** at a picture frame to hang it up.
+
 ## Ideas
 
 Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
@@ -179,6 +192,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/rods.sh /tmp/rods        # the rod display and picker on a hidden screen
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
+    tools/test.sh together         # handing things over, gestures, landing a fish together, pictures: alone, then three players
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor

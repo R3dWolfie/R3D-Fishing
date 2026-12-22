@@ -329,3 +329,29 @@ def knock():
 
 
 knock()
+
+
+def together():
+    """Two paws meeting, and a hug."""
+    r = np.random.default_rng(29)
+    x = t(0.30)
+    pat = band(r.uniform(-1, 1, len(x)), 380, 2300) * env(x, 0.001, 0.022)
+    pat += 0.75 * sweep(x, 330, 150) * env(x, 0.001, 0.040)
+    ping = 0.16 * (np.sin(2 * np.pi * 880 * x) + 0.6 * np.sin(2 * np.pi * 1318.5 * x)) * env(x, 0.004, 0.075)
+    save("paws", pat + ping, 0.62)
+    x = t(0.95); hum = np.zeros(len(x))
+    for at, hz, loud in ((0.0, 392.0, 0.9), (0.17, 523.3, 1.0), (0.17, 659.3, 0.55)):
+        y = t(0.72); i = int(SR * at)
+        hum[i:i + len(y)] += loud * (np.sin(2 * np.pi * hz * y) + 0.22 * np.sin(4 * np.pi * hz * y)) * np.minimum(1, y / 0.05) * np.exp(-y / 0.21)
+    cloth = 0.35 * band(r.uniform(-1, 1, len(x)), 300, 1500) * np.sin(np.pi * np.minimum(1, x / 0.42)) ** 2
+    save("hug", hum + cloth, 0.42)
+    x = t(0.62); click = np.zeros(len(x))
+    for at, hz, loud in ((0.0, 520, 1.0), (0.075, 350, 0.8)):
+        y = t(0.09); i = int(SR * at)
+        click[i:i + len(y)] += loud * (band(r.uniform(-1, 1, len(y)), 700, 4200) * env(y, 0.001, 0.011) + 0.5 * sweep(y, hz, hz * 0.5) * env(y, 0.001, 0.018))
+    y = t(0.38); i = int(SR * 0.2)
+    click[i:i + len(y)] += 0.20 * band(r.uniform(-1, 1, len(y)), 600, 2600) * np.sin(np.pi * y / 0.38) ** 1.3
+    save("shutter", click, 0.5)
+
+
+together()

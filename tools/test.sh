@@ -49,6 +49,34 @@ if [ "$name" = pack ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = together ]; then
+	# Alone, then a host, a guest, and a third who joins halfway.
+	run_together() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout 180 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/together.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=
+	if [ "${1:-}" != --coop ]; then
+		roles=solo
+		run_together solo --fixed-fps 60 || bad=1
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest late"
+		run_together host & host=$!
+		run_together late & late=$!
+		run_together guest || bad=1
+		wait "$host" || bad=1
+		wait "$late" || bad=1
+	fi
+	for role in $roles; do
+		echo "== together, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR|   *at: )' "$tmp/$role.log" | grep -vE 'still in use|leaked|at: (cleanup|clear) '
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = shiplooks ]; then
 	run_looks() {
 		role=$1; shift

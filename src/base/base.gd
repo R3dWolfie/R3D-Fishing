@@ -2902,6 +2902,8 @@ func _dress(p: Piece) -> void:
 				f.rotation.y = i * 1.4
 		"tank":
 			PetFish.dress_tank(self, p, _swim)
+		PictureBox.KIND:
+			PictureBox.dress(self, p)
 	if is_machine(p.kind):
 		_making.dress(self, p)
 	if Power.KINDS.has(p.kind):

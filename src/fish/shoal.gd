@@ -560,7 +560,8 @@ func _caught(id: int, species: int, weight: float, clean := false) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func _scooped(peer: int, tier: int, at: Vector3) -> void:
+func _scooped(peer: int, tier: int, at: Vector3, landed_for := 0) -> void:
+	world.together.landing.scooped(landed_for, peer)
 	var p: Player = world.players.get(peer)
 	if p != null:
 		p.scoop_motion(tier)
@@ -585,6 +586,7 @@ func _followed(id: int, on: bool) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _tell_catch(peer: int, species: int, weight: float) -> void:
+	world.together.caught(peer, species, weight)
 	if peer != Net.my_id():
 		someone_caught.emit(Net.name_of(peer), species, weight)
 
@@ -733,7 +735,7 @@ func request_land(id: int, tier := 0) -> void:
 		return
 	var landed_for := f.peer
 	var clean := f.landing_pass == 1 and f.peak_tension <= FishFight.CLEAN_MARK
-	_scooped.rpc(peer, tier, f.pos)
+	_scooped.rpc(peer, tier, f.pos, landed_for)
 	_take(f)
 	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day)
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)

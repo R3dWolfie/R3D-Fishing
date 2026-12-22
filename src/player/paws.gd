@@ -94,6 +94,7 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 		sure[0] = true
 	else:
 		_stroke_toward(want, sure, pet.touch_point, since)
+	who.world.together.paws(self, who, want, sure)
 	_place_arms(delta, want, sure)
 
 

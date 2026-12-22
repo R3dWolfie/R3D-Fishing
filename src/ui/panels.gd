@@ -187,6 +187,7 @@ func _show() -> void:
 		"companion": _companion()
 		"sand": _sand_shapes()
 		"map": _map()
+		"give": GivePage.fill(self)
 		"letters":
 			var letters := _list(_window("Letters"))
 			IsleLetters.fill(letters, world.isles, id)
@@ -992,9 +993,7 @@ func _map() -> void:
 	row.add_child(chart)
 	var side := VBoxContainer.new()
 	row.add_child(side)
-	for id_: int in Net.roster:
-		var who := UiKit.label(Net.name_of(id_), 22, Wardrobe.color(int(Net.roster[id_].get("color", 0))).darkened(0.35), false)
-		side.add_child(who)
+	FriendView.fill(world, side)
 	side.add_child(UiKit.label("Caves found %d/%d" % [Save.halls.size(), world.caves.halls.size()], 22, UiKit.INK, false))
 	for h: String in Save.halls:
 		side.add_child(UiKit.label(h, 18, UiKit.INK.lightened(0.15), false))
@@ -1034,6 +1033,7 @@ func _draw_marks(chart: TextureRect) -> void:
 		var color := UiKit.CORAL if p.local else Wardrobe.color(int(Net.roster.get(id, {}).get("color", 0)))
 		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 14.0, at - ahead * 8.0 + side * 9.0, at - ahead * 8.0 - side * 9.0]), UiKit.INK)
 		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 9.0, at - ahead * 5.0 + side * 5.5, at - ahead * 5.0 - side * 5.5]), color)
+	FriendView.chart(world, chart, spot)
 
 
 func _goal() -> void:

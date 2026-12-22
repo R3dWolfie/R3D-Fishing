@@ -45,6 +45,7 @@ var sealife := Sealife.new()
 var seasons := SeasonSky.new()
 var festivals := Festivals.new()
 var toasting := Toasting.new()
+var together := Together.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -118,6 +119,8 @@ func _ready() -> void:
 	toasting.name = "Toasting"
 	toasting.world = self
 	add_child(toasting)
+	together.world = self
+	add_child(together)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -159,6 +162,7 @@ func _on_started() -> void:
 	sealife.clear_reactions()
 	_fish_gift_after.clear()
 	diving.reset()
+	together.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -179,6 +183,7 @@ func _on_started() -> void:
 		base.kitchen.send_to(Net.my_id())
 		pets.payments.send_to(Net.my_id())
 		neighbours.talk.join(1, Save.neighbour_book)
+		together.send_to(1)
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
@@ -346,6 +351,7 @@ func save_world() -> bool:
 	state["contest"] = contest.save_state()
 	state["festivals"] = festivals.save_state()
 	state["race_times"] = racing.records
+	state["together"] = together.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -386,6 +392,7 @@ func load_world() -> void:
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
+			together.load_state(data.get("together", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			_old_ideas = data.get("old_ideas", false) or not data.has("ideas")
@@ -672,6 +679,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 			if friend != null:
 				_companion_card.rpc_id(peer, p.id, friend.data, friend.global_position, friend.heading)
 		pets.send_to(peer)
+		together.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

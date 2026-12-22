@@ -107,6 +107,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
+	# Friends first: whoever you look at, close enough to touch.
+	if player.world.together.hands(self, delta):
+		return
 	if WillowHands.resting(self, delta):
 		return
 	if player.world.toasting.hands(self, delta):
@@ -598,9 +601,9 @@ func _use_piece(p: Base.Piece) -> bool:
 		return WaterHands.on_piece(self, p, go)
 	match p.kind:
 		"picture_small", "picture_medium", "picture_large":
-			prompt = "E  Change picture"
-			if go:
-				room.use(p, _piece_hit, "room_picture")
+			PictureBox.frame_hands(self, p, go)
+		PictureBox.KIND:
+			PictureBox.hands(self, p, go)
 		"coat_rack":
 			prompt = "E  Show your clothes"
 			if go:
@@ -614,7 +617,10 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				wants_panel.emit("letters", p.id)
 		"hand_crank":
-			prompt = "E  Hold to crank"
+			var beside := player.world.together.signs.at_crank(p.pos)
+			prompt = "E  Hold to crank" + (" with %s" % beside if beside else "")
+			if Controls.held("interact"):
+				player.world.together.signs.turned = Clock.now
 			if Controls.held("interact") and _crank_wait <= 0.0:
 				_crank_wait = 0.34
 				base.power.crank(p.id)

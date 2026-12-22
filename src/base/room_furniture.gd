@@ -520,6 +520,7 @@ static func dress(p: Base.Piece, was: Dictionary) -> void:
 		Keepsakes.dress(p)
 	elif p.kind in FRAMES:
 		p.parts.picture.mesh = picture(clampi(int(p.data.get("picture", 0)), 0, 2))
+		PictureBox.dress_frame(p)
 	elif p.kind == "paper_lamp":
 		var on: bool = p.data.get("on", true)
 		p.parts.light.visible = on

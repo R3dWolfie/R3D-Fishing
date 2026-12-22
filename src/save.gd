@@ -85,6 +85,8 @@ var token := ""                  # proves to a server that we're the same player
 var strangers := {}              # pack items from mods that aren't loaded right now
 var room_finishes: Dictionary = {}
 var pack_slots: Array = []       # where things sit in the pack: PackOrder
+var pictures: Array = []             # the ones you were in, newest first (PictureBox)
+var hand_over: Dictionary = {}       # what we handed a friend, until the host has settled it
 var guest := false               # playing with a pack the server keeps
 var _home := {}
 var _dirty := false
@@ -585,7 +587,7 @@ func change_bait(amount: int) -> void:
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
 ## What each part of the game keeps for a player, listed next to its own code.
-const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS
+const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS
 const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
@@ -728,6 +730,8 @@ func _take_in(data: Dictionary) -> void:
 	companion = Companion.tidy(companion)
 	pet_care = PetCatalogue.clean_care(data.get("pet_care"))
 	pet_payment = PetPayments.tidy(data.get("pet_payment"))
+	hand_over = HandOver.tidy(data.get("hand_over"))
+	pictures = PictureBox.tidy_all(data.get("pictures"))
 	fish_gifts = clampi(fish_gifts, 0, 2)
 	line_level = GearSteps.limit("line", int(clampf(float(line_level), 0, GearSteps.steps("line").size() - 1)))
 	tank_level = GearSteps.limit("tank", int(clampf(float(tank_level), 0, GearSteps.steps("tank").size() - 1)))

@@ -87,7 +87,10 @@ func _guest() -> void:
 		if r == "caught":
 			caught = true
 			break
-	check(caught and Save.bag.size() == 1, "guest catches a fish and keeps it")
+	# A Twain landed while it's in two counts as two.
+	var twain := FishDB.ids().find("twain")
+	var two := Save.bag.size() == 2 and Save.bag.all(func(f: Dictionary) -> bool: return int(f.species) == twain)
+	check(caught and (Save.bag.size() == 1 or two), "guest catches a fish and keeps it")
 	var spot := world.beds.nearest_to(Vector3(0, -15, -65))
 	me().teleport(Vector3(3.5, -1.0, -62))
 	me().oxygen = 40.0

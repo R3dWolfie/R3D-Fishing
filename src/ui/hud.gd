@@ -160,9 +160,11 @@ func _ready() -> void:
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
+	world.together.told.connect(func(t: String) -> void: feed(t))
+	world.together.noted.connect(func(t: String) -> void: note(Controls.say(t), 2.6))
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
 		if needed > 1 and asleep > 0:
-			note("%d of %d asleep" % [asleep, needed], 4.0))
+			note(FriendView.asleep(world, asleep, needed), 4.0))
 	world.base.woke_up.connect(func() -> void: note("Day %d" % Clock.day(), 3.0))
 	world.zone_entered.connect(func(zone: String) -> void:
 		# A tip that's up matters more to someone new than the name of the place.

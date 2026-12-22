@@ -25,6 +25,7 @@ var passes := 0
 var drag := START_DRAG
 var power := 1.0
 var mode := 1
+var help := 0                    # friends holding on to us
 var _energy := 10.0
 var _speed := 2.0
 var _flex := 1.0
@@ -34,6 +35,7 @@ var _damping := 0.0
 var _net := 3.2
 var _hurt := 0.0
 var _pump := 0.0
+var _heave := 0.0                # seconds left of a heave together
 var _side := 1.0
 var _last_from := Vector3.ZERO
 var _habits: Array = []
@@ -89,6 +91,13 @@ func _next(depth: float, bottom_gap: float) -> void:
 		Move.SHAKE: _set_move(Move.SHAKE, _rng.randf_range(0.85, 1.55))
 		Move.SULK: _set_move(Move.SULK, _rng.randf_range(2.5, 4.6))
 		_: _set_move(next as Move, _rng.randf_range(1.5, 3.5) * (0.72 if power < 0.6 else 1.0))
+
+
+## A friend who holds on pulls with us for a moment: line comes in, and the rod bends harder.
+func heave() -> void:
+	if move < Move.LAST_RUN:
+		_heave = 0.5
+		stamina = maxf(0.0, stamina - 0.012)
 
 
 func working_drag() -> float:
@@ -189,7 +198,12 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 	var room := clampf((line_limit - at.distance_to(goal)) / 7.0, 0.05, 1.0)
 	var load := (effort * strength * drag_force + float(reeling) * (0.19 + 0.25 * strength) +
 		lift * 0.13 + snag * drag_force * 0.34) * (1.0 + (1.0 - room) * drag_force * 0.45)
-	load = load * [0.64, 1.0, 1.15][mode] / _hold + 0.065
+	# Friends holding on bear some of it.
+	var hold := _hold * (1.0 + 0.14 * help)
+	_heave = maxf(0.0, _heave - delta)
+	load = load * [0.64, 1.0, 1.15][mode] / hold + 0.065
+	if _heave > 0.0:
+		load += 0.17 / hold
 	if move == Move.JUMP and at.y >= top - 0.45:
 		load += (float(reeling) * 0.24 + lift * 0.12 + drag_force * 0.10) * (0.0 if mode == 0 else 1.0) / _hold
 	if move == Move.DIVE:
@@ -217,6 +231,7 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 		work += 0.6
 	if followed:
 		work += 1.7 if reeling else 0.0
+	work *= 1.0 + 0.16 * help
 	stamina = maxf(0.0, stamina - work * delta / _energy)
 
 	var swim := _speed * effort * lerpf(0.24, 1.0, stamina) * lerpf(1.19, 0.38, drag_force) * room
@@ -242,6 +257,8 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 		wind *= 0.45
 	wind = (wind * (1.0 - lift * 0.67) + winding / delta * 4.2) if reeling else 0.0
 	wind += raising_now * (1.35 + lift * 0.72)
+	if _heave > 0.0 and move != Move.JUMP:
+		wind += 2.4
 	if followed:
 		motion = Vector3.ZERO
 		wind = (6.8 - steady * 0.62) * _reel if reeling else raising_now * 0.8

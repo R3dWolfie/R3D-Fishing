@@ -271,6 +271,7 @@ func _begin_fight() -> void:
 	fight = FishFight.new()
 	fight.begin(species, weight, fish, _rod, Settings.now.fishing)
 	fight.drag = drag
+	fight.help = player.world.together.landing.strong(player.id)
 	_ground_left = 0.0
 	_rock = 0.0
 	_net_sent = 0.0

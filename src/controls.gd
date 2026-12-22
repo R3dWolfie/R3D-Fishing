@@ -8,7 +8,7 @@ const ACTIONS := {
 	"reel": ["Use what you hold", ["Mouse1"]], "interact": ["Use what you look at", ["E"]],
 	"pick_piece": ["Choices for what you hold", ["Mouse2"]], "take_down": ["Take away", ["X"]], "turn": ["Turn", ["R"]], "flip": ["Flip upside down", ["G"]],
 	"line_up": ["Hotbar back, hook up", ["WheelUp"]], "line_down": ["Hotbar on, hook down", ["WheelDown"]],
-	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your pet", ["H"]],
+	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your pet", ["H"]], "point": ["Wave, point", ["Z"]],
 	"slot1": ["Hotbar 1", ["1"]], "slot2": ["Hotbar 2", ["2"]], "slot3": ["Hotbar 3", ["3"]], "slot4": ["Hotbar 4", ["4"]], "slot5": ["Hotbar 5", ["5"]], "slot6": ["Hotbar 6", ["6"]], "slot7": ["Hotbar 7", ["7"]], "slot8": ["Hotbar 8", ["8"]], "slot9": ["Hotbar 9", ["9"]],
 	"last_tool": ["What you held before", ["Q"]],
 	"log": ["Pack, crafting", ["Tab"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]], "voice": ["Talk", ["V"]],
@@ -17,7 +17,7 @@ const ACTIONS := {
 const MOUSE := {"Mouse1": MOUSE_BUTTON_LEFT, "Mouse2": MOUSE_BUTTON_RIGHT, "Mouse3": MOUSE_BUTTON_MIDDLE, "Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2, "WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN}
 const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mouse 4", "Mouse5": "Mouse 5", "WheelUp": "Wheel up", "WheelDown": "Wheel down", "Escape": "Esc"}
 ## How prompts in the code write a key, and the action that stands for.
-const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "F": "lamp", "H": "call", "Q": "last_tool", "W": "forward", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Ctrl": "down", "Shift": "sprint", "Tab": "log", "Wheel": "line_up"}
+const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "F": "lamp", "H": "call", "Z": "point", "Q": "last_tool", "W": "forward", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Ctrl": "down", "Shift": "sprint", "Tab": "log", "Wheel": "line_up"}
 
 signal photo_pressed
 signal photo_taken(path: String)

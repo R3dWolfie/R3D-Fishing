@@ -29,6 +29,29 @@ if [ "${2%%:*}" = sea ]; then
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
+if [ "${2%%:*}" = together ]; then
+	# Friends on the pier: handing things over, gestures, the compass and map, pictures: tools/shots.sh /folder together[:name,name]
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	run_together() {
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 120 nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/together_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$1" >"$tmp/log" 2>&1 || { cat "$tmp/log"; return 1; }
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then return 1; fi
+	}
+	if [ "$2" = together ]; then
+		run_together compass,map,holding_out,taking,wave,paw
+		run_together high_five,hug,hug_beside,point,signs
+		run_together catch,help,give,box
+		run_together photo,photos,crank
+	else
+		run_together "${2#together:}"
+	fi
+	exit 0
+fi
 if [ "$2" = firsthour ]; then
 	# A new player's first hour, from the title on, on a fresh data folder: tools/shots.sh /folder firsthour [name,name]
 	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
