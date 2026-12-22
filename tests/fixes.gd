@@ -449,6 +449,20 @@ func _further_steps() -> void:
 	check(FurtherSteps.done(world, "ribbon"), "a ribbon already hung up still counts")
 	world.goal.have = [true, true, false, false]
 	check(FurtherSteps.done(world, "lens2") and not FurtherSteps.done(world, "lamp"), "two pieces back tick the lens step but not the lamp")
+	var pieces := world.base.save_state()
+	var near := Scenery.SPAWN + Vector3(4, 0, 4)
+	near.y = world.terrain.height(near.x, near.z)
+	var kiln := [9001, "kiln", Vector3i.ZERO, 0, near, 0.0, {}]
+	world.base.load_state([kiln])
+	world.base.power.rebuild()
+	check(not FurtherSteps.done(world, "sparks"), "a kiln with nothing to give it sparks doesn't count")
+	world.base.load_state([kiln, [9002, "spark_jar", Vector3i.ZERO, 0, near + Vector3(2, 0, 0), 0.0, {"sparks": 40.0}]])
+	world.base.power.rebuild()
+	check(FurtherSteps.done(world, "sparks"), "a kiln beside a spark jar ticks Run a machine on sparks")
+	world.base.load_state([[9003, SparkMill.KIND, Vector3i.ZERO, 0, near, 0.0, {}], [9004, "hand_crank", Vector3i.ZERO, 0, near + Vector3(1.5, 0, 0), 0.0, {}]])
+	world.base.power.rebuild()
+	check(FurtherSteps.done(world, "sparks"), "so does a spark mill beside a crank")
+	world.base.load_state(pieces)
 	for i in FurtherSteps.STEPS.size():
 		var words := FurtherSteps.tip(i)
 		check(not words.contains("{") and not words.contains("!"), "further tip %d has its keys filled in and stays calm" % i)

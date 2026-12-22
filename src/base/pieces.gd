@@ -134,6 +134,7 @@ static func _static_init() -> void:
 	LIST.merge(AnimalHome.PIECES)
 	LIST.merge(FindData.PIECES)
 	LIST.merge(Baking.PIECE_LIST)
+	LIST.merge(SparkMill.PIECE_LIST)
 	LIST.merge(DiveGear.PIECES)
 	LIST.merge(RacePieces.LIBRARY)
 	NeighbourPeople.add_pieces(LIST)

@@ -17,7 +17,9 @@ const HEARTH := Vector3(0.0, 0.19, 0.78)
 const DOOR := Vector3(0.0, 0.86, 0.93)
 const MILL := Vector3(0.0, 0.22, 0.0)
 const BOWL := Vector3(-0.14, 0.16, 0.0)
-const LANES := {"hearth": ["oven", HEARTH], "oven": ["oven", DOOR], "mill": ["flour_mill", MILL], "bowl": ["mixing_bowl", BOWL]}
+const LANES := {"hearth": ["oven", HEARTH], "oven": ["oven", DOOR], "mill": ["flour_mill", MILL], "bowl": ["mixing_bowl", BOWL],
+	SparkMill.LANE: [SparkMill.KIND, SparkMill.AIM]}
+const MILLS := ["flour_mill", SparkMill.KIND]
 
 
 static func lane_at(p: Base.Piece, lane: String) -> Vector3:
@@ -85,7 +87,7 @@ static func guarded(p: Base.Piece) -> String:
 	match p.kind:
 		"oven":
 			return "Take the bake out first" if p.data.has("tin") else ""
-		"flour_mill":
+		"flour_mill", SparkMill.KIND:
 			return "Empty the mill first" if int(mill(p).get("wheat", 0)) > 0 or int(mill(p).get("flour", 0)) > 0 else ""
 		"mixing_bowl":
 			return "Empty the bowl first" if not bowl(p).get("food", []).is_empty() else ""
@@ -97,8 +99,8 @@ static func shift(kind: String, data: Dictionary, by: float) -> void:
 	match kind:
 		"oven":
 			keys = ["fire_start", "fire_until", "door_at"]
-		"flour_mill":
-			keys = ["turn_at", "puff_at"]
+		"flour_mill", SparkMill.KIND:
+			keys = ["turn_at", "puff_at", "motor_at"]
 			data = data.get("mill", {})
 		"mixing_bowl":
 			keys = ["mix_at"]
@@ -112,6 +114,8 @@ static func shift(kind: String, data: Dictionary, by: float) -> void:
 static func apply(kitchen: Kitchen, peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary, fish: Dictionary) -> String:
 	if lane == "table":
 		return _table(kitchen, peer, p, action, item, spot, reply)
+	if p.kind == SparkMill.KIND:
+		return SparkMill.apply(p, action, lane, item, reply)
 	match [p.kind, action]:
 		["oven", "fuel"]:
 			if lane != "hearth" or not Cookbook.FUEL.has(item):
@@ -213,7 +217,7 @@ static func work(kitchen: Kitchen, peer: int, p: Base.Piece, action: String, pha
 	match action:
 		"grind":
 			var m := mill(p)
-			if p.kind != "flour_mill" or int(m.get("wheat", 0)) <= 0 or int(m.get("flour", 0)) >= SACK:
+			if p.kind not in MILLS or int(m.get("wheat", 0)) <= 0 or int(m.get("flour", 0)) >= SparkMill.sack(p):
 				return false
 			if _turn(kitchen, peer, p, m, phase, now, "turn"):
 				m.ground = int(m.get("ground", 0)) + 1

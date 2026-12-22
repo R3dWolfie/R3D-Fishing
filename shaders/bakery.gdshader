@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert;
-// The oven, the hand mill and the mixing bowl. Everything here moves from the shared clock.
+// The oven, the hand mill, the spark mill and the mixing bowl. Everything here moves from the shared clock.
 
 global uniform float kitchen_time;
 instance uniform vec4 bake_clock; // motion, when it started, heat already in the bake, end of the fire
@@ -58,6 +58,18 @@ void vertex() {
 		VERTEX.xz = spin(turn) * VERTEX.xz;
 		NORMAL.xz = spin(turn) * NORMAL.xz;
 		VERTEX.y += 0.004 * sin(t * 5.0 + length(VERTEX.xz) * 40.0);
+	} else if (mode == 7.0) {
+		// The spark mill's stone: the motor turns it from y until w (SparkMill.SPIN a second),
+		// starting where it last stopped (z), and a paw turns it on top like mode 3.
+		float hand = mix(bake_pose.y, bake_pose.x, smoothstep(0.0, 0.17, max(0.0, t - bake_pose.w)));
+		float motor = bake_clock.z + 7.0 * max(0.0, min(t, bake_clock.w) - bake_clock.y);
+		float turn = hand + motor;
+		VERTEX.xz = spin(turn) * VERTEX.xz;
+		NORMAL.xz = spin(turn) * NORMAL.xz;
+	} else if (mode == 8.0) {
+		// The spark mill's porthole: warm while the motor runs, a faint ember when it rests.
+		float on = step(bake_clock.y, t) * step(t, bake_clock.w);
+		glow = 0.12 + on * (0.78 + 0.12 * sin(t * 9.0) + 0.06 * sin(t * 23.0 + VERTEX.x * 60.0));
 	}
 }
 
@@ -76,7 +88,7 @@ void fragment() {
 	}
 	ALBEDO = tint;
 	ROUGHNESS = mode == 6.0 ? 0.35 : 0.8;
-	EMISSION = tint * (1.0 - COLOR.a) * (mode == 1.0 ? glow * 3.2 : 1.2);
+	EMISSION = tint * (1.0 - COLOR.a) * (mode == 1.0 || mode == 8.0 ? glow * 3.2 : 1.2);
 	if (mode == 2.0) {
 		// Lit from below by the fire, so it shows through the little window.
 		EMISSION += tint * 0.55 * (1.0 - smoothstep(bake_clock.w, bake_clock.w + 1.2, kitchen_time));

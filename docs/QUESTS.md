@@ -11,6 +11,12 @@ The pack's **Letters** page keeps your open quests, wishes and letters. Follow a
 
 A new wish is available after a day passes. An accepted wish stays open across days, and the islander keeps your place in a story. The game cycles through four seven-day seasons for wish selection. A wish uses what you have on hand when possible, or a plant on that island.
 
+### Fish wishes
+
+Every other day an islander's small wish is a fish, one that fits them: Purl wants sprats for the gulls on her mill, Marm fish for the pan and the chili pot, Wicket fish that glow like her lamps, Moth fish that only open late, Tuck fish to measure. Harder ones come with more hearts, and after the fourth letter tells you where their island's own fish bites, they ask for that one too, sometimes a big one ("a Seamfin of 1.4 kg or more"). The card says what you get in return: more money than the shop pays, a heart or two, and a handful of the island's own crop, the one its building plan needs. If you already carry a fitting fish, they pick that.
+
+Answer with **I'll catch it** and the wish goes on your list: "Catch a Twain for Purl". A catch card says when an islander asked for that fish, and so does the fish log. Back with the islander, **Here it is** pays with the smallest fish in your bag that is big enough. **Another time** lets a hard one go; they won't ask for something else that day. If the host refuses the answer, for example because you walked away, the very same fish come back to your bag.
+
 At two, four, six, eight and ten hearts you get a letter. It brings seeds, a building plan, clothes, a fishing spot or news of a visit. Build a mailbox with your hammer and check it with **E**, or send for the letter from the pack while you're in the open air. Clothes appear on the Character page. The islander can visit near your bed or the pier during the day. If you're away, you can catch the visit another day.
 
 ## Around the islands

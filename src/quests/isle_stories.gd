@@ -81,7 +81,7 @@ const WISHES := [
 	["stone", "wood", "fibre", "kettle_mint", "potato", "poppy"],
 	["wick_pearl", "stone", "fibre", "wood", "bluebell", "glass"],
 	["velvet_cap", "wood", "fibre", "stone", "lavender", "glowcap"],
-	["bobbin_nut", "wood", "stone", "fibre", "sunflower", "coconut"],
+	["bobbin_nut", "wood", "stone", "fibre", "sunflower", "coconut", "sea_boot"],
 ]
 
 const WISH_LINES := [

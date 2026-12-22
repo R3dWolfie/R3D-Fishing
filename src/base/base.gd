@@ -1883,6 +1883,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return Orchard.advance(p, seconds)
 	if p.kind == FarmStand.KIND:
 		return stand.tick(p)
+	if p.kind == SparkMill.KIND:
+		return SparkMill.advance(p, seconds)
 	match "machine" if is_machine(p.kind) else p.kind:
 		"machine":
 			seconds *= power.speed(p) if Power.available() else 1.0

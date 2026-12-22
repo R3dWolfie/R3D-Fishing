@@ -178,6 +178,7 @@ func _solo() -> void:
 	if not await _place_bakery():
 		return
 	await _milling()
+	await _spark_mill()
 	await _tins()
 	await _oven()
 	await _table()
@@ -251,6 +252,63 @@ func _milling() -> void:
 	var had := Save.count("flour")
 	await _take(mill, BakeRules.MILL)
 	check(Save.count("flour") == had + flour and flour == BakeRules.HOPPER and int(BakeRules.mill(mill).get("flour", 0)) == 0, "E takes all the flour from the sack")
+
+
+## The step from paws to sparks: the same circles work, and on a grid it grinds alone.
+func _spark_mill() -> void:
+	var counter := await _build("kitchen", TABLE_AT + Vector3.BACK * 3.2)
+	if counter == null:
+		return
+	check(base.why_not(SparkMill.KIND, Vector3i.ZERO, 0, _on_counter(counter)).contains("Spark kitchen"), "the spark mill waits for the Spark kitchen idea")
+	var idea: Dictionary = Ideas.LIST.get("spark_kitchen", {})
+	var taken := Ideas.LIST.keys().filter(func(id: String) -> bool: return id != "spark_kitchen" and Ideas.LIST[id].branch == "Home" and Ideas.LIST[id].card == Vector2i(3, 2))
+	check(idea.get("needs") == "baking" and taken.is_empty() and Ideas.LIST.baking.pieces == Baking.HAND_PIECES, "Spark kitchen sits alone at card (3, 2) after Baking")
+	Ideas.grant("spark_kitchen")
+	var sm := await _build(SparkMill.KIND, _on_counter(counter))
+	if sm == null:
+		return
+	_empty_hand()
+	await _look(sm, SparkMill.AIM)
+	var sparks_idea := Ideas.has("first_sparks")
+	check(sparks_idea or me().hands.prompt.contains("The First sparks idea lets it grind by itself"), "before First sparks it says what the idea would do")
+	Save.give({"wheat": SparkMill.HOPPER + 1})
+	var wheat := Save.count("wheat")
+	for i in SparkMill.HOPPER + 1:
+		await _click(sm, SparkMill.AIM, "wheat")
+	var m := BakeRules.mill(sm)
+	check(int(m.get("wheat", 0)) == SparkMill.HOPPER and Save.count("wheat") == wheat - SparkMill.HOPPER and me().hands.prompt.begins_with("Spark mill, %d wheat in" % SparkMill.HOPPER),
+		"a whole harvest pours into the glass hopper, ten and no more (%s, %d left, %s)" % [str(m), Save.count("wheat"), me().hands.prompt])
+	_empty_hand()
+	await _look(sm, SparkMill.AIM)
+	check(me().hands.keys.contains("circle"), "by hand it says to circle, like the hand mill")
+	await _circle(2.4)
+	var by_hand := int(BakeRules.mill(sm).get("flour", 0))
+	check(by_hand >= 1 and not BakeRules.mill(sm).get("motor", false), "turning it by hand grinds flour (%d)" % by_hand)
+	Ideas.grant("first_sparks")
+	await _look(sm, SparkMill.AIM)
+	check(me().hands.prompt.contains("A crank or jar within 7.5 m would grind it by itself"), "with the idea but no grid it says what to build")
+	await _build("workbench", counter.pos + Vector3.BACK * 4.5)
+	var jar := await _build("spark_jar", counter.pos + Vector3.BACK * 1.9)
+	if jar == null:
+		return
+	jar.data.sparks = 180.0
+	base.power.invalidate()
+	var running := await until(func() -> bool: return BakeRules.mill(sm).get("motor", false), 3.0)
+	await _look(sm, SparkMill.AIM)
+	check(running and me().hands.prompt.contains("Grinding on sparks") and sm.parts.spark_bulb.visible, "on a grid the motor runs, the bulb shows and it says so: %s" % me().hands.prompt.get_slice("\n", 1))
+	me().teleport(WORK_AT + Vector3(0, 0, 30))
+	var before := int(BakeRules.mill(sm).get("flour", 0))
+	var alone := await until(func() -> bool: return int(BakeRules.mill(sm).get("flour", 0)) >= before + 2, 10.0)
+	check(alone and float(jar.data.sparks) < 180.0, "it keeps grinding with nobody near, on the jar's sparks (%d flour)" % int(BakeRules.mill(sm).get("flour", 0)))
+	jar.data.sparks = 0.0
+	var stopped := await until(func() -> bool: return not BakeRules.mill(sm).get("motor", false), 3.0)
+	await _look(sm, SparkMill.AIM)
+	check(stopped and me().hands.prompt.contains("By hand. The grid is out of sparks"), "out of sparks it stops and says why")
+	var flour := int(BakeRules.mill(sm).get("flour", 0))
+	var had := Save.count("flour")
+	await _take(sm, SparkMill.AIM)
+	check(Save.count("flour") == had + flour and int(BakeRules.mill(sm).get("flour", 0)) == 0, "E takes all %d flour from its sack" % flour)
+	check(KitchenRules.guarded(sm) == "Empty the mill first", "wheat left in it keeps it from being taken down")
 
 
 func _tins() -> void:

@@ -111,7 +111,7 @@ func exchange(p: Base.Piece, action: String, lane: String, item: String, spot :=
 		out = Cookbook.PREP_PAN
 	elif action == "slice":
 		out = Baking.slice_of(item)
-	var many := int(p.data.get("mill", {}).get("flour", 1)) if p.kind == "flour_mill" and action == "take" else BakeRules.count_of(out)
+	var many := int(p.data.get("mill", {}).get("flour", 1)) if p.kind in BakeRules.MILLS and action == "take" else BakeRules.count_of(out)
 	if item.is_empty() or not (out.is_empty() or _room_for(out, pay, many)):
 		if not item.is_empty():
 			base.said.emit("Your pack is full")

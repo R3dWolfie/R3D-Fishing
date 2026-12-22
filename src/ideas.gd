@@ -5,11 +5,11 @@ const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Power"]
 
 # Each card has a column and a lane within its branch.
 static var LIST := {
-	"first_sparks": {"name": "First sparks", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp"], "tip": "Build a hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
-	"sun_sparks": {"name": "Sun flowers", "price": 250, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 0), "pieces": ["sunflower_panel", "dusk_sensor", "petal_lamp"], "tip": "Sun flowers fill your jars by day. A dusk sensor turns the lamps on at night"},
-	"wind_sparks": {"name": "Cloth sails", "price": 340, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["sail_wheel", "power_switch", "string_lights"], "tip": "A sail wheel turns in any breeze. A switch turns the whole grid off and on"},
-	"tide_sparks": {"name": "Tide wheels", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "spark_bank"], "tip": "Tide wheels go on the sea floor, deeper is better. Run a cable up to a post"},
-	"home_sparks": {"name": "Garden sparks", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"], "tip": "The pump waters dry crops from a barrel within 9 m. The music box plays on sparks"},
+	"first_sparks": {"name": "First sparks", "about": "Machines work faster on sparks, and lamps light up", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp"], "tip": "Build a hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
+	"sun_sparks": {"name": "Sun flowers", "about": "Sparks from the sun by day, lamps that wait for dusk", "price": 250, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 0), "pieces": ["sunflower_panel", "dusk_sensor", "petal_lamp"], "tip": "Sun flowers fill your jars by day. A dusk sensor turns the lamps on at night"},
+	"wind_sparks": {"name": "Cloth sails", "about": "Sparks from any breeze, and a switch for the grid", "price": 340, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["sail_wheel", "power_switch", "string_lights"], "tip": "A sail wheel turns in any breeze. A switch turns the whole grid off and on"},
+	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide on the sea floor, and a big jar", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "spark_bank"], "tip": "Tide wheels go on the sea floor, deeper is better. Run a cable up to a post"},
+	"home_sparks": {"name": "Garden sparks", "about": "A pump that waters dry crops, and a music box", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"], "tip": "The pump waters dry crops from a barrel within 9 m. The music box plays on sparks"},
 	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window", "round_window", "glass_wall", "skylight"]},
 	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
@@ -28,7 +28,7 @@ static var LIST := {
 	"little_friends": {"name": "Little friends", "price": 145, "branch": "Garden", "card": Vector2i(2, 1), "pieces": ["frog_pond", "bird_house", "rose_trellis", "wind_chime", "garden_light"]},
 	"traps": {"name": "Fish traps", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},
 	"kettle_water": {"name": "Kettle still", "price": 155, "branch": "Garden", "card": Vector2i(0, 1), "pieces": ["kettle_still"]},
-	"filter_water": {"name": "Water filters", "price": 475, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 2), "pieces": ["water_filter"], "tip": "Put the filter over the sea and give it sparks. It fills a tank by itself"},
+	"filter_water": {"name": "Water filters", "about": "Fresh water from the sea, by itself on sparks", "price": 475, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 2), "pieces": ["water_filter"], "tip": "Put the filter over the sea and give it sparks. It fills a tank by itself"},
 	"sprinkler": {"name": "Sprinkler", "price": 90, "needs": "flowers", "branch": "Garden", "card": Vector2i(1, 0), "pieces": ["sprinkler"]},
 	"saw": {"name": "Saw bench", "price": 30, "branch": "Workshop", "card": Vector2i(0, 1), "pieces": ["sawbench"]},
 	"sewing": {"name": "Sewing", "price": 60, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 0), "pieces": ["sewing"]},
@@ -53,6 +53,7 @@ static func _static_init() -> void:
 	LIST.merge(HouseboatDock.IDEAS)
 	LIST.merge(Greenhouse.IDEAS)
 	LIST.merge(Baking.IDEAS)
+	LIST.merge(SparkMill.IDEAS)
 	LIST.merge(Orchard.IDEAS)
 	LIST.merge(FarmStand.IDEAS)
 

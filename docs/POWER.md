@@ -6,7 +6,7 @@ Buy **First sparks** in Ideas. With the hammer out, open **Power** in the piece 
 
 Every machine works by hand first. The kiln, saw bench, electronics bench and sewing table run on their own at their old speed. The filament winder, 3D printer, CNC router and lathe run while someone stands close, and pause when everyone walks away. Look at a machine and the line under its name says which: "By hand. Sparks would make it 1.75× as fast", or "Runs while you're close".
 
-Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. It then says "On sparks, 2× as fast, even with nobody here", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps, run the garden pump, the music box, the water filter, the scooter stand and the air bell.
+Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. In the kitchen, the spark mill grinds a whole harvest of wheat by itself (see [Cooking](COOKING.md#the-spark-mill)). It then says "On sparks, 2× as fast, even with nobody here", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps, run the garden pump, the music box, the water filter, the scooter stand and the air bell.
 
 Looking at any spark piece shows its grid: what it makes and uses each second, how full the jars are, and for generators, jars, posts and switches what the grid feeds. A lamp or machine that gets nothing says why: not on a grid, the grid is out of sparks, the switch is off, or it waits for dusk.
 
@@ -30,6 +30,7 @@ The switch cuts power to the grid's appliances. An enabled dusk sensor turns its
 | CNC router | 5 | 2× |
 | Lathe | 3 | 1.75× |
 | Sewing table | 2 | 1.5× |
+| Spark mill | 2.5 | grinds alone, a flour every 4 s |
 
 Queue work the same way as before. The winder, printer, CNC, and lathe run at their original speed by hand while someone works nearby. With sparks they can run on their own. The other listed machines also keep their original unpowered speed. The sun furnace still uses sunlight.
 

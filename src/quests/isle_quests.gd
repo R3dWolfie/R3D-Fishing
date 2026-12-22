@@ -156,7 +156,11 @@ func _book(raw: Dictionary, message: String, receipt: Dictionary, gull: bool) ->
 	Save.islander_book = _valid_book.duplicate(true)
 	var pay: Variant = Save.islander_payment.get(isles.world_id)
 	if pay is Dictionary and (_first_sync or receipt.get("id") == pay.get("id")):
-		if receipt.get("id") != pay.get("id") or receipt.get("ok") != true:
+		if pay.has("fish"):
+			var got := IsleWishes.settle(pay, receipt.get("id") == pay.get("id") and receipt.get("ok") == true)
+			if got and message:
+				message += ", with %s" % got
+		elif receipt.get("id") != pay.get("id") or receipt.get("ok") != true:
 			for item: String in pay.cost:
 				if Items.LIST.has(item):
 					Save.give({item: pay.cost[item]})
@@ -232,12 +236,13 @@ func talk(isle: int) -> void:
 	var fish := ""
 	for found: Dictionary in Save.bag:
 		fish = FishDB.get_species(int(found.species)).id
+	stock.merge(IsleWishes.stock(isle))
 	_request_talk.rpc_id(1, isle, stock, fish)
 
 
 @rpc("any_peer", "reliable", "call_local")
 func _request_talk(isle: int, stock: Dictionary, fish: String) -> void:
-	if not multiplayer.is_server() or not Net.active or isle < 0 or isle >= IsleStories.PEOPLE.size() or stock.size() > 12:
+	if not multiplayer.is_server() or not Net.active or isle < 0 or isle >= IsleStories.PEOPLE.size() or stock.size() > IsleWishes.MAX_STOCK:
 		return
 	var peer := Net.sender()
 	if limited(peer, "talk", 360) or not _books.has(peer) or not _at_resident(peer, isle, true):
@@ -260,6 +265,7 @@ func _request_talk(isle: int, stock: Dictionary, fish: String) -> void:
 	var meal := Cookbook.gift_in(stock)
 	if not meal.is_empty() and stock[meal] is int and stock[meal] == 1:
 		have[meal] = 1
+	IsleWishes.keep_stock(isle, stock, have)
 	_sync(peer)
 	var line: String = isles.what_they_saw(isle, at.visiting) if visit else _line(peer, isle, fish if FishDB.ids().has(fish) else "")
 	_page(peer, isle, "main", line, have)
@@ -310,6 +316,11 @@ func _wish(book: Dictionary, isle: int, stock: Dictionary) -> Dictionary:
 	if day_seen(book, "wish_day", person.id):
 		return {}
 	var season := ((Clock.day() - 1) / 7) % 4
+	# Every other day a fish, so fishing feeds the islands too.
+	if IsleWishes.fish_day(isle, Clock.day()):
+		var fish := IsleWishes.pick(book, isle, stock, Clock.day(), season)
+		if not fish.is_empty():
+			return fish
 	var items: Array = IsleStories.WISHES[isle]
 	var at := posmod(Clock.day() * 3 + isle + season, items.size())
 	for i in items.size():
@@ -354,6 +365,12 @@ func _page(peer: int, isle: int, page: String, line: String, stock: Dictionary) 
 			var wish := _wish(book, isle, stock)
 			if wish.is_empty():
 				line = "That was all I needed today. Sit a little while if you like."
+			elif IsleWishes.is_fish(wish):
+				var open: bool = book.wishes.has(who)
+				line = "%s\n%s" % [IsleWishes.line(isle, wish), IsleWishes.reward_text(isle, wish)]
+				picks.append(_option("Here it is" if open else "I'll catch it", "wish_done" if open else "wish_take", IsleWishes.cost(wish) if open else {}))
+				if open:
+					picks.append(_option("Another time", "wish_drop"))
 			else:
 				line = IsleStories.WISH_LINES[isle] % ("%d %s" % [wish.count, Items.name_of(wish.item).to_lower()])
 				picks.append(_option("Here you are" if book.wishes.has(who) else "I'll bring it", "wish_done" if book.wishes.has(who) else "wish_take",
@@ -389,7 +406,7 @@ func _card(isle: int, stamp: int, line: String, picks: Array) -> void:
 		return
 	else:
 		panel = {"isle": isle, "stamp": stamp, "line": line, "picks": picks}
-		isles.sites[isle].actor.say(line)
+		isles.sites[isle].actor.say(line.get_slice("\nIn return: ", 0))
 	_pending = false
 	dialog.emit(panel)
 
@@ -411,21 +428,38 @@ func answer(index: int) -> void:
 	var choice: Dictionary = panel.picks[index]
 	var cost: Dictionary = choice.cost
 	var receipt := ""
+	var pay := {"cost": cost}
 	if not cost.is_empty():
 		if Save.islander_payment.has(isles.world_id):
 			isles.notice.emit("Wait a moment for the host")
 			return
-		if not Save.take(cost):
+		# A fish wish pays with fish big enough, and the island's crop needs room.
+		var wish: Variant = local_book().wishes.get(IsleStories.PEOPLE[panel.isle].id)
+		if IsleWishes.is_fish(wish) and cost == IsleWishes.cost(wish):
+			var gift: Dictionary = IsleWishes.reward(panel.isle, wish).gift
+			if not Save.room_for(gift):
+				isles.notice.emit("Make a little room in your pack first")
+				return
+			var paid := IsleWishes.take(wish)
+			if paid.is_empty():
+				isles.notice.emit("You need %s" % IsleWishes.fish_text(wish))
+				return
+			pay.merge({"fish": paid, "gift": gift})
+		elif not Save.take(cost):
 			isles.notice.emit("You need %s" % Items.list_text(cost))
 			return
 		receipt = Crypto.new().generate_random_bytes(12).hex_encode()
-		Save.islander_payment[isles.world_id] = {"id": receipt, "cost": cost}
+		pay.id = receipt
+		Save.islander_payment[isles.world_id] = pay
 		Save.store(false)
 	_pending = true
 	if rpc_id(1, &"_choose", panel.stamp, index, cost, receipt) != OK:
 		_pending = false
 		if not receipt.is_empty():
-			Save.give(cost)
+			if pay.has("fish"):
+				IsleWishes.give_back(pay.fish)
+			else:
+				Save.give(cost)
 			Save.islander_payment.erase(isles.world_id)
 			Save.store()
 		isles.notice.emit("Could not reach the host")
@@ -492,13 +526,23 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 			_sync(peer)
 			_card.rpc_id(peer, -1, 0, "", [])
 		"wish_done":
+			var fish := false
 			if book.wishes.has(who):
+				var wish: Dictionary = book.wishes[who]
+				var thanks := IsleWishes.reward(isle, wish) if IsleWishes.is_fish(wish) else {"hearts": 1, "money": 8}
+				fish = IsleWishes.is_fish(wish)
 				book.wishes.erase(who)
 				_mark_day(book, "wish_day", who)
-				IsleBook.add_hearts(book, who, 1)
-				book.earned += 8
+				IsleBook.add_hearts(book, who, thanks.hearts)
+				book.earned += int(thanks.money)
 			_sync(peer, "Wish finished", receipt, true)
-			_page(peer, isle, "main", "That's just what I needed. Thank you.", stock)
+			_page(peer, isle, "main", "What a fine catch. Thank you." if fish else "That's just what I needed. Thank you.", stock)
+		"wish_drop":
+			if IsleWishes.is_fish(book.wishes.get(who)):
+				book.wishes.erase(who)
+				_mark_day(book, "wish_day", who)
+			_sync(peer)
+			_page(peer, isle, "main", "Another day, then. The fish aren't going anywhere.", stock)
 		"present":
 			if not day_seen(book, "given", who):
 				_mark_day(book, "given", who)
@@ -573,8 +617,9 @@ func objectives(book: Dictionary) -> Array:
 		var i := IsleBook.person(who)
 		var wish: Dictionary = book.wishes[who]
 		var site: IsleSite = isles.sites.get(i)
-		list.append({"id": "wish_" + who, "name": "A small wish", "label": "Bring %d %s to %s" % [
-			wish.count, Items.name_of(wish.item).to_lower(), IsleStories.PEOPLE[i].name], "isle": i,
+		var label := IsleWishes.label(i, wish) if IsleWishes.is_fish(wish) else "Bring %d %s to %s" % [
+			wish.count, Items.name_of(wish.item).to_lower(), IsleStories.PEOPLE[i].name]
+		list.append({"id": "wish_" + who, "name": "A small wish", "label": label, "isle": i,
 			"at": site.actor.schedule(Clock.now).at if site != null else Vector3.INF})
 	return list
 

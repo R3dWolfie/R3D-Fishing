@@ -30,7 +30,7 @@ func _ready() -> void:
 	world.clock.set_process(false)
 	world.add_child(cam)
 	cam.far = 900.0
-	for scene: String in ["oven-dusk", "honey-cake", "mill-flour", "bakes", "fruit-bakes", "wheat-bed", "mixing-bowl"]:
+	for scene: String in ["oven-dusk", "honey-cake", "mill-flour", "bakes", "fruit-bakes", "wheat-bed", "mixing-bowl", "spark-mill"]:
 		if only.is_empty() or only == scene:
 			await call("_" + scene.replace("-", "_"))
 	Net.leave()
@@ -164,6 +164,28 @@ func _mixing_bowl() -> void:
 	world.base._tell(p)
 	await wait(0.2)
 	await _snap("mixing-ready")
+
+
+## The spark mill on a counter beside the hand mill, grinding on a jar's sparks.
+func _spark_mill() -> void:
+	Clock.now = Clock.DAY * 1.32
+	Ideas.grant("first_sparks")
+	var counter := AT + Vector3(0, 0, -0.5)
+	var top := _top("kitchen", counter)
+	var mill_at := top + Vector3(0.58, 0, 0.21)
+	var hand_at := top + Vector3(-0.5, 0, 0.21)
+	world.base.load_state([row(1, "kitchen", counter), row(2, SparkMill.KIND, mill_at, {"mill": {"wheat": 6, "flour": 5}}),
+		row(3, "flour_mill", hand_at, {"mill": {"flour": 2}}), row(4, "spark_jar", counter + Vector3(-1.1, 0, -1.7), {"sparks": 150.0})])
+	me().teleport(AT + Vector3(0, 0, 12))
+	Controls.clean = true
+	cam.make_current()
+	await wait(2.2)
+	_pose(mill_at + Vector3(-0.35, 0.55, 1.05), mill_at + Vector3(-0.03, 0.2, 0.0), 36.0)
+	await wait(0.4)
+	await _snap("spark-mill")
+	_pose(counter + Vector3(1.0, 1.7, 3.2), counter + Vector3(0.6, 0.9, 0.0), 44.0)
+	await wait(0.3)
+	await _snap("spark-mill-wide")
 
 
 func _pose(at: Vector3, target: Vector3, wide: float) -> void:

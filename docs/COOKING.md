@@ -72,6 +72,12 @@ The **Baking** idea in Home costs $150 once you have Kitchen craft. It opens a c
 ![A hand mill with a sack of flour on a kitchen counter](cooking/mill-flour.webp)
 ![A mixing bowl with honey cake batter and a round cake tin](cooking/mixing-bowl.webp)
 
+### The spark mill
+
+The **Spark kitchen** idea ($140, after Baking) opens the spark mill, the kitchen's step from paws to sparks. It stands on a table or counter like the hand mill. Its glass hopper takes a whole harvest, ten wheat, and its sack holds twelve flour. By hand it turns the same way, in circles. Put a crank or a spark jar within 7.5 m and it grinds by itself, a flour every 4 seconds, even while you're out fishing: the stone spins, the little porthole glows and the bulb on its motor lights up. It uses 2.5 sparks a second while it works. Look at it and it says which: "By hand. A crank or jar within 7.5 m would grind it by itself", "Grinding on sparks", or why not, such as "The grid is out of sparks".
+
+![A spark mill grinding on a jar's sparks beside a hand mill](cooking/spark-mill.webp)
+
 | Bake | In the bowl | Comes out as |
 |---|---|---|
 | Bread loaf | flour, egg | a loaf |

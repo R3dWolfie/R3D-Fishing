@@ -104,6 +104,9 @@ func _host() -> void:
 	await _stories()
 	_check_banter()
 	await _friendship()
+	await _fish_wishes()
+	if _role == "host":
+		await _guest_fish_turn()
 	world.save_world()
 	Save.store()
 	var key := world.isles.world_id
@@ -134,6 +137,7 @@ func _guest() -> void:
 	_setup_player()
 	await _concurrent()
 	await _stories()
+	await _guest_fish()
 	Save.store()
 	var before := Save.islander_book.duplicate(true)
 	await wait(0.6)
@@ -516,6 +520,9 @@ func _friendship() -> void:
 	await _answer(0)
 	check(_quest.local_book().hearts[person.id] == initial + 1, "a liked present adds a heart")
 	_quest.close()
+	# Fish days have their own checks below; this one is about things.
+	if IsleWishes.fish_day(0, Clock.day()):
+		Clock.now += Clock.DAY
 	await _talk(0)
 	await _answer(1)
 	await _answer(0)
@@ -567,6 +574,172 @@ func _friendship() -> void:
 		await _talk(0)
 		check(_quest.panel.get("line", "") == person.visit and _quest.local_book().visits.has(person.id), "the visitor comments and the visit is remembered")
 		_quest.close()
+
+
+## Purl on a fish day: sprats from the bag, then a size wish that a small fish can't
+## answer, a refused answer that gives the same fish back, and letting a wish go.
+func _fish_wishes() -> void:
+	_fish_rows()
+	var purl: Dictionary = IsleStories.PEOPLE[0]
+	var sprat := FishDB.ids().find("sprat")
+	var seam := FishDB.ids().find("seam_fin")
+	Clock.now += Clock.DAY
+	if not IsleWishes.fish_day(0, Clock.day()):
+		Clock.now += Clock.DAY
+	var lamp := FishDB.ids().find("lampion")
+	Save.bag = [_fish(sprat, 0.2), _fish(sprat, 0.31), _fish(sprat, 0.44), _fish(lamp, 0.5)]
+	var money := Save.money
+	var grass := Save.count("sailgrass")
+	await _talk(0)
+	await _answer(1)
+	var line: String = _quest.panel.get("line", "")
+	check(line.contains("3 Puddle Sprats") and line.contains("In return: $"), "on a fish day Purl wishes for the sprats in the bag")
+	await _answer(0)
+	var wish: Dictionary = _quest.local_book().wishes.get(purl.id, {})
+	check(IsleWishes.is_fish(wish) and _quest.tracked_line == "Catch 3 Puddle Sprats for Purl", "the fish wish is followed as \"%s\"" % _quest.tracked_line)
+	check(IsleWishes.asked_by(_quest.local_book(), sprat, 0.3) == "Purl" and IsleWishes.asked_by(_quest.local_book(), lamp, 0.5) == "",
+		"a catch card says who asked for that fish")
+	await _talk(0)
+	await _answer(1)
+	await _answer(0)
+	var thanks := IsleWishes.reward(0, wish)
+	await until(func() -> bool: return Save.money > money, 1.5)
+	check(not _quest.local_book().wishes.has(purl.id) and Save.bag.size() == 1 and int(Save.bag[0].species) == lamp
+		and Save.money == money + thanks.money and Save.count("sailgrass") == grass + thanks.gift.sailgrass,
+		"three sprats pay the wish, $%d and %d sailgrass come back, the lampion stays" % [thanks.money, thanks.gift.sailgrass])
+	# A size wish, opened the way the host keeps it.
+	Clock.now += Clock.DAY
+	var big := {"fish": "seam_fin", "count": 1, "kg": 1.4}
+	_quest.authoritative_book(1).wishes[purl.id] = big
+	_quest._sync(1)
+	Save.bag = [_fish(seam, 0.9)]
+	await wait(0.2)
+	await _talk(0)
+	await _answer(1)
+	check(_quest.panel.get("line", "").contains("a Seamfin of 1.4 kg or more"), "Purl asks for a big seamfin by its weight")
+	await _answer(0)
+	check(Save.bag.size() == 1 and _notice == "You need a Seamfin of 1.4 kg or more" and _quest.local_book().wishes.has(purl.id),
+		"a seamfin of 0.9 kg can't answer it and stays in the bag")
+	Save.bag.append(_fish(seam, 2.05))
+	Save.bag.append(_fish(seam, 1.62))
+	var kept: Array = Save.bag.duplicate(true)
+	money = Save.money
+	_quest.close()
+	await _talk(0)
+	await _answer(1)
+	me().teleport(Scenery.SPAWN)
+	_quest.answer(0)
+	await until(func() -> bool: return not Save.islander_payment.has(world.isles.world_id), 1.5)
+	var same := Save.bag.size() == 3 and Save.bag.all(func(f: Dictionary) -> bool: return kept.has(f))
+	check(same and Save.money == money and _quest.local_book().wishes.has(purl.id), "a refused answer gives back the very same fish")
+	await _talk(0)
+	await _answer(1)
+	await _answer(0)
+	await until(func() -> bool: return Save.money > money, 1.5)
+	var weights: Array = Save.bag.map(func(f: Dictionary) -> float: return f.weight)
+	check(Save.money == money + IsleWishes.reward(0, big).money and weights.has(2.05) and weights.has(0.9) and not weights.has(1.62),
+		"the smallest seamfin big enough pays, the 2 kg one stays")
+	# Letting a fish wish go.
+	Clock.now += Clock.DAY
+	_quest.authoritative_book(1).wishes[purl.id] = {"fish": "noodle_eel", "count": 1, "kg": 6.0}
+	_quest._sync(1)
+	await wait(0.2)
+	await _talk(0)
+	await _answer(1)
+	await _answer(1)
+	check(not _quest.local_book().wishes.has(purl.id), "\"Another time\" lets a hard fish wish go")
+	await _answer(1)
+	check(_quest.panel.get("line", "").begins_with("That was all I needed today"), "and no other wish comes the same day")
+	_quest.close()
+	# Old and odd saves.
+	var raw := {"wishes": {"purl": big, "marm": {"fish": "brickback", "count": 1, "kg": 9.0}, "tuck": {"item": "wood", "count": 2}, "moth": {"fish": "echo"}}}
+	var tidy := IsleBook.tidy(raw)
+	check(tidy.wishes.get("purl") == big and not tidy.wishes.has("marm") and not tidy.wishes.has("moth") and tidy.wishes.tuck.item == "wood",
+		"saved fish wishes load, made-up ones are dropped")
+	var key := "ab".repeat(12)
+	var pays := IsleBook.tidy_payments({key: {"id": "cd".repeat(12), "cost": {"fish:%d" % seam: 1},
+		"fish": [{"fish_id": "seam_fin", "weight": 1.62, "value": 30}], "gift": {"sailgrass": 3}}})
+	check(pays.has(key) and pays[key].fish[0].weight == 1.62 and pays[key].gift == {"sailgrass": 3}, "a fish payment in a save keeps its fish")
+	Save.bag = []
+
+
+## Every fish wish names a real fish, says it plainly, pays better than the shop and fits the card.
+func _fish_rows() -> void:
+	var bad := PackedStringArray()
+	for isle in IsleStories.PEOPLE.size():
+		var open := 0
+		for row: Dictionary in IsleWishes.FISH[isle]:
+			var wish := IsleWishes.wish_of(row)
+			var n := IsleWishes.species(wish)
+			if n < 0:
+				bad.append(row.fish)
+				continue
+			var s := FishDB.get_species(n)
+			var text := "%s\n%s" % [IsleWishes.line(isle, wish), IsleWishes.reward_text(isle, wish)]
+			var shop := FishDB.value_of(n, maxf(float(wish.kg), s.weight.y)) * int(wish.count)
+			if text.contains("!") or text.contains("—") or str(row.line).count("%s") != 1 or IsleWishes.reward(isle, wish).money <= shop * 0.9:
+				bad.append(text)
+			var size := UiKit.FONT.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, 610, 23)
+			if size.y > 23 * 4.6:
+				bad.append("too tall: " + text)
+			if not row.has("hearts") and not row.has("letter"):
+				open += 1
+		if open < 2:
+			bad.append("%s has %d open rows" % [IsleStories.PEOPLE[isle].name, open])
+	check(bad.is_empty(), "every islander's fish wishes are real, plain, fit the card and pay over the shop %s" % ", ".join(bad))
+
+
+func _fish(n: int, weight: float) -> Dictionary:
+	return {"species": n, "weight": weight, "value": FishDB.value_of(n, weight)}
+
+
+## The host opens a fish wish with Tuck for the guest and waits while it pays.
+func _guest_fish_turn() -> void:
+	var guest := 0
+	for peer: int in world.players:
+		if peer != 1:
+			guest = peer
+	var book := _quest.authoritative_book(guest)
+	if book.is_empty():
+		check(false, "the guest is here for its fish wish")
+		return
+	book.wishes["tuck"] = {"fish": "butterbelly", "count": 1, "kg": 0.0}
+	_quest._sync(guest)
+	_write("fish_turn", "yes")
+	var done := await until(func() -> bool: return FileAccess.file_exists(_sync.path_join("fish_done")), 30.0)
+	check(done and not _quest.authoritative_book(guest).wishes.has("tuck"), "the guest's fish wish is finished on the host")
+
+
+## The guest pays Tuck a butterbelly over ENet: first refused from afar, then for real.
+func _guest_fish() -> void:
+	var turn := await until(func() -> bool: return FileAccess.file_exists(_sync.path_join("fish_turn")), 50.0)
+	turn = turn and await until(func() -> bool: return IsleWishes.is_fish(_quest.local_book().wishes.get("tuck")), 3.0)
+	check(turn, "the host opens a fish wish with Tuck for the guest")
+	if not turn:
+		_write("fish_done", "no")
+		return
+	var belly := FishDB.ids().find("butterbelly")
+	Save.bag = [_fish(belly, 0.95), _fish(belly, 1.3)]
+	var kept: Array = Save.bag.duplicate(true)
+	var money := Save.money
+	var nuts := Save.count("bobbin_nut")
+	await _talk(4)
+	await _answer(1)
+	me().teleport(Scenery.SPAWN)
+	await wait(0.5)
+	_quest.answer(0)
+	await until(func() -> bool: return not Save.islander_payment.has(world.isles.world_id), 2.0)
+	check(Save.bag.size() == 2 and Save.bag.all(func(f: Dictionary) -> bool: return kept.has(f)) and Save.money == money,
+		"a guest's fish come back whole when the host refuses from afar")
+	await _talk(4)
+	await _answer(1)
+	await _answer(0)
+	await until(func() -> bool: return Save.money > money, 2.0)
+	var thanks := IsleWishes.reward(4, {"fish": "butterbelly", "count": 1, "kg": 0.0})
+	check(Save.bag.size() == 1 and float(Save.bag[0].weight) == 1.3 and Save.money == money + thanks.money and Save.count("bobbin_nut") == nuts + thanks.gift.bobbin_nut,
+		"a guest pays Tuck one butterbelly and gets $%d and %d bobbin nuts" % [thanks.money, thanks.gift.bobbin_nut])
+	_quest.close()
+	_write("fish_done", "yes")
 
 
 func _cost() -> void:

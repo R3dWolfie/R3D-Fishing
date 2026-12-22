@@ -69,6 +69,9 @@ static func log_words(world: World, i: int, seen: Dictionary, wanted: bool) -> C
 	col.add_theme_constant_override("separation", -2)
 	if wanted:
 		col.add_child(UiKit.label("Wanted at the shop today", 17, UiKit.CORAL.darkened(0.3), false))
+	var asked := IsleWishes.log_line(world.isles.quests.local_book(), i) if world != null else ""
+	if asked:
+		col.add_child(UiKit.label(asked, 17, Color("8f5063"), false))
 	var lines := PackedStringArray([where(world, i)])
 	if not seen.is_empty():
 		lines.append("%d caught, best %s" % [seen.count, Hud.kilos(seen.best)])

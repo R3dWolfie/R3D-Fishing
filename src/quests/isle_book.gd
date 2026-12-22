@@ -51,6 +51,8 @@ static func tidy(raw: Variant) -> Dictionary:
 				"wishes":
 					if value is Dictionary and value.get("item") in IsleStories.WISHES[person(id)]:
 						out[part][id] = {"item": value.item, "count": number(value.get("count"), 1, 3)}
+					elif IsleWishes.is_fish(value) and not IsleWishes.clean(person(id), value).is_empty():
+						out[part][id] = IsleWishes.clean(person(id), value)
 	out.earned = number(raw.get("earned"), 0, 1_000_000_000)
 	return out
 
@@ -66,6 +68,11 @@ static func tidy_payments(raw: Variant) -> Dictionary:
 		var ticket: Variant = pay.get("id")
 		var cost: Variant = pay.get("cost")
 		if ticket is not String or ticket.length() != 24 or not ticket.is_valid_hex_number() or cost is not Dictionary or cost.size() != 1:
+			continue
+		if pay.has("fish"):
+			var kept := IsleWishes.tidy_payment(pay)
+			if not kept.is_empty():
+				out[key] = kept
 			continue
 		var item: Variant = cost.keys()[0]
 		if valid_id(item) and number(cost[item], 0, 12) > 0:

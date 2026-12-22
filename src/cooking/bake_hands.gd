@@ -73,6 +73,8 @@ func use(p: Base.Piece, lane: String, item: String, left: bool, take: bool, kitc
 			_mill(p, item, left, take, kitchen)
 		"mixing_bowl":
 			_bowl(p, item, left, take, kitchen)
+		SparkMill.KIND:
+			SparkMill.use(self, p, item, left, take, kitchen)
 
 
 func _oven(p: Base.Piece, lane: String, item: String, left: bool, take: bool, kitchen: Kitchen) -> void:

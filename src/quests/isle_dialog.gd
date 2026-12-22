@@ -100,9 +100,15 @@ func _show(card: Dictionary) -> void:
 	exit.pressed.connect(_close)
 	title.add_child(exit)
 	if not String(card.line).is_empty():
-		var line := UiKit.label(card.line, 23, UiKit.INK, false)
+		# A fish wish ends with what it brings back, set apart in the hearts' colour.
+		var parts := String(card.line).split("\nIn return: ")
+		var line := UiKit.label(parts[0], 23, UiKit.INK, false)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(line)
+		if parts.size() > 1:
+			var back := UiKit.label("In return: " + parts[1], 20, Color("8f5063"), false)
+			back.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			col.add_child(back)
 	var picks := UiKit.row(col, 8)
 	for i in card.picks.size():
 		var choice: Dictionary = card.picks[i]

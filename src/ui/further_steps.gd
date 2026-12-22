@@ -8,6 +8,7 @@ const STEPS := [
 	{"id": "line", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
 	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
+	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
 	{"id": "friend", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
 	{"id": "kinds", "name": "Catch 8 kinds of fish", "tip": "The fish log in your pack says where and when each kind bites"},
 	{"id": "ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
@@ -23,6 +24,7 @@ static func done(world: World, id: String) -> bool:
 		"line": return Save.gear_level("line") > 0
 		"boat": return not world.shipyard.ships.is_empty()
 		"islander": return _met_islander(world)
+		"sparks": return machine_on_sparks(world)
 		"friend": return float(Save.tally.get("friend", 0)) > 0.0
 		"kinds": return Save.log_book.size() >= KINDS
 		"ribbon": return _has_ribbon()
@@ -47,6 +49,17 @@ static func ticks(world: World) -> Array:
 static func _met_islander(world: World) -> bool:
 	var book := world.isles.quests.local_book()
 	return not book.talked.is_empty() or not book.hearts.is_empty() or not book.progress.is_empty()
+
+
+## A machine standing on a grid that has a crank, wheel, flower or jar to give it sparks.
+## Read from the grids every player keeps, like the lines on the pieces themselves.
+static func machine_on_sparks(world: World) -> bool:
+	var power := world.base.power
+	for id: int in power._grid_of:
+		var p: Base.Piece = power.devices.get(id)
+		if p != null and (Power.KINDS[p.kind].has("speed") or p.kind in [SparkMill.KIND, "water_filter"]) and PowerWords.supplied(power._grid_of[id]):
+			return true
+	return false
 
 
 static func _has_ribbon() -> bool:

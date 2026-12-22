@@ -45,6 +45,7 @@ static var KINDS := {
 	"walnut_pool": {"draw": 4.0, "external": true},
 	"scooter_stand": {"draw": 2.0, "external": true, "port": 0.66},
 	"air_bell": {"draw": 2.5, "external": true, "port": 0.24},
+	"spark_mill": SparkMill.POWER,
 }
 
 class Grid:

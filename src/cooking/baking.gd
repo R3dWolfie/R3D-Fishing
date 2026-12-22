@@ -5,9 +5,11 @@ const CROP := "wheat"
 const SEED := "seed_wheat"
 const FLOUR := "flour"
 const PRICE := 10
-const PIECES := ["oven", "flour_mill", "mixing_bowl"]
-## These two stand on a table or counter, like the chopping board.
-const ON_TABLE := ["flour_mill", "mixing_bowl"]
+const HAND_PIECES := ["oven", "flour_mill", "mixing_bowl"]
+## Everything the kitchen code treats as baking, the spark mill too.
+const PIECES := HAND_PIECES + [SparkMill.KIND]
+## These stand on a table or counter, like the chopping board.
+const ON_TABLE := ["flour_mill", "mixing_bowl", SparkMill.KIND]
 const SLICES := 6
 const TRAY := 4
 const FALLBACK := "odd_buns"
@@ -29,7 +31,7 @@ const PIECE_LIST := {
 	"mixing_bowl": {"name": "Mixing bowl", "tab": "Home", "slot": "free", "cost": {"plank": 2, "sand": 2, "copper": 1}, "size": Vector3(0.73, 0.30, 0.41), "small": true, "dry": true, "about": "Put it on a table or counter"},
 }
 const IDEAS := {
-	"baking": {"name": "Baking", "price": 150, "needs": "kitchen_craft", "branch": "Home", "card": Vector2i(2, 2), "pieces": PIECES},
+	"baking": {"name": "Baking", "price": 150, "needs": "kitchen_craft", "branch": "Home", "card": Vector2i(2, 2), "pieces": HAND_PIECES},
 }
 
 ## tin: loaf, cake, pie or tray. Loaves, cakes and pies come out whole and cut into SLICES on a

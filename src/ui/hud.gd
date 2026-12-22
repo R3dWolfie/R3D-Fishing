@@ -311,6 +311,12 @@ func _show_card(species: int, weight: float, first: bool, value := -1) -> void:
 		var wish := UiKit.label("Wanted at the shop today, +$%d" % ShopDay.extra_for(world, species, worth), 19, UiKit.CORAL.darkened(0.25), false)
 		wish.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(wish)
+	# An islander's open fish wish this catch would answer.
+	var asked := IsleWishes.asked_by(world.isles.quests.local_book(), species, weight)
+	if asked:
+		var ask := UiKit.label("%s asked for one like this" % asked, 19, Color("8f5063"), false)
+		ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(ask)
 	_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN

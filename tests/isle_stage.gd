@@ -90,6 +90,18 @@ func _ready() -> void:
 		if not fits and panel._box != null:
 			print("  talk bounds ", panel._box.get_global_rect(), " in ", screen, " parent ", panel.size)
 		check(fits, "talk and its answers fit on screen")
+		# Day one is a fish day for Purl: her small wish is a fish, with what she gives back.
+		world.isles.quests.answer(1)
+		await wait(0.4)
+		await _snap("fish-wish")
+		check(panel._box != null and screen.encloses(panel._box.get_global_rect()), "a fish wish and its answers fit on screen")
+		world.isles.quests.answer(0)
+		await wait(0.4)
+		var wish: Variant = world.isles.quests.local_book().wishes.get("purl")
+		if IsleWishes.is_fish(wish):
+			main.hud._show_card(IsleWishes.species(wish), maxf(1.4, float(wish.kg) + 0.2), false)
+			await wait(0.5)
+			await _snap("catch-asked")
 		world.isles.quests.close()
 		var book := world.isles.quests.authoritative_book(1)
 		book.progress.purl_wind = "soften"

@@ -94,6 +94,8 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"mixing_bowl":
 			_bowl_board(k)
 			_spoon(k, BOWL_AT)
+		SparkMill.KIND:
+			SparkMillLooks.whole(k)
 		_:
 			return false
 	return true
@@ -339,6 +341,8 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			root.add_child(label)
 			p.parts.card_text = label
+		SparkMill.KIND:
+			SparkMillLooks.furnish(base, p, root, body)
 
 
 static func _moving(base: Base, root: Node3D, key: String, build: Callable, at: Vector3) -> MeshInstance3D:
@@ -355,6 +359,8 @@ static func dress(base: Base, p: Base.Piece) -> void:
 			_dress_mill(base, p)
 		"mixing_bowl":
 			_dress_bowl(base, p)
+		SparkMill.KIND:
+			SparkMillLooks.dress(base, p)
 
 
 static func _dress_oven(base: Base, p: Base.Piece) -> void:
