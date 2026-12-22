@@ -15,6 +15,10 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 | Smoker Field | north east | 100 m | Hot vents. **Lens 3** | shape only |
 | The Well | far north | 190 m | The bottom. **Lens 4** | shape only |
 
+The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
+
+After the six first steps the Lighthouse window lists nine **further steps** for the first weeks: a longer line, a boat, an islander, a sea friend, eight kinds of fish, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+
 Lens 1 and 2 can be reached with what's in the game now. 3 and 4 need something new: a sub, a better suit, or a chain of deep pods.
 
 Pods can go down to about 45 m. Below 10 m they cost ship scrap for plating, so the wrecks are what let a base go deep.

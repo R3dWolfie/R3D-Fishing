@@ -10,11 +10,13 @@ const STEPS := [
 	{"id": "hammer", "name": "Make a hammer", "tip": "Pick up driftwood and stones with {interact}, then press {log} to make a hammer"},
 	{"id": "bench", "name": "Build a workbench", "tip": "Hold the hammer and press {pick_piece} to choose a piece. A workbench turns wood into planks"},
 	{"id": "idea", "name": "Buy an idea", "tip": "Ideas at the shop open new pieces and recipes for everyone in the world"},
-	{"id": "lens", "name": "Find a lens piece", "tip": "The lighthouse in the west is out. Follow the red mark at the top to find its lens"},
+	{"id": "lens", "name": "Find a lens piece", "tip": "The lighthouse in the west is out. Light in your pack ({log}) says where its lens went, and the map ({map}) rings the first piece"},
 ]
 const FIRST_WAIT := 3.0          # after arriving, so the name of the place goes first
 const NEXT_WAIT := 2.5           # after a step is done, so the card and the coins go first
 const AGAIN := 240.0             # a gentle reminder when a step takes a while
+const FAR_AGAIN := 600.0         # the further steps take days, so they remind less
+const FAR_FIRST := 20.0          # after arriving, before the first further tip
 
 var hud: Hud
 var _step := -1                  # the one shown last, -1 before anything
@@ -23,6 +25,8 @@ var _again := 0.0
 var _look := 0.0                 # the next check, steps are only read now and then
 var _bench := false              # somebody built a workbench, looked for now and then
 var _bench_look := 0.0
+var _far := -1                   # the further step the tips talk about
+var _far_marks: Array = []       # which further steps were done at the last look
 
 
 func _ready() -> void:
@@ -36,6 +40,8 @@ func begin() -> void:
 	_look = 0.0
 	_wait = FIRST_WAIT
 	_again = AGAIN
+	_far = -1
+	_far_marks = []
 
 
 ## Which step is next, or STEPS.size() when they are all done. A later step counts for
@@ -82,6 +88,11 @@ func _process(delta: float) -> void:
 		_bench = has_bench(hud.world)
 	var now := current(hud.world, _bench)
 	if now >= STEPS.size():
+		if _step >= 0 and _step < STEPS.size():
+			hud.drop_tip(tip(_step))
+			_wait = maxf(_wait, NEXT_WAIT)
+		_step = now
+		_further()
 		return
 	if now != _step:
 		if _step >= 0:
@@ -97,6 +108,35 @@ func _process(delta: float) -> void:
 	_again = AGAIN
 
 
+## Once the first steps are done: a word when a further step is done, and a tip for
+## the next one now and then. What was done before arriving is taken in quietly.
+func _further() -> void:
+	var marks := FurtherSteps.ticks(hud.world)
+	if _far_marks.size() != marks.size():
+		_far_marks = marks
+		_far = FurtherSteps.current(hud.world)
+		_again = minf(_again, FAR_FIRST)
+		return
+	for i in marks.size():
+		if marks[i] and not _far_marks[i]:
+			# In the list at the side, so the lens and lamp keep their own moment in the middle.
+			hud.feed("Further out: %s, done" % FurtherSteps.STEPS[i].name, UiKit.GOLD)
+			if FurtherSteps.STEPS[i].id not in ["lens2", "lamp"]:
+				Sfx.play("jingle", -5.0, 1.25)
+			_wait = maxf(_wait, 5.0)
+	_far_marks = marks
+	var now := FurtherSteps.current(hud.world)
+	if now != _far:
+		if _far < FurtherSteps.STEPS.size():
+			hud.drop_tip(FurtherSteps.tip(_far))
+		_far = now
+		_again = 0.0
+	if now >= FurtherSteps.STEPS.size() or _again > 0.0 or _wait > 0.0 or not hud.free_for_tip():
+		return
+	hud.tip(FurtherSteps.tip(now), 9.0)
+	_again = FAR_AGAIN
+
+
 ## While the next step is selling, the compass shows the way to the shop.
 func wants_shop() -> bool:
 	return Settings.now.tips and _step >= 0 and _step < STEPS.size() and STEPS[_step].id == "sell"
@@ -105,15 +145,17 @@ func wants_shop() -> bool:
 ## A step's tip with the player's own keys in it.
 static func tip(i: int) -> String:
 	var keys := {}
-	for action: String in ["reel", "interact", "log", "pick_piece"]:
+	for action: String in ["reel", "interact", "log", "pick_piece", "map"]:
 		keys[action] = Controls.key(action)
 	return String(STEPS[i].tip).format(keys)
 
 
-## The list for the Lighthouse window, with a tick for each one done.
+## The list for the Lighthouse window, with a tick for each one done. Once they are
+## all done the further steps take their place.
 static func fill(col: Control, world: World) -> void:
 	var now := current(world)
 	if now >= STEPS.size():
+		FurtherSteps.fill(col, world)
 		return
 	col.add_child(UiKit.label("First steps", 25, UiKit.INK, false))
 	var grid := GridContainer.new()
@@ -124,19 +166,23 @@ static func fill(col: Control, world: World) -> void:
 	for i in STEPS.size():
 		var row := UiKit.row(grid, 8)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var mark := Control.new()
-		mark.custom_minimum_size = Vector2(22, 22)
-		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var ticked := i < now
-		mark.draw.connect(func() -> void:
-			mark.draw_rect(Rect2(1, 1, 20, 20), Color("fffaf0") if not ticked else UiKit.good().lightened(0.25))
-			mark.draw_rect(Rect2(1, 1, 20, 20), UiKit.INK, false, 2.0)
-			if ticked:
-				mark.draw_polyline(PackedVector2Array([Vector2(5, 11), Vector2(9, 16), Vector2(17, 6)]), UiKit.INK, 3.0, true))
-		row.add_child(mark)
+		row.add_child(tick_mark(i < now))
 		var words := UiKit.label(STEPS[i].name, 21, UiKit.INK if i == now else Color(UiKit.INK, 0.55), false)
 		row.add_child(words)
 	if Settings.now.tips:
 		var hint := UiKit.label(tip(now), 20, UiKit.SEA.darkened(0.4), false)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(hint)
+
+
+## A little paper box, ticked when the step is done.
+static func tick_mark(ticked: bool) -> Control:
+	var mark := Control.new()
+	mark.custom_minimum_size = Vector2(22, 22)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.draw.connect(func() -> void:
+		mark.draw_rect(Rect2(1, 1, 20, 20), Color("fffaf0") if not ticked else UiKit.good().lightened(0.25))
+		mark.draw_rect(Rect2(1, 1, 20, 20), UiKit.INK, false, 2.0)
+		if ticked:
+			mark.draw_polyline(PackedVector2Array([Vector2(5, 11), Vector2(9, 16), Vector2(17, 6)]), UiKit.INK, 3.0, true))
+	return mark

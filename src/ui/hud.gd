@@ -262,7 +262,7 @@ func feed(text: String, color := UiKit.FOAM) -> void:
 func _refresh() -> void:
 	_money.text = "$%d" % Save.money
 	_bag.visible = not Save.bag.is_empty()
-	_bag.text = "" if Save.bag.is_empty() else "%d/%d fish, $%d" % [Save.bag.size(), Save.gear_value("box"), Save.bag_value()]
+	_bag.text = "" if Save.bag.is_empty() else "%d/%d fish, $%d" % [Save.bag.size(), Save.gear_value("box"), Save.bag_value() + ShopDay.extra(world, Save.bag)]
 
 
 func _on_surfaced(haul: int) -> void:
@@ -306,6 +306,11 @@ func _show_card(species: int, weight: float, first: bool, value := -1) -> void:
 	var sub := UiKit.label(line, 22, UiKit.SEA.darkened(0.3), false)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
+	if species == ShopDay.wanted(world):
+		var worth := value if value >= 0 else FishDB.value_of(species, weight)
+		var wish := UiKit.label("Wanted at the shop today, +$%d" % ShopDay.extra_for(world, species, worth), 19, UiKit.CORAL.darkened(0.25), false)
+		wish.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(wish)
 	_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN

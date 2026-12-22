@@ -18,6 +18,8 @@ The next contest starts at sunset. This lets the Nightbloom round start in the d
 
 Purl, Marm, Wicket, Moth and Tuck fish too. Ask them about their day. At sunset the board lights up and shows who placed. The first three places earn gold, silver and shell ribbons and $24, $16 and $10. Anybody else who hooked a fish earns $3. Prizes arrive when you are in the world or when you next come back.
 
+The board also keeps the bay records: the heaviest fish of each kind anyone has landed in that world. The fish log shows who holds each one, and when somebody beats a friend's record everybody hears about it.
+
 Put a ribbon in your hotbar and use left mouse to hang it on a wall or place it on a trophy shelf. The ribbon carries the contest and date. You can make cups at a workbench and set them on the shelf beside the ribbons.
 
 ![The fishing board during sunset prizes](races/notice.webp)

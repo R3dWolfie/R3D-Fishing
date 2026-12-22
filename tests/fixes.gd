@@ -37,6 +37,10 @@ func _ready() -> void:
 	_resume_rules()
 	_web_join()
 	_first_steps()
+	_further_steps()
+	_shop_day()
+	_bay_records()
+	await _lens_reach()
 	finish()
 
 
@@ -406,7 +410,7 @@ func _first_steps() -> void:
 	check(FirstSteps.current(world) == FirstSteps.STEPS.size(), "a lens piece found means no more steps")
 	var col := VBoxContainer.new()
 	FirstSteps.fill(col, world)
-	check(col.get_child_count() == 0, "the Lighthouse window has no step list once they're done")
+	check(col.get_child_count() > 0 and col.get_child(0) is Label and (col.get_child(0) as Label).text.begins_with("Further out"), "once the first steps are done, the Lighthouse window lists the further ones")
 	col.free()
 	check(FirstSteps.tip(0).contains(Controls.key("reel")), "the casting tip names the player's own key")
 	hud.tip("Hold to cast", 5.0)
@@ -421,3 +425,126 @@ func _first_steps() -> void:
 	Ideas.bought = kept[3]
 	world.goal.have = kept[4]
 	world.base.load_state(kept[5])
+
+
+func _further_steps() -> void:
+	var kept := [Save.line_level, Save.log_book.duplicate(true), Save.tally.duplicate(true), Save.contest_ribbons.duplicate(true), world.goal.have.duplicate(), world.goal.burning]
+	world.goal.have = [true, false, false, false]
+	Save.line_level = 0
+	Save.tally.erase("friend")
+	Save.tally.erase("ribbons")
+	Save.contest_ribbons = {}
+	Save.log_book = {}
+	check(FurtherSteps.current(world) == 0, "after the first steps, a longer line comes first")
+	Save.line_level = 1
+	check(FurtherSteps.done(world, "line") and FurtherSteps.current(world) > 0, "a longer line ticks the first further step")
+	for i in FurtherSteps.KINDS:
+		Save.log_book[str(i)] = {"count": 1, "best": 1.0}
+	check(FurtherSteps.done(world, "kinds"), "eight kinds in the log tick the kinds step")
+	check(not FurtherSteps.done(world, "ribbon"), "no ribbon yet")
+	Save.contest_ribbons = {"ribbon_gold": ["Day 3\nBiggest fish"]}
+	check(FurtherSteps.done(world, "ribbon"), "a ribbon in the pack ticks the ribbon step")
+	Save.contest_ribbons = {}
+	Save.tally["ribbons"] = 1.0
+	check(FurtherSteps.done(world, "ribbon"), "a ribbon already hung up still counts")
+	world.goal.have = [true, true, false, false]
+	check(FurtherSteps.done(world, "lens2") and not FurtherSteps.done(world, "lamp"), "two pieces back tick the lens step but not the lamp")
+	for i in FurtherSteps.STEPS.size():
+		var words := FurtherSteps.tip(i)
+		check(not words.contains("{") and not words.contains("!"), "further tip %d has its keys filled in and stays calm" % i)
+	var later := VBoxContainer.new()
+	FurtherSteps._still_out_there(later)
+	check(later.get_child_count() >= 2 or Save.trophies.size() == Wardrobe.TROPHIES.size(), "with the list done, the window names achievements still to win")
+	later.free()
+	var font := UiKit.FONT
+	for step: Dictionary in FurtherSteps.STEPS:
+		check(font.get_string_size(step.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x < 380.0, "%s fits its column" % step.name)
+	Save.line_level = kept[0]
+	Save.log_book = kept[1]
+	Save.tally = kept[2]
+	Save.contest_ribbons = kept[3]
+	world.goal.have = kept[4]
+	world.goal.burning = kept[5]
+
+
+func _shop_day() -> void:
+	var kept := [Save.bag.duplicate(true), Save.money, Save.tally.duplicate(true), world.goal.burning, Clock.now]
+	var seen := {}
+	for day in range(1, 29):
+		var want := ShopDay.wanted(world, day)
+		check(want >= 0 and ShopDay.lives_here(world, want), "day %d has a fish the shop wants that lives here" % day)
+		seen[want] = true
+	check(seen.size() >= 8, "the shop asks for many kinds over four seasons")
+	check(ShopDay.wanted(world, 22) == ShopDay.wanted(world, 22) and ShopDay.wanted(world, 1) != ShopDay.wanted(world, 2), "the wish follows the day and changes from day to day")
+	var star := FishDB.ids().find(FestivalLooks.STAR_FISH_ID)
+	check(star < 0 or ShopDay.wanted(world, 25) == star, "on the star festival the shop wants star minnows")
+	Clock.now = Clock.DAY * 4.5
+	var want := ShopDay.wanted(world)
+	var other := 0 if want != 0 else 1
+	world.goal.burning = false
+	Save.bag = [{"species": want, "weight": 1.0, "value": 20}, {"species": other, "weight": 1.0, "value": 10}]
+	check(ShopDay.extra(world, Save.bag) == 10, "the wanted kind sells for half again, the rest as usual")
+	world.goal.burning = true
+	check(ShopDay.extra(world, Save.bag) == 13, "with the light burning, every fish fetches a tenth more on top")
+	check(ShopDay.extra(world, [{"species": "x"}, 7, {"value": -5}]) == 0, "odd bag entries add nothing")
+	Save.money = 0
+	Save.tally.erase("sold")
+	var got := Save.sell_all(ShopDay.extra(world, Save.bag))
+	check(got == 43 and Save.money == 43 and Save.bag.is_empty() and float(Save.tally.sold) == 43.0, "selling pays the extra and counts it as earned")
+	check(Save.sell_all(50) == 0 and Save.money == 43, "an empty box earns nothing, whatever the extra")
+	var cave := FishDB.ids().find("blind_loach")
+	check(FishNotes.where(world, cave).begins_with("Only in the caves"), "the log sends cave fish hunters to the caves")
+	var isle := FishDB.ids().find("seam_fin")
+	check(isle < 0 or FishNotes.where(world, isle).begins_with("In the shallows by"), "island fish are found by an island")
+	check(FishNotes.uses(FishDB.ids().find("grumpfish"))[0] == "Cooks into Grumpfish hash", "the log says what a grumpfish cooks into")
+	check(FishNotes.kinds_text().ends_with("of %d kinds" % FishDB.LIST.size()), "the log counts every kind")
+	Save.bag = kept[0]
+	Save.money = kept[1]
+	Save.tally = kept[2]
+	world.goal.burning = kept[3]
+	Clock.now = kept[4]
+
+
+func _lens_reach() -> void:
+	Net.play_solo()
+	await until(func() -> bool: return world.me != null, 10.0)
+	check(world.me != null, "a solo world to walk about in")
+	if world.me == null:
+		return
+	var g := world.goal
+	var kept := [g.have.duplicate(), g.burning, me().global_position]
+	g._apply([false, false, false, false], false)
+	me().teleport(Vector3(0, 3, -20))
+	g.request_lens(0)
+	check(not g.have[0], "a lens piece out of reach can't be taken")
+	me().teleport(g._nodes[0].position + Vector3(0, -0.5, 1.5))
+	g.request_lens(0)
+	check(g.have[0], "a lens piece within reach comes back")
+	g._apply([true, true, true, true], false)
+	g.request_light()
+	check(not g.burning, "the lamp is lit at the lighthouse, not from anywhere")
+	me().teleport(world.scenery.light_door + Vector3(0, 0.5, 1.0))
+	g.request_light()
+	check(g.burning, "at the lighthouse with four pieces, the lamp lights")
+	g._apply(kept[0], kept[1])
+	me().teleport(kept[2])
+	Net.leave()
+
+
+func _bay_records() -> void:
+	var c := world.contest
+	var kept := c.records.duplicate(true)
+	c.records = {}
+	var grump := FishDB.ids().find("grumpfish")
+	c.record(1, grump, 3.5, 12.0, 8.0, 0, 0.3, FishingContest.day_at())
+	check(float(c.records.grumpfish.kg) == 3.5, "the first grumpfish sets the bay record")
+	c.record(1, grump, 2.0, 12.0, 8.0, 0, 0.3, FishingContest.day_at())
+	check(float(c.records.grumpfish.kg) == 3.5, "a lighter one leaves it")
+	c.record(1, grump, 5.25, 12.0, 8.0, 0, 0.3, FishingContest.day_at())
+	check(float(c.records.grumpfish.kg) == 5.25, "a heavier one takes it")
+	var saved := c.save_state()
+	c.records = {}
+	c.load_state(saved)
+	check(float(c.records.get("grumpfish", {}).get("kg", 0)) == 5.25, "bay records are kept with the world")
+	check(FishingContest.tidy_records({"grumpfish": {"name": 4, "kg": 2}, "x": {"name": "Bo", "kg": INF}, "eel": {"name": "Bo", "kg": 3}}).keys() == ["eel"], "odd records are dropped on load")
+	c.records = kept

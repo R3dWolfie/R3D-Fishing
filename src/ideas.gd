@@ -15,10 +15,10 @@ static var LIST := {
 	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
 	"crystal": {"name": "Crystal light", "price": 120, "needs": "pods", "branch": "Home", "card": Vector2i(2, 0), "pieces": ["crystal_lamp"]},
-	"acorn": {"name": "Sailing boat", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
-	"walnut": {"name": "Submarine", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
-	"races": {"name": "Boat races", "price": 45, "branch": "Sea", "card": Vector2i(0, 2), "pieces": RacePieces.FLOATS},
-	"walnut_pool": {"name": "Submarine pool", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
+	"acorn": {"name": "Sailing boat", "about": "A boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
+	"walnut": {"name": "Submarine", "about": "Sit dry inside, down to 60 m, with three friends", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
+	"races": {"name": "Boat races", "about": "Lay your own course with a bell and buoys", "price": 45, "branch": "Sea", "card": Vector2i(0, 2), "pieces": RacePieces.FLOATS},
+	"walnut_pool": {"name": "Submarine pool", "about": "The Walnut comes up inside your base", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
 	"kitchen_craft": {"name": "Kitchen craft", "price": 120, "branch": "Home", "card": Vector2i(2, 1), "pieces": ["stove", "dinner_table"], "recipes": [Cookbook.PREP_PAN]},
 	"hearth": {"name": "A warm hearth", "price": 160, "branch": "Home", "card": Vector2i(3, 1), "pieces": ["fireplace", "tall_clock", "wall_lantern"]},
 	"glass_floor": {"name": "Floors of glass", "price": 105, "needs": "windows", "branch": "Home", "card": Vector2i(1, 2), "pieces": ["glass_floor"]},
@@ -38,9 +38,9 @@ static var LIST := {
 	"electronics": {"name": "Electronics", "price": 170, "needs": "wind", "branch": "Workshop", "card": Vector2i(2, 1), "pieces": ["solder_bench"]},
 	"printing": {"name": "3D printing", "price": 320, "needs": "electronics", "branch": "Workshop", "card": Vector2i(3, 1), "pieces": ["winder", "printer"]},
 	"cnc": {"name": "CNC router", "price": 450, "needs": "electronics", "branch": "Workshop", "card": Vector2i(3, 2), "pieces": ["cnc"]},
-	"copper_tools": {"name": "Copper tools", "price": 50, "branch": "Gear", "card": Vector2i(0, 0), "recipes": ["copper_axe", "copper_pick"]},
-	"flippers": {"name": "Flippers", "price": 60, "branch": "Gear", "card": Vector2i(1, 0), "recipes": ["flippers"]},
-	"rebreather": {"name": "Rebreather", "price": 260, "needs": "flippers", "branch": "Gear", "card": Vector2i(2, 0), "recipes": ["rebreather"]},
+	"copper_tools": {"name": "Copper tools", "about": "Chop and mine twice as fast", "price": 50, "branch": "Gear", "card": Vector2i(0, 0), "recipes": ["copper_axe", "copper_pick"]},
+	"flippers": {"name": "Flippers", "about": "Swim a fifth faster", "price": 60, "branch": "Gear", "card": Vector2i(1, 0), "recipes": ["flippers"]},
+	"rebreather": {"name": "Rebreather", "about": "Air lasts much longer in deep water", "price": 260, "needs": "flippers", "branch": "Gear", "card": Vector2i(2, 0), "recipes": ["rebreather"]},
 }
 
 static var bought: Dictionary = {}

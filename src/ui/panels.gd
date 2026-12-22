@@ -769,10 +769,10 @@ func _build() -> void:
 
 func _shop() -> void:
 	var col := _window("Shop", "$%d" % Save.money)
-	var sell := UiKit.button("Sell %d fish for $%d" % [Save.bag.size(), Save.bag_value()] if Save.bag.size() else "No fish to sell", UiKit.CORAL)
+	var sell := UiKit.button("Sell %d fish for $%d" % [Save.bag.size(), Save.bag_value() + ShopDay.extra(world, Save.bag)] if Save.bag.size() else "No fish to sell", UiKit.CORAL)
 	sell.disabled = Save.bag.is_empty()
 	sell.pressed.connect(func() -> void:
-		Save.sell_all()
+		Save.sell_all(ShopDay.extra(world, Save.bag))
 		Sfx.play("coin"))
 	var actions := UiKit.row(col)
 	sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -781,6 +781,7 @@ func _shop() -> void:
 	ideas.custom_minimum_size.x = 160
 	ideas.pressed.connect(func() -> void: open_idea())
 	actions.add_child(ideas)
+	ShopDay.fill(col, world)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -995,6 +996,8 @@ func _idea_hint(key: String) -> void:
 		for item: String in idea.get("recipes", []):
 			names.append(Items.name_of(item))
 		hint = "Opens " + ", ".join(names)
+		if idea.has("about"):
+			hint = "%s.  %s" % [idea.about, hint]       # what it's for first, the list can run off the end
 		var need := Ideas.needs(key)
 		if not Ideas.has(need) and not Ideas.has(key):
 			hint += "  |  Needs " + Ideas.LIST[need].name
@@ -1002,7 +1005,8 @@ func _idea_hint(key: String) -> void:
 
 
 func _log() -> void:
-	var col := _list(_window("Fish log"))
+	var col := _list(_window("Fish log", FishNotes.kinds_text()))
+	var wanted := ShopDay.wanted(world)
 	for i in FishDB.LIST.size():
 		var s := FishDB.get_species(i)
 		var seen: Dictionary = Save.log_book.get(str(i), {})
@@ -1012,14 +1016,10 @@ func _log() -> void:
 		l.custom_minimum_size.x = 180
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		r.add_child(l)
-		var where := "%d to %d m" % [s.depth.x, s.depth.y]
-		if s.glow:
-			where += ", glow bait"
-		if seen:
-			where += "\n%d caught, best %s" % [seen.count, Hud.kilos(seen.best)]
-		r.add_child(UiKit.label(where, 18, UiKit.INK.lightened(0.15), false))
+		r.add_child(FishNotes.log_words(world, i, seen, i == wanted))
 		if Save.count("fish:%d" % i) > 0:
 			var hold := UiKit.button("Hold fish")
+			hold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var ingredient := "catch:" + str(s.id)
 			hold.pressed.connect(func() -> void:
 				if world.me.hold_item(ingredient):
@@ -1043,6 +1043,7 @@ func _map() -> void:
 	side.add_child(UiKit.label("Caves found %d/%d" % [Save.halls.size(), world.caves.halls.size()], 22, UiKit.INK, false))
 	for h: String in Save.halls:
 		side.add_child(UiKit.label(h, 18, UiKit.INK.lightened(0.15), false))
+	world.goal.map_note(side)
 
 
 func _draw_marks(chart: TextureRect) -> void:
@@ -1056,6 +1057,7 @@ func _draw_marks(chart: TextureRect) -> void:
 			chart.draw_string_outline(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
 			chart.draw_string(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
 	IsleLetters.chart(world.isles, chart)
+	world.goal.draw_on(chart)
 	for p: Base.Piece in world.base.pieces.values():
 		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
 			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)
@@ -1084,6 +1086,7 @@ func _goal() -> void:
 	var col := _window("Lighthouse", "%d/4" % g.count())
 	if g.burning:
 		col.add_child(UiKit.label("The light is burning. Ships can find the bay again.", 22, UiKit.INK, false))
+		col.add_child(UiKit.label("With more buyers, every fish sells for a tenth more.", 20, UiKit.SEA.darkened(0.4), false))
 	else:
 		var why := UiKit.label("Its lens broke in a storm, and four pieces rolled off into the sea. Bring them back and the light will shine again.", 20, UiKit.INK, false)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1092,8 +1095,9 @@ func _goal() -> void:
 			var at: Vector2 = SeaMap.LENS[i].at
 			var text: String = "Found" if g.have[i] else "%s. About %d m down" % [SeaMap.LENS[i].hint, roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10]
 			col.add_child(UiKit.label("%d.  %s" % [i + 1, text], 21, UiKit.SEA.darkened(0.35) if g.have[i] else UiKit.INK, false))
-		var b := UiKit.button("Light the lamp", UiKit.CORAL)
-		b.disabled = g.count() < 4
+		var near := world.me.global_position.distance_to(world.scenery.light_door) < Goal.LIGHT_REACH - 4.0
+		var b := UiKit.button("Light the lamp" if near or g.count() < 4 else "Light it at the lighthouse", UiKit.CORAL)
+		b.disabled = g.count() < 4 or not near
 		b.pressed.connect(func() -> void:
 			g.request_light.rpc_id(1)
 			close())

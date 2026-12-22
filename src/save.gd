@@ -505,8 +505,9 @@ func bag_value() -> int:
 	return total
 
 
-func sell_all() -> int:
-	var total := bag_value()
+## `extra` is what the shop adds today (ShopDay), counted as earned like the rest.
+func sell_all(extra := 0) -> int:
+	var total := bag_value() + maxi(0, extra) if not bag.is_empty() else 0
 	money += total
 	bag.clear()
 	if total > 0:

@@ -98,6 +98,8 @@ func _physics_process(delta: float) -> void:
 	player.glow_bait = want_glow
 	if state == State.WAIT:
 		if Controls.tapped("line_down"):
+			if set_depth >= max_depth():
+				message.emit("That's all your line. The shop has longer ones under Gear")
 			set_depth += 1.0 if set_depth < 20.0 else 2.0
 			Sfx.play("tick", -16.0)
 		if Controls.tapped("line_up"):
@@ -108,7 +110,7 @@ func _physics_process(delta: float) -> void:
 		State.IDLE:
 			if player.can_fish_in_water() and not player.climbing and not player.hands.finds.pulling and not player.hands.cooking.using_kitchen and Controls.tapped("reel"):
 				if Save.fish_room() == 0:
-					message.emit("Your tackle box is full")
+					message.emit("Your tackle box is full. Sell at the shop, or a bigger box is under Gear")
 					return
 				state = State.CHARGE
 				_charge_time = 0.0
@@ -359,7 +361,7 @@ func _fight(delta: float) -> void:
 	if fight.snapped:
 		Sfx.play("snap")
 		player.kick.x += 0.10
-		message.emit("The line snapped")
+		message.emit("The line snapped. Give it line when the bar runs hot" if Save.tally.get("caught", 0) < 30 else "The line snapped")
 		cancel()
 		return
 	if fight.move != FishFight.Move.NET:

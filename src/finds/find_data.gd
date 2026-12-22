@@ -15,8 +15,8 @@ const ITEMS := {
 	"charm_compass": {"name": "Brass compass charm", "charm": "compass", "about": "The needle still points home"},
 }
 const IDEAS := {
-	"crab_pots": {"name": "Crab pots", "price": 55, "branch": "Sea", "card": Vector2i(0, 1), "recipes": ["crab_pot"]},
-	"drift_nets": {"name": "Drift nets", "price": 160, "branch": "Sea", "card": Vector2i(1, 1), "needs": "crab_pots", "recipes": ["drift_net"]},
+	"crab_pots": {"name": "Crab pots", "about": "Bait a pot and lower it for crabs, shrimps and mussels", "price": 55, "branch": "Sea", "card": Vector2i(0, 1), "recipes": ["crab_pot"]},
+	"drift_nets": {"name": "Drift nets", "about": "A net between two buoys that catches small fish for you", "price": 160, "branch": "Sea", "card": Vector2i(1, 1), "needs": "crab_pots", "recipes": ["drift_net"]},
 }
 const KITS := ["crab_pot", "drift_net"]
 const RECIPES := [

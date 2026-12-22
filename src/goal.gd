@@ -5,6 +5,9 @@ extends Node3D
 signal found(piece: int, who: String)
 signal lit(who: String)
 
+const REACH := 3.2 + 1.6          # lens_near's reach, and room for the eye and a slow update
+const LIGHT_REACH := 40.0         # anywhere around the lighthouse, the window stays open a while
+
 var world: World
 var have: Array = [false, false, false, false]
 var burning := false
@@ -42,9 +45,49 @@ func count() -> int:
 
 func lens_near(at: Vector3) -> int:
 	for i in _nodes.size():
-		if not have[i] and _nodes[i].position.distance_to(at) < 3.2:
+		if not have[i] and _nodes[i].position.distance_to(at) < REACH - 1.6:
 			return i
 	return -1
+
+
+## The next piece nobody has found yet, or -1.
+func next_piece() -> int:
+	return have.find(false) if not burning else -1
+
+
+## A ring on the map round the next piece, so the hint has somewhere to start.
+func draw_on(chart: Control) -> void:
+	var i := next_piece()
+	if i < 0 or i >= SeaMap.LENS.size():
+		return
+	var at: Vector2 = (SeaMap.LENS[i].at + Vector2.ONE * 500.0) / 1000.0 * chart.size
+	var ring := 40.0 / 1000.0 * chart.size.x          # about 40 m round the spot
+	var turn := fposmod(Clock.now * 0.2, TAU / 12.0)
+	for k in 12:
+		var a := TAU * k / 12.0 + turn
+		chart.draw_arc(at, ring, a, a + TAU / 24.0, 4, UiKit.INK, 5.0, true)
+		chart.draw_arc(at, ring, a, a + TAU / 24.0, 4, Color("fff0b8"), 2.5, true)
+	chart.draw_circle(at, 3.5, UiKit.INK)
+	chart.draw_circle(at, 2.0, Color("fff0b8"))
+	var words := "Lens piece %d" % (i + 1)
+	var font := UiKit.FONT
+	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var end := Vector2(clampf(at.x - width * 0.5, 2.0, chart.size.x - width - 2.0), at.y + ring + 15.0)
+	chart.draw_string_outline(font, end, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
+	chart.draw_string(font, end, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff0b8"))
+
+
+## Beside the map: how many pieces are back and where the next one went.
+func map_note(side: Control) -> void:
+	side.add_child(UiKit.label("Lens pieces %d/4" % count(), 22, UiKit.INK, false))
+	var i := next_piece()
+	if i < 0 or i >= SeaMap.LENS.size():
+		return
+	var at: Vector2 = SeaMap.LENS[i].at
+	var hint := UiKit.label("Next: %s, about %d m down" % [String(SeaMap.LENS[i].hint).to_lower(), roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10], 18, UiKit.INK.lightened(0.15), false)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 250
+	side.add_child(hint)
 
 
 func reset() -> void:
@@ -65,6 +108,8 @@ func send_to(peer: int) -> void:
 
 func _apply(pieces: Array, on: bool) -> void:
 	have = pieces.duplicate()
+	if on != burning:
+		Save.changed.emit.call_deferred()        # fish are worth more while it burns, see ShopDay
 	burning = on
 	for i in _nodes.size():
 		_nodes[i].visible = not have[i]
@@ -88,9 +133,19 @@ func _tell_lit(peer: int) -> void:
 	lit.emit(Net.name_of(peer))
 
 
+## Where the host last knew that player to be, or INF.
+func _sender_eye() -> Vector3:
+	var p: Player = world.players.get(Net.sender())
+	if p == null:
+		return Vector3.INF
+	return (p.global_position if p.local else p.net_position) + Vector3.UP * Player.EYE
+
+
 @rpc("any_peer", "reliable", "call_local")
 func request_lens(i: int) -> void:
-	if not multiplayer.is_server() or i < 0 or i >= have.size() or have[i]:
+	if not multiplayer.is_server() or i < 0 or i >= have.size() or i >= _nodes.size() or have[i]:
+		return
+	if _sender_eye().distance_to(_nodes[i].position) > REACH:
 		return
 	have[i] = true
 	_set_state.rpc(have, burning)
@@ -99,6 +154,7 @@ func request_lens(i: int) -> void:
 
 @rpc("any_peer", "reliable", "call_local")
 func request_light() -> void:
-	if multiplayer.is_server() and count() == 4 and not burning:
+	var door := world.scenery.light_door
+	if multiplayer.is_server() and count() == 4 and not burning and _sender_eye().distance_to(door) < LIGHT_REACH:
 		_set_state.rpc(have, true)
 		_tell_lit.rpc(Net.sender())

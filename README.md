@@ -104,6 +104,8 @@ Now and then somebody rows over: next to your boat while you fish, or to the pie
 
 [Contests and races](docs/RACES.md) has the daily fishing board and courses you can sail, swim or build.
 
+The shop wants one kind of fish each day and pays half again for it. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
+
 Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand and mod crops.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.
 

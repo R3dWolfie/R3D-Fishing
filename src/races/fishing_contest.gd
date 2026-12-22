@@ -26,10 +26,12 @@ var contest_day := 0
 var card := {}
 var recent := {}
 var world_key := ""
+var records := {}                # fish id -> {"name", "kg"}: the heaviest of each kind landed in this world
 var _until := 0.0
 var _refresh := 0.0
 var _prize_due := false
 var _retry := 0.0
+var _wish_day := 0               # the day the board's shop line was written for
 
 
 static func day_at() -> int:
@@ -72,6 +74,7 @@ func reset() -> void:
 	card = {}
 	recent = {}
 	world_key = ""
+	records = {}
 	_until = 0.0
 	_prize_due = false
 	_retry = 0.0
@@ -143,6 +146,7 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 	var id := token(peer)
 	if id.is_empty():
 		return
+	_note_record(peer, str(spec.id), weight)
 	var entry := note_hook(peer)
 	var score := weight
 	var fish: String = spec.id
@@ -271,8 +275,8 @@ static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
 
 static func result(kind: int, row: Dictionary) -> String:
 	match kind:
-		1: return "%d kinds  %.2f kg" % [row.score, row.weight]
-		FLOWERS: return "%d kinds" % row.score
+		1: return "%d %s  %.2f kg" % [row.score, "kind" if int(row.score) == 1 else "kinds", row.weight]
+		FLOWERS: return "%d %s" % [row.score, "kind" if int(row.score) == 1 else "kinds"]
 		2: return "%.1f s  %.2f kg" % [row.score, row.weight]
 		3: return "%.1f m  %.2f kg" % [row.score, row.weight]
 	return "%.2f kg" % row.weight
@@ -321,9 +325,46 @@ func _prize(key: String, count: int, cash: int, ribbons: Array) -> void:
 		var tags: Array = Save.contest_ribbons.get_or_add(item, [])
 		tags.append("Day %d\n%s" % [ribbon[2], ribbon[3]])
 		Save.give({item: 1})
+		Save.tally["ribbons"] = float(Save.tally.get("ribbons", 0)) + 1      # kept after the ribbon is hung up
 	Save.contest_receipts[key] = [count, cash]
 	Save.store()
 	said.emit("Fishing prize, $%d" % gift)
+
+
+## Host: a heavier fish of its kind than anyone has landed here before.
+func _note_record(peer: int, fish: String, weight: float) -> void:
+	var old: Dictionary = records.get(fish, {})
+	if not is_finite(weight) or weight <= float(old.get("kg", 0.0)):
+		return
+	var who := Net.name_of(peer).left(16)
+	records[fish] = {"name": who, "kg": snappedf(weight, 0.01)}
+	if old.is_empty():
+		return                  # the first of a kind is a record by itself, no need to say
+	var spec := FishDB.get_species(FishDB.ids().find(fish))
+	var big: bool = weight >= lerpf(spec.weight.x, spec.weight.y, 0.75)
+	if old.get("name", "") == who or not big:
+		# Early records fall often; only a really big one is worth telling everybody.
+		_note.rpc_id(peer, "A new bay record: %s, %s" % [spec.name, Hud.kilos(weight)])
+		return
+	_note.rpc("%s set a bay record: %s, %s" % [who, spec.name, Hud.kilos(weight)])
+
+
+## The record for a kind of fish from the board, or {}.
+func record_for(fish: String) -> Dictionary:
+	var all: Variant = card.get("records", records)
+	return all.get(fish, {}) if all is Dictionary else {}
+
+
+static func tidy_records(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is not Dictionary:
+		return out
+	for fish: Variant in raw.keys().slice(0, 128):
+		var row: Variant = raw[fish]
+		# Kinds from a mod that's off today stay, so the record is there when it's back.
+		if fish is String and fish.length() <= 64 and row is Dictionary and row.get("name") is String and (row.get("kg") is float or row.get("kg") is int) and is_finite(float(row.kg)):
+			out[fish] = {"name": str(row.name).left(16), "kg": float(row.kg)}
+	return out
 
 
 static func _public_rows(list: Array) -> Array:
@@ -334,6 +375,7 @@ static func _public_rows(list: Array) -> Array:
 func _publish(top: Array) -> void:
 	var update := event_for(contest_day)
 	update["top"] = _public_rows(top)
+	update["records"] = records.duplicate(true)          # a copy, so a new record shows as a change; older guests read past it
 	if update != card:
 		_board.rpc(update, recent, _until)
 
@@ -367,11 +409,17 @@ func _draw() -> void:
 	if showing.top.is_empty():
 		lines.append("Waiting for the first catch")
 	lines.append("Sunset prizes" if showing == recent else "Day %d" % showing.day)
+	var want := ShopDay.wanted(world, Clock.day())
+	if want >= 0 and showing != recent:
+		lines.append("Shop wants %s" % FishDB.get_species(want).name)
 	words.text = "\n".join(lines)
 	RaceLooks.fit_lines(words, 1.81, 33)
 
 
 func _process(delta: float) -> void:
+	if board != null and _wish_day != Clock.day():
+		_wish_day = Clock.day()
+		_draw()                 # the shop's wish turns over in the morning
 	var was := _until
 	if recent.has("lantern_at"):
 		_until = clampf(CELEBRATION - (Clock.now - float(recent.lantern_at)), 0.0, CELEBRATION)
@@ -401,7 +449,7 @@ func _process(delta: float) -> void:
 
 
 func save_state() -> Dictionary:
-	return {"key": world_key, "day": contest_day, "entries": entries, "prizes": prizes}
+	return {"key": world_key, "day": contest_day, "entries": entries, "prizes": prizes, "records": records}
 
 
 func load_state(data: Dictionary) -> void:
@@ -409,3 +457,4 @@ func load_state(data: Dictionary) -> void:
 	contest_day = data.get("day", 0)
 	entries = data.get("entries", {})
 	prizes = data.get("prizes", {})
+	records = tidy_records(data.get("records", {}))
