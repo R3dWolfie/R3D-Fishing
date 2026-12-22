@@ -143,18 +143,10 @@ func _windows() -> void:
 	check(card.size.x <= 901.0 and card.size.y <= 601.0, "the pack with the hotbar fits (%v)" % card.size)
 	var slots := panels.find_children("*", "PanelContainer", true, false).filter(func(n: Node) -> bool: return n.has_meta("hot"))
 	check(slots.size() == 9, "the pack window shows the nine places")
-	var seed_button: Button = null
-	for b: Button in panels.find_children("*", "Button", true, false):
-		if not b.disabled and b.mouse_entered.get_connections().size() == 2 and Save.hotbar.find("seed_tomato") < 0:
-			var before := panels._hover
-			b.mouse_entered.emit()
-			if panels._hover == "seed_tomato":
-				seed_button = b
-				break
-			b.mouse_exited.emit()
-			panels._hover = before
+	var seed_button := _pack_place(panels, "seed_tomato")
 	check(seed_button != null, "found the seeds in the pack")
 	if seed_button != null:
+		seed_button.mouse_entered.emit()
 		panels._opened_at = -1000        # the test runs faster than the clock
 		var key := InputEventAction.new()
 		key.action = "slot6"
@@ -204,6 +196,14 @@ func _windows() -> void:
 			check(card.size.x <= 901.0 and card.size.y <= 601.0, "%s %s fits with the hotbar (%v)" % [what, t, card.size])
 			panels.close()
 			await wait(0.05)
+
+
+## A place in the pack window holding this item.
+func _pack_place(panels: Panels, item: String) -> Button:
+	for b: Button in panels.find_children("*", "Button", true, false):
+		if b.has_meta("pack") and b.get_meta("item") == item:
+			return b
+	return null
 
 
 func _old_save() -> void:

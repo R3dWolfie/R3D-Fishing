@@ -28,6 +28,7 @@ var _ideas_shop := false
 var _rod_tab := "Rods"
 var _ideas_tab := "Ideas"
 var gear_group := "Tackle"
+var _pw: PackWindow              # dragging, tidying and quick moves for the pack and chests
 
 
 func _ready() -> void:
@@ -149,6 +150,7 @@ func _show() -> void:
 	_bar = null
 	_hover = ""
 	UiKit.clear(self)
+	_pw = PackWindow.new(self)
 	visible = true
 	Controls.set_menu_open(true)
 	match kind:
@@ -191,6 +193,10 @@ func _show() -> void:
 			FindData.fill_letters(letters)
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
+	if kind:
+		add_child(_pw)           # after the card, which stays the first child
+	else:
+		_pw.free()
 
 
 # Pieces of windows
@@ -328,38 +334,9 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 	return b
 
 
-func _grid(col: VBoxContainer, items: Dictionary, room: int, act: Callable) -> void:
-	var grid := GridContainer.new()
-	grid.columns = 5
-	for side: String in ["h_separation", "v_separation"]:
-		grid.add_theme_constant_override(side, 6)
-	col.add_child(grid)
-	for item: String in Items.LIST:
-		var n: int = items.get(item, 0)
-		while n > 0:
-			var here := mini(n, Items.STACK)
-			grid.add_child(_slot(item, here, act.bind(item, here)))
-			n -= here
-	for i in range(Save.slots_used(items), room):
-		grid.add_child(_slot("", 0, Callable()))
-
-
 ## The hotbar in a window: drag things onto it, or point at something and press its number.
 func _hot_row(col: Control) -> void:
-	var row := UiKit.row(col, 6)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in Hotbar.SIZE:
-		var entry: String = Save.hotbar[i]
-		var slot: PanelContainer = hud.hot_slot(i, 54.0)
-		slot.mouse_filter = Control.MOUSE_FILTER_STOP
-		slot.set_meta("hot", i)
-		slot.set_drag_forwarding(_lift.bind(entry, slot), _can_drop, _drop.bind(i))
-		slot.mouse_entered.connect(func() -> void:
-			_tell("%s. Drag it, or right click to put it away" % Hotbar.title(entry) if entry else "Drag something here to have it at hand"))
-		slot.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and entry:
-				_keep(i, ""))
-		row.add_child(slot)
+	_pw.hot_row(col)
 
 
 ## Lets something in a window be dragged to the hotbar.
@@ -388,10 +365,6 @@ func _can_drop(_at: Vector2, data: Variant) -> bool:
 	return data is Dictionary and data.has("hotbar")
 
 
-func _drop(_at: Vector2, data: Variant, place: int) -> void:
-	_keep(place, data.hotbar)
-
-
 func _keep(place: int, entry: String) -> void:
 	if Hotbar.put(place, entry):
 		Sfx.play("click", -8.0)
@@ -416,7 +389,7 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 
 ## Two columns: the pack on the left, something else on the right.
 func _pack_and(title: String, fill: Callable) -> void:
-	var middle := _window(title, "Pack %d/%d" % [Save.slots_used(Save.pack), Save.slots()])
+	var middle := _window(title)
 	var both := UiKit.row(middle, 24)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
@@ -427,10 +400,11 @@ func _pack_and(title: String, fill: Callable) -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
 	both.add_child(right)
+	_pw.caption(left, "pack")
 	var keep := _scroll
 	var bag := _list(left)
 	_scroll = keep
-	_grid(bag, Save.pack, Save.slots(), _on_pack_click)
+	_pw.pack_grid(bag)
 	if kind == "pack":
 		var worn := HFlowContainer.new()
 		worn.add_theme_constant_override("h_separation", 5)
@@ -624,34 +598,15 @@ func _put_in_store(items: Dictionary) -> void:
 
 func _chest(col: VBoxContainer) -> void:
 	var ship: Ship = world.shipyard.ships.get(id) if kind == "basket" else null
-	var items: Dictionary = ship.items if ship != null else (Houseboat.chest_items(world, id) if kind == "boat_chest" else world.base.pieces[id].data.get("items", {}))
-	var room := ship.slots() - ship.cargo_reserved if ship != null else Base.CHEST_SLOTS
-	_grid(_list(col), items, room, func(item: String, n: int) -> void:
-		if not Save.room_for({item: n}):
-			_try("Your pack is full")
-		elif ship != null:
-			world.shipyard.order(id, "get", {"items": {item: n}})
-		elif kind == "boat_chest":
-			Houseboat.chest_get(world, id, {item: n})
-		else:
-			world.base.ask(id, "get", {"items": {item: n}}))
+	_pw.caption(col, "chest")
+	_pw.chest_grid(_list(col))
 	var all := UiKit.button("Put in everything but food")
 	all.pressed.connect(func() -> void:
 		var put := {}
 		for item: String in Save.pack:
 			if not Items.LIST[item].has("food"):
 				put[item] = Save.pack[item]
-		# Leave out what won't fit, rather than having the chest refuse it all.
-		var after := items.duplicate()
-		for item: String in put.keys():
-			after[item] = after.get(item, 0) + put[item]
-			if Save.slots_used(after) > room:
-				after[item] -= put[item]
-				put.erase(item)
-		if put.is_empty():
-			_try("Nothing to put in")
-		else:
-			_put_in_store(put))
+		_pw.put(put))
 	col.add_child(all)
 	if ship != null:
 		world.shipyard.tools.basket_row(self, col, ship)

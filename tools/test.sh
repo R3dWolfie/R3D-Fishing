@@ -26,6 +26,29 @@ if [ "$name" = pets ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = pack ]; then
+	# Alone, then a host and a guest (use the co-op lock): tools/test.sh pack [--solo]
+	run_pack() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/pack.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	run_pack solo --fixed-fps 60 || bad=1
+	if [ "${1:-}" != --solo ]; then
+		roles="solo host guest"
+		run_pack host & host=$!
+		run_pack guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== pack, $role"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = shiplooks ]; then
 	run_looks() {
 		role=$1; shift

@@ -1467,6 +1467,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if what in RoomRequests.ACTIONS:
 		room_requests.request(self, p, who, peer, what, with)
 		return
+	if what in PackOrder.CHEST_ACTIONS:        # a chest's own order: src/ui/pack_order.gd
+		PackOrder.arrange_chest(self, p, who, peer, with)
+		return
 	if p != null and p.kind in RoomFurniture.PIECES:
 		return
 	if p != null and AnimalHome.managed(p.kind):
@@ -1555,15 +1558,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 					if out[item] <= 0:
 						out.erase(item)
 			_give.rpc_id(peer, got)
-		"put":
-			var after := store_put(d.get("items", {}), with.paid, CHEST_SLOTS)
-			if not is_store(p.kind) or after.is_empty():
-				_refund.rpc_id(peer, with.paid, "The chest is full")
-				return
-			d["items"] = after
+		"put":         # checked, refunded if refused, and the chest keeps its places: PackOrder
+			PackOrder.chest_put(self, p, who, peer, with)
 		"get":
-			if is_store(p.kind):
-				_give.rpc_id(peer, store_take(d.items, with.items))
+			PackOrder.chest_get(self, p, who, peer, with)
 		"empty":
 			var amount: Variant = with.get("n", 0)
 			if p.kind != "trap" or who.global_position.distance_to(p.pos) > 6.0 or amount is not int:

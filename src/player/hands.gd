@@ -650,7 +650,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				base.ask(p.id, "toggle")
 		"chest", "parts_shelf", "workbench":
-			prompt = "E  %s" % Pieces.LIST[p.kind].name
+			prompt = "E  %s%s" % [Pieces.LIST[p.kind].name, PackOrder.chest_words(p)]       # how full a chest is
 			if go:
 				wants_panel.emit("workbench" if p.kind == "workbench" else "chest", p.id)
 		"moon_lamp", "candle", "work_light":

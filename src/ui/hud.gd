@@ -463,13 +463,14 @@ func _tools(delta: float) -> void:
 	if now == _hotbar_state:
 		return
 	_hotbar_state = now
-	var name_now := Hotbar.title(Hotbar.now())
+	var name_now := HotbarRefill.title(Hotbar.title(Hotbar.now()), _hot_name.text, _hot_left)     # or what ran out
 	if name_now != _hot_name.text:
 		_hot_name.text = name_now
-		_hot_left = 1.8
+		_hot_left = 3.2 if HotbarRefill.said(name_now) else 1.8
 	UiKit.clear(_hotbar)
 	for i in Hotbar.SIZE:
 		_hotbar.add_child(hot_slot(i, 56.0))
+	HotbarRefill.hop(_hotbar)
 
 
 ## One place of the hotbar, for the screen and for the windows you arrange it in.

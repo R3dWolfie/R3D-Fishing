@@ -64,6 +64,8 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 
 The hotbar has nine places for tools, food, seeds, things to put down and building pieces. Drag things onto it in the pack, or point at something there and press a number. The same works for pieces in the hammer's window. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
 
+The pack keeps the order you give it. Drag things to any place, onto the hotbar, back off it, into an open chest or out of one. **Tidy** above the pack or a chest, or the middle mouse button, sorts by kind: tools, bait, seeds, crops, food, materials, home things, finds. With a chest open a click moves one stack, shift+click all of that thing, ctrl+click everything of its kind. When the last seed packet or snack in your paws is used up, its hotbar place takes the nearest thing of the same sort from the pack.
+
 Every key can be changed under Settings, Controls, and prompts follow along.
 
 ## Settings

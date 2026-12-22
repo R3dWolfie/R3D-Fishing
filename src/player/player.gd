@@ -1023,7 +1023,7 @@ func _choose_tool() -> void:
 	if turn != 0 and angler.state == Angler.State.IDLE:
 		pick(posmod(Save.hot + turn, Hotbar.SIZE))
 	if not Hotbar.have(Hotbar.now()):
-		Hotbar.tidy()
+		HotbarRefill.ran_out()          # the next seed packet or snack takes the place, then the rest is tidied
 	if Hotbar.now() != _slot:
 		_take_up()
 
