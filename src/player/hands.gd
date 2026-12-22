@@ -634,7 +634,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				base.ask(p.id, "power_toggle")
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post":
-			prompt = Pieces.LIST[p.kind].name
+			prompt = base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
 			prompt = "E  %s" % Pieces.LIST[p.kind].name
 			if go:

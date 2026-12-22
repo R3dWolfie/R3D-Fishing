@@ -115,7 +115,7 @@ The host's computer keeps the world (three slots). Each player keeps their own p
 
 The map and the goal: `docs/MAP.md`.
 
-Buy **First sparks** to make a hand crank, store power in jars, and light your base. [Electricity](docs/POWER.md) covers cables, the workshop, and power for mods.
+Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe and winder keep working when you walk away. [Electricity](docs/POWER.md) covers cables, the workshop, and power for mods.
 
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 

@@ -12,6 +12,13 @@ const SEA := Color("78ccc2")
 const PINK := Color("d88279")
 const GOLD := Color("ffd58b")
 const JAR := Color("80efbd")
+# Where a station wears its spark bulb, on top of the machine.
+const BULBS := {
+	"kiln": Vector3(-0.17, 1.44, 0.17), "sawbench": Vector3(-0.85, 0.85, -0.38),
+	"solder_bench": Vector3(-0.78, 0.905, 0.20), "winder": Vector3(0.02, 0.545, 0.24),
+	"printer": Vector3(0.40, 1.61, -0.10), "cnc": Vector3(0.92, 0.835, 0.0),
+	"lathe": Vector3(-0.68, 1.23, -0.05), "sewing": Vector3(-0.56, 0.805, -0.24),
+}
 const NEW := ["hand_crank", "sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post", "power_cable", "shell_lamp", "petal_lamp", "string_lights", "garden_pump", "music_box", "power_switch", "dusk_sensor"]
 
 static var _parts: ShaderMaterial
@@ -22,6 +29,7 @@ static var _details := {}
 static var _cord: ArrayMesh
 static var _tune: AudioStreamWAV
 static var _glass_meshes := {}
+static var _bulb: ArrayMesh
 
 
 static func setup() -> void:
@@ -390,6 +398,15 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 			_details[kind] = k.commit()
 		base._mesh(root, _details[kind])
 		return
+	if BULBS.has(kind):
+		setup()
+		var bulb := base._mesh(root, _bulb_mesh(), _parts)
+		bulb.position = BULBS[kind]
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bulb.visible = false
+		bulb.set_instance_shader_parameter("spark_motion", Vector4(0, 0, 0, 6))
+		p.parts["spark_bulb"] = bulb
+		return
 	if not kind in NEW or kind in ["wire_post", "power_cable"]:
 		return
 	setup()
@@ -419,6 +436,27 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 			var reach := 7.0 if kind != "shell_lamp" else 4.5
 			var at := Vector3(0, 1.92, 0) if kind == "string_lights" else detail.position
 			p.parts["spark_light"] = base._glow(root, at, Color("ffd794"), reach, 0.0)
+
+
+## A station on a grid wears a little bulb. It glows while sparks run the machine.
+static func bulb(p: Base.Piece, on_grid: bool, row: Vector4i) -> void:
+	var glass: MeshInstance3D = p.parts.get("spark_bulb")
+	if glass == null:
+		return
+	glass.visible = on_grid
+	glass.set_instance_shader_parameter("spark_look", Vector4(row.y * 0.01, 0, 0, 0))
+
+
+static func _bulb_mesh() -> ArrayMesh:
+	if _bulb == null:
+		var k := MeshKit.new()
+		k.rod(Vector3.ZERO, Vector3.UP * 0.04, 0.088, 0.082, 12, OAK)
+		k.rod(Vector3.UP * 0.04, Vector3.UP * 0.09, 0.062, 0.055, 12, COPPER)
+		_band(k, Vector3.UP * 0.074, 0.066, Vector3.UP, BRASS)
+		k.blob(Vector3.UP * 0.185, Vector3(0.095, 0.11, 0.095), MeshKit.glow(GOLD, 0.92), 7, 12)
+		k.blob(Vector3.UP * 0.30, Vector3.ONE * 0.02, BRASS, 3, 6)
+		_bulb = k.commit()
+	return _bulb
 
 
 static func reading(p: Base.Piece, row: Vector4i, time: float) -> void:

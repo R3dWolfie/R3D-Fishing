@@ -23,6 +23,7 @@ var _ghost_mesh := MeshInstance3D.new()
 var _ghost_kind := ""
 var _mat := ShaderMaterial.new()
 var _front := ShaderMaterial.new()
+var _cable_look := CablePreview.new()
 
 
 func _ready() -> void:
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_ghost_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.add_child(_ghost_mesh)
 	add_child(_ghost)
+	add_child(_cable_look)
 
 
 ## Picked in the window: the hammer keeps it.
@@ -60,6 +62,8 @@ func take(piece: String) -> void:
 func _process(_delta: float) -> void:
 	if not player.building() or player.frozen or player.asleep or kind.is_empty() or player.world.shipyard.aboard(player.id) != null and not kind in RacePieces.FLOATS:
 		_ghost.visible = false
+	if kind != "power_cable" or not player.building() or player.frozen or player.asleep:
+		_cable_look.stop()
 
 
 ## Called every physics tick while the hammer is out.
@@ -114,14 +118,16 @@ func _cable(aimed: Base.Piece) -> void:
 	if _wire_from > 0 and not base.pieces.has(_wire_from):
 		_wire_from = 0
 	var hands := player.hands
-	hands.prompt = "LMB  Pick the first post or box" if _wire_from == 0 else "LMB  Pick the other end"
-	if _wire_from > 0 and Power.is_port(aimed) and aimed.id != _wire_from:
-		var cutting: bool = base.power.wires.has(Power.pair(_wire_from, aimed.id))
-		hands.prompt = "LMB  Take cable down" if cutting else "LMB  Hang cable"
+	hands.prompt = "LMB  Pick one of the glowing ends" if _wire_from == 0 else "LMB  Pick the other end"
+	var eye := player.eye()
+	var aim: Vector3 = hands._piece_hit.get("position", eye + player.look_basis() * Vector3.FORWARD * 6.0)
+	var said := _cable_look.run(base, _wire_from, aimed, aim, eye, get_physics_process_delta_time())
+	if said:
+		hands.prompt = said
 	if not Controls.tapped("reel"):
 		return
 	if not Power.is_port(aimed):
-		hands._say("Aim at a cable post or a power box")
+		hands._say(PowerWords.not_an_end(aimed))
 	elif _wire_from == 0:
 		_wire_from = aimed.id
 		Sfx.play("click", -6.0)

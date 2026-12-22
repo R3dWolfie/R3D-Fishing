@@ -33,6 +33,7 @@ func _ready() -> void:
 	b.set_physics_process(false)
 	await _topology()
 	_balance_days()
+	await _ground_and_words()
 	_machines_and_pump()
 	_dock()
 	await _power_picker()
@@ -87,11 +88,17 @@ func _topology() -> void:
 	await tap("reel")
 	check(me().hands.builder._wire_from == 3, "the first cable click selects its post")
 	face(Power.pin(b.pieces[4]))
+	await wait(0.1)
+	var look: CablePreview = me().hands.builder._cable_look
+	check(look.visible and look._line.visible and me().hands.prompt.begins_with("LMB  Hang cable, ") and look._rings.multimesh.instance_count >= 2, "a cable follows the aim from the first end, rings mark the ends, and the prompt says how long")
+	check(look.run(b, 3, b.pieces[7], Vector3.ZERO, me().eye(), 0.0).begins_with("Too far, 24 m of 16"), "a cable to an end out of reach says how far it is")
 	await tap("reel")
 	grid.rebuild()
 	var wire := Vector2i(3, 4)
 	check(me().hands.builder._wire_from == 0 and grid.wires.has(wire), "the second cable click hangs the cable")
 	me().hands.builder.choose("")
+	await wait(0.05)
+	check(not look.visible, "the cable preview goes away with the cable")
 	check(grid.wires.has(wire) and grid._grids.size() == 2 and Save.count("copper") == 2, "the cable joins the decks and costs the right materials")
 	grid.step(1.0, Clock.DAY * 0.9)
 	check(grid._flow.get(wire, 0) > 0 and grid._rate[5] == 1.0, "the cable glows when the far lamp draws from the jar")
@@ -181,6 +188,79 @@ func _machines_and_pump() -> void:
 	check(not b.pieces[6].data.power_on and grid._rate[3] == 0.0, "the switch turns off appliances without emptying the jar")
 
 
+## A flat bit of beach, away from the pier.
+func _sand() -> Vector3:
+	for a in 600:
+		var at := Vector3(cos(a * 0.05) * (26.0 + a * 0.02), 0, sin(a * 0.05) * (26.0 + a * 0.02))
+		at.y = world.terrain.height(at.x, at.z)
+		if at.y > 0.6 and at.y < 4.0 and world.terrain.slope(at.x, at.z) < 0.25 and not world.terrain.is_cut(at.x, at.z) and b._surface_under(at) == world.ground_at(at + Vector3.UP * 0.6):
+			return at
+	return Vector3.INF
+
+
+func _on_sand(sand: Vector3, x: float, z: float) -> Vector3:
+	var at := sand + Vector3(x, 0, z)
+	at.y = world.terrain.height(at.x, at.z)
+	return at
+
+
+func _ground_and_words() -> void:
+	var sand := _sand()
+	check(sand.is_finite(), "found a flat bit of beach for ground pieces")
+	if not sand.is_finite():
+		return
+	var copper := recipe_at("kiln", "copper")
+	b.load_state([
+		_row(1, "hand_crank", _on_sand(sand, 0, 0)),
+		_row(2, "shell_lamp", _on_sand(sand, 2.4, 0)),
+		_row(3, "kiln", _on_sand(sand, -2.6, 1.0), {"queue": [copper], "left": 9.0}),
+		_row(4, "spark_jar", _on_sand(sand, 0, 2.4), {"sparks": 90.0}),
+		_row(5, "wire_post", _on_sand(sand, 0.4, -2.2)),
+	])
+	grid.rebuild()
+	var one: Power.Grid = grid._grid_of[1]
+	check(grid._grid_of[2] == one and grid._grid_of[3] == one and grid._grid_of[4] == one, "a crank, lamp, kiln and jar on the sand share one grid")
+	grid.step(1.0, Clock.DAY * 0.92)
+	var kiln: Base.Piece = b.pieces[3]
+	check(PowerWords.station(grid, kiln) == "On sparks, 1.75× as fast", "a kiln drawing from the jar says it runs on sparks and how much faster")
+	check(grid.title(b.pieces[4]).begins_with("Spark jar, ") and grid.title(b.pieces[4]).ends_with(" of 180 sparks"), "a jar says how full it is")
+	check(grid.title(b.pieces[5]) == "Cable post, 0 of 4 cables", "a post says how many cables it has")
+	var jar_hint := grid.hint(b.pieces[4])
+	check(jar_hint.contains("Grid: makes 0, uses 3.8 sparks a second, jars ") and jar_hint.ends_with("Feeds a kiln and a shell lamp"), "a jar shows the grid at a glance and what it feeds: %s" % jar_hint.replace("\n", " | "))
+	check(kiln.parts.has("spark_bulb") and kiln.parts.spark_bulb.visible, "a station on a grid wears its spark bulb")
+	check(grid.hint(b.pieces[1]).begins_with("6 sparks a second while you hold it"), "an idle crank says what it makes")
+	var panels: Panels = main.hud.panels
+	panels.open("station", 3)
+	await wait(0.15)
+	var frame: Control = panels.get_child(0).get_child(0)
+	var lines := panels.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree())
+	var spark: Array = lines.filter(func(l: Label) -> bool: return l is PowerWords.Line)
+	var timed: Array = lines.filter(func(l: Label) -> bool: return l.text.ends_with(" s") and l.text.strip_edges().is_valid_int() == false and l.text.strip_edges().trim_suffix(" s").is_valid_int())
+	var inside: bool = not spark.is_empty() and frame.get_global_rect().encloses(spark[0].get_global_rect())
+	check(inside and spark[0].text.begins_with("On sparks") and not timed.is_empty() and timed[0].text.strip_edges() == "6 s" and frame.size == Vector2(900, 600), "the station window says it runs on sparks and how long a job takes now")
+	panels.close()
+	b.load_state([
+		_row(1, "kiln", _on_sand(sand, 0, 0), {"queue": [copper], "left": 9.0}),
+		_row(2, "printer", _on_sand(sand, 3.0, 0), {"queue": [recipe_at("printer", "tugboat")], "left": 16.0}),
+		_row(3, "shell_lamp", _on_sand(sand, 0, 3.0)),
+	])
+	me().teleport(sand + Vector3(0, 0, 30))
+	grid.step(1.0, Clock.DAY * 0.92)
+	check(PowerWords.station(grid, b.pieces[1]) == "By hand. Sparks would make it 1.75× as fast", "a kiln with no grid says what sparks would do")
+	check(PowerWords.station(grid, b.pieces[2]) == "Paused till someone comes close. Sparks would run it by itself, 2× as fast", "a printer left alone says why it stopped: %s" % PowerWords.station(grid, b.pieces[2]))
+	check(grid.hint(b.pieces[3]) == PowerWords.NO_GRID, "a lamp with nothing to draw from says how to fix it")
+	check(not b.pieces[1].parts.spark_bulb.visible, "a station with no sparks near has no bulb")
+	var night := 0.0
+	while Clock.sun(night) > -0.1:
+		night += 5.0
+	var was := Clock.now
+	Clock.now = night
+	b.load_state([_row(1, "sunflower_panel", _on_sand(sand, 0, 0))])
+	grid.step(1.0, night)
+	check(grid.title(b.pieces[1]) == "Sun flower, folded up for the night", "a sun flower at night says it's asleep")
+	Clock.now = was
+
+
 func recipe_at(kind: String, item: String) -> int:
 	for i in Items.RECIPES.size():
 		if Items.RECIPES[i].at == kind and Items.RECIPES[i].gives == item:
@@ -201,10 +281,27 @@ func _dock() -> void:
 	var last := Power.take(1, 100.0)
 	check(first == 2.0 and next == 1.0 and last == 1.0 and b.pieces[2].data.sparks == 0.0, "a code consumer gets only what exists and cannot go over its rate")
 	Power.KINDS.erase("table")
+	grid.invalidate()
 
 
 func _power_picker() -> void:
+	var heard: Array[String] = []
+	var listen := func(line: String) -> void: heard.append(line)
+	world.idea_message.connect(listen)
+	world._set_ideas(Ideas.bought.keys(), "first_sparks", Net.my_id())
+	world.idea_message.disconnect(listen)
+	check(heard.size() == 2 and heard[1].begins_with("Build a hand crank"), "buying First sparks says what to build first")
 	var panels: Panels = main.hud.panels
+	panels.open_idea("first_sparks")
+	await wait(0.15)
+	for id: String in Ideas.LIST:
+		var tip: String = Ideas.LIST[id].get("tip", "")
+		if tip:
+			panels._tell(tip)
+			var room: Label = panels._info
+			var wide := room.get_theme_font("font").get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, room.get_theme_font_size("font_size")).x
+			check(wide <= room.size.x, "the %s tip fits the ideas window" % id)
+	panels.close()
 	panels.tab = "Power"
 	panels.open("build")
 	await wait(0.15)
@@ -297,7 +394,7 @@ func _guest() -> void:
 	face(crank.pos + Vector3.UP * 0.7)
 	press("interact")
 	check(await until(func() -> bool: return grid._meters.get(crank.id, Vector4i.ZERO).x == 120, 9.0), "guest sees the same twelve-spark reading")
-	check(grid._meters.get(4, Vector4i.ZERO).y == 100 and grid.hint(crank).contains("Makes 12"), "guest sees the lit lamp and grid hint")
+	check(grid._meters.get(4, Vector4i.ZERO).y == 100 and grid.hint(crank).contains("Grid: makes 12"), "guest sees the lit lamp and grid hint")
 	await wait(3.0)
 	press("interact", false)
 	await wait(2.5)

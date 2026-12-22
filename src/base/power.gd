@@ -10,6 +10,7 @@ const MAX_WIRES := 400
 const WIRES_PER_POST := 4
 const STEP := 1.0
 const CRANK_LEASE := 1.05
+const GROUND := -1000            # stands in for a building: everything on the ground or sea floor
 
 # A station's speed is its full-power multiplier. Other draws are accessories.
 # Code-driven consumers use external = true and draw through take().
@@ -83,6 +84,7 @@ var _speeds := {}
 var _meters := {}                 # piece ID -> [tenths made, % served, % in jar, % work speed]
 var _totals := {}                 # grid ID -> [tenths made, tenths wanted, charge, capacity]
 var _flow := {}                   # wire -> % brightness
+var _hung := {}                   # wire -> visual_time it was hung, for the spark that runs along it
 var _balances := {}
 var _last_made := {}
 var _flow_dirty := false
@@ -110,7 +112,7 @@ func _ready() -> void:
 func clear() -> void:
 	if _active == self:
 		_active = null
-	for map: Dictionary in [devices, wires, _grids, _grid_of, _islands, _degree, _solar, _tide, _farms, _wet_work, _cranks, _last_action, _last_pulse, _spent, _rate, _speeds, _meters, _totals, _flow, _balances, _last_made, _sounds]:
+	for map: Dictionary in [devices, wires, _grids, _grid_of, _islands, _degree, _solar, _tide, _farms, _wet_work, _cranks, _last_action, _last_pulse, _spent, _rate, _speeds, _meters, _totals, _flow, _hung, _balances, _last_made, _sounds]:
 		map.clear()
 	_routes.clear()
 	_benches.clear()
@@ -192,6 +194,13 @@ static func _bucket(at: Vector3) -> Vector3i:
 	return Vector3i((at / REACH).floor())
 
 
+## The building a piece stands on. Pieces on the ground or the sea floor share one,
+## so a crank on the sand lights the lamp beside it.
+func _site(p: Base.Piece, parts: Dictionary) -> int:
+	var support := _support(p, parts)
+	return support if support != 0 else GROUND
+
+
 func _support(p: Base.Piece, parts: Dictionary) -> int:
 	if Pieces.LIST[p.kind].slot != "free":
 		return _root(parts, p.id) if parts.has(p.id) else 0
@@ -256,9 +265,7 @@ func rebuild() -> void:
 	for id: int in ids:
 		var p: Base.Piece = devices[id]
 		members[id] = id
-		var support := _support(p, structure)
-		if support == 0:
-			continue
+		var support := _site(p, structure)
 		var at := p.at()
 		var k := _bucket(at)
 		var buckets: Dictionary = close.get_or_add(support, {})
@@ -275,7 +282,7 @@ func rebuild() -> void:
 		var p: Base.Piece = devices[id]
 		if p.kind != "turbine":
 			continue
-		var buckets: Dictionary = close.get(_support(p, structure), {})
+		var buckets: Dictionary = close.get(_site(p, structure), {})
 		var lo := _bucket(p.pos - Vector3.ONE * Base.POWER_REACH)
 		var hi := _bucket(p.pos + Vector3.ONE * Base.POWER_REACH)
 		for x in range(lo.x, hi.x + 1):
@@ -350,8 +357,17 @@ func rebuild() -> void:
 	for wire: Vector2i in _flow.keys():
 		if not wires.has(wire):
 			_flow.erase(wire)
+	# A spark runs along a cable someone just hung, not along every cable as a world loads.
+	_hung.clear()
+	if wires.size() - old.size() <= 2:
+		for wire: Vector2i in wires:
+			if not old.has(wire):
+				_hung[wire] = visual_time
 	if old != wires:
 		_draw_wires()
+	for id: int in ids:
+		if PowerLooks.BULBS.has(devices[id].kind):
+			_bulb(devices[id])
 
 
 func _route(root: int, branches: Dictionary) -> void:
@@ -678,7 +694,7 @@ func cable_why(a: int, b: int) -> String:
 	var first: Base.Piece = base.pieces.get(a)
 	var last: Base.Piece = base.pieces.get(b)
 	if not is_port(first) or not is_port(last):
-		return "Aim at a cable post or a power box"
+		return PowerWords.not_an_end(first if not is_port(first) else last)
 	if a == b:
 		return "Pick a different post or box"
 	if not span_ok(first, last):
@@ -837,7 +853,7 @@ func _draw_wires() -> void:
 		var across := right.cross(Vector3.UP if absf(right.y) < 0.99 else Vector3.BACK).normalized()
 		var up := across.cross(right)
 		mm.set_instance_transform(wires[wire], Transform3D(Basis(way, up, across), a))
-		mm.set_instance_custom_data(wires[wire], Color(float(_flow.get(wire, 0)) * 0.01, 0, 0))
+		mm.set_instance_custom_data(wires[wire], Color(float(_flow.get(wire, 0)) * 0.01, _hung.get(wire, -100.0), 0))
 	_batch.multimesh = mm
 
 
@@ -893,7 +909,7 @@ func _send_changes(meters: PackedInt32Array, sums: PackedInt32Array, flows: Pack
 func _set_flow(wire: Vector2i, glow: int) -> void:
 	_flow[wire] = glow
 	if wires.has(wire) and _batch.multimesh != null:
-		_batch.multimesh.set_instance_custom_data(wires[wire], Color(glow * 0.01, 0, 0))
+		_batch.multimesh.set_instance_custom_data(wires[wire], Color(glow * 0.01, _hung.get(wire, -100.0), 0))
 
 
 func send_to(peer: int) -> void:
@@ -936,6 +952,8 @@ func _apply(id: int) -> void:
 	var p: Base.Piece = devices[id]
 	var row: Vector4i = _meters[id]
 	PowerLooks.reading(p, row, visual_time)
+	if PowerLooks.BULBS.has(p.kind):
+		_bulb(p)
 	if p.kind == "hand_crank":
 		if row.x > 0:
 			_sounds[id] = p
@@ -949,23 +967,23 @@ func dress(p: Base.Piece) -> void:
 	var cap: float = KINDS.get(p.kind, {}).get("store", 0.0)
 	var jar := roundi(100.0 * clampf(float(p.data.get("sparks", 0.0)) / cap, 0.0, 1.0)) if cap > 0.0 else 0
 	PowerLooks.reading(p, _meters.get(p.id, Vector4i(0, 0, jar, 0)), visual_time)
+	if PowerLooks.BULBS.has(p.kind):
+		_bulb(p)
 
 
-func hint(p: Base.Piece) -> String:
+func _bulb(p: Base.Piece) -> void:
 	var grid: Grid = _grid_of.get(p.id)
-	if grid == null or not _totals.has(grid.id):
-		return ""
-	var s: Vector4i = _totals[grid.id]
-	# An aquarium only has a lamp on the sparks.
-	if p.kind in ["tank", "aquarium"] and _meters.get(p.id, Vector4i.ZERO).y < 5:
-		return "No sparks for the lamp. The fish don't mind"
-	var bits := "Makes %s, uses %s sparks/s" % [_number(s.x), _number(s.y)]
-	if s.w > 0:
-		bits += ", jars %d%% full" % roundi(s.z * 100.0 / s.w)
-	if s.y > s.x:
-		var left := s.z * 10.0 / (s.y - s.x)
-		bits += ", about %s left" % ("%d min" % roundi(left / 60.0) if left >= 60.0 else "%d s" % roundi(left))
-	return bits
+	PowerLooks.bulb(p, grid != null and PowerWords.supplied(grid), _meters.get(p.id, Vector4i.ZERO))
+
+
+## The lines under the prompt: how this piece is doing and its grid at a glance.
+func hint(p: Base.Piece) -> String:
+	return PowerWords.hint(self, p)
+
+
+## The prompt for pieces known by name, with how they're doing.
+func title(p: Base.Piece) -> String:
+	return PowerWords.title(self, p)
 
 
 static func _number(tenths: int) -> String:

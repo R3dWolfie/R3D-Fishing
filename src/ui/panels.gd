@@ -493,7 +493,7 @@ func _recipes(col: VBoxContainer, station: String) -> void:
 		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times, id)), not Items.is_gear(r.gives))
 
 
-func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool) -> void:
+func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool, seconds := 0) -> void:
 	var idea := Ideas.for_recipe(r.gives)
 	if not Ideas.has(idea):
 		var b := Button.new()
@@ -536,6 +536,8 @@ func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable
 	costs.add_theme_constant_override("v_separation", 0)
 	words.add_child(costs)
 	var ok := _costs(costs, r.cost)
+	if seconds > 0:
+		costs.add_child(UiKit.label("  %d s" % seconds, 18, UiKit.INK.lightened(0.2), false))
 	if many:
 		var five := UiKit.button("x5")
 		five.custom_minimum_size = Vector2(46, 40)
@@ -556,11 +558,12 @@ func _station(col: VBoxContainer) -> void:
 	for i in Items.RECIPES.size():
 		var recipe: Dictionary = Items.RECIPES[i]
 		if recipe.at == p.kind:
-			_recipe_row(list, recipe, "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), not DiveGear.TOOLS.has(recipe.gives))
+			_recipe_row(list, recipe, "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), not DiveGear.TOOLS.has(recipe.gives), PowerWords.seconds(world.base.power, p, recipe))
 	var queue: Array = d.get("queue", [])
 	var boost: float = Power.KINDS.get(p.kind, {}).get("speed", 1.0)
 	if boost > 1.0 and Power.available():
-		_info.text = "With sparks, up to %s× as fast" % str(boost)
+		_info.text = "With sparks, up to %s as fast" % PowerWords.times(boost)
+		col.add_child(PowerWords.Line.new(world.base.power, p))
 	if world.base.idle(p) and (not Power.available() or not Power.KINDS.get(p.kind, {}).has("speed")):
 		col.add_child(UiKit.label(world.base.idle(p), 21, UiKit.CORAL.darkened(0.15), false))
 	var jobs := "Nothing running"

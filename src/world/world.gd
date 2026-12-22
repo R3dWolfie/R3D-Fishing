@@ -942,6 +942,11 @@ func _set_ideas(known: Array, bought := "", buyer := 0) -> void:
 		Sfx.play("jingle", -6.0)
 		Chat.heard.emit(0, "", line)
 		idea_message.emit(line)
+		# What to do first with it, for whoever bought it.
+		var tip: String = Ideas.LIST[bought].get("tip", "")
+		if tip and buyer == Net.my_id():
+			Chat.heard.emit(0, "", tip)
+			idea_message.emit(tip)
 
 
 @rpc("authority", "reliable", "call_local")

@@ -2,9 +2,19 @@
 
 Buy **First sparks** in Ideas. With the hammer out, open **Power** in the piece picker. Stand within 14 m of a workbench or printer to assemble a power piece. The hammer uses materials from your pack and nearby chests. Cables are made as you hang them.
 
+## From hand to sparks
+
+Every machine works by hand first. The kiln, saw bench, electronics bench and sewing table run on their own at their old speed. The filament winder, 3D printer, CNC router and lathe run while someone stands close, and pause when everyone walks away. Look at a machine and the line under its name says which: "By hand. Sparks would make it 1.75× as fast", or "Runs while you're close".
+
+Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. It then says "On sparks, 2× as fast, even with nobody here", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps, run the garden pump, the music box, the water filter, the scooter stand and the air bell.
+
+Looking at any spark piece shows its grid: what it makes and uses each second, how full the jars are, and for generators, jars, posts and switches what the grid feeds. A lamp or machine that gets nothing says why: not on a grid, the grid is out of sparks, the switch is off, or it waits for dusk.
+
+## Pieces
+
 Hold **Use** at the hand crank for 6 sparks per second. Two people can turn it together for 12. A sun flower needs open sky and makes up to 8. A sail wheel makes up to 9 in a good breeze. A tide wheel sits on the sea floor and makes up to 6.5. Deeper water and the current at the edge of the map help it turn.
 
-Pieces on touching parts of a building share sparks up to 7.5 m apart. You can extend that reach with another piece on the grid. The older wind turbine reaches 18 m on the same building. For a gap, pick **Copper cable**, click one post or power box, then click the next. Stand within reach of both ends. A cable spans up to 16 m and a post or box takes four. Pick the same two ends again to take down the cable and get the materials back.
+Pieces on touching parts of a building share sparks up to 7.5 m apart. Pieces on the ground or the sea floor count as one building, so a crank on the sand lights the lamp beside it. You can extend that reach with another piece on the grid. The older wind turbine reaches 18 m on the same building. For a gap, pick **Copper cable**. Every cable end nearby wears a soft ring: posts, generators, jars, switches and the filter. Click one, and a cable follows your aim, gold where it can hang and rose where it can't, with its length in the prompt. Then click the other end. Lamps and machines don't take cables; they share sparks with any end within 7.5 m. Stand within reach of both ends. A cable spans up to 16 m and an end takes four. Pick the same two ends again to take down the cable and get the materials back.
 
 The small and big jars hold 180 and 720 sparks. Any extra power fills them. When power runs low, lights dim and unattended machines slow or pause with their work saved. Look at a power piece for the grid's production, demand, charge, and estimated time left at the current rates.
 

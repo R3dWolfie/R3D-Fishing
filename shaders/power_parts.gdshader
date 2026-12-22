@@ -37,6 +37,9 @@ void vertex() {
 		VERTEX.y *= max(0.003, effect);
 	} else if (mode == 5.0) {
 		effect = mix(0.1, 0.65, effect * (1.0 - smoothstep(-0.04, 0.04, spark_sky.y)));
+	} else if (mode == 6.0) {
+		// A station's bulb breathes softly while sparks run the machine.
+		effect *= 0.8 + 0.2 * sin(spark_sky.x * 2.4 + MODEL_MATRIX[3].x * 1.7);
 	}
 }
 

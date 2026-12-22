@@ -57,7 +57,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 				k.box(Vector3(-0.62 + i * 0.25, 1.39, -0.32), Vector3(0.2, 0.16, 0.16), [Color("e2604f"), Color("4fa3a5"), Color("f7c23a"), PINK, Color("7fb34f"), Color("5f8fe0")][i])
 			k.box(Vector3(0.05, 0.94, 0.08), Vector3(0.5, 0.03, 0.36), Color("4fa3a5"))
 			k.box(Vector3(0.05, 0.98, 0.08), Vector3(0.24, 0.03, 0.18), Color("2f8f6a"))
-			k.box(Vector3(-0.55, 1.0, 0.0), Vector3(0.26, 0.18, 0.26), CASE)
+			_slab(k, Vector3(-0.55, 1.0, 0.0), 0.26, 0.26, 0.18, 0.07, CASE)
 			k.box(Vector3(-0.55, 1.02, 0.135), Vector3(0.12, 0.06, 0.02), MeshKit.glow(Color("7dffcf"), 0.8))
 			k.rod(Vector3(0.55, 0.92, -0.1), Vector3(0.62, 1.55, -0.1), 0.02, 0.02, 4, METAL)
 			k.rod(Vector3(0.62, 1.55, -0.1), Vector3(0.3, 1.62, 0.05), 0.02, 0.02, 4, METAL)
@@ -78,11 +78,12 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.rod(Vector3(0, 0, -0.12), Vector3(0, 0, 0.12), 0.23, 0.23, 12, PINK)
 		"printer":
 			_table(k, 1.1, 0.8, 0.5)
-			k.box(Vector3(0, 0.62, 0), Vector3(0.86, 0.2, 0.7), CASE)
+			_slab(k, Vector3(0, 0.62, 0), 0.86, 0.7, 0.2, 0.1, CASE)
 			k.box(Vector3(0.22, 0.62, 0.355), Vector3(0.26, 0.1, 0.02), MeshKit.glow(Color("7dd8ff"), 0.7))
 			for x: float in [-0.4, 0.4]:
-				k.box(Vector3(x, 1.12, -0.1), Vector3(0.07, 0.86, 0.07), CASE.lightened(0.12))
-			k.box(Vector3(0, 1.57, -0.1), Vector3(0.87, 0.08, 0.08), CASE.lightened(0.12))
+				k.rod(Vector3(x, 0.69, -0.1), Vector3(x, 1.57, -0.1), 0.042, 0.038, 8, CASE.lightened(0.12))
+				k.blob(Vector3(x, 1.57, -0.1), Vector3.ONE * 0.05, CASE.lightened(0.12), 4, 8)
+			k.rod(Vector3(-0.4, 1.57, -0.1), Vector3(0.4, 1.57, -0.1), 0.04, 0.04, 8, CASE.lightened(0.12))
 			k.rod(Vector3(0.0, 1.72, -0.16), Vector3(0.0, 1.72, -0.04), 0.2, 0.2, 10, PINK)
 			for z: float in [-0.17, -0.03]:
 				k.rod(Vector3(0, 1.72, z - 0.01), Vector3(0, 1.72, z + 0.01), 0.24, 0.24, 10, CREAM)
@@ -120,8 +121,8 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.rod(Vector3(0, 0.89, 0), Vector3(0, 0.9, 0), 0.18, 0.18, 10, pale)
 		"lathe":
 			_table(k, 1.9, 0.7, 0.72)
-			k.box(Vector3(-0.68, 1.0, 0), Vector3(0.4, 0.46, 0.42), Color("4fa3a5"))
-			k.box(Vector3(0.72, 0.95, 0), Vector3(0.26, 0.34, 0.3), Color("4fa3a5"))
+			_slab(k, Vector3(-0.68, 1.0, 0), 0.4, 0.42, 0.46, 0.1, Color("4fa3a5"))
+			_slab(k, Vector3(0.72, 0.95, 0), 0.26, 0.3, 0.34, 0.07, Color("4fa3a5"))
 			k.box(Vector3(0.05, 0.82, 0), Vector3(1.4, 0.06, 0.24), METAL)
 			k.rod(Vector3(0.44, 1.02, 0), Vector3(0.6, 1.02, 0), 0.02, 0.05, 6, METAL)
 			k.box(Vector3(0.0, 0.94, 0.22), Vector3(0.4, 0.05, 0.08), METAL)
@@ -133,10 +134,11 @@ static func build(k: MeshKit, kind: String) -> bool:
 				k.rod(Vector3(-0.3 + i * 0.15, 0, 0), Vector3(-0.15 + i * 0.15, 0, 0), r, [0.13, 0.08, 0.12, 0.06, 0.05][i], 8, pale if i % 2 else wood)
 		"sewing":
 			_table(k, 1.4, 0.7, 0.76)
-			k.box(Vector3(0.05, 0.86, 0), Vector3(0.62, 0.08, 0.24), CREAM)
-			k.box(Vector3(0.28, 1.03, 0), Vector3(0.14, 0.3, 0.18), CREAM)
-			k.box(Vector3(0.04, 1.16, 0), Vector3(0.6, 0.13, 0.17), CREAM)
-			k.box(Vector3(-0.2, 1.04, 0), Vector3(0.1, 0.16, 0.12), CREAM)
+			_slab(k, Vector3(0.05, 0.86, 0), 0.62, 0.24, 0.08, 0.08, CREAM)
+			_slab(k, Vector3(0.28, 1.03, 0), 0.14, 0.18, 0.3, 0.06, CREAM)
+			k.rod(Vector3(-0.24, 1.16, 0), Vector3(0.33, 1.16, 0), 0.075, 0.075, 12, CREAM)
+			k.blob(Vector3(-0.24, 1.16, 0), Vector3(0.05, 0.075, 0.075), CREAM, 4, 10)
+			k.rod(Vector3(-0.2, 0.96, 0), Vector3(-0.2, 1.12, 0), 0.045, 0.05, 8, CREAM)
 			k.rod(Vector3(0.38, 1.12, 0), Vector3(0.43, 1.12, 0), 0.11, 0.11, 10, copper)
 			k.rod(Vector3(0.1, 1.22, 0), Vector3(0.1, 1.34, 0), 0.05, 0.05, 7, PINK)
 			k.box(Vector3(-0.42, 0.84, 0.1), Vector3(0.42, 0.05, 0.4), Color("a07fd8"), Basis(Vector3.UP, 0.2))
@@ -346,12 +348,27 @@ static func build(k: MeshKit, kind: String) -> bool:
 	return true
 
 
+## A chubby work table: a rounded top with a soft step, round legs on little feet.
+## The top stays at h + 0.045, where the things being made sit.
 static func _table(k: MeshKit, w: float, d: float, h: float) -> void:
-	k.box(Vector3(0, h, 0), Vector3(w, 0.09, d), Pieces.PALE)
+	_slab(k, Vector3(0, h - 0.012, 0), w, d, 0.066, 0.1, Pieces.PALE.darkened(0.07))
+	_slab(k, Vector3(0, h + 0.022, 0), w - 0.035, d - 0.035, 0.046, 0.085, Pieces.PALE)
 	for x: float in [-0.5, 0.5]:
 		for z: float in [-0.5, 0.5]:
-			k.box(Vector3(x * (w - 0.16), h * 0.5, z * (d - 0.14)), Vector3(0.1, h, 0.1), Pieces.DARK)
-	k.box(Vector3(0, h * 0.3, 0), Vector3(w - 0.2, 0.05, d - 0.2), Pieces.WOOD)
+			var at := Vector3(x * (w - 0.2), 0, z * (d - 0.19))
+			k.rod(at + Vector3.UP * 0.03, at + Vector3.UP * (h - 0.04), 0.044, 0.056, 8, Pieces.DARK)
+			k.blob(at + Vector3.UP * 0.035, Vector3(0.07, 0.042, 0.07), Pieces.DARK.darkened(0.12), 3, 8)
+	_slab(k, Vector3(0, h * 0.3, 0), w - 0.24, d - 0.22, 0.05, 0.07, Pieces.WOOD)
+
+
+## A board with rounded corners.
+static func _slab(k: MeshKit, center: Vector3, w: float, d: float, h: float, r: float, color: Color) -> void:
+	k.box(center, Vector3(w - 2.0 * r, h, d), color)
+	k.box(center, Vector3(w, h, d - 2.0 * r), color)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var c := center + Vector3(sx * (w * 0.5 - r), 0, sz * (d * 0.5 - r))
+			k.rod(c - Vector3.UP * h * 0.5, c + Vector3.UP * h * 0.5, r, r, 10, color)
 
 
 static func _chair(k: MeshKit, up: float) -> void:

@@ -23,6 +23,10 @@ func _ready() -> void:
 		await preload("res://tests/ray_shots.gd").take(self, only)
 		finish()
 		return
+	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("sparks_")):
+		await preload("res://tests/spark_shots.gd").take(self, only)
+		finish()
+		return
 	if not only.is_empty() and Array(only).all(func(title: String) -> bool: return title.begins_with("walnut_") or title.begins_with("acorn_")):
 		await _walnut_shots()
 		finish()

@@ -23,6 +23,7 @@ class Station:
 	var recipe := {}
 	var dirty := true
 	var covered := false
+	var spin := 0.0                  # extra turns, so a machine on sparks moves faster too
 
 
 class Display extends Node3D:
@@ -238,6 +239,8 @@ func update(base: Base, delta: float) -> void:
 		if can_hear:
 			_sound(station, working)
 		var rate := (base.power.speed(p) if Power.available() else 1.0) * Rules.much("growth") if working else 0.0
+		if rate > 1.0:
+			station.spin += step * (rate - 1.0)
 		if not host and rate > 0.0:
 			p.data.left = maxf(0.0, p.data.get("left", r.seconds) - step * rate)
 		if not in_view:
@@ -301,7 +304,7 @@ func _sound(station: Station, working: bool) -> void:
 
 func render(station: Station, r: Dictionary, done: float, working: bool, now: float) -> void:
 	var p := station.piece
-	var t := now + p.id * 0.231
+	var t := now + p.id * 0.231 + station.spin
 	_machine(p, r, done, working, t)
 	if r.is_empty() and station.output.is_empty():
 		_drop(station)
