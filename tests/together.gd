@@ -288,8 +288,17 @@ func _host() -> void:
 	_mark("offer_all")
 	check(await until(func() -> bool: return Save.count("carrot") == 0, 8.0), "and all four go")
 
-	# Planks from the pack window, more than Hazel has room for.
+	# Looking at a friend, the left mouse is still for what's in the paw.
 	await _until_mark("all_done")
+	Save.give({"carrot": 1})
+	Save.food = 40.0
+	me().hold_item("carrot")
+	_look_at(hazel)
+	await _prompt("E  Hold out Carrot to Hazel")
+	await tap("reel")
+	check(await until(func() -> bool: return Save.count("carrot") == 0 and Save.food > 40.0, 3.0), "a snack is eaten while looking at a friend")
+
+	# Planks from the pack window, more than Hazel has room for.
 	Save.give({"plush": 1})
 	me().hold_item("plush")
 	_look_at(hazel)

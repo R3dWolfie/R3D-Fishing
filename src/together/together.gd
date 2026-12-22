@@ -140,6 +140,11 @@ func hands(h: Hands, delta: float) -> bool:
 func _with(h: Hands, friend: Player, delta: float) -> bool:
 	var p := h.player
 	var who := Net.name_of(friend.id)
+	# E and the right mouse are for the friend. The left mouse stays with what's in the
+	# paw: a snack, the scooter, or under water a breath for them.
+	if Controls.held("reel") or Controls.tapped("reel") or p.held_item == "air_bottle" and p.held == "item" and world.diving.wet(p):
+		_pressed = -1.0
+		return false
 	if hand_over.offers.has(friend.id):
 		var offer: Dictionary = hand_over.offers[friend.id]
 		h.prompt = "E  Take %s from %s" % [HandOver.words(offer.item, offer.n), who]
