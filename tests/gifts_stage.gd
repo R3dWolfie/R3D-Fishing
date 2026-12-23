@@ -5,7 +5,7 @@ extends Bot
 const PIER := Vector3(0.0, Scenery.DECK, -52.0)
 const HAZEL := 2
 const MOSS := 3
-const SCENES := ["papers", "patterns", "box", "own_box", "page", "own_present", "set_down", "tag", "hand_over", "unwrap", "unwrap_near", "own_unwrap", "neighbour", "tree", "tree_night", "tree_things",
+const SCENES := ["site_top", "papers", "patterns", "box", "own_box", "page", "own_present", "set_down", "tag", "hand_over", "unwrap", "unwrap_near", "own_unwrap", "neighbour", "tree", "tree_night", "tree_things",
 	"records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow", "willow_gifts", "coco", "coco_open", "coco_eyes", "coco_chair"]
 
 var folder := ""
@@ -526,6 +526,22 @@ func _deck_dusk() -> void:
 	_beside(PIER + Vector3(-0.7, 1.7, 5.2), PIER + Vector3(0.1, 1.15, -0.8), 48.0)
 	await wait(0.9)
 	await _snap("deck_dusk")
+	world.together.snug.rows.clear()
+	Clock.now = Clock.DAY * 0.3
+
+
+## The picture at the top of the website: everybody sits on the right, the download card is on the left.
+func _site_top() -> void:
+	Clock.now = Clock.DAY * 0.775
+	_outside()
+	world.base.load_state([_piece(1, "flag_post", PIER + Vector3(-1.55, 0, -3.4)), _piece(2, "flag_post", PIER + Vector3(1.55, 0, -3.4)), _piece(3, "flag_post", PIER + Vector3(-1.55, 0, 1.6)), _piece(4, "flag_post", PIER + Vector3(1.55, 0, 1.6)),
+		_string_piece(5, PIER + Vector3(-1.5, 2.2, 1.6), PIER + Vector3(1.5, 2.2, -3.4), 0), _string_piece(6, PIER + Vector3(1.5, 2.2, 1.6), PIER + Vector3(-1.5, 2.2, -3.4), 2),
+		_piece(7, CosyCorner.NEST, PIER + Vector3(-0.35, 0, -0.9)), _piece(8, WinterTree.KIND, PIER + Vector3(1.05, 0, -2.1), 0.4, {"hung": HUNG}), _standing(9, PIER + Vector3(0.95, 0, -0.55), 6, 3, PI - 0.4, "Hazel", "Moss")])
+	_sit([HAZEL, MOSS], 7)
+	world.together.snug.rows[7] = [HAZEL, MOSS]
+	_beside(PIER + Vector3(0.2, 1.7, 5.4), PIER + Vector3(-2.0, 1.2, -0.8), 44.0)
+	await wait(0.9)
+	await _snap("site_top")
 	world.together.snug.rows.clear()
 	Clock.now = Clock.DAY * 0.3
 
