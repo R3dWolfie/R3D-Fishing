@@ -292,7 +292,7 @@ func _seat(kind: String, id: int, at: Vector3, yaw := 0.0, data := {}) -> Array:
 func _sit_two(id: int) -> void:
 	var piece: Base.Piece = world.base.pieces[id]
 	snug.rows[id] = [HAZEL, MOSS]
-	var turn := Snug.piece_turn(piece)
+	var turn := world.together.snug.piece_turn(piece)
 	for i in 2:
 		var who: int = [HAZEL, MOSS][i]
 		var x := Snug.half(piece.kind) * (i * 2 - 1)

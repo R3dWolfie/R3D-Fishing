@@ -465,7 +465,7 @@ func _at(p: Player, at: Vector3, yaw: float) -> void:
 
 func _seat(p: Player, id: int, side := 0.0) -> void:
 	var piece: Base.Piece = base.pieces[id]
-	var turn := Snug.piece_turn(piece)
+	var turn := world.together.snug.piece_turn(piece)
 	var homely := piece.kind in Homely.SEAT_IN or piece.kind in RoomFurniture.SEAT_IN
 	var at := Homely.seat_pose(piece, world) if homely else piece.pos + Vector3(0, float(Pieces.LIST[piece.kind].seat) - 0.34, 0.02).rotated(Vector3.UP, piece.yaw)
 	_at(p, at + Vector3(side, 0, 0).rotated(Vector3.UP, piece.yaw), turn)
@@ -838,7 +838,7 @@ func _own(kind: String, id: int) -> void:
 	main.hud._root.visible = false
 	me().rest_paws()
 	var piece: Base.Piece = base.pieces[id]
-	me().teleport(piece.pos + Vector3(0, 0.1, 1.2).rotated(Vector3.UP, Snug.piece_turn(piece) + PI))
+	me().teleport(piece.pos + Vector3(0, 0.1, 1.2).rotated(Vector3.UP, world.together.snug.piece_turn(piece) + PI))
 	await wait(0.3)
 	me().sit(piece)
 	await wait(0.8)

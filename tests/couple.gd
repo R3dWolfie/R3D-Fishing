@@ -609,7 +609,7 @@ func _against_the_back() -> void:
 		await wait(0.1)
 		var piece: Base.Piece = world.base.pieces[id]
 		# The game turns them the way the seat goes: a bench has its back at +Z, a sofa at -Z.
-		var behind := signf(-Vector3.FORWARD.rotated(Vector3.UP, Snug.piece_turn(piece)).z)
+		var behind := signf(-Vector3.FORWARD.rotated(Vector3.UP, world.together.snug.piece_turn(piece)).z)
 		var back := 0.0
 		for node: Node in piece.node.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D

@@ -116,6 +116,7 @@ var _paws: Paws
 var _shadow: Critter
 var _facing := 0.0               # which way our own body stands, a little behind the eyes
 var _sway := HandSway.new()
+var _elbow_room := 1.0           # below 1 when a wall or a counter is right in front of what we hold
 var dive := DiveMotion.new(self)
 
 
@@ -1280,8 +1281,12 @@ func _process(delta: float) -> void:
 		var moving := not asleep and not sitting and riding == null and (companion == null or not companion.mounted)
 		_sway.step(delta, Vector2(yaw, pitch), pace if moving else Vector3.ZERO, moving and (deck.landed if afoot else is_on_floor()), moving and swimming)
 		var much: float = Settings.now.sway
-		_grip.position = _sway.offset.value.limit_length(0.14) * much
+		_elbow_room = lerpf(_elbow_room, _hand_room(), 1.0 - exp(-14.0 * delta))
+		if absf(_elbow_room - 1.0) < 0.002:
+			_elbow_room = 1.0
+		_grip.position = _sway.offset.value.limit_length(0.14) * much * _elbow_room
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
+		_grip.scale = Vector3.ONE * _elbow_room
 		_camera(delta)
 		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
@@ -1346,6 +1351,21 @@ func _seat_kind() -> String:
 		return ""
 	var on: Base.Piece = world.base.pieces.get(world.together.snug.row_of(id))
 	return on.kind if on != null else ""
+
+
+## A tool in front of a counter went right into it. Closer to the eye and as much smaller it looks
+## the same and fits in between. The rod keeps its size: its line starts at the tip.
+func _hand_room() -> float:
+	if held == "rod" or asleep or riding != null or not is_inside_tree():
+		return 1.0
+	var space := get_world_3d().direct_space_state
+	var room := 1.0
+	for reach: Vector3 in [Vector3(0.30, -0.34, -0.86), Vector3(0.22, -0.02, -0.92)]:
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_transform * reach, World.SOLID, [get_rid()])
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			room = minf(room, maxf(0.3, camera.global_position.distance_to(hit.position) / reach.length() * 0.92))
+	return room
 
 
 ## Our own body under our own eyes, for when we look down, and the shadow it throws.

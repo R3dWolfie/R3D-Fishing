@@ -331,7 +331,7 @@ func _physics_process(delta: float) -> void:
 ## Looking down over an edge with nothing else to do: sit there, beside a friend if one does.
 func edge_hands(h: Hands) -> bool:
 	var p := h.player
-	if p.pitch > -0.52 or not p.is_on_floor() or p.swimming or p.building() or p.held not in ["hand", "rod", "item"] or p.angler.state != Angler.State.IDLE or p.boat() != null:
+	if together.world.me == null or p.pitch > -0.52 or not p.is_on_floor() or p.swimming or p.building() or p.held not in ["hand", "rod", "item"] or p.angler.state != Angler.State.IDLE or p.boat() != null:
 		return false
 	if _look_wait <= 0.0:
 		_look_wait = 0.12

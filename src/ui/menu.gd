@@ -5,7 +5,7 @@ extends CanvasLayer
 
 const SIZE := Vector2(900, 600)
 ## The keys worth knowing on day one. The rest is under Settings, Controls.
-const KEYS := ["reel", "interact", "log", "pick_piece", "take_down", "turn", "last_tool", "map", "lamp", "bait", "up", "down", "sprint", "chat", "voice", "photo"]
+const KEYS := ["reel", "interact", "log", "pick_piece", "take_down", "turn", "put_away", "map", "lamp", "bait", "call", "point", "up", "down", "sprint", "chat", "voice"]
 
 var shop := ModShop.new()
 var _root := Control.new()
@@ -863,6 +863,8 @@ func _pause() -> void:
 		var names: Array = Net.roster.keys().map(func(id: int) -> String: return Net.name_of(id))
 		var who := UiKit.label("%d of %d here: %s" % [names.size(), int(Net.rule("max_players")), ", ".join(names)], 20, UiKit.INK, false)
 		who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		who.max_lines_visible = 2             # a full world has more names than room
+		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		right.add_child(who)
 		if multiplayer.is_server():
 			var at := UiKit.label("Your address is hidden, see Settings, Online" if Settings.now.hide_addresses else "Friends join: " + " or ".join(_addresses()), 20, UiKit.SEA.darkened(0.3), false)
