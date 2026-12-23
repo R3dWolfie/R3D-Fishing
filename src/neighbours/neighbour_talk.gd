@@ -278,8 +278,10 @@ func _chat(peer: int, id: int, text: String, stock: Array, fish := "") -> void:
 		picks.append(_reply("Come along", "follow"))
 	if int(days.get("gift_day", 0)) != Clock.day() and not stock.is_empty():
 		picks.append(_reply("Offer a present", "gifts", 0))
+	if not neighbours.world.cafe.staff.row_of(id).is_empty():
+		picks.append(_reply("About work", "cafe_work"))      # one of yours: src/cafe/cafe_staff.gd
 	var wish := _wish_index(who)
-	if wish >= 0 and int(days.get("wish_day", 0)) != Clock.day():
+	if wish >= 0 and picks.size() < 4 and int(days.get("wish_day", 0)) != Clock.day():
 		var label := "Check the wish" if int(days.get("asked", 0)) == Clock.day() else "Any little wishes?"
 		picks.append(_reply(label, "wish", wish))
 	_card(peer, id, who, row.name, text, picks, false, stock, fish)
@@ -439,6 +441,8 @@ func _answer(serial: int, which: int, payment: String) -> void:
 			_chat(peer, id, _banter(peer, neighbours.homes[id], session.fish, int(days.turn)), session.stock, session.fish)
 		"gifts":
 			_gift_picks(peer, id, who, session, int(pick.value))
+		"cafe_work", "cafe_thank", "cafe_letgo", "cafe_sure":
+			neighbours.world.cafe.staff.talk_about(self, peer, id, pick.action, session)
 		"give":
 			_gift(peer, id, pick.value, payment, session)
 		"wish":

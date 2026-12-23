@@ -1,0 +1,126 @@
+# Your own restaurant
+
+![A busy evening: guests at the tables, plates on the pass, a fire in the corner](restaurant/evening.webp)
+
+You catch it, you cook it, and people row over to eat it. All it takes is a sign, a table and something you cooked. Everything after that can wait, or be left alone for ever.
+
+## The first five minutes
+
+![The first guest on the beach, waiting for grilled fish](restaurant/first.webp)
+
+1. Buy **A restaurant** in the Home row of Ideas, $60. Nothing has to come before it.
+2. Put the **sign** down. It asks for the next thing, and the hammer has it ready: a table, a stool, a campfire.
+3. Cook something. A grilled fish will do.
+4. Hold it up to the sign and click. That puts it on the menu and opens the place.
+5. Somebody rows over, sits down and thinks of their dish. Hold it and click them.
+6. Take the plate, and the coins with it.
+
+A table and a seat you already have count too, as long as they stand within 16 m of the sign: in a hut, on a deck, on an island or in glass rooms under the sea. **E** on the sign closes the place and opens it again. Leave it open, and guests come every morning until dark.
+
+## A shell for happy guests
+
+Happy guests bring shells to your sign, and every shell brings one new thing. They never go away again.
+
+| Shells | What it brings |
+|---|---|
+| 1, from your first guest | **the pass**: plates stay warm on it, and it has a till |
+| 2 | **the menu board**: your own prices, names and today's special |
+| 3 | **bigger boats** with three or four friends, and the fish lantern |
+| 4 | **guests from the islands**, and a full moon dinner on the last evening of every week |
+| 5 | **the pearl tank**, with two snails and a crab. They work here. Nobody in it is on the menu |
+
+The hammer only shows what you've earned.
+
+## Later, if you like
+
+### Guests
+
+![Barnaby would like crab cakes](restaurant/order.webp)
+
+They're neighbours, travellers and, in time, islanders. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come up through the hatch or the pool in your floor. Say hello with **E**, and they tell you what they like.
+
+Nobody is ever cross. Somebody who waits long yawns. Somebody who waits very long comes back another day.
+
+Hearts float up when they've eaten. Good cooking makes the most of them. Their kind of food, a friendly word, a [cosy room](walls/README.md#cosy-rooms) and not waiting long help too. Now and then somebody leaves a parcel.
+
+### The pass
+
+Put finished plates on it and take them with **E**. You can cook ahead: guests like to order what they see there. A cake or pie turns into plates by itself. Click a plate with a slice of lemon, a flower or some kale to dress it up. The ice at the end is for cold plates: click things onto it, then take the plate.
+
+Coins go in the till now, and pile up in front of it. **E** takes yours. With friends, the price of a dish is for whoever cooked it and the tip for whoever served it.
+
+### The menu board
+
+![Chalk pictures, names and prices](restaurant/board.webp)
+
+Hold a dish up and click, and it's on the menu. Look at a line to change its price, give the dish your own name, make it today's special or wipe it off. Lower prices bring more people. A small menu stands on every table by itself.
+
+Without a board the sign holds three dishes. A fourth takes the place of the first.
+
+### The kitchen
+
+![Orders over the stove while Fig works the pan](restaurant/kitchen.webp)
+
+Orders hang over a stove as cards with a picture of the dish and what goes in. **E** on a card starts it. Cooking is the cooking you know: chop, fry, stir, bake.
+
+Five plates are at home in a restaurant:
+
+| Plate | Where | What goes in |
+|---|---|---|
+| Shoreline platter | pan | crab, shrimps, mussels, lemon |
+| Harbour skewers | pan | Grumpfish, sweetcorn, honey |
+| Chowder in a loaf (two) | the ice | a whole bread loaf, any soup |
+| Butterbelly on ice | the ice | Butterbelly, lemon, sea salt |
+| Berries in a shell | the ice | cherry, coconut, honey |
+
+![The five plates](restaurant/dishes.webp)
+
+### Neighbours who work with you
+
+![Dew brings plates to the tables](restaurant/help.webp)
+
+**Helping paws** ($240 in Ideas) comes when there's more to do than you have paws. Hold one of these out to a neighbour who lives with you and click:
+
+| Hand them | And they |
+|---|---|
+| a serving tray | bring plates to the guests |
+| a prep pan | cook what's ordered, from your chests |
+| a dish cloth | clear the tables |
+| a hand bell | greet guests and call boats in |
+
+They put on an apron and come when the sign says open. They get better with practice. At night they're paid from the till, $12 to $24 a day, and go home. **About work** in a talk thanks them or lets them go, and you get the tray back.
+
+With somebody who cooks and somebody who serves, the place looks after itself while you fish. It's always better when you're there: more guests come, and they tip twice as much when you serve.
+
+The same idea brings a **long stove** for two cooks and an **icebox** that takes fish straight from your box. The tray, the cloth and the bell work in your own paws too: two plates at once, a whole table in one go, and the next boat a bit sooner.
+
+![The same place in glass rooms under the sea](restaurant/under.webp)
+
+## What it brings in
+
+Measured with the tests' bot over one day of 14 minutes, every dish three stars, compared with a bot that is good at fishing. What a guest pays is what went into the dish plus the work, so the numbers for the restaurant are on top of what the ingredients are worth.
+
+| | A minute | |
+|---|---|---|
+| Fishing at 4 m | $33 | |
+| Fishing at 18 m | $77 | a longer line |
+| Fishing at 28 m | $122 | the longest line |
+| Fishing at 42 m | $183 | and glow bait |
+| Farm stand, only three star dishes | up to $27 | by itself, one sale a minute or so |
+| The first day, only grilled fish | about $42 | 17 guests |
+| A new restaurant, dishes from a stove | about $58 | 17 guests, one busy pair of paws |
+| With two shells | about $69 | 20 guests |
+| With five shells | about $100 | 25 to 28 guests, too many to cook for alone |
+| Two shells, you're away | about $26 | 13 guests, one cook and one to serve, after wages |
+
+An island story pays $20 to $25 once, a fish wish somewhat more than the shop.
+
+
+## How it works
+
+Code is in `src/cafe/`. The host runs every restaurant four times a second: `cafe.gd` keeps them and answers requests, `cafe_guests.gd` moves guests, `cafe_staff.gd` the people who work. A step of a guest is one plan with times on the shared clock, as for neighbours, so nothing is sent while somebody walks. `cafe_site.gd` finds the tables and seats from the pieces' own data: any table with a seat facing it counts, so new furniture joins by itself. A table from a mod only needs `"table": true` or "table" in its id. `cafe_menu.gd` reads the dishes from the cookbook, the oven and the campfire. Nobody comes to a place without a player near it or people on duty. There are at most 7 guests in one place and 16 in a world.
+
+Plates, coins, parcels and tools change hands through the kitchen's own receipts, so a refused or repeated request never costs anything. The till adds up what each player has had from it in this world, and the player's pack keeps the same number. Only the difference is paid. Without a till, each part is paid out at once.
+
+- `flock /tmp/r3d-fishing-coop.lock tools/test.sh cafe` plays somebody new from the shop to the first paid guest and counts presses, windows and words, then runs every part alone, and then a host and a guest. `--solo` leaves out the pair.
+- `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant cafe` takes the pictures. `cafe:evening,board` takes some of them.

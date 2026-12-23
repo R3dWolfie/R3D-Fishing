@@ -209,6 +209,7 @@ static func _static_init() -> void:
 	DeckData.install_items(LIST)
 	SubFittings.install(LIST)
 	SeaPower.install(LIST)
+	LIST.merge(CafeData.ITEMS)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -356,6 +357,8 @@ static func _build(id: String) -> ArrayMesh:
 	if AnimalModels.item(k, id):
 		return k.commit()
 	if Honey.jar(k, id) or BeeWear.item(k, id) or Larder.shape(k, id) or FindLooks.item(k, id):
+		return k.commit()
+	if CafeLooks.item(k, id):
 		return k.commit()
 	if SmoresLooks.item(k, id) or BakeLooks.item(k, id):
 		return k.commit()

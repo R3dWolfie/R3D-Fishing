@@ -30,6 +30,8 @@ Point at a dish in the pack to see what eating it does and for how long, like "Q
 
 Kale, radishes, sweetcorn and lemons have dishes of their own: **Kale and potato soup** (pot), **Salted kale crisps** with sea salt (pan), **Honey radishes** (pan), **Corn fritters** with an egg (pan) and **Honey lemon tea** (pot), which is more drink than food.
 
+Five plates are made for guests, and taste just as good at home: **Shoreline platter** and **Harbour skewers** in the pan, and three that need no fire, put together on the ice of a restaurant's pass. [Your own restaurant](RESTAURANT.md) has them all, with an icebox that keeps fish as fillets and order cards over the stove.
+
 ## At the table
 
 ![Four different dishes on a round dinner table](cooking/table-for-four.webp)

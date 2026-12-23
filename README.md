@@ -134,6 +134,8 @@ The map and the goal: `docs/MAP.md`, with the way down to all four lens pieces.
 
 Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. Under water it takes one thing near your rooms, a leaf in the sun, a cap on a warm spring or a pot of scraps, and the whole home lights up. [Electricity](docs/POWER.md) covers all of it, cables, the workshop, and power for mods.
 
+[Your own restaurant](docs/RESTAURANT.md) covers opening one with a sign, a table and something you cooked, the guests who row over, and what every shell brings.
+
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
 [Decks and piers](docs/DECKS.md) covers walkways, rails, rod holders and the other things for fishing, umbrellas, rugs you drag to size, and painting a whole set at once.
@@ -198,6 +200,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh subs             # the Hazelnut, fittings, sparks aboard, who fits in (add --coop for a host and a guest)
     tools/test.sh subtools         # the Walnut's claw, drill and fish bowl, alone and over ENet
     tools/test.sh deep             # the way to all four lens pieces, the Smoker Field and the Well; --coop with a friend
+    tools/test.sh cafe             # a restaurant: building it, guests, the board, the pass, staff, under the sea, saves, and two players
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus

@@ -4,6 +4,7 @@ extends Node3D
 const RIDE := 0.14                # how high their boat sits on the water
 
 var who: String
+var look := {}                    # for somebody who isn't one of the neighbours
 var world: World
 var plan: Dictionary
 var critter: Critter
@@ -29,8 +30,9 @@ func _ready() -> void:
 		set_process(false)
 		return
 	critter = Critter.new()
-	critter.look = NeighbourPeople.outfit(who)
+	critter.look = look if not look.is_empty() else NeighbourPeople.outfit(who)
 	critter.scale = Vector3.ONE * 0.83
+	critter.process_priority = 20      # after whoever tells it what to do with its paws
 	critter.world_animation = true
 	critter.animation_offset = float(NeighbourPeople.PEOPLE.keys().find(who)) * 0.83
 	add_child(critter)
@@ -39,7 +41,7 @@ func _ready() -> void:
 	speech.head = critter.head
 	speech.critter = critter
 	add_child(speech)
-	var row: Dictionary = NeighbourPeople.PEOPLE[who]
+	var row: Dictionary = NeighbourPeople.PEOPLE.get(who, {"dye": 14})
 	for key: String in ["case", "can", "broom", "rod"]:
 		var gear := NeighbourLooks.prop(key, row.dye if key == "case" else 0)
 		critter.hand.add_child(gear)
@@ -95,6 +97,10 @@ func _process(delta: float) -> void:
 		var settle := smoothstep(0.0, 0.48, NeighbourPose.elapsed(plan) - times[-1])
 		at = at.lerp(NeighbourPose.rest_at(pose, world), settle)
 		turn = lerp_angle(turn, furniture.yaw + (PI if sleeping else 0.0), settle)
+		if plan.has("rest"):               # at a table: their own bit of the bench, turned to the plate
+			var table_way: Vector3 = plan.face
+			at = (pose.at as Vector3).lerp(plan.rest, settle)
+			turn = atan2(-table_way.x, -table_way.z)
 	if rowing or afloat:
 		at.y = Ocean.height(at.x, at.z) + RIDE
 		height = 0.32

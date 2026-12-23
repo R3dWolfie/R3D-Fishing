@@ -13,6 +13,7 @@ const STEPS := [
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
 	{"id": "friend", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
 	{"id": "kinds", "name": "Catch 8 kinds of fish", "tip": "The fish log in your pack says where and when each kind bites"},
+	{"id": "cafe", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
 	{"id": "ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
 	{"id": "lens2", "name": "Bring back two lens pieces", "tip": "The lighthouse window says where the pieces went. The ring on the map shows the next one"},
 	{"id": "walnut", "name": "Build the Walnut", "tip": "The Submarine idea opens a dock for the Walnut. It dives where your air runs out"},
@@ -32,6 +33,7 @@ static func done(world: World, id: String) -> bool:
 		"sparks": return machine_on_sparks(world)
 		"friend": return float(Save.tally.get("friend", 0)) > 0.0
 		"kinds": return Save.log_book.size() >= KINDS
+		"cafe": return Save.cafe_served > 0 or world.cafe.places.values().any(func(r: Dictionary) -> bool: return int(r.served) > 0)
 		"ribbon": return _has_ribbon()
 		"lens2": return world.goal.count() >= 2 or world.goal.burning
 		"walnut": return _has_ship(world, Ship.WALNUT)

@@ -510,7 +510,7 @@ func _shop_day() -> void:
 	check(FishNotes.where(world, cave).begins_with("Only in the caves"), "the log sends cave fish hunters to the caves")
 	var isle := FishDB.ids().find("seam_fin")
 	check(isle < 0 or FishNotes.where(world, isle).begins_with("In the shallows by"), "island fish are found by an island")
-	check(FishNotes.uses(FishDB.ids().find("grumpfish"))[0] == "Cooks into Grumpfish hash", "the log says what a grumpfish cooks into")
+	check(FishNotes.uses(FishDB.ids().find("grumpfish"))[0].begins_with("Cooks into Grumpfish hash"), "the log says what a grumpfish cooks into")
 	check(FishNotes.kinds_text().ends_with("of %d kinds" % FishDB.LIST.size()), "the log counts every kind")
 	Save.bag = kept[0]
 	Save.money = kept[1]

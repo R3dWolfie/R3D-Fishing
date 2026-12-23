@@ -48,9 +48,9 @@ func shift_times(list: Array, by: float) -> void:
 	for row: Array in list:
 		var data: Dictionary = row[6]
 		match row[1]:
-			"stove":
+			"stove", KitchenRules.LONG:
 				_shift(data, ["fire_start", "fire_until"], by)
-				for lane: String in ["pan", "pot"]:
+				for lane: String in KitchenRules.lanes(row[1]):
 					_shift(data.get(lane, {}), ["flip_at", "stir_at"], by)
 			"chopping_board":
 				_shift(data.get("board", {}), ["cut_at"], by)
@@ -181,6 +181,8 @@ func _exchange(id: int, action: String, lane: String, item: String, spot: int, s
 
 
 func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary, fish: Dictionary) -> String:
+	if lane in CafeData.LANES:              # the pass, a guest's table, somebody who comes to work: src/cafe
+		return base.world.cafe.apply(peer, p, action, lane, item, spot, reply, fish)
 	var who: Player = base.world.players[peer]
 	if action in ["load", "fuel", "serve"] and who.held_item != item:
 		return "Hold it in your paws"
@@ -188,7 +190,7 @@ func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String
 		return BakeRules.apply(self, peer, p, action, lane, item, spot, reply, fish)
 	match action:
 		"fuel":
-			if p.kind != "stove" or lane != "fire" or not Cookbook.FUEL.has(item):
+			if not KitchenRules.is_stove(p.kind) or lane != "fire" or not Cookbook.FUEL.has(item):
 				return "The stove takes wood or charcoal"
 			if float(p.data.get("fire_until", 0.0)) - Clock.now > 108.0:
 				return "The fire has enough fuel"
@@ -208,7 +210,7 @@ func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String
 				if not Items.LIST.has(Cookbook.chopped(raw)):
 					return "This ingredient goes in whole"
 				p.data.board = {"id": raw, "cuts": 0, "fish": paid_fish}
-			elif p.kind == "stove" and lane in ["pan", "pot"]:
+			elif lane in KitchenRules.lanes(p.kind):
 				if not KitchenRules.can_add(p, lane):
 					return "Serve this batch first"
 				KitchenRules.add(p, lane, raw, raw != item)
@@ -237,7 +239,7 @@ func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String
 				if item.begins_with("catch:"):
 					reply.fish = b.get("fish", {})
 				reply.hold = true
-			elif p.kind == "stove" and lane in ["pan", "pot"]:
+			elif lane in KitchenRules.lanes(p.kind):
 				if item.is_empty() or item != KitchenRules.output(p, lane):
 					return "Look again before serving"
 				var dish: String = Items.LIST[item].dish
@@ -299,6 +301,8 @@ func _complete(world_key: String, reply: Dictionary) -> void:
 		if not dish.is_empty():
 			Save.kitchen_learned[dish] = true
 			base.said.emit(Items.name_of(item) + "  " + "★".repeat(Items.LIST[item].stars))
+		if reply.get("tray", false):
+			base.world.cafe.hands.trayed(item)
 		if reply.get("hold", false) and base.world.me != null:
 			base.world.me.hold_item(item)
 		if reply.get("company", false):
@@ -400,7 +404,7 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 			b.cuts = cuts + 1
 			b.cut_at = Clock.now
 		"flip":
-			if p.kind != "stove" or lane != "pan":
+			if not KitchenRules.is_pan(lane) or not lane in KitchenRules.lanes(p.kind):
 				return
 			var v := KitchenRules.get_vessel(p, lane)
 			var a := KitchenRules.age(p, v)
@@ -409,10 +413,10 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 			v.flip_heat = a
 			v.flip_at = Clock.now
 		"stir":
-			if p.kind != "stove" or lane != "pot" or not is_finite(phase) or absf(phase) > PI or not _stir(peer, p, phase, now):
+			if not KitchenRules.is_pot(lane) or not lane in KitchenRules.lanes(p.kind) or not is_finite(phase) or absf(phase) > PI or not _stir(peer, p, lane, phase, now):
 				return
 		"card":
-			if p.kind != "stove" or card.length() > 32 or not Cookbook.DISHES.has(card):
+			if not KitchenRules.is_stove(p.kind) or card.length() > 32 or not Cookbook.DISHES.has(card):
 				return
 			p.data.card = card
 		_:
@@ -420,16 +424,16 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 	base._tell(p)
 
 
-func _stir(peer: int, p: Base.Piece, phase: float, now: float) -> bool:
-	var v := KitchenRules.get_vessel(p, "pot")
+func _stir(peer: int, p: Base.Piece, lane: String, phase: float, now: float) -> bool:
+	var v := KitchenRules.get_vessel(p, lane)
 	var a := KitchenRules.age(p, v)
 	if v.is_empty() or not KitchenRules.lit(p) or a > KitchenRules.POT_DONE:
 		return false
 	var previous: Dictionary = _motion.get(peer, {})
 	var step := 0.0
-	if previous.get("id") == p.id and now - float(previous.at) <= 0.8 and float(previous.get("heat", 0.0)) <= a:
+	if previous.get("id") == p.id and previous.get("lane") == lane and now - float(previous.at) <= 0.8 and float(previous.get("heat", 0.0)) <= a:
 		step = wrapf(phase - float(previous.phase), -PI, PI)
-	_motion[peer] = {"id": p.id, "at": now, "phase": phase, "heat": a}
+	_motion[peer] = {"id": p.id, "lane": lane, "at": now, "phase": phase, "heat": a}
 	if absf(step) >= 0.14 and absf(step) <= 2.5:
 		var turn := float(v.get("stir_arc", 0.0)) + step
 		if absf(turn) >= TAU:
@@ -457,6 +461,8 @@ func _allowed(peer: int, key: String, now: float, gap: float) -> bool:
 
 
 func _reach(peer: int, p: Base.Piece, lane: String, spot := -1) -> bool:
+	if lane in CafeData.LANES:
+		return base.world.cafe.near(peer, p, lane, spot)
 	var who: Player = base.world.players.get(peer)
 	if who == null or p == null or who.swimming or who.sitting:
 		return false
@@ -471,10 +477,12 @@ func _reach(peer: int, p: Base.Piece, lane: String, spot := -1) -> bool:
 			if spot < 0 or spot >= spots.size():
 				return false
 			local = spots[spot]
-		"pan", "pot", "fire", "card":
-			if p.kind != "stove":
+		"pan", "pot", "pan2", "pot2", "fire", "card":
+			if not KitchenRules.is_stove(p.kind):
 				return false
-			local = {"pan": KitchenRules.PAN, "pot": KitchenRules.POT, "fire": KitchenRules.FIRE, "card": KitchenRules.CARD}[lane]
+			local = KitchenRules.lane_at(p.kind, lane)
+			if not local.is_finite():
+				return false
 		_:
 			local = BakeRules.lane_at(p, lane)
 			if not local.is_finite():

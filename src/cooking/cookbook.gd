@@ -2,7 +2,7 @@ class_name Cookbook
 ## Stable dish and ingredient IDs also serve as stack IDs.
 
 const FIELDS := ["kitchen_learned", "kitchen_payment"]
-const PIECES := ["stove", "chopping_board", "dinner_table"] + Baking.PIECES
+const PIECES := ["stove", "chopping_board", "dinner_table", "long_stove"] + Baking.PIECES
 const SURFACES := ["table", "dinner_table", "kitchen", "workbench", "sewing", "solder_bench"]
 const FOODS := {
 	"potato": Color("e5ba78"), "tomato": Color("eb6547"), "pumpkin": Color("ffa04c"),
@@ -59,9 +59,21 @@ const DISHES := {
 	"grape_prawns": ["Shrimps on sea grapes", "pan", ["sea_grapes", "shrimp"], "lungs", "prawns", "6fc79b", "f79a7c"],
 	"roe_barley": ["Roe on pearl barley", "pan", ["pearl_barley", "roe"], "eyes", "cakes", "f6dfd8", "ff9d45"],
 	"reef_pot": ["Reef supper", "pot", ["sea_grapes", "noodle_kelp", "pearl_barley", "mussel"], "full", "shells", "a7a65e", "5a659a"],
+	# Plates for guests. "slab" ones need no fire: they're put together on the ice of a restaurant's
+	# pass (src/cafe/cafe_pass.gd), where "soup" is any soup and a loaf is a whole one.
+	"shore_platter": ["Shoreline platter", "pan", ["crab", "shrimp", "mussel", "lemon"], "full", "platter", "e8785a", "f6d34a"],
+	"harbour_skewers": ["Harbour skewers", "pan", ["catch:grumpfish", "sweetcorn", "honey"], "grip", "bigskewers", "dc8f5e", "f6cf4f"],
+	"bread_bowl": ["Chowder in a loaf", "slab", ["bake:bread_loaf", "soup"], "full", "loaf", "f2d79c", "f6efd7"],
+	"ice_plate": ["Butterbelly on ice", "slab", ["catch:butterbelly", "lemon", "sea_salt"], "lungs", "ice", "f2b632", "f6d34a"],
+	"berry_shell": ["Berries in a shell", "slab", ["cherry", "coconut", "honey"], "legs", "berries", "c22f48", "ecad3f"],
 	"mixed_pan": ["Mixed pan", "pan", [], "full", "hash", "d5a05d", "a7b966"],
 	"odd_stew": ["Odd stew", "pot", [], "full", "cubes", "ad855e", "e0ab76"],
 }
+
+## Dishes the stove makes, for its card. The rest have their own place.
+static func on_stove() -> Array:
+	return DISHES.keys().filter(func(key: String) -> bool: return DISHES[key][1] in ["pan", "pot"])
+
 
 static func ingredient(id: String) -> String:
 	return id.trim_prefix("chopped_")

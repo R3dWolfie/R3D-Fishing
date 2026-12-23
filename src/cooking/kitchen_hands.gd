@@ -8,6 +8,7 @@ var using_kitchen := false
 var hit := Vector3.ZERO
 var _stir_pot := 0
 var _drop_pot := 0
+var _pot_lane := ""               # which of a stove's pots we're at: another one starts afresh
 var _drop_at := 0.0
 var _drop_item := ""
 var _place := MeshInstance3D.new()
@@ -71,7 +72,7 @@ func mouse(motion: Vector2) -> bool:
 
 
 func use(p: Base.Piece, delta: float) -> bool:
-	using_kitchen = p != null and (p.kind in ["chopping_board", "stove"] or p.kind in Baking.PIECES)
+	using_kitchen = p != null and (p.kind == "chopping_board" or KitchenRules.is_stove(p.kind) or p.kind in Baking.PIECES)
 	baking.look(p, delta)
 	_place.hide()
 	_ghosts.visible = not Controls.clean
@@ -84,7 +85,8 @@ func use(p: Base.Piece, delta: float) -> bool:
 	if _ghost_check <= 0.0:
 		_ghost_check = 0.4
 		_guide_ghosts(kitchen)
-	if p == null or who.swimming or (p.kind != "stove" or lane != "pot"):
+	if p == null or who.swimming or not KitchenRules.is_stove(p.kind) or not KitchenRules.is_pot(lane) or _pot_lane != lane:
+		_pot_lane = lane
 		_stir_pot = 0
 		_drop_pot = 0
 	if p == null or who.swimming or who.building():
@@ -99,9 +101,9 @@ func use(p: Base.Piece, delta: float) -> bool:
 	if p.kind == "chopping_board":
 		_board(p, item, left, take, kitchen)
 		return true
-	if p.kind == "stove":
+	if KitchenRules.is_stove(p.kind):
 		if Controls.tapped("pick_piece"):
-			var known: Array = Cookbook.DISHES.keys().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key))
+			var known: Array = Cookbook.on_stove().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key))
 			if known.is_empty():
 				hands._say("Cook something to learn its recipe")
 			else:
@@ -120,11 +122,11 @@ func use(p: Base.Piece, delta: float) -> bool:
 					TidyHands.fetch(hands, Cookbook.FUEL.keys(), take)       # out of the pack or a chest close by
 			"card":
 				hands.prompt = p.parts.card_text.text.replace("\n", "  ·  ")
-				var found := Cookbook.DISHES.keys().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)).size()
-				hands.prompt += "\n%d of %d recipes found" % [found, Cookbook.DISHES.size()]       # always one more to look for
+				var found := Cookbook.on_stove().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)).size()
+				hands.prompt += "\n%d of %d recipes found" % [found, Cookbook.on_stove().size()]       # always one more to look for
 				hands.keys = "RMB  Next known recipe"
 				_guide = p.id
-			"pan", "pot":
+			"pan", "pot", "pan2", "pot2":
 				_vessel(p, item, raw, left, take, kitchen)
 		return true
 	if p.kind in Cookbook.SURFACES:
@@ -193,7 +195,7 @@ func _table(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitche
 func _vessel(p: Base.Piece, item: String, raw: String, left: bool, take: bool, kitchen: Kitchen) -> void:
 	var v := KitchenRules.get_vessel(p, lane)
 	var age := KitchenRules.age(p, v)
-	var pan := lane == "pan"
+	var pan := KitchenRules.is_pan(lane)
 	var label := "Pan" if pan else "Pot"
 	var meal := KitchenRules.output(p, lane)
 	var lit := KitchenRules.lit(p)
@@ -261,7 +263,7 @@ func _stir(p: Base.Piece, kitchen: Kitchen) -> void:
 	if _send_phase and Clock.now - _sent > 0.165:
 		_sent = Clock.now
 		_send_phase = false
-		kitchen.work(p, "stir", "pot", _spoon.angle())
+		kitchen.work(p, "stir", lane, _spoon.angle())
 
 
 func _guide_ghosts(kitchen: Kitchen) -> void:

@@ -512,3 +512,17 @@ def sea_farm():
 
 
 sea_farm()
+
+
+def cafe():
+    """A small brass counter bell, tapped once with a paw."""
+    r = np.random.default_rng(41)
+    x = t(1.25); ring = np.zeros(len(x))
+    for ratio, loud, fade in ((1.0, 1.0, 0.36), (2.01, 0.45, 0.24), (2.98, 0.3, 0.15), (4.23, 0.16, 0.08)):
+        ring += loud * np.sin(2 * np.pi * 1174.7 * ratio * x + 0.4 * ratio) * env(x, 0.002, fade)
+    ring *= 1.0 + 0.10 * np.sin(2 * np.pi * 5.6 * x)
+    tap = 0.35 * band(r.uniform(-1, 1, len(x)), 900, 5200) * env(x, 0.001, 0.010)
+    save("cafe_bell", ring + tap, 0.42)
+
+
+cafe()

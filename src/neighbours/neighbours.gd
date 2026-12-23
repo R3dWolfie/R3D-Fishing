@@ -393,7 +393,7 @@ func _berth(goal: Vector3) -> Dictionary:
 					or world.base.kind_in(Base.key(c - Vector3i.UP, 1)) == "pod":
 					clear = false
 					break
-			if clear and not walk.route(pier, goal).is_empty():
+			if clear and world.cafe.guests._berth_free(water) and not walk.route(pier, goal).is_empty():
 				return {"pier": pier, "dock": water, "sea": from}
 	return {}
 
@@ -475,6 +475,9 @@ func _step(id: int) -> void:
 
 
 func chat_pause(id: int, peer: Player) -> void:
+	if world.cafe.staff.busy(id):
+		world.cafe.staff.pause(id, world.isles.player_pos(peer))      # they put the plates down for a moment
+		return
 	var record: Dictionary = homes[id]
 	var plan: Dictionary = record.plan
 	var pose := NeighbourPose.read(plan)
@@ -707,7 +710,7 @@ func _seat(record: Dictionary, room: Dictionary, inside: bool) -> Base.Piece:
 
 
 func _seat_free(seat: Base.Piece, record: Dictionary) -> bool:
-	if seat == null:
+	if seat == null or world.cafe.keeps(seat.id):
 		return false
 	for player: Player in world.players.values():
 		if player.sitting and world.isles.player_pos(player).distance_squared_to(seat.pos) < 1.0:

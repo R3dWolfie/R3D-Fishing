@@ -101,6 +101,35 @@ if [ "$name" = pack ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = cafe ]; then
+	# Somebody new opens one, then everything part by part, then a cook and somebody who serves: tools/test.sh cafe [--solo]
+	run_cafe() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" "res://tests/${scene:-cafe}.tscn" -- --save="$tmp/$log.json" --role="$role" --sync="$tmp" $part >"$tmp/$log.log" 2>&1
+	}
+	bad=0
+	logs="first"
+	log=first; part=; scene=cafe_first; run_cafe solo --fixed-fps 60 || bad=1
+	scene=
+	for part in rules build board visit range pass_ kindness people helpers party under elsewhere saves; do
+		log=$part; part=--part=$part; logs="$logs $log"
+		run_cafe solo --fixed-fps 60 || bad=1
+	done
+	part=
+	if [ "${1:-}" != --solo ]; then
+		log=host; run_cafe host & host=$!
+		log=guest; run_cafe guest || bad=1
+		wait "$host" || bad=1
+		logs="$logs host guest"
+	fi
+	for log in $logs; do
+		echo "== cafe, $log"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$log.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = together ]; then
 	# Alone, then a host, a guest, and a third who joins halfway.
 	run_together() {

@@ -169,14 +169,14 @@ func _solo() -> void:
 	await _fuel()
 	check(KitchenRules.lit(stove) and Save.count("wood") == 0, "wood lights the stove through its door")
 	var good := 0
-	for id: String in Cookbook.DISHES:
+	for id: String in Cookbook.on_stove():          # cold plates are made at a restaurant's pass: tests/cafe.gd
 		if await _dish(id):
 			good += 1
 			if not id in ["glowcap_omelette", "honey_butterbelly", "mixed_pan"]:
 				var meal := Cookbook.meal(id, 3)
 				if Save.take({meal: 1}):
 					base.ask(chest.id, "put", {"paid": {meal: 1}})
-	check(good == Cookbook.DISHES.size(), "made all %d dishes through the inputs, including both fallback dishes" % Cookbook.DISHES.size())
+	check(good == Cookbook.on_stove().size(), "made all %d dishes through the inputs, including both fallback dishes" % Cookbook.on_stove().size())
 	await _ratings()
 	await _packed_pan()
 	await _receipts_and_saves()
@@ -336,7 +336,7 @@ func _receipts_and_saves() -> void:
 	_find_pieces()
 	Save.load_file()
 	check(base.save_state() == snapshot and base.kitchen.journal == journal, "world save preserves fire, a half-cut carrot, raw pot, plate, chest and receipts")
-	check(Save.kitchen_learned.size() == Cookbook.DISHES.size() and Save.count(Cookbook.meal("mixed_pan", 2)) == 1, "player save preserves learned recipes and rated stacks")
+	check(Save.kitchen_learned.size() == Cookbook.on_stove().size() and Save.count(Cookbook.meal("mixed_pan", 2)) == 1, "player save preserves learned recipes and rated stacks")
 	base.ask(chest.id, "get", {"items": {stored: 1}})
 	check(Save.count(stored) == 1, "three-star food returns from a chest unchanged")
 	await _take(table, KitchenRules.spots(table)[3])

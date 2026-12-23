@@ -50,6 +50,14 @@ static func build(k: MeshKit, kind: String) -> bool:
 			_pan(k, PAN_FOOD - Vector3.UP * 0.031)
 			_pot(k, POT_FOOD - Vector3.UP * 0.226)
 			_card(k)
+		KitchenRules.LONG:
+			_long_stove(k)
+			for lane: String in KitchenRules.lanes(kind):
+				if KitchenRules.is_pan(lane):
+					_pan(k, food_at(kind, lane) - Vector3.UP * 0.031)
+				else:
+					_pot(k, food_at(kind, lane) - Vector3.UP * 0.226)
+			_card(k)
 		"chopping_board":
 			_board(k)
 		"dinner_table":
@@ -109,6 +117,42 @@ static func _stove(k: MeshKit) -> void:
 	Homely._soft(k, hinge + swing * Vector3(0.123, 0.024, 0.043), Vector3(0.098, 0.054, 0.05), 0.025, BRASS, swing)
 	for x: float in [-0.45, 0.44]:
 		Homely._hoop(k, Vector3(x, 0.926, 0.08), 0.277, 0.025, IRON, Basis.IDENTITY, 20)
+
+
+## Where the food lies in a pan or a pot.
+static func food_at(kind: String, lane: String) -> Vector3:
+	var at := PAN_FOOD if KitchenRules.is_pan(lane) else POT_FOOD
+	return at if kind != KitchenRules.LONG else Vector3(KitchenRules.LONG_X[lane], at.y, at.z)
+
+
+## A long clay hearth for a busy kitchen: one fire behind two doors, room for four on top.
+static func _long_stove(k: MeshKit) -> void:
+	for x: float in [-1.16, -0.4, 0.4, 1.16]:
+		for z: float in [-0.30, 0.30]:
+			k.blob(Vector3(x, 0.086, z), Vector3(0.162, 0.102, 0.143), CLAY.darkened(0.32), 6, 12)
+	Homely._soft(k, Vector3(0, 0.50, 0), Vector3(2.90, 0.80, 1.16), 0.30, CLAY)
+	RoundLooks._board(k, Vector3(0, 0.855, 0), Vector3(2.92, 0.135, 1.20), 0.42, 0.06, SALT)
+	for i in 25:
+		var x := -1.26 + i * 0.105
+		k.blob(Vector3(x, 0.735, 0.573), Vector3(0.018, 0.030, 0.019), CLAY.lightened(0.31), 4, 7)
+		if i % 2 == 0:
+			k.blob(Vector3(x, 0.684, 0.576), Vector3(0.019, 0.014, 0.016), BRASS.darkened(0.26), 4, 7)
+	for side: float in [-1.0, 1.0]:
+		var door := Vector3(side * 0.62, 0.397, 0.571)
+		Homely._cushion(k, door, Vector3(0.715, 0.55, 0.132), IRON.darkened(0.15))
+		Homely._cushion(k, door + Vector3.BACK * 0.073, Vector3(0.585, 0.426, 0.042), Color("38272e"))
+		Homely._soft(k, door + Vector3(0, -0.247, 0.081), Vector3(0.61, 0.067, 0.179), 0.029, IRON)
+		for x: float in [-0.25, 0.25]:
+			k.blob(door + Vector3(x, 0.127, 0.12), Vector3.ONE * 0.038, BRASS, 5, 9)
+		for i in 3:
+			k.blob(door + Vector3(-0.14 + 0.13 * i, -0.133, 0.108), Vector3(0.112, 0.048, 0.043), Color("633c37").lightened(i * 0.08), 5, 10)
+		var hinge := door + Vector3(side * 0.351, 0.0, 0.02)
+		var swing := Basis(Vector3.UP, -0.68 * side)
+		Homely._cushion(k, hinge + swing * Vector3(side * 0.11, 0, 0), Vector3(0.26, 0.43, 0.082), IRON, swing)
+		Homely._soft(k, hinge + swing * Vector3(side * 0.123, 0.024, 0.043), Vector3(0.098, 0.054, 0.05), 0.025, BRASS, swing)
+	CafeLooks.scallop(k, Vector3(0, 0.34, 0.585), 0.17, 0.022, SALT)
+	for lane: String in KitchenRules.LONG_X:
+		Homely._hoop(k, Vector3(KitchenRules.LONG_X[lane], 0.926, 0.08), 0.277, 0.025, IRON, Basis.IDENTITY, 20)
 
 
 static func _pan(k: MeshKit, at: Vector3) -> void:
@@ -206,16 +250,23 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 		cloth.set_instance_shader_parameter("kitchen_pose", Vector4(0, 0, p.id, 0))
 	else:
 		base._mesh(root, Pieces.plain(p.kind))
-	if p.kind == "stove":
+	if KitchenRules.is_stove(p.kind):
 		base.kitchen.stoves[p.id] = p
-		_round_shape(body, Vector3(0, 0.495, 0), 0.895, 0.84, 0.63)
-		_pick(base, p, root, "fire", Vector3(0.0, 0.40, 0.62), Vector3(0.715, 0.56, 0.13))
-		_pick(base, p, root, "pan", KitchenRules.PAN, Vector3(0.65, 0.125, 0.61))
-		_pick(base, p, root, "pot", KitchenRules.POT, Vector3(0.59, 0.277, 0.56))
+		var long := p.kind == KitchenRules.LONG
+		if long:
+			base._block(body, Vector3(0, 0.46, 0), Vector3(2.86, 0.92, 1.12))
+		else:
+			_round_shape(body, Vector3(0, 0.495, 0), 0.895, 0.84, 0.63)
+		_pick(base, p, root, "fire", Vector3(0.0, 0.40, 0.62), Vector3(2.0 if long else 0.715, 0.56, 0.13))
+		for lane: String in KitchenRules.lanes(p.kind):
+			_pick(base, p, root, lane, KitchenRules.lane_at(p.kind, lane), Vector3(0.65, 0.125, 0.61) if KitchenRules.is_pan(lane) else Vector3(0.59, 0.277, 0.56))
 		_pick(base, p, root, "card", Vector3(0, 1.19, -0.44), Vector3(0.58, 0.40, 0.11))
 		var flame := base._mesh(root, _cached("fire", _flames), move())
-		flame.position = Vector3(0, 0.31, 0.692)
+		flame.position = Vector3(-0.62 if long else 0.0, 0.31, 0.692)
 		p.parts.flame = flame
+		if long:
+			p.parts.flame2 = base._mesh(root, _cached("fire", _flames), move())
+			p.parts.flame2.position = Vector3(0.62, 0.31, 0.692)
 		var label := Label3D.new()
 		label.position = Vector3(0, 1.196, -0.398)
 		label.rotation.x = -0.12
@@ -229,9 +280,9 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		root.add_child(label)
 		p.parts.card_text = label
-		for lane: String in ["pan", "pot"]:
+		for lane: String in KitchenRules.lanes(p.kind):
 			var fill := Node3D.new()
-			fill.position = PAN_FOOD if lane == "pan" else POT_FOOD
+			fill.position = food_at(p.kind, lane)
 			root.add_child(fill)
 			p.parts[lane] = fill
 	elif p.kind == "chopping_board":
@@ -364,7 +415,7 @@ static func dress(base: Base, p: Base.Piece) -> void:
 	if p.kind in Baking.PIECES:
 		BakeLooks.dress(base, p)
 		return
-	if p.kind == "stove":
+	if KitchenRules.is_stove(p.kind):
 		_dress_stove(base, p)
 	elif p.kind == "chopping_board":
 		_dress_board(base, p)
@@ -413,6 +464,11 @@ static func _dress_stove(base: Base, p: Base.Piece) -> void:
 	flame.visible = end >= Clock.now - 0.8
 	flame.set_instance_shader_parameter("cooking", Vector4(1, 0, 0, end))
 	flame.set_instance_shader_parameter("kitchen_pose", Vector4(0, 0, p.id, 0))
+	if p.parts.has("flame2"):
+		var other: MeshInstance3D = p.parts.flame2
+		other.visible = flame.visible
+		other.set_instance_shader_parameter("cooking", Vector4(1, 0, 0, end))
+		other.set_instance_shader_parameter("kitchen_pose", Vector4(0, 0, p.id + 3, 0))
 	var card: String = d.get("card", "")
 	var label: Label3D = p.parts.card_text
 	var text := "Kitchen\nrecipes"
@@ -420,7 +476,7 @@ static func _dress_stove(base: Base, p: Base.Piece) -> void:
 		text = Cookbook.DISHES[card][0] + "\n" + ("Pan" if Cookbook.DISHES[card][1] == "pan" else "Pot")
 	if label.text != text:
 		label.text = text
-	for lane: String in ["pan", "pot"]:
+	for lane: String in KitchenRules.lanes(p.kind):
 		_dress_vessel(base, p, lane)
 
 
@@ -436,7 +492,7 @@ static func _dress_vessel(base: Base, p: Base.Piece, lane: String) -> void:
 			_fill(base, root, food, lane)
 	if food.is_empty():
 		return
-	var pan := lane == "pan"
+	var pan := KitchenRules.is_pan(lane)
 	var flip := float(v.get("flip_at", -100.0))
 	var last_flip: float = root.get_meta("flip", -100.0)
 	root.set_meta("flip", flip)
@@ -469,8 +525,8 @@ static func _dress_vessel(base: Base, p: Base.Piece, lane: String) -> void:
 
 
 static func _fill(base: Base, root: Node3D, food: Array, lane: String) -> void:
-	var pan := lane == "pan"
-	var key := lane + str(food)
+	var pan := KitchenRules.is_pan(lane)
+	var key := ("pan" if pan else "pot") + str(food)
 	if not _batches.has(key):
 		if _batches.size() >= 96:
 			_batches.erase(_batches.keys()[0])
@@ -575,14 +631,14 @@ static func ambience(stoves: Dictionary, camera: Camera3D) -> float:
 	var nearest: Base.Piece
 	var distance := 12.0
 	for p: Base.Piece in stoves.values():
-		if not KitchenRules.lit(p) or not (p.data.has("pan") or p.data.has("pot")):
+		if not KitchenRules.lit(p) or not KitchenRules.lanes(p.kind).any(func(lane: String) -> bool: return p.data.has(lane)):
 			continue
 		var d := p.pos.distance_to(camera.global_position)
 		if d < distance:
 			nearest = p
 			distance = d
 	if nearest != null:
-		var pan := nearest.data.has("pan")
+		var pan := nearest.data.has("pan") or nearest.data.has("pan2")
 		Sfx.play_at("kitchen_sizzle" if pan else "kitchen_bubble", nearest.pos + Vector3.UP, -12.5, 1.0, 12.0)
 		return 1.24 if pan else 1.43
 	return 0.45

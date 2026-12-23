@@ -35,7 +35,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name"]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish"]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -51,7 +51,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind not in ["sign", "animal_name"]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
+		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish"]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
@@ -188,6 +188,7 @@ func _show() -> void:
 		"sand": _sand_shapes()
 		"map": _map()
 		"give": GivePage.fill(self)
+		"cafe_name", "cafe_dish": CafePanels.fill(self)
 		"letters":
 			var letters := _list(_window("Letters"))
 			IsleLetters.fill(letters, world.isles, id)
@@ -683,6 +684,8 @@ func _build() -> void:
 			continue
 		if not world.neighbours.knows(piece):
 			continue
+		if not world.cafe.need_shells(piece).is_empty():
+			continue                    # a restaurant brings these one by one
 		var idea := Ideas.for_piece(piece)
 		var isle_lock := not world.isles.knows_plan(piece)
 		var locked := not Ideas.has(idea) or isle_lock

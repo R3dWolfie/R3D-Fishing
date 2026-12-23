@@ -172,12 +172,15 @@ func _physics_process(delta: float) -> void:
 		prompt = island
 		if Controls.tapped("interact"):
 			return
+	var cafe := player.world.cafe.hands
+	if cafe.people(self):
+		return
 	var neighbours := player.world.neighbours.talk
 	var hello := neighbours.hands(player)
 	if hello.is_empty():
 		hello = player.world.neighbours.visits.hands(player)
 	if not hello.is_empty():
-		prompt = hello
+		prompt = hello + cafe.tail
 		if Controls.tapped("interact"):
 			return
 	if piece != null and piece.kind == NeighbourPeople.MAT:
@@ -188,6 +191,8 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			neighbours.collect(piece.id)
 			return
+	if cafe.piece(self, piece):
+		return
 	if cooking.use(piece, delta):
 		return
 	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
@@ -228,7 +233,7 @@ func _physics_process(delta: float) -> void:
 			return
 	if piece == null and player.world.springs.hands(self):
 		return
-	if BeeWear.use_held(self):
+	if BeeWear.use_held(self) or cafe.ring_held(self):
 		return
 	if player.held == "item" and Controls.tapped("reel"):
 		player.eat_held()

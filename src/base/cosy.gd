@@ -21,15 +21,15 @@ const WANTS := {
 }
 ## On the Willow nothing hangs on the walls, so a window does instead.
 const WANTS_ABOARD := {"walls": "a window"}
-const LIGHTS := NeighbourRoom.LIGHTS + ["paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP, SeaPower.JELLY, "clam_light"]
+const LIGHTS := NeighbourRoom.LIGHTS + ["paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP, SeaPower.JELLY, "clam_light", CafeData.LANTERN]
 const TABLES := ["cove_table", "table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
-const FIRES := ["fireplace", "stove", DeepData.KETTLE, SeaPower.BASKET]
+const FIRES := ["fireplace", "stove", KitchenRules.LONG, DeepData.KETTLE, SeaPower.BASKET]
 const SOFT := ["rug", "cushion_table", "deck_rug", "floor_cushions"]
 const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",
 	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign"]
 const GREEN := NeighbourRoom.PLANTS + ["wall_plant", "grow_shelf"]
 const KEEPSAKES := ["trophy", "tank", "aquarium", "figurine", "bookshelf", "book_ledge", "plush", "tugboat",
-	"music_box", "sea_glass_chime", "keepsake_shelf"]
+	"music_box", "sea_glass_chime", "keepsake_shelf", CafeData.TANK]
 const WINDOWS := ["window", "round_window", "glass_wall"]
 ## What NeighbourRoom says when the space around a bed isn't a room yet.
 const OPEN := ["The room needs a floor", "It needs a roof over the bed", "A wall is missing around the room", "The room needs a roof"]

@@ -34,6 +34,17 @@ The world keeps its neighbours, their houses and the plans you've learned. Heart
 
 ![Neighbours around the campfire at dusk](neighbours/evening-fire.webp)
 
+## Working with you
+
+If you have [a restaurant](RESTAURANT.md#neighbours-who-work-with-you), hold out a serving tray, a prep pan, a dish cloth or a hand bell to a neighbour and they work there: serve, cook, clear or greet. Each is good at something. They're paid from the till, go home at night, and still have time to talk. Neighbours who don't work there come to eat now and then.
+
+| Good at | Who |
+|---|---|
+| Cooking | Fig, Mica, Brine, Pike |
+| Serving | Brisk, Stamp, Sol, Vesper |
+| Clearing | Reed, Tansy, Dew, Dune, Briar |
+| Greeting | Kip, Nell, Wisp |
+
 ## Visits by boat
 
 Somebody who doesn't live with you rows over every day or so, between morning and late afternoon, when it isn't raining.

@@ -152,6 +152,7 @@ static func _static_init() -> void:
 	LIST.merge(ReefPlanter.PIECES)
 	LIST.merge(GrowShelf.PIECES)
 	LIST.merge(SeaAnimals.PIECES)
+	LIST.merge(CafeData.PIECES)
 	Cosy.add_about(LIST)
 
 
@@ -271,7 +272,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
-	if SeaFarmLooks.build(k, kind):
+	if SeaFarmLooks.build(k, kind) or CafeLooks.build(k, kind):
 		return
 	if KitchenLooks.build(k, kind):
 		return

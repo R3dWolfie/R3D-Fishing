@@ -666,7 +666,7 @@ static func _cap(k: MeshKit) -> void:
 	s.ring(Vector3(0, 0.19, 0), Vector2(0.73, 0.73), 0.085, CREAM)
 	for i in 18:
 		var a := TAU * i / 18.0
-		s.ball(Vector3(cos(a) * 0.735, 0.185, sin(a) * 0.735), Vector3(0.075, 0.085, 0.075), CREAM if i % 2 else ROSE.lightened(0.1), Basis.IDENTITY, 5)
+		s.ball(Vector3(cos(a) * 0.735, 0.185, sin(a) * 0.735), Vector3(0.075, 0.085, 0.075) * (1.05 if i % 2 else 1.0), CREAM if i % 2 else ROSE.lightened(0.1), Basis.IDENTITY, 5)
 	# Its face, front and centre.
 	for x: float in [-1.0, 1.0]:
 		var at := _on_cap(0.36 * x, 0.72)
@@ -675,7 +675,7 @@ static func _cap(k: MeshKit) -> void:
 	s.arc(_on_cap(0.0, 0.60), Vector2(0.05, 0.036), PI, TAU, 0.014, INK, 6)
 	# A spout like a teapot's.
 	s.limb(Vector3(0.50, 0.72, 0), Vector3(0.70, 0.92, 0), 0.10, 0.075, COPPER.darkened(0.04), true, 10)
-	s.limb(Vector3(0.70, 0.92, 0), Vector3(0.66, 1.06, 0), 0.075, 0.07, COPPER, true, 10)
+	s.limb(Vector3(0.70, 0.92, 0), Vector3(0.66, 1.06, 0), 0.079, 0.07, COPPER, true, 10)      # a little wider, or the elbow flickers
 	s.ring(Vector3(0.65, 1.10, 0), Vector2(0.075, 0.075), 0.026, BRASS)
 	# And a handle on the other side, where a cable goes.
 	var handle: Array[Vector3] = [Vector3(-0.52, 0.52, 0)]

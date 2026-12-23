@@ -13,6 +13,37 @@ const PAN := Vector3(-0.45, 0.98, 0.14)
 const POT := Vector3(0.44, 1.04, 0.08)
 const CARD := Vector3(0, 1.13, -0.38)
 const BOARD := Vector3(0, 0.10, 0)
+## The long stove: two pans and two pots over one fire. Its lanes are told apart by their number.
+const LONG := "long_stove"
+const LONG_X := {"pan": -0.98, "pan2": -0.28, "pot": 0.42, "pot2": 1.06}
+
+
+static func is_stove(kind: String) -> bool:
+	return kind == "stove" or kind == LONG
+
+
+static func lanes(kind: String) -> Array:
+	return ["pan", "pan2", "pot", "pot2"] if kind == LONG else (["pan", "pot"] if kind == "stove" else [])
+
+
+static func is_pan(lane: String) -> bool:
+	return lane.begins_with("pan")
+
+
+static func is_pot(lane: String) -> bool:
+	return lane.begins_with("pot")
+
+
+## Where to aim for one of a stove's places.
+static func lane_at(kind: String, lane: String) -> Vector3:
+	if lane == "fire":
+		return FIRE
+	if lane == "card":
+		return CARD
+	if not lane in lanes(kind):
+		return Vector3.INF
+	var at := PAN if is_pan(lane) else POT
+	return at if kind != LONG else Vector3(LONG_X[lane], at.y, at.z)
 
 
 static func get_vessel(p: Base.Piece, lane: String) -> Dictionary:
@@ -34,7 +65,7 @@ static func lit(p: Base.Piece) -> bool:
 
 
 static func done(lane: String, v: Dictionary, a: float) -> bool:
-	if lane == "pot":
+	if is_pot(lane):
 		return a >= POT_DONE
 	if v.has("flip_heat"):
 		return a >= float(v.flip_heat) + 3.1 and Clock.now >= float(v.flip_at) + FLIGHT
@@ -46,7 +77,7 @@ static func caught(v: Dictionary, a: float) -> float:
 
 
 static func dark(lane: String, v: Dictionary, a: float) -> bool:
-	if lane == "pot":
+	if is_pot(lane):
 		return caught(v, a) > 4.0
 	return float(v.get("flip_heat", a)) > PAN_DARK
 
@@ -61,13 +92,13 @@ static func output(p: Base.Piece, lane: String) -> String:
 	var stars := 1
 	var contents: Array = v.food
 	var chopped := contents.any(func(f: Dictionary) -> bool: return f.cut and f.id != "sea_salt")
-	if lane == "pan":
+	if is_pan(lane):
 		if v.has("flip_heat") and not dark(lane, v, a):
 			stars = 3 if v.flip_heat >= GOLD and (chopped or contents.size() == 1) else 2
 	elif not dark(lane, v, a):
 		if v.get("turns", 0) >= 1:
 			stars = 3 if v.turns >= 2 and (chopped or contents.size() == 1) else 2
-	return Cookbook.meal(Cookbook.pick(lane, contents), stars)
+	return Cookbook.meal(Cookbook.pick("pan" if is_pan(lane) else "pot", contents), stars)
 
 
 static func can_add(p: Base.Piece, lane: String) -> bool:
@@ -106,7 +137,7 @@ static func guarded(p: Base.Piece) -> String:
 		return BakeRules.guarded(p)
 	if p.kind == "chopping_board" and p.data.has("board"):
 		return "Clear the board first"
-	if p.kind == "stove" and (p.data.has("pan") or p.data.has("pot")):
+	if lanes(p.kind).any(func(lane: String) -> bool: return p.data.has(lane)):
 		return "Serve the food first"
 	return ""
 

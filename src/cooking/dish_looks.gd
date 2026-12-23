@@ -44,6 +44,8 @@ static func _plate(k: MeshKit, soup: bool, edge: Color) -> void:
 
 static func _serve(k: MeshKit, shape: String, main: Color, trim: Color, y: float) -> void:
 	var center := Vector3.UP * y
+	if CafeDishes.serve(k, shape, main, trim, y):
+		return
 	match shape:
 		"fillet":
 			for i in 2:

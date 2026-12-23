@@ -69,7 +69,7 @@ func reset() -> void:
 
 
 func busy(id: int) -> bool:
-	return walking.has(id) or greeting.has(id)
+	return walking.has(id) or greeting.has(id) or neighbours.world.cafe.staff.busy(id)      # at work, or out for a meal
 
 
 func with(peer: int) -> Array[int]:
@@ -84,7 +84,7 @@ func with(peer: int) -> Array[int]:
 ## Whether this resident would come along with this player right now.
 func can_come(id: int, peer: int) -> bool:
 	var record: Dictionary = neighbours.homes.get(id, {})
-	if record.is_empty() or record.leaving or walking.has(id) or with(peer).size() >= MOST:
+	if record.is_empty() or record.leaving or walking.has(id) or with(peer).size() >= MOST or neighbours.world.cafe.staff.busy(id):
 		return false
 	var job: String = NeighbourPose.read(record.plan).job
 	return job not in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.ARRIVE, NeighbourPose.LEAVE] \

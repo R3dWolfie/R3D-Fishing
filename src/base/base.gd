@@ -464,6 +464,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "A neighbour can teach you this piece"
 	if not world.isles.knows_plan(kind):
 		return world.isles.need_plan(kind)
+	var earns := world.cafe.need_shells(kind)
+	if not earns.is_empty():
+		return earns
 	var idea := Ideas.for_piece(kind)
 	if not Ideas.has(idea):
 		return Ideas.price_text(idea)
@@ -846,6 +849,8 @@ func why_keep(id: int) -> String:
 		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
 		return "Empty it first"
+	if p.kind == CafeData.PASS and not CafePass.empty(p):
+		return "Clear the plates off the pass first"
 	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
 		return "Empty the baskets and the tin first"
 	if p.data.has("wants") and is_machine(p.kind) and not p.data.get("queue", []).is_empty():
@@ -1371,7 +1376,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5 or power.limited(peer, "sea build"):
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
-	if kind == FarmStand.KIND:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1463,7 +1468,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -2385,16 +2390,28 @@ func _footing(p: Piece, root: Node3D) -> void:
 			low = minf(low, world.terrain.height(at.x, at.z) - p.pos.y)
 	if low > -0.04:
 		return
-	low = maxf(low, -1.2) - 0.12
 	if SeaPower.PIECES.has(p.kind):
-		_mesh(root, SeaLooks.footing(maxf(size.x, size.z) * 0.5, low))       # round, like the pieces
+		_mesh(root, SeaLooks.footing(maxf(size.x, size.z) * 0.5, maxf(low, -1.2) - 0.12))       # round, like the pieces
 		return
+	# Round field stones, only where the ground falls away, each as deep as it has to be.
 	var k := MeshKit.new()
-	var across := maxi(1, roundi(size.x / 0.5))
-	for i in across:
-		var wide := size.x * 1.04 / across
-		k.box(Vector3((i - (across - 1) * 0.5) * wide, low * 0.5 + 0.004, 0), Vector3(wide * 0.98, -low, size.z * 1.04), Pieces.STONE.darkened(0.08 * (i % 2)).lightened(0.12))
-	_mesh(root, k.commit())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(p.pos.snapped(Vector3.ONE * 0.1))
+	var across := Vector2i(maxi(2, roundi(size.x / 0.34)), maxi(2, roundi(size.z / 0.34)))
+	var step := Vector2(size.x / across.x, size.z / across.y)
+	for i in across.x:
+		for j in across.y:
+			var spot := Vector3((i + 0.5 - across.x * 0.5) * step.x, 0, (j + 0.5 - across.y * 0.5) * step.y)
+			spot += Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05))
+			var at := p.pos + spot.rotated(Vector3.UP, p.yaw)
+			var gap := maxf(world.terrain.height(at.x, at.z) - p.pos.y, -1.2)
+			var wide := rng.randf_range(0.56, 0.68)
+			if gap > -0.03:
+				continue
+			var tall := (0.10 - gap) * 0.5
+			k.blob(spot + Vector3.UP * (0.004 - tall), Vector3(step.x * wide, tall, step.y * wide), Pieces.STONE.darkened(rng.randf_range(-0.16, 0.06)), 5, 9)
+	if not k.verts.is_empty():
+		_mesh(root, k.commit())
 
 
 ## Builds the model and the solid parts of a piece.
@@ -2619,6 +2636,12 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind in SeaAnimals.KINDS:
 				farm.furnish(p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind in CafeData.KINDS:
+				CafeLooks.furnish(self, p, root, body)
+				_furnish(p, root)
 				add_child(root)
 				_dress(p)
 				return

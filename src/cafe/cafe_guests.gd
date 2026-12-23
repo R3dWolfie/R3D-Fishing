@@ -1,0 +1,823 @@
+class_name CafeGuests
+extends RefCounted
+## What guests do, on the host: they set out by boat, tie up, read the board, sit down where
+## they like it, order, wait, eat, say what they think, leave coins on the table and go home.
+## Every step is a plan with times on the shared clock, so nothing is sent while they walk.
+
+const CARRY_KEPT := 8
+const PATIENT := [70.0, 150.0, 330.0]      # a yawn, a second one, and "another day"
+const EAT := 15.0
+const ENJOY := 3.2
+const CLEARS_ITSELF := 80.0                # a table nobody clears: the next guest is kind about it
+const ROW := 3.5
+const SWIM := 2.3
+const ASLEEP := "Everybody is asleep. Guests come in the morning"
+const AWAY := 1.5                          # longer between guests while no player is around
+const PARTY_FROM := 3                      # shells
+const PARTY_CHANCE := 0.16
+
+var cafe: Cafe
+var _carried := {}                         # cook's keys for plates in paws: player key -> [rows]
+var _rng := RandomNumberGenerator.new()
+var _table_tick := 0.0
+var _talk_left := 6.0
+var _reply := []                           # [seconds, visit id, words]
+
+
+func reset() -> void:
+	_carried.clear()
+	_rng.randomize()
+
+
+func public(v: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked"]:
+		if v.has(key):
+			out[key] = v[key]
+	return out
+
+
+func publish(v: Dictionary) -> void:
+	cafe._visit.rpc(v.id, public(v))
+
+
+func _drop(v: Dictionary) -> void:
+	cafe.visits.erase(v.id)
+	cafe._visit.rpc(v.id, {})
+	if int(v.home) > 0:
+		cafe.world.neighbours.company.send_home(v.home)
+
+
+func _go(v: Dictionary, phase: String, plan := {}) -> void:
+	v.phase = phase
+	v.t = 0.0
+	if not plan.is_empty():
+		v.plan = plan
+		if int(v.home) > 0:
+			cafe.world.neighbours._set_plan(v.home, plan)
+	publish(v)
+
+
+## Where a guest's head is, for looking at them and for the bubble.
+func head_of(v: Dictionary) -> Vector3:
+	var pose := NeighbourPose.read(v.plan)
+	var at: Vector3 = v.plan.rest if v.plan.has("rest") and not pose.moving else pose.at
+	return at + Vector3.UP * 0.95
+
+
+# ------------------------------------------------------------------ the tick
+
+func tick(delta: float) -> void:
+	for id: int in cafe.places:
+		_invite(id, delta)
+	for v: Dictionary in cafe.visits.values():
+		_step(v, delta)
+	for boat: Dictionary in cafe.boats.values():
+		_sail(boat)
+	_small_talk(delta)
+	_table_tick -= delta
+	if _table_tick <= 0.0:
+		_table_tick = 1.0
+		for id: int in cafe.left.keys():
+			var row: Dictionary = cafe.left[id]
+			row.t = float(row.t) + 1.0
+			if row.t > CLEARS_ITSELF or not cafe.world.base.pieces.has(row.table):
+				cafe.settle(id)
+
+
+## Now and then two people near each other pass the time.
+func _small_talk(delta: float) -> void:
+	if not _reply.is_empty():
+		_reply[0] -= delta
+		if _reply[0] <= 0.0:
+			var v: Dictionary = cafe.visits.get(_reply[1], {})
+			if not v.is_empty() and v.phase in ["choosing", "waiting", "eating"]:
+				cafe._says.rpc(v.id, v.home, _reply[2])
+			_reply = []
+		return
+	_talk_left -= delta
+	if _talk_left > 0.0:
+		return
+	_talk_left = _rng.randf_range(9.0, 17.0)
+	var sat: Array = cafe.visits.values().filter(func(v: Dictionary) -> bool: return v.phase in ["choosing", "waiting", "eating"] and v.t > 3.0 and v.plan.has("rest"))
+	if sat.size() < 2:
+		return
+	var a: Dictionary = sat[_rng.randi() % sat.size()]
+	for b: Dictionary in sat:
+		if b.id != a.id and b.place == a.place and (b.plan.rest as Vector3).distance_to(a.plan.rest) < 3.6:
+			var lines: Array = CafeWords.CHATTER[_rng.randi() % CafeWords.CHATTER.size()]
+			cafe._says.rpc(a.id, a.home, lines[0])
+			_reply = [3.4, b.id, lines[1]]
+			return
+
+
+## Why guests can't come at all right now, or "".
+func shut(s: CafeSite) -> String:
+	if s.places.is_empty():
+		return "Put a stool at the table"
+	for row: Dictionary in s.places:
+		if not cafe.ways.of(s, cafe.world.base.pieces[row.seat], s.layout).is_empty():
+			return ""
+	return "Guests can't find a way to the table"
+
+
+func open_now() -> bool:
+	return Clock.part() > CafeData.OPENS and Clock.part() < CafeData.LAST_BOAT
+
+
+## Is anybody there to look after guests?
+func _minded(id: int, s: CafeSite) -> bool:
+	return cafe.rider_near(s.sign_piece.pos, 60.0) or cafe.staff.can_run(id, s)
+
+
+func _here(id: int) -> int:
+	return cafe.of_place(id).filter(func(v: Dictionary) -> bool: return not v.phase in ["going", "out", "homeward"]).size()
+
+
+func gap(rec: Dictionary) -> float:
+	var g := CafeData.GAP * lerpf(1.25, 0.68, Cafe.shells(rec) / 5.0)
+	var pull := 0.0
+	for line: Dictionary in rec.menu:
+		pull += float(CafeData.PRICE_PULL[int(line.price)])
+	if not rec.menu.is_empty():
+		g *= pull / rec.menu.size()
+	if Clock.part() > 0.42:
+		g *= 0.82                          # people like to eat out in the evening
+	if cafe.world.weather.is_raining():
+		g *= 1.2
+	if CafeDays.special(Cafe.shells(rec)) != "":
+		g *= 0.75
+	return g
+
+
+func _invite(id: int, delta: float) -> void:
+	var rec: Dictionary = cafe.places[id]
+	if not rec.open or not open_now() and int(rec.served) > 0:
+		return
+	rec.wait = float(rec.get("wait", 3.0)) - delta
+	if rec.wait > 0.0:
+		return
+	rec.wait = 3.0
+	var s := cafe.site(id)
+	if s == null:
+		return
+	var why := s.missing(rec.menu)
+	if why.is_empty() and not _minded(id, s):
+		return
+	if why.is_empty() and _here(id) < int(CafeData.AT_ONCE[Cafe.shells(rec)]) and cafe.visits.size() < CafeData.WORLD_MOST:
+		if _set_out(id, rec, s):
+			rec.wait = gap(rec) * _rng.randf_range(0.8, 1.2) * cafe.staff.call_in(id)
+			if not cafe.rider_near(s.sign_piece.pos, 60.0):
+				rec.wait *= AWAY            # they come for the food, and to see you
+		elif not _free_places(id, s).is_empty():
+			why = shut(s)                  # a wall where the door was, say
+	if rec.shut != why:
+		rec.shut = why
+		cafe.tell(id)
+
+
+func call_boat(id: int) -> String:
+	var rec: Dictionary = cafe.places[id]
+	if not rec.open:
+		return "Turn the sign to open first"
+	if not open_now():
+		return ASLEEP
+	if Clock.now < float(rec.get("called", -100.0)) + 45.0 and Clock.now > float(rec.get("called", -100.0)):
+		return "Somebody is already on the way"
+	rec["called"] = Clock.now
+	rec.wait = minf(float(rec.wait), 1.0)
+	return ""
+
+
+# ------------------------------------------------------------------ setting out
+
+func _free_places(id: int, s: CafeSite) -> Array:
+	var taken := {}
+	for v: Dictionary in cafe.visits.values():
+		if v.place == id and v.phase not in ["going", "out", "homeward"]:
+			taken[v.key] = true
+	for row: Dictionary in cafe.left.values():
+		if row.place == id:
+			taken[row.key] = true
+	var out: Array = []
+	for row: Dictionary in s.places:
+		if taken.has(row.key):
+			continue
+		var busy := _player_on(row)
+		for home: Dictionary in cafe.world.neighbours.homes.values():
+			if home.plan.job == NeighbourPose.SIT and home.plan.target == row.seat and not home.plan.has("rest"):
+				busy = true
+				break
+		var table: Base.Piece = cafe.world.base.pieces.get(row.table)
+		if table == null:
+			continue
+		for n: int in table.data.get("plates", {}):
+			var spots := KitchenRules.spots(table)
+			if n < spots.size() and table.node.to_global(spots[n]).distance_squared_to(row.plate) < 0.36 ** 2:
+				busy = true
+				break
+		if not busy:
+			out.append(row)
+	return out
+
+
+func _player_on(row: Dictionary) -> bool:
+	for p: Player in cafe.world.players.values():
+		if not row.is_empty() and p.sitting and cafe.world.isles.player_pos(p).distance_squared_to(row.rest) < 0.7 ** 2:
+			return true
+	return false
+
+
+func _score(row: Dictionary, who: String, friends: Dictionary) -> float:
+	var like: String = CafePeople.taste(who).table
+	var near: Dictionary = row.near
+	var n := _rng.randf() * 0.8
+	if near.has(like):
+		n += 2.2
+	if near.has("window"):
+		n += 0.5
+	if like == "company" and friends.has(row.table):
+		n += 1.6
+	elif like == "quiet" and friends.has(row.table):
+		n -= 1.4
+	return n
+
+
+func _set_out(id: int, rec: Dictionary, s: CafeSite) -> bool:
+	var free := _free_places(id, s)
+	if free.is_empty():
+		return false
+	if Cafe.shells(rec) >= PARTY_FROM and _rng.randf() < PARTY_CHANCE and _party(id, rec, s, free):
+		return true
+	var home := _resident(id, rec, s) if _rng.randf() < 0.3 else 0
+	var who: String = cafe.world.neighbours.homes[home].who if home > 0 else _somebody(rec)
+	if who.is_empty():
+		return false
+	var seat := _choose_seat(free, who, id, s)
+	if seat.is_empty():
+		return false
+	if home > 0:
+		var v := _new_visit(id, who, seat)
+		v.home = home
+		if not _walk_in(v, s, NeighbourPose.read(cafe.world.neighbours.homes[home].plan).at):
+			cafe.visits.erase(v.id)
+			return false
+		return true
+	var way := _pick_way(s, seat)
+	if way.is_empty():
+		return false
+	var v := _new_visit(id, who, seat)
+	v.way = way
+	if way.kind == "foot":
+		if not _walk_in(v, s, way.land):
+			cafe.visits.erase(v.id)
+			return false
+		return true
+	_go(v, "rowing", _row(way.sea, way.dock))
+	return true
+
+
+func _new_visit(id: int, who: String, seat: Dictionary) -> Dictionary:
+	var v := {"id": cafe.serial(), "place": id, "who": who, "home": 0, "boat": 0, "seat_no": 0, "phase": "", "plan": {}, "t": 0.0,
+		"key": seat.key, "way": {}, "dish": "", "plate": "", "trim": "", "plate_at": 0.0, "hearts": 0, "mood": 0, "wait": 0.0, "cook": "",
+		"hello": false, "greeted": false, "asked": 0.0}
+	cafe.visits[v.id] = v
+	return v
+
+
+## Residents who have nothing better to do come to eat too.
+func _resident(id: int, rec: Dictionary, s: CafeSite) -> int:
+	var n := cafe.world.neighbours
+	var able: Array = []
+	for home: int in n.homes:
+		var row: Dictionary = n.homes[home]
+		if row.leaving or n.company.busy(home) or rec.staff.has(home) or int(row.get("ate", 0)) == Clock.day() \
+			or row.phase in ["rowing", "arriving", "sleep", "waiting", ""] or row.at.distance_to(s.sign_piece.pos) > 60.0:
+			continue
+		if cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == row.who):
+			continue
+		able.append(home)
+	if able.is_empty():
+		return 0
+	var home: int = able[_rng.randi() % able.size()]
+	n.homes[home]["ate"] = Clock.day()
+	return home
+
+
+func _somebody(rec: Dictionary) -> String:
+	var here := {}
+	for v: Dictionary in cafe.visits.values():
+		here[v.who] = true
+	for home: Dictionary in cafe.world.neighbours.homes.values():
+		here[home.who] = true
+	if not cafe.world.neighbours.visits.visit.is_empty():
+		here[cafe.world.neighbours.visits.visit.who] = true
+	for who: String in rec.recent:
+		here[who] = true
+	var sum := 0.0
+	var able: Array = []
+	for who: String in CafePeople.everyone():
+		if here.has(who) or CafePeople.ISLANDERS.has(who) and Cafe.shells(rec) < 4:
+			continue
+		var weight := 1.0
+		var taste := CafePeople.taste(who)
+		for line: Dictionary in rec.menu:
+			if line.dish == taste.best:
+				weight += 1.6
+			for tag: String in taste.tags:
+				if tag in CafeMenu.tags(line.dish):
+					weight += 0.4
+		if int(rec.book.get(who, [0])[0]) >= 2:
+			weight += 0.8                     # regulars
+		able.append([who, weight])
+		sum += weight
+	var pick := _rng.randf() * sum
+	for row: Array in able:
+		pick -= float(row[1])
+		if pick <= 0.0:
+			rec.recent.append(row[0])
+			while rec.recent.size() > 7:
+				rec.recent.pop_front()
+			return row[0]
+	return ""
+
+
+func _choose_seat(free: Array, who: String, id: int, s: CafeSite, table := 0) -> Dictionary:
+	var friends := {}
+	for v: Dictionary in cafe.of_place(id):
+		friends[int(v.key.get_slice(":", 0))] = true
+	var list: Array = []
+	for row: Dictionary in free:
+		if table == 0 or row.table == table:
+			list.append([_score(row, who, friends), row])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for entry: Array in list:
+		if _reachable(entry[1], s):
+			return entry[1]
+	return {}
+
+
+## Can anybody get to this chair at all? Asked once for every way things stand.
+func _reachable(row: Dictionary, s: CafeSite) -> bool:
+	if not row.has("ok"):
+		var seat: Base.Piece = cafe.world.base.pieces[row.seat]
+		var in_ways := cafe.ways.of(s, seat, s.layout)
+		row["ok"] = not in_ways.is_empty() and not s.way_to(seat, in_ways[0].land).is_empty()
+	return row.ok
+
+
+## A berth no other boat lies at.
+func _pick_way(s: CafeSite, seat: Dictionary) -> Dictionary:
+	var able := cafe.ways.of(s, cafe.world.base.pieces[seat.seat], s.layout).filter(func(w: Dictionary) -> bool: return w.kind == "foot" or _berth_free(w.dock))
+	return able[_rng.randi() % mini(able.size(), 4)] if not able.is_empty() else {}
+
+
+func _berth_free(dock: Vector3) -> bool:
+	for v: Dictionary in cafe.visits.values():
+		if v.way.has("dock") and dock.distance_squared_to(v.way.dock) < 3.6 ** 2:
+			return false
+	for b: Dictionary in cafe.boats.values():
+		if dock.distance_squared_to(b.way.dock) < 5.0 ** 2:
+			return false
+	var other: Dictionary = cafe.world.neighbours.visits.visit
+	if other.has("dock") and dock.distance_squared_to(other.dock) < 3.6 ** 2:
+		return false
+	for home: Dictionary in cafe.world.neighbours.homes.values():
+		var moored: Vector3 = home.plan.get("moored", Vector3.INF)
+		if moored.is_finite() and dock.distance_squared_to(moored) < 3.6 ** 2:
+			return false
+	for ship: Ship in cafe.world.shipyard.ships.values():
+		if Vector2(ship.global_position.x - dock.x, ship.global_position.z - dock.z).length() < 5.0:
+			return false
+	return true
+
+
+static func _row(from: Vector3, to: Vector3, face := Vector3.FORWARD) -> Dictionary:
+	return NeighbourPose.make({"points": PackedVector3Array([from, to]), "doors": {}}, NeighbourPose.BOAT, 0, face, ROW)
+
+
+# ------------------------------------------------------------------ a boat with a party
+
+func _party(id: int, rec: Dictionary, s: CafeSite, free: Array) -> bool:
+	var by_table := {}
+	for row: Dictionary in free:
+		by_table.get_or_add(row.table, []).append(row)
+	var room: int = int(CafeData.AT_ONCE[Cafe.shells(rec)]) - _here(id)
+	for table: int in by_table:
+		var size := mini(mini(by_table[table].size(), room), 4)
+		if size < 3 or cafe.visits.size() + size > CafeData.WORLD_MOST:
+			continue
+		var first := _choose_seat(free, "minnow", id, s, table)
+		if first.is_empty():
+			continue
+		var able := cafe.ways.of(s, cafe.world.base.pieces[first.seat], s.layout).filter(func(w: Dictionary) -> bool: return w.kind in ["pier", "deck"] and _berth_free(w.dock))
+		if able.is_empty():
+			return false
+		var way: Dictionary = able[0]
+		var boat := {"id": cafe.serial(), "way": way, "phase": "in", "plan": _row(way.sea, way.dock), "party": []}
+		cafe.boats[boat.id] = boat
+		for i in size:
+			var who := _somebody(rec)
+			var seat: Dictionary = by_table[table][i]
+			if who.is_empty() or not _reachable(seat, s):
+				continue
+			var v := _new_visit(id, who, seat)
+			v.way = way
+			v.boat = boat.id
+			v.seat_no = i
+			boat.party.append(v.id)
+			_go(v, "aboard", boat.plan)
+		cafe._boat.rpc(boat.id, boat)
+		return true
+	return false
+
+
+func _sail(boat: Dictionary) -> void:
+	var done := NeighbourPose.finished(boat.plan)
+	match String(boat.phase):
+		"in":
+			if done:
+				boat.phase = "moored"
+				boat["since"] = Clock.now
+				cafe._boat.rpc(boat.id, boat)
+		"moored":
+			var party: Array = boat.party.filter(func(id: int) -> bool: return cafe.visits.has(id))
+			if party.all(func(id: int) -> bool: return cafe.visits[id].phase == "homeward"):
+				boat.phase = "out"
+				boat.plan = _row(boat.way.dock, boat.way.sea)
+				for id: int in party:
+					_go(cafe.visits[id], "homeward", boat.plan)
+				cafe._boat.rpc(boat.id, boat)
+		"out":
+			if done:
+				for id: int in boat.party:
+					if cafe.visits.has(id):
+						_drop(cafe.visits[id])
+				cafe.boats.erase(boat.id)
+				cafe._boat.rpc(boat.id, {})
+
+
+# ------------------------------------------------------------------ one guest, step by step
+
+func _step(v: Dictionary, delta: float) -> void:
+	v.t = float(v.t) + delta
+	var plan: Dictionary = v.plan
+	var done := NeighbourPose.finished(plan)
+	var at: Vector3 = NeighbourPose.read(plan).at
+	var s := cafe.site(v.place)
+	if int(v.home) == 0 and not plan.doors.is_empty():
+		cafe.world.neighbours._plan_doors(plan, at)
+	if int(v.home) > 0 and not cafe.world.neighbours.homes.has(v.home):
+		_drop(v)
+		return
+	if s == null and v.phase not in ["going", "out", "homeward", "aboard"]:
+		_leave(v, at)
+		return
+	match String(v.phase):
+		"rowing":
+			if done and not _walk_in(v, s, v.way.land):
+				_leave(v, at)
+		"aboard":
+			var boat: Dictionary = cafe.boats.get(v.boat, {})
+			if boat.is_empty():
+				_drop(v)
+			elif boat.phase == "moored" and Clock.now - float(boat.since) > 0.6 + v.seat_no * 1.3 and not _walk_in(v, s, v.way.land):
+				_go(v, "homeward")
+		"walking":
+			if done:
+				_go(v, "reading")
+		"reading":
+			if v.t > (2.6 if v.has("read") else 0.3) + float(int(v.id) % 3) * 0.5 and not _to_seat(v, s, at):
+				_leave(v, at)
+		"seating":
+			if done and v.t > 0.8:
+				if _player_on(s.place(v.key)):
+					# You were quicker. Another chair will do.
+					v.key = ""
+				if not s.place(v.key).is_empty():
+					_go(v, "choosing")
+					_remark(v, s)
+				elif not _to_seat(v, s, at):
+					_leave(v, at)
+		"choosing":
+			if not _still_there(v, s, at):
+				return
+			if v.t > 2.4 + float(int(v.id) % 4) * 0.7:
+				_order(v, s)
+		"waiting":
+			if not _still_there(v, s, at):
+				return
+			v.wait = float(v.wait) + delta
+			var mood := 0
+			for limit: float in PATIENT:
+				mood += int(v.wait > limit)
+			if mood >= 3:
+				cafe._says.rpc(v.id, v.home, CafeWords.pick(CafeWords.ANOTHER_DAY, v.id))
+				_leave(v, at)
+			elif mood != int(v.mood):
+				v.mood = mood
+				publish(v)
+		"eating":
+			if v.t > EAT:
+				v.hearts = _hearts(v, s)
+				_go(v, "enjoying")
+				_react(v)
+		"enjoying":
+			if v.t > ENJOY:
+				_pay_up(v, s)
+				_leave(v, at)
+		"going":
+			if done and int(v.home) > 0:
+				_drop(v)
+			elif done:
+				if int(v.boat) > 0:
+					_go(v, "homeward", cafe.boats[v.boat].plan if cafe.boats.has(v.boat) else {})
+				elif v.way.get("kind", "foot") == "foot":
+					_drop(v)
+				else:
+					_go(v, "out", _row(v.way.dock, v.way.sea))
+		"out":
+			if done:
+				_drop(v)
+		"homeward":
+			if not cafe.boats.has(v.boat):
+				_drop(v)
+
+
+## The chair or the table went while they were on it.
+func _still_there(v: Dictionary, s: CafeSite, at: Vector3) -> bool:
+	if not s.place(v.key).is_empty():
+		return true
+	if not _to_seat(v, s, at):
+		_leave(v, at)
+	else:
+		v.dish = ""
+	return false
+
+
+## From the boat to the board, or straight to the table when there's no room to read it.
+func _walk_in(v: Dictionary, s: CafeSite, from: Vector3) -> bool:
+	if s == null:
+		return false
+	var goal := s.before(s.reads(), 1.15)
+	var to_board := goal.is_finite()
+	var trail := cafe.world.neighbours.walk.route(from, goal) if to_board else {}
+	if trail.is_empty():
+		to_board = false
+		return _to_seat(v, s, from, true)
+	v.read = true
+	_go(v, "walking", _with_way(v, trail, NeighbourPose.WAIT, 0, s.reads().pos - goal))
+	return true
+
+
+## A plan for the walk in, with the swim down in front of it and the boat left behind.
+func _with_way(v: Dictionary, trail: Dictionary, job: String, target: int, face: Vector3, back := false) -> Dictionary:
+	var way: Dictionary = v.way
+	var pace := NeighbourWalk.SPEED
+	if way.get("kind", "") == "swim":
+		var swim: PackedVector3Array = way.swim.duplicate()
+		var points: PackedVector3Array = trail.points
+		var doors := {}
+		if back:
+			swim.reverse()
+			points.append_array(swim)
+			doors = trail.doors
+		else:
+			for i: int in trail.doors:
+				doors[i + swim.size()] = trail.doors[i]
+			swim.append_array(points)
+			points = swim
+		trail = {"points": points, "doors": doors}
+		pace = SWIM
+	var plan := NeighbourPose.make(trail, job, target, face, pace)
+	if int(v.boat) == 0 and way.has("dock") and way.kind != "foot":
+		plan.moored = way.dock
+	return plan
+
+
+func _to_seat(v: Dictionary, s: CafeSite, from: Vector3, first := false) -> bool:
+	var row := s.place(v.key)
+	if row.is_empty():
+		row = _choose_seat(_free_places(v.place, s), v.who, v.place, s)
+		if row.is_empty():
+			return false
+		v.key = row.key
+	var trail := s.way_to(cafe.world.base.pieces[row.seat], from)
+	if trail.is_empty():
+		return false
+	var plan := _with_way(v, trail, NeighbourPose.SIT, row.seat, row.face) if first else NeighbourPose.make(trail, NeighbourPose.SIT, row.seat, row.face)
+	if v.plan.has("moored"):
+		plan.moored = v.plan.moored
+	plan["rest"] = row.rest
+	_go(v, "seating", plan)
+	return true
+
+
+func _remark(v: Dictionary, s: CafeSite) -> void:
+	var rec: Dictionary = cafe.places[v.place]
+	var row := s.place(v.key)
+	var like: String = CafePeople.taste(v.who).table
+	var words := ""
+	if int(rec.book.get(v.who, [0])[0]) >= 2 and int(v.id) % 2 == 0:
+		words = CafeWords.pick(CafeWords.AGAIN, v.id)
+	elif row.near.has(like):
+		words = CafeWords.pick(CafeWords.SEATS[like], v.id)
+	elif int(v.id) % 2 == 0:
+		words = CafeWords.pick(CafeWords.SAT, v.id)
+	if not words.is_empty():
+		cafe._says.rpc(v.id, v.home, words)
+
+
+# ------------------------------------------------------------------ ordering and eating
+
+func _order(v: Dictionary, s: CafeSite) -> void:
+	var rec: Dictionary = cafe.places[v.place]
+	if rec.menu.is_empty():
+		_leave(v, NeighbourPose.read(v.plan).at)
+		return
+	var taste := CafePeople.taste(v.who)
+	var asked := {}
+	for other: Dictionary in cafe.of_place(v.place):
+		if other.phase == "waiting":
+			asked[other.dish] = int(asked.get(other.dish, 0)) + 1
+	var weights: Array[float] = []
+	var sum := 0.0
+	for line: Dictionary in rec.menu:
+		var w := 1.0
+		for tag: String in taste.tags:
+			w += 1.3 * float(tag in CafeMenu.tags(line.dish))
+		w += 2.6 * float(line.dish == taste.best)
+		w += 1.5 * float(line.dish == Cafe.special(rec))
+		w += 1.0 * float(CafeMenu.wanted(line.dish, cafe.world)) + 0.5 * float(CafeMenu.in_season(line.dish))
+		w *= [1.35, 1.0, 0.7][int(line.price)]
+		# They look at what's on the pass, so cooking ahead is never for nothing.
+		if CafePass.count(s.counter, line.dish) > int(asked.get(line.dish, 0)):
+			w *= 2.6
+		weights.append(w)
+		sum += w
+	var pick := _rng.randf() * sum
+	var at := 0
+	for i in weights.size():
+		pick -= weights[i]
+		if pick <= 0.0:
+			at = i
+			break
+	v.dish = rec.menu[at].dish
+	v.wait = 0.0
+	v.asked = Clock.now
+	_go(v, "waiting")
+	cafe._says.rpc(v.id, v.home, CafeWords.order(Cafe.dish_name(rec, v.dish), v.id))
+
+
+## A plate set down in front of them. The bill is fixed now, whatever happens after.
+func serve(v: Dictionary, item: String, by: String, server: String, trim: String) -> void:
+	var rec: Dictionary = cafe.places[v.place]
+	v.plate = item
+	v.trim = trim
+	v.plate_at = Clock.now
+	v.server = server
+	var pay := CafeMenu.price(v.dish, Cafe.price_level(rec, v.dish), CafeMenu.stars(item))
+	if CafeDays.special(Cafe.shells(rec)) == "moon":
+		pay = roundi(pay * 1.2)
+	v.bill = {"place": v.place, "pay": pay, "tip": 0, "by": by, "server": server, "gift": ""}
+	_go(v, "eating")
+	for peer: int in cafe.world.players:
+		if server == Cafe.key_of(peer):
+			cafe._count_served.rpc_id(peer)
+
+
+func _hearts(v: Dictionary, s: CafeSite) -> int:
+	var rec: Dictionary = cafe.places[v.place]
+	var n := float(CafeMenu.stars(v.plate))
+	var taste := CafePeople.taste(v.who)
+	if v.dish == taste.best:
+		n += 1.6
+	elif taste.tags.any(func(tag: String) -> bool: return tag in CafeMenu.tags(v.dish)):
+		n += 0.8
+	n += 0.6 * float(not String(v.trim).is_empty())
+	n += 0.4 * float(v.hello) + 0.4 * float(v.greeted)
+	n += clampf((s.comforts.size() if s != null else 0) / 8.0, 0.0, 1.0) * 0.9
+	n += [0.3, 0.0, -0.4][Cafe.price_level(rec, v.dish)]
+	n -= [0.0, 0.5, 1.1, 1.1][int(v.mood)]
+	if v.dish == Cafe.special(rec) or CafeMenu.wanted(v.dish, cafe.world):
+		n += 0.3
+	if int(rec.served) == 0:
+		n = maxf(n + 0.6, 3.0)               # the very first guest is glad you opened
+	return clampi(roundi(n), 1, 5)
+
+
+func _react(v: Dictionary) -> void:
+	var rec: Dictionary = cafe.places[v.place]
+	var had := Cafe.shells(rec)
+	rec.hearts = float(rec.hearts) + v.hearts
+	rec.served = int(rec.served) + 1
+	rec.today.guests = int(rec.today.guests) + 1
+	rec.today.hearts = int(rec.today.hearts) + int(v.hearts)
+	var page: Array = rec.book.get(v.who, [0, 0])
+	rec.book[v.who] = [int(page[0]) + 1, maxi(int(page[1]), int(v.hearts))]
+	if int(v.home) > 0:
+		for peer: int in cafe.world.players:
+			if v.server == Cafe.key_of(peer) and v.hearts >= 4:
+				cafe.world.neighbours.talk.friend(peer, v.who)
+	cafe.tell(v.place)
+	cafe._says.rpc(v.id, v.home, CafeWords.verdict(v.who, v.dish, v.hearts, v.id))
+	var now := Cafe.shells(rec)
+	if now > had:
+		cafe._step_up.rpc(v.place, now)
+
+
+func _pay_up(v: Dictionary, s: CafeSite) -> void:
+	var bill: Dictionary = v.bill
+	v.erase("bill")
+	var tip := roundi(int(bill.pay) * float(CafeData.TIPS[int(v.hearts)]))
+	if String(v.server).begins_with("staff"):
+		tip = ceili(tip * 0.5)               # it's nicest from you
+		bill.server = ""
+	bill.tip = tip
+	if v.hearts >= 4 and _rng.randf() < (0.16 if v.hearts == 4 else 0.3):
+		bill.gift = CafeWords.gift(v.who, _rng)
+	var row := s.place(v.key) if s != null else {}
+	if row.is_empty():
+		cafe._settle_into(cafe.places[v.place], bill)
+		cafe.tell(v.place)
+		return
+	bill.merge({"id": cafe.serial(), "key": v.key, "table": row.table, "at": row.plate, "t": 0.0, "who": v.who, "plate": v.plate})
+	cafe.left[bill.id] = bill
+	cafe._left.rpc(bill.id, bill)
+
+
+# ------------------------------------------------------------------ going home
+
+func _leave(v: Dictionary, at: Vector3) -> void:
+	if v.has("bill"):
+		# Served, and then the place closed or the chair went: the money still counts.
+		if cafe.places.has(v.place):
+			cafe._settle_into(cafe.places[v.place], v.bill)
+			cafe.tell(v.place)
+		v.erase("bill")
+	v.dish = ""
+	if int(v.home) > 0:
+		_drop(v)
+		return
+	if v.phase == "aboard":
+		_go(v, "homeward")
+		return
+	var way: Dictionary = v.way
+	if way.is_empty():
+		_drop(v)
+		return
+	if v.phase == "rowing":
+		_go(v, "out", _row(at, way.sea))
+		return
+	var n := cafe.world.neighbours
+	var trail := n.walk.route(at, way.land)
+	var s := cafe.site(v.place)
+	var seat := s.place(v.key) if s != null and trail.is_empty() else {}
+	if not seat.is_empty():
+		trail = s.way_from(cafe.world.base.pieces[seat.seat], way.land, at)
+	if trail.is_empty():
+		trail = {"points": PackedVector3Array([at, way.land]), "doors": {}} if at.distance_to(way.land) < 6.0 else {"points": PackedVector3Array([way.land]), "doors": {}}
+	_go(v, "going", _with_way(v, trail, NeighbourPose.WAIT, 0, Vector3.BACK, true))
+
+
+## The sign is turned round: whoever hasn't got a plate yet goes home without a grumble.
+func closing(id: int) -> void:
+	for v: Dictionary in cafe.of_place(id):
+		if v.phase in ["rowing", "walking", "reading", "seating", "choosing", "waiting"]:
+			if v.phase != "rowing":
+				cafe._says.rpc(v.id, v.home, CafeWords.pick(CafeWords.CLOSED, v.id))
+			_leave(v, NeighbourPose.read(v.plan).at)
+		elif v.phase == "aboard":
+			_go(v, "homeward")
+
+
+func send_everyone_home(id: int) -> void:
+	for v: Dictionary in cafe.of_place(id):
+		if v.phase not in ["going", "out", "homeward"]:
+			_leave(v, NeighbourPose.read(v.plan).at)
+
+
+# ------------------------------------------------------------------ small kindnesses
+
+func hello(v: Dictionary) -> void:
+	if v.phase in ["rowing", "aboard", "out", "homeward"]:
+		return
+	v.hello = true
+	var rec: Dictionary = cafe.places[v.place]
+	cafe._says.rpc(v.id, v.home, CafeWords.chat(v.who, v, rec))
+
+
+## Whose plate a player took off the pass, so the cook gets paid when somebody else serves.
+func carried(key: String, row: Dictionary) -> void:
+	var list: Array = _carried.get_or_add(key, [])
+	list.append(row)
+	while list.size() > CARRY_KEPT:
+		list.pop_front()
+
+
+func was_carrying(key: String, item: String) -> Dictionary:
+	var list: Array = _carried.get(key, [])
+	for i in list.size():
+		if list[i].item == item:
+			return list.pop_at(i)
+	return {}

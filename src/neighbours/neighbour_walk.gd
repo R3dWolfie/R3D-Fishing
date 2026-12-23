@@ -5,6 +5,7 @@ extends RefCounted
 const LIMIT := 176
 const SPEED := 1.55
 const MARGIN := 0.27
+const ROUND := ["dinner_table"]
 const OFFSETS := [Vector2.ZERO, Vector2(0.86, 0.0), Vector2(-0.86, 0.0), Vector2(0.0, 0.86), Vector2(0.0, -0.86),
 	Vector2(0.86, 0.86), Vector2(-0.86, 0.86), Vector2(0.86, -0.86), Vector2(-0.86, -0.86)]
 
@@ -40,7 +41,8 @@ func surface(c: Vector3i, offset := Vector2.ZERO, hatch := false) -> Vector3:
 		return Vector3.INF
 	if not base.is_room(c) and floor_kind.is_empty():
 		var y := base.world.ground_at(at + Vector3.UP)
-		if absf(y - at.y) > 1.15 or base.world.is_rock(Vector3(at.x, y + 1.2, at.z)):
+		# Every height belongs to one storey at least, so a hillside has no gaps to stop at.
+		if y - at.y > 1.95 or y - at.y < -1.15 or base.world.is_rock(Vector3(at.x, y + 1.2, at.z)):
 			return Vector3.INF
 		at.y = y
 	if not base.is_room(c) and at.y < base._still_water(at) + 0.04:
@@ -59,6 +61,8 @@ func clear_at(at: Vector3, ignore := 0) -> bool:
 					continue
 				var size := Base.size_of(p.kind, p.data) * 0.5
 				var local := (at - p.pos).rotated(Vector3.UP, -p.yaw)
+				if p.kind in ROUND and Vector2(local.x, local.z).length() > size.x + MARGIN:
+					continue                    # there's room at the corners of a round table
 				if absf(local.x) < size.x + MARGIN and absf(local.z) < size.z + MARGIN:
 					return false
 	return true
@@ -120,6 +124,14 @@ func _level_links(c: Vector3i, d: int, at: Vector3, out: Array) -> void:
 		mid.y = (at.y + to.y) * 0.5
 		var one := _local_path(c, at, mid)
 		var two := _local_path(other, mid, to)
+		if (one.is_empty() or two.is_empty()) and door == 0:
+			# A chair stands right in the middle: go round it, nearer to one of the corners.
+			var along := Vector3(Pieces.DIRS[(d + 1) % 4]) * 0.94
+			for beside: Vector3 in [mid + along, mid - along]:
+				one = _local_path(c, at, beside)
+				two = _local_path(other, beside, to)
+				if not one.is_empty() and not two.is_empty():
+					break
 		if one.is_empty() or two.is_empty():
 			continue
 		var points := PackedVector3Array()
