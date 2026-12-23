@@ -92,6 +92,7 @@ func _contests() -> void:
 		me().pitch = -0.06
 		Save.bag.clear()
 		Save.pick_bait("bread_bead" if i == 6 else "")
+		world.shoal.clear()                  # or one that came back since takes the hook first
 		await wait(0.22)
 		var bag_before := Save.bag.size()
 		var f := await _cast(FishDB.ids().find(species[i]), depths[i])
