@@ -32,7 +32,7 @@ func _sane() -> void:
 			bad.append(r.key + " can't have its own starting value")
 	# Nothing in the menu that nobody reads.
 	var code := ""
-	for dir in ["src", "src/ui", "src/world", "src/player", "src/fish", "src/base"]:
+	for dir: String in ["src"] + Array(DirAccess.get_directories_at("res://src")).map(func(d: String) -> String: return "src/" + d):
 		for f in DirAccess.get_files_at("res://" + dir):
 			if f.ends_with(".gd") and f != "settings_page.gd":
 				var text := FileAccess.get_file_as_string("res://%s/%s" % [dir, f])
