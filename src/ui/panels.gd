@@ -634,7 +634,7 @@ func _chest(col: VBoxContainer) -> void:
 
 func _planter() -> void:
 	var col := _list(_window("Seeds"))
-	var p: Base.Piece = world.base.pieces.get(id)
+	var p := world.base.piece_of(id)
 	if p == null:
 		close()
 		return
@@ -932,7 +932,7 @@ func _idea_card(tree: Control, key: String, at: Vector2) -> void:
 	var parts: Array = idea.get("pieces", [])
 	var recipes: Array = idea.get("recipes", [])
 	if parts or recipes:
-		var pic := icons.rect("piece:" + str(parts[0]) if parts else str(recipes[0]), 33)
+		var pic := icons.rect(ShipPicture.name_for(str(parts[0])) if parts else str(recipes[0]), 33)
 		pic.position = Vector2(3, 6)
 		pic.modulate.a = 1.0 if reachable or done else 0.55
 		b.add_child(pic)
@@ -1269,7 +1269,9 @@ func _ship_dock() -> void:
 func _ship_state(col: Control, ship: Ship) -> void:
 	var names := PackedStringArray(ship.fitted.map(func(f: String) -> String: return SubFittings.spec(f).name.to_lower()))
 	var lines := PackedStringArray(["Safe to %d m" % roundi(ship.depth_limit())])
-	if ship.has_fit("jar"):
+	if ship.has_room():
+		lines.append("%d of 100 sparks" % roundi(ship.jar * 100.0))
+	elif ship.has_fit("jar"):
 		lines.append("%d of %d sparks" % [roundi(ship.sparks()), roundi(SubFittings.JAR)])
 	col.add_child(UiKit.label(",  ".join(lines), 21, UiKit.INK, false))
 	var inside := UiKit.label("Fittings %d of %d%s" % [ship.fitted.size(), SubFittings.sockets(ship), ": " + ", ".join(names) if names else ""], 20, UiKit.INK, false)

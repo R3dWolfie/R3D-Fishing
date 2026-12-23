@@ -37,7 +37,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * seen;
 	VERTEX = seen.xyz;
 	float away = length(seen.xyz);
-	strong = on * 0.50 * through_haze(away) * (1.0 + 3.0 * answer(at));
+	strong = on * 0.50 * through_haze(away) * (1.0 + 3.0 * answer(at)) * outside(at);
 	thin = clamp(0.085 + away * 0.0036 / wide, 0.085, 0.36);
 	tint = row < 0.5 ? vec3(1.0, 0.72, 0.34) : (row < 1.5 ? vec3(0.42, 0.95, 0.72) : (row < 2.5 ? vec3(0.45, 0.70, 1.0) : vec3(0.86, 0.52, 1.0)));
 }

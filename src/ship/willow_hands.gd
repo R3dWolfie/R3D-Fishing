@@ -50,13 +50,15 @@ static func aboard(hands: Hands) -> bool:
 	var from := space * player.eye()
 	var look := (space.basis * (player.look_basis() * Vector3.FORWARD)).normalized()
 	var hit: Array = ship.cabin.aimed(from, look, ARM)
+	if ship.has_room():
+		hit = player.world.shipyard.things.nearer(player, ship, hit)
 	var room: Cabin.Room = ship.cabin.rooms.get(hit[0])
 	var building := player.building() and hands.builder.kind != "power_cable"
-	if ship.has_room() and CocoHands.spots(hands, ship, from, look, hit[1] if room != null else INF):
+	if ship.has_room() and (CocoHands.spots(hands, ship, from, look, hit[1] if room != null else INF) or player.world.shipyard.things.spots(hands, ship, from, look, hit[1] if room != null else INF)):
 		_hide()
 		return true
 	# As at home: with the hammer out, E still uses what we look at.
-	if room != null and _use(hands, ship, room) and (not building or Controls.tapped("interact")):
+	if room != null and (player.world.shipyard.things.use(hands, ship, room, hit) if ship.has_room() and CocoThings.lives(room.kind) else _use(hands, ship, room)) and (not building or Controls.tapped("interact")):
 		_hide()
 		return true
 	if building:

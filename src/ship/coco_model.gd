@@ -156,9 +156,10 @@ static func dress(parent: Node3D) -> Dictionary:
 	label.width = 380.0
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	parent.add_child(label)
-	return {"fixed": fixed, "shell": shell, "glass": glass, "fins": fins, "wick": flame, "label": label, "scuffs": scratches,
+	var drop := CocoSparks.dress(parent).merged(CocoCradle.dress(parent))
+	return drop.merged({"fixed": fixed, "shell": shell, "glass": glass, "fins": fins, "wick": flame, "label": label, "scuffs": scratches,
 		"hulls": [shell], "paint": [shell], "flesh": flesh, "boards": boards, "inner": inner, "top": top, "rings": rings, "cushions": cushions,
-		"pool": pool, "glints": glints, "lids": lids, "feet": feet, "crown": crown, "hatch": hatch, "bulb": bulb}
+		"pool": pool, "glints": glints, "lids": lids, "feet": feet, "crown": crown, "hatch": hatch, "bulb": bulb})
 
 
 ## Its own paints: window rings, leaves and cushions. The hull colours go on by themselves.
@@ -418,12 +419,30 @@ static func _inside(s: Soft) -> void:
 	_pool_rim(s)
 	_ladder(s)
 	_hanging_lamp(s)
+	_tap(s)
 	# A rope lies where the wall meets the boards.
 	var edge: Array = []
 	var size := CocoHull.floor_size(0.03)
 	for i in 49:
 		edge.append(Vector3(cos(TAU * i / 48.0) * size.x, FLOOR + 0.045, sin(TAU * i / 48.0) * size.y))
 	_tube(s, edge, 0.055, ROPE, 6)
+
+
+## A brass tap in the white wall, for coconut water, with half a shell under it.
+static func _tap(s: Soft) -> void:
+	var at := CocoThings.TAP
+	var way := Vector3(0.86, 0, -0.51)
+	var turn := Basis.looking_at(way)
+	s.ball(at - way * 0.10, Vector3(0.105, 0.105, 0.035), BRASS, turn, 7)
+	_tube(s, [at - way * 0.12, at + way * 0.05, at + way * 0.115 + Vector3.DOWN * 0.02, at + way * 0.135 + Vector3.DOWN * 0.10], 0.030, BRASS, 6)
+	s.ball(at + way * 0.135 + Vector3.DOWN * 0.105, Vector3(0.040, 0.022, 0.040), BRASS, Basis.IDENTITY, 7)
+	s.limb(at + way * 0.02 + Vector3.UP * 0.02, at + way * 0.02 + Vector3.UP * 0.095, 0.018, 0.018, BRASS, false, 7)
+	s.ball(at + way * 0.02 + Vector3.UP * 0.115, Vector3(0.062, 0.034, 0.062), CUSHION, Basis.IDENTITY, 7)
+	# The bowl hangs on the wall by a peg.
+	var low := at + way * 0.09 + Vector3.DOWN * 0.36
+	s.ball(low, Vector3(0.150, 0.110, 0.150), SKIN, Basis.IDENTITY, 7)
+	s.ball(low + Vector3.UP * 0.052, Vector3(0.142, 0.062, 0.142), FLESH, Basis.IDENTITY, 7)
+	s.ball(low + Vector3.UP * 0.088, Vector3(0.108, 0.030, 0.108), Color("dff0ea"), Basis.IDENTITY, 7)
 
 
 ## The way through the husk at each window: brown skin outside, then white.

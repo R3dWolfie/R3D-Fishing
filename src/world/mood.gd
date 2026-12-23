@@ -149,8 +149,8 @@ func aboard(camera_at: Vector3, cover: float, rain: float) -> void:
 	CocoModel.water_is(env.fog_light_color, env.fog_density)
 	var w := smoothstep(-0.4, 2.2, deep)
 	sun.light_energy = lerpf(above[0], sun.light_energy, w)
-	env.ambient_light_color = (above[1] as Color).lerp(env.ambient_light_color, w).lerp(Color("ffe6c4"), 0.60)
-	env.ambient_light_energy = clampf(lerpf(above[2], env.ambient_light_energy, w), 0.30, 0.72)
+	env.ambient_light_color = (above[1] as Color).lerp(env.ambient_light_color, w).lerp(Color("ffe6c4"), 0.60 - 0.34 * CocoLooks.hush)
+	env.ambient_light_energy = clampf(lerpf(above[2], env.ambient_light_energy, w), 0.30, 0.72) * (1.0 - 0.42 * CocoLooks.hush)
 	env.fog_light_color = above[3]
 	env.fog_density = float(above[4]) * (1.0 - w)
 	env.fog_sky_affect = float(above[5]) * (1.0 - w)

@@ -281,7 +281,7 @@ func _use(id: int, action: String, at: Vector3, paid: Dictionary, order: int) ->
 	if who == null or order <= int(_sequence.get(peer, 0)):
 		return
 	_sequence[peer] = order
-	var p: Base.Piece = base.pieces.get(id)
+	var p := base.piece_of(id, peer)
 	var cost := {"wood": 1} if action == "fuel" else (REFILL if action == "refill" else {})
 	var why := ""
 	var gives := 0

@@ -23,7 +23,7 @@ void vertex() {
 	float away = length(seen);
 	float size = mix(0.026, 0.05, own.z);
 	float shown = max(size, away * 0.0042);
-	strong = on * mix(1.0, 0.5, clamp(1.0 - size / shown, 0.0, 1.0)) * through_haze(away) * (0.7 + 0.3 * sin(wave_time * 4.0 + own.w * 60.0)) * (1.0 + 3.0 * answer(at));
+	strong = on * mix(1.0, 0.5, clamp(1.0 - size / shown, 0.0, 1.0)) * through_haze(away) * (0.7 + 0.3 * sin(wave_time * 4.0 + own.w * 60.0)) * (1.0 + 3.0 * answer(at)) * outside(at);
 	seen.xy += VERTEX.xy * shown * 3.4 * (on > 0.001 ? 1.0 : 0.0);
 	VERTEX = seen;
 	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);

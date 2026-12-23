@@ -156,8 +156,12 @@ static func spots(h: Hands, ship: Ship, from: Vector3, look: Vector3, closer: fl
 	var t := (CocoHull.FLOOR + 0.05 - from.y) / look.y if look.y < -0.05 else INF
 	var at := from + look * t
 	if t < ARM + 0.6 and t < closer and Vector2(at.x, at.z).distance_to(CocoHull.POOL) < CocoHull.POOL_R - 0.06:
+		if who.angler.state != Angler.State.IDLE:
+			h.keys = _keys(h, ship)          # with a line out E is for the net, not for a dive
+			return true
 		var no := _why_not_out(ship)
 		h.prompt = "E  Dive out" if no.is_empty() else no
+		CocoCradle.at_pool(h, ship)
 		h.keys = _keys(h, ship)
 		if go:
 			if no.is_empty():
@@ -284,7 +288,7 @@ static func _keys(h: Hands, ship: Ship) -> String:
 		out.append("Space  Stand up")
 	out.append("RMB  Basket")
 	if who.held == "rod" and ship.can_fish(ship.rider(who.id)):
-		out.append("LMB  Reel in    Wheel  Hook" if who.angler.state == Angler.State.WAIT else ("LMB  Hold to reel" if who.angler.state == Angler.State.FIGHT else "LMB  Cast"))
+		out.append("LMB  Reel in    Wheel  Hook" if who.angler.state == Angler.State.WAIT else ("LMB  Hold to reel" if who.angler.state == Angler.State.FIGHT else ("LMB  Cast" if CocoWalk.on_top(who.deck.at) and who.deck.up else "LMB  Cast into the pool")))
 	return "    ".join(out)
 
 

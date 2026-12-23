@@ -115,6 +115,7 @@ var _solid: MeshInstance3D
 var _glass: MeshInstance3D
 var _roof: MeshInstance3D          # roofs and skylights, apart so the helmsman can see through them
 var _lights: Array[OmniLight3D] = []
+var more_lights := 0               # and those of what runs on sparks, see CocoThings
 var _walls: Array = []             # [from, to] in the boat's space, flat
 var _things: Array = []            # [middle, yaw, half size]
 var beds := 0                      # so asking whose bed is where stays cheap
@@ -233,6 +234,8 @@ static func allowed(kind: String) -> String:
 
 ## The same for this ship. The Coconut's hull is the room.
 func fits_here(kind: String) -> String:
+	if plan.round and CocoThings.lives(kind):
+		return ""
 	if not plan.grid and (kind in EDGES or kind in TOPS):
 		return "The hull is wall and roof enough"
 	if plan.grid and kind == CosyCorner.CHAIR:
@@ -502,6 +505,8 @@ func refresh() -> void:
 		_roof.set_surface_override_material(i, _solid.material_override)
 	if _roof.mesh != null and _roof.mesh.get_surface_count() > boards:
 		_roof.set_surface_override_material(boards, _glass_mat)
+	if plan.round:
+		ship.yard.things.refit(ship)
 	GiftsAboard.show(self)
 
 
@@ -541,8 +546,9 @@ func _draw(room: Room, solid: Merge, glass: Merge) -> void:
 			solid.add(Pieces.roof(mask), xform)
 		return
 	var turn := Transform3D(Basis(Vector3.UP, room.yaw), room.pos)
+	var alive := plan.round and CocoThings.lives(kind)
 	if not GiftThings.own_look(kind):
-		solid.add(Pieces.sample(kind), turn)
+		solid.add(CocoThings.still(kind) if alive else Pieces.sample(kind), turn)
 	GiftThings.aboard(room, solid, glass, turn)       # what hangs on the winter tree, the record on its plate
 	var info: Dictionary = Pieces.LIST[kind]
 	if LIGHTS.has(kind):

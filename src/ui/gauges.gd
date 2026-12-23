@@ -78,7 +78,7 @@ func _draw() -> void:
 	if not me.swimming and me.held == "rod" and not (under and ship.in_cabin(ship.rider(me.id))) and not (ship != null and ship.has_room() and not me.can_fish_aboard()):
 		var deep := "Hook %d m" % roundi(a.set_depth)
 		if a.state == Angler.State.WAIT:
-			deep = "Hook %d / %d m" % [roundi(-me.hook.y), roundi(a.set_depth)]
+			deep = "Hook %d / %d m" % [roundi((a.pool.y if a.pool != null else 0.0) - me.hook.y), roundi(a.set_depth)]
 		elif a.state == Angler.State.FIGHT:
 			deep = "%d m out" % roundi(a.line_out)
 		_text(Vector2(size.x - 328, low - 30), deep, 28, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 300)

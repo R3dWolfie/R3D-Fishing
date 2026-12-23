@@ -401,7 +401,7 @@ func _lamps() -> Array:
 		if p.lamp and p.boat() == null:
 			out.append([p.id, p.eye(), p.look_basis() * Vector3.FORWARD])
 	for ship: Ship in world.shipyard.ships.values():
-		if ship.lamp and ship.berth == Ship.Berth.FREE:
+		if ship.lamp and ship.berth in [Ship.Berth.FREE, Ship.Berth.HUNG]:
 			out.append([-1 - ship.id, ship.global_position + ship.basis * ship.lamp_at(), -ship.global_basis.z])
 	return out
 

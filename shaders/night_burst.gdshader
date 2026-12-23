@@ -58,7 +58,7 @@ void vertex() {
 	vec3 seen = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	float away = length(seen);
 	float shown = max(size, away * 0.0040);
-	strong = on * mix(1.0, 0.5, clamp(1.0 - size / shown, 0.0, 1.0)) * through_haze(away) * (1.0 + 3.0 * answer(at));
+	strong = on * mix(1.0, 0.5, clamp(1.0 - size / shown, 0.0, 1.0)) * through_haze(away) * (1.0 + 3.0 * answer(at)) * outside(at);
 	seen.xy += VERTEX.xy * shown * 3.4 * (on > 0.001 ? 1.0 : 0.0);
 	VERTEX = seen;
 	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);

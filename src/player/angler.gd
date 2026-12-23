@@ -53,6 +53,7 @@ var _caved := false
 var _entry := Vector3.ZERO
 var parked := 0               # the rod holder our rod stands in: src/deck/deck_hands.gd
 var pool: Variant = null      # middle of the moon pool we're fishing through, if any
+var well: Ship                # the Coconut whose pool that is
 
 
 func _shoal() -> Shoal:
@@ -77,6 +78,7 @@ func _reset() -> void:
 		player.world.base.ask(parked, "deck_unpark")
 		parked = 0
 	pool = null
+	well = null
 	player.line = Player.Line.NONE
 	player.view_rod.prism_light(PRISM_IDLE)
 	player.tension = 0.0
@@ -153,6 +155,9 @@ func _charge(delta: float) -> void:
 	var short := clampf(remap(player.pitch, -0.45, -1.2, 1.0, 0.1), 0.1, 1.0)
 	_speed = (ahead * 0.83 * float(_rod.cast) + Vector3.UP * 0.55) * lerpf(6.0, 19.5, power) * short
 	player.bobber = player.rod_tip()
+	well = CocoPool.for_cast(player)
+	if well != null:
+		_speed = CocoPool.throw(well, player.bobber, FLY_GRAVITY)
 	player.hook = player.bobber
 	player.line = Player.Line.OUT
 	state = State.FLY
@@ -163,7 +168,7 @@ func _fly(delta: float) -> void:
 	_speed.y -= FLY_GRAVITY * delta
 	var from := player.bobber
 	player.bobber += _speed * delta
-	if not CocoHull.afloat.is_empty():
+	if well == null and not CocoHull.afloat.is_empty():
 		player.bobber = CocoHull.push(player.bobber)       # it rolls off the husk
 	player.hook = player.bobber
 	var b := player.bobber
@@ -190,9 +195,11 @@ func _fly(delta: float) -> void:
 
 
 func _wait(delta: float) -> void:
+	if well != null:
+		CocoPool.carry(self)
 	var b := player.bobber
 	b.y = _surface(b)
-	if not CocoHull.afloat.is_empty():
+	if well == null and not CocoHull.afloat.is_empty():
 		b = CocoHull.push(b)
 		b.y = _surface(b)
 	player.bobber = b
@@ -200,7 +207,7 @@ func _wait(delta: float) -> void:
 		_bottom_for = Vector2(b.x, b.z)
 		_bottom = player.world.ground_at(b - Vector3(0, 0.5, 0))
 	var room := maxf(0.5, b.y - _bottom - 0.5)
-	_hook_drop = move_toward(_hook_drop, minf(set_depth, room), delta * (Save.gear_value("sinker") if set_depth > _hook_drop else 10.0))
+	_hook_drop = move_toward(_hook_drop, minf(set_depth if well == null else maxf(set_depth, CocoPool.LEAST), room), delta * (Save.gear_value("sinker") if set_depth > _hook_drop else 10.0))
 	player.hook = Vector3(b.x, minf(b.y, 0.0) - _hook_drop, b.z)
 	_sense(delta)
 	if _bite_left > 0.0:
@@ -338,6 +345,8 @@ func _fight(delta: float) -> void:
 			drag += notch
 			fight.drag = drag
 			Sfx.play("tick", -11.0, 0.82 + 0.08 * drag)
+	if well != null:
+		CocoPool.carry(self)
 	var goal := surfacing_point()
 	var at := player.hook
 	var top := _surface(at) - 0.26
@@ -378,7 +387,7 @@ func _fight(delta: float) -> void:
 	if at.y > top + 0.10 and fight.move != FishFight.Move.JUMP:
 		next.y = move_toward(at.y, top, delta * 5.2)
 	if not CocoHull.afloat.is_empty():
-		next = CocoHull.push(next)
+		next = CocoHull.push(next) if well == null else CocoPool.round_hull(well, next)
 	player.hook = next
 	line_out = player.rod_tip().distance_to(next)
 	player.tension = fight.tension

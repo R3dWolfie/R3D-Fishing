@@ -4,6 +4,7 @@ extends Bot
 ## second computer who lives in it too and tries a few tricks.
 
 const PORT := 19993
+const More := preload("res://tests/coconut_more.gd")
 const FLOOR := CocoHull.FLOOR
 const DECK := CocoHull.DECK
 
@@ -41,6 +42,9 @@ func _solo() -> void:
 	world.lurker.set_physics_process(false)
 	await wait(0.25)
 	me().angler.message.connect(func(words: String) -> void: said.append(words))
+	if not More.parts().is_empty():
+		await More.new(self).solo()
+		return
 	_sums()
 	if not await _dock_and_ship(false):
 		return
@@ -58,6 +62,7 @@ func _solo() -> void:
 	await _home_again()
 	await _save_and_load()
 	await _wake_aboard()
+	await More.new(self).solo()
 
 
 func _feet(at: Vector3) -> void:
@@ -330,7 +335,7 @@ func _furnish() -> void:
 			["stool", Vector3(0.0, FLOOR + 1.0, 0.0), "Needs a flat place to stand", "or hangs in the air"],
 			["wall", Vector3.ZERO, "The hull is wall and roof enough", "no walls are needed"],
 			["campfire", Vector3(0, FLOOR, 0), "An open fire is too smoky in here. A clay stove is fine", "no open fire"],
-			["planter", Vector3(0, FLOOR, 0), "That one is for building ashore", "planters stay ashore"]]:
+			["compost_bin", Vector3(0, FLOOR, 0), "That one is for building ashore", "compost stays ashore"]]:
 		why = ship.cabin.why_not(no[0], Vector3i(0, 1, 2) if no[0] == "wall" else Vector3i(-1, -1, 0), no[1], 0.0)
 		check(why == no[2], "%s (%s)" % [no[3], why])
 	# Everything that may stand somewhere at the wall stays inside it, whatever its height.
@@ -659,13 +664,13 @@ func _deep() -> void:
 	check(ship.depth_limit() == 130.0, "130 m with a thicker shell")
 	ship.put_fit("hearth", true)
 	check(ship.depth_limit() == 200.0, "and 200 m lined with warm stones")
-	check(SubFittings.why_not(ship, "drill") == "That doesn't fit this ship" and SubFittings.why_not(ship, "arm") == "That doesn't fit this ship" and SubFittings.why_not(ship, "bowl") == "That doesn't fit this ship", "claw, drill and bowl are for the small ones")
+	check(SubFittings.why_not(ship, "drill") == "That doesn't fit this ship" and SubFittings.why_not(ship, "arm") == "That doesn't fit this ship" and SubFittings.why_not(ship, "bowl") == "That doesn't fit this ship" and SubFittings.why_not(ship, "jar") == "That doesn't fit this ship", "claw, drill, bowl and jar are for the small ones")
 	for id: String in SubFittings.ORDER:
 		if SubFittings.suits(ship, id):
 			ship.put_fit(id, true)
 	ship.look_finished()
 	await wait(0.3)
-	check(ship.fitted.size() == 9 and ship.fitted.size() <= SubFittings.sockets(ship), "all nine others fit together")
+	check(ship.fitted.size() == 8 and ship.fitted.size() <= SubFittings.sockets(ship), "all eight others fit together")
 	# None of them hangs in the glass or in the room.
 	var bad := PackedStringArray()
 	for id: String in ship.fitted:
@@ -722,6 +727,7 @@ func _home_again() -> void:
 	await wait(0.3)
 	yard.order(dock.id, "bell")
 	await wait(0.3)
+	await More.new(self).called_home()
 
 
 func _save_and_load() -> void:
@@ -854,6 +860,7 @@ func _host() -> void:
 	await wait(1.5)
 	check(ship.crew[0] == 0 and ship.global_position.distance_to(was) < 1.2, "with nobody at the wheel it stays where it is (%.2f m)" % ship.global_position.distance_to(was))
 	check(await until(func() -> bool: return _seen("guest_back"), 20.0) and ship.rider(guest.id) >= 0, "the guest is aboard again, on their own")
+	await More.new(self).host(guest)
 	check(await until(func() -> bool: return _seen("guest_helm"), 20.0) and ship.crew[0] == guest.id, "and took the wheel")
 	_mark("host_done")
 	await until(func() -> bool: return _seen("guest_done"), 20.0)
@@ -953,6 +960,7 @@ func _guest() -> void:
 	await wait(0.4)
 	check(back and me().deck.up and not me().under, "up through the pool, and dry")
 	_mark("guest_back")
+	await More.new(self).guest()
 	await _feet(Vector3(0.35, FLOOR, -1.6))
 	check(await _look(CocoModel.SEATS[0] + Vector3.UP * 0.4) == "E  Steer", "the wheel is free (%s)" % me().hands.prompt)
 	await tap("interact")

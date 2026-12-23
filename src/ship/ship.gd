@@ -2,7 +2,7 @@ class_name Ship
 extends Node3D
 ## A soft hull: it sweeps through solids and never pushes other bodies.
 
-enum Berth { FREE, BUILDING, RISING, HELD, LOWERING }
+enum Berth { FREE, BUILDING, RISING, HELD, LOWERING, HUNG }
 
 const FLOAT_SET := 0.07
 const BASE_SPEED := 5.2
@@ -45,7 +45,7 @@ const KINDS := {
 	WILLOW: {"name": "Willow", "about": "A houseboat for six. Build rooms on its deck", "speed": 3.5, "turn": 0.55, "dives": false, "seats": WillowModel.SEATS, "berth": ["houseboat_dock"],
 		"seconds": 24.0, "cost": {"plank": 46, "rope": 10, "fibre": 16, "copper": 4}, "upgrades": ["bright", "roomy"]},
 	COCONUT: {"name": "Coconut", "about": "A big slow submarine to live in, for six. Dives to 80 m", "speed": 2.6, "turn": 0.5, "dives": true, "seats": CocoModel.SEATS,
-		"dry": 0, "sockets": 9, "safe": [80.0, 130.0, 200.0], "hull": Vector3(3.0, 5.0, 0.0), "berth": [CocoDock.KIND], "leaves_out": ["arm", "drill", "bowl"],
+		"dry": 0, "sockets": 8, "safe": [80.0, 130.0, 200.0], "hull": Vector3(3.0, 5.0, 0.0), "berth": [CocoDock.KIND], "leaves_out": ["arm", "drill", "bowl", "jar"],
 		"grip": 1.25, "helm": 1.9, "rise": 1.7,
 		"seconds": 32.0, "cost": {"plank": 60, "copper": 24, "glass": 20, "fibre": 20, "rope": 10, "gear": 6}, "upgrades": ["shell", "hearth", "bright", "roomy"]},
 }
@@ -114,6 +114,9 @@ var spin := 0.0
 var target := Vector3.ZERO
 var target_yaw := 0.0
 var diving := false
+var slung := {}                    # a Hazelnut in the ropes under a Coconut, see CocoCradle
+var tows: Ship                     # and the other way round: who hangs under us
+var tight := false                 # no room for both here, so only our own hull counts
 var cabin: Cabin                    # rooms on the Willow's deck, furniture in the Coconut
 # Coming when called, see SubCompany.
 var last_rider := 0
@@ -242,6 +245,8 @@ func has_fit(id: String) -> bool:
 
 ## Sparks in the jar aboard. The little lantern jar every ship has doesn't count.
 func sparks() -> float:
+	if has_room():                     # it has a store of its own
+		return jar * CocoSparks.FULL
 	return jar * SubFittings.JAR if fitted.has("jar") else 0.0
 
 
@@ -285,9 +290,9 @@ func sits(seat: int) -> bool:
 
 ## Who can fish: the two on the Walnut's rails, anyone in a boat that isn't racing along.
 func can_fish(seat: int) -> bool:
-	if has_room():                     # from the sand on top
+	if has_room():                     # from the sand on top, or through the pool
 		var who: Player = yard.world.players.get(crew[seat]) if seat >= 0 and crew[seat] > 0 else null
-		return who != null and who.deck.up and CocoWalk.on_top(who.deck.at) and at_surface()
+		return who != null and (CocoPool.near(self, who) or who.deck.up and CocoWalk.on_top(who.deck.at) and at_surface())
 	if kind == ACORN or kind == WILLOW:
 		return seat >= 0 and (seat > 0 or motion.length_squared() < 1.2)
 	return seat >= int(spec.dry) and at_surface()
@@ -753,12 +758,15 @@ func _process(delta: float) -> void:
 		return
 	var bob := berth == Berth.FREE and water - global_position.y < 0.9
 	var fold := berth != Berth.FREE
+	var hung := berth == Berth.HUNG
 	if near and not fold:
 		fold = yard.near_pool(global_position)
 	_fold = move_toward(_fold, float(fold), delta * 2.6)
 	SubDrive.landing(self, water)
 	if kind == HAZELNUT:
 		HazelnutModel.looks(self, _model, _body, delta, near, going, _fold)
+		if hung:
+			CocoCradle.lean(self, _body)
 		_dive_looks(near, water)
 		_finish_looks(delta, distance, going)
 		return

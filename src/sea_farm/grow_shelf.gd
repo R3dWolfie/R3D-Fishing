@@ -38,11 +38,13 @@ static func growing(p: Base.Piece) -> bool:
 static func light(base: Base, p: Base.Piece) -> Vector2:
 	var lit := 0.0
 	if p.kind == KIND:
-		lit = clampf(base.power._rate.get(p.id, 0.0), 0.0, 1.0) if base.multiplayer.is_server() else served(base, p)
+		lit = served(base, p) if p.id < 0 else clampf(base.power._rate.get(p.id, 0.0), 0.0, 1.0) if base.multiplayer.is_server() else served(base, p)
 	return Vector2(lit, CLEAN_GLASS if SeaAnimals.clean_glass(base, p.pos) else 0.0)
 
 
 static func served(base: Base, p: Base.Piece) -> float:
+	if p.id < 0:                            # aboard the Coconut
+		return float(base.world.shipyard.things.served(p))
 	return float(base.power._meters.get(p.id, Vector4i.ZERO).y) * 0.01
 
 
@@ -61,6 +63,8 @@ static func sip(base: Base, p: Base.Piece) -> void:
 
 ## Under the bed's own words: what waters it. The lamps speak through the power line.
 static func words(base: Base, p: Base.Piece) -> String:
+	if p.id < 0:
+		return "Water it by hand" if served(base, p) > 0.0 or not growing(p) else "Water it by hand. Sparks would light its lamps"
 	for source: Base.Piece in base.water.sprinkler_sources(p):
 		if Waterworks.fills(source) > 0:
 			return "It drinks through its hose"

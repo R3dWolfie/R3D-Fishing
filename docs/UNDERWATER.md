@@ -10,7 +10,7 @@ A plan for a home on the sea floor that starts as one little glass room and ends
 | 2. A reef home | to 25 m | Hazelnut with its first fittings | pods joined by glass tunnels, a round window with fish behind it, a bed | sun flowers near the surface, a pot that burps sparks from scraps | first sea beds |
 | 3. It runs itself | to 45 m | **Walnut**, or a Hazelnut with a thicker shell | a dome, an indoor pool for the submarine, workshop and kitchen | tide wheels, the scrap pot, jars that fill for the night | sea crops, mussels, a fish pen, seaweed kitchen |
 | 4. The warm deep | to 100 m and more | Walnut lined with warm stones | rooms lined with warm stones | caps on hot springs | things that only grow in the dark |
-| 5. A home that travels | anywhere | the **Coconut**, a big slow submarine with rooms inside and a berth for the Hazelnut | in it | its own jars, filled at home or on a hot spring | its own little garden |
+| 5. A home that travels | anywhere | the **Coconut**, a big slow submarine with rooms inside and a berth for the Hazelnut | in it | its own glass of sparks, filled on a warm spring | a planter under the window |
 
 Each step pays for the next one: what the first home makes goes into the second submarine, and what the second submarine brings home goes into the deep rooms.
 

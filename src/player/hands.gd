@@ -352,6 +352,8 @@ func _ship_keys(ship: Ship) -> String:
 	elif seat == 0:
 		if ship.berth == Ship.Berth.HELD:
 			out.append("W  Set off    Ctrl  Dive" if ship.dives() else "W  Set off")
+		elif ship.berth == Ship.Berth.HUNG:
+			out.append("W  Let go")
 		elif ship.berth == Ship.Berth.FREE:
 			var plays: bool = ship.spec.get("leaps", false)
 			if ship.dives():
@@ -407,6 +409,8 @@ func _ship() -> bool:
 		var near: Base.Piece = yard.dock_for(ship) if helm else null
 		if bench >= 0 and prompt.is_empty():
 			prompt = "E  Steer" if bench == 0 else "E  Sit down"
+		if prompt.is_empty() and near == null:
+			prompt = CocoCradle.words(ship, helm)            # hung up under a Coconut, or about to be
 		if prompt.is_empty():
 			if ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:
 				prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
@@ -415,7 +419,7 @@ func _ship() -> bool:
 		if helm:
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
-			elif ship.berth == Ship.Berth.HELD and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:
+			elif ship.berth in [Ship.Berth.HELD, Ship.Berth.HUNG] and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:
 				_cooldown = 0.5
 				yard.order(ship.id, "launch")
 		elif not player.deck.up and ship.crew[0] == 0 and Controls.held("forward") and _cooldown <= 0.0:
@@ -424,7 +428,7 @@ func _ship() -> bool:
 		if Controls.tapped("interact"):
 			if bench >= 0:
 				player.take_bench(ship, bench)
-			else:
+			elif near != null or not CocoCradle.press(self, ship, helm):
 				yard.order(ship.id, "dock" if near != null else "leave")
 		elif Controls.tapped("pick_piece"):
 			wants_panel.emit("basket", ship.id)

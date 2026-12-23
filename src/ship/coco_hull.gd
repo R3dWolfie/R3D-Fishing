@@ -125,10 +125,11 @@ static func beside(ship: Ship, from: Vector3, way: Vector3) -> Vector3:
 	return near_side(ship, level + way * 9.0) + way * 1.25
 
 
-## Where a landing net reaches from. It has a long handle, so on the sand it's the husk that counts.
+## Where a landing net reaches from. It has a long handle, so on the sand it's the husk that
+## counts. Inside, at the pool, it's us.
 static func reach_from(who: Player, at: Vector3) -> Vector3:
 	var ship := who.world.shipyard.aboard(who.id)
-	if ship != null and ship.has_room():
+	if ship != null and ship.has_room() and who.deck.up and CocoWalk.on_top(who.deck.at):
 		return near_side(ship, at)
 	return who.global_position if who.local else who.net_position
 
@@ -181,7 +182,7 @@ static func shape() -> ConvexPolygonShape3D:
 
 static func query(ship: Ship, at: Vector3, heading: float) -> PhysicsShapeQueryParameters3D:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape()
+	q.shape = CocoCradle.shape_for(ship)
 	q.transform = Transform3D(Basis(Vector3.UP, ship.rotation.y if is_inf(heading) else heading), at)
 	q.collision_mask = World.SOLID
 	return q
@@ -234,7 +235,7 @@ static func way_out(ship: Ship) -> Vector3:
 	for local: Vector3 in [Vector3(0, -4.0, 2.35), Vector3(0, -3.6, 3.2), Vector3(0, -2.3, 5.5), Vector3(1.8, -2.6, 4.9), Vector3(-1.8, -2.6, 4.9),
 			Vector3(0, -1.6, 5.7), Vector3(3.5, -2.3, 2.9), Vector3(-3.5, -2.3, 2.9), Vector3(0, -0.9, 6.0)]:
 		var at := ship.global_transform * local
-		if out(local + Vector3.UP * 0.75, 0.30) < 1.0:
+		if out(local + Vector3.UP * 0.75, 0.30) < 1.0 or ship.tows != null and local.z > 3.0 and absf(local.x) < 1.3:
 			continue
 		if yard.world.base.is_wet(at + Vector3.UP * 1.1) and yard._exit_clear(mouth, at):
 			return at

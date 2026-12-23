@@ -377,7 +377,7 @@ static func _face(ship: Ship, model: Dictionary) -> void:
 	var beat := fposmod(Ocean.clock + ship.id * 1.7, 5.3)
 	var kick := ship.motion.length() > ship.top_speed(true) + 0.6 or ship.aloft
 	var me := ship.yard.world.me
-	if ship.berth in [Ship.Berth.HELD, Ship.Berth.BUILDING] and not ship.occupied() and (me == null or me.eye().distance_to(ship.global_position) > 3.6):
+	if ship.berth in [Ship.Berth.HELD, Ship.Berth.BUILDING, Ship.Berth.HUNG] and not ship.occupied() and (me == null or me.eye().distance_to(ship.global_position) > 3.6):
 		look = "shut"                    # asleep at home, until you stand in front of it
 	elif beat < 0.13 or beat > 0.42 and beat < 0.52:
 		look = "shut"

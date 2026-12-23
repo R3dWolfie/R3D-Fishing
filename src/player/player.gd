@@ -61,6 +61,7 @@ var _ride_up := -1.0
 var _ride_tight := false
 var _ride_roll := 0.0
 var _ship_seat := -1
+var _ship_in: Ship                   # the ship we were in, to notice a hop into another
 var deck := DeckWalk.new()        # up and about in an open boat
 var _seat_next := -1
 var _deck_steps := 0.0
@@ -436,6 +437,7 @@ func _physics_process(delta: float) -> void:
 		_ride_ship(ship, delta)
 		return
 	_ship_seat = -1
+	_ship_in = null
 	deck.sit()
 	if not CocoHull.afloat.is_empty() and not frozen:
 		CocoHands.outside(self, delta)
@@ -538,6 +540,11 @@ func _clear_ship_seat() -> void:
 
 func _ride_ship(ship: Ship, delta: float) -> void:
 	var seat := ship.rider(id)
+	if ship != _ship_in:                 # out of one and straight into another
+		if _ship_in != null:
+			_ship_seat = -1
+			deck.sit()
+		_ship_in = ship
 	if seat != _ship_seat and deck.up and seat != _seat_next:
 		_ship_seat = seat         # somebody took our place while we were up
 	if seat != _ship_seat or deck.up and seat == _seat_next:

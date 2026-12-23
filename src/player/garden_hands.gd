@@ -76,8 +76,14 @@ func aim(p: Base.Piece, hit: Dictionary) -> void:
 	if p.kind == Greenhouse.KIND and not body.has_meta("greenhouse_bed"):
 		shell = true
 		return
+	aim_at(p, hit.position)
+
+
+## The place nearest to a spot on the bed.
+func aim_at(p: Base.Piece, at: Vector3) -> void:
+	_bed = p.id
+	shell = false
 	var eye := hands.player.eye()
-	var at: Vector3 = hit.position
 	var ray := at - eye
 	if absf(ray.y) > 0.01 and p.kind != GrowShelf.KIND:
 		at = eye + ray * clampf((p.pos.y + Garden.center(0, p.kind).y - eye.y) / ray.y, 0.8, 1.14)
@@ -395,7 +401,7 @@ func reply(ticket: int, why: String) -> void:
 		Sfx.play("pour", -4.0)
 	elif action in ["plant", "hoe", "feed", "scrap", "chop"]:
 		Sfx.play("plop" if action == "scrap" else "step", -7.0, 0.83 + 0.04 * mini(_sweep_done, 6) if not _sweep.is_empty() else 0.83)
-		var bed: Base.Piece = who.world.base.pieces.get(_sweep_bed if not _sweep.is_empty() else _bed)
+		var bed: Base.Piece = who.world.base.piece_of(_sweep_bed if not _sweep.is_empty() else _bed)
 		if action in ["plant", "hoe"] and bed != null and Garden.bed(bed.kind):
 			who.world.harvest.chips(Garden.at(bed, place) + Vector3.UP * 0.05, Color("8a6446") if bed.kind != SeaCrops.BED else SeaFarmLooks.SAND, 4)
 	if action in ["plant", "hoe", "feed", "scrap", "water", "chop"]:

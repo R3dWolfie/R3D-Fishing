@@ -80,9 +80,12 @@ static func _take(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dic
 		yard._result(peer, receipt, why)
 		return
 	var cost: Variant = room.data.get("build_cost", Pieces.cost_of(room.kind, 0))
+	var back: Dictionary = cost.duplicate() if cost is Dictionary else {}
+	if ship.has_room() and room.data.get("flower", "") in Items.FLOWERS:
+		back[room.data.flower] = int(back.get(room.data.flower, 0)) + 1
 	ship.cabin.remove(room.id)
 	yard._publish(ship)
-	yard._result(peer, receipt, "", cost if cost is Dictionary else {})
+	yard._result(peer, receipt, "", back)
 
 
 static func _use(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dictionary, feet: Vector3) -> void:
@@ -103,6 +106,8 @@ static func _use(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dict
 				d["open"] = not d.get("open", false)
 			elif Cabin.LIGHTS.has(room.kind):
 				d["on"] = not d.get("on", Cabin.LIGHTS[room.kind][4])
+			elif ship.has_room() and room.kind in CocoSparks.WORKS and room.kind != GrowShelf.KIND:
+				d["power_on"] = not d.get("power_on", room.kind != "music_box")
 			else:
 				return
 			ship.cabin.refresh()

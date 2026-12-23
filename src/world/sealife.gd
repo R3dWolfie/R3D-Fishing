@@ -286,6 +286,13 @@ func distance_on(b: Beast, now: float) -> float:
 
 
 func pose(b: Beast, now: float) -> Transform3D:
+	var own := _own_pose(b, now)
+	if CocoHull.afloat.is_empty() or b.sting != null and b.sting.stage(now) in ["buried", "settling"]:
+		return own
+	return CocoAside.part(own, 2.6 if b.kind == "whale" else b.span() * 0.5, 12.0 if b.kind == "whale" else 1.5, world)      # round the Coconut
+
+
+func _own_pose(b: Beast, now: float) -> Transform3D:
 	if b.track != null:
 		return _manta_pose(b, now)
 	if b.sting != null:

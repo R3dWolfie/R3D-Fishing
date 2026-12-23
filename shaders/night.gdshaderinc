@@ -1,5 +1,6 @@
 // What everything in the six night places shares: how far the round has got, and who's shy.
 #include "answer.gdshaderinc"
+#include "hull_dry.gdshaderinc"
 uniform float phase = -1.0;          // 0 to 1 through a round, below 0 by day
 uniform float seconds = 66.0;        // how long a round is
 uniform float shy = 0.0;             // 1 while somebody's lamp shines on them
@@ -28,6 +29,11 @@ float dot_of_light(float d) {
 	float soft = pow(max(0.0, 1.0 - d), 2.4);
 	float core = 1.0 - smoothstep(0.10, 0.34, d);
 	return soft * 0.38 + core;
+}
+
+// 0 inside a Coconut that hangs right over them: nothing drifts through its room.
+float outside(vec3 at) {
+	return in_hull(at) ? 0.0 : 1.0;
 }
 
 // The haze takes some of it on the way to the eye.

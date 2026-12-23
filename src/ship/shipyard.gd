@@ -43,6 +43,7 @@ var tools: SubTools                         # the Walnut's arm, drill and fish b
 var fittings: SubFittings                   # what sits in the sockets of a submarine
 var echo: SubEcho                           # what glimmers for an echo shell
 var company: SubCompany                     # an empty Hazelnut comes when it's called
+var things: CocoThings                      # beds, lamps and music aboard the Coconut
 
 
 func _ready() -> void:
@@ -54,6 +55,8 @@ func _ready() -> void:
 	add_child(echo)
 	company = SubCompany.new(self)
 	add_child(company)
+	things = CocoThings.new(self)
+	add_child(things)
 	_exit_shape.radius = 0.34
 	_exit_shape.height = 1.48
 	Net.left.connect(_peer_left)
@@ -64,6 +67,7 @@ func reset() -> void:
 	for ship: Ship in ships.values():
 		ship.queue_free()
 	ships.clear()
+	things.reset()
 	berths.clear()
 	homes.clear()
 	riders.clear()
@@ -276,6 +280,8 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 			_manage(peer, player, receipt, id, action, data)
 		"fit", "unfit", "jar", "whirl", "echo", "moss", "bubbles":
 			_manage(peer, player, receipt, id, action, data)
+		"hang", "hop":
+			CocoCradle.act(self, peer, player, ships.get(id), action, data)
 		"room", "unroom", "cabin":
 			Houseboat.act(self, peer, player, receipt, id, action, data)
 
@@ -316,13 +322,14 @@ func _dock_action(peer: int, player: Player, receipt: int, id: int, action: Stri
 	if data.get("kind") is String and ShipDock.takes(dock.kind, data.kind):
 		kind = data.kind
 	if action == "bell":
-		if home == null or home.occupied() or home.berth in [Ship.Berth.BUILDING, Ship.Berth.RISING, Ship.Berth.LOWERING]:
+		if home == null or home.occupied() or CocoCradle.busy(home) or home.berth in [Ship.Berth.BUILDING, Ship.Berth.RISING, Ship.Berth.LOWERING]:
 			_result(peer, receipt, "%s is out with its crew" % home.title if home != null else "No ship calls this dock home")
 			return
-		if not home.fits(ShipDock.held_at(dock), _yaw_of(dock)):
+		if not CocoCradle.fits_dock(home, ShipDock.held_at(dock), _yaw_of(dock)):
 			_result(peer, receipt, "Something is in the way at the dock")
 			return
 		_empty_cradle(home)
+		CocoCradle.unhook(home)
 		_snap(home, ShipDock.held_at(dock), _yaw_of(dock))
 		_hold(home, dock)
 		_effect_at("bell", ShipDock.control_at(dock))
@@ -350,7 +357,7 @@ func _crew_action(peer: int, player: Player, id: int, action: String, data := {}
 		return
 	var seat := ship.rider(peer)
 	if action == "board":
-		if aboard(peer) != null or player.frozen or player.asleep or not ship.berth in [Ship.Berth.FREE, Ship.Berth.HELD]:
+		if aboard(peer) != null or player.frozen or player.asleep or not ship.berth in [Ship.Berth.FREE, Ship.Berth.HELD, Ship.Berth.HUNG]:
 			return
 		if ship.has_room():
 			var no := CocoHands.why_not_board(self, ship, player, data)
@@ -411,6 +418,8 @@ func _crew_action(peer: int, player: Player, id: int, action: String, data := {}
 		ship.crew[0] = peer
 		_new_helm(ship)
 		_publish(ship)
+	elif action == "launch" and seat == 0 and ship.berth == Ship.Berth.HUNG:
+		_result(peer, 0, CocoCradle.let_go(ship))
 	elif action == "launch" and seat == 0 and ship.berth == Ship.Berth.HELD:
 		if ship.floats():
 			_release(ship)
@@ -693,7 +702,7 @@ func _catch_dock(ship: Ship) -> void:
 func _start_lift(ship: Ship, dock: Base.Piece) -> bool:
 	if berths.has(dock.id) or _removing.has(dock.id):
 		return false
-	if not ship.fits(ShipDock.held_at(dock), _berth_yaw(ship, dock)):
+	if not CocoCradle.fits_dock(ship, ShipDock.held_at(dock), _berth_yaw(ship, dock)):
 		return false
 	ship.berth = Ship.Berth.RISING
 	ship.dock = dock.id
@@ -910,6 +919,8 @@ func _physics_process(delta: float) -> void:
 	if send:
 		_send_left = SEND_EVERY
 	for ship: Ship in ships.values():
+		if ship.berth == Ship.Berth.HUNG:
+			continue                     # goes where the Coconut goes, below
 		var i_drive := ship == my_ship and ship.crew[0] == me.id
 		if ship.berth == Ship.Berth.FREE and i_drive:
 			var bump := ship.pilot(delta, move, rise, me.can_rush())
@@ -928,11 +939,15 @@ func _physics_process(delta: float) -> void:
 				ship.build_left = maxf(0.0, ship.build_left - delta)
 		if host:
 			_host_tick(ship, delta, i_drive, send)
+		if not CocoHull.afloat.is_empty() and (i_drive or host and ship.crew[0] == 0):
+			CocoAside.shove(ship, delta)
 		if ship.dock > 0:
 			var dock := dock_piece(ship.dock)
 			if dock != null:
 				ShipDock.show_lift(dock, ship.global_position.y - dock.at().y)
 				ShipDock.tie(dock, ship)
+	if not CocoHull.afloat.is_empty():
+		CocoCradle.tick(self, delta)
 	if host and send:
 		_send_motion()
 
@@ -972,9 +987,9 @@ func _host_tick(ship: Ship, delta: float, i_drive: bool, send: bool) -> void:
 	else:
 		if ship.floats():
 			ship.global_position.y = ship.waterline(ship.global_position) - ship.float_set()
-		if send and ship.jar < 0.999 and not ship.has_fit("jar"):
+		if send and ship.jar < 0.999 and not ship.has_fit("jar") and not ship.has_room():
 			ship.jar = minf(1.0, ship.jar + 0.07 * _power(ship.dock, SEND_EVERY * 2.0))
-	if ship.lamp and ship.berth == Ship.Berth.FREE and not ship.has_fit("jar"):
+	if ship.lamp and ship.berth == Ship.Berth.FREE and not ship.has_fit("jar") and not ship.has_room():
 		ship.jar = maxf(0.0, ship.jar - delta * 0.0018)
 
 
@@ -1098,7 +1113,7 @@ func _positions(group: Array) -> void:
 		if absf(ship.jar - float(entry[7])) > 0.02 and not ship.has_fit("jar"):
 			ship.jar = entry[7]
 			ship.look_finished()
-		elif ship.has_fit("jar"):
+		elif ship.has_fit("jar") or ship.has_room():
 			ship.jar = entry[7]
 
 
@@ -1112,6 +1127,8 @@ func _effect_at(effect: String, at: Vector3) -> void:
 func _effect(effect: String, at: Vector3) -> void:
 	if effect == "bell":
 		Sfx.play_at("walnut_bell", at, -12.0, 1.0, 42.0)
+	elif effect == "cradle":
+		Sfx.play_at("walnut_wood", at, -9.0, 1.35, 22.0)
 	elif effect == "lamp":
 		Sfx.play_at("click", at, -13.0, 0.76, 18.0)
 		if world.base.is_wet(at):
@@ -1158,6 +1175,8 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 		"paint": ship.paint, "items": cargo, "reserved": ship.cargo_reserved,
 		"scuffed": ship.scuffed, "lamp": ship.lamp, "jar": ship.jar,
 		"home": ship.home, "dock": ship.dock, "berth": ship.berth, "left": ship.build_left, "looks": ship.looks}
+	if ship.berth == Ship.Berth.HUNG:
+		card["slung"] = CocoCradle.card(ship)
 	card.merge(SubTools.card(ship))
 	if ship.cabin != null:
 		card["rooms"] = ship.cabin.save()
@@ -1227,7 +1246,8 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 	ship.jar = clampf(data.get("jar", 1.0), 0.0, 1.0)
 	ship.home = data.get("home", 0)
 	ship.dock = data.get("dock", 0)
-	ship.berth = clampi(data.get("berth", 0), 0, Ship.Berth.LOWERING) as Ship.Berth
+	ship.berth = clampi(data.get("berth", 0), 0, Ship.Berth.HUNG) as Ship.Berth
+	CocoCradle.apply(ship, data.get("slung"))
 	ship.build_left = clampf(data.get("left", 0.0), 0.0, float(ship.spec.seconds))
 	if ship.home > 0:
 		homes[ship.home] = ship
@@ -1248,6 +1268,7 @@ func save_state() -> Array:
 
 func load_state(list: Array) -> void:
 	reset()
+	var hung := {}
 	for data: Variant in list.slice(0, MAX_SHIPS):
 		if data is not Dictionary:
 			continue
@@ -1270,5 +1291,9 @@ func load_state(list: Array) -> void:
 			yaw = _yaw_of(dock) if Ship.KINDS.get(kind, {}).get("dives", true) or absf(angle_difference(yaw, _yaw_of(dock))) < PI / 2 else wrapf(_yaw_of(dock) + PI, -PI, PI)
 			if data.get("berth") != Ship.Berth.BUILDING:
 				data["berth"] = Ship.Berth.HELD
+		var ropes: Variant = data.get("slung")
+		if data.berth == Ship.Berth.FREE and ropes is Array and not ropes.is_empty() and ropes[0] is int:
+			hung[id] = ropes[0]
 		var ship := _new_ship(id, at, yaw, kind)
 		_apply(ship, data)
+	CocoCradle.load_all(self, hung)

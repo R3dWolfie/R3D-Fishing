@@ -12,6 +12,7 @@ const int FISH = 5;
 const int EMBER = 6;
 const int MINNOW = 7;
 global uniform vec4 spark_sky;            // this computer's clock, the sun
+#include "hull_dry.gdshaderinc"
 uniform int mode = 0;
 uniform float glow_strength = 2.3;
 // How much it works 0 to 1; LEAF: 1 when it floats, POT: when it last burped; LEAF: how
@@ -146,6 +147,7 @@ void vertex() {
 		vec3 side = vec3(cos(a), 0.0, sin(a));
 		float size = length(MODEL_MATRIX[0].xyz);
 		vec3 at = root + side * r + vec3(0.0, c.z + 0.06 * sin(time * 0.8 + c.y * 30.0), 0.0);
+		size *= in_hull(at) ? 0.0 : 1.0;            // not through a Coconut parked on their spring
 		vec3 place = at + (side * v.x * go + vec3(0.0, v.y, 0.0) - ahead * v.z) * size;
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(place, 1.0)).xyz;
 		NORMAL = normalize(side * NORMAL.x * go + vec3(0.0, NORMAL.y, 0.0) - ahead * NORMAL.z);

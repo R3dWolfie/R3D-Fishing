@@ -8,12 +8,14 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabl
 global uniform float wave_time;
 global uniform float daylight;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+#include "hull_dry.gdshaderinc"
 instance uniform float flow = 1.0;        // 0 none, 1 all of them
 instance uniform float hurry = 1.0;       // how fast they climb
 varying float life;
 varying float kind;
 varying float own;
 varying float haze;
+varying vec3 spot;
 
 void vertex() {
 	own = INSTANCE_CUSTOM.x;
@@ -46,6 +48,7 @@ void vertex() {
 	wide *= size * step(own, flow + 0.001);
 	vec2 corner = VERTEX.xy * wide;
 	vec3 place = at + INV_VIEW_MATRIX[0].xyz * corner.x + INV_VIEW_MATRIX[1].xyz * corner.y;
+	spot = place;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(place, 1.0);
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
 }
@@ -58,6 +61,9 @@ float clear_of(vec2 screen, float mine, mat4 unproject) {
 }
 
 void fragment() {
+	if (in_hull(spot)) {
+		discard;                     // not through the room of a Coconut parked on it
+	}
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);
 	float ends = smoothstep(0.0, 0.05, life) * (1.0 - smoothstep(0.7, 1.0, life));

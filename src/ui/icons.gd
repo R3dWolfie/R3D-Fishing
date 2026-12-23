@@ -17,6 +17,8 @@ func _draw(id: String) -> SubViewport:
 	if id.begins_with("piece:"):
 		var kind := id.trim_prefix("piece:")
 		mesh = Pieces.sample(kind)
+	elif id.begins_with("ship:"):
+		mesh = null                       # more than one mesh, see ShipPicture
 	elif id.begins_with("bit:"):
 		mesh = Cute.bit_sample(id.trim_prefix("bit:").to_int())
 	else:
@@ -30,14 +32,19 @@ func _draw(id: String) -> SubViewport:
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = Scenery.material()
-	mi.material_override.set_shader_parameter("glow_strength", 0.8)
-	var box := mesh.get_aabb()
-	mi.basis = Basis.from_euler(turn)
-	mi.position = -(mi.basis * box.get_center())
-	vp.add_child(mi)
+	var span := 0.0
+	if mesh == null:
+		span = ShipPicture.into(vp, id.trim_prefix("ship:"))
+	else:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = Scenery.material()
+		mi.material_override.set_shader_parameter("glow_strength", 0.8)
+		var box := mesh.get_aabb()
+		mi.basis = Basis.from_euler(turn)
+		mi.position = -(mi.basis * box.get_center())
+		span = box.size.length() * (0.86 if not id.begins_with("fish:") else 0.95)
+		vp.add_child(mi)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0, 0)
@@ -47,7 +54,7 @@ func _draw(id: String) -> SubViewport:
 	var cam := Camera3D.new()
 	cam.environment = env
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = box.size.length() * (0.86 if not id.begins_with("fish:") else 0.95)
+	cam.size = span
 	cam.position = Vector3(0, 0, 20)
 	vp.add_child(cam)
 	var sun := DirectionalLight3D.new()

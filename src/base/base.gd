@@ -240,6 +240,14 @@ static func slot_key(kind: String, c: Vector3i, dir: int) -> Vector4i:
 	return edge_key(c, dir)
 
 
+## A piece by its number. Below zero they stand aboard the Coconut: src/ship/coco_things.gd.
+func piece_of(id: int, peer := 0) -> Piece:
+	if id >= 0:
+		return pieces.get(id)
+	var ship: Ship = world.shipyard.ships.get(-id >> 16)
+	return world.shipyard.things.piece(id) if ship != null and (peer == 0 or ship.rider(peer) >= 0) else null
+
+
 func piece_in(k: Vector4i) -> Piece:
 	return pieces.get(slots.get(k, 0))
 
@@ -972,6 +980,8 @@ func water_level(p: Vector3) -> float:
 	var up := c + Vector3i(0, 1, 0)
 	if is_room(up) and has_hatch(up):
 		return minf(sea, Pieces.level_y(up.y) - 0.25)
+	if not CocoHull.afloat.is_empty():
+		return minf(sea, CocoPool.top(p))        # in the hole under the Coconut's pool
 	return sea
 
 
@@ -996,7 +1006,7 @@ func pool_at(p: Vector3) -> Variant:
 			var round_pool := kind_in(key(k, 0)) == ShipDock.POOL
 			if (round_pool and flat.length_squared() < ShipDock.RADIUS * ShipDock.RADIUS) or (not round_pool and maxf(absf(flat.x), absf(flat.y)) < Pieces.HOLE):
 				return at - Vector3(0, 0.25, 0)
-	return null
+	return CocoPool.at(p) if not CocoHull.afloat.is_empty() else null
 
 
 ## Ladders hanging from hatches near a point: [spot, top, inward].
@@ -1667,6 +1677,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	var peer := Net.sender()
 	var who: Player = world.players.get(peer)
 	var p: Piece = pieces.get(id)
+	if id < 0:
+		world.shipyard.things.request(peer, id, who, what, with)
+		return
 	if what == "dive_craft":
 		world.diving.request_craft(peer, p, who, with)
 		return
@@ -2061,6 +2074,7 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 					dry.append(p)
 	for p: Piece in sprinklers:
 		_sprinkle(p, water.sprinkler_sources(p), dry)
+	world.shipyard.things.grow(seconds, tell_all)
 
 
 func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
@@ -2240,12 +2254,15 @@ func _garden_reply(ticket: int, why: String) -> void:
 
 @rpc("authority", "unreliable", "call_local")
 func _garden_pop(id: int, slot: int, stars: int) -> void:
-	var p: Piece = pieces.get(id)
+	var p := piece_of(id)
 	if p != null and Garden.bed(p.kind):
 		GardenHands.pop(self, p, slot, stars)
 
 
 func _tell(p: Piece) -> void:
+	if p.id < 0:
+		world.shipyard.things.tell(p)
+		return
 	_set_data.rpc(p.id, p.data.duplicate(true))
 
 

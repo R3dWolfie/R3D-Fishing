@@ -18,7 +18,7 @@ const RUSH_SPARKS := 1.6             # and Shift with sparks aboard, on top of p
 static func push(ship: Ship, rush: bool) -> float:
 	if not ship.dives():
 		return 0.0
-	return (TWIRL if ship.has_fit("whirl") else 0.0) + (RUSH_SPARKS if rush and ship.sparks() > 0.0 else 0.0)
+	return (TWIRL if ship.has_fit("whirl") else 0.0) + (RUSH_SPARKS if rush and ship.sparks() > 0.0 and not ship.has_room() else 0.0)
 
 
 ## What the host allows over the top speed: a burst, and sparks that ran out a moment ago.

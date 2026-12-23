@@ -45,7 +45,7 @@ void vertex() {
 	float twinkle = 1.0 - still * 0.40 * (0.5 + 0.5 * sin(wave_time * (1.0 + own.w) + own.w * 80.0));
 	float shine = mix(0.13 + 0.06 * sin(wave_time * 0.7 + own.w * 6.3), 0.95, up);
 	shine = mix(shine, spot.z > 0.5 ? 1.15 : 0.30, between(0.50, 0.60, 0.80, 0.90) * up);
-	strong = shine * twinkle * through_haze(away * 0.8) * (1.0 + 2.5 * answer(at)) * (1.0 - 0.6 * shy);
+	strong = shine * twinkle * through_haze(away * 0.8) * (1.0 + 2.5 * answer(at)) * (1.0 - 0.6 * shy) * outside(at);
 	near_ = 1.0 - smoothstep(5.0, 11.0, away);
 	asleep = 1.0 - smoothstep(0.1, 0.4, up);
 	own_ = own.w;

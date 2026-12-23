@@ -6,6 +6,8 @@ extends RefCounted
 const TALL := 0.74                     # how far a foot stretches to find the ground
 const LEAN := 0.12                     # and how far the hull leans with the slope it stands on
 
+static var hush := 0.0                 # 1 while a night place wakes outside: we sit in the dark for it
+
 
 static func animate(ship: Ship, model: Dictionary, body: Node3D, delta: float, near: bool, going: float, water: float) -> void:
 	var shown := ship.berth != Ship.Berth.BUILDING
@@ -13,8 +15,9 @@ static func animate(ship: Ship, model: Dictionary, body: Node3D, delta: float, n
 	var close := camera == null or camera.global_position.distance_squared_to(ship.global_position) < 45.0 * 45.0
 	for part: String in ["top", "rings", "hatch", "bulb"]:
 		model[part].visible = shown
-	for part: String in ["flesh", "boards", "inner", "cushions", "pool"]:
+	for part: String in ["flesh", "boards", "inner", "cushions", "pool", "spark_fill", "spark_glass", "spark_hold"]:
 		model[part].visible = shown and close          # from further off the windows only glow
+	CocoCradle.show(ship, model, shown)
 	for each: Array in [model.crown, model.feet]:
 		for node: Node3D in each:
 			node.visible = shown
@@ -44,8 +47,12 @@ static func animate(ship: Ship, model: Dictionary, body: Node3D, delta: float, n
 	_feet(ship, model, delta)
 	_lid(ship, model)
 	var bright := exp(-maxf(deep, 0.0) * 0.06) * clampf(Clock.sun() * 2.5 + 0.2, 0.0, 1.0)
+	CocoSparks.show(ship, model, delta)
+	if inside:
+		var show := NightPlaces.phase() > 0.0 and not ship.lamp and ship.yard.world.nights.near(ship.global_position, NightPlaces.WATCH) >= 0
+		hush = move_toward(hush, float(show), delta * 0.4)
 	# With lamps of your own lit it steps back.
-	model.bulb.light_energy = lerpf(1.25, 0.30, bright) / (1.0 + 0.7 * ship.cabin._lights.size())
+	model.bulb.light_energy = lerpf(1.25, 0.30, bright) * lerpf(0.68, 1.0, model.spark_warm) / (1.0 + 0.7 * (ship.cabin._lights.size() + ship.cabin.more_lights)) * (1.0 - 0.72 * hush * float(inside))
 
 
 ## Everything in its place for a picture of it, without a ship in the sea.
@@ -75,7 +82,10 @@ static func _tail(ship: Ship, model: Dictionary, delta: float, going: float) -> 
 		var a := TAU * i / 6.0 + PI / 6.0
 		var stroke := sin(ship._paddle + i * TAU / 6.0) * (0.07 + 0.30 * going)
 		var pull := 1.0 + clampf(cos(a) * ship.spin * 1.4, -0.5, 0.5)
-		(model.fins[i] as MeshInstance3D).transform = _tail_at(a, lerpf(0.72, 1.28, smoothstep(0.0, 1.0, open)) + stroke * pull)
+		var splay := lerpf(0.72, 1.28, smoothstep(0.0, 1.0, open)) + stroke * pull
+		if ship.tows != null and i == 4:
+			splay *= 0.42                    # the lowest one keeps clear of who hangs there
+		(model.fins[i] as MeshInstance3D).transform = _tail_at(a, splay)
 
 
 ## Folded it lies along its trunk, like an umbrella that's been put away.
