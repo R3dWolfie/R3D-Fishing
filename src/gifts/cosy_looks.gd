@@ -226,18 +226,19 @@ static func nest(s: Soft) -> void:
 	for i in 2:
 		var x := -0.36 if i == 0 else 0.42
 		pad(s, Vector3(x, 0.72, -0.60), Vector3(0.52, 0.40, 0.22), [Color("7fb0cf"), LILAC][i].lightened(0.08), Basis(Vector3.RIGHT, -0.30) * Basis(Vector3.BACK, 0.16 - i * 0.30))
-	# A blanket that slid down in front, and a starfish somebody left.
+	# A blanket that slid over the edge and hangs down along it, and a starfish somebody left.
 	var rows: Array = []
-	for i in 9:
-		var t := i / 8.0
+	for i in 13:
 		var line: Array[Vector3] = []
-		for j in 9:
-			var u := j / 8.0 - 0.5
-			var z := lerpf(0.30, 0.86, t)
-			var y := 0.305 if t < 0.55 else lerpf(0.300, 0.030, pow((t - 0.55) / 0.45, 1.4))
-			line.append(Vector3(0.62 + u * 0.56 + 0.05 * t, y + 0.012 * sin(u * 15.0 + t * 3.0), z + 0.012 * cos(u * 11.0)))
+		for j in 13:
+			var u := j / 12.0 - 0.5
+			var x := 0.60 + u * 0.56
+			var rim := 0.03 + 0.79 * pow(1.0 - pow(x / 1.20, 2.6), 0.42)          # the edge of the mattress in front of `x`
+			var fold := 0.010 * sin(u * 19.0) * smoothstep(3.0, 9.0, i)
+			var at := Vector2(rim - 0.42 + 0.055 * i, 0.302) if i < 6 else (Vector2(rim - 0.10, 0.182) + Vector2(sin((i - 5) * PI / 8.0), cos((i - 5) * PI / 8.0)) * 0.120 if i < 9 else Vector2(rim + 0.022, 0.182 - 0.036 * (i - 9)))
+			line.append(Vector3(x, at.y + 0.004 * sin(u * 14.0), at.x + fold))
 		rows.append(line)
-	s.sheet(rows, func(i: int, _j: int) -> Color: return MILK if i in [6] else (BLUSH if i % 2 else BLUSH.lightened(0.12)), Vector3(0.62, -0.6, 0.2), false, true)
+	s.sheet(rows, func(i: int, _j: int) -> Color: return MILK if i in [9, 10] else (BLUSH if i % 2 else BLUSH.lightened(0.12)), Vector3(0.60, -0.4, 0.1), false, true)
 	s.star(Vector3(-0.02, 0.335, 0.34), 0.105, GOLD, Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.4))
 
 

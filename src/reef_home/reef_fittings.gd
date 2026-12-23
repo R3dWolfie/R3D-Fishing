@@ -201,7 +201,12 @@ static func chute_frame(tier: int) -> ArrayMesh:
 
 ## A bubble window swells sideways once it's through the wall, so two big heads fit side by side.
 static func swell(z: float) -> float:
-	return 1.0 + 0.225 * smoothstep(0.0, 0.34, -z)
+	return 1.0 + 0.26 * smoothstep(0.0, 0.34, -z)
+
+
+## How far to the side the glass is, `b` round from level. Broad in the shoulders, for wide hats.
+static func _aside(b: float, z: float) -> float:
+	return signf(cos(b)) * pow(absf(cos(b)), lerpf(1.0, 0.70, smoothstep(0.0, 0.34, -z))) * swell(z)
 
 
 ## From the middle of its seat to the edge of the bench, straight ahead of `x`.
@@ -220,7 +225,7 @@ static func window_bubble() -> ArrayMesh:
 			var row := PackedVector3Array()
 			for j in 30:
 				var b := TAU * j / 30.0
-				row.append(PANE_AT + Vector3(cos(b) * r * ReefShape.TUBE * swell(-sin(a) * BUBBLE), sin(b) * r * ReefShape.TUBE, -sin(a) * BUBBLE))
+				row.append(PANE_AT + Vector3(_aside(b, -sin(a) * BUBBLE) * r * ReefShape.TUBE, sin(b) * r * ReefShape.TUBE, -sin(a) * BUBBLE))
 			rows.append(row)
 		ReefLooks._surface(s, rows, [], PANE_AT, Color.WHITE))
 

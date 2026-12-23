@@ -17,6 +17,7 @@ const RIM := Color("e39a72")
 const GOLD := Color("f2c25c")
 const WIRE := Color("3c6a4e")
 const LIGHTS := 34
+const STAR := Vector3(0, 1.60, 0)
 ## [foot of the skirt, top of it, how wide it is]
 const SKIRTS := [[0.37, 0.90, 0.55], [0.64, 1.12, 0.465], [0.90, 1.34, 0.365], [1.14, 1.54, 0.255]]
 const BULBS := [Color("ffd98a"), Color("ffb38a"), Color("fff0c4"), Color("ffc9b8")]
@@ -29,14 +30,16 @@ static var _hull: ConvexPolygonShape3D
 var gifts: Gifts
 
 
-## Where things hang: on the lips of the three lower skirts.
+## Where things hang: on the three lower skirts, a little over the lip and right against the leaves.
 static func spots() -> Array[Vector3]:
 	if _spots.is_empty():
 		for ring: Array in [[5, 0, 0.0], [4, 1, 0.5], [3, 2, 0.2]]:
 			var skirt: Array = SKIRTS[ring[1]]
 			for i in int(ring[0]):
 				var a := TAU * (i + float(ring[2])) / int(ring[0])
-				_spots.append(Vector3(sin(a) * (skirt[2] + 0.035), skirt[0] + 0.045, cos(a) * (skirt[2] + 0.035)))
+				var wave := cos((a - int(ring[1]) * 0.37) * (11 - int(ring[1]) * 2))
+				var out: float = skirt[2] * (1.0 + 0.075 * wave) + 0.022
+				_spots.append(Vector3(sin(a) * out, lerpf(skirt[0], skirt[1], 0.30), cos(a) * out))
 	return _spots
 
 
@@ -195,6 +198,7 @@ func _under(token: String, at: Vector3) -> Dictionary:
 static func build(s: Soft) -> void:
 	_foot(s)
 	_leaves(s)
+	_starfish(s, STAR)
 	wire(s)
 
 
@@ -204,7 +208,7 @@ static func _leaves(s: Soft) -> void:
 
 
 ## The same leaves, with how near each bit is to a bulb in the colour's alpha: that's where they
-## glow at night.
+## glow at night. The star shines all over.
 static func _night_leaves() -> ArrayMesh:
 	var s := Soft.new()
 	_leaves(s)
@@ -216,6 +220,10 @@ static func _night_leaves() -> ArrayMesh:
 		for at in bulbs:
 			near = minf(near, at.distance_squared_to(s.verts[i]))
 		s.cols[i].a = 1.0 - 0.85 * exp(-near / 0.0075)
+	var star := s.verts.size()
+	_starfish(s, STAR)
+	for i in range(star, s.verts.size()):
+		s.cols[i].a = 0.35
 	return s.commit()
 
 
@@ -229,7 +237,6 @@ static func _foot(s: Soft) -> void:
 	s.ring(Vector3(0, 0.335, 0), Vector2(0.236, 0.236), 0.034, RIM, Basis.IDENTITY, 1.0)
 	s.ball(Vector3(0, 0.325, 0), Vector3(0.220, 0.030, 0.220), Color("5d4234"), Basis.IDENTITY, 6)
 	s.limb(Vector3(0, 0.30, 0), Vector3(0, 0.62, 0), 0.062, 0.050, Color("8a5f43"), false, 10)
-	_starfish(s, Vector3(0, 1.60, 0))
 
 
 ## One round skirt of the tree: wavy at the lip, thick, and curled in underneath.
@@ -363,6 +370,10 @@ static func steady_lights() -> ArrayMesh:
 	var s := Soft.new()
 	for i in LIGHTS:
 		s.ball(_bulb_at(i), Vector3(0.018, 0.022, 0.018), MeshKit.glow(BULBS[i % BULBS.size()], 0.55), Basis.IDENTITY, 5)
+	var star := s.verts.size()
+	_starfish(s, STAR + Vector3(0, 0.001, 0))
+	for i in range(star, s.verts.size()):
+		s.cols[i].a = 0.78
 	return s.commit()
 
 
