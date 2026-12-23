@@ -11,6 +11,7 @@ const BERTH_OUT := 0.60            # a moored boat sits this far out of the midd
 const LANE := 3.7                  # where a ship lines up before it comes in
 const RADIUS := 1.24
 const SIDES := 16
+const RING := 1.42                 # how far the short planks round a pool reach
 const DEEP_ENTRY := -2.06
 const SEATED := -0.19
 const PINE := Color("ad7951")
@@ -131,21 +132,24 @@ static func _inner(a: float) -> Vector3:
 
 
 static func _rim(k: MeshKit, fittings: bool) -> void:
-	for i in SIDES:
-		var a := TAU * i / SIDES
-		var b := TAU * (i + 1) / SIDES
+	# Short planks round the hole, a groove, then plain boards out to the corners.
+	for i in SIDES * 2:
+		var a := TAU * i / (SIDES * 2)
+		var b := TAU * (i + 1) / (SIDES * 2)
 		var p := _inner(a)
 		var q := _inner(b)
-		var edge := PINE.lightened(0.10 + (i % 3) * 0.07)
-		k.quad_out(p, q, _outer(b), _outer(a), edge, Vector3.DOWN)
+		k.quad_out(p, q, q * RING / RADIUS, p * RING / RADIUS, PINE.lightened(0.22 if i / 2 % 2 else 0.17), Vector3.DOWN)
+		k.quad_out(p * RING / RADIUS, q * RING / RADIUS, q * (RING + 0.022) / RADIUS, p * (RING + 0.022) / RADIUS, PINE.darkened(0.25), Vector3.DOWN)
+		k.quad_out(p * (RING + 0.022) / RADIUS, q * (RING + 0.022) / RADIUS, _outer(b), _outer(a), PINE.lightened(0.27), Vector3.DOWN)
 		k.quad_out(p, q, q - Vector3.UP * 0.16, p - Vector3.UP * 0.16, BEAM, (p + q) * 2)
-		if fittings:
-			k.rod(p + Vector3.UP * 0.034, q + Vector3.UP * 0.034, 0.043, 0.043, 5, HONEY, false)
-			if i % 2 == 0:
-				k.rod(p - Vector3.UP * 0.17, p - Vector3.UP * 0.40, 0.052, 0.065, 7, TILE.darkened(0.15))
-				for j in 3:
-					var at := p - Vector3.UP * (0.20 + j * 0.068)
-					k.rod(at, at - Vector3.UP * 0.033, 0.064, 0.067, 7, ROPE, false)
+	if fittings:
+		k.hoop(Vector3.UP * 0.034, RADIUS, 0.046, HONEY, Basis.IDENTITY, SIDES * 2)
+		for i in range(0, SIDES, 2):
+			var p := _inner(TAU * i / SIDES)
+			k.rod(p - Vector3.UP * 0.17, p - Vector3.UP * 0.40, 0.052, 0.065, 9, TILE.darkened(0.15))
+			for j in 3:
+				var at := p - Vector3.UP * (0.20 + j * 0.068)
+				k.rod(at, at - Vector3.UP * 0.033, 0.064, 0.067, 9, ROPE, false)
 
 
 static func model(k: MeshKit, kind: String) -> void:
@@ -235,12 +239,13 @@ static func _slip(k: MeshKit) -> void:
 
 
 static func _console(k: MeshKit, at: Vector3) -> void:
-	k.rod(at, at + Vector3.UP * 0.78, 0.077, 0.070, 6, BEAM)
-	k.blob(at + Vector3.UP * 0.75, Vector3(0.13, 0.075, 0.14), HONEY, 4, 6)
+	k.rod(at, at + Vector3.UP * 0.78, 0.080, 0.068, 12, BEAM)
+	k.blob(at + Vector3.UP * 0.03, Vector3(0.125, 0.055, 0.125), BEAM.lightened(0.10), 6, 14)
+	k.blob(at + Vector3.UP * 0.76, Vector3(0.13, 0.075, 0.14), HONEY, 7, 14)
 	var bell := at + Vector3(-0.16, 0.60, 0.03)
-	k.rod(bell - Vector3.UP * 0.08, bell, 0.105, 0.055, 9, WalnutModel.BRASS)
-	k.blob(bell - Vector3.UP * 0.092, Vector3.ONE * 0.027, BEAM, 3, 5)
-	k.rod(bell, bell + Vector3(0.15, 0.14, 0), 0.018, 0.018, 5, BEAM)
+	k.rod(bell - Vector3.UP * 0.08, bell, 0.105, 0.055, 14, WalnutModel.BRASS)
+	k.blob(bell - Vector3.UP * 0.092, Vector3.ONE * 0.027, BEAM, 5, 8)
+	k.rod(bell, bell + Vector3(0.15, 0.14, 0), 0.018, 0.018, 7, BEAM)
 
 
 static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
@@ -295,15 +300,15 @@ static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D
 		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _wheel == null:
 		var wheel := MeshKit.new()
-		for i in 12:
-			var a := TAU * i / 12.0
-			var b := TAU * (i + 1) / 12.0
-			var p := Vector3(cos(a), sin(a), 0) * 0.21
-			var q := Vector3(cos(b), sin(b), 0) * 0.21
-			wheel.rod(p, q, 0.035, 0.035, 6, BEAM, false)
-			if i % 2 == 0:
-				wheel.rod(Vector3.ZERO, p * 1.23, 0.022, 0.025, 5, HONEY)
-		wheel.rod(Vector3(0, 0, -0.042), Vector3(0, 0, 0.042), 0.075, 0.075, 8, WalnutModel.BRASS)
+		wheel.hoop(Vector3.ZERO, 0.21, 0.038, BEAM, Basis(Vector3.RIGHT, PI * 0.5), 28)
+		for i in 6:
+			var out := Vector3(cos(TAU * i / 6.0), sin(TAU * i / 6.0), 0)
+			wheel.rod(Vector3.ZERO, out * 0.275, 0.021, 0.021, 9, HONEY, false)
+			wheel.blob(out * 0.285, Vector3.ONE * 0.034, HONEY, 6, 10)
+		wheel.rod(Vector3(0, 0, -0.030), Vector3(0, 0, 0.030), 0.074, 0.074, 14, WalnutModel.BRASS)
+		for z: float in [-0.032, 0.032]:
+			wheel.blob(Vector3(0, 0, z), Vector3(0.072, 0.072, 0.026), WalnutModel.BRASS, 6, 14)
+		wheel.soften()
 		_wheel = wheel.commit()
 	var spin := base._mesh(root, _wheel)
 	spin.position = Vector3(1.28, 1.34, -0.93) if dock.kind == HOUSE else Vector3(1.22, 0.85, -1.10)

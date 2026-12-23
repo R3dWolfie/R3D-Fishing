@@ -2450,7 +2450,8 @@ func _refresh_around(p: Piece) -> void:
 	if Pieces.LIST[p.kind].slot == "free":
 		return
 	var seen := {p.id: true}
-	var wide := 2 if p.kind == ReefHome.DOME or p.kind == ReefHome.POD else 1       # a hall's curves reach two pods far
+	var wall: bool = Pieces.LIST[p.kind].slot == "edge"
+	var wide := 2 if p.kind == ReefHome.DOME or p.kind == ReefHome.POD or wall else 1       # a hall's curves reach two pods far
 	for dl in range(-1, wide + 1):
 		for dx in range(-wide, wide + 1):
 			for dz in range(-wide, wide + 1):
@@ -2459,6 +2460,8 @@ func _refresh_around(p: Piece) -> void:
 					var n := piece_in(key(c, s))
 					if n != null and not seen.has(n.id) and (Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"] or n.kind == "landing"):
 						seen[n.id] = true
+						if maxi(absi(dx), absi(dz)) == 2 and wall and (dl != 1 or not _on_legs(c)):
+							continue            # only decks that share a post with the one this wall now carries
 						if maxi(absi(dx), absi(dz)) == 2 and p.kind == ReefHome.POD and (n.kind != ReefHome.POD or dl != 0 or not reef.changed(n)):
 							continue
 						_model(n)
@@ -2830,25 +2833,53 @@ func _model(p: Piece) -> void:
 	_dress(p)
 
 
-## Legs down to the ground, unless something below already carries this piece.
-func _legs(p: Piece, root: Node3D, longest: float, spread := 1.36) -> void:
-	var below := p.cell - Vector3i(0, 1, 0)
+## A deck or hatch that stands on posts of its own: nothing below carries it.
+func _on_legs(c: Vector3i) -> bool:
+	var p := piece_in(key(c, 0))          # not the old pier: that has its own
+	if p == null or not Pieces.role(p.kind) in ["floor", "hatch"] or is_room(c):
+		return false
+	var at := Pieces.center(c)
+	return not _carried(c) and at.y - world.ground_at(at + Vector3(0, 0.6, 0)) <= MAX_LEG
+
+
+func _carried(c: Vector3i) -> bool:
+	var below := c - Vector3i(0, 1, 0)
 	if slots.has(key(below, 0)) or slots.has(key(below, 1)):
-		return
+		return true
 	for d in 4:
 		if slots.has(edge_key(below, d)):
-			return
+			return true
+	return false
+
+
+## Legs down to the ground, unless something below already carries this piece.
+func _legs(p: Piece, root: Node3D, longest: float, spread := 1.36) -> void:
 	var at := Pieces.center(p.cell)
-	if at.y - world.ground_at(at + Vector3(0, 0.6, 0)) > longest:
+	if _carried(p.cell) or at.y - world.ground_at(at + Vector3(0, 0.6, 0)) > longest:
 		return
-	for x: float in [-spread, spread]:
-		for z: float in [-spread, spread]:
-			var ground := world.ground_at(Vector3(at.x + x, at.y + 0.3, at.z + z))
+	for x: int in [-1, 1]:
+		for z: int in [-1, 1]:
+			var spot := Vector2(x, z) * spread
+			var stout := 1.0
+			if spread > 1.0:
+				# Decks that meet at this corner share one post, or there's a whole forest below.
+				var beside := _on_legs(p.cell + Vector3i(x, 0, 0))
+				var behind := _on_legs(p.cell + Vector3i(0, 0, z))
+				var across := (beside or behind) and _on_legs(p.cell + Vector3i(x, 0, z))
+				# It belongs to the one with the lowest x, then the lowest z.
+				if x < 0 and (beside or across) or z < 0 and behind:
+					continue
+				if beside or across:
+					spot.x = x * 1.5
+				if behind or across:
+					spot.y = z * 1.5
+				stout = 1.22 if beside or behind else 1.0
+			var ground := world.ground_at(Vector3(at.x + spot.x, at.y + 0.3, at.z + spot.y))
 			var tall := at.y - ground + 0.3
 			if tall > 0.35:
 				var leg := DeckSkin.put(self, root, DeckSkin.leg())
-				leg.position = Vector3(x, -0.1, z)
-				leg.scale = Vector3(1, minf(tall, longest + 5.0), 1)
+				leg.position = Vector3(spot.x, -0.1, spot.y)
+				leg.scale = Vector3(stout, minf(tall, longest + 5.0), stout)
 				leg.set_instance_shader_parameter("deck_rim", Vector4(-1, 0, 2.0 if ground < -0.1 else 0.0, 0))
 
 

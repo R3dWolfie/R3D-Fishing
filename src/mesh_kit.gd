@@ -160,6 +160,18 @@ func loft(rings: Array, sides: int, top: Color, belly: Color, stripe := Color(0,
 			tri_out(mid, loops[end][s], loops[end][(s + 1) % sides], top, other)
 
 
+## A round ring, lying flat unless turned. Joined corner to corner, so it has no gaps like a ring of rods.
+func hoop(at: Vector3, r: float, thick: float, col: Color, turn := Basis.IDENTITY, steps := 24, sides := 8) -> void:
+	for i in steps:
+		var a := Vector3(cos(TAU * i / steps), 0, sin(TAU * i / steps))
+		var b := Vector3(cos(TAU * (i + 1) / steps), 0, sin(TAU * (i + 1) / steps))
+		for j in sides:
+			var u := Vector2.from_angle(TAU * j / sides) * thick
+			var v := Vector2.from_angle(TAU * (j + 1) / sides) * thick
+			quad_out(at + turn * (a * (r + u.x) + Vector3.UP * u.y), at + turn * (b * (r + u.x) + Vector3.UP * u.y),
+				at + turn * (b * (r + v.x) + Vector3.UP * v.y), at + turn * (a * (r + v.x) + Vector3.UP * v.y), col, at + turn * ((a + b) * 0.5 * r))
+
+
 ## Turns faces that nearly lie in line into one round surface, for things you want to lean on.
 ## Edges sharper than `most` stay edges. The shape itself stays as it is.
 func soften(most := 0.92) -> void:

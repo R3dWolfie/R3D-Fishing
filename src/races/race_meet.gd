@@ -249,6 +249,8 @@ func _ready_course(id: int, course: Dictionary, parent: Node3D = null) -> void:
 	bell.position = course.at
 	bell.rotation.y = PI if id == RaceCourses.ARCHES else (PI * 0.5 if id == RaceCourses.LIGHT else -PI * 0.5)
 	_ready_art[id] = RaceLooks.bell(bell, true)
+	# Somebody built where the festival swim starts: the arch would stand up through their floor.
+	bell.visible = id > 0 or parent == _ready_root or not world.base.slots.has(Base.key(Pieces.cell_of(Vector3(course.at.x, Pieces.DATUM, course.at.z)), 0))
 	for i in course.gates.size():
 		var gate: Dictionary = course.gates[i]
 		var mark := Node3D.new()

@@ -146,7 +146,8 @@ static func way_there(world: World, piece: int) -> String:
 	if need <= float(safe[1]):
 		return "A Walnut with a thicker shell goes there" if best == null else "%s needs a thicker shell for that" % best.title
 	if best == null or not best.shell:
-		return "Only a Walnut lined with warm stones goes there"
+		# With only a Hazelnut at home: a Walnut gets there with less.
+		return "A Walnut with a thicker shell goes there" if need <= DeepData.SAFE[1] else "Only a Walnut lined with warm stones goes there"
 	return "%s needs warm stones in its shell. They lie by the smokers" % best.title
 
 

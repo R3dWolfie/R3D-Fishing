@@ -215,7 +215,10 @@ void fragment() {
 		c *= 0.9 + 0.22 * soft_noise(vec2(turn * 5.0 + cell.x * 9.0, at.y * 0.9));
 		float y = at.y + ragged;
 		if (deck_rim.z >= 2.0) {
-			c = mix(c, c * vec3(0.5, 0.52, 0.55), 1.0 - smoothstep(0.02, 0.2, y));
+			// Wet wood, then a pale coat of what settles there, in patches that get bigger further down.
+			c = mix(c, c * vec3(0.66, 0.66, 0.66), 1.0 - smoothstep(0.02, 0.2, y));
+			float coat = smoothstep(0.38, 0.62, soft_noise(vec2(turn * 2.2 + cell.x * 5.0, at.y * 1.1 + cell.y * 3.0)) + 0.16 * clamp(-at.y * 0.2, 0.0, 1.0));
+			c = mix(c, vec3(0.40, 0.50, 0.36), coat * 0.62 * (1.0 - smoothstep(-0.75, -0.3, y)));
 			c = mix(c, vec3(0.15, 0.27, 0.10), smoothstep(-0.55, 0.02, y) * (1.0 - smoothstep(0.24, 0.42, y)) * 0.82);
 			c = mix(c, vec3(0.8, 0.77, 0.69), smoothstep(0.42, 0.5, y) * (1.0 - smoothstep(0.52, 0.66, y)) * 0.34);
 		}
