@@ -25,6 +25,8 @@ func _draw(id: String) -> SubViewport:
 		mesh = Items.mesh_of(id)
 		if id.begins_with("fish:"):
 			turn = Vector3(0.2, PI / 2 + 0.35, 0)
+		elif not OwnDish.key_in(id).is_empty():
+			turn = Vector3(1.0, 0.35, 0)                  # from above: what's in it is the point
 		elif NightCards.is_card(id):
 			turn = Vector3(0.12, 0.18, 0)                 # a picture faces you
 		elif id == PlayThings.KITE or id.begins_with("kite:"):

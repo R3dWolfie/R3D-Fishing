@@ -91,7 +91,7 @@ static func output(p: Base.Piece, lane: String) -> String:
 		return ""
 	var stars := 1
 	var contents: Array = v.food
-	var chopped := contents.any(func(f: Dictionary) -> bool: return f.cut and f.id != "sea_salt")
+	var chopped := contents.any(func(f: Dictionary) -> bool: return f.cut and f.id != "sea_salt") or not contents.any(func(f: Dictionary) -> bool: return Items.LIST.has(Cookbook.chopped(f.id)))
 	if is_pan(lane):
 		if v.has("flip_heat") and not dark(lane, v, a):
 			stars = 3 if v.flip_heat >= GOLD and (chopped or contents.size() == 1) else 2

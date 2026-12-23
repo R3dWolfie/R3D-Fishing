@@ -532,7 +532,7 @@ func _pass_() -> void:
 	check(p.data.cold.size() == 2 and Save.bag.is_empty(), "a whole fish too")
 	_empty_paws()
 	await _look_at(p, CafePass.ICE, 1.5)
-	await tap("interact")
+	await tap("take_down")
 	await wait(0.3)
 	check(Save.bag.size() == 1 and Save.bag[0].weight == caught.weight and Save.bag[0].value == caught.value, "and the very same fish comes back")
 	me().hold_item("catch:butterbelly")

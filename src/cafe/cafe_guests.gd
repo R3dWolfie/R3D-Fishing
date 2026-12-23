@@ -31,7 +31,7 @@ func reset() -> void:
 
 func public(v: Dictionary) -> Dictionary:
 	var out := {}
-	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked"]:
+	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh"]:
 		if v.has(key):
 			out[key] = v[key]
 	return out
@@ -218,7 +218,7 @@ func _free_places(id: int, s: CafeSite) -> Array:
 				break
 		if not busy:
 			out.append(row)
-	return out
+	return cafe.belt.seats(id, s, out)
 
 
 func _player_on(row: Dictionary) -> bool:
@@ -644,14 +644,16 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 			asked[other.dish] = int(asked.get(other.dish, 0)) + 1
 	var weights: Array[float] = []
 	var sum := 0.0
-	for line: Dictionary in rec.menu:
+	var menu := cafe.belt.lines(v, rec.menu)     # at a nutshell belt also what floats by
+	for line: Dictionary in menu:
 		var w := 1.0
 		for tag: String in taste.tags:
 			w += 1.3 * float(tag in CafeMenu.tags(line.dish))
 		w += 2.6 * float(line.dish == taste.best)
 		w += 1.5 * float(line.dish == Cafe.special(rec))
 		w += 1.0 * float(CafeMenu.wanted(line.dish, cafe.world)) + 0.5 * float(CafeMenu.in_season(line.dish))
-		w *= [1.35, 1.0, 0.7][int(line.price)]
+		w += cafe.caught.pull(line.dish)
+		w *= [1.35, 1.0, 0.7][int(line.price)] * OwnDish.pull(line.dish) * cafe.belt.tempts(v, line.dish)
 		# They look at what's on the pass, so cooking ahead is never for nothing.
 		if CafePass.count(s.counter, line.dish) > int(asked.get(line.dish, 0)):
 			w *= 2.6
@@ -664,7 +666,7 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 		if pick <= 0.0:
 			at = i
 			break
-	v.dish = rec.menu[at].dish
+	v.dish = menu[at].dish
 	v.wait = 0.0
 	v.asked = Clock.now
 	_go(v, "waiting")
@@ -681,6 +683,7 @@ func serve(v: Dictionary, item: String, by: String, server: String, trim: String
 	var pay := CafeMenu.price(v.dish, Cafe.price_level(rec, v.dish), CafeMenu.stars(item))
 	if CafeDays.special(Cafe.shells(rec)) == "moon":
 		pay = roundi(pay * 1.2)
+	pay = cafe.caught.served(v, pay)          # a third more for a fish somebody here caught today
 	v.bill = {"place": v.place, "pay": pay, "tip": 0, "by": by, "server": server, "gift": ""}
 	_go(v, "eating")
 	for peer: int in cafe.world.players:
@@ -703,6 +706,7 @@ func _hearts(v: Dictionary, s: CafeSite) -> int:
 	n -= [0.0, 0.5, 1.1, 1.1][int(v.mood)]
 	if v.dish == Cafe.special(rec) or CafeMenu.wanted(v.dish, cafe.world):
 		n += 0.3
+	n = OwnDish.hearts(v.dish, n)            # somebody's own mix: how well it goes together
 	if int(rec.served) == 0:
 		n = maxf(n + 0.6, 3.0)               # the very first guest is glad you opened
 	return clampi(roundi(n), 1, 5)
@@ -733,7 +737,7 @@ func _pay_up(v: Dictionary, s: CafeSite) -> void:
 	v.erase("bill")
 	var tip := roundi(int(bill.pay) * float(CafeData.TIPS[int(v.hearts)]))
 	if String(v.server).begins_with("staff"):
-		tip = ceili(tip * 0.5)               # it's nicest from you
+		tip = ceili(tip * CafeBelt.tip_share(v.server))      # it's nicest from you
 		bill.server = ""
 	bill.tip = tip
 	if v.hearts >= 4 and _rng.randf() < (0.16 if v.hearts == 4 else 0.3):

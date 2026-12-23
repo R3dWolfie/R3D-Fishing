@@ -381,7 +381,7 @@ static func _dress_oven(base: Base, p: Base.Piece) -> void:
 	if inside.get_meta("bake", "") != bake:
 		inside.set_meta("bake", bake)
 		KitchenLooks._clear(inside)
-		if Baking.BAKES.has(bake):
+		if not Baking.spec(bake).is_empty():
 			var holder := base._mesh(inside, tin_mesh(bake, false))
 			holder.scale = Vector3.ONE * INSIDE_SCALE
 			var body := base._mesh(inside, _cached("rise:" + bake, _body.bind(bake)), mat())
@@ -453,11 +453,11 @@ static func _dress_bowl(base: Base, p: Base.Piece) -> void:
 			var size := 0.25 / maxf(maxf(box.size.x, box.size.z), 0.001)
 			m.scale = Vector3.ONE * size
 			m.position.y = -box.position.y * size
-			if Baking.BAKES[bake].tin == "loaf":
+			if Baking.spec(bake).tin == "loaf":
 				m.rotation.y = PI * 0.5
 	var card: String = p.data.get("card", "")
 	var label: Label3D = p.parts.card_text
-	var text: String = Baking.BAKES[card].name if Baking.BAKES.has(card) else "Recipes"
+	var text: String = Baking.spec(card).get("name", "Recipes")
 	if label.text != text:
 		label.text = text
 
@@ -490,7 +490,7 @@ static func _near_ear(base: Base, at: Vector3) -> bool:
 
 static func _needs(bake: String) -> Array:
 	var food: Array = []
-	for id: String in Baking.BAKES[bake].needs:
+	for id: String in Baking.spec(bake).needs:
 		food.append({"id": "catch:sprat" if id == Baking.ANY_FISH else id})
 	if food.is_empty():
 		food = [{"id": "flour"}, {"id": "egg"}]
@@ -504,7 +504,7 @@ static func tin_mesh(bake: String, filled: bool) -> ArrayMesh:
 
 
 static func _tin(k: MeshKit, bake: String, filled: bool) -> void:
-	var spec: Dictionary = Baking.BAKES[bake]
+	var spec: Dictionary = Baking.spec(bake)
 	var batter := Baking.batter(_needs(bake))
 	match spec.tin:
 		"loaf":
@@ -544,7 +544,7 @@ static func _pie_dish(k: MeshKit) -> void:
 
 ## Crust, crumb and the top at this rating: pale for two stars, dark for one.
 static func _tones(bake: String, stars: int) -> Array[Color]:
-	var spec: Dictionary = Baking.BAKES[bake]
+	var spec: Dictionary = Baking.spec(bake)
 	var crust := Color(spec.crust)
 	var crumb := Color(spec.crumb)
 	var top := Color(spec.top)
@@ -558,7 +558,7 @@ static func _tones(bake: String, stars: int) -> Array[Color]:
 
 ## Just the bake, as it goes in: golden colours that the shader starts pale.
 static func _body(k: MeshKit, bake: String) -> void:
-	var spec: Dictionary = Baking.BAKES[bake]
+	var spec: Dictionary = Baking.spec(bake)
 	var tone := _tones(bake, 3)
 	match spec.tin:
 		"loaf":
@@ -567,6 +567,8 @@ static func _body(k: MeshKit, bake: String) -> void:
 			_round(k, Vector3(0, 0.12, 0), bake, tone, Baking.SLICES, true)
 		"pie":
 			_round(k, Vector3(0, 0.035, 0), bake, tone, Baking.SLICES, true)
+		_ when bake.begins_with(OwnDish.MARK):
+			OwnDishLooks.on_tray(k, bake)
 		_:
 			for i in Baking.TRAY:
 				_piece(k, Vector3(-0.21 + 0.42 * (i % 2), 0.07, -0.15 + 0.3 * floorf(i / 2.0)), bake, tone, true)

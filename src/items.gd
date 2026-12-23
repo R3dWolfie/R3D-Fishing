@@ -276,6 +276,8 @@ static func name_of(id: String) -> String:
 		return "Any fish" if kind == "any" else str(FishDB.LIST[kind.to_int()].name)
 	if id == "glow_bait":
 		return "Glow bait"
+	if not LIST.has(id):
+		OwnDish.learn(id)
 	return TOOLS[id].name if TOOLS.has(id) else LIST[id].name
 
 
@@ -315,6 +317,8 @@ static func mesh_of(id: String) -> Mesh:
 		return PetHats.mesh(id)
 	if id.begins_with("catch:"):
 		return KitchenLooks.ingredient_mesh(id)
+	if not LIST.has(id):
+		OwnDish.learn(id)               # a dish of somebody's own says itself what it is
 	var food: Dictionary = LIST.get(id, {})
 	if food.has("dish"):
 		return DishLooks.mesh(food.dish)

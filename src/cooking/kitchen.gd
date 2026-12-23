@@ -12,14 +12,19 @@ var _meals := {}
 var _next := 0
 var _pulse := 0
 var _sound_left := 0.0
+var own := OwnBook.new()            # dishes people thought of themselves
 
 
 func _ready() -> void:
 	base = get_parent() as Base
+	own.kitchen = self
+	own.name = "Own"
+	add_child(own)
 	Net.left.connect(_forget)
 
 
 func clear() -> void:
+	own.reset()
 	journal.clear()
 	stoves.clear()
 	boards.clear()
@@ -82,6 +87,7 @@ func send_to(peer: int) -> void:
 	var actor := _actor(peer)
 	if not actor.is_empty():
 		_resume.rpc_id(peer, base.world.isles.world_id, journal.get(actor, {}))
+		own.send_to(peer)
 
 
 @rpc("authority", "reliable", "call_local")
@@ -179,6 +185,7 @@ func _exchange(id: int, action: String, lane: String, item: String, spot: int, s
 		base._tell(p)
 		base.world.cafe.stock.board.cooked(p, action, lane, item, reply)
 	_receipt.rpc_id(peer, base.world.isles.world_id, reply)
+	own.made(peer, reply.get("learn", ""))
 
 
 func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary, fish: Dictionary) -> String:
@@ -300,7 +307,8 @@ func _complete(world_key: String, reply: Dictionary) -> void:
 			Save.give({item: maxi(1, int(reply.get("count", 1)))})
 		var dish: String = reply.get("learn", "")
 		if not dish.is_empty():
-			Save.kitchen_learned[dish] = true
+			if not OwnDish.is_key(dish):
+				Save.kitchen_learned[dish] = true
 			base.said.emit(Items.name_of(item) + "  " + "★".repeat(Items.LIST[item].stars))
 		if reply.get("tray", false):
 			base.world.cafe.hands.trayed(item)
@@ -419,7 +427,7 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 			if not KitchenRules.is_pot(lane) or not lane in KitchenRules.lanes(p.kind) or not is_finite(phase) or absf(phase) > PI or not _stir(peer, p, lane, phase, now):
 				return
 		"card":
-			if not KitchenRules.is_stove(p.kind) or card.length() > 32 or not Cookbook.DISHES.has(card):
+			if not KitchenRules.is_stove(p.kind) or card.length() > 64 or not Cookbook.DISHES.has(card) and not OwnDish.pages.has(card):
 				return
 			p.data.card = card
 		_:

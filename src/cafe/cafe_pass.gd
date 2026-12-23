@@ -168,7 +168,7 @@ static func chilled(p: Base.Piece) -> String:
 		need.sort()
 		if need == have:
 			return key
-	return ""
+	return OwnDish.key_for("slab", have)
 
 
 static func chilled_item(p: Base.Piece) -> String:

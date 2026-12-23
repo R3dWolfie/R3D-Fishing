@@ -317,8 +317,10 @@ func _tins() -> void:
 		var needs: Array = Baking.BAKES[bake].needs.map(func(id: String) -> String: return "catch:sprat" if id == Baking.ANY_FISH else id)
 		var tin := await _mix(needs)
 		check(tin == Baking.tin_item(bake) and Baking.BAKES[bake].tin == wanted[bake], "%s mixes into a %s" % [Baking.BAKES[bake].name, Baking.TIN_NAMES[wanted[bake]]])
-	var odd := await _mix(["flour", "pea"])
-	check(odd == Baking.tin_item(Baking.FALLBACK), "a mix with no recipe still bakes as odd buns")
+	var odd := await _mix(["flour"])
+	check(odd == Baking.tin_item(Baking.FALLBACK), "flour alone still bakes as odd buns")
+	var own := await _mix(["flour", "pea"])
+	check(own == Baking.tin_item(OwnDish.key_for("oven", ["pea", "flour"])) and Items.LIST.has(own), "and a mix with no recipe is a dish of your own (%s)" % Items.name_of(own).to_lower())
 
 
 func _bake(tin: String, heat: float) -> String:

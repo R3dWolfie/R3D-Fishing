@@ -159,6 +159,8 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 	if table.kind == "dinner_table":
 		var out := Vector2(local.x, local.z)
 		edge = Vector3(out.normalized().x, 0, out.normalized().y) * minf(0.86, out.length())
+	if table.kind in CafeBelt.KINDS:
+		edge = CafeBelt.edge(table.kind, local)
 	var toward := Vector3(edge.x - local.x, 0, edge.z - local.z)
 	var gap := toward.length()
 	if gap > GAP or gap < 0.04:
@@ -172,6 +174,8 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 		if forward.dot(face) < -0.1:
 			return {}                       # its back is to the table
 	var inward := minf(0.24, maxf(0.05, minf(size.x, size.z) * 0.62))
+	if table.kind in CafeBelt.KINDS:
+		inward = 0.165                      # on the wood, with the stream behind it
 	var plate := edge + toward * inward
 	var top := Base.top_of(table) + 0.02
 	var at := table.pos + plate.rotated(Vector3.UP, table.yaw)

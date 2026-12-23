@@ -24,6 +24,8 @@ var staff := CafeStaff.new()
 var hands := CafeHands.new()
 var view := CafeView.new()
 var stock := CafeStock.new()        # the fisher, the market boat, the wanted board: src/cafe/stock*.gd
+var caught := CafeFresh.new()        # catch of the day
+var belt := CafeBelt.new()           # plates that float past in nutshells
 
 var places := {}
 var visits := {}
@@ -52,6 +54,12 @@ func _ready() -> void:
 	stock.cafe = self
 	stock.name = "Stock"
 	add_child(stock)
+	caught.cafe = self
+	caught.name = "Fresh"
+	add_child(caught)
+	belt.cafe = self
+	belt.name = "Belt"
+	add_child(belt)
 	Net.left.connect(func(peer: int, _who: String) -> void: _asked.erase(peer))
 
 
@@ -70,6 +78,8 @@ func reset() -> void:
 	guests.reset()
 	staff.reset()
 	hands.reset()
+	caught.reset()
+	belt.reset()
 	view.reset()
 	stock.reset()
 	CafeMenu.forget()
@@ -203,7 +213,7 @@ func save_state() -> Dictionary:
 	var kept := {}
 	for id: int in places:
 		kept[id] = _kept(id)
-	return {"places": kept, "away": away, "earned": earned, "stock": stock.save_state()}
+	return {"places": kept, "away": away, "earned": earned, "stock": stock.save_state(), "fresh": caught.save_state()}
 
 
 ## Guests on their way aren't saved, but what they owe is.
@@ -228,6 +238,7 @@ func load_state(data: Dictionary) -> void:
 		rec.menu = rec.menu.filter(func(line: Dictionary) -> bool: return CafeMenu.exists(line.get("dish", "")))
 		places[id] = rec
 	stock.load_state(data.get("stock", {}))
+	caught.load_state(data.get("fresh"))
 	staff.woke()
 
 
@@ -241,6 +252,7 @@ func send_to(peer: int) -> void:
 	for id: int in boats:
 		_boat.rpc_id(peer, id, boats[id])
 	staff.send_to(peer)
+	caught.send_to(peer)
 	view.send_trays(peer)
 	stock.send_to(peer)
 	pay_out(peer)
@@ -326,6 +338,8 @@ func _physics_process(delta: float) -> void:
 		_guide(id)
 	guests.tick(STEP)
 	staff.tick(STEP)
+	caught.tick()
+	belt.tick(STEP)
 	for id: int in _dirty:
 		if places.has(id):
 			_place.rpc(id, public(id))
@@ -734,7 +748,7 @@ func _at_board(id: int, rec: Dictionary, what: String, data: Dictionary) -> Stri
 
 ## One more dish on the menu. The sign alone holds a few: there a new one takes the oldest's place.
 func _chalk(rec: Dictionary, dish: Variant, at: int, swap: bool) -> String:
-	if dish is not String or dish.length() > 48 or not CafeMenu.exists(dish):
+	if dish is not String or dish.length() > 64 or not CafeMenu.exists(dish):
 		return "That can't go on a menu"
 	if rec.menu.any(func(line: Dictionary) -> bool: return line.dish == dish):
 		return "That's on the menu already"
@@ -778,6 +792,8 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 	match lane:
 		"pass", "trim", "slab":
 			return p.kind == CafeData.PASS and _by(who, p.pos + Vector3.UP)
+		CafeBelt.LANE:
+			return CafeBelt.is_one(p) and _by(who, p.pos + Vector3.UP, 5.6 if p.kind == CafeBelt.LONG else TILL_REACH)
 		"guest":
 			return visits.has(spot) and _by(who, guests.head_of(visits[spot]), 5.0)
 		"gift":
@@ -809,6 +825,8 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 					reply.tray = true
 				guests.carried(key_of(peer), row)
 				return ""
+		CafeBelt.LANE:
+			return belt.apply(peer, p, action, item, spot, reply, trayed)
 		"trim":
 			return CafePass.trim(p, item, spot) if action == "serve" else "Try the pass"
 		"slab":

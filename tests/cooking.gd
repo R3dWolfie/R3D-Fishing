@@ -187,7 +187,7 @@ func _dish(id: String) -> bool:
 	var spec: Array = Cookbook.DISHES[id]
 	var lane: String = spec[1]
 	var pos := KitchenRules.PAN if lane == "pan" else KitchenRules.POT + Vector3.UP * 0.12
-	var need: Array = spec[2] if not spec[2].is_empty() else ["pea", "coconut"]
+	var need: Array = spec[2] if not spec[2].is_empty() else ["pea"]      # one thing alone: two are a dish of your own, see tests/table.gd
 	if float(stove.data.get("fire_until", 0.0)) - Clock.now < 18.0:
 		await _fuel("charcoal")
 	var chopped := await _prep(need[0])

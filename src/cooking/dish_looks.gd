@@ -8,6 +8,8 @@ static var _dishes := {}
 
 
 static func mesh(id: String) -> ArrayMesh:
+	if id.begins_with(OwnDish.MARK):
+		return OwnDishLooks.mesh(id)
 	if id.contains(":"):
 		return BakeLooks.dish(id)
 	if not _dishes.has(id):

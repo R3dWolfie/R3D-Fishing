@@ -59,6 +59,8 @@ static func order(dish: String, n: int) -> String:
 
 
 static func verdict(who: String, dish: String, hearts: int, n: int) -> String:
+	if OwnDish.is_key(dish):
+		return OwnDish.remark(dish, n)
 	if dish == CafePeople.taste(who).best and hearts >= 4:
 		return pick(BEST, n)
 	return pick(VERDICTS[clampi(hearts, 1, 5)], n)

@@ -20,7 +20,7 @@ A cold stove stops cooking until you add fuel. You can leave ingredients, half-c
 
 ## Learn a dish
 
-The pan and pot make different things from the same ingredients. Try an egg and glowcap in the pan, or coconut with crab in the pot. Even a mix with no named recipe makes **Mixed pan** or **Odd stew**. Look for the name when you serve it.
+The pan and pot make different things from the same ingredients. Try an egg and glowcap in the pan, or coconut with crab in the pot. Two things or more that no recipe wants make [a dish of your own](#a-dish-of-your-own). One thing alone makes **Mixed pan** or **Odd stew**.
 
 Taking a dish teaches you its recipe and leaves the card up on the stove. Right click the stove to turn to the next recipe you've learned. Ingredients you have appear as faint shapes on a nearby chopping board.
 
@@ -31,6 +31,25 @@ Point at a dish in the pack to see what eating it does and for how long, like "Q
 Kale, radishes, sweetcorn and lemons have dishes of their own: **Kale and potato soup** (pot), **Salted kale crisps** with sea salt (pan), **Honey radishes** (pan), **Corn fritters** with an egg (pan) and **Honey lemon tea** (pot), which is more drink than food. **Kettle mint tea** (pot, kettle mint and honey) is one more to drink, and keeps you warm inside.
 
 Five plates are made for guests, and taste just as good at home: **Shoreline platter** and **Harbour skewers** in the pan, and three that need no fire, put together on the ice of a restaurant's pass. [Your own restaurant](RESTAURANT.md) has them all, with an icebox that keeps fish as fillets and order cards over the stove.
+
+## A dish of your own
+
+![Twelve dishes that aren't in any recipe](cooking/own-dishes.webp)
+
+Throw any two to four things that can be eaten in a pan or a pot, in a mixing bowl or on the ice of a restaurant's pass, and see what comes out. Where it's cooked gives its form: a plate, a soup, four little tarts, a shell on ice. You can tell what's in it by looking at it.
+
+It gets a name by itself, like Lemony mussel pot, and a page in the world's cookbook that says who thought of it. With the dish in your paws the **right mouse button** opens its page, and there you can give it a name of your own. From then on everybody in that world can cook it from the card over a stove, and it can go on a menu. **E** at that card shows all of them.
+
+![The cookbook](cooking/cookbook.webp)
+
+- There are twelve pages. Only a full book asks for anything: hold the new dish and pick the page it takes. Plates of the old one stay what they are.
+- A page belongs to whoever thought of it, as long as they're here.
+- Everything tastes of something: salty, sweet, sour, fresh or warm. Some things belong together, and you find them by trying. What a guest says is a hint, like "A little lemon would sing here".
+- Odd mixes are odd, never wrong. People try honey on a fish bravely and go home smiling.
+- Guests pay for what's in it and the same work as for any dish. One plate is one helping, so a pile of dear fish on it is only a pile.
+- Food from mods goes in too.
+
+![Butterbelly with honey and marshmallows](cooking/own-odd.webp)
 
 ## At the table
 
@@ -112,7 +131,7 @@ The **Spark kitchen** idea ($140, after Baking) opens the spark mill, the kitche
 | Lemon cake | flour, egg, lemon, honey | a round cake with lemon slices |
 | Corn bread | flour, sweetcorn | a loaf |
 
-Anything else bakes into odd buns. Taking a bake out teaches you its recipe. Right click the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
+Any other two to four things bake into four little tarts [of your own](#a-dish-of-your-own). Flour alone makes odd buns. Taking a bake out teaches you its recipe. Right click the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
 
 ## Cakes to share
 
@@ -131,4 +150,5 @@ Islanders and neighbours take bakes and slices as presents. Fig the baker adores
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cooking` runs solo, host and guest.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking cooking` renders the views at 900 × 600 on the hidden display.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh baking` grows wheat, mills flour, mixes every kind of tin, bakes golden, pale and dark, shares a cake at a table with a guest, and saves mid-bake. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking baking` renders its pictures.
+- `tools/test.sh table` tries thousands of mixes, cooks, names and serves some, and fills the cookbook. `flock /tmp/r3d-fishing-coop.lock tools/test.sh table --coop` does it with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh /tmp/pics table` takes the pictures.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh smores` grows cocoa, makes every sweet, toasts golden and burnt, and checks the host with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/cooking smores` renders its pictures.

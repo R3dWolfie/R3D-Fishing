@@ -63,7 +63,8 @@ static func output(p: Base.Piece) -> String:
 
 ## A tray comes out as several pieces, everything else as one.
 static func count_of(id: String) -> int:
-	return Baking.TRAY if str(Items.LIST.get(id, {}).get("dish", "")).begins_with("piece:") else 1
+	var dish := str(Items.LIST.get(id, {}).get("dish", ""))
+	return Baking.TRAY if dish.begins_with("piece:") or dish.begins_with(OwnDish.MARK) and OwnDish.vessel(dish) == "oven" and not id.begins_with("tin_") else 1
 
 
 static func mill(p: Base.Piece) -> Dictionary:
@@ -138,7 +139,7 @@ static func apply(kitchen: Kitchen, peer: int, p: Base.Piece, action: String, la
 			p.data.door_at = Clock.now
 			reply.give = item
 			reply.count = count_of(item)
-			reply.learn = Baking.learned_key(Baking.family(item))
+			reply.learn = Baking.learned_key(Baking.family(item)) if OwnDish.key_in(item).is_empty() else OwnDish.key_in(item)
 			reply.hold = true
 		["flour_mill", "load"]:
 			var m: Dictionary = p.data.get_or_add("mill", {})
@@ -235,7 +236,7 @@ static func work(kitchen: Kitchen, peer: int, p: Base.Piece, action: String, pha
 				b.turns = int(b.get("turns", 0)) + 1
 			return true
 		"bcard":
-			if p.kind != "mixing_bowl" or card.length() > 32 or not Baking.BAKES.has(card):
+			if p.kind != "mixing_bowl" or card.length() > 64 or not Baking.BAKES.has(card) and not OwnDish.pages.has(card):
 				return false
 			p.data.card = card
 			return true

@@ -103,7 +103,7 @@ func use(p: Base.Piece, delta: float) -> bool:
 		return true
 	if KitchenRules.is_stove(p.kind):
 		if Controls.tapped("pick_piece"):
-			var known: Array = Cookbook.on_stove().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key))
+			var known: Array = Cookbook.on_stove().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)) + OwnBook.from(["pan", "pot"])
 			if known.is_empty():
 				hands._say("Cook something to learn its recipe")
 			else:
@@ -126,6 +126,12 @@ func use(p: Base.Piece, delta: float) -> bool:
 				hands.prompt += "\n%d of %d recipes found" % [found, Cookbook.on_stove().size()]       # always one more to look for
 				hands.keys = "RMB  Next known recipe"
 				_guide = p.id
+				if OwnDish.pages.is_empty():
+					hands.prompt += "\nAny other mix is a dish of your own"
+				else:
+					hands.keys += "    E  Your own dishes"
+					if take:
+						kitchen.own.open_at(hands, p)
 			"pan", "pot", "pan2", "pot2":
 				_vessel(p, item, raw, left, take, kitchen)
 		return true
@@ -273,7 +279,7 @@ func _guide_ghosts(kitchen: Kitchen) -> void:
 	var have: Array[String] = []
 	if stove != null and stove.pos.distance_to(hands.player.global_position) < 6.0:
 		dish = stove.data.get("card", "")
-		if Save.kitchen_learned.has(dish):
+		if Save.kitchen_learned.has(dish) or OwnDish.pages.has(dish):
 			var best := 4.5
 			for p: Base.Piece in kitchen.boards.values():
 				var d := stove.pos.distance_to(p.pos)
@@ -281,7 +287,7 @@ func _guide_ghosts(kitchen: Kitchen) -> void:
 					best = d
 					board = p
 			if board != null:
-				for id: String in Cookbook.DISHES[dish][2]:
+				for id: String in Cookbook.row(dish)[2]:
 					if Save.count(Cookbook.pack_id(id)) > 0 or Save.count(Cookbook.chopped(id)) > 0:
 						have.append(id)
 	var key := "%s:%d:%s" % [dish, board.node.get_instance_id() if board != null else 0, str(have)]

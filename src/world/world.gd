@@ -389,6 +389,7 @@ func save_world() -> bool:
 	state["animals"] = base.animals.save()
 	state["pets"] = pets.save()
 	state["kitchen_receipts"] = base.kitchen.journal
+	state["own_dishes"] = base.kitchen.own.save_state()
 	state["tidy"] = base.tidy.save()
 	state["finds"] = finds.save()
 	state["neighbours"] = neighbours.save_state()
@@ -437,6 +438,7 @@ func load_world() -> void:
 			pets.restore(data.get("pets", {}), Clock.now - float(data.now))
 			pets.shift_homes(Clock.now - float(data.now))
 			base.kitchen.journal = data.get("kitchen_receipts", {})
+			base.kitchen.own.load_state(data.get("own_dishes"))
 			neighbours.load_state(data.get("neighbours", {}))
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)

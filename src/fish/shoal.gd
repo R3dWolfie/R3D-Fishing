@@ -802,6 +802,7 @@ func request_land(id: int, tier := 0) -> void:
 	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day)
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
 	_tell_catch.rpc(landed_for, f.species, f.weight)
+	world.cafe.caught.landed(landed_for, f.species)          # catch of the day
 	Net.ask_mods("on_catch", [landed_for, f.species, f.weight])
 
 

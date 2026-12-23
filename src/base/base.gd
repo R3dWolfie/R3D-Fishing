@@ -910,6 +910,8 @@ func why_keep(id: int) -> String:
 		return "Empty it first"
 	if p.kind == CafeData.PASS and not CafePass.empty(p):
 		return "Clear the plates off the pass first"
+	if CafeBelt.loaded(p):
+		return "Take the plates out of the nutshells first"
 	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
 		return "Empty the baskets and the tin first"
 	if p.data.has("wants") and is_machine(p.kind) and not p.data.get("queue", []).is_empty():
@@ -2283,6 +2285,7 @@ func _set_data(id: int, data: Dictionary) -> void:
 		power.invalidate()
 	var paper_changed: bool = p.data.get("paper0") != data.get("paper0") or p.data.get("paper1") != data.get("paper1")
 	Present.meet(data.get("items"))
+	OwnDish.meet(data)
 	p.data = data
 	_dress(p)
 	if paper_changed:
@@ -2333,6 +2336,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	Present.meet(data.get("items"))
+	OwnDish.meet(data)
 	pieces[id] = p
 	reef.placed(p)
 	if DiveGear.PIECES.has(kind):

@@ -58,7 +58,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"cafe_lantern_fish":
 			_lantern_fish(k)
 		_:
-			return StockLooks.build(k, kind)
+			return StockLooks.build(k, kind) or CafeBeltLooks.build(k, kind)
 	return true
 
 
@@ -399,7 +399,10 @@ static func plate(soup: bool) -> ArrayMesh:
 
 ## Just the food, for a plate that gets emptier.
 static func food(item_id: String) -> ArrayMesh:
+	OwnDish.learn(item_id)
 	var dish: String = Items.LIST.get(item_id, {}).get("dish", "")
+	if dish.begins_with(OwnDish.MARK):
+		return OwnDishLooks.food(dish)
 	if not Cookbook.DISHES.has(dish):
 		return null
 	return _cached("food:" + dish, func(k: MeshKit) -> void:
@@ -412,8 +415,9 @@ static func food(item_id: String) -> ArrayMesh:
 
 
 static func soup(item_id: String) -> bool:
+	OwnDish.learn(item_id)
 	var dish: String = Items.LIST.get(item_id, {}).get("dish", "")
-	return Cookbook.DISHES.has(dish) and Cookbook.DISHES[dish][1] == "pot" or float(Items.LIST.get(item_id, {}).get("drink", 0)) > 12.0
+	return not Cookbook.row(dish).is_empty() and Cookbook.row(dish)[1] == "pot" or float(Items.LIST.get(item_id, {}).get("drink", 0)) > 12.0
 
 
 static func crumbs() -> ArrayMesh:
@@ -525,6 +529,8 @@ const BOAT_SEATS: Array[Vector3] = [Vector3(-0.42, 0.42, -0.55), Vector3(0.42, 0
 
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	match p.kind:
+		CafeBelt.KIND, CafeBelt.LONG:
+			CafeBeltLooks.furnish(base, p, root, body)
 		CafeData.SIGN:
 			base._mesh(root, Pieces.plain("cafe_sign_body"))
 			base._block(body, Vector3(-0.52, 0.95, 0), Vector3(0.16, 1.9, 0.16))

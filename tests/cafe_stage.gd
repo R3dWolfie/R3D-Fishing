@@ -33,10 +33,10 @@ func _ready() -> void:
 	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	Save.world_rules[0] = {"rain": 0, "hunger": 0.0, "thirst": 0.0, "free_ideas": true}
+	Save.player_name = "Hazel"
 	Net.play_solo()
 	cafe = world.cafe
 	base = world.base
-	Save.player_name = "Hazel"
 	world.lurker.set_physics_process(false)
 	world.add_child(_cam)
 	_cam.far = 610.0
@@ -45,12 +45,20 @@ func _ready() -> void:
 	_fill.light_energy = 0.35
 	world.add_child(_fill)
 	Controls.clean = false
-	for scene: String in ["first", "pieces", "sign", "board", "pass", "evening", "order", "serving", "enjoy", "boats", "kitchen", "range", "help", "greeter", "tables", "dishes", "under", "ideas", "play_guest", "play_board", "play_pass", "play_sign", "play_till", "play_hire"]:
+	for scene: String in _scenes():
 		if _only.is_empty() or scene in _only:
 			await call("_" + scene)
 	Net.leave()
 	await get_tree().process_frame
 	finish()
+
+
+func _scenes() -> Array:
+	return ["first", "pieces", "sign", "board", "pass", "evening", "order", "serving", "enjoy", "boats", "kitchen", "range", "help", "greeter", "tables", "dishes", "under", "ideas", "play_guest", "play_board", "play_pass", "play_sign", "play_till", "play_hire"]
+
+
+func _plan(f: Fixture, homes: bool) -> Dictionary:
+	return f.hut(homes)
 
 
 func _hut(part := 0.60, day := 9.0, homes := true) -> void:
@@ -60,7 +68,7 @@ func _hut(part := 0.60, day := 9.0, homes := true) -> void:
 	world.neighbours.reset()
 	Clock.now = Clock.DAY * (day + part)
 	var f := Fixture.new()
-	at = f.hut(homes)
+	at = _plan(f, homes)
 	_decorate(f)
 	base.load_state(f.rows)
 	cafe.places.clear()

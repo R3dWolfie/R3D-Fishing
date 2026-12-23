@@ -159,6 +159,30 @@ if [ "$name" = stock ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = table ]; then
+	# Catch of the day, dishes of your own and the nutshell belt: alone, or with --coop a host and a guest (coop lock).
+	run_table() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/table.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	if [ "${1:-}" = --coop ]; then
+		roles="host guest"
+		run_table host & host=$!
+		run_table guest || bad=1
+		wait "$host" || bad=1
+	else
+		run_table solo --fixed-fps 60 || bad=1
+	fi
+	for role in $roles; do
+		echo "== table, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR|   *at: )' "$tmp/$role.log" | grep -vE 'still in use|leaked|jolt|Jolt|at: (cleanup|clear) '
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = together ]; then
 	# Alone, then a host, a guest, and a third who joins halfway.
 	run_together() {

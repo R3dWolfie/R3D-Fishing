@@ -94,11 +94,18 @@ static func install(list: Dictionary, crops: Dictionary, prices: Dictionary) -> 
 					"food": 15 + n * 6, "buff": spec.buff, "buff_seconds": 140.0 + 80.0 * n, "about": stars}
 
 
+## What the table says about a bake, or about one somebody thought of.
+static func spec(bake: String) -> Dictionary:
+	return BAKES[bake] if BAKES.has(bake) else (OwnDish.bake_spec(bake) if OwnDish.is_key(bake) else {})
+
+
 static func tin_item(bake: String) -> String:
 	return "tin_" + bake
 
 
 static func item(bake: String, stars: int) -> String:
+	if bake.begins_with(OwnDish.MARK):
+		return Cookbook.meal(bake, stars)
 	return "bake_%s_%d" % [bake, stars]
 
 
@@ -149,7 +156,8 @@ static func pick(contents: Array) -> String:
 		need.sort()
 		if need == have:
 			return key
-	return FALLBACK
+	var own := OwnDish.key_for("oven", contents.map(func(f: Dictionary) -> String: return f.id))
+	return own if not own.is_empty() else FALLBACK
 
 
 static func color_of(id: String) -> Color:

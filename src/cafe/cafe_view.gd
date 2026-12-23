@@ -184,6 +184,8 @@ func _dress_visit(v: Dictionary) -> void:
 			root.rotation.y = atan2(row.face.x, row.face.z)
 			add_child(root)
 			_table[v.id] = {"root": root, "food": _set_plate(root, v.plate, v.trim)}
+			if not String(v.get("fresh", "")).is_empty():
+				CafeFresh.dress(root)
 			Sfx.play_at("clink", row.plate, -13.0, 1.25, 16.0)
 	if v.phase == "enjoying" and not v.has("cheered"):
 		v["cheered"] = true
@@ -438,6 +440,7 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 		"waiting":
 			c.head.rotation.x = 0.0
 			c.rotation.z = 0.0
+			cafe.belt.watch(actor, v)
 			if int(v.get("mood", 0)) > 0:
 				# Now and then a yawn with a paw up.
 				var y := fposmod(t, 9.0)
@@ -608,7 +611,7 @@ func _look_around(eye: Vector3) -> void:
 	cafe.signs()
 	var kinds := cafe.world.neighbours.rooms.kinds
 	var seen := {}
-	for kind: String in [CafeData.SIGN, CafeData.BOARD, CafeData.PASS, CafeData.TANK]:
+	for kind: String in [CafeData.SIGN, CafeData.BOARD, CafeData.PASS, CafeData.TANK] + CafeBelt.KINDS:
 		for p: Base.Piece in kinds.get(kind, []):
 			seen[p.id] = true
 			if p.pos.distance_squared_to(eye) < 40.0 ** 2:
@@ -641,6 +644,7 @@ func _dress_piece(p: Base.Piece) -> void:
 		CafeData.BOARD: _dress_board(p, row)
 		CafeData.PASS: _dress_pass(p, row)
 		CafeData.TANK: _dress_tank(p, row)
+		CafeBelt.KIND, CafeBelt.LONG: cafe.belt.dress(p, row)
 
 
 func _dress_sign(p: Base.Piece, row: Dictionary) -> void:
@@ -717,7 +721,7 @@ static func _on_slate(x: float, y: float, out: float) -> Vector3:
 func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 	var rec: Dictionary = cafe.places.get(cafe.place_of(p), {})
 	var room: int = CafeData.LINES[Cafe.shells(rec)]
-	var state := "%s %s %s %d" % [rec.get("name", ""), rec.get("menu", []), "", room]
+	var state := "%s %s %s %d" % [rec.get("name", ""), rec.get("menu", []), cafe.caught.board_state(rec.get("menu", [])), room]
 	if row.state == state:
 		return
 	row.state = state
@@ -753,6 +757,10 @@ func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 		cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cost.position = _on_slate(0.450, y, 0.002)
 		cost.rotation = lean
+		if cafe.caught.left(line.dish) > 0:
+			var hook := _drawn(row.root, CafeFresh.chalk_hook())
+			hook.position = _on_slate(0.296, y, 0.006)
+			hook.rotation = lean
 		if special:
 			var star := _label(row.root, "today's special", 20, 0.002, Color("ffe49a"))
 			star.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -775,7 +783,8 @@ func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 func _dress_pass(p: Base.Piece, row: Dictionary) -> void:
 	var sum := Cafe.in_till(cafe.places.get(cafe.place_of(p), {"share": {}}))
 	var coins := mini(ceili(sum / 20.0), 15)
-	var state := "%s %s %d" % [p.data.get("hot", []), p.data.get("cold", []), coins]
+	var today := cafe.caught.on_pass(p)
+	var state := "%s %s %d %s" % [p.data.get("hot", []), p.data.get("cold", []), coins, today]
 	if row.state == state:
 		return
 	row.state = state
@@ -792,6 +801,8 @@ func _dress_pass(p: Base.Piece, row: Dictionary) -> void:
 			plate.scale = Vector3.ONE * 0.90
 			row.root.add_child(plate)
 			_set_plate(plate, stack.item, stack.get("trim", "") if j == mini(int(stack.n), 3) - 1 else "")
+			if j == mini(int(stack.n), 3) - 1 and not String(today[i]).is_empty():
+				CafeFresh.dress(plate)
 	if any:
 		_drawn(row.root, CafeLooks.warmth()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var light := OmniLight3D.new()
@@ -867,7 +878,7 @@ func _menus_and_cards(eye: Vector3) -> void:
 		var table: Base.Piece = tables[id]
 		var top := Vector3(table.pos.x, Base.top_of(table) + 0.012, table.pos.z)
 		# A vase or a candle in the middle of the table stays there, the menu makes room.
-		if _small_near(top) or Pieces.LIST[table.kind].has("seat"):
+		if _small_near(top) or Pieces.LIST[table.kind].has("seat") or CafeBelt.is_one(table):
 			if _menus.has(id):
 				_menus[id].queue_free()
 				_menus.erase(id)
@@ -989,7 +1000,7 @@ func card_stove(visit: int) -> Base.Piece:
 func tray_seen(peer: int, list: Array) -> void:
 	var clean: Array = []
 	for item: Variant in list.slice(0, 3):
-		if item is String and item.length() < 64 and Items.LIST.has(item):
+		if item is String and item.length() <= 64 and Present.known(item):
 			clean.append(item)
 	trays[peer] = clean
 

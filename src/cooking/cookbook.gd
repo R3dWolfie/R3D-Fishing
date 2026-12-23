@@ -77,12 +77,17 @@ static func on_stove() -> Array:
 	return DISHES.keys().filter(func(key: String) -> bool: return DISHES[key][1] in ["pan", "pot"])
 
 
+## A recipe's row, or that of a dish somebody thought of: OwnDish. [] for neither.
+static func row(key: String) -> Array:
+	return DISHES[key] if DISHES.has(key) else OwnDish.row(key)
+
+
 static func ingredient(id: String) -> String:
 	return id.trim_prefix("chopped_")
 
 
 static func fresh(id: String) -> bool:
-	return FOODS.has(id) or (id.begins_with("catch:") and fish_index(id) >= 0)
+	return FOODS.has(id) or (id.begins_with("catch:") and fish_index(id) >= 0) or OwnDish.eatable(id) and not id in OwnDish.ONLY_BOWL
 
 
 static func fish_index(id: String) -> int:
@@ -121,6 +126,9 @@ static func pick(vessel: String, contents: Array) -> String:
 		need.sort()
 		if need == ingredients:
 			return key
+	var own := OwnDish.key_for(vessel, ingredients)          # two things or more are a dish of your own
+	if not own.is_empty():
+		return own
 	return "mixed_pan" if vessel == "pan" else "odd_stew"
 
 
@@ -128,7 +136,7 @@ static func food_color(id: String) -> Color:
 	if id.begins_with("catch:"):
 		var index := fish_index(id)
 		return FishDB.LIST[index].belly if index >= 0 else Color("ecb091")
-	return FOODS.get(id, Color("ecb091"))
+	return FOODS.get(id, OwnDish.EXTRA.get(id, Color("ecb091")))
 
 
 static func register(items: Dictionary) -> void:
@@ -160,7 +168,7 @@ static func _register_cut(items: Dictionary, raw: String, label: String) -> void
 
 
 static func serving(id: String) -> bool:
-	return Items.LIST.get(id, {}).has("dish")
+	return Items.LIST.get(id, {}).has("dish") or OwnDish.learn(id) and not id.begins_with("tin_")
 
 
 static func gift_in(pack: Dictionary) -> String:

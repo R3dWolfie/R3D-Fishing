@@ -103,7 +103,7 @@ func _oven(p: Base.Piece, lane: String, item: String, left: bool, take: bool, ki
 	if not lit:
 		state += ", the fire is out"
 	var out := BakeRules.output(p)
-	var name: String = Baking.BAKES[tin.bake].name
+	var name: String = Baking.spec(tin.bake).name
 	if out.is_empty():
 		hands.prompt = "%s  ·  %s" % [name, state]
 		hands.keys = "" if lit else "Feed the fire below the door"
@@ -148,7 +148,7 @@ func _bowl(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitchen
 	var b := BakeRules.bowl(p)
 	var food: Array = b.get("food", [])
 	if Controls.tapped("pick_piece"):
-		var known: Array = Baking.BAKES.keys().filter(func(key: String) -> bool: return Baking.known(key))
+		var known: Array = Baking.BAKES.keys().filter(func(key: String) -> bool: return Baking.known(key)) + OwnBook.from(["oven"])
 		if known.is_empty():
 			hands._say("Bake something to learn its recipe")
 		else:
@@ -167,13 +167,13 @@ func _bowl(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitchen
 	var can_turn := not food.is_empty()
 	var card: String = p.data.get("card", "")
 	if food.is_empty():
-		hands.prompt = "Mixing bowl" if not Baking.BAKES.has(card) else "Mixing bowl  ·  %s card" % Baking.BAKES[card].name
+		hands.prompt = "Mixing bowl" if Baking.spec(card).is_empty() else "Mixing bowl  ·  %s card" % Baking.spec(card).name
 		var found := Baking.BAKES.keys().filter(func(key: String) -> bool: return Baking.known(key)).size()
 		if found > 0:
 			hands.prompt += "\n%d of %d bakes found" % [found, Baking.BAKES.size()]
 	else:
 		var bake := Baking.pick(food)
-		hands.prompt = "%s, in a %s" % [Baking.BAKES[bake].name, Baking.TIN_NAMES[Baking.BAKES[bake].tin]]
+		hands.prompt = "%s, in a %s" % [Baking.spec(bake).name, Baking.TIN_NAMES[Baking.spec(bake).tin]]
 	var keys := PackedStringArray()
 	if can_add:
 		keys.append("LMB  Add %s" % Cookbook.name_of(item).to_lower())
@@ -236,8 +236,8 @@ func _guide_ghosts(base: Base) -> void:
 	var have: Array[String] = []
 	if bowl != null and bowl.kind == "mixing_bowl" and bowl.pos.distance_to(cooking.hands.player.global_position) < 6.0:
 		bake = bowl.data.get("card", "")
-		if Baking.BAKES.has(bake) and Baking.known(bake) and BakeRules.bowl(bowl).get("food", []).is_empty():
-			for id: String in Baking.BAKES[bake].needs:
+		if (Baking.known(bake) or OwnDish.pages.has(bake)) and not Baking.spec(bake).is_empty() and BakeRules.bowl(bowl).get("food", []).is_empty():
+			for id: String in Baking.spec(bake).needs:
 				var got := not Save.bag.is_empty() if id == Baking.ANY_FISH else Save.count(id) > 0
 				if got:
 					have.append(id)

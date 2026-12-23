@@ -19,6 +19,7 @@ static func forget() -> void:
 
 ## The dish an item in the paws belongs to, or "".
 static func key_of(item: String) -> String:
+	OwnDish.learn(item)
 	var info: Dictionary = Items.LIST.get(item, {})
 	if info.is_empty() or info.has("tin"):
 		return ""
@@ -48,13 +49,14 @@ static func all() -> Array[String]:
 		if bake != Baking.FALLBACK:
 			out.append("bake:" + bake)
 	out.append_array(_campfire())
+	out.append_array(OwnBook.keys())
 	return out
 
 
 static func exists(key: String) -> bool:
 	if key.begins_with("bake:"):
 		return Baking.BAKES.has(key.trim_prefix("bake:")) and key != "bake:" + Baking.FALLBACK
-	return Cookbook.DISHES.has(key) and not key in ODD or key in _campfire()
+	return Cookbook.DISHES.has(key) and not key in ODD or key in _campfire() or OwnDish.is_key(key)
 
 
 ## One portion of it, for pictures and for what a guest gets.
@@ -62,12 +64,14 @@ static func sample(key: String, stars := 3) -> String:
 	if key.begins_with("bake:"):
 		var bake := key.trim_prefix("bake:")
 		return Baking.item(bake, stars) if Baking.BAKES[bake].tin == "tray" else Baking.slice_item(bake, stars)
-	return Cookbook.meal(key, stars) if Cookbook.DISHES.has(key) else key
+	return Cookbook.meal(key, stars) if not Cookbook.row(key).is_empty() else key
 
 
 static func title(key: String) -> String:
 	if not exists(key):
 		return "Something else"
+	if OwnDish.is_key(key):
+		return OwnDish.title(key)
 	if key.begins_with("bake:"):
 		return Baking.BAKES[key.trim_prefix("bake:")].name
 	return Items.name_of(sample(key))
@@ -81,14 +85,14 @@ static func stars(item: String) -> int:
 static func vessel(key: String) -> String:
 	if key.begins_with("bake:"):
 		return "oven"
-	return Cookbook.DISHES[key][1] if Cookbook.DISHES.has(key) else FIRE
+	return Cookbook.row(key)[1] if not Cookbook.row(key).is_empty() else FIRE
 
 
 static func needs(key: String) -> Array:
 	if key.begins_with("bake:"):
 		return Baking.BAKES[key.trim_prefix("bake:")].needs
-	if Cookbook.DISHES.has(key):
-		return Cookbook.DISHES[key][2]
+	if not Cookbook.row(key).is_empty():
+		return Cookbook.row(key)[2]
 	for r: Dictionary in Items.RECIPES:
 		if r.at == FIRE and r.gives == key:
 			var out: Array = []
@@ -103,6 +107,8 @@ static func needs(key: String) -> Array:
 static func known(key: String) -> bool:
 	if key.begins_with("bake:"):
 		return Save.kitchen_learned.has(Baking.learned_key(key.trim_prefix("bake:")))
+	if key.begins_with(OwnDish.MARK):
+		return OwnDish.pages.has(key)              # everybody here can cook from the same book
 	return Save.kitchen_learned.has(key) if Cookbook.DISHES.has(key) else exists(key)
 
 
@@ -135,6 +141,8 @@ static func worth(key: String) -> int:
 		var sum := 0
 		for id: String in needs(key):
 			sum += value_of(id)
+		if OwnDish.is_key(key):
+			sum = OwnDish.worth(key)
 		if key.begins_with("bake:"):
 			sum = ceili(float(sum) / (2.0 if Baking.BAKES[key.trim_prefix("bake:")].tin == "tray" else 3.0))
 		elif vessel(key) == "slab":

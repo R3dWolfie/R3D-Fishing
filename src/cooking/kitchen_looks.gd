@@ -474,6 +474,8 @@ static func _dress_stove(base: Base, p: Base.Piece) -> void:
 	var text := "Kitchen\nrecipes"
 	if Cookbook.DISHES.has(card):
 		text = Cookbook.DISHES[card][0] + "\n" + ("Pan" if Cookbook.DISHES[card][1] == "pan" else "Pot")
+	elif OwnDish.pages.has(card):
+		text = "%s\n%s's own  ·  %s" % [OwnDish.title(card), OwnDish.pages[card].by, OwnDish.FORMS[OwnDish.vessel(card)]]
 	if label.text != text:
 		label.text = text
 	for lane: String in KitchenRules.lanes(p.kind):
@@ -549,7 +551,7 @@ static func _fill(base: Base, root: Node3D, food: Array, lane: String) -> void:
 static func _vessel_food(k: MeshKit, food: Array, pan: bool) -> void:
 	if not pan:
 		var recipe := Cookbook.pick("pot", food)
-		var base_col := Color(Cookbook.DISHES[recipe][5]).lightened(0.11)
+		var base_col := Color(Cookbook.row(recipe)[5]).lightened(0.11)
 		k.blob(Vector3(0, -0.017, 0), Vector3(0.242, 0.029, 0.24), base_col, 6, 22)
 	for i in food.size():
 		var f: Dictionary = food[i]

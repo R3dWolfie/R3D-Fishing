@@ -266,6 +266,7 @@ func use(list: Array) -> void:
 			if not Items.LIST.has(item) and item != "glow_bait":
 				Items.CROPS[id].gives.erase(item)
 	Items._icons.clear()
+	OwnDish.forget()
 	Pieces._cache.clear()
 	FishMesh._cache.clear()
 	if fish_were != FishDB.ids():

@@ -25,7 +25,7 @@ Happy guests bring shells to your sign, and every shell brings one new thing. Th
 |---|---|
 | 1, from your first guest | **the pass**: plates stay warm on it, and it has a till |
 | 2 | **the menu board**: your own prices, names and today's special |
-| 3 | **bigger boats** with three or four friends, and the fish lantern |
+| 3 | **bigger boats** with three or four friends, the [nutshell belt](#the-nutshell-belt) and the fish lantern |
 | 4 | **guests from the islands**, and a full moon dinner on the last evening of every week |
 | 5 | **the pearl tank**, with two snails and a crab. They work here. Nobody in it is on the menu |
 
@@ -43,6 +43,14 @@ Nobody is ever cross. Somebody who waits long yawns. Somebody who waits very lon
 
 Hearts float up when they've eaten. Good cooking makes the most of them. Their kind of food, a friendly word, a [cosy room](walls/README.md#cosy-rooms) and not waiting long help too. Now and then somebody leaves a parcel.
 
+### Catch of the day
+
+![A plate of today's sprat, and a guest who wants to know who caught it](restaurant/fresh.webp)
+
+Fish somebody here caught today is worth a third more on a plate. The plate sparkles, and looking at it says "Caught by Hazel today". Guests ask who caught it, and the name floats up over whoever it was.
+
+There's nothing to set. The board draws a small hook beside every dish it's in. As many plates count as fish were caught, then it's an ordinary dish again. Fish from traps, helpers and shops never count, only what came up on somebody's own line. What bites after the last boat is for tomorrow's guests.
+
 ### The pass
 
 Put finished plates on it and take them with **E**. You can cook ahead: guests like to order what they see there. A cake or pie turns into plates by itself. Click a plate with a slice of lemon, a flower or some kale to dress it up. The ice at the end is for cold plates: click things onto it, then take the plate.
@@ -56,6 +64,21 @@ Coins go in the till now, and pile up in front of it. **E** takes yours. With fr
 Hold a dish up and click, and it's on the menu. Look at a line to change its price, give the dish your own name, make it today's special or wipe it off. Lower prices bring more people. A small menu stands on every table by itself.
 
 Without a board the sign holds three dishes. A fourth takes the place of the first.
+
+### The nutshell belt
+
+![Guests at the belt, plates floating past in walnut shells](restaurant/belt.webp)
+
+A counter with a little stream in it, from the third shell on. Walnut halves float round and carry plates past whoever sits there, and guests take what they'd like. There's a round one for six stools and a long one for a dozen.
+
+- Put it within 7 m of the pass and it fetches plates by itself, two of a kind, so there's something to choose from. Plates that somebody at another table is waiting for stay on the pass, or hop back to it.
+- A click sends the dish you hold round. **E** takes a plate out again.
+- It carries, but it doesn't smile: the tip is a quarter of what guests give you. A plate from your own paws stays the best way.
+- With a belt and somebody who cooks, the place feeds the people at the belt while you're out.
+- With nothing to carry it goes round with flowers.
+
+![A plate riding by, close up](restaurant/belt-close.webp)
+![The belt in glass rooms under the sea](restaurant/belt-under.webp)
 
 ### The kitchen
 
@@ -74,6 +97,8 @@ Five plates are at home in a restaurant:
 | Berries in a shell | the ice | cherry, coconut, honey |
 
 ![The five plates](restaurant/dishes.webp)
+
+Any other two to four things make [a dish of your own](COOKING.md#a-dish-of-your-own), and that can go on the menu too. What guests say about it is a hint.
 
 ### Neighbours who work with you
 
@@ -144,9 +169,15 @@ Measured with the tests' bot over one day of 14 minutes, every dish three stars,
 | The first day, only grilled fish | about $42 | 17 guests |
 | A new restaurant, dishes from a stove | about $58 | 17 guests, one busy pair of paws |
 | With two shells | about $69 | 20 guests |
+| The same, four fish dishes | about $65 | 19 guests, fish from anywhere |
+| The same, and you caught the fish that day | about $96 | 20 guests, on top of what the fish are worth |
+| Two shells, only dishes of your own | $66 to $69 | plain ones and ones that sing |
 | With five shells | about $100 | 25 to 28 guests, too many to cook for alone |
 | Two shells, you're away | about $26 | 13 guests, one cook and one to serve, after wages |
 | The same with a fisher, two of three dishes fish | about $21 | 11 guests, three wages, and all the fish were brought for you |
+| Three shells, you're away | about $27 | 14 guests, one cook and a nutshell belt, after wages |
+
+So what you catch and cook yourself pays best, dishes of your own pay like any recipe, and a belt does what somebody with a tray does, for a smaller tip and no wage.
 
 An island story pays $20 to $25 once, a fish wish somewhat more than the shop.
 
@@ -157,10 +188,13 @@ A fisher brings six to eight fish a day, worth $50 to $85 on plates, for $12 to 
 
 Code is in `src/cafe/`. The host runs every restaurant four times a second: `cafe.gd` keeps them and answers requests, `cafe_guests.gd` moves guests, `cafe_staff.gd` the people who work. A step of a guest is one plan with times on the shared clock, as for neighbours, so nothing is sent while somebody walks. `cafe_site.gd` finds the tables and seats from the pieces' own data: any table with a seat facing it counts, so new furniture joins by itself. A table from a mod only needs `"table": true` or "table" in its id. `cafe_menu.gd` reads the dishes from the cookbook, the oven and the campfire. Nobody comes to a place without a player near it or people on duty. There are at most 7 guests in one place and 16 in a world.
 
+Three parts have files of their own. `cafe_fresh.gd` counts what players landed today, by kind and name. Nothing is written on a fish or a plate: a count goes down when a plate is served, and every sparkle, hook and "caught by" is worked out from it. `cafe_belt.gd` runs the nutshell belt. Its piece keeps one row for every shell, and where a shell is comes from the shared clock alone, in `CafeBelt.place_at` and in `shaders/nut_belt.gdshader`. Dishes of your own are in `src/cooking/own_*.gd`: what's in one stands in its item name, so it can go into any pack, chest or world, and the names people gave are in the world's cookbook.
+
 Plates, coins, parcels and tools change hands through the kitchen's own receipts, so a refused or repeated request never costs anything. The till adds up what each player has had from it in this world, and the player's pack keeps the same number. Only the difference is paid. Without a till, each part is paid out at once.
 
 Where the food comes from is in files that start with `stock`, and the restaurant only knows `stock.gd`. A fisher (`stock_fisher.gd`) is one message for each cast, with the times of the bite and the pull in it, so everybody sees the same fish at the same moment and a late joiner lands in the middle of it. `stock_spots.gd` finds the places to sit, once after something was built. The market boat (`stock_market.gd`) has one stock for everybody, and what it costs leaves the purse in the same step as the thing goes in the pack. The wanted board (`stock_board.gd`) never makes money: what it pays is taken from the shares in the till. It remembers what left the kitchen's chests without being cooked, so carrying a tomato from the icebox to the board and back earns nothing, and it doesn't take cleaned fish at all.
 
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh stock` tests the fisher, the board and the market boat, alone and with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant stock:two,boat` takes the pictures.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cafe` plays somebody new from the shop to the first paid guest and counts presses, windows and words, then runs every part alone, and then a host and a guest. `--solo` leaves out the pair.
+- `tools/test.sh table` and `flock /tmp/r3d-fishing-coop.lock tools/test.sh table --coop` go through the catch of the day, dishes of your own and the belt.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant cafe` takes the pictures. `cafe:evening,board` takes some of them.

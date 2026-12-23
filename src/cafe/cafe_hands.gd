@@ -103,12 +103,15 @@ func people(h: Hands) -> bool:
 		if d > most:
 			most = d
 			best = v
-	# What needs doing comes before small talk.
-	if best.get("phase", "") == "waiting":
+	# What needs doing comes before small talk. Looking down at a nutshell belt is for its plates.
+	var belt := cafe.belt.under_look(h)
+	if best.get("phase", "") == "waiting" and not belt:
 		return _guest(h, best)
 	for row: Dictionary in cafe.left.values():
 		if _look(p, row.at + Vector3.UP * 0.05, 3.3) > 0.955:
 			return _table(h, row)
+	if belt:
+		return false
 	if not best.is_empty():
 		return _guest(h, best)
 	var card := cafe.view.card_at(p)
@@ -126,7 +129,7 @@ func _guest(h: Hands, v: Dictionary) -> bool:
 		var item := _plate_for(p, v.dish)
 		if not item.is_empty():
 			h.prompt = "LMB  Serve %s" % name_
-			h.keys = ""
+			h.keys = _first_big(cafe.caught.said(v.dish))
 			if Controls.tapped("reel"):
 				_exchange(v.place, "serve", "guest", item, v.id)
 				if p.held_item == CafeData.TRAY:
@@ -136,6 +139,8 @@ func _guest(h: Hands, v: Dictionary) -> bool:
 		h.prompt = "%s would like %s\nE  Say hello" % [name_, dish.to_lower()]
 	else:
 		h.prompt = "E  Say hello to %s" % name_
+		if v.phase == "eating" and not String(v.get("fresh", "")).is_empty():
+			h.prompt += "\n%s, %s" % [Cafe.dish_name(rec, v.dish), v.fresh]
 	if Controls.tapped("interact"):
 		cafe.ask(v.place, "hello", {"visit": v.id})
 	# Nothing else while we look at a guest: a click shouldn't eat their dinner in front of them.
@@ -175,7 +180,7 @@ func _card(h: Hands, v: Dictionary) -> bool:
 	h.keys = "E  Leave it" if not cook.is_empty() else "E  Cook this"
 	if Controls.tapped("interact"):
 		cafe.ask(v.place, "card", {"visit": v.id})
-		if cook.is_empty() and Cookbook.DISHES.has(v.dish) and Save.kitchen_learned.has(v.dish):
+		if cook.is_empty() and (Cookbook.DISHES.has(v.dish) and Save.kitchen_learned.has(v.dish) or OwnDish.pages.has(v.dish) and CafeMenu.vessel(v.dish) in ["pan", "pot"]):
 			var stove := cafe.view.card_stove(int(v.id))
 			if stove != null:
 				cafe.world.base.kitchen.work(stove, "card", "card", 0.0, v.dish)
@@ -247,6 +252,8 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 			_pass(h, p)
 		CafeData.ICEBOX:
 			_icebox(h, p)
+		CafeBelt.KIND, CafeBelt.LONG:
+			cafe.belt.hands(h, p)
 		CafeData.TANK:
 			h.prompt = "They work here. Nobody in it is on the menu"
 		StockData.BOARD:
@@ -321,7 +328,7 @@ func _board(h: Hands, p: Base.Piece) -> void:
 			cafe.ask(id, "chalk", {"dish": held, "at": at} if at < menu.size() else {"dish": held})
 		return
 	if at < menu.size():
-		h.prompt = "E  Change the price    RMB  Name it"
+		h.prompt = "E  Change the price    RMB  Name it" + cafe.caught.board_words(menu[at].dish)
 		h.keys = "X  Wipe it off" if at == 0 else "R  Make it today's special    X  Wipe it off"
 		for key: Array in [["interact", "price"], ["turn", "special"], ["take_down", "wipe"]]:
 			if Controls.tapped(key[0]) and (key[1] != "special" or at > 0):
@@ -377,6 +384,9 @@ func _pass(h: Hands, p: Base.Piece) -> void:
 		h.prompt = "The tray is full" if full else "E  Take %s  %s" % [Cookbook.name_of(row.item).to_lower(), STARS.repeat(CafeMenu.stars(row.item))]
 		if not for_who.is_empty():
 			h.prompt += "\n%s is waiting for this" % for_who
+		var today: Array = cafe.caught.on_pass(p)
+		if not String(today[spot]).is_empty():
+			h.prompt += "\n" + _first_big(today[spot])
 		if item in CafeData.TRIMS and String(row.trim).is_empty():
 			h.keys = "LMB  Dress it with %s" % Items.name_of(item).to_lower()
 			if Controls.tapped("reel"):
@@ -401,6 +411,10 @@ func _pass(h: Hands, p: Base.Piece) -> void:
 					_off_tray(put)
 	elif h.prompt.is_empty():
 		h.prompt = "Plates stay warm here"
+
+
+static func _first_big(words: String) -> String:
+	return words.left(1).to_upper() + words.substr(1)
 
 
 func _waiting_for(id: int, dish: String) -> String:
@@ -462,8 +476,13 @@ func _ice(h: Hands, p: Base.Piece) -> void:
 		h.prompt = "E  Take the %s back" % Cookbook.name_of(list[-1].id).to_lower()
 	else:
 		h.prompt = "Ice, for cold plates"
+	if not out.is_empty():
+		h.keys = "X  Take the %s back" % Cookbook.name_of(list[-1].id).to_lower()
+		if Controls.tapped("take_down"):
+			_exchange(p.id, "take", "slab", str(list[-1].id), 0)
+			return
 	if CafePass.can_chill(item) and list.size() < CafePass.COLD_MOST:
-		h.keys = "LMB  Put %s on the ice" % Cookbook.name_of(item).to_lower()
+		h.keys = "LMB  Put %s on the ice" % Cookbook.name_of(item).to_lower() + ("    " + h.keys if not h.keys.is_empty() else "")
 		if Controls.tapped("reel"):
 			_exchange(p.id, "serve", "slab", item, 0)
 			return

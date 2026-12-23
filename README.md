@@ -136,6 +136,7 @@ The map and the goal: `docs/MAP.md`, with the way down to all four lens pieces.
 Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. Under water it takes one thing near your rooms, a leaf in the sun, a cap on a warm spring or a pot of scraps, and the whole home lights up. [Electricity](docs/POWER.md) covers all of it, cables, the workshop, and power for mods.
 
 [Your own restaurant](docs/RESTAURANT.md) covers opening one with a sign, a table and something you cooked, the guests who row over, and what every shell brings. [Stocking up](docs/RESTAURANT.md#stocking-up) is for when nobody has time to fish: a neighbour with a rod, the market boat in the morning, and a board where friends are paid for what they bring.
+Fish you caught yourself today is worth more there, plates float past in nutshells, and any few things from the pack make [a dish of your own](docs/COOKING.md#a-dish-of-your-own) with a name you give it.
 
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 

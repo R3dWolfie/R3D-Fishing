@@ -70,7 +70,7 @@ func _duty(id: int, job: String) -> Array:
 
 ## Can the place look after guests with nobody around?
 func can_run(id: int, s: CafeSite) -> bool:
-	if _duty(id, "serve").is_empty():
+	if _duty(id, "serve").is_empty() and not cafe.belt.serves(s):
 		return false
 	if not _duty(id, "cook").is_empty():
 		return true

@@ -193,6 +193,7 @@ func _show() -> void:
 		"wrap": WrapPage.fill(self)
 		"kite": KitePage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
+		OwnPage.KIND: OwnPage.fill(self)
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)
 		"letters":
