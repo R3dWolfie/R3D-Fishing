@@ -239,6 +239,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh reefhome         # rooms under water: a new player, doors, chutes, towers, depth, the bell; --coop with a guest, --big measures a huge home
     tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one
     tools/test.sh from_012         # a world written by 0.12.0 opens, stands and saves the same
+    tools/test.sh from_013         # the same for 0.13.0, with one of everything
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps
