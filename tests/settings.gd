@@ -56,7 +56,7 @@ func _files() -> void:
 			other[r.key] = r.options[0][1] if r.options[0][1] != r.base else r.options[1][1]
 	for key: String in other:
 		Settings.put(key, other[key])
-	Settings.set_person("Akira", 0.4)
+	Settings.set_person("Hazel", 0.4)
 	Controls.bind("lamp", 1, "L")
 	Settings._write()
 	for key: String in other:
@@ -65,7 +65,7 @@ func _files() -> void:
 	Settings.people.clear()
 	Settings._read()
 	var lost := other.keys().filter(func(k: String) -> bool: return not (is_equal_approx(Settings.now[k], other[k]) if other[k] is float else Settings.now[k] == other[k]))
-	check(lost.is_empty() and Settings.keys.lamp == ["F", "L"] and is_equal_approx(Settings.person("Akira"), 0.4), "all of them survive a restart %s" % [lost])
+	check(lost.is_empty() and Settings.keys.lamp == ["F", "L"] and is_equal_approx(Settings.person("Hazel"), 0.4), "all of them survive a restart %s" % [lost])
 	var f := FileAccess.open(Settings.path, FileAccess.WRITE)
 	f.store_string('{"fov": "wide", "window": 7, "pixels": 12345, "volume": 99, "glow": "yes", "keys": {"lamp": "F", "nope": ["?"]}, "people": [1], "evil": true, "screen": {}}')
 	f.close()
@@ -439,7 +439,7 @@ func _review() -> void:
 	check(not Rules.on("scary") and Rules.much("air") == 5.0 and Rules.much("hunger") == 1.0, "one odd rule doesn't stop the others")
 	Rules.reset()
 	# Someone else is here, we test the microphone and stop while still talking.
-	Net.roster[99] = {"name": "Akira", "color": 1, "look": {}}
+	Net.roster[99] = {"name": "Hazel", "color": 1, "look": {}}
 	Voice.test(true)
 	Voice._hold = 0.3
 	Voice._left.append_array([0.5, 0.5])

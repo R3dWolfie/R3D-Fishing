@@ -37,7 +37,7 @@ Then the address to join is `wss://fish.example.com/play`. No open ports, and yo
 
 ## Commands
 
-In the console without a slash, in chat with one: `help`, `list`, `say`, `kick`, `ban`, `unban`, `rule growth 5`, `time 8`, `give Red plank 20`, `tp Red Akira`, `admin Akira`, `save`, and `stop` (console only).
+In the console without a slash, in chat with one: `help`, `list`, `say`, `kick`, `ban`, `unban`, `rule growth 5`, `time 8`, `give Hazel plank 20`, `tp Hazel Moss`, `admin Hazel`, `save`, and `stop` (console only).
 
 Ctrl+C, `stop`, or stopping the service all save first. As a systemd user service:
 

@@ -41,9 +41,9 @@ func _ready() -> void:
 		return
 	if wanted("menu_servers"):
 		var menu: Menu = main.menu
-		Save.servers = [{"address": "fish.example.com:9894", "name": "Akira's Cove"}, {"address": "192.168.1.20", "name": "Red's Bay"}, {"address": "old.example.com", "name": "Old place"}]
+		Save.servers = [{"address": "fish.example.com:9894", "name": "Hazel's Cove"}, {"address": "192.168.1.20", "name": "Red's Bay"}, {"address": "old.example.com", "name": "Old place"}]
 		menu._lan = []
-		menu._cards = {"lan": true, "fish.example.com:9894": {"name": "Akira's Cove", "message": "Cozy building, be kind", "players": 7, "max": 40, "locked": false, "version": Net.VERSION, "day": 63, "ping": 41, "mods": ["Strawberry Bay", "Party Server"]}, "192.168.1.20": {"name": "Red's Bay", "message": "Friends only", "players": 2, "max": 8, "locked": true, "version": Net.VERSION, "day": 12, "ping": 3, "mods": []}, "old.example.com": {"error": "No answer"}}
+		menu._cards = {"lan": true, "fish.example.com:9894": {"name": "Hazel's Cove", "message": "Cozy building, be kind", "players": 7, "max": 40, "locked": false, "version": Net.VERSION, "day": 63, "ping": 41, "mods": ["Strawberry Bay", "Party Server"]}, "192.168.1.20": {"name": "Red's Bay", "message": "Friends only", "players": 2, "max": 8, "locked": true, "version": Net.VERSION, "day": 12, "ping": 3, "mods": []}, "old.example.com": {"error": "No answer"}}
 		menu._servers()
 		await wait(0.3)
 		await snap("menu_servers")
@@ -112,8 +112,8 @@ func _ready() -> void:
 		await view("lit", Vector3(-30, 3, -30), Vector3(-289, 20, -30), 0.82)
 		world.goal._apply([true, false, false, false], false)
 	if wanted("chat"):
-		for line: Array in [[0, "", "Akira came by"], [99, "Akira", "omg the otter charm"], [1, "Red", "wait till you see the aquarium"], [99, "Akira", "can i put the grumpfish in it"], [0, "", "Akira landed a huge Butterbelly!"]]:
-			Net.roster[99] = {"name": "Akira", "color": 4, "look": {"charms": ["charm_heart"], "paint": ["lavender", "daisy"]}}
+		for line: Array in [[0, "", "Hazel came by"], [99, "Hazel", "omg the otter charm"], [1, "Red", "wait till you see the aquarium"], [99, "Hazel", "can i put the grumpfish in it"], [0, "", "Hazel landed a huge Butterbelly!"]]:
+			Net.roster[99] = {"name": "Hazel", "color": 4, "look": {"charms": ["charm_heart"], "paint": ["lavender", "daisy"]}}
 			Chat.heard.emit(line[0], line[1], line[2])
 		world._sync_players()
 		var friend: Player = world.players[99]
@@ -277,7 +277,7 @@ func _ready() -> void:
 	for page: String in Settings.PAGES:
 		var title := "set_" + page.to_lower()
 		if wanted(title):
-			Net.roster[99] = {"name": "Akira", "color": 4, "look": {}}
+			Net.roster[99] = {"name": "Hazel", "color": 4, "look": {}}
 			SettingsPage.page = page
 			main.menu._settings()
 			await wait(0.2)

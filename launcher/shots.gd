@@ -29,7 +29,7 @@ func take_pictures() -> void:
 	launcher.library.online = true
 	launcher.servers.servers = [
 		{"folder": "user://servers/cove", "meta": {"version": "0.2.2"}, "run": {"version": "0.2.2"},
-			"config": {"name": "Akira's Cove", "port": 9894}, "phase": "Running",
+			"config": {"name": "Hazel's Cove", "port": 9894}, "phase": "Running",
 			"card": {"players": 7, "max": 40, "day": 63}, "log": "", "stop_at": 0},
 		{"folder": "user://servers/bay", "meta": {"version": "0.2.1"}, "run": {},
 			"config": {"name": "Red's Bay", "port": 9896}, "phase": "Stopped",

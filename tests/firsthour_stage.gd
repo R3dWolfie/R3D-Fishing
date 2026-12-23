@@ -174,9 +174,9 @@ func _ready() -> void:
 	await wait(0.3)
 	await _snap("chat")
 	hud.chat.stop()
-	Net.roster[99] = {"name": "Akira", "color": 4, "look": {}}
+	Net.roster[99] = {"name": "Hazel", "color": 4, "look": {}}
 	world._sync_players()
-	Chat.heard.emit(0, "", "Akira came by")
+	Chat.heard.emit(0, "", "Hazel came by")
 	var friend: Player = world.players[99]
 	friend.net_position = me().global_position + Basis(Vector3.UP, me().yaw) * Vector3(0.6, 0, -3.0)
 	friend.global_position = friend.net_position
