@@ -151,6 +151,9 @@ func _compass(at: Vector2, me: Player) -> void:
 		marks.append([ship.global_position, Color("f3c98d")])
 	if hud.steps.wants_shop():
 		marks.append([Scenery.SHOP, UiKit.FOAM])
+	var door := hud.world.base.reef.mark(me)
+	if door.is_finite():
+		marks.append([door, Color("7fe0c8")])          # home under the sea
 	var quest := hud.world.isles.quests.tracked_at
 	if quest.is_finite():
 		marks.append([quest, Color("9ce9da")])

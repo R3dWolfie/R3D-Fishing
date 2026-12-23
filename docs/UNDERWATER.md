@@ -29,7 +29,7 @@ Each step pays for the next one: what the first home makes goes into the second 
 | Part | Ideas go in | Code goes in |
 |---|---|---|
 | Submarines: the Hazelnut and the fittings | branch Sea, cards (2,1) (3,1) (1,2) (2,2) (3,2) | `src/ship/`, new files start with `sub_` |
-| The home: rooms, tunnels, domes, pools, depth | branch Under water, rows 0 and 1 | `src/reef_home/` |
+| The home: rooms, domes, towers, pools, depth | branch Under water, rows 0 and 1 | `src/reef_home/` |
 | Sparks under water | branch Power, cards (2,2) (3,0) (3,1) (3,2) (0,2) | `src/sea_power/` |
 | Food under water | branch Under water, rows 2 and 3 | `src/sea_farm/` |
 | The Coconut | branch Under water, row 4 | later, on top of the fittings |

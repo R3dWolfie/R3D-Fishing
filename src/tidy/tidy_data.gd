@@ -27,7 +27,7 @@ const PIECES := {
 const IDEAS := {
 	"little_helpers": {"name": "Little helpers", "about": "A crab that digs for you, and a line that brings it home", "price": 20, "branch": "Workshop", "card": Vector2i(0, 0), "pieces": [CRAB, LINE, POST],
 		"tip": "Set a wind-up crab beside a rock, ore, sand or kelp. It starts by itself"},
-	"sinking_wood": {"name": "What the sea brings", "about": "Wood and other things sink into a cradle on the sea floor", "price": 30, "branch": "Workshop", "card": Vector2i(0, 2), "pieces": [CRADLE],
+	"sinking_wood": {"name": "Driftwood", "about": "Wood and other things sink into a cradle on the sea floor", "price": 30, "branch": "Workshop", "card": Vector2i(0, 2), "pieces": [CRADLE],
 		"tip": "Set a driftwood cradle on the sea floor under open water. It fills by itself, faster in the rain"},
 	"fish_barrels": {"name": "Fish barrel", "about": "Traps on a line keep their fish fresh in one barrel", "price": 60, "branch": "Workshop", "card": Vector2i(3, 0), "pieces": [BARREL]},
 }

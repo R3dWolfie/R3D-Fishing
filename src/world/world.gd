@@ -38,7 +38,6 @@ var racing := RaceMeet.new()
 var diving := DiveWorld.new()
 var deep := DeepSea.new()
 var springs := WarmSprings.new()
-var wild := WildClear.new()            # wild kelp and rocks make room for homes
 var air := SeaAir.new()                # where bubbles rise, you can breathe
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
@@ -117,8 +116,6 @@ func _ready() -> void:
 	springs.name = "WarmSprings"
 	springs.world = self
 	add_child(springs)
-	wild.world = self
-	add_child(wild)
 	air.name = "SeaAir"
 	air.world = self
 	add_child(air)
@@ -469,7 +466,7 @@ func cover_at(p: Vector3) -> float:
 
 ## Somewhere the thing in the trench can't follow.
 func sheltered(p: Vector3) -> bool:
-	return caves.is_inside(p) or base.is_room(Pieces.cell_of(p))
+	return caves.is_inside(p) or base.in_air(Pieces.cell_of(p), p)
 
 
 func wind_sheltered(at: Vector3) -> bool:
@@ -572,13 +569,14 @@ func _process(delta: float) -> void:
 	if cam != null:
 		var at := cam.global_position
 		var dry := not base.is_wet(at)
+		var aloft := dry and at.y > -1.5          # no wind or rain in a room down on the sea floor
 		if not Net.dedicated:
 			wind.advance(delta, at, players)
-			Sfx.wind_ambience(Wind.sample(at, wind.air).length(), wind_sheltered(at), not dry, delta)
+			Sfx.wind_ambience(Wind.sample(at, wind.air).length(), wind_sheltered(at), not aloft, delta)
 		_cover = lerpf(_cover, cover_at(at), 1.0 - exp(-3.0 * delta))
-		mood.apply(at, dry, _cover, base.is_pod(Pieces.cell_of(at)), weather.amount)
+		mood.apply(at, dry, _cover, base.reef.behind_glass(at), weather.amount)
 		if not Net.dedicated:
-			weather.advance(delta, at, dry)
+			weather.advance(delta, at, aloft)
 		_drip(delta, at)
 		Sfx.music("calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:

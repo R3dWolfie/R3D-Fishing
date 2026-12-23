@@ -11,13 +11,13 @@ const STEPS := [
 	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
+	{"id": "reef", "name": "Swim into a room of your own", "tip": "Buy Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
 	{"id": "friend", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
 	{"id": "kinds", "name": "Catch 8 kinds of fish", "tip": "The fish log in your pack says where and when each kind bites"},
 	{"id": "cafe", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
 	{"id": "ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
 	{"id": "lens2", "name": "Bring back two lens pieces", "tip": "The lighthouse window says where the pieces went. The ring on the map shows the next one"},
 	{"id": "walnut", "name": "Build the Walnut", "tip": "The Submarine idea opens a dock for the Walnut. It dives where your air runs out"},
-	{"id": "hearth", "name": "Line the Walnut's shell", "tip": "Warm stones lie by the chimneys of the Smoker Field, 100 m down. A workbench makes the lining, and with that the Walnut reaches the Well"},
 	{"id": "lamp", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
 ]
 const KINDS := 8
@@ -31,13 +31,13 @@ static func done(world: World, id: String) -> bool:
 		"boat": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return not s.dives())
 		"islander": return _met_islander(world)
 		"sparks": return machine_on_sparks(world)
+		"reef": return world.base.pieces.values().any(func(p: Base.Piece) -> bool: return ReefHome.is_room(p.kind) and world.base.reef.can_get_in(p.cell))
 		"friend": return float(Save.tally.get("friend", 0)) > 0.0
 		"kinds": return Save.log_book.size() >= KINDS
 		"cafe": return Save.cafe_served > 0 or world.cafe.places.values().any(func(r: Dictionary) -> bool: return int(r.served) > 0)
 		"ribbon": return _has_ribbon()
 		"lens2": return world.goal.count() >= 2 or world.goal.burning
 		"walnut": return _has_ship(world, Ship.WALNUT)
-		"hearth": return world.goal.burning or world.shipyard.ships.values().any(func(s: Ship) -> bool: return s.hearth)
 		"lamp": return world.goal.burning
 	return false
 

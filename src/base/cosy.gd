@@ -99,6 +99,10 @@ static func of_bed(base: Base, bed: Base.Piece) -> Dictionary:
 				var wall := _rooms.edge(cell, d)
 				if wall != null and (RoomFinishes.on_face(wall, 0).x > 0 or RoomFinishes.on_face(wall, 1).x > 0 or int(wall.data.get("paint", -1)) >= 0):
 					answer.have["walls"] = true
+			if base.is_pod(cell):
+				answer.have["walls"] = true              # who needs pictures with fish going by
+	if ReefHome.tier(Pieces.cell_of(bed.pos + Vector3.UP * 0.2).y) == 2 or base.reef.on_sparks(base.slots.get(Base.key(Pieces.cell_of(bed.pos + Vector3.UP * 0.2), 1), 0)):
+		answer.have["fire"] = true                   # warm stones in the walls, or sparks to heat them
 	_seen[bed.id] = [Time.get_ticks_msec(), answer]
 	return answer
 
@@ -150,7 +154,8 @@ static func woke(player: Player) -> void:
 		return
 	var seconds := Clock.DAY * PER_COMFORT * n
 	Save.buffs[BUFF] = maxf(float(Save.buffs.get(BUFF, 0.0)), seconds)
-	player.angler.message.emit("Well rested. The room was cosy, %d of %d" % [n, COMFORTS.size()])
+	var asea := player.world.base.is_pod(Pieces.cell_of(player.global_position + Vector3.UP * 0.2))
+	player.angler.message.emit(("Well rested. The sea rocked you to sleep, cosy %d of %d" if asea else "Well rested. The room was cosy, %d of %d") % [n, COMFORTS.size()])
 
 
 static func _slept_in(player: Player) -> Dictionary:

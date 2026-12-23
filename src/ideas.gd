@@ -12,9 +12,9 @@ static var LIST := {
 	"home_sparks": {"name": "Garden sparks", "about": "A pump that waters dry crops, and a music box", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"], "tip": "The pump waters dry crops from a barrel within 9 m. The music box plays on sparks"},
 	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window", "round_window", "glass_wall", "skylight"]},
-	"pods": {"name": "Rooms under water", "price": 60, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["pod"]},
+	"pods": {"name": "Rooms under water", "about": "Dry pods of glass, with a way in and out", "price": 60, "needs": "windows", "branch": "Under water", "card": Vector2i(0, 0), "pieces": ["pod", ReefHome.DOOR, ReefHome.CHUTE], "tip": "Aim your hammer at the water and place a pod. Swim in through its round door"},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
-	"crystal": {"name": "Crystal light", "price": 120, "needs": "pods", "branch": "Home", "card": Vector2i(2, 0), "pieces": ["crystal_lamp"]},
+	"crystal": {"name": "Crystal light", "price": 120, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["crystal_lamp"]},
 	"acorn": {"name": "Sailing boat", "about": "A boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
 	"walnut": {"name": "Submarine", "about": "Sit dry inside with friends, 60 m down and later deeper", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
 	"races": {"name": "Boat races", "about": "Lay your own course with a bell and buoys", "price": 45, "branch": "Sea", "card": Vector2i(0, 2), "pieces": RacePieces.FLOATS},
@@ -62,6 +62,7 @@ static func _static_init() -> void:
 	LIST.merge(SubFittings.IDEAS)
 	LIST.merge(SeaAnimals.IDEAS)
 	LIST.merge(CafeData.IDEAS)
+	LIST.merge(ReefHome.IDEAS)
 
 
 static func has(id: String) -> bool:

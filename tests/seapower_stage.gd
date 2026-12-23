@@ -402,14 +402,17 @@ func _slope() -> void:
 func _kelp_patch() -> Vector3:
 	var best := Vector3.ZERO
 	var most := 0
-	var clear := world.find_children("*", "WildClear", true, false)
-	for wild: WildClear in world.get_children().filter(func(n: Node) -> bool: return n is WildClear):
-		for c: Vector2i in wild._things:
-			var kelp: Array = wild._things[c].filter(func(t: Array) -> bool: return t[4] > 4.0 and t[2].origin.y < -9.0)
-			if kelp.size() > most and Vector2(c * 8).distance_to(Vector2(50, 74)) > 40.0:
-				most = kelp.size()
-				best = kelp[0][2].origin
-	print("NOTE  %d kelp in the thickest 8 m, %d" % [most, clear.size()])
+	var tally := {}
+	for f: ReefClear.Field in world.base.reef.sea.fields:
+		for t in f.home if f.tall > 4.0 else []:
+			var c := Vector2i(floori(t.origin.x / 8.0), floori(t.origin.z / 8.0))
+			if t.origin.y > -9.0 or Vector2(c * 8).distance_to(Vector2(50, 74)) < 40.0:
+				continue
+			tally[c] = tally.get(c, 0) + 1
+			if tally[c] > most:
+				most = tally[c]
+				best = t.origin
+	print("NOTE  %d kelp in the thickest 8 m" % most)
 	return best
 
 

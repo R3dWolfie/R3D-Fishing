@@ -219,6 +219,8 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 	for t: String in tabs:
 		var b := UiKit.button(t, UiKit.SEA if t == text else Color("8a6a5c"))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if tabs.size() > 7:
+			b.add_theme_font_size_override("font_size", 25)         # eight of them still fit a 900 px window
 		b.pressed.connect(func() -> void:
 			if kind == "rod":
 				_rod_tab = t
@@ -868,7 +870,10 @@ func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) 
 		var area: Rect2 = stripes[branch]
 		tree.draw_rect(area, Color("ebe0c4"))
 		var baseline := area.position + Vector2(10, area.size.y * 0.5 + 7.0)
-		tree.draw_string(UiKit.FONT, baseline, branch, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.INK)
+		var size := 22                       # a long name gets smaller letters, so it stays off the cards
+		while size > 14 and UiKit.FONT.get_string_size(branch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 86.0:
+			size -= 1
+		tree.draw_string(UiKit.FONT, baseline, branch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UiKit.INK)
 	var leads := {}
 	for key: String in positions:
 		var need := Ideas.needs(key)

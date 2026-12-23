@@ -73,7 +73,7 @@ func _rules_open() -> void:
 
 func _menus() -> void:
 	var panels: Panels = main.hud.panels
-	panels.tab = "Workshop"
+	panels.tab = "Work"
 	panels.open("build")
 	await _fits(panels, "build with locked pieces")
 	var wind := _button_with(panels, "Idea: Wind power, $110")

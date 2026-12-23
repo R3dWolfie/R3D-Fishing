@@ -298,7 +298,7 @@ func pose(b: Beast, now: float) -> Transform3D:
 	var basis := Basis.looking_at(dir)
 	var place := at + basis * b.side
 	place.y = minf(maxf(place.y, world.terrain.height(place.x, place.z) + 1.2), -1.4)
-	return Transform3D(basis, place)
+	return Transform3D(basis, world.base.reef.sea.over(place, 1.7 if b.kind == "turtle" else 13.0))
 
 
 static func _day_at(now: float) -> int:
@@ -603,6 +603,10 @@ func _jellies() -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://shaders/jelly.gdshader")
 		_many(mm, mat, 200.0)
+		var turns: Array = []
+		for i in spots.size():
+			turns.append(mm.get_instance_transform(i) if mm.get_instance_transform(i).origin == spots[i] else Transform3D(Basis.IDENTITY, spots[i]))
+		world.base.reef.sea.add_field(mm, turns, 2.4, 2.2, 2.6)
 
 
 func _clouds() -> void:
@@ -636,6 +640,7 @@ func _clouds() -> void:
 			var mi := _many(mm, mat, 60.0)
 			mi.position = p
 			_swarms.append(mi)
+			world.base.reef.sea.clouds.append([mi, p, wide])
 
 
 func _many(mm: MultiMesh, mat: Material, far: float) -> MultiMeshInstance3D:

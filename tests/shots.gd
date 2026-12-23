@@ -135,7 +135,7 @@ func _ready() -> void:
 			for p: Base.Piece in b.pieces.values():
 				if p.kind == plan[2]:
 					id = p.id
-			main.hud.panels.tab = "Workshop" if plan[0] == "ui_build_shop" else "Structure"
+			main.hud.panels.tab = "Work" if plan[0] == "ui_build_shop" else "Structure"
 			main.hud.panels.open(plan[1], id)
 			await wait(0.5)
 			await snap(plan[0])

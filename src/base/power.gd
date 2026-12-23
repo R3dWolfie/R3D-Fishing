@@ -63,6 +63,7 @@ static var KINDS := {
 	# A room under water carries sparks to everything in it and to the rooms beside it, and
 	# its own light shines brighter on them. So a generator near the house is all it takes.
 	"pod": SeaPower.ROOM,
+	"big_dome": SeaPower.ROOM,
 	GrowShelf.KIND: GrowShelf.POWER,
 }
 ## When the jars run low the last of them is for lamps, air and warmth: machines and

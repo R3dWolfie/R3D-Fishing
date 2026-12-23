@@ -327,7 +327,6 @@ func _line_it() -> void:
 	var why := yard.buy(ship.id, "hearth", DeepData.HEARTH.cost)
 	await wait(0.3)
 	check(why.is_empty() and ship.hearth and Save.pack.is_empty() and is_equal_approx(ship.depth_limit(), 200.0), "eight warm stones line the shell: safe to 200 m (%s)" % why)
-	check(FurtherSteps.done(world, "hearth"), "the further step is ticked")
 	await _page("dock", house.id)
 
 

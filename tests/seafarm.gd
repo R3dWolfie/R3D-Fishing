@@ -615,13 +615,13 @@ func _footprints() -> void:
 	b.load_state(rows)
 	await wait(0.1)
 	var ground := b.farm.ground
-	check(ground._hidden.size() >= kinds.size() and ground.trespassers().is_empty(), "nothing grows through a bed, a rope, a pen or a light (%d plants and rocks made room)" % ground._hidden.size())
+	check(ground.hidden() >= kinds.size() and ground.trespassers().is_empty(), "nothing grows through a bed, a rope, a pen or a light (%d plants and rocks made room)" % ground.hidden())
 	check(not h.is_there(pick) and h.save_state() == before, "kelp to pick under a bed waits, and its number in the save stays")
 	check(world.reef.covered(b.pieces[4].pos + Vector3(1.4, 0.0, 0.0), 0.3) and not world.reef.covered(b.pieces[4].pos + Vector3(4.5, 0.0, 0.0), 0.3), "corals keep out of the whole pen, not only its middle")
 	for p: Base.Piece in b.pieces.values():
 		b._remove(p.id)
 	await wait(0.1)
-	check(ground._hidden.is_empty() and h.is_there(pick), "and it all comes back when they're taken down")
+	check(ground.hidden() == 0 and h.is_there(pick), "and it all comes back when they're taken down")
 
 
 func _visitor() -> void:
@@ -694,7 +694,8 @@ func _big() -> void:
 	var each := (Time.get_ticks_usec() - took) / 20000.0
 	check(each < 12.0, "a hundred beds, twelve ropes and twelve pens take %.2f ms each half second (loading them %d ms)" % [each, load_ms])
 	took = Time.get_ticks_usec()
-	b.farm.ground.refresh()
+	b.reef.sea.touch()
+	b.reef.sea.refresh()
 	print("NOTE  clearing the ground for all of them: %.1f ms" % ((Time.get_ticks_usec() - took) / 1000.0))
 
 

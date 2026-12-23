@@ -11,7 +11,7 @@ const RECIPES := [
 	{"at": "sewing", "gives": "paper_roll", "count": 9, "cost": {"fibre": 2, "daisy": 1}, "seconds": 5.0},
 ]
 const WALLS := ["wall", "window", "round_window", "door", "glass_wall", "half_wall"]
-const DECKS := ["floor", "glass_floor", "hatch", "ramp", "stairs", "pod", "dug"]
+const DECKS := ["floor", "glass_floor", "hatch", "ramp", "stairs", "pod", "dug", "big_dome"]
 const ROOFS := ["roof", "skylight"]
 const WALL_NAMES := ["Ticking", "Daisy sprigs", "Little waves", "Polka dots", "Kelp", "Scallop shells",
 	"Night stars", "Clouds", "Gingham", "Wood panels", "Soft bricks", "Swimming fish", "Toadstools",
@@ -75,10 +75,12 @@ static func on_face(p: Base.Piece, side: int) -> Vector2i:
 static func supported(p: Base.Piece, side: int) -> bool:
 	if side not in [0, 1]:
 		return false
+	if p.kind == "big_dome":
+		return side == 0
 	if p.kind == "pod" or p.kind == "dug":
 		var mask: int = p.parts.get("room_shell", 0)
 		return not (mask & (32 if side == 0 else 16))
-	return p.kind in WALLS or p.kind in DECKS or (p.kind in ROOFS and side == 1)
+	return p.kind in WALLS and not p.parts.has("round") or p.kind in DECKS or (p.kind in ROOFS and side == 1)
 
 
 static func floor_face(p: Base.Piece, side: int) -> bool:
@@ -91,6 +93,8 @@ static func face(p: Base.Piece, hit: Dictionary, eye: Vector3) -> int:
 		return int(local.z > 0.0)
 	if p.kind in ROOFS:
 		return 1 if hit.normal.y < -0.15 else -1
+	if p.kind == "big_dome":
+		return 0 if hit.normal.y > 0.6 and p.node.to_local(hit.position).y < 0.16 else -1
 	if p.kind in ["pod", "dug"]:
 		var y: float = p.node.to_local(hit.position).y
 		if hit.normal.y > 0.6 and y < 0.16:
@@ -107,7 +111,7 @@ static func face(p: Base.Piece, hit: Dictionary, eye: Vector3) -> int:
 
 
 static func has_trim(kind: String) -> bool:
-	return kind in ["door", "gate"] or kind in DeckData.CLOTH or kind in FREE or kind in RoomFurniture.PIECES 		or (kind in Homely.NEW and Pieces.LIST[kind].slot == "free")
+	return kind in ["door", "gate"] or kind in DeckData.CLOTH or ReefHome.is_room(kind) or kind in FREE or kind in RoomFurniture.PIECES 		or (kind in Homely.NEW and Pieces.LIST[kind].slot == "free")
 
 
 static func stamp() -> int:

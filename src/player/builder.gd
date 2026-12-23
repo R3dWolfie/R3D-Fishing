@@ -21,6 +21,7 @@ var _look_left := 0.0
 var _ghost := Node3D.new()
 var _ghost_mesh := MeshInstance3D.new()
 var _ghost_kind := ""
+var _door := -1                  # the side a new room under water brings its door on
 var _mat := ShaderMaterial.new()
 var _front := ShaderMaterial.new()
 var _cable_look := CablePreview.new()
@@ -110,6 +111,8 @@ func run(aimed: Base.Piece) -> void:
 			_mat.set_shader_parameter("tone", SeaWords.glance())
 	if why.is_empty() and kind == SeaCrops.BED:
 		player.hands.prompt = SeaPlaces.words(SeaPlaces.sunny_at(player.world.base, _pos + Garden.WET_OFFSET))
+	if ReefHome.PIECES.has(kind) or kind == ReefHome.POD:
+		player.hands.prompt = ReefHome.site_words(kind, _cell.y, why)       # how deep, what that takes, or why not
 	if DeckHands.laying(self) or Controls.tapped("reel"):
 		player.swing()
 		if why.is_empty():
@@ -166,7 +169,7 @@ func _aim_slot() -> void:
 	var look := player.look_basis() * Vector3.FORWARD
 	var here := Pieces.cell_of(eye)
 	var options: Array = []
-	var facing := _facing() + (2 if ShipDock.on_surface(kind) else 0)
+	var facing := _facing() + (2 if ShipDock.on_surface(kind) or ReefHome.is_room(kind) else 0)
 	for dl in range(-2, 3):
 		for dx in range(-3, 4):
 			for dz in range(-3, 4):
@@ -188,6 +191,7 @@ func _aim_slot() -> void:
 					var angle := look.angle_to(to) if far > 0.2 else 0.0
 					if angle < 0.7:
 						options.append([angle + far * 0.03, c, d])
+	ReefRooms.prefer(base, kind, options)
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	why = "Nowhere to put it"
 	for i in mini(options.size(), 26):
@@ -200,7 +204,9 @@ func _aim_slot() -> void:
 			why = ""
 			_cell = options[i][1]
 			_dir = options[i][2]
-			return
+			break
+	if ReefHome.is_room(kind):
+		_door = ReefRooms.door_side(base, kind, _cell, _dir) if why.is_empty() else -1
 
 
 ## A dock on the water turns its back to a walkway by itself. R picks another one.
@@ -308,9 +314,10 @@ func _aim_tree(hit: Dictionary, at: Vector3) -> void:
 
 
 func _draw() -> void:
-	if _ghost_kind != kind:
-		_ghost_kind = kind
-		_ghost_mesh.mesh = Pieces.sample(kind)
+	var look := "%s%d" % [kind, _door] if ReefHome.is_room(kind) else kind
+	if _ghost_kind != look:
+		_ghost_kind = look
+		_ghost_mesh.mesh = ReefFittings.ghost(kind, _door) if ReefHome.is_room(kind) else Pieces.sample(kind)
 	_ghost.visible = true
 	_mat.set_shader_parameter("tone", Color(0.45, 1.0, 0.85) if why.is_empty() else Color(1.0, 0.4, 0.35))
 	_ghost_mesh.basis = Basis.IDENTITY

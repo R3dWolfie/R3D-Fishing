@@ -481,6 +481,15 @@ func _step(f: Fish, delta: float) -> void:
 			f.goal_left = 2.0
 			return
 	f.pos += f.vel * delta
+	if not world.base.rooms.is_empty():
+		var clear := world.base.reef.sea.push(f.pos)
+		if clear != f.pos:
+			# A home in the way: out again, and off to somewhere else.
+			f.vel = (clear - f.pos).normalized() * speed * 0.7
+			f.pos = clear
+			f.goal_left = minf(f.goal_left, 0.2)
+			if f.school >= 0 and f.mode == Mode.SWIM:
+				_schools[f.school].left = minf(_schools[f.school].left, 0.2)
 	var ground := world.terrain.height(f.pos.x, f.pos.z) + 0.6
 	if f.pos.y < ground:
 		f.pos.y = lerpf(f.pos.y, ground, 1.0 - exp(-10.0 * delta))

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|reefhome[:name,name]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -99,6 +99,30 @@ if [ "${2%%:*}" = cafe ]; then
 		run_cafe first,pieces,ideas,serving,play_guest,play_board,play_pass,play_sign,play_till,play_hire
 	else
 		run_cafe "${2#cafe:}"
+	fi
+	exit 0
+fi
+if [ "${2%%:*}" = reefhome ]; then
+	# The home on the sea floor: rooms, tunnels, domes, windows and the way back: tools/shots.sh /folder reefhome[:name,name]
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	run_reefhome() {
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout ${LIMIT:-420} nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/reefhome_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$1" >"$tmp/log" 2>&1 || { cat "$tmp/log"; return 1; }
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then return 1; fi
+	}
+	only=${2#reefhome:}; if [ "$only" = reefhome ]; then only=""; fi
+	if [ -n "$only" ]; then
+		run_reefhome "$only"
+	else
+		run_reefhome "pods_out,pods_in,home_out,home_above,tunnel_in,dome_in,window_in,window_out,door_out,shaft_in"
+		run_reefhome "first_pod,deep_out,deep_in,slope,bell,lanterns,night,chute_out,chute_in,yard"
+		run_reefhome "pod_bare,pod_home,pod_night,hall_bare,hall_home,hall_night,dome_bare,dome_night,painted,menu,ideas"
+		run_reefhome "big_wide,big_top,big_night,big_inside,big_up,big_surface"
 	fi
 	exit 0
 fi

@@ -33,7 +33,7 @@ static func site(base: Base, kind: String, at: Vector3, floor_y: float, turns: i
 			nearest = gap
 			best = d
 	if best < 0:
-		return []
+		return ReefRooms.against(base, kind, at, floor_y, turns)
 	var out := Vector3(Pieces.DIRS[best])
 	var along := Vector3(-out.z, 0, out.x)
 	var size: Vector3 = Pieces.LIST[kind].size

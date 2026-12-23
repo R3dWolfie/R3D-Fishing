@@ -755,7 +755,10 @@ func _people() -> void:
 		cafe.settle(id)
 	var till := Cafe.in_till(_rec())
 	check(till > 0 and _rec().share.keys() == [Cafe.my_key()], "$%d in the till, all yours" % till)
-	# Talk about work, face to face.
+	# Talk about work, face to face. A hungry guest in between would come first.
+	_rec().wait = 9999.0
+	for id: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[id])
 	_empty_paws()
 	await _face_actor(server)
 	check(me().hands.prompt.contains("Serves here"), "a look says what they do and what they earn (%s)" % me().hands.prompt.replace("\n", " / "))

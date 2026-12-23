@@ -37,7 +37,7 @@ func surface(c: Vector3i, offset := Vector2.ZERO, hatch := false) -> Vector3:
 	var floor_kind := base.kind_in(Base.key(c, 0))
 	if floor_kind == "walnut_pool":
 		return Vector3.INF
-	if floor_kind == "hatch" and not hatch and maxf(absf(offset.x), absf(offset.y)) < Pieces.HOLE + 0.14:
+	if (floor_kind == "hatch" or base.is_room(c) and ReefRooms.way_down(base, c)) and not hatch and maxf(absf(offset.x), absf(offset.y)) < Pieces.HOLE + 0.14:
 		return Vector3.INF
 	if not base.is_room(c) and floor_kind.is_empty():
 		var y := base.world.ground_at(at + Vector3.UP)
@@ -46,6 +46,8 @@ func surface(c: Vector3i, offset := Vector2.ZERO, hatch := false) -> Vector3:
 			return Vector3.INF
 		at.y = y
 	if not base.is_room(c) and at.y < base._still_water(at) + 0.04:
+		return Vector3.INF
+	if not ReefRooms.inside(base, at, 0.0, Vector3.ONE * MARGIN):
 		return Vector3.INF
 	return at
 
@@ -184,9 +186,9 @@ func _clear_line(a: Vector3, b: Vector3, ignore := 0) -> bool:
 func _vertical(c: Vector3i, out: Array) -> void:
 	var base := room.base
 	var top := c + Vector3i.UP
-	if base.has_hatch(top) and base.is_room(c) and stand(top).is_finite():
+	if (base.has_hatch(top) or ReefRooms.way_down(base, top)) and base.is_room(c) and stand(top).is_finite():
 		out.append([top, PackedVector3Array([Pieces.center(c), Pieces.center(top), stand(top)]), 0])
-	if base.has_hatch(c) and base.is_room(c - Vector3i.UP) and stand(c - Vector3i.UP).is_finite():
+	if ReefRooms.way_down(base, c) and base.is_room(c - Vector3i.UP) and stand(c - Vector3i.UP).is_finite():
 		out.append([c - Vector3i.UP, PackedVector3Array([Pieces.center(c), Pieces.center(c - Vector3i.UP), stand(c - Vector3i.UP)]), 0])
 	for d in 4:
 		var way := Pieces.DIRS[d]

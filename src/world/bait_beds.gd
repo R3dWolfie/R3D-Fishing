@@ -48,12 +48,26 @@ func _ready() -> void:
 		_left.append(0.0)
 
 
+var hidden := {}                 # under or in a room, where nobody can take it
+
+
+func make_room(i: int, free: bool) -> void:
+	if free == not hidden.has(i):
+		return
+	if free:
+		hidden.erase(i)
+	else:
+		hidden[i] = true
+	_plants[i].scale = Vector3.ONE * (1.2 if free else 0.001)
+	_plants[i].get_child(0).visible = free
+
+
 func nearest_ready(to: Vector3) -> int:
 	var best := -1
 	var best_d := REACH
 	for i in spots.size():
 		var d := (spots[i] + Vector3(0, 0.7, 0)).distance_to(to)
-		if _plants[i].visible and d < best_d:
+		if _plants[i].visible and d < best_d and not hidden.has(i):
 			best = i
 			best_d = d
 	return best
@@ -100,7 +114,7 @@ func send_all_to(peer: int) -> void:
 
 @rpc("any_peer", "reliable", "call_local")
 func request_take(i: int, level := 0) -> void:
-	if not multiplayer.is_server() or i < 0 or i >= spots.size() or _left[i] > 0.0:
+	if not multiplayer.is_server() or i < 0 or i >= spots.size() or _left[i] > 0.0 or hidden.has(i):
 		return
 	var p: Player = world.players.get(Net.sender())
 	if p == null or level < 0 or level >= GearSteps.steps("dive_bag").size():

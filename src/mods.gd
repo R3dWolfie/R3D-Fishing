@@ -155,8 +155,9 @@ static func _item(id: String, raw: Dictionary) -> Dictionary:
 
 static func _piece(id: String, raw: Dictionary) -> Dictionary:
 	var out := {"name": text(raw.get("name"), id.capitalize(), 30), "slot": raw.slot if raw.get("slot") in ["free", "edge"] else "free", "cost": _cost(raw.get("cost"))}
-	if raw.get("tab", "Home") in Pieces.TABS:
-		out["tab"] = raw.get("tab", "Home")
+	var tab: Variant = "Work" if str(raw.get("tab", "")) == "Workshop" else raw.get("tab", "Home")      # that was a tab of its own once
+	if tab in Pieces.TABS:
+		out["tab"] = tab
 	out["size"] = ModModel.vec(raw.get("size"), Vector3(0.8, 0.8, 0.8)).clamp(Vector3.ONE * 0.1, Vector3.ONE * 12.0)
 	if raw.has("about"):
 		out["about"] = text(raw.about)

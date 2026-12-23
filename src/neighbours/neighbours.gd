@@ -390,7 +390,7 @@ func _berth(goal: Vector3) -> Dictionary:
 				var pt := water.lerp(from, i / 7.0)
 				var c := NeighbourRoom.cell_at(pt + Vector3.UP * 1.0)
 				if world.terrain.height(pt.x, pt.z) > -0.38 or world.base.slots.has(Base.key(c, 0)) \
-					or world.base.kind_in(Base.key(c - Vector3i.UP, 1)) == "pod":
+					or world.base.is_pod(c - Vector3i.UP):
 					clear = false
 					break
 			if clear and world.cafe.guests._berth_free(water) and not walk.route(pier, goal).is_empty():

@@ -460,9 +460,8 @@ static func _bulb_mesh() -> ArrayMesh:
 
 
 static func reading(p: Base.Piece, row: Vector4i, time: float) -> void:
-	if p.parts.has("room_light"):
-		SeaLooks.room(p, row.y * 0.01)
-		return
+	if ReefHome.is_room(p.kind):
+		return                      # ReefLife looks after its lamps
 	if SeaPower.PIECES.has(p.kind):
 		SeaLooks.reading(p, row, time)
 		return

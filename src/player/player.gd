@@ -445,6 +445,8 @@ func _physics_process(delta: float) -> void:
 		dive.put_away()
 		_ride_companion(delta)
 		return
+	if world.base.reef.riding(self, delta):
+		return
 	if asleep or sitting:
 		if sitting and _homely_seat != null:
 			if world.base.pieces.get(_homely_seat.id) != _homely_seat:
@@ -484,6 +486,7 @@ func _physics_process(delta: float) -> void:
 		if dive.bell == 0 and not dive.weighted:
 			velocity.y += world.deep.lift(self) * delta      # warm water over the smokers
 			velocity.y += world.springs.lift(self) * delta
+		velocity += world.base.reef.ways.shove(self, delta)      # out of a splash chute, over the sill of a sea door
 	else:
 		_walk(move, delta)
 	var out := Vector2(global_position.x, global_position.z)
@@ -873,7 +876,8 @@ func _climb(move: Vector2) -> bool:
 	for ladder: Array in world.base.ladders_near(global_position):
 		var to: Vector2 = ladder[0] - Vector2(global_position.x, global_position.z)
 		var inward: Vector3 = ladder[2]
-		if to.length() > 0.95 or global_position.y > ladder[1] + 0.1 or global_position.y < ladder[1] - 3.4 or (standing and global_position.y > ladder[1] - 0.1):
+		var foot: float = ladder[3] - 0.9 if ladder.size() > 3 else ladder[1] - 3.4
+		if to.length() > 0.95 or global_position.y > ladder[1] + 0.1 or global_position.y < foot or (standing and global_position.y > ladder[1] - 0.1):
 			continue
 		if _stepped_off(ladder[0], inward, ladder[1]):
 			continue
@@ -915,7 +919,7 @@ func near_ladder() -> bool:
 		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.6 and global_position.y < Scenery.DECK - 0.3:
 			return true
 	for ladder: Array in world.base.ladders_near(global_position):
-		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.1 and global_position.y < ladder[1] - 0.3 and global_position.y > ladder[1] - 3.4:
+		if Vector2(global_position.x, global_position.z).distance_to(ladder[0]) < 1.1 and global_position.y < ladder[1] - 0.3 and global_position.y > (ladder[3] - 0.9 if ladder.size() > 3 else ladder[1] - 3.4):
 			return true
 	for ladder: Array in world.isles.ladders_near(global_position):
 		var foot: Vector3 = ladder[0]
@@ -969,6 +973,8 @@ func _walk(move: Vector2, delta: float) -> void:
 	velocity.z = flat.z
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
+		if ReefRooms.on_ladder(world.base, global_position):
+			velocity.y = maxf(velocity.y, -4.2)          # down a tower with a paw on the rail
 	elif Controls.tapped("up") and not frozen:
 		velocity.y = JUMP
 	if is_on_floor() and flat.length() > 1.0:
@@ -992,7 +998,7 @@ func _breathe(delta: float) -> void:
 	depth = Ocean.height(at.x, at.z) - at.y
 	var ship := boat()
 	var in_cabin := ship != null and ship.in_cabin(ship.rider(id))
-	var now_under := world.base.is_wet(at) and not in_cabin
+	var now_under := world.base.is_wet(at) and not in_cabin and not world.base.reef.bell_air(self)
 	if now_under != under:
 		under = now_under
 		Sfx.play("plop" if under else "gasp", -6.0)
@@ -1021,7 +1027,7 @@ func _breathe(delta: float) -> void:
 		if oxygen <= 0.0:
 			black_out("You ran out of air" if Rules.on("scary") else "You dozed off. Someone carried you home")
 	elif not under:
-		oxygen = minf(full, oxygen + delta * maxf(25.0, full * 0.5))
+		oxygen = minf(full, oxygen + delta * maxf(25.0, full * 0.5) * world.base.reef.air_pace(self))
 
 
 func _choose_tool() -> void:

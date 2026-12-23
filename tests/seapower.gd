@@ -528,7 +528,7 @@ func _new_player() -> void:
 	grid.step(1.0, _night())
 	print("SEAPOWER from dark to light with the pot: %d presses, no cable, no bench, nothing to hold" % presses)
 	check(presses <= 6 and grid._rate[1] == 1.0 and grid._rate[2] == 1.0 and grid._rate[3] == 1.0, "one pot and one weed light all three rooms")
-	check(b.pieces[3].parts.room_shine > 1.3, "and you see it: their own lights shine brighter")
+	check(await until(func() -> bool: return b.reef.on_sparks(3), 3.0), "and you see it: their own lights shine brighter")
 	# The same with a leaf outside, by day.
 	_load([_pod(1, c), _pod(2, c + Vector3i(1, 0, 0)), _pod(3, c + Vector3i(2, 0, 0))])
 	stock({"plank": 2, "copper": 6, "glass": 6, "rope": 4})
@@ -651,7 +651,7 @@ func _bubbles() -> void:
 	b._remove(92)
 	await wait(0.15)
 	world.harvest.skip(200.0)
-	check(gone and stays and world.harvest.is_there(kelp), "kelp makes room for a pod beside it, and grows back when the pod is gone %s" % [[gone, stays, world.harvest.is_there(kelp), world.wild._sizes]])
+	check(gone and stays and world.harvest.is_there(kelp), "kelp makes room for a pod beside it, and grows back when the pod is gone %s" % [[gone, stays, world.harvest.is_there(kelp)]])
 	# What a second of it is worth at the bottom.
 	var plume := world.deep.plumes[0]
 	var down := await _breath_at(plume + Vector3(0.0, 3.0, 0.0), 5.0)
@@ -850,7 +850,7 @@ func _guest() -> void:
 	check(await until(func() -> bool: return Save.count("plank") == 1, 5.0), "a plank is refused and comes back")
 	check(await until(func() -> bool: return ScrapPot.title(grid, b.pieces[3]).contains("eating for"), 6.0), "sees it burning: %s" % ScrapPot.title(grid, b.pieces[3]))
 	check(grid.title(b.pieces[6]) in HomeDial.SAYS, "the dial has a face for a guest too: %s" % grid.title(b.pieces[6]))
-	check(await until(func() -> bool: return b.pieces[1].parts.get("room_shine", 0.0) > 1.3, 3.0), "and the rooms shine for a guest")
+	check(await until(func() -> bool: return b.reef.on_sparks(1), 3.0), "and the rooms shine for a guest")
 	me().teleport(_in(c, 1.9, 0.6) + Vector3(0, 0.1, 0))
 	await wait(0.6)
 	b.ask(4, "sea_fill", {"room": 99999.0})

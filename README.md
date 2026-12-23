@@ -93,7 +93,7 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
 4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still.
    With **Kitchen craft**, [cook by hand and share a table](docs/COOKING.md). With **Baking**, [grow wheat and bake bread, cakes and pies](docs/COOKING.md#baking).
-5. With the Rooms under water idea, a hatch in a deck and pods below it make dry rooms under water. A hatch in a pod's floor is a moon pool you can dive and fish through.
+5. With the Rooms under water idea, aim the hammer at the water and place a pod: a dry room with a round door to swim through. More pods beside it or on top grow together with it: [a home on the sea floor](docs/REEF_HOME.md).
 
 ## Boats and docks
 
@@ -103,7 +103,7 @@ The **Docks** tab of the hammer has five. Four go on the water right beside a fl
 - **Hazel branch** for the Hazelnut, a quick little submarine for one, and a friend can hold on behind. The first one you can afford. It leaps out of the waves and comes when you press H. [Submarines and their fittings](docs/SUBMARINE_TOOLS.md)
 - **Submarine dock** for the Walnut, a submarine for four. It lifts the ship out of the water. A Hazelnut fits too.
 - **Houseboat dock** for the Willow, a slow houseboat for six with rooms you build on its deck. [The houseboat](docs/HOUSEBOAT.md)
-- **Submarine pool** replaces the floor of a pod that has water under it, so a submarine comes up inside your base.
+- **Submarine pool** replaces the floor of a pod or a dome that has water under it, so a submarine comes up inside your base.
 
 Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Its **Looks** tab dresses the ship: hull colours and patterns, sail leaves, figureheads, flags and more, see [Ship looks](docs/SHIP_LOOKS.md). Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
 
@@ -143,6 +143,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
+[A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
 [Seasons and festivals](docs/SEASONS.md) covers the four seasons, fog, snow, northern lights and a festival in each season.
 [Submarine tools](docs/SUBMARINE_TOOLS.md) covers the Walnut's claw arm, drill and fish bowl.
@@ -227,6 +228,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
+    tools/test.sh reefhome         # rooms under water: a new player, doors, chutes, towers, depth, the bell; --coop with a guest, --big measures a huge home
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps

@@ -323,8 +323,6 @@ func _square(mesh: Mesh, list: Array, mat: Material, from: float, until: float) 
 		node.extra_cull_margin = 0.85
 		node.add_to_group("meadow")
 		mm.visible_instance_count = ceili(mm.instance_count * Settings.now.plants)
-	elif mesh != DeepLooks.chimney():
-		node.add_to_group("wild")           # makes room for what people build: WildClear
 	add_child(node)
 	return mm
 

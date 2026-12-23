@@ -65,6 +65,9 @@ static func way_back(p: Player) -> Dictionary:
 		var bubbles := w.air.nearest(eye)
 		if not bubbles.is_empty():
 			best = _nearer(best, bubbles.gap, p.depth, bubbles.deep, bubbles.to)
+	var home := w.base.reef.nearest_way(eye, SHIP_NEAR)
+	if not home.is_empty():
+		best = _nearer(best, eye.distance_to(home[0]), p.depth, -home[0].y, "to %s" % home[1])
 	return best
 
 

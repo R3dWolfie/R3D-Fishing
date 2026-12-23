@@ -112,6 +112,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if WillowHands.resting(self, delta):
 		return
+	if ReefHands.aboard(self):
+		return
 	if player.world.toasting.hands(self, delta):
 		return
 	if player.sitting:
@@ -643,6 +645,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return true
 	if SeaPower.PIECES.has(p.kind):
 		return base.sea.hands(self, p, go)
+	if ReefHome.PIECES.has(p.kind) or p.kind == ReefHome.POD:
+		return ReefHands.use(self, p, go)
 	match p.kind:
 		"picture_small", "picture_medium", "picture_large":
 			PictureBox.frame_hands(self, p, go)

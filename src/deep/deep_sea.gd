@@ -301,7 +301,7 @@ func _many(mesh: Mesh, mat: Material, turns: Array[Transform3D], custom: PackedC
 
 
 ## One node per 40 m square, so only what's close gets drawn.
-func _in_squares(mesh: Mesh, mat: Material, turns: Array[Transform3D], custom: PackedColorArray, far: float, under: Node3D, grow := 0.0) -> void:
+func _in_squares(mesh: Mesh, mat: Material, turns: Array[Transform3D], custom: PackedColorArray, far: float, under: Node3D, grow := 0.0, reach := 0.0) -> void:
 	var squares := {}
 	for i in turns.size():
 		squares.get_or_add(Vector2i(floori(turns[i].origin.x / 40.0), floori(turns[i].origin.z / 40.0)), []).append(i)
@@ -312,7 +312,9 @@ func _in_squares(mesh: Mesh, mat: Material, turns: Array[Transform3D], custom: P
 			some.append(turns[i])
 			if not custom.is_empty():
 				data.append(custom[i])
-		_many(mesh, mat, some, data, far, under, grow)
+		var node := _many(mesh, mat, some, data, far, under, grow)
+		if reach > 0.0 and not Net.dedicated:
+			world.base.reef.sea.add_field(node.multimesh, some, reach, 1.3)       # rooms under water keep it out
 
 
 func _draw_smokers(rng: RandomNumberGenerator) -> void:
@@ -348,8 +350,8 @@ func _draw_smokers(rng: RandomNumberGenerator) -> void:
 			var r := size * 1.34 + rng.randf_range(0.5, 1.6)
 			crabs.append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.15)), Vector3(foot.x, foot.y, foot.z)))
 			walks.append(Color(r, rng.randf(), rng.randf_range(0.7, 1.3), rng.randi() % 2))
-	_in_squares(DeepLooks.mittens(), DeepLooks.material(DeepLooks.Mode.MITTENS), tubs, PackedColorArray(), 60.0, _smokers, 0.5)
-	_in_squares(DeepLooks.crab(), DeepLooks.material(DeepLooks.Mode.CRAB), crabs, walks, 45.0, _smokers, 7.0)
+	_in_squares(DeepLooks.mittens(), DeepLooks.material(DeepLooks.Mode.MITTENS), tubs, PackedColorArray(), 60.0, _smokers, 0.5, 0.7)
+	_in_squares(DeepLooks.crab(), DeepLooks.material(DeepLooks.Mode.CRAB), crabs, walks, 45.0, _smokers, 7.0, 4.0)
 
 
 func _in_a_chimney(at: Vector3, room: float) -> bool:

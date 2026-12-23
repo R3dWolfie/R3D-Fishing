@@ -331,24 +331,6 @@ static func dress(base: Base, p: Base.Piece) -> void:
 			_fill_pot(base, p)
 
 
-## A room's own light: it shines brighter and further while there are sparks, and comes up
-## softly, so you see the whole home wake when something starts to give.
-static func room(p: Base.Piece, served: float) -> void:
-	var light: OmniLight3D = p.parts.room_light
-	# By day the sun comes in too, and both together washed the colours out.
-	var energy := lerpf(1.1, lerpf(1.9, 1.35, Clock.sun()), served)
-	if absf(float(p.parts.get("room_shine", 1.1)) - energy) < 0.03:
-		return
-	p.parts["room_shine"] = energy
-	if not light.is_inside_tree():
-		light.light_energy = energy
-		light.omni_range = lerpf(5.5, 7.5, served)
-		return
-	var t := light.create_tween().set_parallel()
-	t.tween_property(light, "light_energy", energy, 0.9).set_trans(Tween.TRANS_SINE)
-	t.tween_property(light, "omni_range", lerpf(5.5, 7.5, served), 0.9)
-
-
 static func reading(p: Base.Piece, row: Vector4i, time: float) -> void:
 	var state: Vector4 = p.parts.get("sea_state", Vector4.ZERO)
 	var glow := row.y * 0.01

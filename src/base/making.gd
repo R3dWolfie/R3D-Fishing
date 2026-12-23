@@ -285,7 +285,7 @@ static func _covered(base: Base, p: Base.Piece, at: Vector3, eye: Vector3, acros
 			return false
 		if hit.collider.has_meta("piece"):
 			var obstacle: Base.Piece = base.pieces.get(hit.collider.get_meta("piece"))
-			if obstacle == null or obstacle.kind not in ["wall", "door", "floor", "roof", "hatch", "dug", "pod"]:
+			if obstacle == null or Pieces.role(obstacle.kind) not in ["wall", "door", "floor", "roof", "hatch", "dug", "pod"]:
 				return false
 	return true
 

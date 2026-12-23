@@ -119,11 +119,12 @@ func invalidate() -> void:
 func _roof(column: Vector2i) -> float:
 	if not _roof_tops.has(column):
 		var height := -120.0
-		for y in range(Base.TOP_LEVEL, Base.LOW_LEVEL - 1, -1):
+		# Rain ends at the sea, so rooms further down don't matter to it.
+		for y in range(Base.TOP_LEVEL, -3, -1):
 			var cell := Vector3i(column.x, y, column.y)
 			var plane := world.base.kind_in(Base.key(cell, 0))
 			var room := world.base.kind_in(Base.key(cell, 1))
-			if room in ["roof", "skylight", "pod", "dug", "boathouse"]:
+			if room in ["roof", "skylight", "dug", "boathouse"] or ReefHome.is_room(room):
 				height = Pieces.level_y(y) + (1.05 if room in ["roof", "skylight"] else Pieces.LEVEL)
 				break
 			if plane in ["floor", "hatch", "walnut_pool"]:

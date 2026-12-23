@@ -17,7 +17,7 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 
 The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
 
-After the six first steps the Lighthouse window lists twelve **further steps** for the first weeks: a longer line, the Hazelnut, a boat, an islander, a machine on sparks, a sea friend, eight kinds of fish, a ribbon, two lens pieces, the Walnut, its lining and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+After the six first steps the Lighthouse window lists fourteen **further steps** for the first weeks: a longer line, a crab that digs, the Hazelnut, a boat, an islander, a machine on sparks, a room of your own under water, a sea friend, eight kinds of fish, a restaurant, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
 
 ## The way down
 
@@ -61,7 +61,7 @@ A pale light falls down the middle to the last piece. Round it **lanterns** drif
 
 Fresh pictures: `flock /tmp/r3d-fishing-pics.lock tools/shots.sh /folder deep`, or `deep:rim,fish` for some of them.
 
-Pods can go down to about 45 m. Below 10 m they cost ship scrap for plating, so the wrecks are what let a base go deep.
+Rooms cost ship scrap for plating below 10 m, so the wrecks are what let a base go deep. Past 45 m they are lined with warm stones and may stand as deep as the sea goes: [a home on the sea floor](REEF_HOME.md#how-deep).
 
 ## Changing the map
 

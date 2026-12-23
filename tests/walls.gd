@@ -74,11 +74,11 @@ func _matrix() -> void:
 		if wall:
 			good = good and RoomFinishes.pattern(RoomFinishes.on_face(p, 0).x) == 15 and RoomFinishes.pattern(RoomFinishes.on_face(p, 1).x) == 15
 	check(good and wall_count == 192, "16 patterns on both faces of each of six wall types (%d coats)" % wall_count)
-	check(good and other_count == 249, "all floor and ceiling patterns on decks, glass, hatches, stairs, ramps, rooms and roofs (%d coats)" % other_count)
+	check(good and other_count == 264, "all floor and ceiling patterns on decks, glass, hatches, stairs, ramps, rooms and roofs (%d coats)" % other_count)
 	var count := 0
 	for group: Variant in b.room_surfaces._batches.values():
 		count += group.drawing.multimesh.visible_instance_count
-	check(count == 28 and count == b.room_surfaces._places.size(), "pattern changes keep one batched copy per face")
+	check(count == 29 and count == b.room_surfaces._places.size(), "pattern changes keep one batched copy per face")
 	var floor_a := _put_piece("floor", cell + Vector3i(3, 0, 0))
 	var floor_b := _put_piece("floor", floor_a.cell + Vector3i.RIGHT)
 	_coat(floor_a, 0, RoomFinishes.CARPET)

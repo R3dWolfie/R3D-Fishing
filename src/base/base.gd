@@ -21,7 +21,6 @@ const FLOOR_LIMIT := 6            # and these are as far as each can go
 const POD_LIMIT := 12
 const MAX_PIECES := 2000
 const TOP_LEVEL := 6
-const LOW_LEVEL := -18           # pods
 const DEEPEST := -80
 const NEARBY := 14.0              # chests this close count when building and crafting
 const CHEST_SLOTS := 24
@@ -69,6 +68,7 @@ var world: World
 var pieces := {}                  # id -> Piece
 var strangers: Array = []         # saved pieces this copy cannot load
 var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volume, 2 +x edge, 3 +z edge
+var rooms := {}                   # cell -> kind of the closed, dry room in it
 var strength := {}                # slot -> cells away from solid support
 var unpowered := {}               # animation in older hosts
 var power := Power.new()
@@ -109,6 +109,7 @@ var _use_pending: Dictionary = {}
 var room_requests := RoomRequests.new()
 var room_surfaces := RoomSurfaces.new()
 var deck := DeckLife.new()        # decks and piers: src/deck
+var reef := ReefLife.new()        # what lives in and around the rooms under water
 
 
 func _ready() -> void:
@@ -131,6 +132,9 @@ func _ready() -> void:
 	farm.name = "SeaFarm"
 	farm.base = self
 	add_child(farm)
+	reef.name = "ReefLife"
+	reef.base = self
+	add_child(reef)
 	stand.name = "FarmStand"
 	stand.base = self
 	add_child(stand)
@@ -159,6 +163,7 @@ func _ready() -> void:
 
 func _clear_slots() -> void:
 	slots.clear()
+	rooms.clear()
 	for z in range(-20, -9):
 		slots[Vector4i(0, 0, z, 0)] = PIER
 	_measure()
@@ -189,6 +194,7 @@ func reset() -> void:
 	kitchen.clear()
 	tidy.clear()
 	farm.clear()
+	reef.clear()
 	world.weather.invalidate()
 	world.diving.clear_stations()
 	sleepers.clear()
@@ -217,6 +223,16 @@ static func price(kind: String, level: int) -> Dictionary:
 	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS else Pieces.cost_of(kind, level)
 
 
+## Every slot a piece takes. Only a dome takes more than one.
+static func slot_keys(kind: String, c: Vector3i, dir: int) -> Array[Vector4i]:
+	if kind != ReefHome.DOME:
+		return [slot_key(kind, c, dir)]
+	var out: Array[Vector4i] = []
+	for cell in ReefRooms.cells(kind, c):
+		out.append(key(cell, 1))
+	return out
+
+
 static func slot_key(kind: String, c: Vector3i, dir: int) -> Vector4i:
 	match Pieces.LIST[kind].slot:
 		"plane": return key(c, 0)
@@ -235,17 +251,18 @@ func kind_in(k: Vector4i) -> String:
 	return pieces[id].kind if id > 0 else ""
 
 
+## A room of glass under water: a pod or a dome.
 func is_pod(c: Vector3i) -> bool:
-	return kind_in(key(c, 1)) == "pod"
+	return rooms.has(c) and rooms[c] != "dug"
 
 
 func is_dug(c: Vector3i) -> bool:
-	return kind_in(key(c, 1)) == "dug"
+	return rooms.get(c, "") == "dug"
 
 
-## A closed, dry room: a pod in the water or a room in the rock.
+## A closed, dry room: glass in the water or a room in the rock.
 func is_room(c: Vector3i) -> bool:
-	return kind_in(key(c, 1)) in ["pod", "dug"]
+	return rooms.has(c)
 
 
 func wind_room(at: Vector3) -> bool:
@@ -305,7 +322,7 @@ func beyond(c: Vector3i, dir: int) -> String:
 
 ## Like water_level, but without waves, so everyone agrees on it.
 func _still_water(p: Vector3) -> float:
-	if is_room(Pieces.cell_of(p)):
+	if in_air(Pieces.cell_of(p), p):
 		return DRY
 	var line := world.caves.air_line(p)
 	return 0.35 if is_nan(line) else line
@@ -359,6 +376,8 @@ func _links(k: Vector4i, kind := "", dir := 0) -> Array:
 			if is_room(c - up):
 				out.append([key(c - up, 1), 0])
 		1:
+			if kind == "pod" and kind_in(k) == ReefHome.DOME:
+				ReefRooms.links(self, c, out)
 			if kind == "stairs":
 				out.append([key(c, 0), 0])
 				out.append([key(c + Pieces.DIRS[dir] + up, 0), 0])
@@ -410,15 +429,15 @@ func _grounded(k: Vector4i, kind: String) -> bool:
 	var drop := at.y - world.ground_at(at + Vector3(0, 0.6, 0))
 	if kind == "stairs":
 		return drop < 1.2
-	return drop <= (MAX_POD_LEG if kind == "pod" else MAX_LEG)
+	return drop <= (MAX_POD_LEG if kind == "pod" else MAX_LEG)       # any room of glass has the role of a pod
 
 
 ## Works out how far every piece is from solid ground.
-func _measure(without := Vector4i(0, 999, 0, 0)) -> Dictionary:
+func _measure(without: Array[Vector4i] = []) -> Dictionary:
 	var hops := {}
 	var todo: Array = []
 	for k: Vector4i in slots:
-		if k != without and _grounded(k, kind_in(k)):
+		if k not in without and _grounded(k, kind_in(k)):
 			hops[k] = 0
 			todo.append(k)
 	var i := 0
@@ -427,13 +446,13 @@ func _measure(without := Vector4i(0, 999, 0, 0)) -> Dictionary:
 		i += 1
 		for link: Array in _links(k):
 			var n: Vector4i = link[0]
-			if n == without or not slots.has(n):
+			if not slots.has(n) or n in without:
 				continue
 			var h: int = hops[k] + link[1]
 			if h <= _limit(n) and h < hops.get(n, 99):
 				hops[n] = h
 				todo.append(n)
-	if without.y == 999:
+	if without.is_empty():
 		strength = hops
 	return hops
 
@@ -487,8 +506,14 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return _why_not_free(kind, pos, yaw)
 	if c.y > TOP_LEVEL:
 		return "Too high"
-	if c.y < (LOW_LEVEL if kind == "pod" else DEEPEST):
-		return "Too deep for glass" if kind == "pod" else "Too deep"
+	if c.y < DEEPEST:
+		return "Too deep"
+	if ReefHome.is_room(kind):
+		var why := ReefRooms.why_not(self, kind, c)
+		if why.is_empty() and ReefRooms.door_side(self, kind, c, dir) == ReefRooms.NO_ROOM:
+			why = "No side is free for the sea door"
+		if not why.is_empty():
+			return why
 	var k := slot_key(kind, c, dir)
 	if slots.has(k):
 		return "Something is already there"
@@ -523,8 +548,12 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	match info.slot:
 		"plane":
 			if is_room(c):
-				if role == "floor":
+				if role == "floor" and kind != "glass_floor":
 					return "This room has its own floor"
+				if kind == "glass_floor" and is_dug(c):
+					return "There's rock under this floor"
+			elif kind_in(key(c, 1)) == ReefHome.DOME:
+				return "Leave the air in the dome free"
 			elif _ground_max(at, 1.45) > at.y + MAX_CUT and not is_dug(c - up):
 				return "The ground is in the way"
 			elif wet:
@@ -539,15 +568,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		"volume":
 			if kind == "dug":
 				return _why_not_dug(c)
-			if kind == "pod":
-				if kind_in(key(c + up, 0)) == ShipDock.POOL:
-					return "Leave the water under the pool open"
-				if not is_wet(at + Vector3(0, 0.4, 0)):
-					return "Pods go under water"
-				if ground > at.y + 0.5:
-					return "The ground is in the way"
-				if Pieces.role(kind_in(key(c, 0))) == "floor":
-					return "Something is already there"
+			if ReefHome.is_room(kind):
+				pass                    # ReefRooms had a look above
 			elif wet and (role == "roof" or c.y < -1):
 				return "Only pods work under water"
 			elif role == "stairs":
@@ -559,23 +581,30 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 			var a := Vector3i(k.x, k.y, k.z)
 			var b := a + (Vector3i(1, 0, 0) if k.w == 2 else Vector3i(0, 0, 1))
 			var mid := _edge_mid(k)
-			if is_room(a) or is_room(b):
+			if kind in ReefHome.SKINS:
+				var no := ReefRooms.why_skin(self, kind, k)
+				if no:
+					return no
+			elif is_room(a) or is_room(b):
 				if not side_open(a if is_room(a) else b, (0 if k.w == 2 else 1) if is_room(a) else (2 if k.w == 2 else 3)):
 					return "There's solid wall here already"
 			elif is_wet(mid + Vector3(0, 1.0, 0)):
 				return "Only pods work under water"
 			elif _ground_max(mid, 0.3) > at.y + 1.2:
 				return "The ground is in the way"
-	if _grounded(k, kind):
-		return ""
 	var reached := false
-	for link: Array in _links(k, kind, dir):
-		if strength.has(link[0]):
-			reached = true
-			if strength[link[0]] + link[1] <= (POD_LIMIT if kind == "pod" or c.y < 0 else FLOOR_LIMIT):
-				return ""
+	for mine in slot_keys(kind, c, dir):
+		if _grounded(mine, kind):
+			return ""
+		for link: Array in _links(mine, kind, dir):
+			if strength.has(link[0]):
+				reached = true
+				if strength[link[0]] + link[1] <= (POD_LIMIT if c.y < 0 else FLOOR_LIMIT):
+					return ""
 	if reached:
 		return "Too far from its support"
+	if ReefHome.is_room(kind):
+		return "Too high over the sea floor"
 	return {"plane": "Too high off the ground", "volume": "Needs something to hold it up", "edge": "Walls stand on floors"}[info.slot]
 
 
@@ -598,7 +627,7 @@ func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
 			return HouseboatDock.why_not(self, c, dir)
 	else:
 		if not is_pod(c) or is_room(c + Vector3i.DOWN):
-			return "Build it in a pod with open water below"
+			return "Build it in a pod or a dome with open water below"
 		if _ground_max(at - Vector3.UP * 2.0, 0.95) > at.y - 2.83:
 			return "Leave more room under the pod"
 		if _still_water(at - Vector3.UP * 0.8) < at.y - 0.50:
@@ -752,6 +781,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return "Goes in deeper water"
 	if Vector2(pos.x, pos.z).distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 5.0:
 		return "Leave some room here"
+	var reef_why := ReefFittings.why_free(self, kind, pos)
+	if reef_why:
+		return reef_why
 	if absf(pos.y - _surface_under(pos)) > 0.35:
 		return "Needs a flat place to stand"
 	if world.isles.blocks(pos, size):
@@ -788,6 +820,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return "The stairs are in the way"
 	if world.harvest.covers(pos, maxf(half.x, half.z)):
 		return "Something is growing here"
+	if not ReefRooms.inside(self, pos, yaw, half):
+		return "Keep it clear of the glass"
 	return ""
 
 
@@ -878,6 +912,7 @@ func why_keep(id: int) -> String:
 		if f.data.get("mounted_on") == id:
 			return "Take down the %s first" % Pieces.LIST[f.kind].name.to_lower()
 	var k := slot_key(p.kind, p.cell, p.dir)
+	var cells := ReefRooms.cells(p.kind, p.cell)
 	if Pieces.role(p.kind) == "wall":
 		for f: Piece in pieces.values():
 			if f.data.get("race_wall", 0) == id:
@@ -886,13 +921,20 @@ func why_keep(id: int) -> String:
 		for f: Piece in pieces.values():
 			if Pieces.LIST[f.kind].slot == "free":
 				var c := Pieces.cell_of(f.pos + Vector3(0, 0.2, 0))
-				if c == p.cell and absf(f.pos.y - Pieces.level_y(c.y)) < 0.2 or DeckLife.lies_on(f, p.cell):
+				if c in cells and absf(f.pos.y - Pieces.level_y(c.y)) < 0.2 or DeckLife.lies_on(f, p.cell):
 					return "The %s is standing on it" % Pieces.LIST[f.kind].name.to_lower()
-	if is_room(p.cell) and k.w == 1 and has_hatch(p.cell):
-		return "Take out the hatch first"
-	var left := _measure(k)
+	if is_room(p.cell) and k.w == 1:
+		for c in cells:
+			var floor_piece := piece_in(key(c, 0))
+			if floor_piece != null and is_room(c):
+				return "Take out the %s first" % Pieces.LIST[floor_piece.kind].name.to_lower()
+	var mine := slot_keys(p.kind, p.cell, p.dir)
+	if ReefHome.is_room(p.kind):
+		for door in ReefRooms.doors_in_the_way(self, p.kind, p.cell):
+			mine.append(slot_key(door.kind, door.cell, door.dir))        # they go along
+	var left := _measure(mine)
 	for other: Vector4i in slots:
-		if other != k and not left.has(other):
+		if not left.has(other) and other not in mine:
 			return "It holds something up"
 	return ""
 
@@ -907,7 +949,7 @@ func has_hatch(c: Vector3i) -> bool:
 ## open pod hatch it stops just below the floor: that's the moon pool.
 func water_level(p: Vector3) -> float:
 	var c := Pieces.cell_of(p)
-	if is_room(c):
+	if in_air(c, p):
 		return DRY
 	var line := world.caves.air_line(p)
 	var sea := Ocean.height(p.x, p.z) if is_nan(line) else line
@@ -919,6 +961,13 @@ func water_level(p: Vector3) -> float:
 
 func is_wet(p: Vector3) -> bool:
 	return p.y < water_level(p)
+
+
+## Inside a room? A dome is round, so in its cells it depends on the spot.
+func in_air(c: Vector3i, p: Vector3) -> bool:
+	if rooms.has(c):
+		return rooms[c] != ReefHome.DOME or ReefRooms.holds(self, c, p)
+	return reef.lofts.has(c) and ReefRooms.holds(self, c, p)
 
 
 ## The middle of the hatch if this point is in or over an open pool.
@@ -948,6 +997,7 @@ func ladders_near(p: Vector3) -> Array:
 					var inward := Vector3(Pieces.DIRS[h.dir])
 					out.append([Vector2(at.x + inward.x * 0.35, at.z + inward.z * 0.35), at.y, inward])
 	deck.ladders_near(p, out)
+	ReefRooms.ladders(self, c, out)
 	return out
 
 
@@ -981,7 +1031,10 @@ func _update_holes() -> void:
 				columns.get_or_add(spot, []).append(p.cell.y)
 			continue
 		if p.cell.y == -1:
-			dry.set_pixelv(spot, Color.WHITE)
+			for c in ReefRooms.cells(p.kind, p.cell):
+				dry.set_pixelv(Vector2i(c.x + 168, c.z + 168), Color.WHITE)
+		if p.kind != "dug":
+			reef.sink(p, columns, floors)
 		if p.kind == "dug":
 			columns.get_or_add(spot, []).append(p.cell.y)
 			var bits := roundi(doors.get_pixelv(spot).r * 255.0)
@@ -1144,7 +1197,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
 	if result != OK and SeaPower.PIECES.has(kind):
 		_refund(pay[0], "Could not reach the host")
-	elif result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind) or kind in SeaAnimals.KINDS):
+	elif result != OK and (ReefHome.PIECES.has(kind) or kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind) or kind in SeaAnimals.KINDS):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1376,6 +1429,14 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5 or power.limited(peer, "sea build"):
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
+	if ReefHome.PIECES.has(kind):
+		if not Power.paid_for(cost, paid, from):
+			return
+		var spot := pos if Pieces.LIST[kind].slot == "free" else (_edge_mid(edge_key(c, dir)) if Pieces.LIST[kind].slot == "edge" else Pieces.center(c))
+		if p.frozen or p.asleep or p.eye().distance_to(spot + Vector3.UP) > Builder.REACH + 1.5 or (not p.local and power.limited(peer, "reef build", 0.12)):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+		yaw = fposmod(yaw, TAU)
 	if kind == FarmStand.KIND or kind in CafeData.KINDS:
 		if not Power.paid_for(cost, paid, from):
 			return
@@ -1422,6 +1483,20 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	if kind == SeaPower.POCKET:
 		data = {"sparks": sparks}
 	data["build_cost"] = cost.duplicate()
+	if ReefHome.is_room(kind) or kind in ReefHome.YARD:
+		data["since"] = Clock.now              # corals settle on it as it gets older
+	var door := ReefRooms.NO_DOOR
+	var moved: Array[Piece] = []
+	if ReefHome.is_room(kind):
+		door = ReefRooms.door_side(self, kind, c, dir)
+		moved = ReefRooms.doors_in_the_way(self, kind, c)
+		var rungs := ReefRooms.ladder_for(self, kind, c)
+		if rungs > 0:
+			data["ladder"] = rungs
+		for p2 in moved:
+			_remove.rpc(p2.id)
+		for p2 in moved.slice(1):
+			_give.rpc_id(peer, _refund_cost(p2))
 	if kind in ["aquarium", "tank"]:
 		PetTarget.mark_home(data, peer)
 	var id := _next_id
@@ -1434,6 +1509,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 				_add.rpc_id(other, id, kind, c, dir, pos, yaw, data, true)
 	else:
 		_add.rpc(id, kind, c, dir, pos, yaw, data, true)
+	if door >= 0:
+		ReefRooms.hang_door(self, kind, c, door, moved)
 	if Trees.SECONDS.has(kind):
 		_count_placement(peer, "planted")
 	elif kind == "castle":
@@ -1459,6 +1536,11 @@ func _request_remove(id: int) -> void:
 	if p != null and (p.kind in Homely.NEW or p.kind in Cookbook.PIECES or DeckData.PIECES.has(p.kind) or FindData.PIECES.has(p.kind) or NeighbourPeople.own_piece(p.kind)) and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
+	if p != null and ReefHome.PIECES.has(p.kind):
+		var who: Player = world.players.get(peer)
+		if who == null or who.frozen or who.eye().distance_to(p.at() + Vector3.UP) > Builder.REACH + 4.0:
+			_refund.rpc_id(peer, {}, "Too far away")
+			return
 	var why := why_keep(id)
 	if why.is_empty() and DiveGear.PIECES.has(p.kind) and not world.diving.near(world.players.get(peer), p.pos + Vector3.UP, Builder.REACH):
 		why = "Stand close to take it down"
@@ -1493,7 +1575,16 @@ func _request_remove(id: int) -> void:
 			_refund.rpc_id(peer, {}, wait)
 		return
 	var cost := _refund_cost(p)
+	var doors: Array[Piece] = []
+	if ReefHome.is_room(p.kind):
+		doors = ReefRooms.doors_in_the_way(self, p.kind, p.cell)
+		for door in doors:
+			_remove.rpc(door.id)
 	_remove.rpc(id)
+	for door in ReefRooms.took_down(self, p.kind, p.cell, doors):
+		var back := _refund_cost(door)
+		for item: String in back:
+			cost[item] = cost.get(item, 0) + back[item]
 	if p.kind in RacePieces.RIBBONS:
 		world.racing.ribbon_back.rpc_id(peer, p.kind, p.data.get("inscription", ""))
 	_give.rpc_id(peer, cost)
@@ -1575,7 +1666,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		if serial is int and serial > 0:
 			var why := Garden.request(self, p, who, with)
 			_garden_reply.rpc_id(peer, serial, why)
-	if what in ["queue", "show", "fish_in", "fish_out"]:
+	if what == "bell_line":
+		reef.host_ride(peer, p, who, with)
+		return
+	if what in ["queue", "show", "fish_in", "fish_out", "reef_feed"]:
 		_use_station_or_display(peer, p, what, with)
 		return
 	if what == "power_toggle":
@@ -1761,6 +1855,8 @@ func _use_station_or_display(peer: int, p: Piece, what: String, data: Dictionary
 		why = "Give it a moment"
 	elif what == "queue":
 		why = _queue_job(peer, p, data, receipt)
+	elif what == "reef_feed":
+		why = ReefHands.host_feed(self, p, data, receipt)
 	else:
 		why = _use_display(peer, p, what, data, receipt)
 	if why.is_empty():
@@ -1984,6 +2080,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return SparkMill.advance(p, seconds)
 	if p.kind in SeaAnimals.KINDS:
 		return farm.advance(p, seconds)
+	if p.kind == ReefHome.FEEDER:
+		return reef.eat(p, seconds / maxf(0.01, Rules.much("growth")))
 	match "machine" if is_machine(p.kind) else p.kind:
 		"machine":
 			seconds *= power.speed(p) if Power.available() else 1.0
@@ -2017,7 +2115,7 @@ func _advance(p: Piece, seconds: float) -> bool:
 			return Trees.stage(p) != before
 		"trap":
 			var any := false
-			d["next"] = d.get("next", 60.0) - seconds
+			d["next"] = d.get("next", 60.0) - seconds * (2.0 if reef.fed_near(p.pos) else 1.0)
 			while d.next <= 0.0:
 				d.next += randf_range(TRAP_EVERY.x, TRAP_EVERY.y)
 				if d.fish.size() < TRAP_ROOM:
@@ -2150,6 +2248,7 @@ func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	_measure_power()
 	power.invalidate()
 	_model(pieces[id])
+	reef.settle(pieces[id])
 	if kind in RacePieces.FLOATS:
 		world.racing.added(pieces[id])
 	_refresh_around(pieces[id])
@@ -2181,6 +2280,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	pieces[id] = p
+	reef.placed(p)
 	if DiveGear.PIECES.has(kind):
 		world.diving.add_station(p)
 	animals.added(p)
@@ -2188,7 +2288,10 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	_pet_fish_views.added(p)
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
-		slots[slot_key(kind, c, dir)] = id
+		for k in slot_keys(kind, c, dir):
+			slots[k] = id
+		if Pieces.role(kind) in ["pod", "dug"]:
+			reef.room_added(p)
 	if world != null:
 		world.neighbours.layout_changed()
 
@@ -2222,6 +2325,7 @@ func _remove(id: int) -> void:
 	if p.node != null:
 		p.node.queue_free()
 	pieces.erase(id)
+	reef.taken(p)
 	if world != null:
 		world.neighbours.layout_changed()
 	if p.kind in RacePieces.FLOATS:
@@ -2229,7 +2333,10 @@ func _remove(id: int) -> void:
 	if p.kind in ["campfire", "kiln", "fireplace"]:
 		_smoke_emit(p, false)
 	if Pieces.LIST[p.kind].slot != "free":
-		slots.erase(slot_key(p.kind, p.cell, p.dir))
+		for k in slot_keys(p.kind, p.cell, p.dir):
+			slots.erase(k)
+		if Pieces.role(p.kind) in ["pod", "dug"]:
+			reef.room_removed(p)
 		_measure()
 		_refresh_around(p)
 	_measure_power()
@@ -2342,14 +2449,24 @@ func load_state(list: Array) -> void:
 func _refresh_around(p: Piece) -> void:
 	if Pieces.LIST[p.kind].slot == "free":
 		return
-	for dl in range(-1, 2):
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
+	var seen := {p.id: true}
+	var wide := 2 if p.kind == ReefHome.DOME or p.kind == ReefHome.POD else 1       # a hall's curves reach two pods far
+	for dl in range(-1, wide + 1):
+		for dx in range(-wide, wide + 1):
+			for dz in range(-wide, wide + 1):
 				var c := p.cell + Vector3i(dx, dl, dz)
 				for s in 2:
 					var n := piece_in(key(c, s))
-					if n != null and n != p and (Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"] or n.kind == "landing"):
+					if n != null and not seen.has(n.id) and (Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"] or n.kind == "landing"):
+						seen[n.id] = true
+						if maxi(absi(dx), absi(dz)) == 2 and p.kind == ReefHome.POD and (n.kind != ReefHome.POD or dl != 0 or not reef.changed(n)):
+							continue
 						_model(n)
+	for c in ReefRooms.towers_at(self, p):
+		var n := piece_in(key(c, 1))
+		if n != null and not seen.has(n.id):
+			seen[n.id] = true
+			_model(n)
 	room_surfaces.around(self, p)
 	if Pieces.role(p.kind) in DeckSkin.OVER:
 		DeckSkin.shade_below(self, p.cell)
@@ -2417,7 +2534,7 @@ func _footing(p: Piece, root: Node3D) -> void:
 ## Builds the model and the solid parts of a piece.
 func _model(p: Piece) -> void:
 	if p.node != null:
-		if p.kind == "pod":
+		if Pieces.role(p.kind) == "pod":
 			# Swap the floor collider before a pool cradle tries to move through it.
 			remove_child(p.node)
 		p.node.queue_free()
@@ -2472,12 +2589,13 @@ func _model(p: Piece) -> void:
 			else:
 				DeckSkin.floor_piece(self, p, root)
 			_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
-			_legs(p, root, MAX_LEG)
-			_banks(p, root, body)
+			if not is_room(p.cell):
+				_legs(p, root, MAX_LEG)
+				_banks(p, root, body)
 		"hatch":
 			var metal := is_pod(p.cell)
 			if metal:
-				_mesh(root, Pieces.plain("hatch_metal")).basis = Pieces.dir_basis(p.dir)
+				_mesh(root, ReefFittings.pool_ring(), ReefLooks.solid()).basis = Pieces.dir_basis(p.dir)
 			else:
 				DeckSkin.hatch_piece(self, p, root)
 			var rim := 1.5 - Pieces.HOLE
@@ -2492,7 +2610,7 @@ func _model(p: Piece) -> void:
 				var level := _still_water(Pieces.center(p.cell) - Vector3(0, 0.6, 0))
 				if level > Pieces.level_y(p.cell.y) - 0.5:
 					var quad := PlaneMesh.new()
-					quad.size = Vector2.ONE * Pieces.HOLE * 2.0
+					quad.size = Vector2.ONE * (ReefShape.HOLE if metal else Pieces.HOLE) * 2.0
 					var pool := _mesh(root, quad, _pool)
 					pool.position.y = -0.25
 					pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2501,6 +2619,8 @@ func _model(p: Piece) -> void:
 			_block(body, Vector3(0, 1.25, 0), Vector3(3, 2.5, 0.16))
 			if p.kind == "window":
 				_mesh(root, Pieces.plain("window_pane"), _glass)
+		"door" when ReefFittings.round_here(self, p):
+			ReefFittings.round_door(self, p, root, body)
 		"door":
 			DeckSkin.put(self, root, DeckSkin.wall("door", root.rotation.y > 0.1))
 			for s: float in [-1.0, 1.0]:
@@ -2558,20 +2678,21 @@ func _model(p: Piece) -> void:
 			var col := CollisionShape3D.new()
 			col.shape = shape
 			body.add_child(col)
-		"pod", "dug":
-			var glass := p.kind == "pod"
+		"pod", ReefHome.DOME:
+			ReefRooms.furnish(self, p, root, body)
+		ReefHome.WINDOW, ReefHome.DOOR, ReefHome.CHUTE:
+			ReefFittings.furnish_edge(self, p, root, body)
+		"dug":
 			var mask := 0
 			for d in 4:
 				var turn := Pieces.dir_basis(d)
 				if side_open(p.cell, d):
 					mask |= 1 << d
-					if not glass and not is_room(p.cell + Pieces.DIRS[d]):
+					if not is_room(p.cell + Pieces.DIRS[d]):
 						# A way out: a timber frame and a doorstep across the cleared rock.
 						_mesh(root, Pieces.plain("mine_door")).basis = turn
 						_block(body, turn * Vector3(0, -0.08, -1.5 - DOORSTEP * 0.5), Vector3(3, 0.16, DOORSTEP), turn)
 				else:
-					if glass:
-						_mesh(root, Pieces.plain("pane"), _glass).transform = Transform3D(turn, turn * Vector3(0, 0, -1.44))
 					_block(body, turn * Vector3(0, 1.25, -1.46), Vector3(3, 2.5, 0.12), turn)
 			for d in 4:
 				var one := Pieces.DIRS[d]
@@ -2583,31 +2704,13 @@ func _model(p: Piece) -> void:
 			if is_room(p.cell + up) or slots.has(key(p.cell + up, 0)):
 				mask |= 16
 			else:
-				if glass:
-					var lid := _mesh(root, Pieces.plain("pane"), _glass)
-					lid.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1.04, 1, 1.28)), Vector3(0, 2.46, -1.6))
 				_block(body, Vector3(0, 2.46, 0), Vector3(3, 0.1, 3))
 			if has_hatch(p.cell):
 				mask |= 32
 			else:
 				_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
 			p.parts["room_shell"] = mask
-			if not glass:
-				_mesh(root, Pieces.dug(mask, posmod(p.cell.x * 7 + p.cell.y * 3 + p.cell.z * 5, 5)))
-			else:
-				_mesh(root, Pieces.pod(mask))
-				_legs(p, root, MAX_POD_LEG)
-			if glass and not (mask & 16):
-				var light := OmniLight3D.new()
-				light.light_color = Color("ffdf9a")
-				light.omni_range = 5.5
-				light.light_energy = 1.1
-				light.position = Vector3(0, 2.0, 0)
-				light.distance_fade_enabled = true
-				light.distance_fade_begin = 45.0
-				light.distance_fade_length = 15.0
-				root.add_child(light)
-				p.parts["room_light"] = light           # brighter on sparks: SeaLooks.room
+			_mesh(root, Pieces.dug(mask, posmod(p.cell.x * 7 + p.cell.y * 3 + p.cell.z * 5, 5)))
 		_:
 			if p.kind in RoomFurniture.PIECES:
 				RoomFurniture.furnish(self, p, root, body)
@@ -2649,6 +2752,12 @@ func _model(p: Piece) -> void:
 				_furnish(p, root)
 				add_child(root)
 				_dress(p)
+				return
+			if ReefHome.PIECES.has(p.kind):
+				ReefFittings.furnish_free(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				reef.bell_moved(p)
 				return
 			if DeepData.PIECES.has(p.kind):
 				DeepLooks.furnish(self, p, root, body)
@@ -3069,6 +3178,10 @@ func _dress(p: Piece) -> void:
 			p.parts["fish"] = fish
 		"sign":
 			_sign_text(p.parts.words, p.parts.letters, str(d.get("text", "")).left(60))
+		ReefHome.FEEDER:
+			ReefFittings.dress(self, p)
+		ReefHome.LIFT:
+			reef.bell_moved(p)
 		"door":
 			var leaf: Node3D = p.parts.leaf
 			var open: bool = d.get("open", false)
@@ -3134,12 +3247,14 @@ func _paint(p: Piece) -> void:
 	if p.kind in RoomFurniture.PIECES:
 		RoomFurniture.paint(p, color, trim if split else color)
 	for mi: MeshInstance3D in p.node.find_children("*", "MeshInstance3D", true, false):
-		if (mi.material_override == _wood or mi.material_override == DeckSkin.material()) and not mi.get_meta("keep_color", false):
+		if (mi.material_override == _wood or mi.material_override == DeckSkin.material() or mi.has_meta("reef_shell")) and not mi.get_meta("keep_color", false):
 			mi.set_instance_shader_parameter("paint", color)
 			if split:
 				RoomPaint.apply(mi, p.kind, trim)
 		elif p.kind == "window":
 			mi.material_override = _stained_glass(color)
+	if ReefHome.is_room(p.kind):
+		reef.tint(p)
 
 
 func _process(delta: float) -> void:

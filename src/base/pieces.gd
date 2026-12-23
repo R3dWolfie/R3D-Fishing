@@ -26,10 +26,10 @@ static var LIST := {
 	"stairs": {"name": "Stairs", "tab": "Structure", "slot": "volume", "cost": {"plank": 4}},
 	"roof": {"name": "Roof", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}},
 	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
-	"pod": {"name": "Pod", "tab": "Structure", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water. Pods side by side open up to each other"},
+	"pod": {"name": "Pod", "tab": "Reef", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water, with its own way in. Put more beside it or on top"},
 	"boat_dock": {"name": "Boat dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 10, "rope": 4}, "about": "Build and tie up the Acorn, a sailing boat. Goes on the water beside a floor or the pier"},
 	"boathouse": {"name": "Submarine dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "Build and lift the Walnut, a submarine. A Hazelnut fits too. Goes on the water beside a floor or the pier"},
-	"walnut_pool": {"name": "Submarine pool", "tab": "Docks", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "Any submarine comes up inside your base. Replaces the floor of a pod with water under it"},
+	"walnut_pool": {"name": "Submarine pool", "tab": "Docks", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "Any submarine comes up inside your home. Replaces the floor of a pod or a dome with open water under it"},
 	"dug": {"name": "Dug room", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}, "about": "Cut into solid rock with a pickaxe. Opens by itself into caves, pods, other rooms and open air"},
 	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
@@ -51,16 +51,16 @@ static var LIST := {
 	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
 	"table": {"name": "Table", "tab": "Home", "slot": "free", "cost": {"plank": 3}, "size": Vector3(1.5, 0.8, 1.0)},
 	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5), "seat": 0.48},
-	"turbine": {"name": "Wind turbine", "tab": "Workshop", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Makes sparks in the wind, for machines up to 18 m away on the same building"},
-	"solder_bench": {"name": "Electronics bench", "tab": "Workshop", "slot": "free", "cost": {"plank": 5, "copper": 2, "glass": 1}, "size": Vector3(1.7, 1.4, 0.75), "station": true, "dry": true, "about": "Circuit boards for machines and gear. 1.5× as fast on sparks"},
-	"winder": {"name": "Filament winder", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 2, "gear": 2}, "size": Vector3(1.3, 1.4, 0.7), "station": true, "power": true, "dry": true, "about": "Fibre into filament for the printer. Runs while you're close, or alone on sparks"},
-	"printer": {"name": "3D printer", "tab": "Workshop", "slot": "free", "cost": {"copper": 3, "gear": 3, "circuit": 2, "glass": 1}, "size": Vector3(1.1, 1.9, 0.8), "station": true, "power": true, "dry": true, "about": "Pots, vases, lamps, figurines of your fish. Runs alone on sparks"},
-	"cnc": {"name": "CNC router", "tab": "Workshop", "slot": "free", "cost": {"plank": 6, "copper": 4, "gear": 4, "circuit": 2}, "size": Vector3(2.1, 1.5, 1.5), "station": true, "power": true, "dry": true, "about": "Carves furniture, signs and fences. Cuts gears. Runs alone on sparks"},
-	"lathe": {"name": "Lathe", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 3, "gear": 2}, "size": Vector3(1.9, 1.3, 0.7), "station": true, "power": true, "dry": true, "about": "Candlesticks, a rocking chair, a better rod. Runs alone on sparks"},
-	"sewing": {"name": "Sewing table", "tab": "Workshop", "slot": "free", "cost": {"plank": 4, "copper": 1, "gear": 1}, "size": Vector3(1.4, 1.3, 0.7), "station": true, "dry": true, "about": "Rugs, bunting and soft things. 1.5× as fast on sparks"},
-	"parts_shelf": {"name": "Parts shelf", "tab": "Workshop", "slot": "free", "cost": {"plank": 8}, "size": Vector3(1.6, 1.9, 0.5), "store": true, "about": "A chest in little coloured drawers"},
-	"tool_wall": {"name": "Tool wall", "tab": "Workshop", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.9, 2.0, 0.2), "dry": true},
-	"work_light": {"name": "Work light", "tab": "Workshop", "slot": "free", "cost": {"copper": 2, "glass": 1}, "size": Vector3(0.8, 2.1, 0.8)},
+	"turbine": {"name": "Wind turbine", "tab": "Work", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Makes sparks in the wind, for machines up to 18 m away on the same building"},
+	"solder_bench": {"name": "Electronics bench", "tab": "Work", "slot": "free", "cost": {"plank": 5, "copper": 2, "glass": 1}, "size": Vector3(1.7, 1.4, 0.75), "station": true, "dry": true, "about": "Circuit boards for machines and gear. 1.5× as fast on sparks"},
+	"winder": {"name": "Filament winder", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 2, "gear": 2}, "size": Vector3(1.3, 1.4, 0.7), "station": true, "power": true, "dry": true, "about": "Fibre into filament for the printer. Runs while you're close, or alone on sparks"},
+	"printer": {"name": "3D printer", "tab": "Work", "slot": "free", "cost": {"copper": 3, "gear": 3, "circuit": 2, "glass": 1}, "size": Vector3(1.1, 1.9, 0.8), "station": true, "power": true, "dry": true, "about": "Pots, vases, lamps, figurines of your fish. Runs alone on sparks"},
+	"cnc": {"name": "CNC router", "tab": "Work", "slot": "free", "cost": {"plank": 6, "copper": 4, "gear": 4, "circuit": 2}, "size": Vector3(2.1, 1.5, 1.5), "station": true, "power": true, "dry": true, "about": "Carves furniture, signs and fences. Cuts gears. Runs alone on sparks"},
+	"lathe": {"name": "Lathe", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 3, "gear": 2}, "size": Vector3(1.9, 1.3, 0.7), "station": true, "power": true, "dry": true, "about": "Candlesticks, a rocking chair, a better rod. Runs alone on sparks"},
+	"sewing": {"name": "Sewing table", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 1, "gear": 1}, "size": Vector3(1.4, 1.3, 0.7), "station": true, "dry": true, "about": "Rugs, bunting and soft things. 1.5× as fast on sparks"},
+	"parts_shelf": {"name": "Parts shelf", "tab": "Work", "slot": "free", "cost": {"plank": 8}, "size": Vector3(1.6, 1.9, 0.5), "store": true, "about": "A chest in little coloured drawers"},
+	"tool_wall": {"name": "Tool wall", "tab": "Work", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.9, 2.0, 0.2), "dry": true},
+	"work_light": {"name": "Work light", "tab": "Work", "slot": "free", "cost": {"copper": 2, "glass": 1}, "size": Vector3(0.8, 2.1, 0.8)},
 	"sprinkler": {"name": "Sprinkler", "tab": "Garden", "slot": "free", "cost": {"copper": 2, "gear": 1, "rope": 1}, "size": Vector3(0.4, 0.7, 0.4), "about": "Waters planters within 4.5 m from a fresh water source within 9 m"},
 	"flower_bed": {"name": "Flower bed", "tab": "Garden", "slot": "free", "cost": {"stone": 4, "daisy": 1, "poppy": 1, "tulip": 1}, "size": Vector3(2.7, 0.6, 1.4), "dry": true},
 	"arch": {"name": "Flower arch", "tab": "Garden", "slot": "edge", "cost": {"plank": 4, "tulip": 2, "daisy": 2}},
@@ -154,10 +154,11 @@ static func _static_init() -> void:
 	LIST.merge(SeaAnimals.PIECES)
 	LIST.merge(CafeData.PIECES)
 	LIST.merge(CoupleThings.pieces())
+	LIST.merge(ReefHome.PIECES)
 	Cosy.add_about(LIST)
 
 
-const TABS := ["Structure", "Docks", "Deck", "Work", "Workshop", "Garden", "Home", "Power"]
+const TABS := ["Structure", "Docks", "Deck", "Reef", "Work", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
 const PALE := Color("d9b483")
@@ -177,6 +178,7 @@ static func role(kind: String) -> String:
 		"glass_floor": return "floor"
 		"skylight": return "roof"
 		"ramp": return "stairs"
+		ReefHome.DOME: return "pod"
 	return kind
 
 
@@ -197,11 +199,10 @@ static func dir_basis(dir: int) -> Basis:
 	return Basis(Vector3.UP, [-PI / 2, PI, PI / 2, 0.0][dir])
 
 
-## Below 10 m, pods need plating from the wreck.
+## Below 10 m, rooms need plating from the wreck, and below 45 m warm stones.
 static func cost_of(kind: String, level: int) -> Dictionary:
 	var cost: Dictionary = LIST[kind].cost.duplicate()
-	if kind == "pod" and level < -4:
-		cost["scrap"] = 1 + (-5 - level) / 4
+	cost.merge(ReefHome.extra(kind, level))
 	return cost
 
 
@@ -234,7 +235,6 @@ static func sample(kind: String) -> ArrayMesh:
 	if kind == "sea_glass_chime":
 		return _cached("sea_glass_chime_sample", func(k: MeshKit) -> void: FindLooks.furniture(k, kind, true))
 	match kind:
-		"pod": return pod(0)
 		"roof": return roof(0)
 		"aquarium": return _cached("aquarium_sample", func(k: MeshKit) -> void:
 			var d := Cute.fresh_tank()
@@ -254,6 +254,8 @@ static func plain(kind: String) -> ArrayMesh:
 static func _build(k: MeshKit, kind: String) -> void:
 	if DiveGear.PIECES.has(kind):
 		DiveLooks.piece(k, kind)
+		return
+	if ReefFittings.build(k, kind):
 		return
 	if RoomFurniture.build(k, kind):
 		return
@@ -289,15 +291,14 @@ static func _build(k: MeshKit, kind: String) -> void:
 				k.box(Vector3(0, -0.06, -1.25 + i * 0.5), Vector3(3.0, 0.12, 0.5), [WOOD, PALE, WOOD.darkened(0.08)][i % 3])
 			for x: float in [-1.3, 1.3]:
 				k.box(Vector3(x, -0.2, 0), Vector3(0.16, 0.18, 3.0), DARK)
-		"hatch", "hatch_metal":
-			var metal := kind == "hatch_metal"
+		"hatch":
 			var rim := 1.5 - HOLE
-			var c := Color("74808f") if metal else WOOD
+			var c := WOOD
 			for s: float in [-1.0, 1.0]:
 				k.box(Vector3(s * (HOLE + rim * 0.5), -0.08, 0), Vector3(rim, 0.16, 3.0), c)
 				k.box(Vector3(0, -0.08, s * (HOLE + rim * 0.5)), Vector3(HOLE * 2, 0.16, rim), c.lightened(0.05))
-				k.box(Vector3(s * (HOLE + 0.05), 0.03, 0), Vector3(0.1, 0.08, HOLE * 2 + 0.2), COPPER if metal else PALE)
-				k.box(Vector3(0, 0.03, s * (HOLE + 0.05)), Vector3(HOLE * 2 + 0.2, 0.08, 0.1), COPPER if metal else PALE)
+				k.box(Vector3(s * (HOLE + 0.05), 0.03, 0), Vector3(0.1, 0.08, HOLE * 2 + 0.2), PALE)
+				k.box(Vector3(0, 0.03, s * (HOLE + 0.05)), Vector3(HOLE * 2 + 0.2, 0.08, 0.1), PALE)
 			# The ladder hangs on the -Z side.
 			for x: float in [-0.26, 0.26]:
 				k.rod(Vector3(x, 0.0, -HOLE + 0.08), Vector3(x, -2.6, -HOLE + 0.08), 0.045, 0.045, 5, Color("e8e0cc"))
@@ -346,8 +347,6 @@ static func _build(k: MeshKit, kind: String) -> void:
 				k.box(Vector3(x, mid * LEVEL - 0.08, STAIR_RUN - 1.5 - mid * STAIR_RUN), Vector3(0.1, 0.26, (1.0 - from) * Vector2(LEVEL, STAIR_RUN).length()), DARK, Basis(Vector3.RIGHT, atan2(LEVEL, STAIR_RUN)))
 		"post":
 			k.rod(Vector3.ZERO, Vector3(0, -1, 0), 0.13, 0.13, 6, DARK)
-		"pane":
-			k.box(Vector3(0, 1.25, 0), Vector3(2.7, 2.2, 0.05), Color("bfeef2"))
 		"window_pane":
 			k.box(Vector3(0, 1.5, 0), Vector3(1.6, 1.2, 0.04), Color("bfeef2"))
 		"mine_door":
@@ -455,31 +454,8 @@ static func roof(mask: int) -> ArrayMesh:
 			k.fin(ring[i], ring[(i + 1) % 8] - Vector3(0, 0.1, 0), ring[i] - Vector3(0, 0.1, 0), DARK))
 
 
-## The solid part of a pod. Bits 0-3: open to that side. 4: no ceiling. 5: no floor.
-## Bits 6-9: pods all around the corner between side n and the next, so no post.
-static func pod(mask: int) -> ArrayMesh:
-	return _cached("pod%d" % mask, func(k: MeshKit) -> void:
-		for d in 4:
-			if not (mask >> (6 + d) & 1):
-				k.box((Vector3(DIRS[d]) + Vector3(DIRS[(d + 1) % 4])) * 1.42 + Vector3(0, 1.17, 0), Vector3(0.2, 2.34, 0.2), COPPER)
-		for d in 4:
-			var turn := dir_basis(d)
-			if not (mask >> d & 1):
-				k.box(turn * Vector3(0, 0.08, -1.42), Vector3(2.8, 0.2, 0.18), COPPER.darkened(0.1), turn)
-			k.box(turn * Vector3(0, 2.25, -1.42), Vector3(2.8, 0.18, 0.18), COPPER.darkened(0.1), turn)
-			if not (mask >> d & 1):
-				k.box(turn * Vector3(0, 1.15, -1.44), Vector3(0.1, 2.1, 0.1), COPPER, turn)
-		if not (mask & 32):
-			k.box(Vector3(0, -0.06, 0), Vector3(3.0, 0.14, 3.0), Color("74808f"))
-			for i in 5:
-				k.box(Vector3(0, 0.02, -1.1 + i * 0.55), Vector3(2.6, 0.04, 0.46), PALE if i % 2 else WOOD)
-		if not (mask & 16):
-			k.box(Vector3(0, 2.28, 0), Vector3(2.8, 0.1, 0.14), COPPER)
-			k.box(Vector3(0, 2.28, 0), Vector3(0.14, 0.1, 2.8), COPPER)
-			k.blob(Vector3(0, 2.18, 0), Vector3(0.18, 0.1, 0.18), MeshKit.glow(Color("ffdf9a"), 0.9), 4, 8))
-
-
-## A room in the rock. Same bits as a pod; `look` varies the walls.
+## A room in the rock. Bits 0-3: open to that side. 4: no ceiling. 5: no floor. 6-9: rooms
+## all around the corner between side n and the next, so no post. `look` varies the walls.
 static func dug(mask: int, look: int) -> ArrayMesh:
 	return _cached("dug%d_%d" % [mask, look], func(k: MeshKit) -> void: _build_dug(k, mask, look))
 

@@ -573,3 +573,33 @@ def couple():
 
 
 couple()
+
+
+def reef_home():
+    """Rooms under water: glass and copper settling, a gurgle in the pipes, a chute."""
+    r = np.random.default_rng(41)
+    x = t(1.5); out = np.zeros(len(x))
+    for at, low, high, loud in ((0.0, 96, 128, 1.0), (0.42, 141, 118, 0.55), (0.80, 88, 101, 0.7)):
+        y = t(0.6); i = int(SR * at)
+        grain = 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(np.linspace(17, 31, len(y))) / SR)
+        tone = sweep(y, low, high) + 0.4 * sweep(y, low * 2.02, high * 2.02) + 0.18 * sweep(y, low * 3.4, high * 3.3)
+        out[i:i + len(y)] += loud * tone * grain * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 1.4
+    save("reef_creak", out + 0.10 * norm(band(r.uniform(-1, 1, len(x)), 90, 420)) * np.sin(np.pi * x / 1.5), 0.42)
+    x = t(1.3); out = np.zeros(len(x))
+    for _ in range(9):
+        y = t(r.uniform(0.07, 0.16)); i = r.integers(0, len(x) - len(y))
+        low = r.uniform(190, 420)
+        out[i:i + len(y)] += sweep(y, low, low * r.uniform(1.4, 1.9)) * np.sin(np.pi * np.linspace(0, 1, len(y))) * r.uniform(0.35, 1.0)
+    save("reef_gurgle", out, 0.36)
+    x = t(0.95)
+    rush = band(r.uniform(-1, 1, len(x)), 240, 2600) * np.sin(np.pi * np.minimum(1, x / 0.95)) ** 1.1
+    slide = 0.32 * sweep(x, 170, 520) * np.sin(np.pi * x / 0.95) ** 2
+    pops = np.zeros(len(x))
+    for _ in range(12):
+        y = t(r.uniform(0.03, 0.07)); i = r.integers(int(0.35 * SR), len(x) - len(y))
+        low = r.uniform(380, 900)
+        pops[i:i + len(y)] += 0.3 * sweep(y, low, low * 1.7) * np.sin(np.pi * np.linspace(0, 1, len(y)))
+    save("reef_whoosh", rush + slide + pops, 0.6)
+
+
+reef_home()

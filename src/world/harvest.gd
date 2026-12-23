@@ -176,7 +176,7 @@ func skip(seconds: float) -> void:
 	for i: int in away.keys():
 		away[i] -= seconds * Rules.much("growth")
 		if away[i] <= 0.0:
-			if world.base.covers(spots[i], 1.6) or world.wild.over(i):
+			if world.base.covers(spots[i], 1.6):
 				away[i] = 60.0              # someone built here
 				continue
 			away.erase(i)

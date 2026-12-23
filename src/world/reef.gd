@@ -583,7 +583,7 @@ func _base_changed(node: Node) -> void:
 	if not node is Node3D:
 		return
 	var p: Vector3 = node.position
-	var around := Vector3(5.0, 0, 5.0)
+	var around := Vector3(7.0, 0, 7.0)
 	var low := _tile(p - around)
 	var high := _tile(p + around)
 	if _dirty.is_empty():
@@ -610,7 +610,7 @@ func _refresh_cover() -> void:
 func _paint(batch: Batch, near := PackedVector2Array()) -> void:
 	for i in batch.turns.size():
 		var at := batch.turns[i].origin
-		if not near.is_empty() and not _close_to(Vector2(at.x, at.z), near, 5.0 + batch.reach[i]):
+		if not near.is_empty() and not _close_to(Vector2(at.x, at.z), near, 7.0 + batch.reach[i]):
 			continue
 		var color := batch.tints[i]
 		color.a = float(covered(at, batch.reach[i]))
@@ -626,6 +626,11 @@ static func _close_to(at: Vector2, spots: PackedVector2Array, reach: float) -> b
 
 
 func covered(at: Vector3, radius: float) -> bool:
+	if WarmSprings.close(at, radius + 1.4):
+		return true
+	if at.y < -3.0 and not world.caves.is_inside(at + Vector3.UP * 0.5):
+		# Under water only what's really in the way goes: a raised room keeps its reef.
+		return world.base.reef.sea.hides(at, radius, radius * 1.6 + 0.4) or world.base.reef.stands_on(at, radius) or world.base.reef.boarded(at, radius)
 	if at.y < -0.6 and world.base.farm.ground.hides(at, radius * 0.7, radius):
 		return true
-	return world.base.covers(at, 0.0) or world.base.covers(at, radius) or WarmSprings.close(at, radius + 1.4)
+	return world.base.covers(at, 0.0) or world.base.covers(at, radius)
