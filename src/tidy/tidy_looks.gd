@@ -227,7 +227,7 @@ static func _crab(k: MeshKit) -> void:
 			var leg := Soft.new()
 			var z := -0.1 + j * 0.17
 			_stick(leg, Vector3(0.28 * x, 0.25, z), Vector3(0.43 * x, 0.21, z * 1.2), 0.046, 0.04, RED_DEEP.lightened(0.08))
-			_stick(leg, Vector3(0.43 * x, 0.21, z * 1.2), Vector3(0.47 * x, 0.045, z * 1.35), 0.04, 0.036, RED_DEEP)
+			_stick(leg, Vector3(0.43 * x, 0.21, z * 1.2), Vector3(0.47 * x, 0.045, z * 1.35), 0.043, 0.036, RED_DEEP)       # the knees differ, or they flicker
 			leg.ball(Vector3(0.47 * x, 0.035, z * 1.35), Vector3(0.05, 0.035, 0.05), BRASS, Basis.IDENTITY, 6)
 			join(k, leg, Vector4(0, 0, 0, 2.02 + 0.12 * j + (0.5 if x > 0.0 else 0.0)))
 	# The key: a stem and two round ears, as big as its head.
