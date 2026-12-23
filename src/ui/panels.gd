@@ -211,6 +211,8 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 		var l := UiKit.label(text, 34, UiKit.INK, false)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(l)
+	if tabs.size() > 7:
+		top.add_theme_constant_override("separation", 4)         # eight tabs still fit a small window
 	for t: String in tabs:
 		var b := UiKit.button(t, UiKit.SEA if t == text else Color("8a6a5c"))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

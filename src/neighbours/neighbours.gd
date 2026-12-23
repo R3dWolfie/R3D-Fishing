@@ -697,7 +697,7 @@ func _seat(record: Dictionary, room: Dictionary, inside: bool) -> Base.Piece:
 		return best if _seat_free(best, record) else null
 	var near: Vector3 = record.at
 	var seats: Array[Base.Piece] = []
-	for kind: String in ["chair", "bench", "sofa", "porch_swing", "deck_chair", "rocking_chair", "stool"]:
+	for kind: String in ["chair", "bench", "sofa", "porch_swing", "deck_chair", "rocking_chair", "stool", "cove_chair", "cove_stool"]:
 		for p: Base.Piece in rooms.kinds.get(kind, []):
 			if p.pos.distance_squared_to(near) < 25.0 ** 2 and _seat_free(p, record):
 				seats.append(p)
@@ -876,7 +876,7 @@ func wish_done(record: Dictionary, wish: int) -> bool:
 	rooms.index()
 	var at: Vector3 = record.at
 	var flowers := 0
-	for kind: String in [["stool", "chair", "sofa", "bench", "deck_chair", "porch_swing", "rocking_chair"], NeighbourRoom.PLANTS, ["aquarium", "tank"], NeighbourRoom.LIGHTS][wish]:
+	for kind: String in [["stool", "chair", "sofa", "bench", "deck_chair", "porch_swing", "rocking_chair", "cove_chair", "cove_stool"], NeighbourRoom.PLANTS, ["aquarium", "tank"], NeighbourRoom.LIGHTS][wish]:
 		for p: Base.Piece in rooms.kinds.get(kind, []):
 			if p.pos.distance_squared_to(at) > (5.5 if wish == 3 else 12.0) ** 2:
 				continue
@@ -887,7 +887,7 @@ func wish_done(record: Dictionary, wish: int) -> bool:
 					if world.terrain.height(point.x, point.z) < 0.3 and world.isles.open_view(p.pos + Vector3.UP * 1.2, point + Vector3.UP * 1.2):
 						return true
 				1:
-					if kind in ["flower_bed", "rose_trellis"] or kind in ["pot", "vase"] and p.data.get("flower", "") in Items.FLOWERS:
+					if kind in ["flower_bed", "rose_trellis"] or kind in DeckData.FLOWERY or kind in ["pot", "vase"] and p.data.get("flower", "") in Items.FLOWERS:
 						flowers += 2 if kind == "flower_bed" else 1
 						if flowers >= 2:
 							return true

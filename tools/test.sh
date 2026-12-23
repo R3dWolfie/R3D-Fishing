@@ -478,18 +478,18 @@ if [ "$name" = power ] || [ "$name" = water ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = homely ] && [ "$1" = --coop ]; then
+if [ "$name" = homely ] || [ "$name" = deck ] && [ "$1" = --coop ]; then
 	shift
 	run_homely() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/homely.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
+		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/$name.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	run_homely host "$@" & host=$!
 	run_homely guest "$@" || bad=1
 	wait "$host" || bad=1
 	for role in host guest; do
-		echo "== homely, $role"
+		echo "== $name, $role"
 		grep -E '^(PASS|FAIL|RESULT)|SCRIPT ERROR|^ERROR' "$tmp/$role.log" | grep -vE 'still in use|leaked'
 	done
 	exit "$bad"

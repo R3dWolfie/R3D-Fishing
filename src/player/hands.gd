@@ -116,6 +116,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.sitting:
 		prompt = "E  Stand up"
+		if DeckHands.seated(self):
+			return
 		if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
 			player.stand_up()
 		return
@@ -256,6 +258,8 @@ func _held_keys() -> String:
 				Angler.State.FIGHT:
 					return "LMB  Hold to reel"
 		"hammer":
+			if DeckHands.keys(builder.kind):
+				return DeckHands.keys(builder.kind)
 			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind in ["power_cable", TidyData.LINE] else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
 		"bucket":
 			return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    G  Flip    X  Scoop"
@@ -512,6 +516,8 @@ func _brush(piece: Base.Piece) -> void:
 	prompt = "%s, %d left" % [Items.name_of(paint), Save.count(paint)] if paint else "Plain water"
 	if room.brush_trim:
 		prompt = "Trim    " + prompt
+	if DeckHands.brush(self, piece, Items.FLOWERS.find(paint)):
+		return
 	var wash := Controls.held("take_down")
 	if piece == null or Trees.SECONDS.has(piece.kind) or ShipDock.is_dock(piece.kind) or not (Controls.held("reel") or wash) or _cooldown > 0.0:
 		return
@@ -599,6 +605,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return true
 	if AnimalHome.managed(p.kind):
 		return AnimalHands.home(self, p, go)
+	if DeckData.PIECES.has(p.kind) or p.kind == "parasol":
+		return DeckHands.use(self, p, go)
 	if p.kind in RacePieces.RIBBONS:
 		prompt = str(d.get("inscription", Pieces.LIST[p.kind].name)).replace("\n", "  ")
 		return not player.building()

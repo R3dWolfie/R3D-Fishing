@@ -1024,10 +1024,11 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D,
 			base._block(body, Vector3(0.166, 1.425, 0.015), Vector3(0.29, 0.63, 0.29))
 			_watch(base, p, root, 8.0)
 		"parasol":
-			_wind(base, p, root, _cached("canopy", _canopy, true), Scenery.Motion.CLOTH, 0.0)
+			p.parts["cloth"] = _wind(base, p, root, _cached("canopy", _canopy, true), Scenery.Motion.CLOTH, 0.0)
 			base._block(body, Vector3.UP * 0.074, Vector3(0.49, 0.148, 0.49))
 			base._block(body, Vector3.UP * 1.03, Vector3(0.118, 2.06, 0.118))
 			_round_solid(body, Vector3.UP * 2.031, 1.08, 0.13)
+			p.parts["canopy"] = body.get_child(body.get_child_count() - 1)
 		"deck_chair":
 			_seat_box(base, body, kind, 0.67, 1.09, 0.194)
 			base._block(body, Vector3(0, 0.627, -0.468), Vector3(0.67, 0.105, 0.72), Basis(Vector3.RIGHT, 0.94))
@@ -1141,6 +1142,8 @@ static func dress(base: Base, p: Base.Piece) -> void:
 			p.parts.light.visible = lit
 			if base.world != null:
 				base._smoke_emit(p, lit)
+		"parasol":
+			DeckLife.fold_parasol(p)
 		"wall_lantern":
 			p.parts.glow.visible = p.data.get("on", true) and not p.data.get("neighbour_dark", false)
 			p.parts.light.visible = p.parts.glow.visible

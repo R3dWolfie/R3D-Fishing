@@ -145,10 +145,12 @@ static func _static_init() -> void:
 	LIST.merge(PictureBox.PIECES)
 	LIST.merge(DeepData.PIECES)
 	LIST.merge(TidyData.PIECES)
+	LIST.merge(DeckSets.LIST)
+	LIST.merge(DeckData.PIECES)
 	Cosy.add_about(LIST)
 
 
-const TABS := ["Structure", "Docks", "Work", "Workshop", "Garden", "Home", "Power"]
+const TABS := ["Structure", "Docks", "Deck", "Work", "Workshop", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
 const PALE := Color("d9b483")
@@ -162,7 +164,8 @@ static var _cache := {}
 static func role(kind: String) -> String:
 	match kind:
 		"round_window", "glass_wall": return "window"
-		"half_wall": return "rail"
+		"half_wall", "rope_rail", "buoy_rail", "flower_rail": return "rail"
+		"walkway": return "floor"
 		"gate": return "fence"
 		"glass_floor": return "floor"
 		"skylight": return "roof"
@@ -205,6 +208,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 
 ## A piece on its own, for icons and for the one you're about to place.
 static func sample(kind: String) -> ArrayMesh:
+	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
+		return DeckModels.sample(kind)
 	if kind in RoomFurniture.PIECES:
 		return RoomFurniture.sample(kind)
 	if kind in Homely.NEW:

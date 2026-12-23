@@ -212,6 +212,34 @@ vec3 room_pattern(int style, int palette, vec2 p, vec2 tile_point, int edges, fl
 		float petal = length(q) - 0.16 - 0.039 * cos(8.0 * atan(q.y, q.x));
 		col = mix(a, b, room_ink(petal, aa));
 		col = mix(col, c, room_disc(q, 0.073, aa));
+	} else if (style == 28) {
+		// Long narrow boards with pale caulking between, like the deck of a ship.
+		float row = floor(p.y / 0.22);
+		vec2 q = room_cell(p + vec2(row * 0.97, -0.11), vec2(2.6, 0.22));
+		float board = room_ink(room_box(q, vec2(1.29, 0.094), 0.01), aa);
+		col = mix(c, mix(a, b, room_hash(room_tile_id(p - q)) * 0.8), board);
+		vec2 peg = vec2(abs(q.x) - 1.20, q.y);
+		col = mix(col, c, room_disc(peg, 0.024, aa) * 0.8);
+	} else if (style == 29) {
+		// Three straws over, three straws under.
+		vec2 tile = floor(p / 0.36);
+		vec2 q = p - (tile + 0.5) * 0.36;
+		bool over = mod(tile.x + tile.y, 2.0) < 0.5;
+		vec2 uv = over ? q : q.yx;
+		float straw = abs(room_cell(vec2(uv.y), vec2(0.12)).x);
+		float bow = 1.0 - pow(abs(uv.x) / 0.18, 2.0) * 0.55;
+		col = mix(c, mix(b, a, clamp(bow, 0.0, 1.0)), room_ink(max(straw - 0.052, abs(uv.x) - 0.172), aa));
+	} else if (style == 30) {
+		// Big flat stones with round corners, no two alike, and something green between.
+		float row = floor(p.y / 0.62);
+		float slide = room_hash(vec2(row, 3.0)) * 0.9;
+		float col_at = floor((p.x + slide) / 0.82);
+		vec2 q = vec2(p.x + slide - (col_at + 0.5) * 0.82, p.y - (row + 0.5) * 0.62);
+		float seed = room_hash(vec2(col_at + 40.0, row + 17.0));
+		q += (vec2(seed, room_hash(vec2(row + 5.0, col_at + 71.0))) - 0.5) * 0.05;
+		float stone = room_box(q, vec2(0.355 - seed * 0.035, 0.262 - 0.03 * fract(seed * 7.0)), 0.15);
+		col = mix(c, mix(a, b, seed * 0.75), room_ink(stone, aa));
+		col = mix(col, mix(col, a, 0.5), room_ink(abs(stone + 0.045) - 0.012, aa) * 0.6);
 	} else {
 		float layer = floor(p.y / 0.33);
 		vec2 q = room_cell(p + vec2(layer * 0.31, 0), vec2(0.62, 0.66));

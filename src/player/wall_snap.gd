@@ -14,7 +14,7 @@ static func fits(kind: String) -> bool:
 	var info: Dictionary = Pieces.LIST.get(kind, {})
 	return info.get("slot", "") == "free" and info.has("size") and not info.get("small", false) \
 		and not info.get("flat", false) and not info.get("wet", false) and not RoomFurniture.mounted(kind) \
-		and kind not in OPEN_AIR and not Trees.SECONDS.has(kind) and not RacePieces.LIBRARY.has(kind) \
+		and kind not in OPEN_AIR and (info.get("tab", "") != DeckData.TAB or kind in ["net_rack", "crate_stack", "pot_group", "deck_bed"]) and not Trees.SECONDS.has(kind) and not RacePieces.LIBRARY.has(kind) \
 		and not kind.begins_with(NeighbourPeople.PORTRAIT) and kind != NeighbourPeople.MAT
 
 

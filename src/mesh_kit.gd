@@ -91,7 +91,7 @@ func box(center: Vector3, size: Vector3, col: Color, turn := Basis.IDENTITY) -> 
 
 func rod(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, col: Color, capped := true) -> void:
 	var axis := (to - from).normalized()
-	var hair := _hair() * 0.5
+	var hair := _hair() * (0.5 if capped else 0.0)          # an open end has no face to flicker
 	from -= axis * hair
 	to += axis * hair
 	var side := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()

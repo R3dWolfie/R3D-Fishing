@@ -203,6 +203,7 @@ static func _static_init() -> void:
 	Baking.install(LIST, CROPS, SEED_PRICES)
 	GrowWords.install(LIST)                 # after every dish exists: what each one does
 	DeepData.install(LIST)
+	DeckData.install_items(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -323,6 +324,8 @@ static func _build(id: String) -> ArrayMesh:
 		return DiveLooks.item(id)
 	if Baits.LIST.has(id):
 		return Baits.mesh(id)
+	if id == DeckData.DRIED:
+		return DeckModels.dried_fish()
 	if id.begins_with("gear:"):
 		return TackleLooks.gear_mesh(id.trim_prefix("gear:"))
 	if id in ["crystal_axe", "crystal_pick"]:

@@ -17,7 +17,8 @@ const WALL_NAMES := ["Ticking", "Daisy sprigs", "Little waves", "Polka dots", "K
 	"Night stars", "Clouds", "Gingham", "Wood panels", "Soft bricks", "Swimming fish", "Toadstools",
 	"Honeycomb", "Glazed tiles", "Island mural"]
 const FLOOR_NAMES := ["Checker", "Herringbone", "Hex tiles", "Planks", "Pebbles", "Tatami",
-	"Compass mosaic", "Bordered carpet", "Moss", "Terrazzo", "Daisy rug", "Scallop tiles"]
+	"Compass mosaic", "Bordered carpet", "Moss", "Terrazzo", "Daisy rug", "Scallop tiles",
+	"Ship deck", "Basket weave", "Sea stones"]           # the last three are for outdoors
 const COLORS := [
 	Color("f6e2b4"), Color("bc734d"), Color("a6444f"), Color("eea28c"),
 	Color("e8b957"), Color("8fa768"), Color("427868"), Color("79b7ac"),
@@ -34,6 +35,7 @@ const PALETTES := [
 	Vector3i(0, 6, 7), Vector3i(15, 1, 13), Vector3i(12, 7, 6), Vector3i(15, 1, 13),
 	Vector3i(13, 15, 0), Vector3i(5, 0, 6), Vector3i(9, 8, 4), Vector3i(10, 11, 4),
 	Vector3i(6, 5, 4), Vector3i(12, 3, 7), Vector3i(2, 0, 4), Vector3i(9, 7, 8),
+	Vector3i(0, 15, 13), Vector3i(0, 4, 15), Vector3i(8, 14, 5),
 ]
 const CARPET := 23
 const FREE := ["bed", "chair", "bench", "rocking_chair", "table", "stool", "rug", "bookshelf",
@@ -58,7 +60,7 @@ static func valid(finish: int, floor_pattern: bool) -> bool:
 	if finish < 1 or finish > 32 * 4096:
 		return false
 	var index := pattern(finish)
-	return index >= 16 and index < 28 if floor_pattern else index < 16
+	return index >= 16 and index < 31 if floor_pattern else index < 16
 
 
 static func key(side: int) -> String:
@@ -105,7 +107,7 @@ static func face(p: Base.Piece, hit: Dictionary, eye: Vector3) -> int:
 
 
 static func has_trim(kind: String) -> bool:
-	return kind in ["door", "gate"] or kind in FREE or kind in RoomFurniture.PIECES 		or (kind in Homely.NEW and Pieces.LIST[kind].slot == "free")
+	return kind in ["door", "gate"] or kind in DeckData.CLOTH or kind in FREE or kind in RoomFurniture.PIECES 		or (kind in Homely.NEW and Pieces.LIST[kind].slot == "free")
 
 
 static func stamp() -> int:

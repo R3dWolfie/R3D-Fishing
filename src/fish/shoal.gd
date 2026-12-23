@@ -307,7 +307,7 @@ func _lure(p: Player) -> void:
 		return
 	var sinking := absf(p.hook.y - _hook_was.get(p.id, 0.0)) > 0.4
 	_hook_was[p.id] = p.hook.y
-	if p.line != Player.Line.OUT or p.held != "rod" or p.swimming or sinking or not _valid_hook(p):
+	if p.line != Player.Line.OUT or (p.held != "rod" or p.swimming) and not world.base.deck.holds_line(p) or sinking or not _valid_hook(p):
 		return      # nothing bites a hook that is still on its way down
 	for f: Fish in fish.values():
 		if f.peer == p.id:
@@ -317,6 +317,7 @@ func _lure(p: Player) -> void:
 	var rate: float = rod.bite
 	var surface := Vector3(p.hook.x, world.base.water_level(p.hook) + 0.1, p.hook.z)
 	rate *= 1.0 + Weather.rain_at(surface, world) * 0.24
+	rate *= world.base.deck.bite_rate(p.hook)          # bait huts, and lamps at night
 	if special == "night" and Clock.is_night():
 		rate *= 1.6
 	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5) * rate
@@ -444,7 +445,7 @@ func _step(f: Fish, delta: float) -> void:
 					_nibble.rpc_id(f.peer)
 				else:
 					f.mode = Mode.BITE
-					f.timer = BITE_GRACE
+					f.timer = maxf(BITE_GRACE, world.base.deck.patience(f.peer))
 					_bite.rpc_id(f.peer, f.id, f.species, f.weight)
 		Mode.BITE:
 			f.goal = p.hook
@@ -638,6 +639,8 @@ func _valid_hook(p: Player, fighting := false) -> bool:
 	var from := _where(p)
 	var deepest := float(GearSteps.steps("line").back()[0])
 	var reach := deepest + (39.0 if fighting else 13.0)
+	if not fighting and world.base.deck.holds_line(p):
+		return absf(p.hook.y) <= reach
 	var anchor := p.hook if fighting else p.bobber
 	var across := Vector2(anchor.x - from.x, anchor.z - from.z)
 	return (not p.swimming and not p.asleep and p.hook.is_finite() and anchor.is_finite()

@@ -35,6 +35,10 @@ The camera is `src/fish/hook_view.gd`, what the fish are up to is `src/fish/hook
 
 In the water it's a small glass bead on the line, over the hook, and friends who dive past can see it. [More pictures](hookglass/)
 
+## From your own pier
+
+A rod holder keeps your line in the water while you sit down, a bait hut and a lamp at night bring the fish sooner, and a drying rack turns small ones into food that steadies your hands. [Decks and piers](DECKS.md) has all of it.
+
 ## The fish log and the wish of the day
 
 **Tab → Fish** lists every kind. It says where each one lives, in words for the ones that only live in caves, by an island or on the star festival night, which ones bite more in their season, and what a kind you've caught cooks into. With friends in the world it also shows the bay record for each kind: the heaviest anyone has landed there. Beat someone else's record and everybody hears about it.

@@ -222,7 +222,7 @@ static func allowed(kind: String) -> String:
 		return "That one is for building ashore"
 	if kind.begins_with(NeighbourPeople.PORTRAIT) or kind == NeighbourPeople.MAT:
 		return "That one is for building ashore"
-	if kind in HOLDS or info.get("tab", "") in ["", "Home", "Garden"]:
+	if kind in HOLDS or kind in DeckData.ABOARD or info.get("tab", "") in ["", "Home", "Garden"]:
 		return ""
 	return "That one is for building ashore"
 

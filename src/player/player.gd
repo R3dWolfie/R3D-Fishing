@@ -367,6 +367,9 @@ func _make_line() -> void:
 
 
 func rod_tip() -> Vector3:
+	var standing: Variant = world.base.deck.rod_tip(id)
+	if standing != null:
+		return standing
 	return (view_rod if local else _rod).tip.global_position
 
 
@@ -1024,7 +1027,7 @@ func _choose_tool() -> void:
 		pick(last_hot)
 	# With a line in the water the wheel moves the hook instead.
 	var turn := Controls.scrolled()
-	if turn != 0 and angler.state == Angler.State.IDLE:
+	if turn != 0 and (angler.state == Angler.State.IDLE or angler.parked != 0):
 		pick(posmod(Save.hot + turn, Hotbar.SIZE))
 	if not Hotbar.have(Hotbar.now()):
 		HotbarRefill.ran_out()          # the next seed packet or snack takes the place, then the rest is tidied
@@ -1195,6 +1198,7 @@ func stand_up() -> void:
 		_exit = Vector3.INF
 		_homely_seat = null
 		sitting = false
+		net_hammock = false
 		teleport(at)
 
 
@@ -1249,7 +1253,7 @@ func _process(delta: float) -> void:
 		_grip.position = _sway.offset.value.limit_length(0.14) * much
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_camera(delta)
-		view_rod.visible = not hands.finds.pulling and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)
@@ -1279,7 +1283,7 @@ func _process(delta: float) -> void:
 		if ship != null and deck.up:
 			_critter.pace = deck.pace.length()
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if _critter.swimming else 0.0)
-		_rod.visible = can_fish_in_water() and held == "rod"
+		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id)
 		_critter.asleep = asleep
 		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE

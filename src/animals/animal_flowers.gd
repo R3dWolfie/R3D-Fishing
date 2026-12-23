@@ -1,7 +1,7 @@
 class_name AnimalFlowers
 ## Uses the actual planted and wild flowers, with the same reach for flight and harvest.
 
-const SOURCES := ["planter", "greenhouse", "flower_bed", "pot", "vase", "rose_trellis", "arch", "frog_pond"] + Orchard.KINDS
+const SOURCES := ["planter", "greenhouse", "flower_bed", "pot", "vase", "rose_trellis", "arch", "frog_pond"] + Orchard.KINDS + DeckData.FLOWERY
 const REACH := AnimalHome.FLOWER_REACH
 const MAX_TARGETS := 8
 
@@ -50,6 +50,8 @@ static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3
 				var a := i * TAU / 5.0 + 0.28
 				_add(out, kinds, "water_lily", pose * Vector3(cos(a) * 0.55, 0.33, sin(a) * 0.47), origin)
 		_:
+			for at: Vector3 in DeckLife.flower_spots(p):
+				_add(out, kinds, "daisy", pose * at, origin)
 			_blossom(out, kinds, p, origin)
 
 

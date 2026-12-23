@@ -50,6 +50,7 @@ func choose(piece: String) -> void:
 
 
 func take(piece: String) -> void:
+	piece = DeckHands.as_last(piece)
 	if piece == kind and _wire_from == 0:
 		return
 	kind = piece
@@ -91,6 +92,7 @@ func run(aimed: Base.Piece) -> void:
 		return
 	if Controls.tapped("turn"):
 		_turns += 1
+		DeckHands.next_look(self)
 		_look_left = 0.0
 	_look_left -= get_physics_process_delta_time()
 	if _look_left <= 0.0:
@@ -99,8 +101,10 @@ func run(aimed: Base.Piece) -> void:
 			_aim_free()
 		else:
 			_aim_slot()
+	if DeckHands.rug(self):
+		return
 	_draw()
-	if Controls.tapped("reel"):
+	if DeckHands.laying(self) or Controls.tapped("reel"):
 		player.swing()
 		if why.is_empty():
 			why = base.build(kind, _cell, _dir, _pos, _yaw)
@@ -263,13 +267,13 @@ func _aim_free() -> void:
 			_pos.y = RacePieces.shelf_level(table, at.y) if table.kind == "trophy_shelf" else Base.top_of(table)
 	if kind == TidyData.CRAB and TidyHands.stand_by(self, at):
 		return
-	if WallSnap.place(self, kind, at):
+	if WallSnap.place(self, kind, at) or DeckHands.at_edge(self, kind, at):
 		return
 	var facing := player.yaw if kind in RacePieces.RIBBONS else player.yaw + PI
 	_yaw = snappedf(facing, PI / 4) + _turns * PI / 4
 	var base := player.world.base
 	why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
-	if why.is_empty():
+	if why.is_empty() or DeckSets.LIST.has(kind):
 		return
 	# Nudge it clear of walls and neighbours before giving up.
 	for step: Vector2 in NUDGES:
@@ -302,6 +306,8 @@ func _draw() -> void:
 	_ghost.visible = true
 	_mat.set_shader_parameter("tone", Color(0.45, 1.0, 0.85) if why.is_empty() else Color(1.0, 0.4, 0.35))
 	_ghost_mesh.basis = Basis.IDENTITY
+	if kind == "deck_rug":
+		_ghost_kind = ""               # it stretches while you drag it
 	match Pieces.LIST[kind].slot:
 		"free":
 			_ghost.global_transform = Transform3D(Basis(Vector3.UP, _yaw), _pos)
@@ -312,3 +318,4 @@ func _draw() -> void:
 			_ghost.global_transform = Transform3D(Basis.IDENTITY, Pieces.center(_cell))
 			if Pieces.role(kind) in ["stairs", "hatch"] or ShipDock.is_dock(kind):
 				_ghost_mesh.basis = Pieces.dir_basis(_dir)
+	DeckHands.ghost(self)

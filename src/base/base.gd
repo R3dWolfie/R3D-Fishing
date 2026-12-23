@@ -106,6 +106,7 @@ var _use_serial := 0
 var _use_pending: Dictionary = {}
 var room_requests := RoomRequests.new()
 var room_surfaces := RoomSurfaces.new()
+var deck := DeckLife.new()        # decks and piers: src/deck
 
 
 func _ready() -> void:
@@ -117,6 +118,9 @@ func _ready() -> void:
 	add_child(water)
 	room_surfaces.name = "RoomSurfaces"
 	add_child(room_surfaces)
+	deck.name = "Deck"
+	deck.base = self
+	add_child(deck)
 	animals.name = "Animals"
 	animals.base = self
 	add_child(animals)
@@ -155,6 +159,7 @@ func _clear_slots() -> void:
 
 func reset() -> void:
 	room_surfaces.clear()
+	deck.clear()
 	animals.clear_pieces()
 	_pet_fish_views.clear()
 	for p: Piece in pieces.values():
@@ -464,6 +469,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return RacePieces.why_not(self, kind, pos, yaw)
 	if kind in RacePieces.RIBBONS:
 		return RacePieces.why_ribbon(self, kind, pos, yaw)
+	if DeckSets.LIST.has(kind):
+		return deck.why_set(kind, pos, yaw, deck.way)
 	if info.slot == "free":
 		return _why_not_free(kind, pos, yaw)
 	if c.y > TOP_LEVEL:
@@ -473,6 +480,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var k := slot_key(kind, c, dir)
 	if slots.has(k):
 		return "Something is already there"
+	var deck_why := deck.why_site(kind, c, dir)
+	if not deck_why.is_empty():
+		return deck_why
 	var at := Pieces.center(c)
 	if ShipDock.is_dock(kind):
 		var why := _dock_site(kind, c, dir)
@@ -647,6 +657,8 @@ func under_sky(at: Vector3) -> bool:
 static func size_of(kind: String, d: Dictionary) -> Vector3:
 	if kind == "aquarium" and d.has("w"):
 		return Vector3(d.w + 0.1, Cute.STAND + d.h, d.d + 0.1)
+	if kind == "deck_rug":
+		return DeckData.size_of(kind, d)
 	if kind == "castle" and d.has("bits") and not d.bits.is_empty():
 		var far := Vector3i.ONE
 		for c: Vector3i in d.bits:
@@ -753,7 +765,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 			continue
 		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
-		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5):
+		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5) and not DeckLife.under_sail(kind, pos, yaw, half, p):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
 	if Pieces.role(kind_in(key(c, 1))) == "stairs":
 		return "The stairs are in the way"
@@ -781,7 +793,9 @@ func _surface_under(p: Vector3) -> float:
 	if is_room(c):
 		return Pieces.level_y(c.y)
 	if slots.has(key(c, 0)):
-		return Pieces.level_y(c.y)
+		var walk := piece_in(key(c, 0))
+		if walk == null or walk.kind != "walkway" or not DeckSkin.beside_planks(walk, p):
+			return Pieces.level_y(c.y)
 	return world.ground_at(p + Vector3(0, 0.6, 0))
 
 
@@ -851,7 +865,7 @@ func why_keep(id: int) -> String:
 		for f: Piece in pieces.values():
 			if Pieces.LIST[f.kind].slot == "free":
 				var c := Pieces.cell_of(f.pos + Vector3(0, 0.2, 0))
-				if c == p.cell and absf(f.pos.y - Pieces.level_y(c.y)) < 0.2:
+				if c == p.cell and absf(f.pos.y - Pieces.level_y(c.y)) < 0.2 or DeckLife.lies_on(f, p.cell):
 					return "The %s is standing on it" % Pieces.LIST[f.kind].name.to_lower()
 	if is_room(p.cell) and k.w == 1 and has_hatch(p.cell):
 		return "Take out the hatch first"
@@ -912,6 +926,7 @@ func ladders_near(p: Vector3) -> Array:
 					var at := Pieces.center(k)
 					var inward := Vector3(Pieces.DIRS[h.dir])
 					out.append([Vector2(at.x + inward.x * 0.35, at.z + inward.z * 0.35), at.y, inward])
+	deck.ladders_near(p, out)
 	return out
 
 
@@ -989,6 +1004,7 @@ func _update_holes() -> void:
 		m.set_shader_parameter("dug", _dug_map)
 		m.set_shader_parameter("doors", _door_map)
 	_update_wind_rooms()
+	deck.batches.settle()
 	for p: Piece in pieces.values():
 		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "greenhouse", "scarecrow", "turbine", "sea_glass_chime"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
 			continue
@@ -1087,6 +1103,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return animals.build(kind, pos, yaw)
 	if ShipDock.is_dock(kind):
 		return world.shipyard.place(kind, c, dir)
+	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
+		return deck.build(kind, c, dir, pos, yaw)
 	if kind == "dug" and Save.tool_for("pick").is_empty():
 		return "Digging takes a pickaxe"
 	if kind == "dug" and not Save.room_for({"stone": DUG_STONE}):
@@ -1254,7 +1272,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	if AnimalHome.managed(kind):
 		return
-	if kind in RacePieces.LIBRARY:
+	if kind in RacePieces.LIBRARY or DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
 		return
 	if not world.isles.island_build(peer, kind, c, pos, paid, from):
 		var level := c.y if Pieces.LIST[kind].slot != "free" else 0
@@ -1397,7 +1415,7 @@ func _request_remove(id: int) -> void:
 			return
 	if p != null and AnimalHome.managed(p.kind):
 		return
-	if p != null and (p.kind in Homely.NEW or p.kind in Cookbook.PIECES or FindData.PIECES.has(p.kind) or NeighbourPeople.own_piece(p.kind)) and not Homely.near(world.players.get(peer), p, Builder.REACH):
+	if p != null and (p.kind in Homely.NEW or p.kind in Cookbook.PIECES or DeckData.PIECES.has(p.kind) or FindData.PIECES.has(p.kind) or NeighbourPeople.own_piece(p.kind)) and not Homely.near(world.players.get(peer), p, Builder.REACH):
 		_refund.rpc_id(peer, {}, "Too far away")
 		return
 	var why := why_keep(id)
@@ -1491,10 +1509,13 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if what in Tidy.ACTIONS:                   # signs, baskets and barrels: src/tidy/tidy.gd
 		tidy.request(peer, p, who, what, with)
 		return
+	if what.begins_with("deck_"):
+		deck.request(peer, p, who, what, with)
+		return
 	if what in PackOrder.CHEST_ACTIONS:        # a chest's own order: src/ui/pack_order.gd
 		PackOrder.arrange_chest(self, p, who, peer, with)
 		return
-	if p != null and p.kind in RoomFurniture.PIECES:
+	if p != null and (p.kind in RoomFurniture.PIECES or DeckData.PIECES.has(p.kind)):
 		return
 	if p != null and AnimalHome.managed(p.kind):
 		return
@@ -1850,6 +1871,8 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 		var changed := false
 		if p.kind in ["planter", "compost_bin", "greenhouse"]:
 			changed = Garden.advance(self, p, seconds, growth)
+		elif p.kind == "drying_rack":
+			changed = deck.dry(p, seconds)
 		else:
 			changed = step and _advance(p, seconds * growth)
 		if changed or (tell_all and not p.data.is_empty() and not Trees.SECONDS.has(p.kind)):
@@ -2082,6 +2105,8 @@ func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		world.neighbours.built(pieces[id])
 	if loud:
 		Sfx.play_at("build", pieces[id].at(), 2.0, randf_range(0.9, 1.1), 45.0)
+	if loud and DeckData.PIECES.has(kind):
+		deck.batches.pop(pieces[id])
 	if loud and not ShipDock.is_dock(kind):
 		var n: Node3D = pieces[id].node
 		n.scale = Vector3.ONE * 0.9
@@ -2130,6 +2155,7 @@ func _remove(id: int) -> void:
 	power.forget_piece(p)
 	tidy.forget_piece(p)
 	room_surfaces.forget(id)
+	deck.forget(p)
 	_animated.erase(id)
 	_homely_effects.erase(id)
 	_making.forget(id)
@@ -2247,6 +2273,8 @@ func load_state(list: Array) -> void:
 	for p: Piece in pieces.values():
 		_model(p)
 	_update_holes()
+	if multiplayer.is_server():
+		deck.opened()
 	power.rebuild()
 	tidy.invalidate()                  # hooks lean with their piece, so after the models
 	world.racing.rebuild()
@@ -2264,9 +2292,11 @@ func _refresh_around(p: Piece) -> void:
 				var c := p.cell + Vector3i(dx, dl, dz)
 				for s in 2:
 					var n := piece_in(key(c, s))
-					if n != null and n != p and Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"]:
+					if n != null and n != p and (Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"] or n.kind == "landing"):
 						_model(n)
 	room_surfaces.around(self, p)
+	if Pieces.role(p.kind) in DeckSkin.OVER:
+		DeckSkin.shade_below(self, p.cell)
 	_update_holes()
 
 
@@ -2344,6 +2374,13 @@ func _model(p: Piece) -> void:
 		add_child(root)
 		_dress(p)
 		return
+	if DeckData.PIECES.has(p.kind):
+		deck.furnish(p, root, body)
+		if p.kind == "walkway":
+			_legs(p, root, MAX_LEG, 0.6)
+		add_child(root)
+		_dress(p)
+		return
 	if AnimalHome.managed(p.kind):
 		AnimalView.furnish(self, p, root, body)
 		add_child(root)
@@ -2362,14 +2399,16 @@ func _model(p: Piece) -> void:
 			if p.kind == "glass_floor":
 				Homely.furnish(self, p, root, body)
 			else:
-				_mesh(root, Pieces.plain("floor"))
+				DeckSkin.floor_piece(self, p, root)
 			_block(body, Vector3(0, -0.08, 0), Vector3(3, 0.16, 3))
 			_legs(p, root, MAX_LEG)
 			_banks(p, root, body)
 		"hatch":
 			var metal := is_pod(p.cell)
-			var m := _mesh(root, Pieces.plain("hatch_metal" if metal else "hatch"))
-			m.basis = Pieces.dir_basis(p.dir)
+			if metal:
+				_mesh(root, Pieces.plain("hatch_metal")).basis = Pieces.dir_basis(p.dir)
+			else:
+				DeckSkin.hatch_piece(self, p, root)
 			var rim := 1.5 - Pieces.HOLE
 			for s: float in [-1.0, 1.0]:
 				_block(body, Vector3(s * (Pieces.HOLE + rim * 0.5), -0.08, 0), Vector3(rim, 0.16, 3))
@@ -2387,12 +2426,12 @@ func _model(p: Piece) -> void:
 					pool.position.y = -0.25
 					pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"wall", "window":
-			_mesh(root, Pieces.plain(p.kind))
+			DeckSkin.put(self, root, DeckSkin.wall(p.kind, root.rotation.y > 0.1))
 			_block(body, Vector3(0, 1.25, 0), Vector3(3, 2.5, 0.16))
 			if p.kind == "window":
 				_mesh(root, Pieces.plain("window_pane"), _glass)
 		"door":
-			_mesh(root, Pieces.plain("door"))
+			DeckSkin.put(self, root, DeckSkin.wall("door", root.rotation.y > 0.1))
 			for s: float in [-1.0, 1.0]:
 				_block(body, Vector3(s * 1.06, 1.1, 0), Vector3(0.88, 2.2, 0.16))
 			_block(body, Vector3(0, 2.35, 0), Vector3(3, 0.3, 0.16))
@@ -2405,7 +2444,7 @@ func _model(p: Piece) -> void:
 			p.parts["leaf"] = hinge
 			hinge.rotation.y = 1.75 if p.data.get("open", false) else 0.0
 		"rail":
-			_mesh(root, Pieces.plain("rail"))
+			DeckSkin.put(self, root, DeckSkin.rail(root.rotation.y > 0.1))
 			_block(body, Vector3(0, 0.5, 0), Vector3(3, 1.0, 0.14))
 		"fence":
 			_mesh(root, Pieces.plain("fence"))
@@ -2419,7 +2458,10 @@ func _model(p: Piece) -> void:
 			var on_floor := slots.has(key(p.cell, 0))
 			p.parts["paper_shape"] = 0 if on_floor else 1
 			var model := p.kind if on_floor else p.kind + "_long"
-			_mesh(root, Pieces.plain(model)).basis = turn
+			if p.kind == "stairs":
+				DeckSkin.put(self, root, DeckSkin.stairs(not on_floor)).basis = turn
+			else:
+				_mesh(root, Pieces.plain(model)).basis = turn
 			var slope := atan2(Pieces.LEVEL, Pieces.STAIR_RUN)
 			var from := 0.0 if on_floor else -0.5
 			var mid := (from + 1.0) * 0.5
@@ -2438,7 +2480,7 @@ func _model(p: Piece) -> void:
 			if p.kind == "skylight":
 				Homely.furnish(self, p, root, body, mask)
 			else:
-				_mesh(root, mesh).set_instance_shader_parameter("snow_cap", true)    # seasons
+				DeckSkin.put(self, root, DeckSkin.roof(mask)).set_instance_shader_parameter("snow_cap", true)    # seasons
 			var shape := ConcavePolygonShape3D.new()
 			shape.backface_collision = true
 			shape.set_faces(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
@@ -2583,7 +2625,7 @@ func _model(p: Piece) -> void:
 
 
 ## Legs down to the ground, unless something below already carries this piece.
-func _legs(p: Piece, root: Node3D, longest: float) -> void:
+func _legs(p: Piece, root: Node3D, longest: float, spread := 1.36) -> void:
 	var below := p.cell - Vector3i(0, 1, 0)
 	if slots.has(key(below, 0)) or slots.has(key(below, 1)):
 		return
@@ -2593,14 +2635,15 @@ func _legs(p: Piece, root: Node3D, longest: float) -> void:
 	var at := Pieces.center(p.cell)
 	if at.y - world.ground_at(at + Vector3(0, 0.6, 0)) > longest:
 		return
-	for x: float in [-1.36, 1.36]:
-		for z: float in [-1.36, 1.36]:
+	for x: float in [-spread, spread]:
+		for z: float in [-spread, spread]:
 			var ground := world.ground_at(Vector3(at.x + x, at.y + 0.3, at.z + z))
 			var tall := at.y - ground + 0.3
 			if tall > 0.35:
-				var leg := _mesh(root, Pieces.plain("post"))
+				var leg := DeckSkin.put(self, root, DeckSkin.leg())
 				leg.position = Vector3(x, -0.1, z)
 				leg.scale = Vector3(1, minf(tall, longest + 5.0), 1)
+				leg.set_instance_shader_parameter("deck_rim", Vector4(-1, 0, 2.0 if ground < -0.1 else 0.0, 0))
 
 
 ## Where a floor is set into a slope: low stone walls that hold the earth back.
@@ -2825,6 +2868,9 @@ func _dress(p: Piece) -> void:
 	p.parts["was"] = d.duplicate()
 	_paint(p)
 	room_surfaces.dress(self, p)
+	if DeckData.PIECES.has(p.kind):
+		deck.dress(p, was)
+		return
 	if p.kind in RoomFurniture.PIECES:
 		RoomFurniture.dress(p, was)
 		return
@@ -2981,7 +3027,7 @@ func _paint(p: Piece) -> void:
 	if p.kind in RoomFurniture.PIECES:
 		RoomFurniture.paint(p, color, trim if split else color)
 	for mi: MeshInstance3D in p.node.find_children("*", "MeshInstance3D", true, false):
-		if mi.material_override == _wood and not mi.get_meta("keep_color", false):
+		if (mi.material_override == _wood or mi.material_override == DeckSkin.material()) and not mi.get_meta("keep_color", false):
 			mi.set_instance_shader_parameter("paint", color)
 			if split:
 				RoomPaint.apply(mi, p.kind, trim)

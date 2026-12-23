@@ -95,7 +95,7 @@ func _draw() -> void:
 	elif a.state == Angler.State.FIGHT:
 		_draw_fight(Vector2(mid, low * 0.76), a)
 	elif a.state == Angler.State.WAIT and me.line == Player.Line.BITE:
-		_text(Vector2(mid - 160, low * 0.56), Controls.say("LMB  Hook"), 25, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 320)
+		_text(Vector2(mid - 160, low * 0.56), Controls.say(DeckHands.bite_words(a)), 25, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 
 func _draw_fight(at: Vector2, a: Angler) -> void:

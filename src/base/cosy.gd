@@ -22,9 +22,9 @@ const WANTS := {
 ## On the Willow nothing hangs on the walls, so a window does instead.
 const WANTS_ABOARD := {"walls": "a window"}
 const LIGHTS := NeighbourRoom.LIGHTS + ["paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP]
-const TABLES := ["table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
+const TABLES := ["cove_table", "table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
 const FIRES := ["fireplace", "stove", DeepData.KETTLE]
-const SOFT := ["rug", "cushion_table"]
+const SOFT := ["rug", "cushion_table", "deck_rug", "floor_cushions"]
 const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",
 	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign"]
 const GREEN := NeighbourRoom.PLANTS + ["wall_plant"]
@@ -203,6 +203,9 @@ static func clock_words(part: float) -> String:
 
 ## What each home piece is for, where the build menu had nothing to say.
 const ABOUT := {
+	"floor": "Boards to stand on, on legs over the water. Hold the button to lay a row",
+	"rail": "Keeps you from falling in. Hold the button to do a whole side",
+	"roof": "Finds its own slope and joins the next one. Paint it any flower colour",
 	"round_window": "A window in a brass ring",
 	"glass_wall": "A whole wall of glass",
 	"half_wall": "Waist high. Small things stand on top",
@@ -239,7 +242,7 @@ const ABOUT := {
 	"hammock": "E to lie down and sway",
 	"porch_swing": "E to sit and swing",
 	"wind_chime": "Rings in the wind",
-	"parasol": "Shade over a deck chair",
+	"parasol": "Shade over a deck chair. E opens and closes it",
 	"deck_chair": "E to sit in the sun",
 	"hot_tub": "E to sit in the warm water",
 	"bird_house": "Birds come and go",

@@ -60,7 +60,7 @@ func _matrix() -> void:
 			if not RoomFinishes.supported(p, side):
 				continue
 			var floor_pattern := RoomFinishes.floor_face(p, side)
-			for style in (range(16, 28) if floor_pattern else range(16)):
+			for style in (range(16, 31) if floor_pattern else range(16)):
 				_coat(p, side, style)
 				var finish := RoomFinishes.on_face(p, side).x
 				var face := Vector2i(p.id, side)
@@ -74,7 +74,7 @@ func _matrix() -> void:
 		if wall:
 			good = good and RoomFinishes.pattern(RoomFinishes.on_face(p, 0).x) == 15 and RoomFinishes.pattern(RoomFinishes.on_face(p, 1).x) == 15
 	check(good and wall_count == 192, "16 patterns on both faces of each of six wall types (%d coats)" % wall_count)
-	check(good and other_count == 228, "all floor and ceiling patterns on decks, glass, hatches, stairs, ramps, rooms and roofs (%d coats)" % other_count)
+	check(good and other_count == 249, "all floor and ceiling patterns on decks, glass, hatches, stairs, ramps, rooms and roofs (%d coats)" % other_count)
 	var count := 0
 	for group: Variant in b.room_surfaces._batches.values():
 		count += group.drawing.multimesh.visible_instance_count

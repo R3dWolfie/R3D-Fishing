@@ -35,6 +35,12 @@ const REMARKS := {
 	"stove": "Something good happens at that stove. I can tell from the pans.",
 	"compost_bin": "A compost bin. The garden's savings account.",
 	"well": "A well. You can tell a place is staying when it has one of those.",
+	"cove_picnic": "Four places at that table. I counted twice, in case one was for me.",
+	"deck_bed": "A bed out in the open. I'd only close one eye, for the view.",
+	"flower_rail": "Flowers on the railing. Now even the edge is a nice place to be.",
+	"rod_holder": "So the rod does the waiting and you do the sitting. Clever.",
+	"bait_hut": "I said hello to the little hut. The fish seem to like it better than I do.",
+	"flag_post": "I check that flag every morning. It has never once been wrong about the wind.",
 }
 
 var neighbours: Neighbours

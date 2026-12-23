@@ -107,17 +107,20 @@ func _solid_box(center: Vector3, size: Vector3, turn := Basis.IDENTITY) -> void:
 
 func _pier() -> void:
 	var kit := MeshKit.new()
+	DeckSkin._face(kit, DeckSkin.Face.WOOD)
 	var wood := [Color("b98a5c"), Color("a87a50"), Color("c4986a"), Color("9d7049")]
 	var z := PIER_START
 	while z > PIER_END:
 		kit.box(Vector3(_rng.randf_range(-0.05, 0.05), DECK - 0.08, z - 0.25), Vector3(PIER_HALF * 2 + _rng.randf_range(0.02, 0.14), 0.14, 0.45), wood[_rng.randi() % 4])
 		z -= 0.5
 	z = PIER_START - 1.0
+	DeckSkin._face(kit, DeckSkin.Face.POST)              # green at the waterline, like the legs of a deck
 	while z >= PIER_END + 0.1:
 		for x: float in [-PIER_HALF + 0.1, PIER_HALF - 0.1]:
 			var ground := terrain.height(x, z)
 			kit.rod(Vector3(x, maxf(ground - 0.5, -18.0), z), Vector3(x, DECK + 0.45, z), 0.17, 0.14, 6, Color("7a5638"))
 		z -= 6.0
+	DeckSkin._face(kit, DeckSkin.Face.WOOD)
 	for x: float in [-PIER_HALF + 0.15, PIER_HALF - 0.15]:
 		kit.box(Vector3(x, DECK - 0.25, (PIER_START + PIER_END) * 0.5), Vector3(0.15, 0.2, PIER_START - PIER_END), Color("86603f"))
 	for ladder: Array in LADDERS:
@@ -138,7 +141,9 @@ func _pier() -> void:
 	var post := Vector3(PIER_HALF - 0.1, DECK, PIER_END + 0.4)
 	kit.rod(post, post + Vector3(0, 2.6, 0), 0.08, 0.06, 5, Color("5b4636"))
 	kit.rod(post + Vector3(0, 2.6, 0), PIER_HINGE, 0.055, 0.045, 5, Color("5b4636"))
-	_show(kit)
+	var pier := _show(kit)
+	pier.material_override = DeckSkin.material()         # so it gets wet and snowed on with the decks beside it
+	pier.set_instance_shader_parameter("deck_rim", Vector4(0, 0, 2, 0))
 	_solid_box(Vector3(0, DECK - 0.1, (PIER_START + PIER_END) * 0.5), Vector3(PIER_HALF * 2, 0.2, PIER_START - PIER_END))
 	var lantern := MeshKit.new()
 	lantern.rod(Vector3.ZERO, Vector3(0, -0.46, 0), 0.023, 0.023, 6, Color("5b4636"))

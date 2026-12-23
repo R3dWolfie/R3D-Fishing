@@ -31,7 +31,7 @@ static func is_dock(kind: String) -> bool:
 
 ## On the water, with a walkway behind it.
 static func on_surface(kind: String) -> bool:
-	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT
+	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT or kind == "landing"
 
 
 ## Which ship is built here and fits in here.

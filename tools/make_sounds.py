@@ -399,3 +399,27 @@ def tidy():
 
 
 tidy()
+
+
+def decks():
+    """Piers and decks: the big brass bell, the little one on a rod, and an umbrella going up."""
+    r = np.random.default_rng(29)
+    x = t(2.6); bell = np.zeros(len(x))
+    for ratio, loud, last in ((0.5, 0.45, 1.05), (1.0, 1.0, 0.8), (1.19, 0.5, 0.5), (1.5, 0.35, 0.42), (2.0, 0.42, 0.32), (2.74, 0.2, 0.16), (3.76, 0.1, 0.09)):
+        bell += loud * np.sin(2 * np.pi * 523.3 * ratio * x + ratio) * env(x, 0.003, last)
+    again = np.zeros(len(x)); i = int(SR * 0.42)
+    again[i:] = bell[:len(x) - i] * 0.55
+    save("pier_bell", bell + again, 0.55)
+    x = t(1.1); small = np.zeros(len(x))
+    for k in range(7):
+        at = 0.02 + 0.105 * k + r.uniform(0, 0.02); y = t(0.34); i = int(SR * at)
+        hz = 2093.0 if k % 2 == 0 else 2349.3
+        small[i:i + len(y)] += (1.0 - 0.09 * k) * (np.sin(2 * np.pi * hz * y) + 0.3 * np.sin(2 * np.pi * hz * 2.4 * y) * np.exp(-y / 0.03)) * env(y, 0.002, 0.085)
+    save("rod_bell", small, 0.5)
+    x = t(0.6); swish = band(r.uniform(-1, 1, len(x)), 220, 1900) * np.sin(np.pi * np.minimum(1, x / 0.34)) ** 2
+    y = t(0.16); i = int(SR * 0.27); puff = np.zeros(len(x))
+    puff[i:i + len(y)] = 1.3 * sweep(y, 190, 90) * env(y, 0.004, 0.045) + 0.5 * band(r.uniform(-1, 1, len(y)), 500, 2600) * env(y, 0.002, 0.02)
+    save("umbrella", norm(swish) * 0.5 + puff, 0.5)
+
+
+decks()

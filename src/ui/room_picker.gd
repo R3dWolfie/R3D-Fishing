@@ -50,7 +50,7 @@ static func _grid(col: VBoxContainer) -> GridContainer:
 
 static func _patterns(panel: Panels, col: VBoxContainer, index: int, selected: int) -> void:
 	var grid := _grid(col)
-	for id in (range(16, 28) if index == 1 else range(16)):
+	for id in (range(16, 31) if index == 1 else range(16)):
 		var finish := RoomHands.chosen(index) if selected == id else RoomFinishes.pack(id, RoomFinishes.PALETTES[id])
 		var button := UiKit.button("", UiKit.SEA if selected == id else Color("947761"))
 		button.custom_minimum_size = Vector2(191, 88)

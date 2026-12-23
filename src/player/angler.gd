@@ -51,6 +51,7 @@ var _tapped_on := false          # with tap to reel
 var in_two := false              # our fish has come apart just now
 var _caved := false
 var _entry := Vector3.ZERO
+var parked := 0               # the rod holder our rod stands in: src/deck/deck_hands.gd
 var pool: Variant = null      # middle of the moon pool we're fishing through, if any
 
 
@@ -59,6 +60,8 @@ func _shoal() -> Shoal:
 
 
 func cancel() -> void:
+	if parked != 0 and state == State.WAIT:
+		return                       # it stands in its holder, whatever we do
 	if state == State.FIGHT and fish >= 0:
 		_shoal().request_release.rpc_id(1, fish)
 	_reset()
@@ -70,6 +73,9 @@ func _reset() -> void:
 	followed = false
 	fight = null
 	_bite_left = 0.0
+	if parked != 0:
+		player.world.base.ask(parked, "deck_unpark")
+		parked = 0
 	pool = null
 	player.line = Player.Line.NONE
 	player.view_rod.prism_light(PRISM_IDLE)
@@ -82,6 +88,9 @@ func max_depth() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if parked != 0:
+		DeckHands.watch(self, delta)
+		return
 	if not player.can_fish_aboard():
 		if state != State.IDLE:
 			cancel()
@@ -194,14 +203,14 @@ func _wait(delta: float) -> void:
 		if _bite_left <= 0.0:
 			player.line = Player.Line.OUT
 			message.emit("It got away")
-	if Controls.tapped("reel"):
+	if parked == 0 and Controls.tapped("reel"):
 		if _bite_left > 0.0 and fish >= 0:
 			_shoal().request_hook.rpc_id(1, fish)
 			_begin_fight()
 		else:
 			Sfx.play("reel", -8.0)
 			_reset()
-	elif player.global_position.distance_to(b) > 45.0:
+	elif parked == 0 and player.global_position.distance_to(b) > 45.0:
 		_reset()
 
 
@@ -243,7 +252,7 @@ func nibble() -> void:
 	if state != State.WAIT:
 		return
 	player.bobber.y -= 0.12
-	player.kick.x -= 0.012
+	player.kick.x -= 0.012 if parked == 0 else 0.0
 	Sfx.play_at("tick", player.bobber, 2.0, 0.8)
 	nibbled.emit()
 
@@ -258,6 +267,10 @@ func bite(id: int, kind: int, kilos: float) -> void:
 	if _rod.get("special", "") == "prism":
 		player.view_rod.prism_light(FishDB.get_species(kind).get("shine", PRISM_IDLE))
 	player.line = Player.Line.BITE
+	if parked != 0:
+		_bite_left = DeckData.HOLDER_BITE
+		player.world.base.ask(parked, "deck_bite")
+		return
 	player.kick.x -= 0.05
 	Sfx.play("bite", -2.0)
 
