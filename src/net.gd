@@ -10,7 +10,7 @@ signal joined(id: int, who: String)
 signal left(id: int, who: String)
 
 const PORT := 9894
-const VERSION := 13
+const VERSION := 14
 const SITE := "fishing.r3dwolfie.com"      # its public server is joined through the website
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
