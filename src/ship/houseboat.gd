@@ -138,6 +138,11 @@ static func _use(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dict
 				base._wake.rpc_id(peer)
 			else:
 				yard._result(peer, 0, "You wake up here from now on. Sleep when it's dark")
+		"gift":                        # records, tea and the winter tree: src/gifts
+			var no := GiftThings.request_aboard(yard, ship, room, peer, receipt, data)
+			if no:
+				yard._result(peer, receipt, no)
+				return
 		"get_up":
 			base.sleepers.erase(peer)
 			base._nodded.rpc(base.sleepers.size(), yard.world.players.size())

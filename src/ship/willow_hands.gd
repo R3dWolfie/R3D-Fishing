@@ -226,6 +226,8 @@ static func _use(hands: Hands, ship: Ship, room: Cabin.Room) -> bool:
 	var go := Controls.tapped("interact")
 	var d := room.data
 	var info: Dictionary = Pieces.LIST[room.kind]
+	if GiftThings.has(room.kind) and GiftThings.use_aboard(hands, ship, room, go):
+		return true
 	match room.kind:
 		"door":
 			hands.prompt = "E  Close" if d.get("open", false) else "E  Open"

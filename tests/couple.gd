@@ -603,7 +603,7 @@ func _against_the_back() -> void:
 	var feet := INF
 	var id := 900
 	for kind: String in Snug.WIDE:
-		if not Pieces.LIST.has(kind):
+		if not Pieces.LIST.has(kind) or kind == ReefHome.WINDOW:      # its back is the open room: tests/gifts_stage.gd bubble
 			continue
 		world.base._add(id, kind, Vector3i.ZERO, 0, PIER + Vector3(0, 0, -20), 0.0, {}, false)
 		await wait(0.1)

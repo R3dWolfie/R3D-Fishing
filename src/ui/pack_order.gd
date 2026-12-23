@@ -43,7 +43,7 @@ static func _work_out(item: String) -> int:
 	for key: String in ["food", "ingredient", "tin", "bake", "dish", "pan_load"]:
 		if info.has(key):
 			return FOOD
-	if place or ShipLooks.ITEMS.has(item):
+	if place or ShipLooks.ITEMS.has(item) or item == Present.BOX or info.has("present"):
 		return HOME
 	return MATERIALS
 

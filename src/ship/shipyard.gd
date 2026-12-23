@@ -218,6 +218,7 @@ func _answer(receipt: int, why: String, got: Dictionary) -> void:
 static func _good_items(value: Variant, slots: int, allow_missing := false) -> bool:
 	if value is not Dictionary or value.size() > slots:
 		return false
+	Present.meet(value)
 	for key: Variant in value:
 		if key is not String or key.is_empty() or key.length() > 64 or (not allow_missing and not Items.LIST.has(key)) or Items.is_gear(key) or key == "glow_bait":
 			return false

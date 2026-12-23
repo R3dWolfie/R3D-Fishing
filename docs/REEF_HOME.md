@@ -26,7 +26,7 @@ There's always air in a room. While you hold one, a line in the middle says why 
 | Sea door | One more way in | Rooms under water |
 | Splash chute | Slides you out into the sea, and draws you back in | Rooms under water |
 | Big dome | A great hall, as wide as three pods | The big dome, $260 |
-| Bubble window | A soft seat out among the fish | A seat in the sea, $85 |
+| Bubble window | A soft seat for two out among the fish | A seat in the sea, $85 |
 | Fish feeder | Put food in and fish come. Traps within 12 m fill twice as fast | A seat in the sea |
 | Home lantern | A light on a line. The lights of a row run towards your door | The way home, $140 |
 | Bell line | A bell of air that rides to the surface and back, for two | The way home |
@@ -37,6 +37,7 @@ Pieces from the other tabs work down here too. A **hatch** in a room's floor is 
 
 ![A splash chute](reef_home/chute.webp)
 ![Inside a dome](reef_home/dome_in.webp)
+![Two in a bubble window](presents/bubble.webp)
 
 ## How deep
 

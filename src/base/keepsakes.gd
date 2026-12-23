@@ -44,7 +44,7 @@ static func count(data: Dictionary) -> int:
 ## Anything from the pack with a shape: finds, crops, flowers, charms, honey, bakes. Not fish
 ## (they have the trophy board and tanks) and not tools.
 static func can_keep(item: String) -> bool:
-	return Items.LIST.has(item) and not item.begins_with("catch:") and not item.begins_with("fish:") \
+	return Items.LIST.has(item) and not Present.is_one(item) and not item.begins_with("catch:") and not item.begins_with("fish:") \
 		and not Items.is_gear(item) and not Items.TOOLS.has(item) and item != AnimalHome.BASKET
 
 

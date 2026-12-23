@@ -29,8 +29,8 @@ const SWING_PIVOT := 2.11
 const HAMMOCK_PIVOT := 1.27
 const FACE := Vector3(0, 1.67, 0.213)
 const WATER := 0.68
-const SEAT_IN := {"sofa": 0.02, "hammock": 0.04, "porch_swing": 0.06, "deck_chair": 0.01, "hot_tub": 0.32}
-const SEAT_EXIT := {"sofa": 0.98, "hammock": 0.88, "porch_swing": 1.0, "deck_chair": 1.17, "hot_tub": 1.63}
+const SEAT_IN := {"sofa": 0.02, "hammock": 0.04, "porch_swing": 0.06, "deck_chair": 0.01, "hot_tub": 0.32, CosyCorner.CHAIR: 0.02, CosyCorner.NEST: 0.16}
+const SEAT_EXIT := {"sofa": 0.98, "hammock": 0.88, "porch_swing": 1.0, "deck_chair": 1.17, "hot_tub": 1.63, CosyCorner.CHAIR: 1.02, CosyCorner.NEST: 1.16}
 const STONE_STEPS: Array[Vector3] = [Vector3(-0.13, 0.03, -0.92), Vector3(0.12, 0.035, 0), Vector3(-0.1, 0.03, 0.91)]
 const HOT_COL := Color("67b9b3")
 const POND_COL := Color("528d85")
@@ -1242,9 +1242,9 @@ static func seat_pose(p: Base.Piece, world: World) -> Vector3:
 	var spot := Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, SEAT_IN.get(p.kind, RoomFurniture.SEAT_IN.get(p.kind, 0.0)))
 	if p.kind == "cushion_table":
 		spot.y = 0.0
-	if p.kind in ["porch_swing", "hammock"]:
-		var hammock := p.kind == "hammock"
-		var pivot := HAMMOCK_PIVOT if hammock else SWING_PIVOT
+	if p.kind in ["porch_swing", "hammock", CosyCorner.CHAIR]:
+		var hammock := p.kind != "porch_swing"
+		var pivot := CosyLooks.SWING if p.kind == CosyCorner.CHAIR else (HAMMOCK_PIVOT if hammock else SWING_PIVOT)
 		var amplitude := 0.037 if hammock else 0.084
 		var at := p.pos + Vector3.UP * 0.65
 		var strength := Wind.sample(p.pos, Wind.weather(Clock.now, Clock.DAY), world.wind_sheltered(at)).length()

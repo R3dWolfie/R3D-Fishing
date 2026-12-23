@@ -21,15 +21,15 @@ const WANTS := {
 }
 ## On the Willow nothing hangs on the walls, so a window does instead.
 const WANTS_ABOARD := {"walls": "a window"}
-const LIGHTS := NeighbourRoom.LIGHTS + [CafeData.LANTERN]
+const LIGHTS := NeighbourRoom.LIGHTS + [CafeData.LANTERN, WinterTree.KIND, CosyCorner.LIGHTS]
 const TABLES := ["cove_table", "table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
-const FIRES := ["fireplace", "stove", KitchenRules.LONG, DeepData.KETTLE, SeaPower.BASKET]
-const SOFT := ["rug", "cushion_table", "deck_rug", "floor_cushions"]
+const FIRES := ["fireplace", "stove", KitchenRules.LONG, DeepData.KETTLE, SeaPower.BASKET, CosyCorner.TEA]
+const SOFT := ["rug", "cushion_table", "deck_rug", "floor_cushions", CosyCorner.NEST]
 const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",
-	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign"]
-const GREEN := NeighbourRoom.PLANTS + ["wall_plant", "grow_shelf"]
+	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign", CosyCorner.CLOCK, CosyCorner.WREATH]
+const GREEN := NeighbourRoom.PLANTS + ["wall_plant", "grow_shelf", WinterTree.KIND]
 const KEEPSAKES := ["trophy", "tank", "aquarium", "figurine", "bookshelf", "book_ledge", "plush", "tugboat",
-	"music_box", "sea_glass_chime", "keepsake_shelf", CafeData.TANK, NightGlobe.KIND]
+	"music_box", "sea_glass_chime", "keepsake_shelf", CafeData.TANK, CosyCorner.RECORDS, CosyCorner.BOTTLE, NightGlobe.KIND]
 const WINDOWS := ["window", "round_window", "glass_wall"]
 ## What NeighbourRoom says when the space around a bed isn't a room yet.
 const OPEN := ["The room needs a floor", "It needs a roof over the bed", "A wall is missing around the room", "The room needs a roof"]

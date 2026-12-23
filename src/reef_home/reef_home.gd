@@ -30,7 +30,7 @@ const PIECES := {
 	"big_dome": {"name": "Big dome", "tab": TAB, "slot": "volume", "cost": {"copper": 10, "glass": 16, "rope": 2}, "about": "A great hall, as wide as three pods. Brings its own way in"},
 	"sea_door": {"name": "Sea door", "tab": TAB, "slot": "edge", "cost": {"copper": 2, "rope": 1}, "about": "One more way in. Swim right through it"},
 	"splash_chute": {"name": "Splash chute", "tab": TAB, "slot": "edge", "cost": {"copper": 2, "glass": 3, "rope": 1}, "about": "Slides you out into the sea, and draws you back in"},
-	"bubble_window": {"name": "Bubble window", "tab": TAB, "slot": "edge", "cost": {"copper": 1, "glass": 3, "fibre": 4}, "seat": 0.46, "about": "A soft seat out among the fish"},
+	"bubble_window": {"name": "Bubble window", "tab": TAB, "slot": "edge", "cost": {"copper": 1, "glass": 3, "fibre": 4}, "seat": 0.46, "about": "A soft seat for two out among the fish"},
 	"fish_feeder": {"name": "Fish feeder", "tab": TAB, "slot": "free", "cost": {"plank": 2, "rope": 1, "copper": 1}, "size": Vector3(0.9, 1.7, 0.9), "wet": true, "about": "Put food in and fish come. Traps near it fill faster"},
 	"home_lantern": {"name": "Home lantern", "tab": TAB, "slot": "free", "cost": {"glass": 1, "copper": 1, "rope": 1}, "size": Vector3(0.6, 2.6, 0.6), "wet": true, "about": "A light on a line. Put a few on your way home"},
 	"bell_line": {"name": "Bell line", "tab": TAB, "slot": "free", "cost": {"copper": 6, "glass": 4, "rope": 6, "gear": 2}, "size": Vector3(1.9, 2.5, 1.9), "wet": true, "about": "A bell of air that rides up to the surface and back"},

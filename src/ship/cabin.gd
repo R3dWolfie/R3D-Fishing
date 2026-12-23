@@ -24,7 +24,7 @@ const FEET := 0.2
 const HOLDS := ["chest", "parts_shelf"]
 ## Pieces that need the ground, the garden or the sea under them.
 const ASHORE := ["planter", "barrel", "water_tank", "sun_still", "kettle_still", "water_filter", "compost_bin", "scarecrow",
-	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + CafeData.KINDS + [KitchenRules.LONG]
+	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + CafeData.KINDS + [KitchenRules.LONG, Present.KIND, CosyCorner.CHAIR, CosyCorner.LIGHTS, CosyCorner.BOTTLE]
 const FIRE := ["campfire", "kiln", "sunfurnace"]
 ## Where the light sits, its colour, reach and strength, and whether it starts lit.
 const LIGHTS := {
@@ -35,6 +35,7 @@ const LIGHTS := {
 	"garden_light": [Vector3(0, 0.45, 0), Color("ffd9a0"), 4.0, 0.8, true],
 	"stove": [Vector3(0, 0.55, 0.45), Color("ff9a52"), 5.0, 1.3, false],
 	"fireplace": [Vector3(0, 0.55, 0.45), Color("ff9a52"), 6.5, 1.6, false],
+	WinterTree.KIND: [Vector3(0, 0.9, 0.7), Color("ffd49a"), 3.4, 0.5, true],
 }
 const MOST_LIGHTS := 6
 const HELM_SEE := 0.5              # how see-through the roofs get for whoever steers
@@ -361,6 +362,8 @@ func why_keep(id: int) -> String:
 	var room: Room = rooms.get(id)
 	if room == null:
 		return "It's already gone"
+	if room.kind == WinterTree.KIND and WinterTree.count(room.data) > 0:
+		return "Take the things off the tree first"
 	if room.kind in HOLDS and not room.data.get("items", {}).is_empty():
 		return "Empty it first"
 	if room.kind in EDGES:
@@ -457,6 +460,7 @@ func load_rows(list: Variant) -> void:
 		room.pos = Vector3.ZERO if grid else row[3]
 		room.yaw = row[4]
 		room.data = row[5]
+		Present.meet(room.data.get("items"))
 		rooms[id] = room
 		if grid:
 			slots[room.slot] = id
@@ -535,6 +539,7 @@ func _draw(room: Room, solid: Merge, glass: Merge) -> void:
 		return
 	var turn := Transform3D(Basis(Vector3.UP, room.yaw), room.pos)
 	solid.add(Pieces.sample(kind), turn)
+	GiftThings.aboard(room, solid, turn)       # what hangs on the winter tree, the record on its plate
 	var info: Dictionary = Pieces.LIST[kind]
 	if LIGHTS.has(kind):
 		var bulb: Array = LIGHTS[kind]

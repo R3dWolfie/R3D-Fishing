@@ -48,7 +48,8 @@ static func offers() -> Array[String]:
 	return out
 
 
-static func _slot(panel: Panels, item: String) -> Button:
+## `act` is what a click does; holding it out when nothing else is said.
+static func _slot(panel: Panels, item: String, act := Callable()) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(SLOT, SLOT)
 	b.add_theme_stylebox_override("normal", UiKit.box(Color("e6d8b4"), Color("c9b78c")))
@@ -71,7 +72,7 @@ static func _slot(panel: Panels, item: String) -> Button:
 	if item.begins_with("catch:"):
 		about += ", %s" % Hud.kilos(HandOver._weight(item))
 	b.mouse_entered.connect(panel._tell.bind(about))
-	b.pressed.connect(func() -> void:
+	b.pressed.connect(act if act.is_valid() else func() -> void:
 		panel.close()
 		panel.world.together.hand_over.offer(panel.world.me, item, 1))
 	return b

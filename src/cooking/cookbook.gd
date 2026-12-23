@@ -16,12 +16,13 @@ const FOODS := {
 	# From the sea farm: SeaFood.
 	"noodle_kelp": Color("d9b24a"), "sea_grapes": Color("6fd0a4"), "pearl_barley": Color("ffdfe6"),
 	"roe": Color("ffae5a"),
+	"kettle_mint": Color("8fc49a"),                    # from the islanders: IsleCraft
 }
 const PREP_PAN := "prep_pan"
 const PAN_RECIPE := {"at": "workbench", "gives": PREP_PAN, "cost": {"copper": 1, "plank": 1}}
 const FUEL := {"wood": 48.0, "charcoal": 105.0, "kelp": 48.0}
 ## Dishes you drink more than eat: this much more water, and half the food.
-const DRINKS := {"lemon_tea": 30}
+const DRINKS := {"lemon_tea": 30, "mint_tea": 30}
 
 # Name, vessel, exact ingredients, buff, serving shape, main colour, garnish.
 const DISHES := {
@@ -55,6 +56,7 @@ const DISHES := {
 	"honey_radishes": ["Honey radishes", "pan", ["radish", "honey"], "legs", "batons", "e5506b", "ecad3f"],
 	"corn_fritters": ["Corn fritters", "pan", ["sweetcorn", "egg"], "legs", "cakes", "efc65a", "f6cf4f"],
 	"lemon_tea": ["Honey lemon tea", "pot", ["lemon", "honey"], "grip", "swirl", "f3dc8a", "ecad3f"],
+	"mint_tea": ["Kettle mint tea", "pot", ["kettle_mint", "honey"], "warm", "swirl", "b9d79a", "ecad3f"],
 	# From the sea farm: SeaFood. The last one takes one of everything that grows there.
 	"grape_prawns": ["Shrimps on sea grapes", "pan", ["sea_grapes", "shrimp"], "lungs", "prawns", "6fc79b", "f79a7c"],
 	"roe_barley": ["Roe on pearl barley", "pan", ["pearl_barley", "roe"], "eyes", "cakes", "f6dfd8", "ff9d45"],
@@ -132,6 +134,8 @@ static func food_color(id: String) -> Color:
 static func register(items: Dictionary) -> void:
 	items[PREP_PAN] = {"name": "Prep pan", "hold": true, "about": "Hold it and take chopped food from a board"}
 	for id: String in FOODS.keys() + FUEL.keys():
+		if not items.has(id):
+			continue                   # the islanders' mint comes a little later: IsleCraft.install
 		var info: Dictionary = items[id].duplicate()
 		info["hold"] = true
 		items[id] = info

@@ -4,7 +4,7 @@ class_name RoomFurniture
 const FRAMES := ["picture_small", "picture_medium", "picture_large"]
 const PICTURES := ["Fish", "Flower", "Island"]
 const WALL_PROPS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",
-	"long_curtains", "coat_rack", "book_ledge", "window_seat"]
+	"long_curtains", "coat_rack", "book_ledge", "window_seat", CosyCorner.CLOCK, CosyCorner.WREATH]
 const LOCKED := ["picture_large", "round_mirror", "long_curtains", "paper_lamp", "room_screen", "window_seat"]
 const SEAT_IN := {"window_seat": 0.08, "cushion_table": 0.62}
 const SEAT_EXIT := {"window_seat": 0.92, "cushion_table": 1.10}
@@ -22,6 +22,8 @@ const PIECES := {
 	"coat_rack": {"name": "Coat rack", "tab": "Home", "slot": "free", "cost": {"plank": 2, "copper": 1}, "size": Vector3(1.15, 0.93, 0.37), "wall_prop": true},
 	"book_ledge": {"name": "Metre of books", "tab": "Home", "slot": "free", "cost": {"plank": 2, "fibre": 1}, "size": Vector3(1.00, 0.49, 0.36), "wall_prop": true},
 	Keepsakes.KIND: Keepsakes.PIECE,
+	CosyCorner.CLOCK: CosyCorner.ON_WALLS[CosyCorner.CLOCK],
+	CosyCorner.WREATH: CosyCorner.ON_WALLS[CosyCorner.WREATH],
 }
 const OAK := Color("ae6950")
 const DARK := Color("70443d")

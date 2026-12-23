@@ -167,6 +167,8 @@ func _physics_process(delta: float) -> void:
 	var piece := aimed
 	if pets.aimed(piece) or _sea_animals():
 		return
+	if player.world.together.gifts.to_them(self):
+		return
 	var festive := player.world.festivals.hands(player)
 	if festive:
 		prompt = festive
@@ -206,6 +208,9 @@ func _physics_process(delta: float) -> void:
 	if player.building() and builder.kind == "power_cable":
 		builder.run(aimed_piece(Power.END_REACH))
 		return
+	if player.building() and builder.kind == FairyLights.KIND:
+		FairyLights.hands(self)
+		return
 	if player.building() and builder.kind == TidyData.LINE:
 		TidyHands.line(self)
 		return
@@ -242,7 +247,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if piece == null and player.world.nights.hands(self):
 		return
-	if BeeWear.use_held(self) or cafe.ring_held(self):
+	if BeeWear.use_held(self) or cafe.ring_held(self) or player.world.together.gifts.held(self, delta):
 		return
 	if player.held == "item" and Controls.tapped("reel"):
 		player.eat_held()
@@ -663,6 +668,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return true
 	if AnimalHome.managed(p.kind):
 		return AnimalHands.home(self, p, go)
+	if GiftThings.has(p.kind):                 # presents, the winter tree, cosy things: src/gifts
+		return GiftThings.use(self, p, go)
 	if DeckData.PIECES.has(p.kind) or p.kind == "parasol":
 		return DeckHands.use(self, p, go)
 	if p.kind in RacePieces.RIBBONS:

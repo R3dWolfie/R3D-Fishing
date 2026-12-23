@@ -7,7 +7,7 @@ extends Node3D
 ## The host keeps who sits where.
 
 ## Seats for two, and how far from the middle each of them sits.
-const WIDE := {"sofa": 0.60, "porch_swing": 0.61, "hammock": 0.60, "window_seat": 0.61, "bench": 0.61, "tuck_bench": 0.60, "hot_tub": 0.61}
+const WIDE := {"sofa": 0.60, "porch_swing": 0.61, "hammock": 0.60, "window_seat": 0.61, "bench": 0.61, "tuck_bench": 0.60, "hot_tub": 0.61, CosyCorner.NEST: 0.61, ReefHome.WINDOW: 0.56}
 const BED_SIDE := 0.56            # the same in a bed for two
 const REACH := 5.0                # from a seat, on the host
 const DROP := 0.55                # an edge is where the ground falls this much
@@ -72,7 +72,7 @@ static func half(kind: String) -> float:
 
 ## The same for these two: wide hats and hair push them a little further out.
 static func half_for(kind: String, a: Critter, b: Critter) -> float:
-	return half(kind) + clampf((ClosePose.half(a) + ClosePose.half(b)) * 0.5 - half(kind), 0.0, 0.08)
+	return half(kind) + clampf((ClosePose.half(a) + ClosePose.half(b)) * 0.5 - half(kind), 0.0, 0.02 if kind == ReefHome.WINDOW else 0.08)
 
 
 func row_of(peer: int) -> int:
@@ -162,6 +162,8 @@ func take(p: Player, piece: Base.Piece) -> bool:
 		p.angler.message.emit("There's room for two" if wide(piece.kind) else "%s sits there" % Net.name_of(who))
 		return false
 	var local := (p.global_position - piece.pos).rotated(Vector3.UP, -piece.yaw)
+	if piece.kind == ReefHome.WINDOW:
+		local = ReefFittings.seat_frame(together.world.base, piece).affine_inverse() * p.global_position
 	_side = (1 if local.x > 0.0 else 0) if free.size() == 2 else free[0]
 	_mine = piece.id
 	_shift = 0.0
@@ -297,7 +299,7 @@ func hold(p: Player, delta: float) -> void:
 	if p.asleep:
 		at += Vector3(_shift, 0.5, -0.36 if Bedding.for_two(piece.kind) else 0.0).rotated(Vector3.UP, piece.yaw)
 	elif piece.kind == ReefHome.WINDOW:
-		at = ReefFittings.seat_frame(together.world.base, piece).origin       # for one: two don't fit under its glass
+		at = ReefFittings.seat_frame(together.world.base, piece) * Vector3(_shift, 0, 0)
 	elif piece.kind in Homely.SEAT_IN or piece.kind in RoomFurniture.SEAT_IN:
 		at = Homely.seat_pose(piece, together.world) + Vector3(_shift, 0, 0).rotated(Vector3.UP, piece.yaw)
 	else:
@@ -579,7 +581,8 @@ func _blanket(tie: Sweet.Tie, ca: Critter, cb: Critter, at: Vector3, turn: float
 	if DisplayServer.get_name() == "headless":
 		return
 	if node == null:
-		node = Bedding.blanket(ca if sa > 0.0 else cb, cb if sa > 0.0 else ca, apart)
+		var seat: Base.Piece = together.world.base.pieces.get(row_of(tie.a))
+		node = Bedding.blanket(ca if sa > 0.0 else cb, cb if sa > 0.0 else ca, apart, seat != null and seat.kind in [ReefHome.WINDOW, CosyCorner.NEST])
 		add_child(node)
 		_covers[key] = node
 	node.global_transform = Transform3D(Basis(Vector3.UP, turn), at + Vector3.UP * (-0.42 * (1.0 - on)))

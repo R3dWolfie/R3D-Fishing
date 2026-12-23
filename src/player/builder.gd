@@ -287,7 +287,7 @@ func _aim_free() -> void:
 		return
 	if WallSnap.place(self, kind, at) or DeckHands.at_edge(self, kind, at):
 		return
-	var facing := player.yaw if kind in RacePieces.RIBBONS else player.yaw + PI
+	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) else player.yaw + PI
 	_yaw = snappedf(facing, PI / 4) + _turns * PI / 4
 	var base := player.world.base
 	why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)

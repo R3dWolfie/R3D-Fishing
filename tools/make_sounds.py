@@ -748,3 +748,172 @@ def nights():
 
 
 nights()
+
+
+def gifts():
+    """Presents: wrapping one, tearing the paper, the lid coming off, a shake. And a needle on a record."""
+    r = np.random.default_rng(53)
+    def rustle(seconds, low, high, crackles):
+        x = t(seconds)
+        paper = band(r.uniform(-1, 1, len(x)), low, high) * (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * np.cumsum(r.uniform(3, 9, len(x))) / SR)))
+        for _ in range(crackles):
+            y = t(r.uniform(0.004, 0.016)); i = r.integers(0, len(x) - len(y))
+            paper[i:i + len(y)] += r.uniform(0.6, 1.7) * band(r.uniform(-1, 1, len(y)), 1500, 8000) * env(y, 0.0006, 0.004)
+        return x, paper
+    def bell(hz, seconds, ring):
+        y = t(seconds)
+        return (np.sin(2 * np.pi * hz * y) + 0.30 * np.sin(2 * np.pi * hz * 2.0 * y) + 0.10 * np.sin(2 * np.pi * hz * 3.01 * y) * np.exp(-y / 0.05)) * np.minimum(1, y / 0.004) * np.exp(-y / ring)
+    x, paper = rustle(0.85, 900, 5200, 46)
+    paper *= np.sin(np.pi * np.minimum(1, x / 0.62)) ** 0.7 * (x < 0.62)
+    out = paper
+    y = t(0.20); i = int(SR * 0.60)                                   # the ribbon pulls tight
+    out[i:i + len(y)] += 0.55 * band(r.uniform(-1, 1, len(y)), 1800, 6400) * np.linspace(0.2, 1, len(y)) ** 2 * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 0.5
+    y = t(0.05); i = int(SR * 0.79); out[i:i + len(y)] += 0.7 * sweep(y, 520, 300) * env(y, 0.002, 0.012)
+    save("wrap", out, 0.42)
+
+    x, paper = rustle(0.55, 1300, 7400, 70)
+    save("tear", paper * np.linspace(0.25, 1.0, len(x)) ** 1.5 * np.minimum(1, (0.55 - x) / 0.04), 0.40)
+
+    x = t(1.45); out = np.zeros(len(x))
+    y = t(0.11); out[:len(y)] += 1.2 * sweep(y, 260, 820) * env(y, 0.002, 0.030)
+    y, paper = rustle(0.7, 1100, 5600, 24); out[:len(y)] += 0.30 * paper * np.exp(-y / 0.16)
+    for k, hz in enumerate((523.3, 659.3, 784.0, 1046.5, 1318.5)):
+        b = bell(hz, 0.95, 0.24); i = int(SR * (0.06 + 0.075 * k)); out[i:i + len(b)] += (0.34 if k < 4 else 0.26) * b
+    save("unwrap", out, 0.46)
+
+    x = t(0.55); out = np.zeros(len(x))
+    for at in (0.0, 0.10, 0.21, 0.33):
+        y = t(0.12); i = int(SR * (at + r.uniform(0, 0.015)))
+        knock = sweep(y, r.uniform(210, 260), 150) * env(y, 0.002, 0.020) + 0.45 * band(r.uniform(-1, 1, len(y)), 700, 3600) * env(y, 0.001, 0.012)
+        out[i:i + len(y)] += r.uniform(0.7, 1.0) * knock
+    save("rattle", out, 0.40)
+
+    x = t(0.9); out = 0.05 * band(r.uniform(-1, 1, len(x)), 300, 4200)
+    y = t(0.07); out[:len(y)] += 0.8 * sweep(y, 240, 120) * env(y, 0.002, 0.018)
+    for _ in range(34):
+        y = t(0.006); i = r.integers(int(0.06 * SR), len(x) - len(y)); out[i:i + len(y)] += r.uniform(0.1, 0.55) * r.uniform(-1, 1, len(y)) * env(y, 0.0004, 0.0012)
+    save("needle", out * np.minimum(1, (0.9 - x) / 0.25), 0.30)
+
+
+def records():
+    """Four short records for the record player. Every one loops without a seam: whatever rings over
+    the end rings on at the beginning."""
+    rate = SR // 2
+    def song(name, beats, second, play, seed, room=0.22):
+        r = np.random.default_rng(seed)
+        long = int(round(beats * second * rate)); mix = np.zeros(long); wet = np.zeros(long)
+        def put(at, s, loud, far=1.0):
+            i = (int(at * second * rate) + np.arange(len(s))) % long
+            np.add.at(mix, i, loud * s); np.add.at(wet, i, loud * far * s)
+        play(put, second, r)
+        f = np.fft.rfft(wet); k = np.fft.rfftfreq(long, 1 / rate)      # a small wooden room, round and round
+        tail = np.zeros(long)
+        for _ in range(260):
+            i = int(r.uniform(0.012, 1.25) * rate); tail[i] += r.choice([-1, 1]) * np.exp(-i / rate / 0.34)
+        back = np.fft.irfft(f * np.fft.rfft(tail) / (1 + (k / 2600) ** 2), long)
+        mix = mix + room * back / (np.max(np.abs(back)) + 1e-9) * np.max(np.abs(mix))
+        f = np.fft.rfft(mix); mix = np.fft.irfft(f / (1 + (k / 5200) ** 4) * (k > 38), long)
+        for _ in range(int(long / rate * 1.6)):                        # a little dust in the groove
+            i = r.integers(0, long - 60); mix[i:i + 40] += r.uniform(0.004, 0.014) * np.max(np.abs(mix)) * r.uniform(-1, 1, 40) * np.exp(-np.arange(40) / 6)
+        mix = np.tanh(1.15 * mix / np.max(np.abs(mix))) ; mix = mix / np.max(np.abs(mix)) * 0.52
+        with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes((mix * 32767).astype("<i2").tobytes())
+    hz = lambda m: 440.0 * 2 ** ((m - 69) / 12)
+    def span(s): return np.arange(int(rate * s)) / rate
+    def let_go(y, held, away): return np.where(y < held, 1.0, np.exp(-(np.maximum(y, held) - held) / away))
+    def keys(m, held, ring=1.3):                                       # a soft electric piano
+        y = span(held + 0.5); f = hz(m)
+        bark = 1.1 * np.exp(-y / 0.16) + 0.25
+        return np.sin(2 * np.pi * f * y + bark * np.sin(2 * np.pi * f * y)) * np.minimum(1, y / 0.006) * np.exp(-y / ring) * let_go(y, held, 0.10) * (1 + 0.10 * np.sin(2 * np.pi * 4.6 * y))
+    def piano(m, held, ring=1.5):                                      # felt between hammer and string
+        y = span(min(3.6, held + 1.2)); f = hz(m); out = np.zeros(len(y))
+        for n, loud in enumerate((1.0, 0.42, 0.20, 0.09, 0.05), 1):
+            out += loud * np.sin(2 * np.pi * f * n * (1 + 0.00035 * n * n) * y) * np.exp(-y / (ring / (0.6 + 0.4 * n)))
+        return out * np.minimum(1, y / 0.009) * let_go(y, held, 0.35)
+    def harp(m, ring=0.9):
+        y = span(ring * 3.2); f = hz(m)
+        return (np.sin(2 * np.pi * f * y) + 0.38 * np.sin(4 * np.pi * f * y) * np.exp(-y / 0.25) + 0.16 * np.sin(6 * np.pi * f * y) * np.exp(-y / 0.12)) * np.minimum(1, y / 0.005) * np.exp(-y / ring)
+    def vibes(m, held, ring=1.1):
+        y = span(held + 1.4); f = hz(m)
+        return (np.sin(2 * np.pi * f * y) + 0.22 * np.sin(2 * np.pi * 4 * f * y) * np.exp(-y / 0.10)) * np.minimum(1, y / 0.004) * np.exp(-y / ring) * let_go(y, held, 0.30) * (1 + 0.16 * np.sin(2 * np.pi * 5.1 * y))
+    def reed(m, held, r):                                              # round and a bit breathy, like blowing over a bottle
+        y = span(held + 0.16); f = hz(m)
+        wobble = np.cumsum(f * (1 + 0.0045 * np.sin(2 * np.pi * 5.0 * y) * np.clip((y - 0.18) / 0.25, 0, 1))) / rate
+        body = np.sin(2 * np.pi * wobble) + 0.12 * np.sin(4 * np.pi * wobble) + 0.17 * np.sin(6 * np.pi * wobble)
+        return (body + 0.05 * r.uniform(-1, 1, len(y))) * np.minimum(1, y / 0.045) * let_go(y, held - 0.02, 0.045)
+    def bass(m, held):
+        y = span(held + 0.25); f = hz(m)
+        return (np.sin(2 * np.pi * f * y) + 0.30 * np.sin(4 * np.pi * f * y) * np.exp(-y / 0.2) + 0.10 * np.sin(6 * np.pi * f * y) * np.exp(-y / 0.08)) * np.minimum(1, y / 0.010) * np.exp(-y / 0.75) * let_go(y, held, 0.07)
+    def brush(r, s, high=3600):
+        y = span(s); n = r.uniform(-1, 1, len(y)); n = n - np.concatenate(([0], n[:-1])) * 0.6
+        return n * np.sin(np.pi * np.minimum(1, y / s)) ** 1.6
+    def tick(r):
+        y = span(0.05); return (np.sin(2 * np.pi * 1250 * y) + 0.5 * r.uniform(-1, 1, len(y))) * np.exp(-y / 0.006)
+
+    def kettle(put, beat, r):
+        chords = [(41, 57, 60, 64, 67), (38, 57, 60, 65, 69), (43, 58, 62, 65, 69), (36, 58, 60, 64, 69), (41, 57, 60, 64, 67), (38, 57, 60, 65, 69), (43, 58, 62, 65, 69), (41, 57, 60, 62, 67),
+                  (46, 57, 62, 65, 69), (45, 55, 60, 64, 67), (43, 58, 62, 65, 69), (36, 58, 62, 64, 69), (41, 57, 60, 64, 67), (38, 54, 60, 64, 69), (43, 58, 62, 65, 69), (41, 57, 60, 62, 67)]
+        for b, (low, *hand) in enumerate(chords):
+            fifth = low + 7 if low < 43 else low - 5
+            put(b * 4, bass(low, 1.5 * beat), 0.55, 0.3); put(b * 4 + 2, bass(fifth, 0.9 * beat), 0.44, 0.3)
+            if b in (6, 14): put(b * 4 + 2, bass(36, 0.9 * beat), 0.10, 0.3)
+            for n, m in enumerate(hand):
+                put(b * 4 + 0.014 * n, keys(m, 1.9 * beat), 0.115); put(b * 4 + 2.667 + 0.010 * n, keys(m, 0.8 * beat), 0.085)
+            for q in range(4):
+                put(b * 4 + q, brush(r, 0.10 if q % 2 == 0 else 0.20), 0.020 if q % 2 == 0 else 0.042); put(b * 4 + q + 0.667, brush(r, 0.06), 0.016)
+        for at, m, held in [(0, 72, 1), (1, 74, .66), (1.667, 72, .9), (3, 69, 1), (4, 74, 1), (5, 72, .66), (5.667, 69, 1.6), (8, 70, 1), (9, 69, .66), (9.667, 67, .9), (11, 70, 1), (12, 69, 1.4), (13.667, 67, .3), (14, 64, 1.7),
+                            (16, 72, 1), (17, 74, .66), (17.667, 76, .9), (19, 77, 1), (20, 76, 1), (21, 74, .66), (21.667, 72, 1.5), (23.667, 69, .3), (24, 70, 1), (25, 74, .66), (25.667, 72, .9), (27, 70, .66), (27.667, 67, .3), (28, 69, 1.4), (29.667, 65, 2),
+                            (32, 74, 1.9), (34, 77, 1), (35, 74, 1), (36, 72, 2.3), (38.667, 69, .3), (39, 72, 1), (40, 70, 1.9), (42, 74, 1), (43, 70, 1), (44, 69, 1), (45, 67, 1), (46, 62, .6), (46.667, 64, 1.2),
+                            (48, 72, 1), (49, 74, .66), (49.667, 72, .9), (51, 69, 1), (52, 74, 1), (53, 78, .66), (53.667, 76, .9), (55, 74, 1), (56, 70, 1), (57, 69, .66), (57.667, 67, .9), (59, 64, 1), (60, 65, 2.8)]:
+            put(at + r.uniform(0, 0.03), vibes(m, held * beat), 0.36)
+    song("record_kettle", 64, 60 / 86, kettle, 61)
+
+    def boat(put, beat, r):
+        chords = [(43, 50, 59, 62), (40, 47, 55, 59), (36, 48, 55, 60), (38, 50, 57, 62), (43, 50, 59, 62), (47, 54, 59, 62), (36, 48, 55, 64), (38, 50, 57, 60),
+                  (40, 52, 59, 64), (36, 48, 55, 64), (43, 50, 59, 62), (38, 50, 57, 66), (36, 48, 55, 60), (38, 50, 57, 60), (43, 50, 55, 59), (43, 50, 59, 67)]
+        for b, (low, fifth, third, top) in enumerate(chords):
+            for n, m in enumerate((low, fifth, third, top, third, fifth)):
+                put(b * 6 + n + r.uniform(0, 0.02), harp(m, 1.1 if n == 0 else 0.7), 0.34 if n == 0 else 0.17)
+            y = span(6 * beat * 1.15); swell = np.sin(np.pi * np.linspace(0, 1, len(y))) ** 1.3
+            for m in (fifth + 12, third + 12): put(b * 6, swell * (np.sin(2 * np.pi * hz(m) * y) + 0.6 * np.sin(2 * np.pi * hz(m) * 1.003 * y)), 0.028)
+        for at, m, held in [(0, 71, 3), (3, 74, 2), (5, 71, 1), (6, 67, 5), (12, 72, 2), (14, 71, 1), (15, 69, 3), (18, 69, 2), (20, 67, 1), (21, 66, 3), (24, 67, 2), (26, 69, 1), (27, 71, 3), (30, 74, 2), (32, 71, 1), (33, 66, 3),
+                            (36, 67, 2), (38, 69, 1), (39, 72, 2), (41, 71, 1), (42, 69, 5.5), (48, 76, 3), (51, 74, 2), (53, 71, 1), (54, 72, 2), (56, 74, 1), (57, 76, 3), (60, 74, 2), (62, 71, 1), (63, 67, 3), (66, 69, 3), (69, 66, 3),
+                            (72, 64, 2), (74, 67, 1), (75, 72, 3), (78, 71, 2), (80, 69, 1), (81, 66, 3), (84, 67, 5.5)]:
+            put(at, reed(m, held * beat, r), 0.20)
+        for at, m in [(8, 79), (9, 83), (10, 86), (44, 81), (45, 86), (46, 90), (90, 79), (91, 83), (92, 86), (93, 91)]: put(at, vibes(m, 1.2, 0.8), 0.10)
+    song("record_boat", 96, 0.40, boat, 67, 0.28)
+
+    def rain(put, beat, r):
+        chords = [(38, 57, 60, 64, 65), (34, 53, 58, 62, 65), (33, 53, 57, 60, 65), (36, 52, 55, 60, 64), (38, 57, 60, 64, 65), (43, 55, 58, 62, 69), (34, 53, 57, 62, 65), (33, 52, 57, 62, 64),
+                  (34, 53, 58, 62, 65), (36, 52, 55, 60, 67), (41, 53, 57, 60, 67), (33, 52, 57, 62, 64)]
+        for b, (low, *hand) in enumerate(chords):
+            put(b * 4, piano(low, 3.6 * beat, 2.2), 0.40); put(b * 4 + 0.03, piano(low + 12, 3.4 * beat, 1.8), 0.18)
+            for n, m in enumerate((hand[0], hand[1], hand[2], hand[3], hand[2], hand[1], hand[2])):
+                put(b * 4 + 0.5 + n * 0.5 + r.uniform(0, 0.03), piano(m, 1.4 * beat, 1.2), 0.135 * (1.0 - 0.05 * n))
+        for at, m, held in [(1, 74, 1), (2, 77, 1.4), (3.5, 76, .5), (4, 74, 2.2), (6.5, 72, .5), (7, 70, 1), (8, 69, 2.6), (11, 72, 1), (12, 67, 3), (17, 74, 1), (18, 77, 1), (19, 81, 1), (20, 79, 2), (22, 77, 1), (23, 74, 1),
+                            (24, 77, 1.4), (25.5, 76, .5), (26, 74, 1), (27, 72, 1), (28, 74, 2), (30, 73, 2), (32, 70, 1), (33, 74, 1), (34, 77, 1), (35, 82, 1), (36, 79, 2), (38, 76, 1), (39, 72, 1), (40, 77, 3), (43, 81, .5), (43.5, 79, .5), (44, 76, 1), (45, 74, 2.8)]:
+            put(at + r.uniform(0, 0.025), piano(m, held * beat, 1.7), 0.42)
+        for _ in range(15): put(r.uniform(0, 48), vibes(int(r.choice([86, 88, 89, 93, 81])), 0.3, 0.28), r.uniform(0.020, 0.045))      # drops
+    song("record_rain", 48, 60 / 64, rain, 71, 0.34)
+
+    def crabs(put, beat, r):
+        C, F, G, A, D, D7 = (48, 60, 64, 67), (41, 60, 65, 69), (43, 59, 62, 67), (45, 60, 64, 69), (50, 62, 65, 69), (50, 60, 66, 69)
+        for b, chord in enumerate([C, C, F, G, C, A, D, C, F, F, C, C, D7, G, C, C]):
+            low, *hand = chord; fifth = low + 7 if low < 45 else low - 5
+            for q in (0, 2):
+                now = G if (b == 6 and q == 2) or (b == 14 and q == 2) else chord
+                put(b * 4 + q, bass(now[0] if q == 0 or now is G else fifth, 0.42 * beat), 0.52, 0.4)
+                for m in now[1:]: put(b * 4 + q + 1, harp(m, 0.16), 0.13)
+            for q in range(4): put(b * 4 + q + 0.5, tick(r), 0.028 if q % 2 else 0.040)
+            put(b * 4 + 1, brush(r, 0.07), 0.024); put(b * 4 + 3, brush(r, 0.07), 0.030)
+        for at, m, held in [(0, 67, .4), (.5, 72, .4), (1, 76, .4), (1.5, 72, .4), (2, 74, .9), (3, 72, .4), (3.5, 69, .4), (4, 67, .9), (5, 64, .9), (6, 67, 1.5), (8, 69, .4), (8.5, 72, .4), (9, 77, .4), (9.5, 72, .4), (10, 76, .9), (11, 74, .4), (11.5, 72, .4),
+                            (12, 71, .9), (13, 67, .9), (14, 74, 1.5), (16, 67, .4), (16.5, 72, .4), (17, 76, .4), (17.5, 72, .4), (18, 74, .9), (19, 72, .4), (19.5, 69, .4), (20, 69, .9), (21, 76, .9), (22, 72, 1.5), (24, 74, .4), (24.5, 77, .4), (25, 74, .4), (25.5, 72, .4), (26, 71, .4), (26.5, 74, .4), (27, 71, .4), (27.5, 67, .4), (28, 72, .9), (29.5, 71, .4), (30, 72, 1.3),
+                            (32, 81, 1.4), (33.5, 79, .4), (34, 77, .9), (35, 76, .9), (36, 77, .9), (37, 72, .9), (38, 69, 1.5), (40, 79, 1.4), (41.5, 77, .4), (42, 76, .9), (43, 74, .9), (44, 76, .9), (45, 72, .9), (46, 67, 1.5), (48, 78, .9), (49, 74, .4), (49.5, 72, .4), (50, 74, .9), (51, 69, .9),
+                            (52, 71, .4), (52.5, 74, .4), (53, 79, .9), (54, 77, .4), (54.5, 74, .4), (55, 71, .4), (55.5, 67, .4), (56, 67, .4), (56.5, 72, .4), (57, 76, .4), (57.5, 79, .4), (58, 77, .4), (58.5, 74, .4), (59, 71, .4), (59.5, 74, .4), (60, 72, .9), (61, 67, .4), (61.5, 71, .4), (62, 72, 1.2)]:
+            put(at + r.uniform(0, 0.02), reed(m, held * beat, r), 0.26)
+    song("record_crabs", 64, 60 / 104, crabs, 73, 0.18)
+
+
+gifts()
+records()

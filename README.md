@@ -141,6 +141,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 
 [Decks and piers](docs/DECKS.md) covers walkways, rails, rod holders and the other things for fishing, umbrellas, rugs you drag to size, and painting a whole set at once.
 [Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms that leave you well rested, and the keepsake shelf.
+[Presents and cosy corners](docs/PRESENTS.md) covers wrapping and giving, the winter tree, records, tea, lights on a string and soft places to sit.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
@@ -169,6 +170,8 @@ Everything here happens only when both say yes. Who may ask you is up to you: Se
 - Sofas, benches, swings, hammocks and picnic blankets have room for two, and you can sit on the edge of a pier: look down over it and press **E**. Look at whoever sits beside you and **E** leans on them, then shares a blanket. The **Bed for two** is in the Home tab.
 - Hold a **Woven bracelet** (by hand) or a **Heart locket** (workbench), look at somebody and ask whether you belong together: sweethearts, partners or best friends, **R** picks the word. They give you one back. You wear what you were given, find each other by a heart on the compass and the map, and a **Jar of days** gets a paper heart for every day since. **/together** in the chat shows the two of you, the notes you kept, and a way to end it.
 - **Note paper** sticks to beds, doors and chests. If you belong with somebody only they can read it. With an axe in hand, **right mouse** carves your two names in a tree. Five flowers make a bouquet: hold one and press **right mouse**. At night by the water, let **Two paper lanterns** go.
+
+A **Gift box** (by hand) wraps anything you have. Give it with **E**, or set it down with their name on the tag: only they can open it, and it waits when they aren't playing. The **Little winter tree** takes flowers, shells and biscuits, and presents go round its foot. [Presents and cosy corners](docs/PRESENTS.md)
 
 The **Picture box** in the hammer's Home tab takes a picture of everyone in front of it. Press **E**, then you have six seconds to run round. You all keep the picture, in every world: press **E** at a picture frame to hang it up.
 
@@ -229,6 +232,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh together         # handing things over, gestures, landing a fish together, pictures: alone, then three players
+    tools/test.sh gifts            # presents, the winter tree, records, tea, lights on a string; --coop with a guest who leaves and comes back
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor

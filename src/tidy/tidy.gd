@@ -318,7 +318,7 @@ static func wish(p: Base.Piece, item: String) -> int:
 
 
 static func carries(item: Variant) -> bool:
-	return item is String and Items.LIST.has(item) and not Items.is_gear(item) and item != "glow_bait" and item != AnimalHome.BASKET
+	return item is String and not Present.is_one(item) and Items.LIST.has(item) and not Items.is_gear(item) and item != "glow_bait" and item != AnimalHome.BASKET
 
 
 ## How many of a thing still fit, counting what is already on its way.

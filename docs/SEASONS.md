@@ -74,6 +74,8 @@ A decorated tree stands by the pier, with little lights along the rails. Look at
 
 ![The tree by the pier](seasons/star_fishing.webp)
 
+If you have a [little winter tree](PRESENTS.md#the-little-winter-tree) at home, look under it that morning: there's a present with your name on it, one for everybody who plays.
+
 ## Settings
 
 - **Company** under Settings, Picture also hides the drifting leaves and petals and the fireflies.

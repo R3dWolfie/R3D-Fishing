@@ -67,7 +67,7 @@ static func _sit(player: Player, p: Base.Piece) -> void:
 	player.sitting = true
 	player.angler.cancel()
 	player.teleport(seat.origin)
-	player._exit = seat.origin - to * 1.17 - Vector3.UP * 0.07
+	player._exit = seat.origin - to * 1.19 - Vector3.UP * 0.12
 	player.yaw = atan2(-to.x, -to.z)
 	player.pitch = 0.0
 	base.reef.sat_down(p)

@@ -3,6 +3,7 @@ class_name ReefFittings
 ## solid about them.
 
 const PANE_AT := Vector3(0, ReefShape.TUBE_Y, 0)
+const SEAT_OUT := 0.44            # from the wall to where you sit in one
 const BUBBLE := 1.28              # how far a bubble window reaches out
 const DOOR_LAND := 1.0             # half the round hole of a door in a wall
 const BELL_LINES := 0.95           # how far either side the lines run it rides on
@@ -28,7 +29,7 @@ static func outward(base: Base, p: Base.Piece) -> float:
 static func seat_frame(base: Base, p: Base.Piece) -> Transform3D:
 	var k := Base.slot_key(p.kind, p.cell, p.dir)
 	var out := (Vector3.RIGHT if k.w == 2 else Vector3.BACK) * outward(base, p)
-	return Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), Base._edge_mid(k) + out * 0.42 + Vector3.UP * 0.12)
+	return Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), Base._edge_mid(k) + out * SEAT_OUT + Vector3.UP * 0.17)
 
 
 static func furnish_edge(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
@@ -72,7 +73,7 @@ static func furnish_edge(base: Base, p: Base.Piece, root: Node3D, body: StaticBo
 			base._block(body, turn * Vector3(0, 1.2, -1.2), Vector3(2.1, 2.3, 0.12), turn)
 			base._block(body, turn * Vector3(0, 2.22, -0.6), Vector3(2.1, 0.12, 1.2), turn)
 			for s: float in [-1.0, 1.0]:
-				base._block(body, turn * Vector3(s * 1.14, 1.2, -0.6), Vector3(0.12, 2.3, 1.2), turn)
+				base._block(body, turn * Vector3(s * 1.30, 1.2, -0.66), Vector3(0.12, 2.3, 1.1), turn)
 
 
 ## A plain door between two rooms of glass is a round one. With wallpaper on it, it stays
@@ -198,6 +199,17 @@ static func chute_frame(tier: int) -> ArrayMesh:
 		s.ball(lamp + Vector3(0, -0.04, -0.14), Vector3(0.11, 0.13, 0.11), MeshKit.glow(ReefLooks.HONEY, 0.9), Basis.IDENTITY, 7))
 
 
+## A bubble window swells sideways once it's through the wall, so two big heads fit side by side.
+static func swell(z: float) -> float:
+	return 1.0 + 0.225 * smoothstep(0.0, 0.34, -z)
+
+
+## From the middle of its seat to the edge of the bench, straight ahead of `x`.
+static func room_ahead(x: float) -> float:
+	var half := 1.09 * swell(-1.0)
+	return 1.18 * pow(maxf(0.0, 1.0 - pow(x / half, 2.0)), 0.375) - SEAT_OUT
+
+
 static func window_bubble() -> ArrayMesh:
 	return ReefLooks._once("bubble", func(s: Soft) -> void:
 		var rows: Array = []
@@ -208,7 +220,7 @@ static func window_bubble() -> ArrayMesh:
 			var row := PackedVector3Array()
 			for j in 30:
 				var b := TAU * j / 30.0
-				row.append(PANE_AT + Vector3(cos(b) * r * ReefShape.TUBE, sin(b) * r * ReefShape.TUBE, -sin(a) * BUBBLE))
+				row.append(PANE_AT + Vector3(cos(b) * r * ReefShape.TUBE * swell(-sin(a) * BUBBLE), sin(b) * r * ReefShape.TUBE, -sin(a) * BUBBLE))
 			rows.append(row)
 		ReefLooks._surface(s, rows, [], PANE_AT, Color.WHITE))
 
@@ -227,7 +239,8 @@ static func window_seat(tier: int) -> ArrayMesh:
 			var row := PackedVector3Array()
 			for j in 15:
 				var a := PI * j / 14.0
-				row.append(Vector3(cos(a) * half, y, -pow(sin(a), 0.75) * out))
+				var z := -pow(sin(a), 0.75) * out
+				row.append(Vector3(cos(a) * half * swell(z), y, z))
 			rows.append(row)
 		var shut: Array[bool] = []
 		for j in 15:
@@ -236,23 +249,23 @@ static func window_seat(tier: int) -> ArrayMesh:
 		var rim: PackedVector3Array = rows[0]
 		ReefLooks.bar(s, rim, 0.05, ReefLooks.trim_color(tier))
 		for j in 14:
-			ReefLooks._quad(s, rim[j], rim[j + 1], Vector3(rim[j + 1].x, top, 0), Vector3(rim[j].x, top, 0), Vector3.UP, ReefLooks.BOARD)
+			ReefLooks._quad(s, rim[j], rim[j + 1], Vector3(clampf(rim[j + 1].x, -wide, wide), top, 0), Vector3(clampf(rim[j].x, -wide, wide), top, 0), Vector3.UP, ReefLooks.BOARD)
 		# The front of the bench, seen from the room.
 		for i in 6:
 			var x0 := -wide + i * wide / 3.0
 			ReefLooks._quad(s, Vector3(x0 + 0.01, 0, 0.02), Vector3(x0 + wide / 3.0 - 0.01, 0, 0.02), Vector3(x0 + wide / 3.0 - 0.01, top + 0.02, 0.02), Vector3(x0 + 0.01, top + 0.02, 0.02), Vector3.BACK, ReefLooks.BOARD if i % 2 else ReefLooks.BOARD_DARK.lightened(0.12))
 		# One fat cushion with a cream hem and two buttons.
-		s.ball(Vector3(0, top + 0.07, -0.47), Vector3(0.97, 0.115, 0.46), ReefLooks.SEA.lightened(0.22), Basis.IDENTITY, 11)
+		s.ball(Vector3(0, top + 0.05, -0.47), Vector3(1.10, 0.105, 0.47), ReefLooks.SEA.lightened(0.22), Basis.IDENTITY, 11)
 		var hem := PackedVector3Array()
 		for i in 30:
 			var a := TAU * i / 30.0
-			hem.append(Vector3(cos(a) * 0.97, top + 0.07, -0.47 + sin(a) * 0.46))
+			hem.append(Vector3(cos(a) * 1.10, top + 0.05, -0.47 + sin(a) * 0.47))
 		ReefLooks.bar(s, hem, 0.022, ReefLooks.CREAM, true, 5)
 		for x: float in [-0.34, 0.34]:
-			s.ball(Vector3(x, top + 0.177, -0.45), Vector3(0.034, 0.014, 0.034), ReefLooks.CREAM, Basis.IDENTITY, 6)
+			s.ball(Vector3(x, top + 0.147, -0.45), Vector3(0.034, 0.014, 0.034), ReefLooks.CREAM, Basis.IDENTITY, 6)
 		for x: float in [-1.0, 1.0]:
-			_pillow(s, Vector3(x * 0.8, top + 0.31, -0.42), Basis(Vector3.BACK, -x * 0.42), ReefLooks.CORAL.lightened(0.1) if x > 0.0 else ReefLooks.SEA.lightened(0.3))
-		_pillow(s, Vector3(-0.42, top + 0.3, -0.62), Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.3), ReefLooks.HONEY.lightened(0.2)))
+			_pillow(s, Vector3(x * 1.05, top + 0.31, -0.38), Basis(Vector3.BACK, -x * 0.30), ReefLooks.CORAL.lightened(0.1) if x > 0.0 else ReefLooks.SEA.lightened(0.3))
+		_pillow(s, Vector3(-0.93, top + 0.29, -0.70), Basis(Vector3.UP, -0.55) * Basis(Vector3.BACK, 0.26), ReefLooks.HONEY.lightened(0.2)))
 
 
 ## Square with soft corners, a hem and a button.

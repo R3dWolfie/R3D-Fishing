@@ -38,6 +38,8 @@ static func install() -> void:
 	Items.LIST.seed_kettle_mint.crop = "kettle_mint"
 	Items.LIST.seed_velvet_cap.crop = "velvet_cap"
 	Items.LIST.kettle_mint.food = 3.0
+	Items.LIST.kettle_mint.hold = true
+	Cookbook._register_cut(Items.LIST, "kettle_mint", "Kettle mint")
 	Items.LIST.velvet_cap.food = 2.0
 	Items.LIST.bobbin_nut.food = 4.0
 	Items.CROPS.kettle_mint = {"name": "Kettle mint", "liking": "thirsty", "seconds": 220.0, "gives": {"kettle_mint": 4, "seed_kettle_mint": 1}}

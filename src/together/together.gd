@@ -25,6 +25,7 @@ var pairs := Pairs.new()           # and who belongs together
 var notes := LoveNotes.new()
 var carvings := Carvings.new()
 var lanterns := WishLanterns.new()
+var gifts := Gifts.new()           # presents, the winter tree and what goes with them: src/gifts
 var _pressed := -1.0               # how long E has been down on a friend, -1 when it isn't
 var _press_on := 0
 var _done := false                 # this press has had its effect
@@ -45,7 +46,8 @@ func _ready() -> void:
 	notes.name = "Notes"
 	carvings.name = "Carvings"
 	lanterns.name = "Lanterns"
-	for part: Node in [hand_over, gestures, landing, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns]:
+	gifts.name = "Gifts"
+	for part: Node in [hand_over, gestures, landing, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns, gifts]:
 		part.set("together", self)
 		add_child(part)
 
@@ -55,10 +57,11 @@ func reset() -> void:
 	pairs.reset()
 	notes.reset()
 	carvings.reset()
+	gifts.reset()
 
 
 func save_state() -> Dictionary:
-	return {"hands": hand_over.save_state(), "pairs": pairs.save_state(), "notes": notes.save_state(), "carvings": carvings.save_state()}
+	return {"hands": hand_over.save_state(), "pairs": pairs.save_state(), "notes": notes.save_state(), "carvings": carvings.save_state(), "gifts": gifts.save_state()}
 
 
 func load_state(data: Variant) -> void:
@@ -67,6 +70,7 @@ func load_state(data: Variant) -> void:
 	pairs.load_state(state.get("pairs"))
 	notes.load_state(state.get("notes"))
 	carvings.load_state(state.get("carvings"))
+	gifts.load_state(state.get("gifts"))
 
 
 ## Everything somebody who just came needs to see what's going on.
@@ -80,6 +84,7 @@ func send_to(peer: int) -> void:
 	notes.send_to(peer)
 	carvings.send_to(peer)
 	lanterns.send_to(peer)
+	gifts.send_to(peer)
 
 
 ## Whoever comes later wants to know where the others are.
@@ -187,7 +192,7 @@ func _leave_behind(h: Hands, delta: float) -> bool:
 
 ## The line above the hotbar for what's ours to do with the thing in hand.
 func keys(p: Player) -> String:
-	for line: String in [sweet.keys(p), notes.keys(p), carvings.keys(p), lanterns.keys(p)]:
+	for line: String in [sweet.keys(p), notes.keys(p), carvings.keys(p), lanterns.keys(p), gifts.keys(p)]:
 		if line:
 			return line
 	if p.held == "item" and p.held_item in Items.FLOWERS and CoupleThings.flowers_in_pack() >= CoupleThings.BUNCH:
@@ -289,6 +294,7 @@ func draw(p: Player, critter: Critter, delta: float) -> bool:
 	if Net.dedicated:
 		return false
 	gestures.pose(p, critter, delta)
+	gifts.pose(p)
 	var full := hand_over.draw(p, critter, delta) or gestures.full(p.id) or sweet.full(p)
 	if full:
 		(p.view_rod if p.local else p._rod).visible = false

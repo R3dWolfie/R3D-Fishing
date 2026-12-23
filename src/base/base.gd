@@ -475,6 +475,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Hang the cable between two posts or boxes"
 	if kind == TidyData.LINE:
 		return "Hang the line between two glowing ends"
+	if kind == FairyLights.KIND:
+		return "Hang the lights from one point to another"
 	if kind in PowerLooks.NEW and not Power.available():
 		return "This world has no spark grid"
 	if not world.finds.knows_plan(kind):
@@ -889,6 +891,8 @@ func why_keep(id: int) -> String:
 	var kitchen_why := KitchenRules.guarded(p)
 	if not kitchen_why.is_empty():
 		return kitchen_why
+	if GiftThings.has(p.kind) and GiftThings.why_keep(p):
+		return GiftThings.why_keep(p)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
 		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
@@ -1360,7 +1364,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var p: Player = world.players.get(peer)
 	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or Pieces.LIST[kind].slot == "cable" or kind in RoomFurniture.PIECES:
 		return
-	if AnimalHome.managed(kind):
+	if AnimalHome.managed(kind) or kind in [Present.KIND, FairyLights.KIND]:
 		return
 	if kind in RacePieces.LIBRARY or DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
 		return
@@ -1506,6 +1510,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	if kind == SeaPower.POCKET:
 		data = {"sparks": sparks}
 	data.merge(night_card)
+	if GiftThings.has(kind):
+		data = GiftThings.fresh(world, kind, Pets.owner_token(peer))
 	data["build_cost"] = cost.duplicate()
 	if ReefHome.is_room(kind) or kind in ReefHome.YARD:
 		data["since"] = Clock.now              # corals settle on it as it gets older
@@ -1611,6 +1617,7 @@ func _request_remove(id: int) -> void:
 			cost[item] = cost.get(item, 0) + back[item]
 	if p.kind in RacePieces.RIBBONS:
 		world.racing.ribbon_back.rpc_id(peer, p.kind, p.data.get("inscription", ""))
+	world.together.gifts.came_loose(id, cost)
 	_give.rpc_id(peer, cost)
 	if p.kind == SeaPower.POCKET:
 		sea.jar_sparks.rpc_id(peer, PocketJars.clean(p.data.get("sparks")), true)
@@ -2254,6 +2261,7 @@ func _set_data(id: int, data: Dictionary) -> void:
 	if p.data.get("power_links") != data.get("power_links"):
 		power.invalidate()
 	var paper_changed: bool = p.data.get("paper0") != data.get("paper0") or p.data.get("paper1") != data.get("paper1")
+	Present.meet(data.get("items"))
 	p.data = data
 	_dress(p)
 	if paper_changed:
@@ -2303,6 +2311,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		StationJobs.load_queue(data, kind)
 	if kind == "aquarium":
 		Cute.identify_fish(data)
+	Present.meet(data.get("items"))
 	pieces[id] = p
 	reef.placed(p)
 	if DiveGear.PIECES.has(kind):
@@ -2343,7 +2352,7 @@ func _remove(id: int) -> void:
 	kitchen.forget_piece(id)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
 		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
-	else:
+	elif p.kind != Present.KIND:               # nothing breaks when a present is opened
 		Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
 		world.harvest.chips(p.at() + Vector3(0, 0.6, 0), Pieces.PALE, 10)
 	if p.node != null:
@@ -2495,6 +2504,8 @@ func _refresh_around(p: Piece) -> void:
 			seen[n.id] = true
 			_model(n)
 	room_surfaces.around(self, p)
+	if wall:
+		WallSnap.wall_changed(self, p)
 	if Pieces.role(p.kind) in DeckSkin.OVER:
 		DeckSkin.shade_below(self, p.cell)
 	_update_holes()
@@ -2593,6 +2604,11 @@ func _model(p: Piece) -> void:
 		deck.furnish(p, root, body)
 		if p.kind == "walkway":
 			_legs(p, root, MAX_LEG, 0.6)
+		add_child(root)
+		_dress(p)
+		return
+	if GiftThings.has(p.kind):
+		GiftThings.furnish(self, p, root, body)
 		add_child(root)
 		_dress(p)
 		return
@@ -2811,6 +2827,9 @@ func _model(p: Piece) -> void:
 				_wind_mesh(p, _mesh(root, Pieces.plain(p.kind), Scenery.moving(Scenery.Motion.CLOTH)))
 			elif p.kind == "flower_bed":
 				_wind_mesh(p, _mesh(root, Pieces.plain(p.kind), Scenery.moving(Scenery.Motion.STEM, 0.22)))
+			elif p.kind in WallSnap.HANGS:
+				p.parts["hung"] = WallSnap.on_wall(self, p)
+				_mesh(root, Pieces.plain(p.kind + ("_hung" if p.parts.hung else "")))
 			elif not p.kind in ["aquarium", "castle"]:
 				_mesh(root, Pieces.plain(p.kind))
 			p.parts["body"] = body
@@ -3136,6 +3155,9 @@ func _dress(p: Piece) -> void:
 	room_surfaces.dress(self, p)
 	if DeckData.PIECES.has(p.kind):
 		deck.dress(p, was)
+		return
+	if GiftThings.has(p.kind):
+		GiftThings.dress(self, p, was)
 		return
 	if p.kind in RoomFurniture.PIECES:
 		RoomFurniture.dress(p, was)

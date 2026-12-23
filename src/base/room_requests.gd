@@ -1,7 +1,7 @@
 class_name RoomRequests
 ## The host owns finishes. A receipt settles the player's held materials once.
 
-const ACTIONS := ["paper_finish", "paint", "room_picture", "room_clothes", "room_lamp", "room_craft", "room_build", "room_keep", "room_unkeep"]
+const ACTIONS := ["paper_finish", "paint", "room_picture", "room_clothes", "room_lamp", "room_craft", "room_build", "room_keep", "room_unkeep"] + GiftThings.ACTIONS
 const REACH := Hands.ARM + 0.55
 
 var _seen := {}
@@ -79,6 +79,8 @@ func _edit(base: Base, p: Base.Piece, peer: int, who: Player, action: String, da
 			return _paint(base, p, data, paid)
 		"room_keep", "room_unkeep":
 			return Keepsakes.request(base, p, peer, action, data, hit, paid)
+	if action in GiftThings.ACTIONS:
+		return GiftThings.request(base, p, peer, action, data, paid)
 	if not paid.is_empty():
 		return "Check the materials"
 	match action:

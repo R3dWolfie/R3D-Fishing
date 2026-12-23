@@ -16,6 +16,8 @@ A bed in a room with walls and a roof looks round it for eight comforts: a lamp,
 
 Sleep a night there and you wake up **Well rested**: you get hungry and thirsty more slowly for a while. Each comfort adds about two hours of the day, so a room with all eight keeps you going until late in the evening. The gauge in the corner shows how long is left. On the Willow the same goes for everything on board near the bed, and a window counts as the walls.
 
+The [cosy corners](../PRESENTS.md#cosy-corners) idea has eight more things that count here, like a record player and a tea corner.
+
 ## The keepsake shelf
 
 A round shelf from the hammer's **Home** tab with a scallop shell on top and six little turning plates. Look at a plate and press **E** to put something on show: what's in your paw, or else a find, crop, flower, charm, honey or bake from your pack. Right-click offers something else. **E** on a full plate takes it back. Plain materials and fish stay in the pack (fish have the trophy board and tanks). Take everything off before you take the shelf down. It counts as a keepsake for a cosy room.

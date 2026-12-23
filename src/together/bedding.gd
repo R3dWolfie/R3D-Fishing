@@ -276,15 +276,18 @@ static func on_wool(hold: Vector3, seat: Vector3) -> Vector3:
 
 ## The other paw is tucked under it, flat on the belly.
 static func under_wool(c: Critter, out: float) -> Vector3:
-	return Vector3(0.12 * out, 0.33, -c.fig.girth(0.33).y + 0.01)
+	return Vector3(0.12 * out, 0.33, -c.fig.girth(0.33).y + 0.065)
 
 
 ## From under their chins over two laps and down, in stripes of both their colours. The one on
-## the left is `left`. It lies around the point between them, facing -Z.
-static func blanket(left: Critter, right: Critter, apart: float) -> Node3D:
+## the left is `left`. It lies around the point between them, facing -Z. In a bubble window (`bowl`)
+## there's glass in front, and a heap of cushions has no edge, so there it's tucked in round their feet.
+static func blanket(left: Critter, right: Critter, apart: float, bowl := false) -> Node3D:
 	var root := Node3D.new()
 	var bodies := [[-apart * 0.5, left], [apart * 0.5, right]]
 	var wide := apart * 0.5 + maxf(left.fig.round, right.fig.round) * Critter.SCALE + 0.12
+	if bowl:
+		wide = minf(wide, 1.04)
 	var rows: Array = []
 	for i in 15:
 		var row: Array[Vector3] = []
@@ -310,9 +313,15 @@ static func blanket(left: Critter, right: Critter, apart: float) -> Node3D:
 				Vector2(0.24, 0.62),
 				Vector2(-0.22 + 0.02 * sin(x * 13.0), 0.63),
 			]
+			if bowl:
+				knots[3] = Vector2(0.43, 0.60)
+				knots[4] = Vector2(0.335 + 0.006 * sin(x * 13.0), 0.655)
 			var n := mini(int(t), 3)
 			var p := knots[n].cubic_interpolate(knots[mini(n + 1, 4)], knots[maxi(n - 1, 0)], knots[mini(n + 2, 4)], t - n)
 			var ripple := 0.013 * sin(x * 21.0 + 1.0) * smoothstep(1.0, 4.0, t)
+			if bowl:
+				p.y = minf(p.y, ReefFittings.room_ahead(x) - 0.05)
+				ripple *= 0.4
 			row.append(Vector3(x, p.x, -p.y - ripple))
 		rows.append(row)
 	var k := Soft.new()

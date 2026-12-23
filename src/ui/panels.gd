@@ -188,6 +188,7 @@ func _show() -> void:
 		"sand": _sand_shapes()
 		"map": _map()
 		"give": GivePage.fill(self)
+		"wrap": WrapPage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)

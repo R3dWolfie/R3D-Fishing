@@ -224,7 +224,7 @@ func _contests() -> void:
 	await tap("interact")
 	await total("plate", [])
 	check(world.cafe.left.is_empty() and await sum_of("plate", "$") == int(row.pay) + int(row.tip), "the coins come once (%s, %s of %d)" % [said("plate_has_host"), said("plate_has_guest"), int(row.pay) + int(row.tip)])
-	# One seat among the fish.
+	# One seat among the fish, for two.
 	me().teleport(Pieces.center(C + Vector3i(3, 0, 0)) + Vector3(0.9, 0.2, 0.9))
 	await together("seat")
 	face(b._edge_mid(Base.slot_key("bubble_window", C + Vector3i(3, 0, 0), 1)) + Vector3.UP * 0.6)
@@ -233,7 +233,8 @@ func _contests() -> void:
 	mark("sits_host", [me().sitting, me().global_position])
 	await seen_mark("sits_guest")
 	print("  seat: host %s guest %s" % [said("sits_host"), said("sits_guest")])
-	check(int(said("sits_host")[0]) + int(said("sits_guest")[0]) == 1, "one of them sits in the bubble window, the other stands")
+	check(said("sits_host")[0] and said("sits_guest")[0], "both sit in the bubble window")
+	check((said("sits_host")[1] as Vector3).distance_to(said("sits_guest")[1]) > 0.9, "side by side and not in each other")
 	await tap("up")
 	await wait(0.5)
 	# The sofa in the hall is for two.

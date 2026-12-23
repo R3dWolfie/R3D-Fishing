@@ -493,7 +493,14 @@ static func _glasses(k: Soft, fig: Figure, look: Dictionary, id: String, c: Colo
 	var wide := 0.5 if look.animal == "rhino" else 0.42
 	var arms := func(color: Color) -> void:
 		for s: float in [-1.0, 1.0]:
-			k.chain([fig.head_at((wide + 0.2) * s, 0.0, 0.03), fig.head_at(1.0 * s, 0.05, 0.016), fig.head_at(1.4 * s, 0.1, 0.012)], [0.011, 0.011, 0.011], func(_i: int) -> Color: return color)
+			# Along the side of the head to behind the ear, where the end dips into the fur.
+			var line: Array = []
+			var thick: Array = []
+			for i in 9:
+				var t := i / 8.0
+				line.append(fig.head_at(lerpf(wide + 0.2, 2.02, t) * s, 0.13 * sin(minf(t, 0.78) * 2.0) - 0.34 * maxf(0.0, t - 0.78), lerpf(0.030, 0.013, minf(1.0, t * 3.0)) - 0.10 * maxf(0.0, t - 0.80)))
+				thick.append(0.011)
+			k.chain(line, thick, func(_i: int) -> Color: return color)
 		k.chain([fig.head_at(-wide + 0.2, 0.0, 0.045), fig.head_at(0.0, 0.03, 0.05), fig.head_at(wide - 0.2, 0.0, 0.045)], [0.011, 0.011, 0.011], func(_i: int) -> Color: return color)
 	for s: float in [-1.0, 1.0]:
 		var t := fig.on_head(wide * s, -0.03, 0.03)

@@ -199,7 +199,7 @@ func _furniture() -> void:
 	var round_window := _put_piece("round_window", cells[1], 0)
 	var glass := _put_piece("glass_wall", cells[2], 0)
 	var roof := _put_piece("roof", cells[4] + Vector3i.UP)
-	stock({"plank": 90, "fibre": 41, "rope": 5, "glass": 6, "copper": 6, "paper_roll": 8, "daisy": 4, "bluebell": 4})
+	stock({"plank": 92, "fibre": 45, "rope": 5, "glass": 7, "copper": 6, "gear": 1, "wood": 1, "paper_roll": 8, "daisy": 4, "bluebell": 4})
 	var built := 0
 	var seat: Base.Piece
 	var cushion: Base.Piece
@@ -234,6 +234,12 @@ func _furniture() -> void:
 				"book_ledge":
 					mount = b.piece_in(Base.edge_key(cells[4], 2))
 					local.x = 1.0
+				CosyCorner.CLOCK:
+					mount = b.piece_in(Base.edge_key(cells[4], 2))
+					local.x = 0.0
+				CosyCorner.WREATH:
+					mount = b.piece_in(Base.edge_key(cells[1], 2))
+					local.x = 0.0
 				"long_curtains": mount = glass
 				"window_seat": mount = round_window
 				"paper_lamp":

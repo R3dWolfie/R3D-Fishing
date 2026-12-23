@@ -62,3 +62,28 @@ static func place(builder: Builder, kind: String, at: Vector3) -> bool:
 	builder._yaw = spot[1]
 	builder.why = ""
 	return true
+
+
+## Boards that stand on two legs, and need none with a wall behind them.
+const HANGS := ["trophy", "tool_wall"]
+
+
+static func on_wall(base: Base, p: Base.Piece) -> bool:
+	var back := -Basis(Vector3.UP, p.yaw).z
+	var at := p.pos + back * (float(Pieces.LIST[p.kind].size.z) * 0.5 + GAP)
+	var c := Pieces.cell_of(p.pos + Vector3.UP * 0.2)
+	for d in 4:
+		var out := Vector3(Pieces.DIRS[d])
+		if back.dot(out) < 0.99:
+			continue
+		var wall := base.piece_in(Base.edge_key(c, d))
+		return wall != null and Pieces.role(wall.kind) in ["wall", "window"] and absf((at - Pieces.center(c)).dot(out) - Pieces.CELL * 0.5) < 0.09
+	return false
+
+
+## A wall came or went: whatever hangs there gets its legs back, or loses them.
+static func wall_changed(base: Base, wall: Base.Piece) -> void:
+	var mid := Pieces.center(wall.cell)
+	for p: Base.Piece in base.pieces.values():
+		if p.kind in HANGS and p.node != null and p.pos.distance_squared_to(mid) < 20.0 and p.parts.get("hung", false) != on_wall(base, p):
+			base._model(p)

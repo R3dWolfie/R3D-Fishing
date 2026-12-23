@@ -42,7 +42,7 @@ static func givable(item: String) -> bool:
 		return false
 	if item.begins_with("catch:"):
 		return Cookbook.fresh(item)
-	return item == "glow_bait" or Items.LIST.has(item) and not Items.is_gear(item)
+	return item == "glow_bait" or Present.known(item) and not Items.is_gear(item)
 
 
 static func has(item: String) -> int:
@@ -55,6 +55,8 @@ static func most(item: String) -> int:
 
 
 static func words(item: String, n: int) -> String:
+	if Present.is_one(item):
+		return "a present"
 	return Items.name_of(item) + (" x%d" % n if n > 1 else "")
 
 

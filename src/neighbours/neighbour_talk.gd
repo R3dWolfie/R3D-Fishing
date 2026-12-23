@@ -500,6 +500,24 @@ func _gift(peer: int, id: int, item: String, payment: String, session: Dictionar
 	_chat(peer, id, Baking.ADORED_THANKS if adored else NeighbourWords.line(who, "thanks"), session.stock, session.fish)
 
 
+## A wrapped present, for Gifts: [why not, what they say when it's open]. It's one of the presents
+## for today like any other, and the bow counts for something.
+func unwrap(peer: int, id: int, item: String) -> Array:
+	var who: String = neighbours.homes[id].who
+	var row: Dictionary = NeighbourPeople.PEOPLE[who]
+	var days: Dictionary = _peers[peer].days.get_or_add(who, {})
+	if int(days.get("gift_day", 0)) == Clock.day():
+		return ["%s had a present from you today. Tomorrow is another day" % row.name, ""]
+	days.gift_day = Clock.day()
+	var adored: bool = not Baking.family(item).is_empty() and Baking.family(item) == row.get("adores", "")
+	var liked: bool = Honey.likes(row.likes, item)
+	_heart(peer, who, 4 if adored else (3 if liked else 1))
+	neighbours.chat_pause(id, _valid_player(peer))
+	if item == row.dislike:
+		return ["", "Oh. Well, the bow is lovely. Thank you for thinking of me."]
+	return ["", Baking.ADORED_THANKS if adored else ("All wrapped up, and just what I like. " if liked else "You wrapped it for me. ") + NeighbourWords.line(who, "thanks")]
+
+
 func _wish(peer: int, id: int, wish: int, session: Dictionary) -> void:
 	var record: Dictionary = neighbours.homes[id]
 	var who: String = record.who

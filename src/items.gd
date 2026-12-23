@@ -212,6 +212,7 @@ static func _static_init() -> void:
 	SeaPower.install(LIST)
 	LIST.merge(CafeData.ITEMS)
 	NightCards.install(LIST)                # picture cards of the night places, and their globe
+	Present.install(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -327,6 +328,8 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if id == Present.BOX or Present.is_one(id):
+		return GiftThings.item(id)
 	var given := MeshKit.new()
 	if CoupleLooks.item(given, id):
 		return given.commit()

@@ -28,7 +28,7 @@ Even a one-star dish is a meal. Chopping, flipping at the golden edges and keepi
 
 Point at a dish in the pack to see what eating it does and for how long, like "Quick legs for 6 min: run and swim faster". Point at a crop or another ingredient to see what it goes into: the dishes you've made by name, and how many more there are.
 
-Kale, radishes, sweetcorn and lemons have dishes of their own: **Kale and potato soup** (pot), **Salted kale crisps** with sea salt (pan), **Honey radishes** (pan), **Corn fritters** with an egg (pan) and **Honey lemon tea** (pot), which is more drink than food.
+Kale, radishes, sweetcorn and lemons have dishes of their own: **Kale and potato soup** (pot), **Salted kale crisps** with sea salt (pan), **Honey radishes** (pan), **Corn fritters** with an egg (pan) and **Honey lemon tea** (pot), which is more drink than food. **Kettle mint tea** (pot, kettle mint and honey) is one more to drink, and keeps you warm inside.
 
 Five plates are made for guests, and taste just as good at home: **Shoreline platter** and **Harbour skewers** in the pan, and three that need no fire, put together on the ice of a restaurant's pass. [Your own restaurant](RESTAURANT.md) has them all, with an icebox that keeps fish as fillets and order cards over the stove.
 

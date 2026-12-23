@@ -569,6 +569,21 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 			_page(peer, isle, "main", thanks, stock)
 
 
+## A wrapped present, for Gifts: [why not, what they say when it's open]. Once a day, like a bare one.
+func unwrap(peer: int, isle: int, item: String) -> Array:
+	var person: Dictionary = IsleStories.PEOPLE[isle]
+	var book: Dictionary = _books[peer]
+	if day_seen(book, "given", person.id):
+		return ["%s had a present from you today. Tomorrow is another day" % person.name, ""]
+	_mark_day(book, "given", person.id)
+	var liked: bool = item in person.likes
+	IsleBook.add_hearts(book, person.id, 3 if Items.LIST.get(item, {}).get("stars", 0) == 3 else (2 if liked or Cookbook.serving(item) else 1))
+	_sync(peer)
+	if liked:
+		return ["", "And you wrapped it, too. This is just what I like. Thank you."]
+	return ["", "Something you cooked, in paper with a bow. Thank you." if Cookbook.serving(item) else "I've never had anything with a bow on it. I'm keeping the bow, too."]
+
+
 func advance(peer: int, book: Dictionary, story: Dictionary, message: String) -> void:
 	var step := IsleBook.step(book, story)
 	if step.is_empty():

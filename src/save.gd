@@ -98,6 +98,7 @@ var pairs_paid: Array = []           # the ones we gave our keepsake for
 var pairs_over: Array = []           # and the ones that have ended
 var love_notes: Array = []           # notes we found and kept
 var nights: Dictionary = {"seen": {}, "owed": [], "globe": false}       # the night places we have watched (Nights)
+var gift_book: Dictionary = {}       # presents we let go of until the host has them (Gifts)
 var guest := false               # playing with a pack the server keeps
 var _home := {}
 var _dirty := false
@@ -183,7 +184,7 @@ func give(items: Dictionary) -> void:
 				Hotbar.add_tool(id)
 		elif id == "glow_bait":
 			glow_bait += int(items[id])
-		elif Items.LIST.has(id) and id != AnimalHome.BASKET:
+		elif Present.known(id) and id != AnimalHome.BASKET:
 			pack[id] = int(pack.get(id, 0)) + int(items[id])
 			if pack[id] == int(items[id]):
 				Hotbar.add(id)
@@ -598,7 +599,7 @@ func change_bait(amount: int) -> void:
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
 ## What each part of the game keeps for a player, listed next to its own code.
-const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS + Tidy.FIELDS + SeaPower.FIELDS + CafeData.FIELDS + Nights.FIELDS
+const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS + Tidy.FIELDS + SeaPower.FIELDS + CafeData.FIELDS + Nights.FIELDS + Present.FIELDS
 const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS + Pairs.FIELDS
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
@@ -747,6 +748,7 @@ func _take_in(data: Dictionary) -> void:
 	pet_care = PetCatalogue.clean_care(data.get("pet_care"))
 	pet_payment = PetPayments.tidy(data.get("pet_payment"))
 	hand_over = HandOver.tidy(data.get("hand_over"))
+	gift_book = Present.tidy(data.get("gift_book"))
 	pictures = PictureBox.tidy_all(data.get("pictures"))
 	springs_found = WarmSprings.tidy(data.get("springs_found"))
 	pocket_jars = PocketJars.tidy(data.get("pocket_jars"))
@@ -776,6 +778,8 @@ func _take_in(data: Dictionary) -> void:
 
 func remap_items() -> void:
 	# JSON only knows decimals. Things from mods that are switched off wait aside.
+	Present.meet(strangers)
+	Present.meet(pack)
 	for id: String in strangers.keys():
 		if Items.LIST.has(id):
 			pack[id] = int(pack.get(id, 0)) + int(strangers[id])

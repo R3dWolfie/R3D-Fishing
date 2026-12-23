@@ -60,6 +60,10 @@ static func build(k: MeshKit, kind: String) -> bool:
 				_sign_board(k)
 		"parts_shelf":
 			_parts_shelf(k)
+		"trophy_hung":
+			_trophy(k, false)
+		"tool_wall_hung":
+			_tool_wall(k, false)
 		"trophy":
 			_trophy(k)
 		"work_light":
@@ -574,8 +578,8 @@ static func _parts_shelf(k: MeshKit) -> void:
 
 ## A rounded plaque: the fish hangs at 1.7 in front, the words on the brass plate at 1.36.
 ## Two legs behind carry it, so it no longer hangs in the air away from a wall.
-static func _trophy(k: MeshKit) -> void:
-	for x: float in [-0.45, 0.45]:
+static func _trophy(k: MeshKit, legs := true) -> void:
+	for x: float in ([-0.45, 0.45] if legs else []):
 		_bun(k, Vector3(x, 0, -0.06), 0.045, DARK.darkened(0.1))
 		k.rod(Vector3(x, 0.03, -0.06), Vector3(x, 1.3, -0.06), 0.032, 0.028, 8, DARK)
 	_plaque(k, Vector3(0, 1.62, -0.02), Vector3(1.24, 0.84, 0.08), 0.16, 0.035, DARK)
@@ -605,9 +609,9 @@ static func _work_light(k: MeshKit) -> void:
 	k.blob(Vector3(0, 2.0, 0.055), Vector3(0.14, 0.14, 0.025), MeshKit.glow(Color("fff6dc"), 1.0), 5, 16)
 
 
-## A pegboard with round corners and tools hung on it, on two posts.
-static func _tool_wall(k: MeshKit) -> void:
-	for x: float in [-0.86, 0.86]:
+## A pegboard with round corners and tools hung on it, on two posts, or on a wall without them.
+static func _tool_wall(k: MeshKit, legs := true) -> void:
+	for x: float in ([-0.86, 0.86] if legs else []):
 		_bun(k, Vector3(x, 0, -0.06), 0.05, DARK.darkened(0.1))
 		k.rod(Vector3(x, 0.03, -0.06), Vector3(x, 0.95, -0.06), 0.036, 0.032, 8, DARK)
 	_plaque(k, Vector3(0, 1.45, -0.04), Vector3(1.9, 1.1, 0.06), 0.14, 0.025, PALE)
