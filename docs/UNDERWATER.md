@@ -32,7 +32,7 @@ Each step pays for the next one: what the first home makes goes into the second 
 | The home: rooms, domes, towers, pools, depth | branch Under water, rows 0 and 1 | `src/reef_home/` |
 | Sparks under water | branch Power, cards (2,2) (3,0) (3,1) (3,2) (0,2) | `src/sea_power/` |
 | Food under water | branch Under water, rows 2 and 3 | `src/sea_farm/` |
-| The Coconut | branch Under water, row 4 | later, on top of the fittings |
+| The Coconut | branch Under water, row 4 | `src/ship/`, files start with `coco_`. [A home that travels](COCONUT.md) |
 
 What the parts promise each other:
 

@@ -59,6 +59,14 @@ environment/volumetric_fog/volume_depth=48
 
 [shader_globals]
 
+hull_near={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 1)
+}
+hull_next={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 1)
+}
 kitchen_time={
 "type": "float",
 "value": 0.0

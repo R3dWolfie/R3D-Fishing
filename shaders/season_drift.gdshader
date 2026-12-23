@@ -3,12 +3,14 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled, shadows_disabled;
 // Leaves in autumn and petals in spring, drifting around the camera. The script
 // only moves the centre; each one's path comes from world time.
 global uniform vec4 wind;
+#include "hull_dry.gdshaderinc"
 uniform vec3 drift_center;
 uniform float drift_time;
 uniform float amount = 0.0;
 uniform bool petals = false;
 varying vec3 colour;
 varying float keep;
+varying vec3 there;
 
 float pick(float n) {
 	return fract(sin(n * 12.9898 + 4.1) * 43758.5453);
@@ -34,11 +36,12 @@ void vertex() {
 	float hue = pick(id + 53.0);
 	colour = petals ? mix(vec3(0.98, 0.55, 0.68), vec3(1.0, 0.9, 0.93), hue)
 		: mix(mix(vec3(0.75, 0.16, 0.05), vec3(0.86, 0.45, 0.06), hue), vec3(0.95, 0.72, 0.18), step(0.8, hue));
-	VERTEX = vec3(at.x, y, at.y) + corner - drift_center;
+	there = vec3(at.x, y, at.y) + corner;
+	VERTEX = there - drift_center;
 }
 
 void fragment() {
-	if (keep < 0.01) { discard; }
+	if (keep < 0.01 || in_hull(there)) { discard; }
 	vec2 p = UV - 0.5;
 	// A leaf comes to a point at both ends; a petal is round with a notch.
 	float shape = petals ? length(p * vec2(1.0, 1.25)) - 0.42 + 0.12 * step(0.38, UV.y) * (1.0 - smoothstep(0.0, 0.08, abs(p.x)))

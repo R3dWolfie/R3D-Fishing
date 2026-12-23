@@ -76,7 +76,10 @@ func _build(id: String) -> Array[Node3D]:
 	if id == "moss":
 		for i in model.fins.size():
 			var side := -1.0 if i % 2 == 0 else 1.0
-			out.append(SubFittingModels.part(model.fins[i], "moss%s" % side, SubFittingModels.moss.bind(side)))
+			var tuft := SubFittingModels.part(model.fins[i], "moss%s" % side, SubFittingModels.moss.bind(side))
+			if ship.has_room():              # its leaves lie the other way, and are bigger
+				tuft.transform = Transform3D(Basis(Vector3.UP, -PI / 2 * side) * Basis.from_scale(Vector3.ONE * 1.9), Vector3(0, 0.04, 0.05))
+			out.append(tuft)
 		return out
 	if place.has("hold"):
 		out.append(SubFittingModels.part(self, "bracket:%s:%s" % [kind, id], SubFittingModels.bracket.bind(kind, id)))
@@ -99,6 +102,7 @@ func _build(id: String) -> Array[Node3D]:
 			var leaf := Node3D.new()
 			leaf.position = by.at
 			leaf.rotation.y = by.get("turn", 0.0)
+			leaf.scale = Vector3.ONE * float(by.get("size", 1.0))
 			add_child(leaf)
 			out.append(leaf)
 			SubFittingModels.part(leaf, "stalk", SubFittingModels.stalk)

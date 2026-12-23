@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled, shadows_disabled;
 uniform float sway = 0.012;
 #include "answer.gdshaderinc"
 #include "wind.gdshaderinc"
+#include "hull_dry.gdshaderinc"
 varying vec3 where;
 
 void vertex() {
@@ -14,6 +15,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_hull(where)) { discard; }
 	vec3 n = cross(dFdx(VERTEX), dFdy(VERTEX));
 	if (dot(n, n) > 0.000001) {
 		NORMAL = normalize(dot(n, VERTEX) > 0.0 ? -n : n);

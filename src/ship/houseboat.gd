@@ -196,7 +196,7 @@ static func wake_aboard(world: World, who: Player) -> void:
 	if found.is_empty():
 		return
 	WillowHands.waking = [found[0].id, found[1].id, 2.5]
-	world.shipyard.order(found[0].id, "board")
+	world.shipyard.order(found[0].id, "board", {"by": "pool"})
 
 
 ## Under a houseboat roof: out of the rain and the wind.

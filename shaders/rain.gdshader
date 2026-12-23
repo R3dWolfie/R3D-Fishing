@@ -18,6 +18,8 @@ uniform ivec2 boat_cells;
 global uniform vec4 wind;
 global uniform float wave_time;
 global uniform float daylight;
+#include "hull_dry.gdshaderinc"
+varying vec3 falls;
 varying float opacity;
 varying float ring;
 varying float stop_height;
@@ -84,11 +86,12 @@ void vertex() {
 		opacity = fade * nearby * density * cycle * mix(0.49, 0.85, snow);
 	}
 	streak_height = pos.y;
+	falls = pos;
 	VERTEX = pos - rain_center;
 }
 
 void fragment() {
-	if (ring < 0.0 && streak_height <= stop_height) { discard; }
+	if (ring < 0.0 && streak_height <= stop_height || in_hull(falls)) { discard; }
 	float shape = 1.0 - smoothstep(0.14, 0.51, abs(UV.x - 0.5));
 	if (ring >= 0.0) {
 		float radius = length(UV - vec2(0.5));

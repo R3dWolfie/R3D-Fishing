@@ -3,6 +3,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 // A cloud of tiny fish going round together. Each one's place comes from its own
 // numbers (start, distance, height, speed), so no script has to move them.
 #include "answer.gdshaderinc"
+#include "hull_dry.gdshaderinc"
 instance uniform float scare = 0.0;
 varying vec3 where;
 
@@ -22,6 +23,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_hull(where)) { discard; }
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

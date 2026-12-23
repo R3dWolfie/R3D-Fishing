@@ -387,6 +387,8 @@ func _ship() -> bool:
 	var yard: Shipyard = player.world.shipyard
 	var ship: Ship = yard.aboard(player.id)
 	if ship != null:
+		if ship.has_room():
+			return CocoHands.ride(self, ship)
 		var caller := player.world.neighbours.visits.hands(player) if prompt.is_empty() else ""
 		if caller:
 			prompt = caller
@@ -432,11 +434,16 @@ func _ship() -> bool:
 		wants_panel.emit("dock", ship.dock)
 		return true
 	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "%s is full" % ship.title
+	if ship.has_room() and ship.crew.has(0):
+		prompt = CocoHands.way_in(player, ship)
 	if ship.berth == Ship.Berth.HELD:
 		prompt += "    RMB  Dock"
 		if yard.fittings.hands(self, ship):
 			return true
 	if Controls.tapped("interact"):
+		if ship.has_room():
+			CocoHands.board(player, ship)
+			return true
 		yard.order(ship.id, "board")
 	return true
 
@@ -719,7 +726,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				base.ask(p.id, "power_toggle")
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post", DeepData.KETTLE:
 			prompt = base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock":
 			ShipDock.use(self, p, go)
 		"door", "gate":
 			prompt = "E  Close" if d.get("open", false) else "E  Open"

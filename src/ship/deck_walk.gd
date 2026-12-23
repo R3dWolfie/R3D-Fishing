@@ -18,6 +18,9 @@ var pace := Vector2.ZERO          # on the boards, in the boat's space
 var landed := true
 var resting := false              # sat on a chair or asleep in a bed on board
 var span := SPAN
+var fell := false                 # out through the Coconut's pool, not over a side
+var why := ""                     # and why that isn't possible just now
+var boat: Ship                    # the one we walk about in, where the flags need to know
 var _rise := 0.0
 var _seen := Vector3.ZERO         # other people, between two messages
 var _heard := Vector3.ZERO        # the last flags, 0 to 1
@@ -27,6 +30,8 @@ func stand(seat: Vector3, ship: Ship = null) -> void:
 	up = true
 	resting = false
 	span = ship.deck_span() if ship != null else SPAN
+	boat = ship
+	fell = false
 	at = Vector3(seat.x, ship.deck_height(seat) if ship != null else AcornModel.deck_height(seat), seat.z)
 	_seen = at
 	pace = Vector2.ZERO
@@ -56,6 +61,11 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float, ship: Ship = null)
 	if not landed:
 		_rise -= FALL * delta
 		at.y += _rise * delta
+	if ship != null and ship.has_room():
+		if CocoWalk.step(self, ship, before):
+			return true
+		_land(ship, delta)
+		return false
 	var ends := ship.deck_ends() if ship != null else AcornModel.DECK
 	var long := ship.deck_long() if ship != null else AcornModel.LONG
 	var high := at.y > (ship.edge_height(at.z) if ship != null else AcornModel.edge_height(at.z)) - 0.14
@@ -78,11 +88,27 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float, ship: Ship = null)
 	return false
 
 
+## The same as below for a room with two floors: the one under our feet counts.
+func _land(ship: Ship, delta: float) -> void:
+	var ground := ship.deck_height(at)
+	if landed:
+		at.y = move_toward(at.y, ground, (2.6 if ground > at.y else 3.4) * delta)
+	elif _rise < 0.0 and at.y <= ground:
+		at.y = ground
+		_rise = 0.0
+		landed = true
+
+
 ## Packed into the flags everybody already sends, above the diving gear: bit 44, then 6, 7 and 5 bits.
 func pack() -> int:
 	if not up:
 		return 0
-	return 1 << 44 | _bits(at.x / span.x + 0.5, 63) << 45 | _bits(at.z / span.z + 0.5, 127) << 51 | _bits(at.y / span.y, 31) << 58
+	var high := CocoWalk.code(at.y) if _roomy() else _bits(at.y / span.y, 31)
+	return 1 << 44 | _bits(at.x / span.x + 0.5, 63) << 45 | _bits(at.z / span.z + 0.5, 127) << 51 | high << 58
+
+
+func _roomy() -> bool:
+	return is_instance_valid(boat) and boat.has_room()
 
 
 static func _bits(part: float, most: int) -> int:
@@ -101,14 +127,17 @@ func read(flags: int) -> void:
 
 
 func _unpack() -> Vector3:
+	if _roomy():
+		return CocoWalk.honest(Vector3((_heard.x - 0.5) * span.x, CocoWalk.y_of(roundi(_heard.y * 31.0)), (_heard.z - 0.5) * span.z))
 	return Vector3((_heard.x - 0.5) * span.x, _heard.y * span.y, (_heard.z - 0.5) * span.z)
 
 
 ## Somebody else's boat: its size says what the flags meant.
 func fit(ship: Ship) -> void:
 	var wanted := ship.deck_span()
-	if wanted != span:
+	if wanted != span or boat != ship:
 		span = wanted
+		boat = ship
 		if up:
 			at = _unpack()
 			_seen = at

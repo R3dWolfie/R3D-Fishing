@@ -490,6 +490,12 @@ func _step(f: Fish, delta: float) -> void:
 			f.goal_left = minf(f.goal_left, 0.2)
 			if f.school >= 0 and f.mode == Mode.SWIM:
 				_schools[f.school].left = minf(_schools[f.school].left, 0.2)
+	if not CocoHull.afloat.is_empty():
+		var beside := CocoHull.push(f.pos)
+		if beside != f.pos:
+			f.vel = (beside - f.pos).normalized() * speed * 0.7       # round the Coconut, not through it
+			f.pos = beside
+			f.goal_left = minf(f.goal_left, 0.4)
 	var ground := world.terrain.height(f.pos.x, f.pos.z) + 0.6
 	if f.pos.y < ground:
 		f.pos.y = lerpf(f.pos.y, ground, 1.0 - exp(-10.0 * delta))
@@ -672,7 +678,7 @@ func _where(p: Player) -> Vector3:
 
 
 func _can_net(p: Player, at: Vector3, reach: float) -> bool:
-	return p != null and not p.swimming and not p.asleep and not p.frozen and _where(p).distance_to(at) <= reach
+	return p != null and not p.swimming and not p.asleep and not p.frozen and (_where(p) if CocoHull.afloat.is_empty() else CocoHull.reach_from(p, at)).distance_to(at) <= reach
 
 
 func net_target(p: Player) -> int:

@@ -49,10 +49,10 @@ static func way_back(p: Player) -> Dictionary:
 	for ship: Ship in w.shipyard.ships.values():
 		if not ship.dives() or ship.berth == Ship.Berth.BUILDING:
 			continue
-		if not ship.has_fit("bubbles") and not ship.crew.slice(0, int(ship.spec.dry)).has(0):
+		if not ship.has_fit("bubbles") and not (ship.crew if ship.has_room() else ship.crew.slice(0, int(ship.spec.dry))).has(0):
 			continue                     # no dry seat left, and no bubbles round it
 		var at := ship.global_position + Vector3.UP * 0.6
-		var far := eye.distance_to(at)
+		var far := eye.distance_to(at) - (3.0 if ship.has_room() else 0.0)
 		if far < SHIP_NEAR:
 			best = _nearer(best, maxf(0.0, far - ON_BOARD), p.depth, -at.y, "to %s" % ship.title)
 	for bell: Base.Piece in w.diving.stations.values():

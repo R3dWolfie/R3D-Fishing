@@ -31,6 +31,10 @@ Every Acorn and Walnut can look like your own. Bring the ship into its dock, loo
 
 - **Shell**, **Face** and **Leaves** in any colour, **Pattern**, and the same **Periscope** hats.
 
+**The Coconut**
+
+- **Husk**, **Pattern colour**, **Window rings**, **Leaves** and **Cushions** in any colour, and the same **Patterns**.
+
 ![A maple leaf sail seen from the helm, between the two bent twigs](shiplooks/leaf_maple_helm.webp)
 
 ![Six Walnuts with patterned shells, coloured fins and hats on their periscopes](shiplooks/walnuts.webp)

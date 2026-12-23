@@ -1,6 +1,7 @@
 class_name Cabin
 extends RefCounted
-## Rooms on the Willow's deck. Walls, windows and doors stand on a little grid of the
+## Rooms on the Willow's deck, and everything that stands in the Coconut. What the room of a
+## ship is like is in ShipRoom, the rest is the same for both. On the Willow walls, windows and doors stand on a little grid of the
 ## boat's own, roofs go on top, furniture stands anywhere on the boards. All of it is
 ## kept in the boat's space, drawn as one mesh that leans with the hull, and saved with
 ## the boat. Slots are Vector3i(x, row, kind): 1 a roof over a cell, 2 a wall along the
@@ -103,6 +104,7 @@ class Merge:
 
 
 var ship: Ship
+var plan: ShipRoom                 # where its floor is and what fits
 var rooms := {}                    # id -> Room
 var slots := {}                    # slot -> id
 var strangers: Array = []          # saved pieces this copy doesn't know, kept as they were
@@ -125,6 +127,7 @@ static var _hull: ConvexPolygonShape3D
 
 func _init(boat: Ship, body: Node3D) -> void:
 	ship = boat
+	plan = ShipRoom.of(boat.kind)
 	_root = Node3D.new()
 	_root.name = "Cabin"
 	body.add_child(_root)
@@ -227,10 +230,18 @@ static func allowed(kind: String) -> String:
 	return "That one is for building ashore"
 
 
+## The same for this ship. The Coconut's hull is the room.
+func fits_here(kind: String) -> String:
+	if not plan.grid and (kind in EDGES or kind in TOPS):
+		return "The hull is wall and roof enough"
+	var no := allowed(kind)
+	return "An open fire is too smoky in here. A clay stove is fine" if not plan.grid and kind in FIRE else no
+
+
 # ------------------------------------------------------------------ rules, the same on the host
 
 func why_not(kind: String, slot: Vector3i, pos: Vector3, yaw: float) -> String:
-	var no := allowed(kind)
+	var no := fits_here(kind)
 	if not no.is_empty():
 		return no
 	var world := ship.yard.world
@@ -243,8 +254,8 @@ func why_not(kind: String, slot: Vector3i, pos: Vector3, yaw: float) -> String:
 	var idea := Ideas.for_piece(kind)
 	if not Ideas.has(idea):
 		return Ideas.price_text(idea)
-	if rooms.size() >= MOST:
-		return "The boat holds no more"
+	if rooms.size() >= plan.most:
+		return "The boat holds no more" if plan.grid else "%s is full of things" % ship.title
 	if kind in EDGES:
 		return _why_not_edge(slot)
 	if kind in TOPS:
@@ -305,22 +316,18 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 				if Pieces.LIST[room.kind].get("small", false) and room.pos.distance_to(pos) < 0.28:
 					return "The %s is in the way" % Pieces.LIST[room.kind].name.to_lower()
 			return ""
-	if absf(pos.y - WillowModel.DECK_Y) > 0.05:
+	if absf(pos.y - plan.floor_y) > 0.05:
 		return "Needs a flat place to stand"
-	var turn := Basis(Vector3.UP, yaw)
-	for corner: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
-		var p := pos + turn * (corner * Vector3(half.x, 0, half.z))
-		if p.z < WillowModel.DECK.x + 0.08 or p.z > WillowModel.STERN - 0.05 or absf(p.x) > WillowModel.deck_half(p.z) - 0.04:
-			return "Keep it on the boards"
-	if Base._overlap(pos, yaw, half, Vector3(0, 0, WillowModel.BENCH_Z), 0.0, Vector3(1.3, 0, 0.3)):
-		return "Leave the bench free"
+	var room_why := plan.why_not(pos, yaw, half)
+	if not room_why.is_empty():
+		return room_why
 	for slot: Vector3i in slots:
 		if slot.z != 1 and Base._overlap(pos, yaw, half, edge_mid(slot), edge_yaw(slot), Vector3(CELL * 0.5, 0, 0.09)):
 			return "A wall is in the way"
 	for room: Room in rooms.values():
 		if not free_piece(room.kind) or Pieces.LIST[room.kind].get("flat", false) != info.get("flat", false):
 			continue
-		if Pieces.LIST[room.kind].get("small", false) and absf(room.pos.y - WillowModel.DECK_Y) > 0.05:
+		if Pieces.LIST[room.kind].get("small", false) and absf(room.pos.y - plan.floor_y) > 0.05:
 			continue
 		if Base._overlap(pos, yaw, half, room.pos, room.yaw, Base.size_of(room.kind, room.data) * 0.5):
 			return "The %s is in the way" % Pieces.LIST[room.kind].name.to_lower()
@@ -429,7 +436,7 @@ func load_rows(list: Variant) -> void:
 	slots.clear()
 	strangers.clear()
 	_next = 1
-	for row: Variant in list.slice(0, MOST + 16):
+	for row: Variant in list.slice(0, plan.most + 16):
 		if row is not Array or row.size() < 6 or row[0] is not int or row[1] is not String or row[2] is not Vector3i or row[3] is not Vector3 or row[4] is not float or row[5] is not Dictionary:
 			continue
 		var id: int = row[0]
@@ -437,7 +444,7 @@ func load_rows(list: Variant) -> void:
 		if id <= 0 or rooms.has(id) or not row[3].is_finite() or not is_finite(row[4]):
 			continue
 		_next = maxi(_next, id + 1)
-		if not Pieces.LIST.has(kind) or not allowed(kind).is_empty():
+		if not Pieces.LIST.has(kind) or not fits_here(kind).is_empty():
 			strangers.append(row)
 			continue
 		var grid := kind in EDGES or kind in TOPS
@@ -539,7 +546,7 @@ func _draw(room: Room, solid: Merge, glass: Merge) -> void:
 				light.position = turn * (bulb[0] as Vector3)
 				light.light_color = bulb[1]
 				light.omni_range = bulb[2]
-				light.light_energy = bulb[3]
+				light.light_energy = bulb[3] * (0.62 if plan.round else 1.0)     # white walls all round
 				light.distance_fade_enabled = true
 				light.distance_fade_begin = 40.0
 				light.distance_fade_length = 12.0
@@ -576,7 +583,7 @@ static func building(model: Dictionary, cut: float, finished: bool) -> void:
 
 ## A step on the boards from `from` to `to`, stopped by walls and furniture.
 func walk(from: Vector3, to: Vector3) -> Vector3:
-	if (_walls.is_empty() and _things.is_empty()) or to.y > WillowModel.DECK_Y + TALL:
+	if (_walls.is_empty() and _things.is_empty()) or to.y > plan.floor_y + TALL:
 		return to
 	var at := Vector2(to.x, to.z)
 	var was := Vector2(from.x, from.z)
@@ -601,7 +608,7 @@ func _blocked(p: Vector2) -> bool:
 
 
 func has_roof() -> bool:
-	return _roofs > 0
+	return _roofs > 0 or plan.round
 
 
 ## The roofs sit between the high chair and the bow, so whoever steers sees through them.
@@ -624,6 +631,8 @@ func helm_lift() -> float:
 
 ## Is this spot in the boat's space under a roof?
 func roofed(at: Vector3) -> bool:
+	if plan.round:
+		return CocoHull.out(at) < 1.0 and at.y < CocoHull.DECK - 0.1
 	if at.y < WillowModel.DECK_Y - 0.6 or at.y > WillowModel.DECK_Y + TALL + 0.4:
 		return false
 	var cell := Vector3i(floori((at.x + CELL) / CELL), floori((at.z - FRONT) / CELL), 1)

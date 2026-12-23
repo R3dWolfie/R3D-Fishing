@@ -1,6 +1,6 @@
 # Submarines and their fittings
 
-Two submarines share one set of parts. The **Hazelnut** is quick and small, for one and a friend. The **Walnut** is roomy, for four.
+Three submarines share one set of parts. The **Hazelnut** is quick and small, for one and a friend. The **Walnut** is roomy, for four. The [Coconut](COCONUT.md) is big and slow, a home for six.
 
 | | Hazelnut | Walnut |
 |---|---|---|
@@ -52,7 +52,7 @@ Look at it and press **E** to get in, hold **Ctrl** to dive, press **E** to get 
 | Brass drill | 12 copper, 3 gears, 2 glass, 2 crystal | Mines twice as fast as a pickaxe, and digs at a chart's cross |
 | Fish bowl | 6 glass, 3 copper, 2 rope | Keeps three small fish alive until you're home |
 
-All but the last three work by themselves. The claw, drill and bowl use **left mouse**. The jar, twirl, echo shell, slippers and bubble pot come with the idea **Submarine fittings** ($180), the rest need no idea. Walnuts from older worlds keep everything they had.
+The last three don't fit the Coconut. All but those work by themselves. The claw, drill and bowl use **left mouse**. The jar, twirl, echo shell, slippers and bubble pot come with the idea **Submarine fittings** ($180), the rest need no idea. Walnuts from older worlds keep everything they had.
 
 ![A Hazelnut with a jar and its leaf, moss slippers and a thicker shell](subs/fitted.webp)
 ![A Walnut with seven of its eight places taken](subs/walnut.webp)

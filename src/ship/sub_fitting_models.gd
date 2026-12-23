@@ -39,6 +39,14 @@ const MOUNTS := {
 		"moss": {}, "bubbles": {"at": Vector3(-0.47, -0.20, 0.76), "hold": Vector3(1, 0.1, -0.5)},
 		"arm": {"hold": Vector3(0, 1, 0)}, "drill": {"hold": Vector3(-1, 0.1, 0.3)}, "bowl": {"hold": Vector3(1, 0.1, 0.3)},
 	},
+	# Everything is bigger on the Coconut: `size` for what stands on it, `fat` for the bands.
+	Ship.COCONUT: {
+		"shell": {"belt": [0.50, 0.80], "fat": 2.6}, "hearth": {"belt": [0.30, 0.30], "fat": 2.6},
+		"jar": {"at": Vector3(0.0, 1.93, 3.05), "size": 2.0}, "leaf": {"at": Vector3(0.62, 1.86, 2.95), "size": 1.7, "turn": 0.5},
+		"whirl": {"at": Vector3(0, -1.55, 3.95), "size": 2.3, "hold": Vector3(0, 0.1, -1)}, "bright": {"at": Vector3(1.98, 0.92, -3.32), "pair": true, "size": 2.0, "hold": Vector3(-0.7, -0.4, 0.8)},
+		"roomy": {"at": Vector3(-1.75, 0.95, 3.45), "size": 2.0, "turn": -0.45, "hold": Vector3(0.6, -0.2, -1)}, "echo": {"at": Vector3(2.35, 1.72, -1.30), "size": 2.1, "hold": Vector3(-0.7, -0.7, 0)},
+		"moss": {}, "bubbles": {"at": Vector3(-2.38, 1.66, -1.30), "size": 1.9, "hold": Vector3(0.7, -0.7, 0)},
+	},
 }
 
 
@@ -58,11 +66,15 @@ static func mount(kind: String, id: String) -> Dictionary:
 
 
 static func hull(kind: String, a: float, t: float, lip: float) -> Vector3:
+	if kind == Ship.COCONUT:
+		return CocoHull.bowl(a, t, lip)
 	return HazelnutModel.bowl(a, t, lip) if kind == Ship.HAZELNUT else WalnutModel._bowl(a, t, lip)
 
 
 ## Is this point in the wood, or under the glass?
 static func within(kind: String, p: Vector3) -> bool:
+	if kind == Ship.COCONUT:
+		return CocoHull.out(p) < 1.0
 	if kind == Ship.HAZELNUT:
 		p.z -= HazelnutModel.TIP * pow(clampf((p.z - HazelnutModel.MIDDLE.z) / (HazelnutModel.SIZE.z + HazelnutModel.TIP), 0.0, 1.0), 9.0)
 		return ((p - HazelnutModel.MIDDLE) / HazelnutModel.SIZE).length_squared() < 1.0
@@ -83,8 +95,9 @@ static func bracket(s: Soft, kind: String, id: String) -> void:
 			if within(kind, at):
 				break
 			at += way * 0.006
-		s.limb(start + way * 0.03, at + way * 0.02, 0.026, 0.030, COPPER, true, 8)
-		s.ball(at + way * 0.004, Vector3(0.056, 0.056, 0.020), BRASS, Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT), 6)
+		var fat := float(place.get("size", 1.0)) if kind == Ship.COCONUT else 1.0
+		s.limb(start + way * 0.03, at + way * 0.02, 0.026 * fat, 0.030 * fat, COPPER, true, 8)
+		s.ball(at + way * 0.004, Vector3(0.056, 0.056, 0.020) * fat, BRASS, Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT), 6)
 
 
 # ------------------------------------------------------------------ bands round the hull
@@ -101,6 +114,7 @@ static func _flank(side: float, t: float) -> float:
 static func staves(s: Soft, kind: String) -> void:
 	var belt: Array = mount(kind, "shell").belt
 	var many := 9
+	var fat := float(mount(kind, "shell").get("fat", 1.0))
 	for side: float in [-1.0, 1.0]:
 		for i in many:
 			var a := _flank(side, (i + 0.5) / many)
@@ -110,14 +124,14 @@ static func staves(s: Soft, kind: String) -> void:
 				var t := lerpf(belt[0] - 0.02 * (i % 2), belt[1], r / 4.0)
 				var line: Array[Vector3] = []
 				for j in 3:
-					line.append(hull(kind, a + (j - 1) * wide * 0.49, t, 0.048 + (0.018 if j == 1 else 0.0) - (0.03 if r in [0, 4] else 0.0)))
+					line.append(hull(kind, a + (j - 1) * wide * 0.49, t, fat * (0.048 + (0.018 if j == 1 else 0.0) - (0.03 if r in [0, 4] else 0.0))))
 				rows.append(line)
-			var tone := (WOOD if kind == Ship.WALNUT else HazelnutModel.NUT).lerp(RIM, 0.12 + 0.16 * (i % 3))
+			var tone := (WOOD if kind != Ship.HAZELNUT else HazelnutModel.NUT).lerp(RIM, 0.12 + 0.16 * (i % 3))
 			s.sheet(rows, func(_r: int, _j: int) -> Color: return tone, Vector3(0, 0.2, 0), false, false)
 		for t: float in [belt[0] + 0.05, belt[1] - 0.06]:
-			_band(s, kind, side, t, 0.072, 0.022, COPPER)
+			_band(s, kind, side, t, 0.072 * fat, 0.022 * fat, COPPER)
 		for i in 5:
-			s.ball(hull(kind, _flank(side, (i + 0.5) / 5.0), belt[0] + 0.05, 0.088), Vector3.ONE * 0.022, BRASS, Basis.IDENTITY, 5)
+			s.ball(hull(kind, _flank(side, (i + 0.5) / 5.0), belt[0] + 0.05, 0.088 * fat), Vector3.ONE * 0.022 * fat, BRASS, Basis.IDENTITY, 5)
 
 
 static func _band(s: Soft, kind: String, side: float, t: float, lip: float, thick: float, c: Color) -> void:
@@ -130,15 +144,16 @@ static func _band(s: Soft, kind: String, side: float, t: float, lip: float, thic
 ## Warm stones in a copper band along both flanks.
 static func stones(s: Soft, kind: String) -> void:
 	var t: float = mount(kind, "hearth").belt[0]
+	var fat := float(mount(kind, "hearth").get("fat", 1.0))
 	for side: float in [-1.0, 1.0]:
-		_band(s, kind, side, t, 0.022, 0.024, COPPER)
+		_band(s, kind, side, t, 0.022 * fat, 0.024 * fat, COPPER)
 		for i in 5:
 			var a := _flank(side, (i + 0.5) / 5.0)
-			var at := hull(kind, a, t, 0.03)
+			var at := hull(kind, a, t, 0.03 * fat)
 			var out := (at - hull(kind, a, t, -0.2)).normalized()
 			var turn := Basis.looking_at(out)
-			s.ball(at, Vector3(0.088, 0.075, 0.05), COPPER.darkened(0.12), turn, 6)
-			s.ball(at + out * 0.022, Vector3(0.067, 0.055, 0.05), MeshKit.glow(Color("ff9a56").lerp(Color("ffd08a"), 0.35 * (i % 2)), 0.6), turn, 6)
+			s.ball(at, Vector3(0.088, 0.075, 0.05) * fat, COPPER.darkened(0.12), turn, 6)
+			s.ball(at + out * 0.022 * fat, Vector3(0.067, 0.055, 0.05) * fat, MeshKit.glow(Color("ff9a56").lerp(Color("ffd08a"), 0.35 * (i % 2)), 0.6), turn, 6)
 
 
 # ------------------------------------------------------------------ one by one

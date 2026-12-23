@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 // A bell that squeezes and drifts, arms trailing behind. Nothing here needs a script.
 #include "answer.gdshaderinc"
+#include "hull_dry.gdshaderinc"
 varying vec3 tint;
 varying vec3 where;
 
@@ -25,6 +26,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_hull(where)) { discard; }
 	vec3 c = pow(tint, vec3(2.2));
 	ALBEDO = c * 0.7;
 	ROUGHNESS = 1.0;

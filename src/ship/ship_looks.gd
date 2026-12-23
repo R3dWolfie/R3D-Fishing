@@ -43,6 +43,10 @@ static var PARTS := {
 		["hull", "Shell", COLOUR], ["trim", "Face", COLOUR], ["pattern", "Pattern", PATTERNS],
 		["fins", "Leaves", COLOUR], ["periscope", "Periscope", HATS],
 	],
+	"coconut": [
+		["hull", "Husk", COLOUR], ["pattern", "Pattern", PATTERNS], ["trim", "Pattern colour", COLOUR],
+		["porthole", "Window rings", COLOUR], ["fins", "Leaves", COLOUR], ["cushions", "Cushions", COLOUR],
+	],
 }
 
 ## Colours are free. Everything else costs this each time it is put on; going back to 0 is free.
@@ -173,6 +177,8 @@ static func wear(model: Dictionary, kind: String, looks: Dictionary, paint := Co
 			ShipParts.wear_walnut(model, looks)
 		elif kind == Ship.HAZELNUT:
 			HazelnutModel.wear(model, looks)
+		elif kind == Ship.COCONUT:
+			CocoModel.wear(model, looks)
 	var main := colour(pick_of(looks, "hull"), Color.WHITE)
 	var trim := colour(pick_of(looks, "trim"), Color.WHITE)
 	main.a = 1.0 if looks.has("hull") else 0.0

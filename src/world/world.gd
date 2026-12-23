@@ -471,7 +471,7 @@ func cover_at(p: Vector3) -> float:
 
 ## Somewhere the thing in the trench can't follow.
 func sheltered(p: Vector3) -> bool:
-	return caves.is_inside(p) or base.in_air(Pieces.cell_of(p), p)
+	return caves.is_inside(p) or base.in_air(Pieces.cell_of(p), p) or not CocoHull.afloat.is_empty() and CocoHull.dry(p)
 
 
 func wind_sheltered(at: Vector3) -> bool:
@@ -579,7 +579,11 @@ func _process(delta: float) -> void:
 			wind.advance(delta, at, players)
 			Sfx.wind_ambience(Wind.sample(at, wind.air).length(), wind_sheltered(at), not aloft, delta)
 		_cover = lerpf(_cover, cover_at(at), 1.0 - exp(-3.0 * delta))
-		mood.apply(at, dry, _cover, base.reef.behind_glass(at), weather.amount)
+		CocoHull.tell(at)
+		if dry and not CocoHull.afloat.is_empty() and CocoHull.dry(at):
+			mood.aboard(at, _cover, weather.amount)       # in the Coconut: clear air in here, water behind the windows
+		else:
+			mood.apply(at, dry, _cover, base.reef.behind_glass(at), weather.amount)
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
@@ -646,6 +650,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	diving.observe_motion(p, at, dive_bits)
 	flags = flags & ~(0xfffff << 24) | dive_bits << 24
 	_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
+	CocoWalk.tie_down(p)
 	if hosting and multiplayer.get_peers().size() > 1:
 		_other_player_state.rpc(peer, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 
@@ -913,7 +918,7 @@ func buy_idea(id: String) -> String:
 	if Ideas.LIST.get(id, {}).get("branch") == "Power" and not Power.available():
 		return "This world has no spark grid"
 	var why := _why_no_idea(id)
-	if not Shipyard.supported() and id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings"]:
+	if not Shipyard.supported() and id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings", "coconut"]:
 		return "Ships need a newer host"
 	if why:
 		return why
@@ -960,7 +965,7 @@ func _request_idea(id: String) -> void:
 	Ideas.bought[id] = true
 	var known := Ideas.bought.keys()
 	var sparks: bool = Ideas.LIST[id].branch == "Power"
-	var sails := id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings"]
+	var sails := id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings", "coconut"]
 	if not sparks and not sails:
 		_set_ideas.rpc(known, id, peer)
 		return

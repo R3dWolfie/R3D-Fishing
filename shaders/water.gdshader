@@ -5,6 +5,7 @@ global uniform float wave_time;
 global uniform float daylight;
 #include "wind.gdshaderinc"
 #include "season.gdshaderinc"
+#include "hull_dry.gdshaderinc"
 varying float breeze;
 uniform float rain_amount = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -56,6 +57,7 @@ void vertex() {
 
 void fragment() {
 	if (texelFetch(dry, clamp(ivec2(floor(world.xz / 3.0 + 0.5)) + 168, ivec2(0), ivec2(335)), 0).r > 0.5) { discard; }
+	if (in_hull(world)) { discard; }
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) { n = -n; }
 	NORMAL = n;

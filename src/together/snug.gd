@@ -140,7 +140,7 @@ func _facing(p: Player) -> float:
 		return edges[p.id][1]
 	var ship := together.world.shipyard.aboard(p.id)
 	if ship != null and not p.deck.up:
-		return ship.rotation.y
+		return ship.rotation.y + ship.seat_turn(ship.rider(p.id))
 	return NAN
 
 

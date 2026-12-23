@@ -34,6 +34,18 @@ func _ready() -> void:
 		if area > LIMIT:
 			bad.append("at %v %.2f m2" % [part.global_position.round(), area])
 	check(bad.is_empty() and seen > 4, "nor the shop, the pier or the lighthouse, %d parts: %s" % [seen, bad])
+	# The Coconut is a home of many meshes of its own.
+	bad.clear()
+	seen = 0
+	var hull := Node3D.new()
+	var model := CocoModel.dress(hull)
+	for part: MeshInstance3D in [model.fixed, model.inner, model.top, model.rings, model.boards, model.hatch, model.cushions]:
+		seen += 1
+		var area := _shared(part.mesh)
+		if area > LIMIT:
+			bad.append("part %d %.2f m2" % [seen, area])
+	hull.free()
+	check(bad.is_empty(), "nor the Coconut, %d parts: %s" % [seen, bad])
 	finish()
 
 

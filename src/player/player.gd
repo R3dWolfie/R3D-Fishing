@@ -437,6 +437,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_ship_seat = -1
 	deck.sit()
+	if not CocoHull.afloat.is_empty() and not frozen:
+		CocoHands.outside(self, delta)
 	_overboard = maxf(0.0, _overboard - delta) if world.shipyard.aboard(id) != null else 0.0
 	if riding != null:
 		dive.put_away()
@@ -552,6 +554,8 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 		_ship_heading = ship.rotation.y
 		yaw = ship.rotation.y
 		pitch = -0.10
+		if ship.has_room():
+			CocoHands.arrive(self, ship)
 	yaw = wrapf(yaw + angle_difference(_ship_heading, ship.rotation.y), -PI, PI)
 	_ship_heading = ship.rotation.y
 	if ship.has_deck():
@@ -561,7 +565,7 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 		deck.sit()
 	global_position = _boat_pose(ship).origin
 	velocity = Vector3.ZERO
-	swimming = not ship.in_cabin(seat) and not ship.at_surface() and ship.berth != Ship.Berth.HELD
+	swimming = not ship.in_cabin(seat) and not ship.has_room() and not ship.at_surface() and ship.berth != Ship.Berth.HELD
 	lure = Save.tools.has("lure")
 	_choose_tool()
 	# Whoever steers has the ship's lantern on this key.
@@ -575,6 +579,10 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 ## Up from the bench, about on the boards, over the side. True when we jumped.
 func _walk_deck(ship: Ship, delta: float) -> bool:
 	var jump := Controls.tapped("up")
+	if ship.has_room():
+		CocoHands.mind_the_top(self, ship)
+		# Under water this key takes the ship up, for whoever steers.
+		jump = jump and (deck.up or _ship_seat != 0 or ship.at_surface())
 	if not deck.up:
 		if jump:
 			deck.stand(ship.spec.seats[_ship_seat], ship)
@@ -584,6 +592,9 @@ func _walk_deck(ship: Ship, delta: float) -> bool:
 	var move := Basis(Vector3.UP, yaw - ship.rotation.y) * Vector3(keys.x, 0, keys.y)
 	var before := deck.landed
 	if deck.step(move, jump, Controls.held("sprint"), delta, ship):
+		if deck.fell:
+			CocoHands.dive_out(self, ship, delta)
+			return false
 		_overboard = 1.5
 		velocity = ship.motion + ship.basis * Vector3(deck.pace.x, 0, deck.pace.y) * 1.3 + Vector3.UP * 0.6
 		deck.sit()
@@ -1330,7 +1341,7 @@ func _process(delta: float) -> void:
 		_critter.lean_on(_seat_kind())
 		_critter.scale = Vector3.ONE * (ship.size_of(ship.rider(id)) if ship != null else 1.0)
 		_critter.position.y = Ship.CUSHION if inside else (0.37 if in_hammock() else 0.0)
-		if ship != null and ship.dives():
+		if ship != null and ship.snug():
 			SubSnug.settle(_critter, ship, ship.rider(id), yaw, pitch)
 		else:
 			SubSnug.rise(_critter)
@@ -1363,11 +1374,14 @@ func _hand_room() -> float:
 		return 1.0
 	var space := get_world_3d().direct_space_state
 	var room := 1.0
+	var in_ship := boat()
 	for reach: Vector3 in [Vector3(0.30, -0.34, -0.86), Vector3(0.22, -0.02, -0.92)]:
 		var ray := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_transform * reach, World.SOLID, [get_rid()])
 		var hit := space.intersect_ray(ray)
 		if not hit.is_empty():
 			room = minf(room, maxf(0.3, camera.global_position.distance_to(hit.position) / reach.length() * 0.92))
+		if in_ship != null and in_ship.has_room():
+			room = minf(room, CocoWalk.elbow(in_ship, camera.global_position, camera.global_basis * reach))
 	return room
 
 
@@ -1380,7 +1394,7 @@ func _stand(delta: float, ship: Ship) -> void:
 	var at := get_global_transform_interpolated().origin
 	if ship != null:
 		at = _boat_pose(ship, true).origin + (Vector3.UP * Ship.CUSHION if inside else Vector3.ZERO)
-		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-11.0 * delta)) if afoot else ship.rotation.y
+		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-11.0 * delta)) if afoot else ship.rotation.y + ship.seat_turn(ship.rider(id))
 	elif swimming or mounted:
 		_facing = yaw
 	elif not sitting:
@@ -1393,7 +1407,7 @@ func _stand(delta: float, ship: Ship) -> void:
 	if afoot:
 		pace = deck.pace.length()
 	for c: Critter in [_critter, _shadow]:
-		if ship != null and ship.dives():
+		if ship != null and ship.snug():
 			continue                     # settled below, once the rest is set
 		SubSnug.rise(c)
 		c.global_transform = Transform3D(turn, at)
@@ -1411,7 +1425,7 @@ func _stand(delta: float, ship: Ship) -> void:
 	_shadow.riding = mounted
 	_shadow.swimming = swimming and not mounted and not dive.weighted and dive.ring == 0 and dive.bell == 0
 	_shadow.asleep = asleep
-	if ship != null and ship.dives():
+	if ship != null and ship.snug():
 		for c: Critter in [_critter, _shadow]:
 			SubSnug.settle(c, ship, ship.rider(id), yaw, pitch)
 
@@ -1470,7 +1484,7 @@ func _camera(delta: float) -> void:
 	var ship := boat()
 	if ship != null and not frozen:
 		_low = lerpf(_low, ship.eye_drop(deck.up, asleep), 1.0 - exp(-9.0 * delta))
-		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.dives() else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low)
+		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.snug() else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low)
 	if dive.ring > 0 and ship == null:
 		base.y += 0.03 - 0.22 * smoothstep(0.0, 1.1, pitch)
 	var drift := _sway.view.value.limit_length(0.014) * float(Settings.now.sway)

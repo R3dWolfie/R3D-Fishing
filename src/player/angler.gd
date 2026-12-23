@@ -163,6 +163,8 @@ func _fly(delta: float) -> void:
 	_speed.y -= FLY_GRAVITY * delta
 	var from := player.bobber
 	player.bobber += _speed * delta
+	if not CocoHull.afloat.is_empty():
+		player.bobber = CocoHull.push(player.bobber)       # it rolls off the husk
 	player.hook = player.bobber
 	var b := player.bobber
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, b, player.collision_mask))
@@ -190,6 +192,9 @@ func _fly(delta: float) -> void:
 func _wait(delta: float) -> void:
 	var b := player.bobber
 	b.y = _surface(b)
+	if not CocoHull.afloat.is_empty():
+		b = CocoHull.push(b)
+		b.y = _surface(b)
 	player.bobber = b
 	if _bottom_for != Vector2(b.x, b.z):
 		_bottom_for = Vector2(b.x, b.z)
@@ -304,6 +309,9 @@ func surfacing_point() -> Vector3:
 	if _caved:
 		return _entry - Vector3.UP * 0.25
 	var p := player.global_position + _cast_dir * 2.75
+	var ship := player.boat()
+	if ship != null and ship.has_room():
+		p = CocoHull.beside(ship, player.global_position, _cast_dir)       # off the sand: next to the husk
 	p.y = Ocean.height(p.x, p.z) - 0.28
 	if player.world.terrain.height(p.x, p.z) > p.y - 0.35:
 		var away := _entry - p
@@ -369,6 +377,8 @@ func _fight(delta: float) -> void:
 			next.y = clampf(next.y, floor_here, high)
 	if at.y > top + 0.10 and fight.move != FishFight.Move.JUMP:
 		next.y = move_toward(at.y, top, delta * 5.2)
+	if not CocoHull.afloat.is_empty():
+		next = CocoHull.push(next)
 	player.hook = next
 	line_out = player.rod_tip().distance_to(next)
 	player.tension = fight.tension
@@ -428,7 +438,7 @@ func _feedback(delta: float, previous: FishFight.Move, reeling: bool, top: float
 
 
 func can_scoop() -> bool:
-	return fight != null and fight.move == FishFight.Move.NET and player.hook.distance_to(player.global_position) <= Save.gear_value("net") + 1.2
+	return fight != null and fight.move == FishFight.Move.NET and player.hook.distance_to(CocoHull.reach_from(player, player.hook)) <= Save.gear_value("net") + 1.2
 
 
 func landed() -> void:

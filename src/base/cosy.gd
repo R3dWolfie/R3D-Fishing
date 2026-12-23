@@ -112,6 +112,8 @@ static func of_cabin(cabin: Cabin, bed: Cabin.Room) -> Dictionary:
 	var answer := {"room": cabin.roofed(bed.pos + Vector3.UP * 0.4), "have": {}, "aboard": true}
 	if not answer.room:
 		return answer
+	if cabin.plan.round:
+		answer.have["walls"] = true              # the Coconut has windows all round
 	for room: Cabin.Room in cabin.rooms.values():
 		if Vector2(room.pos.x - bed.pos.x, room.pos.z - bed.pos.z).length() > 3.4:
 			continue
@@ -154,7 +156,7 @@ static func woke(player: Player) -> void:
 		return
 	var seconds := Clock.DAY * PER_COMFORT * n
 	Save.buffs[BUFF] = maxf(float(Save.buffs.get(BUFF, 0.0)), seconds)
-	var asea := player.world.base.is_pod(Pieces.cell_of(player.global_position + Vector3.UP * 0.2))
+	var asea := player.world.base.is_pod(Pieces.cell_of(player.global_position + Vector3.UP * 0.2)) or not CocoHull.afloat.is_empty() and CocoHull.dry(player.global_position + Vector3.UP * 0.2)
 	player.angler.message.emit(("Well rested. The sea rocked you to sleep, cosy %d of %d" if asea else "Well rested. The room was cosy, %d of %d") % [n, COMFORTS.size()])
 
 

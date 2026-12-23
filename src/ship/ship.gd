@@ -19,6 +19,7 @@ const WALNUT := "walnut"
 const HAZELNUT := "hazelnut"
 const ACORN := "acorn"
 const WILLOW := "willow"
+const COCONUT := "coconut"
 const SEATS := [
 	Vector3(-0.30, -0.27, -0.01), Vector3(0.30, -0.27, -0.01),
 	Vector3(-1.04, 0.02, 0.61), Vector3(1.04, 0.02, 0.61),
@@ -27,7 +28,7 @@ const BENCHES := [
 	Vector3(0, 0.08, 0.98), Vector3(-0.40, 0.08, 0.06),
 	Vector3(0.40, 0.08, 0.06), Vector3(0, 0.08, -1.02),
 ]
-## The Walnut and the Hazelnut dive, the Acorn sails. The first seat steers.
+## The Walnut, the Hazelnut and the Coconut dive, the Acorn sails. The first seat steers.
 ## For ships that dive: `dry` seats are behind glass, `sockets` hold fittings (SubFittings),
 ## `safe` is how deep the bare, thick and lined shell may go, `hull` is its radius, height
 ## and middle, `berth` names the docks that take it. `grip`, `helm`, `rise` and `kick` are how it drives.
@@ -43,6 +44,10 @@ const KINDS := {
 		"seconds": 16.0, "cost": {"plank": 18, "rope": 5, "fibre": 12}, "upgrades": ["fast", "bright", "roomy"]},
 	WILLOW: {"name": "Willow", "about": "A houseboat for six. Build rooms on its deck", "speed": 3.5, "turn": 0.55, "dives": false, "seats": WillowModel.SEATS, "berth": ["houseboat_dock"],
 		"seconds": 24.0, "cost": {"plank": 46, "rope": 10, "fibre": 16, "copper": 4}, "upgrades": ["bright", "roomy"]},
+	COCONUT: {"name": "Coconut", "about": "A big slow submarine to live in, for six. Dives to 80 m", "speed": 2.6, "turn": 0.5, "dives": true, "seats": CocoModel.SEATS,
+		"dry": 0, "sockets": 9, "safe": [80.0, 130.0, 200.0], "hull": Vector3(3.0, 5.0, 0.0), "berth": [CocoDock.KIND], "leaves_out": ["arm", "drill", "bowl"],
+		"grip": 1.25, "helm": 1.9, "rise": 1.7,
+		"seconds": 32.0, "cost": {"plank": 60, "copper": 24, "glass": 20, "fibre": 20, "rope": 10, "gear": 6}, "upgrades": ["shell", "hearth", "bright", "roomy"]},
 }
 
 ## Big heads, small bubble: whoever sits inside is drawn this much smaller, on a cushion.
@@ -109,7 +114,7 @@ var spin := 0.0
 var target := Vector3.ZERO
 var target_yaw := 0.0
 var diving := false
-var cabin: Cabin                    # rooms built on the Willow's deck
+var cabin: Cabin                    # rooms on the Willow's deck, furniture in the Coconut
 # Coming when called, see SubCompany.
 var last_rider := 0
 var coming_to := 0
@@ -154,6 +159,10 @@ func _ready() -> void:
 		cabin = Cabin.new(self, _body)
 	elif kind == HAZELNUT:
 		_model = HazelnutModel.dress(_body)
+	elif kind == COCONUT:
+		_model = CocoModel.dress(_body)
+		cabin = Cabin.new(self, _body)
+		CocoHull.afloat.append(self)
 	else:
 		_model = AcornModel.dress(_body) if kind == ACORN else WalnutModel.dress(_body)
 	_glass = _model.glass
@@ -168,6 +177,9 @@ func _ready() -> void:
 	ball.radius = 1.45 if kind == ACORN else (2.9 if kind == WILLOW else 1.05)
 	sensor.shape = ball
 	sensor.position.y = 0.36
+	if kind == COCONUT:
+		sensor.shape = CocoHull.shape()
+		sensor.position.y = 0.0
 	_grip.add_child(sensor)
 	add_child(_grip)
 	_spot = SpotLight3D.new()
@@ -193,6 +205,25 @@ func _ready() -> void:
 	look_finished()
 
 
+func _exit_tree() -> void:
+	CocoHull.afloat.erase(self)
+
+
+## A room inside that you walk about in, not a seat behind glass.
+func has_room() -> bool:
+	return kind == COCONUT
+
+
+## A little submarine: whoever sits in it is drawn small, and fixed to the hull.
+func snug() -> bool:
+	return dives() and not has_room()
+
+
+## Lies on the water at its dock, rather than being lifted.
+func floats() -> bool:
+	return not dives() or has_room()
+
+
 ## In or out of a socket. The host decides who may, see SubFittings.
 func put_fit(id: String, on: bool) -> void:
 	if on and not fitted.has(id):
@@ -215,6 +246,8 @@ func sparks() -> float:
 
 
 func _stack() -> Vector3:
+	if has_room():
+		return CocoModel.STACK
 	return HazelnutModel.STACK if kind == HAZELNUT else WalnutModel.STACK
 
 
@@ -227,6 +260,8 @@ func lamp_at() -> Vector3:
 		return WillowModel.LAMP
 	if kind == HAZELNUT:
 		return HazelnutModel.LAMP
+	if kind == COCONUT:
+		return CocoModel.LAMP
 	return AcornModel.LAMP if kind == ACORN else WalnutModel.LAMP
 
 
@@ -241,15 +276,18 @@ func in_cabin(seat: int) -> bool:
 
 ## Whoever rides a submarine is drawn small, inside and out, or they don't fit beside the glass.
 func size_of(seat: int) -> float:
-	return SNUG if dives() and seat >= 0 else 1.0
+	return SNUG if snug() and seat >= 0 else 1.0
 
 
 func sits(seat: int) -> bool:
-	return kind == ACORN or kind == WILLOW or in_cabin(seat)
+	return kind == ACORN or kind == WILLOW or has_room() or in_cabin(seat)
 
 
 ## Who can fish: the two on the Walnut's rails, anyone in a boat that isn't racing along.
 func can_fish(seat: int) -> bool:
+	if has_room():                     # from the sand on top
+		var who: Player = yard.world.players.get(crew[seat]) if seat >= 0 and crew[seat] > 0 else null
+		return who != null and who.deck.up and CocoWalk.on_top(who.deck.at) and at_surface()
 	if kind == ACORN or kind == WILLOW:
 		return seat >= 0 and (seat > 0 or motion.length_squared() < 1.2)
 	return seat >= int(spec.dry) and at_surface()
@@ -297,7 +335,11 @@ func _foam() -> GPUParticles3D:
 	patch.material = skin
 	foam.draw_pass_1 = patch
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	foam.position = Vector3(0, float_set() + 0.02, 1.55 if kind == ACORN else (4.5 if kind == WILLOW else 0.9))
+	foam.position = Vector3(0, float_set() + 0.02, 1.55 if kind == ACORN else (4.5 if kind in [WILLOW, COCONUT] else 0.9))
+	if has_room():
+		flow.emission_box_extents = Vector3(1.7, 0.01, 0.4)
+		patch.top_radius = 0.24
+		patch.bottom_radius = 0.27
 	add_child(foam)
 	return foam
 
@@ -406,24 +448,46 @@ func deck_pose(at: Vector3, render := false) -> Transform3D:
 
 
 func has_deck() -> bool:
-	return (kind == ACORN or kind == WILLOW) and berth != Berth.BUILDING
+	return (kind == ACORN or kind == WILLOW or has_room()) and berth != Berth.BUILDING
+
+
+## Which way whoever sits there looks, from the bow.
+func seat_turn(seat: int) -> float:
+	return CocoModel.TURNS[seat] if has_room() and seat >= 0 and seat < CocoModel.TURNS.size() else 0.0
+
+
+## Somebody up on the sand, where the sea would come over them?
+func anybody_on_top() -> bool:
+	for peer: int in crew:
+		var who: Player = yard.world.players.get(peer) if peer > 0 else null
+		if who != null and who.deck.up and CocoWalk.on_top(who.deck.at):
+			return true
+	return false
 
 
 # Where the boards are, for walking about. The Acorn's are its model's own.
 
 func deck_height(at: Vector3) -> float:
+	if has_room():
+		return CocoWalk.height(at)
 	return WillowModel.deck_height(at) if kind == WILLOW else AcornModel.deck_height(at)
 
 
 func deck_half(z: float, high: float) -> float:
+	if has_room():
+		return CocoWalk.half(z, high)
 	return WillowModel.deck_half(z) if kind == WILLOW else AcornModel.deck_half(z, high)
 
 
 func edge_height(z: float) -> float:
+	if has_room():
+		return CocoHull.DECK + CocoWalk.RAIL
 	return WillowModel.edge_height(z) if kind == WILLOW else AcornModel.edge_height(z)
 
 
 func deck_ends() -> Vector2:
+	if has_room():
+		return Vector2(-1.0, 1.0) * CocoHull.floor_size(CocoWalk.ROOM).y
 	return WillowModel.DECK if kind == WILLOW else AcornModel.DECK
 
 
@@ -432,18 +496,24 @@ func deck_long() -> float:
 
 
 func deck_span() -> Vector3:
+	if has_room():
+		return CocoWalk.SPAN
 	return WillowModel.SPAN if kind == WILLOW else DeckWalk.SPAN
 
 
 ## Walls on the deck stop a step; nothing else on the Acorn does.
 func deck_move(from: Vector3, to: Vector3) -> Vector3:
+	if has_room():
+		return cabin.walk(from, CocoWalk.hold(to)) if not CocoWalk.on_top(to) else CocoWalk.hold(to)
 	return cabin.walk(from, to) if cabin != null else to
 
 
 ## How far below the usual eye the view sits.
 func eye_drop(up: bool, asleep: bool) -> float:
-	if kind == WILLOW and asleep:
+	if (kind == WILLOW or has_room()) and asleep:
 		return Player.EYE - 0.55
+	if has_room():
+		return 0.0 if up else 0.26
 	if kind == WILLOW and not up and rider(Net.my_id()) == 0:
 		return -0.3 - cabin.helm_lift()   # the captain sits up tall to see over the roofs
 	if kind == HAZELNUT:
@@ -467,7 +537,7 @@ func view_lean() -> Basis:
 
 
 func at_surface() -> bool:
-	if not dives():
+	if not dives() or has_room() and berth == Berth.HELD:
 		return berth != Berth.BUILDING
 	return berth == Berth.FREE and global_position.y > Ocean.height(global_position.x, global_position.z) - 0.44
 
@@ -493,7 +563,7 @@ func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 	spin = lerpf(spin, turn_speed, 1.0 - exp(-float(spec.get("helm", 3.8)) * delta))
 	var heading := wrapf(rotation.y - spin * delta, -PI, PI)
 	var stuck := false
-	if dives() or absf(spin) < 0.0001 or fits(global_position, heading) or not fits(global_position):
+	if snug() or absf(spin) < 0.0001 or fits(global_position, heading) or not fits(global_position):
 		rotation.y = heading
 	else:
 		spin = 0.0
@@ -512,6 +582,8 @@ func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 	var dive_speed: float = spec.get("rise", DIVE_SPEED)
 	var floor_push := clampf((low + 2.4 - at.y) * 1.1, 0.0, dive_speed + 0.9)
 	var pressing := rise < -0.1 and floor_push > 0.65
+	if has_room():
+		rise = CocoDrive.gently(self, delta, rise)
 	var surface := waterline(at) - FLOAT_SET
 	diving = rise < -0.1 or (diving and at.y < surface - 0.24)
 	if not diving and rise >= 0.0:
@@ -538,6 +610,8 @@ func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 			if absf(travelled[axis] - step[axis]) > 0.001:
 				motion[axis] = travelled[axis] / maxf(delta, 0.001) * 0.63
 	global_position = arrived
+	if has_room():
+		CocoDrive.rest(self, step, arrived - at)
 	if pressing:
 		creak()
 		DepthWords.push_on(self)
@@ -602,6 +676,8 @@ func fits(at: Vector3, heading := INF) -> bool:
 func hull_at(at: Vector3, heading := INF) -> PhysicsShapeQueryParameters3D:
 	if kind == WILLOW:
 		return Cabin.hull_query(self, at, heading)
+	if has_room():
+		return CocoHull.query(self, at, heading)
 	if not dives():
 		if _long_shape == null:
 			_long_shape = CapsuleShape3D.new()
@@ -669,6 +745,12 @@ func _process(delta: float) -> void:
 		_sail_looks(delta, near, going)
 		_finish_looks(delta, distance, going)
 		return
+	if has_room():
+		SubDrive.landing(self, water)
+		CocoLooks.animate(self, _model, _body, delta, near, going, water)
+		_dive_looks(near, water)
+		_finish_looks(delta, distance, going)
+		return
 	var bob := berth == Berth.FREE and water - global_position.y < 0.9
 	var fold := berth != Berth.FREE
 	if near and not fold:
@@ -733,13 +815,15 @@ func _finish_looks(delta: float, distance: float, going: float) -> void:
 		if not dives():
 			sound = "acorn_wash"
 			_sound_left = randf_range(1.0, 1.35)
-		Sfx.play_at(sound, global_position, -18.0 + hush + (4.0 * going if not dives() else 0.0), randf_range(0.92, 1.08) * (1.28 if kind == HAZELNUT else 1.0), 16.0)
+		Sfx.play_at(sound, global_position, -18.0 + hush + (4.0 * going if not dives() else 0.0), randf_range(0.92, 1.08) * (1.28 if kind == HAZELNUT else (0.72 if has_room() else 1.0)), 24.0 if has_room() else 16.0)
 	var finished := berth != Berth.BUILDING
 	if finished and _built:
 		return
 	_built = finished
 	# It grows from the keel up.
 	var cut := 10.0 if finished else lerpf(-0.67, 1.44 if dives() else 3.6, 1.0 - build_left / float(spec.seconds))
+	if has_room() and not finished:
+		cut = lerpf(-2.6, 2.6, 1.0 - build_left / float(spec.seconds))
 	for part: String in ["fixed", "shell"] + (["cap"] if kind == HAZELNUT else []):
 		_model[part].set_instance_shader_parameter("cut", cut)
 	if kind == WILLOW:

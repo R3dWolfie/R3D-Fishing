@@ -108,6 +108,8 @@ static func _choose(panel: Panels, ship: Ship, part: String, pick: int) -> void:
 static func _built_colour(kind: String, part: String) -> Color:
 	if kind == Ship.HAZELNUT and part in ["hull", "trim", "fins"]:
 		return {"hull": HazelnutModel.NUT, "trim": HazelnutModel.CAP, "fins": HazelnutModel.LEAF}[part]
+	if kind == Ship.COCONUT and part in ["hull", "trim", "fins", "porthole", "cushions"]:
+		return {"hull": CocoModel.HUSK, "trim": CocoModel.PALE, "fins": CocoModel.LEAF, "porthole": CocoModel.COPPER, "cushions": CocoModel.CUSHION}[part]
 	match part:
 		"hull":
 			return AcornModel.NUT if kind == Ship.ACORN else WalnutModel.WALNUT
@@ -168,7 +170,14 @@ static func preview(kind: String, looks: Dictionary, title: String, paint: int, 
 	# A Walnut stands on its lift, so the shell shows.
 	turn.position.y = 0.0 if acorn else 0.55
 	vp.add_child(turn)
-	var model := AcornModel.dress(turn) if acorn else (HazelnutModel.dress(turn) if kind == Ship.HAZELNUT else WalnutModel.dress(turn))
+	var model := {}
+	if kind == Ship.COCONUT:
+		model = CocoModel.dress(turn)
+		CocoLooks.still(model)
+		turn.scale = Vector3.ONE * 0.40              # it's four times as long as a Hazelnut
+		turn.position.y = 0.42
+	else:
+		model = AcornModel.dress(turn) if acorn else (HazelnutModel.dress(turn) if kind == Ship.HAZELNUT else WalnutModel.dress(turn))
 	var dye := Color(1, 1, 1, 0)
 	if paint >= 0 and paint < Items.FLOWERS.size():
 		dye = Items.LIST[Items.FLOWERS[paint]].flower

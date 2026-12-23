@@ -531,7 +531,7 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var role := Pieces.role(kind)
 	if role in ["floor", "hatch"] and ShipDock.on_surface(kind_in(key(c, 1))):
 		return "Leave the water in the dock open"
-	if c.y == 0 and HouseboatDock.claimed(self, c):
+	if c.y == 0 and HouseboatDock.claimed(self, c) or CocoDock.claimed(self, c):
 		return "Leave the water in the dock open"
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
@@ -630,6 +630,8 @@ func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
 			return "Leave open water in front, for the way in"
 		if kind == ShipDock.HOUSEBOAT:
 			return HouseboatDock.why_not(self, c, dir)
+		if kind == ShipDock.COCONUT:
+			return CocoDock.why_not(self, c, dir)
 	else:
 		if not is_pod(c) or is_room(c + Vector3i.DOWN):
 			return "Build it in a pod or a dome with open water below"
@@ -959,6 +961,8 @@ func water_level(p: Vector3) -> float:
 	var c := Pieces.cell_of(p)
 	if in_air(c, p):
 		return DRY
+	if not CocoHull.afloat.is_empty() and CocoHull.dry(p):
+		return DRY                      # inside the Coconut, wherever it is
 	var line := world.caves.air_line(p)
 	var sea := Ocean.height(p.x, p.z) if is_nan(line) else line
 	var up := c + Vector3i(0, 1, 0)
@@ -2601,7 +2605,7 @@ func _model(p: Piece) -> void:
 	match p.kind:
 		"start_bell", "race_buoy":
 			RacePieces.dress_float(p, root, body)
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock":
 			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon":
 			body.set_meta("tree", true)

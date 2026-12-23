@@ -30,6 +30,8 @@ static func resting(hands: Hands, delta: float) -> bool:
 		stand(player, ship)              # the night went by
 		return false
 	hands.prompt = "E  Stand up"
+	if player.held == "rod" and player.can_fish_aboard():
+		hands.keys = hands._held_keys()        # sat in the sand, with a line out
 	if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
 		stand(player, ship)
 	return true
@@ -48,6 +50,9 @@ static func aboard(hands: Hands) -> bool:
 	var hit: Array = ship.cabin.aimed(from, look, ARM)
 	var room: Cabin.Room = ship.cabin.rooms.get(hit[0])
 	var building := player.building() and hands.builder.kind != "power_cable"
+	if ship.has_room() and CocoHands.spots(hands, ship, from, look, hit[1] if room != null else INF):
+		_hide()
+		return true
 	# As at home: with the hammer out, E still uses what we look at.
 	if room != null and _use(hands, ship, room) and (not building or Controls.tapped("interact")):
 		_hide()
@@ -65,8 +70,13 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 	var yard := player.world.shipyard
 	var kind := hands.builder.kind
 	hands.keys = "RMB  Pieces    X  Take away" if kind.is_empty() else "LMB  Place    R  Turn    RMB  Pieces    X  Take away"
+	if ship.has_room() and CocoWalk.on_top(player.deck.at):
+		_hide()
+		hands.keys = ""
+		hands.prompt = "Furniture goes inside, down the hatch"
+		return false
 	# The helm, a bench or the way off: E is the ship's, as on the Acorn.
-	var bench := hands._bench(ship)
+	var bench := hands._bench(ship) if not ship.has_room() else CocoHands.bench(player, ship)
 	if bench >= 0 and hands.prompt.is_empty():
 		hands.prompt = "E  Steer" if bench == 0 else "E  Sit down"
 	if Controls.tapped("interact"):
@@ -85,7 +95,7 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 	if kind.is_empty():
 		_hide()
 		return true
-	var no := Cabin.allowed(kind)
+	var no := ship.cabin.fits_here(kind)
 	if not no.is_empty():
 		_hide()
 		hands.prompt = no
@@ -136,9 +146,10 @@ static func plan(ship: Ship, kind: String, from: Vector3, look: Vector3, facing:
 				break
 		return out
 	var info: Dictionary = Pieces.LIST[kind]
+	var ground := cabin.plan.floor_y
 	var at := Vector3.INF
 	if look.y < -0.01:
-		var t := (WillowModel.DECK_Y - from.y) / look.y
+		var t := (ground - from.y) / look.y
 		if t > 0.0 and t < 6.0:
 			at = from + look * t
 	# Small things go on a table if we look at one.
@@ -149,9 +160,9 @@ static func plan(ship: Ship, kind: String, from: Vector3, look: Vector3, facing:
 			at = from + look * hit[1]
 			at.y = Cabin.top_of(table)
 	if not at.is_finite():
-		out.why = "Look at the deck"
+		out.why = cabin.plan.words
 		return out
-	var pos := Vector3(snappedf(at.x, 0.25), at.y if at.y > WillowModel.DECK_Y + 0.05 else WillowModel.DECK_Y, snappedf(at.z, 0.25))
+	var pos := Vector3(snappedf(at.x, 0.25), at.y if at.y > ground + 0.05 else ground, snappedf(at.z, 0.25))
 	if info.get("small", false):
 		pos.x = snappedf(at.x, 0.1)
 		pos.z = snappedf(at.z, 0.1)
@@ -285,7 +296,7 @@ static func beside(ship: Ship, bed: Cabin.Room) -> Vector3:
 	var half := Base.size_of(bed.kind, bed.data) * 0.5
 	for offset: Vector3 in [Vector3(half.x + 0.32, 0, 0), Vector3(-half.x - 0.32, 0, 0), Vector3(0, 0, half.z + 0.32), Vector3(0, 0, -half.z - 0.32)]:
 		var at := bed.pos + offset.rotated(Vector3.UP, bed.yaw)
-		if absf(at.x) < WillowModel.deck_half(at.z) - 0.2 and at.z > WillowModel.DECK.x and at.z < WillowModel.STERN and not ship.cabin._blocked(Vector2(at.x, at.z)):
+		if ship.cabin.plan.stands(at) and not ship.cabin._blocked(Vector2(at.x, at.z)):
 			return Vector3(at.x, ship.deck_height(at), at.z)
 	return Vector3(bed.pos.x, ship.deck_height(bed.pos), bed.pos.z)
 
@@ -301,7 +312,7 @@ static func _wake_up(player: Player, ship: Ship, delta: float) -> void:
 		return
 	if ship == null:
 		if fposmod(waking[2], 0.5) < delta:
-			player.world.shipyard.order(boat.id, "board")
+			player.world.shipyard.order(boat.id, "board", {"by": "pool"})
 		return
 	if ship != boat or boat.cabin == null:
 		waking = []

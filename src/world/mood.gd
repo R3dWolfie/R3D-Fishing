@@ -136,6 +136,28 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	_go_under_rock(cover, false)
 
 
+## Inside the Coconut the air is clear and warm, at any depth. The light is that of the water
+## outside, and the windows draw the water themselves (shaders/coco_glass.gdshader), so half a
+## window can be under the waves. Floating, our eyes go up and down past the waterline: it all
+## changes slowly from one to the other.
+func aboard(camera_at: Vector3, cover: float, rain: float) -> void:
+	var level := Ocean.height(camera_at.x, camera_at.z)
+	var deep := level - camera_at.y
+	apply(Vector3(camera_at.x, level + 1.0, camera_at.z), true, cover, false, rain)
+	var above := [sun.light_energy, env.ambient_light_color, env.ambient_light_energy, env.fog_light_color, env.fog_density, env.fog_sky_affect]
+	apply(Vector3(camera_at.x, level - maxf(deep, 0.5), camera_at.z), true, cover, true, rain)
+	CocoModel.water_is(env.fog_light_color, env.fog_density)
+	var w := smoothstep(-0.4, 2.2, deep)
+	sun.light_energy = lerpf(above[0], sun.light_energy, w)
+	env.ambient_light_color = (above[1] as Color).lerp(env.ambient_light_color, w).lerp(Color("ffe6c4"), 0.60)
+	env.ambient_light_energy = clampf(lerpf(above[2], env.ambient_light_energy, w), 0.30, 0.72)
+	env.fog_light_color = above[3]
+	env.fog_density = float(above[4]) * (1.0 - w)
+	env.fog_sky_affect = float(above[5]) * (1.0 - w)
+	env.volumetric_fog_enabled = false
+	depth = deep
+
+
 ## Takes the daylight away with the amount of rock overhead.
 func _go_under_rock(cover: float, air: bool) -> void:
 	if cover <= 0.0:

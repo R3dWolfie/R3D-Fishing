@@ -3,6 +3,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 
 #include "answer.gdshaderinc"
 #include "wind.gdshaderinc"
+#include "hull_dry.gdshaderinc"
 uniform int motion = 0;
 varying vec3 wash;
 varying float deep;
@@ -35,6 +36,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_hull(where)) { discard; }
 	vec3 c = pow(COLOR.rgb * wash, vec3(2.2));
 	float glow = 1.0 - COLOR.a;
 	if (motion == 2) {

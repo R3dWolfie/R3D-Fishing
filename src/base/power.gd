@@ -50,6 +50,7 @@ static var KINDS := {
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
 	TidyData.CRAB: TidyData.POWER,
 	HazelDock.KIND: HazelDock.POWER,
+	CocoDock.KIND: HazelDock.POWER,
 	# A home on the sea floor: src/sea_power/.
 	SeaPower.LEAF: SeaPower.KINDS.sun_leaf,
 	SeaPower.CAP: SeaPower.KINDS.spring_cap,

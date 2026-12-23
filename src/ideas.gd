@@ -51,6 +51,7 @@ static func _static_init() -> void:
 	LIST.merge(FindData.IDEAS)
 	LIST.merge(DiveGear.IDEAS)
 	LIST.merge(HouseboatDock.IDEAS)
+	LIST.merge(CocoDock.IDEAS)
 	LIST.merge(Greenhouse.IDEAS)
 	LIST.merge(Baking.IDEAS)
 	LIST.merge(SparkMill.IDEAS)

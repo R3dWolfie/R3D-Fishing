@@ -7,6 +7,7 @@ const HOUSE := "boathouse"
 const SLIP := "boat_dock"
 const HOUSEBOAT := "houseboat_dock"
 const HAZEL := HazelDock.KIND
+const COCONUT := CocoDock.KIND
 const BERTH_OUT := 0.60            # a moored boat sits this far out of the middle of its slip
 const LANE := 3.7                  # where a ship lines up before it comes in
 const RADIUS := 1.24
@@ -28,12 +29,12 @@ static var _cord: ArrayMesh
 
 
 static func is_dock(kind: String) -> bool:
-	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT or kind == HAZEL
+	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT or kind == HAZEL or kind == COCONUT
 
 
 ## On the water, with a walkway behind it.
 static func on_surface(kind: String) -> bool:
-	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT or kind == "landing" or kind == HAZEL
+	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT or kind == "landing" or kind == HAZEL or kind == COCONUT
 
 
 ## Which ship is built here first of all.
@@ -42,6 +43,8 @@ static func ship_kind(kind: String) -> String:
 		return Ship.WILLOW
 	if kind == HAZEL:
 		return Ship.HAZELNUT
+	if kind == COCONUT:
+		return Ship.COCONUT
 	return Ship.ACORN if kind == SLIP else Ship.WALNUT
 
 
@@ -52,7 +55,21 @@ static func takes(kind: String, ship: String) -> bool:
 
 ## Slips a boat floats in, rather than being lifted.
 static func floats_in(kind: String) -> bool:
-	return kind == SLIP or kind == HOUSEBOAT
+	return kind == SLIP or kind == HOUSEBOAT or kind == COCONUT
+
+
+## The long ones reach out several cells.
+static func is_long(kind: String) -> bool:
+	return kind == HOUSEBOAT or kind == COCONUT
+
+
+## How far out the ship's middle lies in a slip it floats in, and where it lines up for it.
+static func berth_out(kind: String) -> float:
+	return HouseboatDock.BERTH_OUT if kind == HOUSEBOAT else (CocoDock.BERTH_OUT if kind == COCONUT else BERTH_OUT)
+
+
+static func lane(kind: String) -> float:
+	return HouseboatDock.LANE if kind == HOUSEBOAT else (CocoDock.LANE if kind == COCONUT else LANE)
 
 
 ## E at a dock. Ringing for a ship and building the Hazelnut need no window.
@@ -98,8 +115,8 @@ static func held_at(dock: Base.Piece) -> Vector3:
 static func released_at(dock: Base.Piece) -> Vector3:
 	var at := dock.at()
 	if floats_in(dock.kind):
-		at += turn(dock) * Vector3(0, 0, HouseboatDock.BERTH_OUT if dock.kind == HOUSEBOAT else BERTH_OUT)
-		at.y = Ocean.height(at.x, at.z)
+		at += turn(dock) * Vector3(0, 0, berth_out(dock.kind))
+		at.y = Ocean.height(at.x, at.z) - (Ship.FLOAT_SET if dock.kind == COCONUT else 0.0)
 	elif dock.kind == HOUSE or dock.kind == HAZEL:
 		at += turn(dock) * Vector3(0, 0, HazelDock.OUT if dock.kind == HAZEL else 0.0)
 		at.y = Ocean.height(at.x, at.z) - Ship.FLOAT_SET
@@ -117,6 +134,8 @@ static func control_at(dock: Base.Piece) -> Vector3:
 	var offset := Vector3(1.30, 0.72, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.72, -1.25)
 	if dock.kind == HOUSEBOAT:
 		offset = HouseboatDock.CONSOLE + Vector3.UP * 0.72
+	elif dock.kind == COCONUT:
+		offset = CocoDock.CONSOLE + Vector3.UP * 0.72
 	elif dock.kind == HAZEL:
 		offset = HazelDock.CONSOLE + Vector3.UP * 0.72
 	return dock.at() + turn(dock) * offset
@@ -165,6 +184,9 @@ static func model(k: MeshKit, kind: String) -> void:
 		return
 	if kind == HAZEL:
 		HazelDock.model(k)
+		return
+	if kind == COCONUT:
+		CocoDock.model(k)
 		return
 	for s: float in [-1, 1]:
 		var x := 1.34 * s
@@ -250,12 +272,16 @@ static func _console(k: MeshKit, at: Vector3) -> void:
 
 static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	root.basis = turn(dock)
-	base._mesh(root, Pieces.plain(dock.kind))
+	if dock.kind != COCONUT:
+		base._mesh(root, Pieces.plain(dock.kind))
 	if dock.kind == HOUSEBOAT:
 		HouseboatDock.setup(base, dock, root, body)
 		return
 	if dock.kind == HAZEL:
 		HazelDock.setup(base, dock, root, body)
+		return
+	if dock.kind == COCONUT:
+		CocoDock.setup(base, dock, root, body)
 		return
 	var control := Vector3(1.30, 0.45, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.45, -1.25)
 	base._block(body, control, Vector3(0.26, 0.90, 0.26))
@@ -375,6 +401,9 @@ static func tie(dock: Base.Piece, ship: Ship) -> void:
 		if dock.kind == HOUSEBOAT:
 			post = HouseboatDock.post(i)
 			cleat = HouseboatDock.cleat(i)
+		elif dock.kind == COCONUT:
+			post = CocoDock.post(i)
+			cleat = CocoDock.cleat(i)
 		cleat += seen_from(dock, ship.global_position)
 		var reach := cleat - post
 		line.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), post)

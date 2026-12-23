@@ -95,7 +95,7 @@ static func sockets(ship: Ship) -> int:
 
 ## Can this kind of ship wear it at all?
 static func suits(ship: Ship, id: String) -> bool:
-	return id in ORDER if ship.dives() else id in ship.spec.upgrades
+	return id in ORDER and not id in ship.spec.get("leaves_out", []) if ship.dives() else id in ship.spec.upgrades
 
 
 static func idea_of(id: String) -> String:

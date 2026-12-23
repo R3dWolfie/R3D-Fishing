@@ -60,7 +60,7 @@ static func put(base: Base, root: Node3D, mesh: Mesh) -> MeshInstance3D:
 
 static func _deckish(base: Base, cell: Vector3i) -> bool:
 	return Pieces.role(base.kind_in(Base.key(cell, 0))) in ["floor", "hatch"] or base.is_room(cell) \
-		or base.kind_in(Base.key(cell, 1)) in ["landing", "boat_dock", "houseboat_dock"]
+		or base.kind_in(Base.key(cell, 1)) in ["landing", "boat_dock", "houseboat_dock", "coconut_dock"]
 
 
 ## Sides where the deck ends, then corners where only the cell across the corner is missing.
