@@ -87,6 +87,8 @@ func _oven(p: Base.Piece, lane: String, item: String, left: bool, take: bool, ki
 		hands.keys = "LMB  Add fuel" if Cookbook.FUEL.has(item) else "Hold wood or charcoal"
 		if left and Cookbook.FUEL.has(item):
 			kitchen.exchange(p, "fuel", "hearth", item)
+		elif not Cookbook.FUEL.has(item):
+			TidyHands.fetch(hands, Cookbook.FUEL.keys(), take)
 		return
 	if tin.is_empty():
 		var bake: String = Items.LIST.get(item, {}).get("tin", "")
@@ -133,6 +135,8 @@ func _mill(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitchen
 	elif not can_pour and wheat == 0:
 		keys.append("Hold wheat to pour it in")
 	hands.keys = "    ".join(keys)
+	if wheat == 0 and flour == 0 and not can_pour:
+		TidyHands.fetch(hands, ["wheat"], take, BakeRules.HOPPER)        # out of the pack or a chest close by
 	if take and flour > 0:
 		kitchen.exchange(p, "take", "mill", Baking.FLOUR)
 		return

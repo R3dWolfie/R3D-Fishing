@@ -186,6 +186,7 @@ func _on_started() -> void:
 		isles.quests.start_local()
 		base.animals.send_baskets(1)
 		base.kitchen.send_to(Net.my_id())
+		base.tidy.greet(1)
 		pets.payments.send_to(Net.my_id())
 		neighbours.talk.join(1, Save.neighbour_book)
 		together.send_to(1)
@@ -205,6 +206,7 @@ func on_rules() -> void:
 	var before := Clock.now
 	Clock.now = part * Clock.DAY
 	base.kitchen.shift_times(base.save_state(), Clock.now - before)
+	base.tidy.shift_times(Clock.now - before)
 	if hosting:
 		pets.retime(Clock.now - before)
 	lurker.on_rules()
@@ -351,6 +353,7 @@ func save_world() -> bool:
 	state["animals"] = base.animals.save()
 	state["pets"] = pets.save()
 	state["kitchen_receipts"] = base.kitchen.journal
+	state["tidy"] = base.tidy.save()
 	state["finds"] = finds.save()
 	state["neighbours"] = neighbours.save_state()
 	state["contest"] = contest.save_state()
@@ -390,6 +393,8 @@ func load_world() -> void:
 			festivals.load_state(data.get("festivals", {}))
 			racing.records = data.get("race_times", {})
 			base.load_state(data.pieces)
+			_renumber(data.get("tidy", {}), data.get("fish_ids", FishDB.ids()))
+			base.tidy.load_saved(data.get("tidy", {}))
 			pets.restore(data.get("pets", {}), Clock.now - float(data.now))
 			pets.shift_homes(Clock.now - float(data.now))
 			base.kitchen.journal = data.get("kitchen_receipts", {})
@@ -667,6 +672,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		base.send_to(peer)
 		base.animals.send_baskets(peer)
 		base.kitchen.send_to(peer)
+		base.tidy.greet(peer)
 		finds.send_to(peer)
 		neighbours.send_to(peer, neighbour_book)
 		shipyard.send_to(peer)

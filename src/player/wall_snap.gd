@@ -7,7 +7,7 @@ const NEAR := 0.9                  # how close to a wall the look has to land
 const GAP := 0.16                  # from the wall's middle line to the furniture's back
 const OPEN_AIR := ["campfire", "hot_tub", "frog_pond", "stepping_stones", "trap", "castle", "stool", "dinner_table",
 	"flower_bed", "scarecrow", "turbine", "sail_wheel", "sunflower_panel", "tide_wheel", "wire_post", "sprinkler",
-	"tree_palm", "tree_pine", "parasol", "bird_house", "garden_light", "wind_chime", "string_lights", "bunting"]
+	"tree_palm", "tree_pine", "parasol", "bird_house", "garden_light", "wind_chime", "string_lights", "bunting", "windup_crab", "line_post"]
 
 
 static func fits(kind: String) -> bool:

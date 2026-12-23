@@ -59,6 +59,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | F | Lamp, on a ship its lantern |
 | Space / Ctrl | Up and down: jump, climb, swim, dive |
 | Shift | Faster: run, swim, sail |
+| P | Put things away: all that has a home in a chest nearby flies there |
 | F12 | Take a picture |
 | F10 | Hide everything on screen |
 | F11 | Fullscreen |
@@ -66,6 +67,8 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 The hotbar has nine places for tools, food, seeds, things to put down and building pieces. Drag things onto it in the pack, or point at something there and press a number. The same works for pieces in the hammer's window. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
 
 The pack keeps the order you give it. Drag things to any place, onto the hotbar, back off it, into an open chest or out of one. **Tidy** above the pack or a chest, or the middle mouse button, sorts by kind: tools, bait, seeds, crops, food, materials, home things, finds. With a chest open a click moves one stack, shift+click all of that thing, ctrl+click everything of its kind. When the last seed packet or snack in your paws is used up, its hotbar place takes the nearest thing of the same sort from the pack.
+
+**P** puts things away. Everything in the pack that has a home in a chest within 14 m goes there, and the side of the screen says what went where. What's on your hotbar stays with you. A thing has a home where there's some of it already, or where a sign asks for it: hold a thing, look at a chest and click, and its picture hangs over the lid. Click again and the sign is for its whole kind, like all seeds, and once more takes it off. Hold a thing, or point at it in a window, and the chests that have it light up with how many are inside.
 
 Every key can be changed under Settings, Controls, and prompts follow along.
 
@@ -114,7 +117,13 @@ Run `tools/test.sh garden` for farming and add `--coop` for two players.
 
 Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
 
-Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft.
+Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft, and a kettle or water filter that runs out helps itself from them.
+
+The **Little helpers** idea ($20, Workshop) opens the **wind-up crab**. Set it beside a rock, ore, sand, kelp, a tree or a garden bed and it starts by itself, day and night, on land and on the sea floor. On open ground it rakes up pebbles. Press **E** to empty its basket, which also winds it up: it works faster then, and twice as fast on [sparks](docs/POWER.md). It never uses a place up. Beside a bed it picks what's ripe and plants the same again, beside a fruit tree it takes the fruit, and beside a duck house the eggs.
+
+A **basket line** brings its finds home: click the crab, then a chest up to 16 m away. Little nutshells carry things along the line to the chest whose sign asks for them, or else to one without a sign. Lines also go between chests, so what you drop in one without a sign rides on to where it belongs, and from fish traps to a **fish barrel**. Line posts take them further. A machine can keep going too: press **Keep on** in its window, or click it with the thing it should make, and it works from the chests around until there are 100.
+
+Under water, a **driftwood cradle** catches wood, and sometimes seeds and other things, as they sink from the waves.
 
 The host's computer keeps the world (three slots). Each player keeps their own pack.
 

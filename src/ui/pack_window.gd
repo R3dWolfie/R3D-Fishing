@@ -140,6 +140,7 @@ func _place(where: String, i: int, item: String, n: int, first: bool) -> Button:
 	var entry := _entry(item)
 	b.mouse_entered.connect(func() -> void:
 		panels._tell(_about(where, item))
+		panels.world.base.tidy.finder.seek(item)         # chests with more of it light up when you close this
 		if Hotbar.fits(entry):
 			panels._hover = entry)
 	b.mouse_exited.connect(func() -> void:
@@ -180,7 +181,11 @@ func _about(where: String, item: String) -> String:
 		var have := Save.count(item) if where == "pack" else int(store_items().get(item, 0))
 		var way := "in" if where == "pack" else "out"
 		return "%s, %d. Click a stack %s, shift+click all of it, ctrl+click all %s" % [Items.name_of(item), have, way, PackOrder.kind_words(item)]
-	return Panels.describe(item)
+	var more := TidyFinder.words(panels.world.base, panels.world.me.global_position, item)
+	var text := Panels.describe(item)
+	if not Hotbar.fits(_entry(item)) and not Items.TOOLS.has(item):
+		text += ". Click to hold it up"
+	return text if more.is_empty() else text.insert(Items.name_of(item).length(), ", %s" % more)
 
 
 # Clicks
@@ -493,6 +498,13 @@ func caption(parent: Control, where: String) -> void:
 	var l := UiKit.label(title, 24, UiKit.SEA.darkened(0.3), false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
+	if where == "pack" and not panels.world.base.chests_near(panels.world.me.global_position).is_empty():
+		row.add_child(_small("Put away", 104, func() -> void:
+			var why := panels.world.base.tidy.put_away()
+			panels._try(why)
+			if why.is_empty():
+				panels._tell("Everything with a home is on its way there")
+			panels._stale = true, "Sends all that has a home to the chests around. Not what's on your hotbar"))
 	if where == "pack" or _arranges():
 		var b := UiKit.button("Tidy", Color("8a6a5c"))
 		b.custom_minimum_size = Vector2(76, 34)
@@ -506,6 +518,21 @@ func caption(parent: Control, where: String) -> void:
 		b.pressed.connect(tidy.bind(where))
 		b.mouse_entered.connect(func() -> void: panels._tell("Sorts by kind: tools, bait, seeds, crops, food, materials, home, finds"))
 		row.add_child(b)
+
+
+func _small(text: String, wide: float, act: Callable, about: String) -> Button:
+	var b := UiKit.button(text, Color("4d8f86"))
+	b.custom_minimum_size = Vector2(wide, 34)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_stylebox_override("normal", UiKit.box(Color("4d8f86"), UiKit.INK, 4))
+	b.add_theme_stylebox_override("hover", UiKit.box(Color("5fa69c"), UiKit.INK, 4))
+	b.add_theme_stylebox_override("pressed", UiKit.box(Color("3d746d"), UiKit.INK, 4))
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("small", text)
+	b.pressed.connect(act)
+	b.mouse_entered.connect(func() -> void: panels._tell(about))
+	return b
 
 
 ## The picture that follows the cursor while something is dragged: it sways a little.

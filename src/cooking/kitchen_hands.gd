@@ -116,6 +116,8 @@ func use(p: Base.Piece, delta: float) -> bool:
 				hands.keys = "LMB  Add fuel    RMB  Recipe card" if Cookbook.FUEL.has(item) else "Hold wood or charcoal    RMB  Recipe card"
 				if left and Cookbook.FUEL.has(item):
 					kitchen.exchange(p, "fuel", "fire", item)
+				elif not Cookbook.FUEL.has(item):
+					TidyHands.fetch(hands, Cookbook.FUEL.keys(), take)       # out of the pack or a chest close by
 			"card":
 				hands.prompt = p.parts.card_text.text.replace("\n", "  ·  ")
 				var found := Cookbook.DISHES.keys().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)).size()

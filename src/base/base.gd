@@ -77,6 +77,7 @@ var animals := Animals.new()
 var _pet_fish_views := PetFish.new()
 var kitchen := Kitchen.new()
 var stand := FarmStand.new()
+var tidy := Tidy.new()                # crabs, basket lines, signs and putting away: src/tidy
 var _animated := {}
 var _making := Making.new()
 var cleared := {}                 # cells where a floor is set into the ground
@@ -124,6 +125,8 @@ func _ready() -> void:
 	stand.name = "FarmStand"
 	stand.base = self
 	add_child(stand)
+	tidy.name = "Tidy"
+	add_child(tidy)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -171,6 +174,7 @@ func reset() -> void:
 	power.clear()
 	water.clear()
 	kitchen.clear()
+	tidy.clear()
 	world.weather.invalidate()
 	world.diving.clear_stations()
 	sleepers.clear()
@@ -436,6 +440,8 @@ func _ground_max(at: Vector3, r: float) -> float:
 func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.0) -> String:
 	if kind == "power_cable":
 		return "Hang the cable between two posts or boxes"
+	if kind == TidyData.LINE:
+		return "Hang the line between two glowing ends"
 	if kind in PowerLooks.NEW and not Power.available():
 		return "This world has no spark grid"
 	if not world.finds.knows_plan(kind):
@@ -688,6 +694,10 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
+	if TidyData.PIECES.has(kind):
+		var tidy_why := TidyHands.why_not(self, kind, pos)
+		if tidy_why:
+			return tidy_why
 	if info.get("small", false):
 		var table := table_at(pos)
 		if kind == "chopping_board":
@@ -810,9 +820,11 @@ func why_keep(id: int) -> String:
 		return "Empty it first"
 	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
 		return "Empty the baskets and the tin first"
+	if p.data.has("wants") and is_machine(p.kind) and not p.data.get("queue", []).is_empty():
+		return "It keeps making things. Switch that off first"
 	if not p.data.get("out", {}).is_empty() or not p.data.get("queue", []).is_empty():
 		return "Empty it first"
-	if p.kind == "trap" and not p.data.get("fish", []).is_empty():
+	if p.kind in ["trap", TidyData.BARREL] and not p.data.get("fish", []).is_empty():
 		return "Empty it first"
 	if p.kind == "aquarium" and not p.data.get("fish", []).is_empty():
 		return "Take the fish out first"
@@ -1238,7 +1250,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		return
 	var peer := Net.sender()
 	var p: Player = world.players.get(peer)
-	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or kind == "power_cable" or kind in RoomFurniture.PIECES:
+	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or Pieces.LIST[kind].slot == "cable" or kind in RoomFurniture.PIECES:
 		return
 	if AnimalHome.managed(kind):
 		return
@@ -1259,6 +1271,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if not Power.paid_for(Pieces.cost_of(kind, 0), paid, from) and not (paid.is_empty() and from.is_empty()):
 			return
 		if not world.isles.aimed(p, pos, Builder.REACH, -1.0, false) or power.limited(peer, "neighbour build"):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+	if TidyData.PIECES.has(kind):
+		if not Power.paid_for(price(kind, 0), paid, from):
+			return
+		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5 or not p.local and power.limited(peer, "tidy build", 0.18):
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 	var spark_piece := kind in PowerLooks.NEW
@@ -1336,6 +1354,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon": data = {"grown": 0.0}
 		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
 		FarmStand.KIND: data = FarmStand.fresh()
+		TidyData.CRAB, TidyData.CRADLE: data = {"out": {}}
+		TidyData.BARREL: data = {"fish": []}
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
 		"castle":
@@ -1389,7 +1409,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -1429,6 +1449,7 @@ func _refund_cost(p: Piece) -> Dictionary:
 		Greenhouse.add_plants(p, cost)          # what grows inside comes back too
 	if Power.is_port(p):
 		power.add_cable_refunds(p.id, cost)
+	tidy.add_line_refunds(p.id, cost)
 	for side in 2:
 		if RoomFinishes.on_face(p, side).x > 0:
 			cost["paper_roll"] = cost.get("paper_roll", 0) + 1
@@ -1466,6 +1487,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if what in RoomRequests.ACTIONS:
 		room_requests.request(self, p, who, peer, what, with)
+		return
+	if what in Tidy.ACTIONS:                   # signs, baskets and barrels: src/tidy/tidy.gd
+		tidy.request(peer, p, who, what, with)
 		return
 	if what in PackOrder.CHEST_ACTIONS:        # a chest's own order: src/ui/pack_order.gd
 		PackOrder.arrange_chest(self, p, who, peer, with)
@@ -1790,6 +1814,7 @@ func _check_sleep() -> void:
 	world.harvest.skip(skipped)
 	world.beds.skip(skipped)
 	power.fast_forward(skipped)
+	tidy.fast_forward(skipped)
 	_run(skipped, true, true)
 	world.diving.fill(skipped, false)
 	_wake.rpc()
@@ -1808,6 +1833,7 @@ func _physics_process(delta: float) -> void:
 	if not Net.active or not multiplayer.is_server():
 		return
 	power.tick(delta)
+	tidy.tick(delta)
 	_tick_left -= delta
 	if _tick_left <= 0.0:
 		_tick_left += 0.5
@@ -1941,6 +1967,7 @@ func is_dark(at: Vector3) -> bool:
 ## Which machines are in reach of a wind turbine that still has room for them.
 func _measure_power() -> void:
 	water.invalidate()
+	tidy.invalidate()
 	world.weather.invalidate()
 	unpowered.clear()
 	if Power.available():
@@ -2101,6 +2128,7 @@ func _remove(id: int) -> void:
 	animals.removed(p)
 	_pet_fish_views.removed(p)
 	power.forget_piece(p)
+	tidy.forget_piece(p)
 	room_surfaces.forget(id)
 	_animated.erase(id)
 	_homely_effects.erase(id)
@@ -2220,6 +2248,7 @@ func load_state(list: Array) -> void:
 		_model(p)
 	_update_holes()
 	power.rebuild()
+	tidy.invalidate()                  # hooks lean with their piece, so after the models
 	world.racing.rebuild()
 	world.contest.refresh_site()
 
@@ -2301,7 +2330,9 @@ func _model(p: Piece) -> void:
 	match info.slot:
 		"free":
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
-			if p.kind != "wax_lily" and not p.kind in RacePieces.FLOATS:
+			if TidyData.GATHERERS.has(p.kind):
+				TidyLooks.settle(self, p, root)
+			elif p.kind != "wax_lily" and not p.kind in RacePieces.FLOATS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2481,6 +2512,11 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind == FarmStand.KIND:
 				FarmStandLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if TidyData.PIECES.has(p.kind):
+				TidyLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return
@@ -2909,6 +2945,8 @@ func _dress(p: Piece) -> void:
 			PetFish.dress_tank(self, p, _swim)
 		PictureBox.KIND:
 			PictureBox.dress(self, p)
+	if is_store(p.kind) or is_machine(p.kind) or TidyData.PIECES.has(p.kind):
+		TidyLooks.dress(self, p)
 	if is_machine(p.kind):
 		_making.dress(self, p)
 	if Power.KINDS.has(p.kind):

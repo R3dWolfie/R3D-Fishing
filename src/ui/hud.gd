@@ -83,7 +83,8 @@ func _ready() -> void:
 	_hotbar.offset_bottom = -14
 	_hotbar.add_theme_constant_override("separation", 6)
 	_root.add_child(_hotbar)
-	_build_hint = _centered(UiKit.label("", 20), 0.825)
+	_build_hint = _centered(UiKit.label("", 20), 0.872)
+	_build_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN       # a second line goes up, not over the hotbar
 	_hot_name = _centered(UiKit.label("", 22, UiKit.GOLD), 0.785)
 	_hot_name.modulate.a = 0.0
 	_pickup_box.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -157,6 +158,7 @@ func _ready() -> void:
 		Sfx.play("pickup", -6.0)
 		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
 	world.base.said.connect(func(t: String) -> void: note(t, 2.2))
+	world.base.tidy.said_away.connect(func(t: String) -> void: feed(t))
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
@@ -450,6 +452,8 @@ func _prompts() -> void:
 	if Settings.now.build_help and me.hands.keys:
 		lines.append(Controls.say(me.hands.keys))
 	_build_hint.text = "\n".join(lines)
+	_hot_name.anchor_top = 0.785 if lines.size() < 2 else 0.74
+	_hot_name.anchor_bottom = _hot_name.anchor_top
 
 
 ## The hotbar: nine places, the one you hold stands out, its name shows for a moment.

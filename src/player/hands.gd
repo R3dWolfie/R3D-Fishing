@@ -137,7 +137,7 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			get_up()
 		return
-	keys = _held_keys()
+	keys = TidyHands.tick(self, _held_keys())       # P puts things away
 	if player.angler.state == Angler.State.FIGHT:
 		keys = ""                    # they stand under the line's own bar then
 		return
@@ -193,6 +193,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.building() and builder.kind == "power_cable":
 		builder.run(aimed_piece(Power.END_REACH))
+		return
+	if player.building() and builder.kind == TidyData.LINE:
+		TidyHands.line(self)
 		return
 	if piece != null and Power.available():
 		power_hint = player.world.base.power.hint(piece)
@@ -253,7 +256,7 @@ func _held_keys() -> String:
 				Angler.State.FIGHT:
 					return "LMB  Hold to reel"
 		"hammer":
-			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind == "power_cable" else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
+			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind in ["power_cable", TidyData.LINE] else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
 		"bucket":
 			return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    G  Flip    X  Scoop"
 		"paper_roller":
@@ -601,6 +604,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return not player.building()
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
+	if TidyHands.use(self, p, go) or (Base.is_store(p.kind) or Base.is_machine(p.kind)) and TidyHands.sign(self, p):
+		return not player.building() or go or Controls.tapped("reel")
 	match p.kind:
 		"picture_small", "picture_medium", "picture_large":
 			PictureBox.frame_hands(self, p, go)
@@ -658,7 +663,9 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				base.ask(p.id, "toggle")
 		"chest", "parts_shelf", "workbench":
-			prompt = "E  %s%s" % [Pieces.LIST[p.kind].name, PackOrder.chest_words(p)]       # how full a chest is
+			prompt = "E  %s%s" % [TidyWords.store_name(p), PackOrder.chest_words(p)]       # what for, and how full
+			if p.kind != "workbench":
+				prompt += TidyHands.store_words(self, p)
 			if go:
 				wants_panel.emit("workbench" if p.kind == "workbench" else "chest", p.id)
 		"moon_lamp", "candle", "work_light":
@@ -691,7 +698,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				player.sit(p)
 		"campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing":
-			prompt = "E  %s" % Making.prompt(p, base)
+			prompt = "E  %s" % Making.prompt(p, base) + TidyHands.maker_words(self, p)      # what it keeps making
 			if go:
 				wants_panel.emit("station", p.id)
 		"planter", "greenhouse":

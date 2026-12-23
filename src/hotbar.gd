@@ -5,6 +5,8 @@ extends RefCounted
 
 const SIZE := 9
 
+static var _lent := []             # planks and the like, held up for a moment: [place, what was there, item]
+
 
 static func now() -> String:
 	return Save.hotbar[Save.hot]
@@ -35,7 +37,7 @@ static func tidy() -> void:
 	var bar: Array = []
 	for i in SIZE:
 		var entry: Variant = Save.hotbar[i] if i < Save.hotbar.size() else ""
-		bar.append(entry if entry is String and fits(entry) and have(entry) and not entry in bar else "")
+		bar.append(entry if entry is String and (fits(entry) or lent(entry)) and have(entry) and not entry in bar else "")
 	Save.hotbar = bar
 	Save.hot = clampi(Save.hot, 0, SIZE - 1)
 
@@ -82,6 +84,33 @@ static func put(at: int, entry: String) -> bool:
 	Save.hotbar[at] = entry
 	Save.touch()
 	return true
+
+
+## Planks, ore and the like have no place of their own here. Hold one up, to find the rest or
+## to show a chest what belongs in it, and it borrows a place until you take out another.
+static func lend(item: String) -> int:
+	give_back()
+	if fits(item) or not Items.LIST.has(item) or Save.count(item) <= 0:
+		return -1
+	var at := Save.hotbar.find("")
+	if at < 0:
+		at = Save.hot
+	_lent = [at, Save.hotbar[at], item]
+	Save.hotbar[at] = item
+	return at
+
+
+static func lent(entry: String) -> bool:
+	return not _lent.is_empty() and not entry.is_empty() and _lent[2] == entry
+
+
+## Back to what was there before. `out` is the place in hand now, which keeps what it has.
+static func give_back(out := -1) -> void:
+	if _lent.is_empty() or _lent[0] == out:
+		return
+	if Save.hotbar[_lent[0]] == _lent[2]:
+		Save.hotbar[_lent[0]] = _lent[1] if not Save.hotbar.has(_lent[1]) else ""
+	_lent = []
 
 
 ## The picture for a place: tools show the best one you own.

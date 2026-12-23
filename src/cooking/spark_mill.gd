@@ -134,6 +134,8 @@ static func use(bake: BakeHands, p: Base.Piece, item: String, left: bool, take: 
 	elif not can_pour and wheat == 0:
 		keys.append("Hold wheat to pour it in")
 	hands.keys = "    ".join(keys)
+	if wheat == 0 and flour == 0 and not can_pour:
+		TidyHands.fetch(hands, ["wheat"], take, HOPPER)
 	if take and flour > 0:
 		kitchen.exchange(p, "take", LANE, Baking.FLOUR)
 		return

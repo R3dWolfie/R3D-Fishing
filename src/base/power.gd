@@ -47,6 +47,7 @@ static var KINDS := {
 	"air_bell": {"draw": 2.5, "external": true, "port": 0.24},
 	"spark_mill": SparkMill.POWER,
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
+	TidyData.CRAB: TidyData.POWER,
 }
 
 class Grid:

@@ -1035,6 +1035,7 @@ func pick(at: int) -> void:
 	if at != Save.hot:
 		last_hot = Save.hot
 		Save.hot = at
+	Hotbar.give_back(at)               # planks only borrow their place
 	_take_up()
 
 
@@ -1078,6 +1079,10 @@ func hold(tool: String) -> bool:
 
 ## The same for anything in the pack that can be held.
 func hold_item(item: String) -> bool:
+	var borrowed := Hotbar.lend(item)
+	if borrowed >= 0:
+		pick(borrowed)
+		return true
 	return _hold(item) if Hotbar.fits(item) and Hotbar.have(item) else false
 
 

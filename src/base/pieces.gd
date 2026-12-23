@@ -144,6 +144,7 @@ static func _static_init() -> void:
 	LIST.merge(FarmStand.PIECES)
 	LIST.merge(PictureBox.PIECES)
 	LIST.merge(DeepData.PIECES)
+	LIST.merge(TidyData.PIECES)
 	Cosy.add_about(LIST)
 
 
@@ -258,7 +259,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if KitchenLooks.build(k, kind):
 		return
-	if RoundLooks.build(k, kind):
+	if RoundLooks.build(k, kind) or TidyLooks.build(k, kind):
 		return
 	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind) or DeepLooks.build(k, kind):
 		return

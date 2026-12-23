@@ -375,3 +375,27 @@ def deep():
 
 
 deep()
+
+
+def tidy():
+    """A wind-up key turning over its ratchet, and a nutshell knocking softly on a lid."""
+    r = np.random.default_rng(47)
+    x = t(0.78); out = np.zeros(len(x))
+    for i in range(9):
+        y = t(0.06); at = int(SR * (0.02 + i * 0.075 + (0.05 if i > 4 else 0.0)))
+        tick = band(r.uniform(-1, 1, len(y)), 900, 5200) * env(y, 0.0006, 0.007)
+        tick += 0.5 * np.sin(2 * np.pi * (620 + 42 * i) * y) * env(y, 0.001, 0.014)
+        out[at:at + len(y)] += tick * (0.55 + 0.05 * i)
+    y = t(0.3); at = int(SR * 0.44)
+    spring = 0.16 * np.sin(2 * np.pi * (1180 * y + 9 * np.sin(2 * np.pi * 23 * y))) * env(y, 0.01, 0.09)
+    out[at:at + len(y)] += spring[:len(out) - at]
+    save("wind_key", out, 0.5)
+    x = t(0.26); knock_ = np.zeros(len(x))
+    for at, hz, loud in ((0.0, 430.0, 1.0), (0.07, 540.0, 0.5)):
+        i = int(SR * at); y = x[:len(x) - i]
+        knock_[i:] += loud * (np.sin(2 * np.pi * hz * y) + 0.45 * np.sin(2 * np.pi * hz * 2.62 * y) * np.exp(-y / 0.012)) * env(y, 0.0012, 0.034)
+        knock_[i:] += loud * 0.35 * band(r.uniform(-1, 1, len(y)), 300, 2400) * env(y, 0.001, 0.009)
+    save("nut_knock", knock_, 0.5)
+
+
+tidy()

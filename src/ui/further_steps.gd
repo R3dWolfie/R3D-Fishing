@@ -6,6 +6,7 @@ class_name FurtherSteps
 
 const STEPS := [
 	{"id": "line", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
+	{"id": "helper", "name": "Let a crab dig for you", "tip": "Buy Little helpers in the Workshop row of Ideas. Set a wind-up crab beside a rock and it digs by itself"},
 	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
@@ -23,6 +24,7 @@ const KINDS := 8
 static func done(world: World, id: String) -> bool:
 	match id:
 		"line": return Save.gear_level("line") > 0
+		"helper": return not world.base.tidy.gatherers.is_empty()
 		"boat": return not world.shipyard.ships.is_empty()
 		"islander": return _met_islander(world)
 		"sparks": return machine_on_sparks(world)

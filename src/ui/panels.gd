@@ -383,7 +383,10 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 		# Kept together, so a long list wraps between items and never inside one.
 		var pair := UiKit.row(parent, 2)
 		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pair.add_child(icons.rect(item, size_px))
+		var pic := icons.rect(item, size_px)
+		pic.mouse_filter = Control.MOUSE_FILTER_PASS
+		pic.mouse_entered.connect(world.base.tidy.finder.seek.bind(item))        # shows which chests have it
+		pair.add_child(pic)
 		pair.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 17, UiKit.good() if ok else UiKit.bad(), false))
 	return enough
 
@@ -534,6 +537,7 @@ func _station(col: VBoxContainer) -> void:
 		var recipe: Dictionary = Items.RECIPES[i]
 		if recipe.at == p.kind:
 			_recipe_row(list, recipe, "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), not DiveGear.TOOLS.has(recipe.gives), PowerWords.seconds(world.base.power, p, recipe))
+			TidyHands.keep_button(self, list, p, recipe)          # lets it go on by itself
 	var queue: Array = d.get("queue", [])
 	var boost: float = Power.KINDS.get(p.kind, {}).get("speed", 1.0)
 	if boost > 1.0 and Power.available():

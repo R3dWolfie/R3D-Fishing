@@ -261,6 +261,8 @@ func _aim_free() -> void:
 		var table := player.world.base.table_at(Vector3(_pos.x, at.y, _pos.z))
 		if table != null:
 			_pos.y = RacePieces.shelf_level(table, at.y) if table.kind == "trophy_shelf" else Base.top_of(table)
+	if kind == TidyData.CRAB and TidyHands.stand_by(self, at):
+		return
 	if WallSnap.place(self, kind, at):
 		return
 	var facing := player.yaw if kind in RacePieces.RIBBONS else player.yaw + PI
