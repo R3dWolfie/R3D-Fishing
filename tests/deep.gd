@@ -150,6 +150,13 @@ func _page(kind: String, id := 0) -> void:
 		main.hud.panels._show()
 	await wait(0.15)
 	var window: Control = main.hud.panels.get_child(0).get_child(0)
+	var hint: Label = main.hud.panels.find_child("Tip", true, false)
+	if hint != null:
+		# The longest of the tips, whichever step we happen to be at.
+		for i in FurtherSteps.STEPS.size():
+			if FurtherSteps.tip(i).length() > hint.text.length():
+				hint.text = FurtherSteps.tip(i)
+		await wait(0.1)
 	check(window.size.x <= 901 and window.size.y <= 601, "the %s window fits 900 x 600 (%v)" % [kind, window.size])
 	main.hud.panels.close()
 	await wait(0.05)

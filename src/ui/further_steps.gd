@@ -107,15 +107,16 @@ static func fill(col: Control, world: World) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 4)
+	grid.add_theme_constant_override("v_separation", 0)          # it has to fit 900 x 600
 	col.add_child(grid)
 	for i in STEPS.size():
 		var row := UiKit.row(grid, 8)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(FirstSteps.tick_mark(marks[i]))
-		row.add_child(UiKit.label(STEPS[i].name, 21, UiKit.INK if i == now else Color(UiKit.INK, 0.55), false))
+		row.add_child(UiKit.label(STEPS[i].name, 20, UiKit.INK if i == now else Color(UiKit.INK, 0.55), false))
 	if Settings.now.tips:
 		var hint := UiKit.label(tip(now), 20, UiKit.SEA.darkened(0.4), false)
+		hint.name = "Tip"
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(hint)
 
