@@ -8,6 +8,7 @@
 
 - Go there after sunset. You can swim, hang still in a submarine, or watch from a glass room beside the pebbles.
 - **Turn your lamp off.** They're shy of it, dim and wait until it's dark again. Lit rooms and windows don't bother them.
+- Sit still, on the stone or in a ship, and after a few seconds the words on the screen make room too. Move the mouse and they're back.
 - Look at the flat stone and press **E** to sit down. There's room for two, and the little coral beside it blows bubbles, so you never run out of air there. With a friend beside you **E** leans on them, and then there's a blanket.
 - It begins small and takes about a minute to get to the best part. Then it starts again, all night long, at the same moment for everybody. Come at midnight and you still see all of it.
 - As long as one of you is up watching, the night goes on for everybody else in bed too.

@@ -238,6 +238,7 @@ func _aboard() -> void:
 	await wait(0.3)
 	check(ship.rider(me().id) == 0 and not me().deck.up and me()._critter.sitting, "and we sit at the wheel")
 	check(me().hands.prompt == "E  Step out", "at the dock E steps out again (%s)" % me().hands.prompt)
+	check(me().hands.keys.contains("Space  Stand up"), "and Space is there to look round the room (%s)" % me().hands.keys)
 	var eye := ship.global_transform.affine_inverse() * me().camera.global_position
 	check(CocoHull.out_in(eye) < 0.8 and eye.z < -2.3 and eye.y > -0.35 and eye.y < 0.2, "looking out of the big window (%v)" % eye)
 	await tap("up")

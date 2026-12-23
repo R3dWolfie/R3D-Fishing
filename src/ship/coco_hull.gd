@@ -19,7 +19,7 @@ const POOL_TOP := FLOOR - 0.10             # its water
 const LADDER := Vector2(1.02, 1.02)
 const PALM := Vector2(-0.35, -1.10)
 const SLOW := 1.3                          # slower than this, somebody can hop out
-const REACH := 2.4                         # how far from the husk E still works
+const REACH := 2.8                         # how far from the husk E still works
 ## The round windows: a point in the middle, the way it looks out, how wide.
 const EYE_L := 0
 const EYE_R := 1

@@ -11,6 +11,7 @@ const STEPS := [
 	{"id": "lens", "name": "Find a lens piece", "tip": "The lighthouse in the west is out. Light in your pack ({log}) says where its lens went, and the map ({map}) rings the first piece"},
 	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
+	{"id": "present", "name": "Wrap a present", "tip": "Make a gift box by hand and put something in. Then look at a friend or an islander and give it with {interact}"},
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
 	{"id": "reef", "name": "Swim into a room of your own", "tip": "Buy Windows and then Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
 	{"id": "night", "name": "Watch a night under the sea", "tip": "West of the pier, a ring of pale pebbles lies on the sea floor. Swim over after sunset and turn your lamp off"},
@@ -20,6 +21,7 @@ const STEPS := [
 	{"id": "ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
 	{"id": "lens2", "name": "Bring back two lens pieces", "tip": "The lighthouse window says where the pieces went. The ring on the map shows the next one"},
 	{"id": "walnut", "name": "Build the Walnut", "tip": "The Submarine idea opens a dock for the Walnut. It dives where your air runs out"},
+	{"id": "coconut", "name": "Move into the Coconut", "tip": "The Coconut idea is in the Under water row. It's a submarine with a room you furnish, and it takes your home along"},
 	{"id": "lamp", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
 ]
 const KINDS := 8
@@ -42,6 +44,8 @@ static func done(world: World, id: String) -> bool:
 		"lens": return world.goal.count() > 0 or world.goal.burning
 		"lens2": return world.goal.count() >= 2 or world.goal.burning
 		"walnut": return _has_ship(world, Ship.WALNUT)
+		"present": return float(Save.tally.get("wrapped", 0)) > 0.0
+		"coconut": return _has_ship(world, Ship.COCONUT)
 		"lamp": return world.goal.burning
 	return false
 
@@ -107,9 +111,9 @@ static func fill(col: Control, world: World) -> void:
 	var marks := ticks(world)
 	col.add_child(UiKit.label("Further out  %d/%d" % [marks.count(true), STEPS.size()], 25, UiKit.INK, false))
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 0)          # it has to fit 900 x 600
+	grid.columns = 3                                             # it has to fit 900 x 600
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 1)
 	col.add_child(grid)
 	for i in STEPS.size():
 		var row := UiKit.row(grid, 8)

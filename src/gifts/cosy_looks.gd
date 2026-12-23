@@ -15,6 +15,8 @@ const INK := Color("5b3a2a")
 const LABELS := [Color("e8806e"), Color("6fa8c9"), Color("a993d4"), Color("f2bd58")]      # one for each record
 const HORN := [[Vector3(-0.02, 0.23, -0.17), 0.026], [Vector3(-0.02, 0.36, -0.205), 0.030], [Vector3(-0.015, 0.49, -0.19), 0.046], [Vector3(-0.005, 0.60, -0.125), 0.080], [Vector3(0.0, 0.67, -0.035), 0.140], [Vector3(0.0, 0.705, 0.05), 0.205], [Vector3(0.0, 0.72, 0.105), 0.262]]
 const SEA := 0.108                       # how high the sea stands in the bottle
+const SHELL_AT := Vector3(0, 1.17, 0.03)
+const SHELL := Vector3(0.91, 0.87, 0.78)
 const SWING := 2.16                      # where the hanging chair hangs from
 
 
@@ -164,10 +166,31 @@ static func chair_stand(s: Soft) -> void:
 	s.drop(Vector3(-0.10, 2.20, -0.34), Vector3(-0.01, 2.13, -0.36), 0.042, 0.010, LEAF.lightened(0.12), false, Vector3.UP)
 
 
+## How wide the shell is open in front, from near its top (0) to the bottom (1).
+static func shell_open(down: float) -> float:
+	return lerpf(1.10, 0.84, smoothstep(0.0, 0.45, down)) * sqrt(maxf(0.0, 1.0 - smoothstep(0.60, 0.82, down)))
+
+
+## How far this point has to come forward until it's no longer in the shell's side or behind it.
+static func short_of_shell(p: Vector3) -> float:
+	var q := (p - SHELL_AT) / (SHELL - Vector3.ONE * 0.075)
+	var y := clampf(q.y, -0.98, 0.98)
+	var wide := sqrt(1.0 - y * y)                 # how big round it is at this height
+	var edge := shell_open(acos(y) / PI) * PI * 0.60
+	# Beside the shell nothing is in the way in front of its edge, and inside it goes back to the round wall.
+	var back := cos(edge) * wide
+	if absf(q.x) < sin(edge) * wide or edge < PI * 0.5:
+		back = -sqrt(maxf(0.0, wide * wide - q.x * q.x))
+	# Antlers and tall hats end over the rim, so they have to be in front of it all the way up.
+	if q.y > 0.8 and q.x * q.x + q.y * q.y > 0.8:
+		back = maxf(back, 0.06)
+	return maxf(0.0, back - q.z) * SHELL.z
+
+
 ## Half a big nutshell on a rope, with cushions in it.
 static func chair_basket(s: Soft) -> void:
-	var middle := Vector3(0, 1.17, -0.04)
-	var size := Vector3(0.84, 0.87, 0.71)
+	var middle := SHELL_AT
+	var size := SHELL
 	var up := 24
 	var across := 29
 	var rows: Array = []
@@ -176,7 +199,7 @@ static func chair_basket(s: Soft) -> void:
 		var tilt := lerpf(0.10, PI - 0.02, i / float(up))         # from near the top down to the bottom
 		# Wide open in front, and it closes towards the bottom, where you sit.
 		var down := i / float(up)
-		var open := lerpf(1.10, 0.84, smoothstep(0.0, 0.45, down)) * sqrt(maxf(0.0, 1.0 - smoothstep(0.60, 0.82, down)))
+		var open := shell_open(down)
 		var line: Array[Vector3] = []
 		var deep: Array[Vector3] = []
 		for j in across:
@@ -189,7 +212,7 @@ static func chair_basket(s: Soft) -> void:
 		inner.append(deep)
 	var bark := Color("a8744e")
 	s.sheet(rows, func(i: int, j: int) -> Color: return bark.lightened(0.10) if (i + j / 2) % 3 == 0 else (bark.darkened(0.07) if j % 4 == 1 else bark), middle, false, false)
-	s.sheet(inner, func(i: int, _j: int) -> Color: return Color("f0cf9f") if i % 4 else Color("e8c290"), middle + Vector3(0, 0, 3.0), false, true)
+	s.sheet(inner, func(i: int, _j: int) -> Color: return Color("f0cf9f") if i % 4 else Color("e8c290"), middle, false, true)
 	# The edge of the shell, all the way round.
 	var edge: Array = []
 	var last := 0
@@ -205,11 +228,11 @@ static func chair_basket(s: Soft) -> void:
 			s.ball(edge[i + 1], Vector3.ONE * 0.030, HONEY, Basis.IDENTITY, 4)
 	s.limb(edge[0], edge[-1], 0.030, 0.030, HONEY, true, 8)
 	# Rope to the branch, with a knot.
-	s.limb(Vector3(0, SWING + 0.02, 0.0), Vector3(0, 2.03, -0.03), 0.017, 0.017, MILK)
-	s.ball(Vector3(0, 2.055, -0.03), Vector3(0.050, 0.036, 0.050), MILK.darkened(0.06), Basis.IDENTITY, 6)
-	pad(s, Vector3(0, 0.535, -0.03), Vector3(0.92, 0.20, 0.74), TEAL, Basis.IDENTITY, 0.86)
-	pad(s, Vector3(-0.22, 0.88, -0.46), Vector3(0.52, 0.48, 0.20), CORAL, Basis(Vector3.RIGHT, -0.26) * Basis(Vector3.BACK, 0.10))
-	pad(s, Vector3(0.26, 0.84, -0.45), Vector3(0.46, 0.42, 0.18), MILK, Basis(Vector3.RIGHT, -0.24) * Basis(Vector3.BACK, -0.14))
+	s.limb(Vector3(0, SWING + 0.02, 0.0), Vector3(0, 2.03, 0.02), 0.017, 0.017, MILK)
+	s.ball(Vector3(0, 2.055, 0.02), Vector3(0.050, 0.036, 0.050), MILK.darkened(0.06), Basis.IDENTITY, 6)
+	pad(s, Vector3(0, 0.495, 0.02), Vector3(0.98, 0.19, 0.76), TEAL, Basis.IDENTITY, 0.86)
+	pad(s, Vector3(-0.24, 0.83, -0.43), Vector3(0.54, 0.48, 0.20), CORAL, Basis(Vector3.RIGHT, -0.26) * Basis(Vector3.BACK, 0.10))
+	pad(s, Vector3(0.28, 0.79, -0.42), Vector3(0.48, 0.42, 0.18), MILK, Basis(Vector3.RIGHT, -0.24) * Basis(Vector3.BACK, -0.14))
 
 
 static func nest(s: Soft) -> void:
@@ -405,6 +428,15 @@ static func cup(s: Soft, at: Vector3, c: Color, turn: float) -> void:
 	s.ball(at + Vector3(0, 0.0545, 0), Vector3(0.041, 0.003, 0.041), Color("c98f4a"), Basis.IDENTITY, 5)
 	var out := Vector3(cos(turn), 0, sin(turn))
 	s.ring(at + Vector3(0, 0.038, 0) + out * 0.052, Vector2(0.021, 0.021), 0.0065, c.darkened(0.08), Basis(out, Vector3(-out.z, 0, out.x), Vector3.DOWN), 1.0)
+
+
+## A nutshell with a leaf for a sail, for the picture of the bottle in the menu.
+static func little_boat(s: Soft) -> void:
+	var at := Vector3(-0.03, SEA, 0)
+	s.ball(at + Vector3(0, 0.012, 0), Vector3(0.085, 0.030, 0.040), HONEY.darkened(0.25), Basis.IDENTITY, 9)
+	s.limb(at + Vector3(0, 0.02, 0), at + Vector3(0, 0.125, 0), 0.006, 0.005, OAK, true, 6)
+	s.drop(at + Vector3(-0.058, 0.040, 0.004), at + Vector3(0.012, 0.128, 0.004), 0.040, 0.010, MILK, false, Vector3.BACK)
+
 
 
 static func bottle_stand(s: Soft) -> void:

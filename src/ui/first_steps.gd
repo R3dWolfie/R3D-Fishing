@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 		_again = 0.0
 	if _again > 0.0 or _wait > 0.0 or not hud.free_for_tip():
 		return
-	if STEPS[now].id == "catch" and hud.world.me.angler.state != Angler.State.IDLE:
+	if STEPS[now].id == "catch" and (hud.world.me.angler.state != Angler.State.IDLE or hud.world.me.swimming):
 		return
 	hud.tip(tip(now), 9.0)
 	_again = AGAIN

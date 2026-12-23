@@ -655,7 +655,7 @@ static func _hat(k: Soft, fig: Figure, look: Dictionary, id: String, c: Color) -
 			dome.call(0.64, c, 0.01)
 			k.limb(top + Vector3(0, -0.06, 0), top + Vector3(0.0, 0.14, 0.02), 0.2, 0.12, c, false, 16)
 			k.limb(top + Vector3(0, 0.14, 0.02), top + Vector3(0.05, 0.28, 0.05), 0.12, 0.065, c)
-			k.drop(top + Vector3(0.045, 0.25, 0.05), top + Vector3(0.22, 0.36, 0.1), 0.06, 0.06, c)
+			k.drop(top + Vector3(0.045, 0.25, 0.05), top + Vector3(0.215, 0.305, 0.055), 0.06, 0.06, c)
 			band.call(0.72, 0.03, Color("a77bd1"), 0.012)
 			k.star(fig.on_head(0, 0.76, puff + 0.06).origin, 0.052, GOLD)
 		"pirate_hat":
@@ -704,7 +704,7 @@ static func _hat(k: Soft, fig: Figure, look: Dictionary, id: String, c: Color) -
 		"manta_hood":
 			dome.call(0.5, c)
 			for s: float in [-1.0, 1.0]:
-				k.drop(fig.head_at(0.9 * s, 0.75, puff - 0.06), fig.head_at(1.35 * s, 0.45, puff + 0.32), 0.15, 0.05, c, false, Vector3(0, 1, 0.2))
+				k.drop(fig.head_at(0.9 * s, 0.75, puff - 0.06), fig.head_at(1.35 * s, 0.66, puff + 0.24), 0.15, 0.05, c, false, Vector3(0, 1, 0.2))
 				k.drop(fig.head_at(0.2 * s, 0.62, puff - 0.01), fig.head_at(0.26 * s, 0.5, puff + 0.12), 0.035, 0.03, dark, true)
 				k.ball(fig.head_at(0.5 * s, 0.7, puff + 0.005), Vector3.ONE * 0.03, WHITE, Basis.IDENTITY, 6)
 				k.ball(fig.head_at(0.5 * s, 0.7, puff + 0.027), Vector3.ONE * 0.016, DARK, Basis.IDENTITY, 5)

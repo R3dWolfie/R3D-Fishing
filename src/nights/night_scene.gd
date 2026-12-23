@@ -62,7 +62,7 @@ static func shapes(i: int) -> Array[Callable]:
 
 func _ready() -> void:
 	_rng.seed = 4100 + index
-	front = Vector3(cos(float(place.seat)), 0, sin(float(place.seat)))
+	front = Vector3.RIGHT.rotated(Vector3.UP, -seat_way(position, place))
 	_pebbles()
 	match index:
 		NightPlaces.SNOW: _snow()
@@ -223,8 +223,15 @@ static func bubbles_high(foot: Vector3) -> float:
 
 
 ## Where the stone lies, from the middle: level, its long side to the middle.
+## Which way the stone lies from the middle. By the Low Sky it's on the side of the wall: the sky
+## hangs toward the middle of the Well, and from anywhere else you'd sit with your back to it.
+static func seat_way(middle: Vector3, what: Dictionary) -> float:
+	return (Vector2(middle.x, middle.z) - DeepSea.WELL).angle() if what.id == NightPlaces.LIST[NightPlaces.SKY].id else float(what.seat)
+
+
 static func seat_turn(of: World, middle: Vector3, what: Dictionary) -> Transform3D:
-	var way := Vector3(cos(float(what.seat)), 0, sin(float(what.seat)))
+	var to := seat_way(middle, what)
+	var way := Vector3(cos(to), 0, sin(to))
 	var at := way * (float(what.ring) - 1.55)
 	var high_ := -INF
 	for x: float in [-1.0, 0.0, 1.0]:

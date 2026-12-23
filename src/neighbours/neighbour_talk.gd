@@ -497,7 +497,11 @@ func _gift(peer: int, id: int, item: String, payment: String, session: Dictionar
 	_heart(peer, who, 3 if adored else (2 if Honey.likes(row.likes, item) else 1))
 	neighbours.world.save_world()
 	_paid.rpc_id(peer, neighbours.world.isles.world_id, payment, true)
-	_chat(peer, id, Baking.ADORED_THANKS if adored else NeighbourWords.line(who, "thanks"), session.stock, session.fish)
+	var thanks: String = Baking.ADORED_THANKS if adored else NeighbourWords.line(who, "thanks")
+	if not adored and Honey.likes(row.likes, item) and not days.has("bow"):
+		days["bow"] = true                   # once each: that's how you hear of gift boxes
+		thanks += " Next time try a gift box. I do love a bow."
+	_chat(peer, id, thanks, session.stock, session.fish)
 
 
 ## A wrapped present, for Gifts: [why not, what they say when it's open]. It's one of the presents

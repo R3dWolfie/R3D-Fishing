@@ -147,7 +147,9 @@ func _compass(at: Vector2, me: Player) -> void:
 			_text(at + Vector2(off / 1.1 * half - 20, 0), ["N", "ne", "E", "se", "S", "sw", "W", "nw"][i], 24 if i % 2 == 0 else 16, Color(UiKit.FOAM, 1.0 - absf(off) / 1.3), HORIZONTAL_ALIGNMENT_CENTER, 40)
 	var marks := [[hud.world._spawn_point(me.id), UiKit.GOLD], [Scenery.LIGHTHOUSE, UiKit.alarm()]]
 	var ship: Ship = hud.world.shipyard.latest
-	if is_instance_valid(ship) and ship.rider(me.id) < 0:
+	if not is_instance_valid(ship):
+		ship = hud.world.shipyard.left_out(me)
+	if ship != null and ship.rider(me.id) < 0:
 		marks.append([ship.global_position, Color("f3c98d")])
 	if hud.steps.wants_shop():
 		marks.append([Scenery.SHOP, UiKit.FOAM])

@@ -59,6 +59,7 @@ var _back := Node3D.new()       # backpacks, capes and wings, so they can fold i
 var snug := {}                  # how they fit under the glass of a small ship, see SubSnug
 var snug_for: Array = []        # for which ship, seat and look that was worked out
 var backrest := INF             # what we lean against while sitting, see BACKRESTS
+var hooded := false             # in the hanging chair, with a shell round our head
 var _slid := 0.0                # how far we moved up for it
 var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
 var _made: Array[MeshInstance3D] = []
@@ -118,7 +119,8 @@ func lean_on(kind: String) -> void:
 	if to != backrest:
 		backrest = to
 		_back.visible = to == INF
-		get_snug({"tail": 0.36} if kind == CosyCorner.CHAIR else {})       # a tail fits in a nutshell when it's curled up
+		hooded = kind == CosyCorner.CHAIR
+		get_snug({"tail": 0.36} if hooded else {})       # a tail fits in a nutshell when it's curled up
 
 
 func _fold_in() -> void:
@@ -848,6 +850,8 @@ func _process(delta: float) -> void:
 	if floating:
 		_body.position.y = 0.49 - recline * 0.21 + sin(Clock.now * 1.9) * 0.037
 	var room := clampf(fig.girth(0.41).y * SCALE - backrest, 0.0, 0.24) if sitting and backrest < INF else 0.0
+	if sitting and hooded:
+		room = maxf(room, minf(ClosePose.hood(self), 0.32))        # a wide hat comes out in front, not through the shell
 	if room > 0.0 or _slid > 0.0:
 		_slid = lerpf(_slid, room, 1.0 - exp(-12.0 * delta)) if absf(_slid - room) > 0.001 else room
 		_body.position.z = -_slid
@@ -871,7 +875,10 @@ func _process(delta: float) -> void:
 		_arms[0].rotation.x = holding
 		_arms[1].rotation.x = holding
 	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
+	if sitting and look.wear.get("bottom", [""])[0] == "long_skirt":
+		folded.y = 0.5                       # gathered up in the lap, or it hangs down through the seat
 	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
+	_skirt.position.y = 0.37 * (1.0 - _skirt.scale.y)       # it hangs from the waist
 	var wag: float = 0.65 if look.animal == "dog" else 0.35
 	_tail.rotation.y = sin(_t * 0.6) * wag
 	_tail.rotation.x = sin(_clock * 1.1) * 0.08

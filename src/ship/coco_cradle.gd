@@ -18,6 +18,7 @@ const ROPE := Color("d8b883")
 
 static var _loaded: ConvexPolygonShape3D
 static var _nut: CylinderShape3D
+static var _told := false              # that there's a place for it
 static var _asked := [0, -9.0, ""]     # the Coconut we last looked at, when, and why not
 
 
@@ -299,11 +300,22 @@ static func words(ship: Ship, helm: bool) -> String:
 		return "E  Up into %s" % up.title if up.crew.slice(1).has(0) else "E  Get out"
 	var coco := near(ship) if helm else null
 	if coco == null:
+		if helm and not _told and ship.kind == Ship.HAZELNUT and ship.berth == Ship.Berth.FREE:
+			_tell(ship)
 		return ""
 	var now := ship.yard._time
 	if _asked[0] != coco.id or absf(now - float(_asked[1])) > 0.25:
 		_asked = [coco.id, now, why_not(ship, coco)]
 	return "E  Hang it under %s" % coco.title if _asked[2].is_empty() else _asked[2]
+
+
+## Somebody at the wheel of a Hazelnut comes by a Coconut: once, that there's a place for it.
+static func _tell(ship: Ship) -> void:
+	for coco in CocoHull.afloat:
+		if coco.berth in [Ship.Berth.FREE, Ship.Berth.HELD] and coco.global_position.distance_squared_to(ship.global_position) < 324.0 and load_of(coco) == null:
+			_told = true
+			ship.yard.world.me.angler.message.emit("%s fits in the ropes under the back of %s" % [ship.title, coco.title])
+			return
 
 
 ## E for the words above. True when that was for us.

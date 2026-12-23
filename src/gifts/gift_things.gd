@@ -229,7 +229,7 @@ static func glow(at: Vector3) -> void:
 
 ## A present stands there by itself, and the tree has leaves of its own for a ship.
 static func own_look(kind: String) -> bool:
-	return kind == Present.KIND or kind == WinterTree.KIND
+	return kind in [Present.KIND, WinterTree.KIND, CosyCorner.BOTTLE]
 
 
 ## What Pieces.sample leaves out: things on the tree, bulbs that glow, the record and the glass of a
@@ -237,6 +237,7 @@ static func own_look(kind: String) -> bool:
 static func aboard(room: Cabin.Room, solid: Cabin.Merge, glass: Cabin.Merge, turn: Transform3D) -> void:
 	match room.kind:
 		CosyCorner.BOTTLE:
+			solid.add(CosyCorner._soft("bottle_stand", CosyLooks.bottle_stand), turn)
 			glass.add(CosyCorner._soft("bottle_glass", CosyLooks.bottle), turn)
 		WinterTree.KIND:
 			var list := WinterTree.hung(room.data)

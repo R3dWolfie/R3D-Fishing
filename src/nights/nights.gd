@@ -9,6 +9,7 @@ const FIELDS := ["nights"]
 const SOUNDS := ["night_snow", "night_choir", "night_tree", "night_burst", "night_school", "night_sky"]
 const LOUD := [-9.0, -7.0, -10.0, -12.0, -11.0, -8.0]
 const HEARD := 46.0
+const LOOK_UP := [0.12, 0.12, 0.34, 0.85, 0.36, 0.72]      # sat on the stone, to where it happens: the last ones are high up
 const LOOK := 0.25
 const LAMP_FAR := 40.0               # further away a lamp is only a dot to them
 const STILL := 3.0                   # they wait this long after the light has gone
@@ -34,6 +35,10 @@ var _told := {}
 var _player: AudioStreamPlayer3D
 var _playing := -1
 var _popped := -1.0
+var _calm := 0.0                     # how long we've been still, for quiet()
+var _gaze := Vector2.ZERO
+var _said_shy := 0                   # until when a note says that they're shy
+var _stone := -1                     # the place whose stone we sit on
 # The lamp game at the Night School.
 var _blinks: Array[Vector2] = []     # when somebody's lamp went on and off
 var _lamp_on := {}                   # peer -> since when
@@ -244,8 +249,8 @@ func hands(h: Hands) -> bool:
 	if to.length() > 11.0 or not over and to.normalized().dot(look) < 0.80:
 		return false
 	var words := words_for(i)
-	if words.is_empty():
-		return false
+	if words.is_empty() or Time.get_ticks_msec() < _said_shy:
+		return false                     # not twice, a note says it right now
 	h.prompt = words
 	return true
 
@@ -256,7 +261,7 @@ func words_for(i: int) -> String:
 	if NightPlaces.phase() < 0.0:
 		return "%s\nThey wake when it's dark" % NightPlaces.LIST[i].name if known else "Something wakes here at night"
 	if shy[i] > 0.4:
-		return "They're shy of the light"
+		return "They're shy of the light" + ("\nF  Turn yours off" if _our_lamp() else "")
 	return ""
 
 
@@ -270,27 +275,63 @@ func seat(i: int) -> Transform3D:
 
 ## Room for two on the stone. Snug knows the rest: leaning, a blanket, dozing off.
 func sit(p: Player, i: int) -> void:
-	var turn := seat(i)
-	var side := turn.basis.x
-	var middle := _spots[i] + turn.origin
 	var free: Array[Vector3] = []
-	for s: float in [-0.60, 0.60]:
-		var at := middle + side * s + Vector3.UP * (0.41 - 0.34)
-		if world.players.values().all(func(q: Player) -> bool: return q == p or not q.sitting or Together.where(q).distance_to(at) > 0.7):
+	for at in _places(i):
+		if _who_sits(p, at) == null:
 			free.append(at)
 	if free.is_empty():
 		p.angler.message.emit("There's room for two")
 		return
 	free.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(p.global_position) < b.distance_squared_to(p.global_position))
-	var way := -turn.basis.z
-	p.sit_at(free[0], atan2(-way.x, -way.z), free[0] + Vector3.UP * 0.75 - way * 0.2)
-	p.pitch = 0.12
-	p.swimming = false                 # or the others see somebody swim on the spot
+	_sit_down(p, i, free[0])
+	p.pitch = LOOK_UP[i]
 	if p.lamp:
 		p.lamp = false
 		Sfx.play("click", -6.0)
-	world.together.snug._sit_edge.rpc_id(1, free[0], p.yaw)
 	Sfx.play("step", -14.0, 0.8)
+
+
+## Left and right on the stone.
+func _places(i: int) -> Array[Vector3]:
+	var turn := seat(i)
+	var out: Array[Vector3] = []
+	for side: float in [-0.60, 0.60]:
+		out.append(_spots[i] + turn.origin + turn.basis.x * side + Vector3.UP * (0.41 - 0.34))
+	return out
+
+
+func _who_sits(me: Player, at: Vector3) -> Player:
+	for q: Player in world.players.values():
+		if q != me and q.sitting and Together.where(q).distance_to(at) <= 0.7:
+			return q
+	return null
+
+
+func _sit_down(p: Player, i: int, at: Vector3) -> void:
+	var way := -seat(i).basis.z
+	p.sit_at(at, atan2(-way.x, -way.z), at + Vector3.UP * 0.75 - way * 0.2)
+	p.swimming = false                 # or the others see somebody swim on the spot
+	_stone = i
+	world.together.snug._sit_edge.rpc_id(1, at, p.yaw)
+
+
+## Two who sat down in the same moment picked the same side: the later one moves over.
+func _make_room(me: Player) -> void:
+	if _stone < 0:
+		return
+	if not me.sitting or me.global_position.distance_to(_spots[_stone] + seat(_stone).origin) > 1.2:
+		_stone = -1
+		return
+	var friend := _who_sits(me, me.global_position)
+	if friend == null or friend.id > me.id:
+		return
+	for at in _places(_stone):
+		if at.distance_to(me.global_position) > 0.7 and _who_sits(me, at) == null:
+			var looked := Vector2(me.yaw, me.pitch)
+			_sit_down(me, _stone, at)
+			me.yaw = looked.x
+			me.pitch = looked.y
+			return
 
 
 ## Seen places on the map: a small moon.
@@ -324,6 +365,20 @@ func _process(delta: float) -> void:
 			scene.show_at(now, smoothstep(0.0, 1.0, shy[i]), reply, _listens() if school else 0.0)
 	if not _close.is_empty() or _playing >= 0:
 		_hear(delta, now)
+	var me := world.me
+	if me == null or now < 0.0 or watching() < 0:
+		_calm = 0.0
+		return
+	var gaze := Vector2(me.yaw, me.pitch)
+	_calm = 0.0 if gaze.distance_squared_to(_gaze) > 0.000004 or Input.is_anything_pressed() else _calm + delta
+	_gaze = gaze
+
+
+## Sat on the stone or in a ship, not moving, with a round going on: then no words stand in front
+## of it. The first move of the mouse brings them back.
+func quiet() -> bool:
+	var me := world.me
+	return _calm > 4.0 and watching() >= 0 and me != null and (me.sitting or me.boat() != null) and not me.building() and shy[watching()] < 0.4 and me.eye().distance_to(_spots[watching()]) < NightPlaces.WATCH + 4.0
 
 
 ## Four times a second: what's in sight, whose lamp is on, and what we've seen so far.
@@ -333,6 +388,7 @@ func _look(delta: float, now: float) -> void:
 		return
 	_settle()
 	_owe(me)
+	_make_room(me)
 	var eye := me.eye()
 	var drawn := DisplayServer.get_name() != "headless"
 	var cam := get_viewport().get_camera_3d() if drawn else null
@@ -371,6 +427,7 @@ func _look(delta: float, now: float) -> void:
 		if _scenes.has(i):
 			_scenes[i].visible = away < NightScene.FAR and from.y < 4.0
 	if close >= 0:
+		_from_shore(me, close, now)
 		_watch(me, close, now)
 	elif not _seen.is_empty():
 		_seen.clear()
@@ -413,13 +470,21 @@ func _mind_the_lamps(i: int, delta: float, now: float) -> void:
 	_lit[i] = _lit[i] + delta if on else 0.0
 	if on and _lit[i] > SCARED:
 		_dark[i] = 0.0
-		if before <= SCARED and world.me.eye().distance_to(_spots[i]) < TOLD:
-			var ship := world.me.boat()
-			var ours: bool = world.me.lamp if ship == null else ship.lamp and ship.crew[0] == world.me.id
+		if world.me.eye().distance_to(_spots[i]) < TOLD:       # also for a lamp that was on long before we came this close
+			var ours := _our_lamp()
+			if not _told.has("shy" if ours else "shy2"):
+				_said_shy = Time.get_ticks_msec() + 2600
 			_say("shy" if ours else "shy2", "They're shy of the light. %s turns yours off" % Controls.key("lamp") if ours else "They're shy of the light. Somebody's lamp is on")
-			Sfx.play_at("night_hush", _spots[i] + Vector3.UP * 2.0, -12.0, 1.0, 30.0)
+			if before <= SCARED:
+				Sfx.play_at("night_hush", _spots[i] + Vector3.UP * 2.0, -12.0, 1.0, 30.0)
 	elif not on:
 		_dark[i] = minf(99.0, _dark[i] + delta)
+
+
+## Is it the one we can turn off ourselves: on our head, or the lantern of a ship we steer?
+func _our_lamp() -> bool:
+	var ship := world.me.boat()
+	return world.me.lamp if ship == null else ship.lamp and ship.crew[0] == world.me.id
 
 
 static func _lights_up(from: Vector3, way: Vector3, middle: Vector3) -> bool:
@@ -457,6 +522,16 @@ func _watch(me: Player, i: int, now: float) -> void:
 	if near_ and not _seen.done and _seen.seconds >= enough and now >= NightPlaces.HIGH.y - 0.04:
 		_seen.done = true
 		saw(i, me)
+
+
+## Somebody who has seen none of them stands on the pier or a beach and looks at the glow: a word
+## about it, once, or they take it for something wrong with the picture.
+func _from_shore(me: Player, i: int, now: float) -> void:
+	if now < 0.30 or now > 0.80 or not Save.nights.seen.is_empty() or me.under or me.eye().y < 0.8 or shy[i] > 0.4 or not Settings.now.tips:
+		return
+	var to := _spots[i] - me.eye()
+	if to.length() < 80.0 and to.normalized().dot(me.look_basis() * Vector3.FORWARD) > 0.90 and me.line != Player.Line.FIGHT:
+		_say("shore", "Something glows on the sea floor over there")
 
 
 ## This player has seen that one's high point.

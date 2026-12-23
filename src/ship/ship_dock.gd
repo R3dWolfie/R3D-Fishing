@@ -97,7 +97,7 @@ static func use(h: Hands, dock: Base.Piece, go: bool) -> void:
 	elif here != null and here.berth == Ship.Berth.BUILDING:
 		h.prompt = "%s, %d s" % [here.spec.name, ceili(here.build_left)]
 	else:
-		h.prompt = "E  %s" % Pieces.LIST[dock.kind].name
+		h.prompt = "E  %s" % (Pieces.LIST[dock.kind].name if here != null else "Build the %s" % Ship.KINDS[ship_kind(dock.kind)].name)
 		if go:
 			h.wants_panel.emit("dock", dock.id)
 

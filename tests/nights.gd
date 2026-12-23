@@ -39,6 +39,8 @@ func _ready() -> void:
 	await _from_inside()
 	await _lamp()
 	await _school()
+	await _from_the_pier()
+	_facing_the_sky()
 	await _sit()
 	await _hang()
 	await _globe()
@@ -372,6 +374,7 @@ func _lamp() -> void:
 	check(world.nights.shy[0] < 0.1, "a short blink scares nobody")
 	await wait(2.4)
 	check(world.nights.shy[0] > 0.6 and world.nights.words_for(0).contains("shy"), "a lamp that stays on makes them shy (%.2f)" % world.nights.shy[0])
+	check(world.nights.words_for(0).contains("F  Turn yours off"), "and it says how to turn ours off: %s" % world.nights.words_for(0).replace("\n", " / "))
 	me().yaw += PI
 	await wait(1.0)
 	me().lamp = false
@@ -420,6 +423,35 @@ func _school() -> void:
 	check(said.size() == 3 and said[0] > said[1] + 0.15, "and say the same back: one long and two short %s" % [said])
 
 
+## On the pier in the evening, somebody who has seen none of them hears what glows out there, once.
+func _from_the_pier() -> void:
+	_forget()
+	Save.nights.seen.clear()
+	Settings.now.tips = true
+	Clock.now = NightPlaces.high_at(11, 0, 0.5)
+	me().teleport(Vector3(-1.0, Scenery.DECK + 0.1, -46.0))
+	await wait(0.3)
+	face(_spot(0) + Vector3.UP * 2.0)
+	var heard: Array[String] = []
+	var listen := func(words: String) -> void: heard.append(words)
+	me().angler.message.connect(listen)
+	await wait(1.2)
+	me().angler.message.disconnect(listen)
+	check(heard.count("Something glows on the sea floor over there") == 1, "from the pier a word about the glow, once: %s" % [heard])
+
+
+## From the stone of the Low Sky you look at the sky, at its first spot and at its spare one.
+func _facing_the_sky() -> void:
+	var place: Dictionary = NightPlaces.LIST[NightPlaces.SKY]
+	for at: Vector2 in [place.spot, place.spare]:
+		var middle := Vector3(at.x, world.terrain.height(at.x, at.y), at.y)
+		var turn := NightScene.seat_turn(world, middle, place)
+		var sky := (DeepSea.WELL - at).limit_length(9.0)
+		var to := Vector3(sky.x, 12.6, sky.y) - turn.origin - Vector3.UP * 1.1
+		var look := (-turn.basis.z).rotated(turn.basis.x.normalized(), Nights.LOOK_UP[NightPlaces.SKY])
+		check(look.angle_to(to) < 0.25, "the stone at %v looks at the sky (%.2f)" % [at, look.angle_to(to)])
+
+
 func _sit() -> void:
 	_forget()
 	Clock.now = NightPlaces.high_at(12, 0, 0.2)
@@ -436,6 +468,7 @@ func _sit() -> void:
 	check(me().sitting and not me().lamp and not me().swimming, "sitting on it, lamp off")
 	var ahead := Basis(Vector3.UP, me().yaw) * Vector3.FORWARD
 	check(ahead.dot((_spot(1) - stone).normalized()) > 0.9, "looking at the middle")
+	check(Nights.LOOK_UP.size() == NightPlaces.size() and Nights.LOOK_UP[NightPlaces.SKY] > 0.6 and is_equal_approx(me().pitch, Nights.LOOK_UP[1]), "and as high as it happens (%.2f)" % me().pitch)
 	check(world.together.snug.edges.has(me().id), "and a friend can sit down beside us and lean")
 	me().oxygen = 12.0
 	await wait(2.5)
@@ -443,6 +476,15 @@ func _sit() -> void:
 	await tap("lamp")
 	check(me().lamp, "the lamp key works from the stone")
 	await tap("lamp")
+	# Sitting still, no words stand in front of it.
+	Clock.now = NightPlaces.high_at(12, 0, 0.55)
+	await wait(1.0)
+	check(not world.nights.quiet(), "for a moment the words are there")
+	await wait(4.5)
+	check(world.nights.quiet(), "then it's only the sight")
+	me().yaw += 0.1
+	await wait(0.1)
+	check(not world.nights.quiet(), "until we move the mouse")
 	await tap("interact")
 	await wait(0.4)
 	check(not me().sitting and me().global_position.y > world.terrain.height(me().global_position.x, me().global_position.z) - 0.3, "and up again")

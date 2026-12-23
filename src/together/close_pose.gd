@@ -54,6 +54,23 @@ static func reach(c: Critter, lean: float) -> float:
 	return -nose.z * SCALE * cos(lean) + y * sin(lean)
 
 
+## How far somebody has to move up in the hanging chair so that their hat and whatever else is on
+## their head stays in the shell or comes out of its open front, and never goes through the back.
+static func hood(c: Critter) -> float:
+	var key := hash([c.look, c.dive_bits, "hood"])
+	if _sizes.has(key):
+		return _sizes[key]
+	var out := 0.0
+	var foot := Vector3(0, float(CosyCorner.PIECES[CosyCorner.CHAIR].seat) - 0.34 + HEAD_AT * SCALE, Homely.SEAT_IN[CosyCorner.CHAIR])
+	for mi in _worn_on(c, c.head):
+		var all: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in range(0, all.size(), 2):
+			var p := all[i]
+			out = maxf(out, CosyLooks.short_of_shell(foot + Vector3(-p.x, p.y, -p.z) * SCALE))
+	_sizes[key] = out
+	return out
+
+
 ## The cheek on one side, in head space, a little out so fur touches fur.
 static func cheek(c: Critter, side: float) -> Vector3:
 	return c.fig.head_at(0.95 * side, -0.30, 0.0)

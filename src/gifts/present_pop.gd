@@ -30,6 +30,7 @@ static var _paint: StandardMaterial3D
 
 
 func _ready() -> void:
+	process_priority = 60                # after the bodies have moved, so the paws stay on the box
 	var skin := Scenery.material()
 	for part: MeshInstance3D in [_body, _lid]:
 		part.material_override = skin
@@ -100,9 +101,12 @@ func _place() -> void:
 		# In front of the belly, between both paws.
 		var body := _critter()
 		var facing := body.global_basis.orthonormalized()
-		body.holding = 0.62 * (1.0 - smoothstep(SHAKE + RISE + SHOW, SHAKE + RISE + SHOW + 0.3, _t))
 		global_transform = Transform3D(facing, body.global_position + facing * Vector3(0, 0.44, -0.52))
 		scale = Vector3.ONE * 0.82
+		# A paw on each side, for as long as there is a box to hold.
+		var on := smoothstep(0.0, 0.25, _t) * (1.0 - smoothstep(SHAKE + 1.55, SHAKE + 1.95, _t))
+		for i in 2:
+			ClosePose.arm_to(body, i, global_transform * Vector3((-1.0 if i == 0 else 1.0) * (PresentLooks.LID * 0.5 * PresentLooks.S + 0.035), 0.12, 0.03), on)
 
 
 func _critter() -> Critter:

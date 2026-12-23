@@ -89,7 +89,7 @@ func _look(at: Vector3, to: Vector3, fov := 60.0) -> void:
 ## From the side of the stone, so what's behind it is the sight itself.
 func _from(i: int, how: Array) -> void:
 	var spot := world.nights.spot(i)
-	var a: float = float(NightPlaces.LIST[i].seat) + float(how[4])
+	var a: float = NightScene.seat_way(world.nights.spot(i), NightPlaces.LIST[i]) + float(how[4])
 	var at := spot + Vector3(cos(a), 0, sin(a)) * float(how[0])
 	at.y = maxf(world.terrain.height(at.x, at.z) + 0.6, spot.y + float(how[1]))
 	await _look(at, spot + Vector3.UP * float(how[2]), how[3])
@@ -178,7 +178,7 @@ func _nap(i: int, _t: float) -> void:
 func _seat(i: int, _t: float) -> void:
 	_high(i, 0.66)
 	var spot := world.nights.spot(i)
-	var a: float = float(NightPlaces.LIST[i].seat)
+	var a: float = NightScene.seat_way(world.nights.spot(i), NightPlaces.LIST[i])
 	var way := Vector3(cos(a), 0, sin(a))
 	var at := spot + way * 7.2 + way.cross(Vector3.UP) * 2.6
 	at.y = maxf(world.terrain.height(at.x, at.z) + 0.5, spot.y + 1.5)
@@ -235,7 +235,7 @@ func _glass_room(i: int) -> void:
 ## In the front seat of a Walnut that hangs still 17 m away.
 func _ship(i: int) -> void:
 	var spot := world.nights.spot(i)
-	var a: float = float(NightPlaces.LIST[i].seat)
+	var a: float = NightScene.seat_way(world.nights.spot(i), NightPlaces.LIST[i])
 	var at := spot + Vector3(cos(a), 0, sin(a)) * 15.0
 	at.y = maxf(world.terrain.height(at.x, at.z) + 2.2, spot.y + 4.0)
 	var ship: Ship = world.shipyard.ships.values()[0] if not world.shipyard.ships.is_empty() else null
@@ -359,7 +359,7 @@ func _say(i: int, t: float) -> void:
 	if t > 0.0:
 		_high(i, t)
 	var spot := world.nights.spot(i)
-	var a: float = float(NightPlaces.LIST[i].seat) + 0.6
+	var a: float = NightScene.seat_way(world.nights.spot(i), NightPlaces.LIST[i]) + 0.6
 	me().set_physics_process(true)
 	me().teleport(spot + Vector3(cos(a) * 6.0, 1.2, sin(a) * 6.0))
 	me().oxygen = Save.tank_seconds()

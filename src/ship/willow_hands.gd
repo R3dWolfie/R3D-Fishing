@@ -56,6 +56,8 @@ static func aboard(hands: Hands) -> bool:
 	var building := player.building() and hands.builder.kind != "power_cable"
 	if ship.has_room() and (CocoHands.spots(hands, ship, from, look, hit[1] if room != null else INF) or player.world.shipyard.things.spots(hands, ship, from, look, hit[1] if room != null else INF)):
 		_hide()
+		if building and Controls.tapped("pick_piece"):
+			hands.wants_panel.emit("build", 0)       # RMB is the hammer's, whatever we look at
 		return true
 	# As at home: with the hammer out, E still uses what we look at.
 	if room != null and (player.world.shipyard.things.use(hands, ship, room, hit) if ship.has_room() and CocoThings.lives(room.kind) else _use(hands, ship, room)) and (not building or Controls.tapped("interact")):
@@ -110,6 +112,8 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 		_turns += 1
 	_plan = plan(ship, kind, from, look, player.yaw - ship.rotation.y, _turns)
 	_draw(ship, kind)
+	if hands.prompt.is_empty():
+		hands.prompt = _plan.why             # why it's red, as at home
 	if Controls.tapped("reel"):
 		player.swing()
 		var why: String = _plan.why

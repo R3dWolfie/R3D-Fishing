@@ -436,7 +436,7 @@ func _ship() -> bool:
 	if player.building():
 		return false
 	ship = yard.aimed(player)
-	if ship == null or ship.berth == Ship.Berth.BUILDING:
+	if ship == null or ship.berth == Ship.Berth.BUILDING or ship.has_room() and not CocoHands.in_reach(player, ship):
 		yard.company.hint(self)
 		return false
 	if ship.berth == Ship.Berth.HELD and Controls.tapped("pick_piece"):

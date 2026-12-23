@@ -535,7 +535,9 @@ func _handed(giver: int, taker: int, item: String, n: int) -> void:
 	if item.begins_with(CoupleThings.BOUQUET) and DisplayServer.get_name() != "headless":
 		together.gestures.burst((from.global_position + to.global_position) * 0.5 + Vector3.UP * 1.6, true)
 	if from.local:
-		together.noted.emit("%s took %s" % [Net.name_of(taker), words(item, n)])
+		# The first time, how you'd make more of it.
+		var plain: bool = not Present.is_one(item) and Save.tally.get("handed", 0) == 0 and Save.tally.get("wrapped", 0) == 0
+		together.noted.emit("%s took %s%s" % [Net.name_of(taker), words(item, n), ". In a gift box it's a surprise" if plain else ""])
 		Sfx.play("pickup", -10.0, 0.92)
 		Save.tally_up("handed")
 	if Net.dedicated or DisplayServer.get_name() == "headless":

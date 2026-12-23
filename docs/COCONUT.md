@@ -16,7 +16,7 @@ The dock does what the others do: name it, paint it, open its basket, put fittin
 
 ## Living in it
 
-At the dock, **E** sits you down at the wheel. **E** again lets go of it, and you walk about: under water, on the way, at any depth. It's dry and warm in there and there's always air.
+At the dock, **E** sits you down at the wheel. **Space** stands you up there, out at sea **E** lets go of the wheel, and you walk about: under water, on the way, at any depth. It's dry and warm in there and there's always air.
 
 Take the hammer to put your things in, as at home: beds, sofas, tables, lamps, chests, a clay stove, up to 60 of them. The hull is wall and roof, so none are needed. Everything costs what it costs at home, comes back when you take it away with **X**, and travels along. Sleep in your bed and you wake up aboard, also after a black out. It counts as a [cosy room](walls/README.md#cosy-rooms).
 
@@ -72,7 +72,7 @@ Steer a Hazelnut close under the stern and **E** hangs it up in the ropes there.
 
 Other ships slide off its husk, and rays, turtles and whales swim round it.
 
-**Ctrl** goes down, **Space** goes up, **F** lights the lantern. Let go of the wheel and it stays where it is, at any depth. Near the bottom, hold **Ctrl** and it sets itself down on its three feet. Its windows glow at night, and the compass shows where you left it.
+**Ctrl** goes down, **Space** goes up, **F** lights the lantern. Let go of the wheel and it stays where it is, at any depth. Near the bottom, hold **Ctrl** and it sets itself down on its three feet. Its windows glow at night, and the compass shows where you left it, also when you come back to the world another day.
 
 By one of the places where something wakes at night, turn the lantern off: the room goes dim by itself, and you see it all through the big window.
 

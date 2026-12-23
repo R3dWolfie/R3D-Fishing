@@ -171,7 +171,7 @@ func _wrap() -> void:
 	me().hold_item(Present.BOX)
 	me().pitch = 0.0
 	await wait(0.2)
-	check(me().hands.keys.contains("Put something in") and me().hands.keys.contains("Plain paper"), "the box says what it's for: %s" % me().hands.keys)
+	check(me().hands.keys.contains("Put something in") and me().hands.keys.contains("Other paper"), "the box says what it's for: %s" % me().hands.keys)
 	await tap("pick_piece")
 	await tap("turn")
 	check(g.paper == 2 and g.pattern == 1, "right mouse takes the poppies for the paper, R the next pattern")
@@ -625,8 +625,64 @@ func _seats() -> void:
 		check(not me().sitting and me().global_position.distance_to(p.pos) > 0.7, "and get up in front of it")
 		_clear()
 	check(Snug.wide(CosyCorner.NEST) and not Snug.wide(CosyCorner.CHAIR) and Snug.wide(ReefHome.WINDOW), "the cushions and the bubble window have room for two, the chair for one")
+	await _heads()
 	for z: float in [0.0, -0.2, -0.44, -0.8]:
 		check(ReefFittings.swell(z) * ReefShape.TUBE < 1.54, "the bubble keeps clear of the next side at %.2f" % z)
+
+
+## The widest and tallest heads in the hanging chair and side by side in the bubble window.
+func _heads() -> void:
+	var looks: Array[Dictionary] = []
+	for hat: String in ["witch_hat", "straw_hat", "manta_hood", "party_hat", "crown", "lantern_hat"]:
+		for animal: String in ["fox", "rabbit", "human"]:
+			looks.append({"animal": animal, "wear": {"hat": [hat, 3]}})
+	for horns: String in ["antlers", "antennae", "halo"]:
+		looks.append({"animal": "fox", "horns": horns})
+	var chair := 0.0
+	var glass := 0.0
+	var who := ["", ""]
+	for look: Dictionary in looks:
+		var whole := Wardrobe.of_animal(look.animal)
+		whole.merge(look, true)
+		var c := Critter.new()
+		c.look = Wardrobe.tidy(whole)
+		add_child(c)
+		var up := ClosePose.hood(c)
+		if up > chair:
+			chair = up
+			who[0] = str(look)
+		var over := _over_glass(c)
+		if over > glass:
+			glass = over
+			who[1] = str(look)
+		c.queue_free()
+	check(chair < 0.32, "every head finds its place in the hanging chair, %d looks (%.2f m forward, %s)" % [looks.size(), chair, who[0]])
+	check(glass < 0.09, "and two of them in the bubble window (%.3f m at most, %s)" % [glass, who[1]])
+	await wait(0.1)
+
+
+## How far a head goes through the glass, sitting on the outer side of the bench.
+func _over_glass(c: Critter) -> float:
+	var worst := 0.0
+	var side := Snug.half_for(ReefHome.WINDOW, c, c)
+	for mi: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.get_parent() == c._back or mi.get_parent() == c._tail:
+			continue
+		var to := c.global_transform.affine_inverse() * mi.global_transform
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := to * v + Vector3(side, 0.0, -ReefFittings.SEAT_OUT)
+			if -at.z <= 0.02 or at.y < 0.7:
+				continue
+			var deep := minf(-at.z / ReefFittings.BUBBLE, 1.0)
+			var r := pow(sqrt(maxf(0.0, 1.0 - deep * deep)), 0.54) * ReefShape.TUBE
+			var y := at.y - ReefShape.TUBE_Y
+			var tall := ReefFittings.rise(at.z) if y > 0.0 else 1.0
+			var out := pow(minf(1.0, absf(at.x) / maxf(0.001, r * ReefFittings.swell(at.z))), 1.0 / lerpf(1.0, 0.70, smoothstep(0.0, 0.20, -at.z)))
+			var over := absf(y) - r * tall * sqrt(maxf(0.0, 1.0 - out * out))
+			if absf(y / tall) < r:
+				over = minf(over, absf(at.x) - absf(ReefFittings._aside(asin(y / tall / r), at.z)) * r)
+			worst = maxf(worst, over)
+	return worst
 
 
 func _small() -> void:
@@ -652,6 +708,7 @@ func _small() -> void:
 	me().rest_paws()
 	face(p.pos + Vector3.UP * 0.12)
 	check(await _prompt("A bottle with a sea in it"), "it says what it waits for")
+	check(Pieces.sample(CosyCorner.BOTTLE).get_aabb().size.y > 0.2, "its picture has a boat in it")
 	for season in 4:
 		check(CosyLooks.wreath(season).get_aabb().size.x > 0.6, "a wreath for season %d" % season)
 	check(WallSnap.HANGS == ["trophy", "tool_wall"] and Pieces.plain("trophy_hung").get_aabb().position.y > 1.0 and Pieces.plain("trophy").get_aabb().position.y < 0.05 and Pieces.plain("tool_wall_hung").get_aabb().position.y > 0.8, "boards on a wall have no legs")

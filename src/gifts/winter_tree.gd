@@ -7,7 +7,7 @@ extends RefCounted
 
 const KIND := "winter_tree"
 const PIECE := {"name": "Little winter tree", "tab": "Home", "slot": "free", "cost": {"wood": 3, "fibre": 6, "stone": 2}, "size": Vector3(0.90, 1.72, 0.90), "dry": true,
-	"about": "Hang flowers, shells and biscuits on it. Presents go round its foot"}
+	"about": "Hang flowers, shells and biscuits on it. On Star fishing morning the islanders leave a present under it"}
 const FIT := 0.17                       # how big a thing on it is
 const GREEN := Color("4f9268")
 const TIP := Color("8cc48a")
@@ -171,7 +171,8 @@ func morning() -> void:
 		var present := Present.pack(pick[0], pick[1], {}, paper, absi(token.hash() + day) % 4, Gifts.ISLANDERS, Gifts.ISLANDERS)
 		Present.learn(present)
 		gifts._stand({"present": present, "for": token, "for_name": gifts._name_of(token), "by": "", "by_name": Gifts.ISLANDERS}, spot.pos, spot.yaw, spot.get("ship"))
-		gifts._note.rpc_id(peer, "Something is under your tree this morning")
+		var where: String = "the tree in %s" % spot.ship.title if spot.get("ship") != null else ("your tree" if spot.get("own", false) else "the winter tree")
+		gifts._note.rpc_id(peer, "Something is under %s this morning" % where)
 		world.save_world()
 
 
@@ -202,7 +203,7 @@ func _under(token: String, at: Vector3) -> Dictionary:
 				var a := tree.yaw + TAU * i / 10.0 + (0.3 if r > 0.8 else 0.0)
 				var pos := tree.pos + Vector3(sin(a), 0, cos(a)) * r
 				if base._why_not_free(Present.KIND, pos, a + PI).is_empty():
-					return {"pos": pos, "yaw": a + PI}
+					return {"pos": pos, "yaw": a + PI, "own": row[0]}
 	return {}
 
 

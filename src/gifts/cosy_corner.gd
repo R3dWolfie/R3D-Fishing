@@ -17,7 +17,7 @@ const PIECES := {
 		"about": "Click one end, then the other: a wall, a post, a tree. They need no sparks"},
 	RECORDS: {"name": "Record player", "tab": "Home", "slot": "free", "cost": {"plank": 4, "copper": 3, "gear": 1}, "size": Vector3(0.60, 0.98, 0.52), "small": true, "dry": true,
 		"about": "Four quiet records, wound by hand. E for the next one"},
-	CHAIR: {"name": "Hanging chair", "tab": "Home", "slot": "free", "cost": {"plank": 5, "rope": 2, "fibre": 6}, "size": Vector3(1.70, 2.27, 1.64), "seat": 0.66, "dry": true,
+	CHAIR: {"name": "Hanging chair", "tab": "Home", "slot": "free", "cost": {"plank": 5, "rope": 2, "fibre": 6}, "size": Vector3(1.84, 2.27, 1.68), "seat": 0.60, "dry": true,
 		"about": "Half a nutshell on a rope. E to sit and sway"},
 	NEST: {"name": "Cushion nest", "tab": "Home", "slot": "free", "cost": {"fibre": 16}, "size": Vector3(2.36, 0.92, 1.70), "seat": 0.31, "dry": true,
 		"about": "A soft heap with room for two. E to sit"},
@@ -97,6 +97,8 @@ static func use(h: Hands, kind: String, d: Dictionary, go: bool, ask: Callable) 
 				ask.call("gift_ship", 0, "")
 		CLOCK:
 			h.prompt = Cosy.clock_words(Clock.part())
+		WREATH:
+			h.prompt = ["Blossom for spring", "Shells for summer", "Red leaves for autumn", "Berries for winter"][Seasons.of(Clock.day())]
 		_:
 			return false
 	return true
@@ -193,7 +195,9 @@ static func build(s: Soft, kind: String) -> bool:
 					s.norms.append(part.norms[i].rotated(Vector3.BACK, 0.6 if hand == CosyLooks.clock_fish else -0.9))
 				s.cols.append_array(part.cols)
 		TEA: CosyLooks.tea_corner(s)
-		BOTTLE: CosyLooks.bottle_stand(s)
+		BOTTLE:
+			CosyLooks.bottle_stand(s)
+			CosyLooks.little_boat(s)               # only for the picture: the real one comes from your dock
 		WREATH: CosyLooks._wreath(s, 3)
 		LIGHTS: FairyLights.sample(s)
 		_: return false
@@ -249,7 +253,7 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			flame.scale = Vector3.ONE * 0.11
 			p.parts["flame"] = flame
 		BOTTLE:
-			base._mesh(root, Pieces.plain(BOTTLE))
+			base._mesh(root, _soft("bottle_stand", CosyLooks.bottle_stand))
 			Homely._pane(base, root, _soft("bottle_glass", CosyLooks.bottle))
 			base._block(body, Vector3(0.02, 0.15, 0), Vector3(0.60, 0.30, 0.25))
 		WREATH:

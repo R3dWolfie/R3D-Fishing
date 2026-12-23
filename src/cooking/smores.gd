@@ -16,7 +16,7 @@ const BROWN := 5.2
 const BLACK := 8.0
 
 const ITEMS := {
-	"cocoa_beans": {"name": "Cocoa beans", "crop": "cocoa", "shop": "wants a greenhouse", "about": "Grow them under glass, in a greenhouse or under a skylight. In the open they grow very slowly. Or melt them into chocolate at a campfire"},
+	"cocoa_beans": {"name": "Cocoa beans", "crop": "cocoa", "shop": "wants a greenhouse", "about": "Best under glass. Or melt them into chocolate at a campfire"},
 	"chocolate": {"name": "Chocolate", "food": 8},
 	"marshmallow": {"name": "Marshmallow", "food": 4, "about": "Hold it by a fire and hold left mouse to toast it"},
 	"honey_biscuit": {"name": "Honey biscuit", "food": 9},

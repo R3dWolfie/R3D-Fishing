@@ -84,6 +84,24 @@ func _menus() -> void:
 	await _fits(panels, "ideas away from the shop")
 	var shop_hint := panels.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Buy these at the shop")
 	check(shop_hint and panels._info.text.contains("Wind turbine"), "selected card shows where to buy and what opens")
+	var cut := PackedStringArray()
+	var fits := func(words: String) -> void:
+		panels._info.text = words
+		panels._fit_info()
+		if panels._info.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, panels._info.get_theme_font_size("font_size")).x > panels._info.size.x:
+			cut.append(words)
+	for key: String in Ideas.LIST:
+		panels._idea_hint(key)
+		var line := panels._info.text
+		fits.call(line)
+		var need := Ideas.needs(key)
+		if not Ideas.has(need) and not Ideas.has(key) and not line.ends_with("Needs " + Ideas.LIST[need].name):
+			cut.append(line)
+	for kind: String in Pieces.LIST:
+		fits.call(str(Pieces.LIST[kind].get("about", "")))
+	for item: String in Items.LIST:
+		fits.call(Panels.describe(item))
+	check(cut.is_empty(), "every idea, piece and thing says all it has to say on one line: %s" % ["\n".join(cut)])
 	panels.open("workbench")
 	await _fits(panels, "workbench with locked recipes")
 	var axe := _button_with(panels, "Idea: Copper tools, $50")

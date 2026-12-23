@@ -18,6 +18,7 @@ var kind := ""                   # which window is open, "" for none
 var id := 0                      # the piece it belongs to
 var tab := "Structure"
 var _info: Label
+var _fitted := ""                # what _info said when its letters were last measured
 var _bar: ProgressBar
 var _scroll: ScrollContainer
 var _stale := false
@@ -128,6 +129,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	_fit_info()
 	if kind == "ideas" and world.at_shop(world.me) != _ideas_shop:
 		_stale = true
 	if _stale and kind:
@@ -251,9 +253,22 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 	col.add_child(middle)
 	_info = UiKit.label(" ", 20, UiKit.INK.lightened(0.1), false)
 	_info.custom_minimum_size = Vector2(SIZE.x - 44, 26)
+	_fitted = ""
 	_info.clip_text = true
 	col.add_child(_info)
 	return middle
+
+
+## The line at the foot of a window gets smaller letters when it's long, so its end isn't cut off.
+func _fit_info() -> void:
+	if _info == null or not is_instance_valid(_info) or _info.text == _fitted:
+		return
+	_fitted = _info.text
+	var font := _info.get_theme_font("font")
+	for size: int in [23, 21, 20, 19, 18, 17]:
+		_info.add_theme_font_size_override("font_size", size)
+		if font.get_string_size(_fitted, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= _info.custom_minimum_size.x - 2.0:
+			break
 
 
 func _tell(text: String) -> void:
@@ -977,13 +992,24 @@ func _idea_hint(key: String) -> void:
 			names.append(Pieces.LIST.get(piece, {}).get("name", piece))
 		for item: String in idea.get("recipes", []):
 			names.append(Items.name_of(item))
-		hint = "Opens " + ", ".join(names)
-		if idea.has("about"):
-			hint = "%s.  %s" % [idea.about, hint]       # what it's for first, the list can run off the end
 		var need := Ideas.needs(key)
-		if not Ideas.has(need) and not Ideas.has(key):
-			hint += "  |  Needs " + Ideas.LIST[need].name
+		var after: String = "  |  Needs " + Ideas.LIST[need].name if not Ideas.has(need) and not Ideas.has(key) else ""
+		hint = _as_many_as_fit(idea.get("about", ""), names, after)
 	_info.text = hint
+
+
+## What it's for, what it opens and what comes first, on one line. A long list ends in "and 4 more",
+## so nothing is cut off, least of all what you need first.
+func _as_many_as_fit(about: String, names: PackedStringArray, after: String) -> String:
+	var font := _info.get_theme_font("font")
+	var size := 23
+	var line := ""
+	for n in range(names.size(), 0, -1):
+		var left := names.size() - n
+		line = (about + ".  " if about else "") + "Opens " + ", ".join(names.slice(0, n)) + (" and %d more" % left if left else "") + after
+		if font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= _info.custom_minimum_size.x - 6.0:
+			return line
+	return about + after if about else line
 
 
 func _log() -> void:

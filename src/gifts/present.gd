@@ -178,10 +178,6 @@ static func paper_colour(paper: int) -> Color:
 	return PLAIN_PAPER if paper <= 0 or paper > Items.FLOWERS.size() else Color(Items.LIST[Items.FLOWERS[paper - 1]].flower)
 
 
-static func paper_words(paper: int) -> String:
-	return "Plain paper" if paper <= 0 else "%s paper" % Items.name_of(Items.FLOWERS[paper - 1])
-
-
 ## What you'd say after shaking it.
 static func rattle(it: Dictionary) -> String:
 	var item: String = it.item

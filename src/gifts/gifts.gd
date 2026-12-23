@@ -256,11 +256,11 @@ func keys(p: Player) -> String:
 		return ""
 	if p.held_item == Present.BOX:
 		var many := papers().size() > 1
-		return "LMB  Put something in    R  %s%s" % [Present.PATTERNS[pattern].capitalize() if pattern != 2 else "Little fish", "    RMB  %s" % Present.paper_words(paper if paper in papers() else 0) if many else ""]
+		return "LMB  Put something in    R  Other pattern%s" % ("    RMB  Other paper" if many else "")
 	if Present.is_one(p.held_item):
 		var out := "Hold LMB  Open it"
 		if Present.mine(p.held_item):
-			return "LMB  Set it down    %s    R  Somebody else" % out
+			return "LMB  Set it down    %s%s" % [out, "    R  Somebody else" if choices().size() > 1 else ""]
 		return "LMB  Set it down    %s    R  Shake it" % out
 	return ""
 
@@ -560,7 +560,7 @@ func _at_one(h: Hands, data: Dictionary, ship: int, id: int, box: Node3D) -> boo
 	match can:
 		"back":
 			h.prompt += "\nE  Take it back"
-			h.keys = "R  For somebody else"
+			h.keys = "R  For somebody else" if choices().size() > 1 else ""
 			if Controls.tapped("interact"):
 				if Save.room_for({"present": 1}):
 					_sent[on] = _clock + 1.5

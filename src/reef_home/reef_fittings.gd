@@ -201,12 +201,17 @@ static func chute_frame(tier: int) -> ArrayMesh:
 
 ## A bubble window swells sideways once it's through the wall, so two big heads fit side by side.
 static func swell(z: float) -> float:
-	return 1.0 + 0.228 * smoothstep(0.0, 0.34, -z)
+	return 1.0 + 0.228 * smoothstep(0.0, 0.20, -z)
+
+
+## And a little upwards, for long ears and tall hats. Not right at the wall: a window over it needs that.
+static func rise(z: float) -> float:
+	return 1.0 + 0.065 * smoothstep(0.0, 0.46, -z)
 
 
 ## How far to the side the glass is, `b` round from level. Broad in the shoulders, for wide hats.
 static func _aside(b: float, z: float) -> float:
-	return signf(cos(b)) * pow(absf(cos(b)), lerpf(1.0, 0.70, smoothstep(0.0, 0.34, -z))) * swell(z)
+	return signf(cos(b)) * pow(absf(cos(b)), lerpf(1.0, 0.70, smoothstep(0.0, 0.20, -z))) * swell(z)
 
 
 ## From the middle of its seat to the edge of the bench, straight ahead of `x`.
@@ -221,11 +226,11 @@ static func window_bubble() -> ArrayMesh:
 		for i in 10:
 			var t := i / 9.0
 			var a := t * PI * 0.5
-			var r := pow(cos(a), 0.62) if i < 9 else 0.0
+			var r := pow(cos(a), 0.54) if i < 9 else 0.0
 			var row := PackedVector3Array()
 			for j in 30:
 				var b := TAU * j / 30.0
-				row.append(PANE_AT + Vector3(_aside(b, -sin(a) * BUBBLE) * r * ReefShape.TUBE, sin(b) * r * ReefShape.TUBE, -sin(a) * BUBBLE))
+				row.append(PANE_AT + Vector3(_aside(b, -sin(a) * BUBBLE) * r * ReefShape.TUBE, sin(b) * r * ReefShape.TUBE * (rise(-sin(a) * BUBBLE) if sin(b) > 0.0 else 1.0), -sin(a) * BUBBLE))
 			rows.append(row)
 		ReefLooks._surface(s, rows, [], PANE_AT, Color.WHITE))
 
@@ -256,6 +261,7 @@ static func window_seat(tier: int) -> ArrayMesh:
 		for j in 14:
 			ReefLooks._quad(s, rim[j], rim[j + 1], Vector3(clampf(rim[j + 1].x, -wide, wide), top, 0), Vector3(clampf(rim[j].x, -wide, wide), top, 0), Vector3.UP, ReefLooks.BOARD)
 		# The front of the bench, seen from the room.
+		ReefLooks._quad(s, Vector3(-wide, 0, 0.01), Vector3(wide, 0, 0.01), Vector3(wide, top + 0.02, 0.01), Vector3(-wide, top + 0.02, 0.01), Vector3.BACK, ReefLooks.GROOVE)
 		for i in 6:
 			var x0 := -wide + i * wide / 3.0
 			ReefLooks._quad(s, Vector3(x0 + 0.01, 0, 0.02), Vector3(x0 + wide / 3.0 - 0.01, 0, 0.02), Vector3(x0 + wide / 3.0 - 0.01, top + 0.02, 0.02), Vector3(x0 + 0.01, top + 0.02, 0.02), Vector3.BACK, ReefLooks.BOARD if i % 2 else ReefLooks.BOARD_DARK.lightened(0.12))

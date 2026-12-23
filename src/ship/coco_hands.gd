@@ -5,13 +5,14 @@ extends RefCounted
 ## aboard and whether there's room to get out.
 
 const ARM := 2.5
-const CLOSE := 2.6                     # to the husk, for the host: a bit more than CocoHull.REACH
+const CLOSE := 3.0                     # to the husk, for the host: a bit more than CocoHull.REACH
 
 # When things happened, on the yard's own clock.
 static var _coming := ["", -9.0]       # how we're getting in, and when we asked
 static var _asked := -9.0              # when we last asked to get out
 static var _why := ["", -9.0]          # why nobody can hop out, looked at again now and then
 static var _dock: Array = [null, -9.0]
+static var _welcomed := false          # we've been told what the room is for
 
 
 # ------------------------------------------------------------------ from outside
@@ -218,6 +219,7 @@ static func _near_dock(ship: Ship) -> Base.Piece:
 ## Everything else E, RMB and the lantern do aboard.
 static func ride(h: Hands, ship: Ship) -> bool:
 	var who := h.player
+	_bare_room(who, ship)
 	var yard := ship.yard
 	var hello := who.world.neighbours.visits.hands(who) if h.prompt.is_empty() else ""
 	if hello:
@@ -270,6 +272,14 @@ static func ride(h: Hands, ship: Ship) -> bool:
 	return true
 
 
+## Up on our feet in a room with nothing in it yet: what it's for, once.
+static func _bare_room(who: Player, ship: Ship) -> void:
+	if not _welcomed and who.deck.up and not CocoWalk.on_top(who.deck.at):
+		_welcomed = true
+		if ship.cabin.rooms.is_empty():
+			who.angler.message.emit("A room of your own. Take the hammer and put your things in")
+
+
 static func _keys(h: Hands, ship: Ship) -> String:
 	var who := h.player
 	var out := PackedStringArray()
@@ -279,9 +289,9 @@ static func _keys(h: Hands, ship: Ship) -> String:
 		out.append("Space  Hop")
 	elif ship.crew[0] == who.id:
 		if ship.berth == Ship.Berth.HELD:
-			out.append("W  Set off")
+			out.append("W  Set off    Space  Stand up")
 		elif ship.berth == Ship.Berth.FREE:
-			out.append("Space  Up    Ctrl  Down    Shift  Faster")
+			out.append("%s    Ctrl  Down    Shift  Faster" % ("Space  Stand up" if ship.at_surface() else "Space  Up"))
 		out.append("F  Lantern")
 	else:
 		out.append("W  Take the helm" if ship.crew[0] == 0 else "W  Help pedal")
@@ -292,6 +302,16 @@ static func _keys(h: Hands, ship: Ship) -> String:
 	return "    ".join(out)
 
 
+## How far somebody's eyes or middle are from the husk.
+static func _far(ship: Ship, eye: Vector3) -> float:
+	return minf(CocoHull.gap(ship, eye), CocoHull.gap(ship, eye - Vector3.UP * 0.9))
+
+
+## The arm is longer than the way in: from further off E would only say "Come closer".
+static func in_reach(who: Player, ship: Ship) -> bool:
+	return _far(ship, who.eye()) <= CocoHull.REACH + (1.2 if ship.berth == Ship.Berth.HELD else 0.0)
+
+
 # ------------------------------------------------------------------ on the host
 
 ## Why somebody can't come aboard from where they are, or "".
@@ -300,7 +320,7 @@ static func why_not_board(yard: Shipyard, ship: Ship, who: Player, data: Diction
 	if by is not String or not by in ["pool", "top", "helm"]:
 		return "Come closer"
 	var eye := who.eye() if who.local else who.net_position + Vector3.UP * Player.EYE
-	var far := minf(CocoHull.gap(ship, eye), CocoHull.gap(ship, eye - Vector3.UP * 0.9))
+	var far := _far(ship, eye)
 	if not eye.is_finite() or far > (CLOSE + (1.2 if ship.berth == Ship.Berth.HELD else 0.0)):
 		return "Come closer"
 	if by == "top" and not ship.at_surface():

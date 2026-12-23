@@ -566,6 +566,9 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 			var thanks := "I'll put that somewhere good. Thank you."
 			if Cookbook.serving(present):
 				thanks = "Three stars. Will you make this again sometime?" if Items.LIST[present].stars == 3 else "Something you cooked. Thank you."
+			elif present in IsleStories.PEOPLE[isle].likes:
+				# They like it better still with a bow on, and that's how you hear of gift boxes.
+				thanks = "Just what I like. In a box with a bow I'd have guessed all evening. Thank you."
 			_page(peer, isle, "main", thanks, stock)
 
 

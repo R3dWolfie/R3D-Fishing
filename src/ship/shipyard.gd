@@ -46,6 +46,16 @@ var company: SubCompany                     # an empty Hazelnut comes when it's 
 var things: CocoThings                      # beds, lamps and music aboard the Coconut
 
 
+## After coming back to a world nobody knows any more which ship we were on: then the nearest one
+## that isn't at its dock, so the compass still leads to where it was left.
+func left_out(who: Player) -> Ship:
+	var best: Ship = null
+	for ship: Ship in ships.values():
+		if ship.berth == Ship.Berth.FREE and ship.crew.count(0) == ship.crew.size() and (best == null or ship.global_position.distance_squared_to(who.global_position) < best.global_position.distance_squared_to(who.global_position)):
+			best = ship
+	return best
+
+
 func _ready() -> void:
 	tools = SubTools.new(self)
 	add_child(tools)

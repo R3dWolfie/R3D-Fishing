@@ -169,14 +169,14 @@ func _ready() -> void:
 	world.base.gave_fish.connect(func(species: int, weight: float) -> void:
 		Sfx.play("pickup", -6.0)
 		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
-	world.base.said.connect(func(t: String) -> void: note(t, 2.2))
+	world.base.said.connect(func(t: String) -> void: note(t, _long_enough(t, 2.2)))
 	world.base.tidy.said_away.connect(func(t: String) -> void: feed(t))
 	world.cafe.told.connect(func(t: String) -> void: note(t, 6.5))
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
 	world.together.told.connect(func(t: String) -> void: feed(t))
-	world.together.noted.connect(func(t: String) -> void: note(Controls.say(t), 2.6))
+	world.together.noted.connect(func(t: String) -> void: note(Controls.say(t), _long_enough(t, 2.6)))
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
 		if needed > 1 and asleep > 0:
 			note(FriendView.asleep(world, asleep, needed), 4.0))
@@ -221,7 +221,7 @@ func begin() -> void:
 	_fade.color.a = 0.0
 	_fade_text.text = ""
 	UiKit.clear(_feed)
-	world.me.angler.message.connect(func(t: String) -> void: note(t, 1.8))
+	world.me.angler.message.connect(func(t: String) -> void: note(t, _long_enough(t, 1.8)))
 	world.me.surfaced.connect(_on_surfaced)
 	world.me.hands.wants_panel.connect(panels.open)
 	_hotbar_state = ""
@@ -237,6 +237,11 @@ func finish() -> void:
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
 	return [_prompt, _side, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label) + _pickup_box.get_children()
+
+
+## A whole sentence stays up long enough to be read.
+static func _long_enough(text: String, least: float) -> float:
+	return clampf(text.length() * 0.06, least, 5.0)
 
 
 func note(text: String, seconds := 2.0) -> void:
@@ -455,12 +460,15 @@ func _prompts() -> void:
 	if Controls.tapped("map"):
 		panels.open("map")
 		return
+	if world.nights.quiet():
+		return
 	_prompt.text = Controls.say(me.hands.prompt)
 	_side.text = me.hands.power_hint if _pickup_box.get_child_count() == 0 else ""      # what you just got goes there
 	_make_room(me.swimming)
 	var lines := PackedStringArray()
 	var b := me.hands.builder
-	if me.held == "hammer" and b.kind and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
+	var boat := world.shipyard.aboard(me.id)
+	if me.held == "hammer" and b.kind and (boat == null or boat.cabin != null and me.deck.up) and not (me.companion != null and me.companion.mounted):
 		var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
 		# Looking through every piece for chests is too much for each frame in a big base.
 		var now_ms := Time.get_ticks_msec()
