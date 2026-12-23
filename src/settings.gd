@@ -374,14 +374,16 @@ func _sync(want: int) -> void:
 
 
 ## Draws this only up to `far` metres, more or less depending on the setting.
-func draw_until(node: GeometryInstance3D, far: float) -> void:
+func draw_until(node: GeometryInstance3D, far: float, near := 0.0) -> void:
 	node.set_meta("far", far)
+	node.set_meta("near", near)
 	node.add_to_group("far_off")
 	_reach(node)
 
 
 func _reach(node: GeometryInstance3D) -> void:
 	node.visibility_range_end = node.get_meta("far") * now.distance
+	node.visibility_range_begin = node.get_meta("near", 0.0) * now.distance
 
 
 func is_relaxed() -> bool:

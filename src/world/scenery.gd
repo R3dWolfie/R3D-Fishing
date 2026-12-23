@@ -266,7 +266,7 @@ func _spot(zone: Array, low: float, high: float, max_slope: float) -> Vector3:
 	return Vector3.INF
 
 
-func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max_slope: float, size: Vector2, mat: Material, sink := 0.1, clump := 0.0) -> PackedVector3Array:
+func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max_slope: float, size: Vector2, mat: Material, sink := 0.1, clump := 0.0, rough: Mesh = null, near := 0.0) -> PackedVector3Array:
 	var spots := PackedVector3Array()
 	var turns: Array[Transform3D] = []
 	var rect := SeaMap.zone_rect(zone) if zone else ["", 0, 0, 440, 440]
@@ -284,27 +284,34 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 		turns.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), p - Vector3(0, sink * s, 0)))
 		spots.append(p)
 	_last_turns = turns
-	# Split into squares so only what's in view gets drawn.
+	# Split into squares so only what's in view gets drawn, and `rough` in its place from `near` on.
 	var squares := {}
+	var side := 35.0 if rough else 70.0
 	for t in turns:
-		squares.get_or_add(Vector2i(floori(t.origin.x / 70.0), floori(t.origin.z / 70.0)), []).append(t)
+		squares.get_or_add(Vector2i(floori(t.origin.x / side), floori(t.origin.z / side)), []).append(t)
 	for list: Array in squares.values():
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = mat
-		Settings.draw_until(node, 190.0)
-		if mat == plants:
-			node.extra_cull_margin = 0.85
-			node.add_to_group("meadow")
-			mm.visible_instance_count = ceili(mm.instance_count * Settings.now.plants)
-		add_child(node)
+		_square(mesh, list, mat, 0.0, near if rough else 190.0)
+		if rough:
+			_square(rough, list, mat, near, 190.0)
 	return spots
+
+
+func _square(mesh: Mesh, list: Array, mat: Material, from: float, until: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = mat
+	Settings.draw_until(node, until, from)
+	if mat == plants:
+		node.extra_cull_margin = 0.85
+		node.add_to_group("meadow")
+		mm.visible_instance_count = ceili(mm.instance_count * Settings.now.plants)
+	add_child(node)
 
 
 func _rocks() -> void:
@@ -342,18 +349,7 @@ func _rocks() -> void:
 
 
 func _sea_plants() -> void:
-	var kelp := MeshKit.new()
-	for strand in 3:
-		var base := Vector3(cos(strand * 2.1), 0, sin(strand * 2.1)) * 0.35
-		var tall := 7 + strand * 2
-		for i in tall:
-			var a := base + Vector3(0, i * 0.75, 0)
-			var w := 0.13 * (1.0 - 0.6 * i / tall)
-			kelp.fin(a + Vector3(w, 0, 0), a + Vector3(0, 0.75, 0), a - Vector3(w, 0, 0), Color("3f7a3c"))
-			var turn := i * 1.9 + strand
-			var leaf := Vector3(cos(turn), 0.35, sin(turn)) * 0.75
-			kelp.fin(a, a + leaf + Vector3(0, 0.2, 0), a + leaf * 0.5 - Vector3(0, 0.14, 0), Color("6a9c42") if i % 2 else Color("55893c"))
-	_scatter(kelp.commit(), "Kelp Shelf", 1500, -18.0, -7.5, 0.9, Vector2(0.6, 1.25), material(0.012), 0.0, 0.9)
+	_scatter(KelpLooks.wild(), "Kelp Shelf", 1500, -18.0, -7.5, 0.9, Vector2(0.6, 1.25), KelpLooks.material(), 0.0, 0.9, KelpLooks.wild(true), KelpLooks.NEAR)
 
 
 func _deep_light(at: Vector3, color: Color, reach: float, energy: float) -> void:

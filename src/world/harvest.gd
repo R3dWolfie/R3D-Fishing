@@ -49,7 +49,6 @@ func _ready() -> void:
 	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/places.json"))
 	var meshes := {}
 	var paint := Scenery.material()
-	var swaying := Scenery.material(0.012)
 	for n: Array in places.nodes + DeepData.nodes(world.terrain, world.scenery.chimneys, world.scenery.deep_rocks):
 		var kind: String = n[0]
 		# Things in caves come with their own height.
@@ -76,7 +75,7 @@ func _ready() -> void:
 			mi.material_override = Scenery.tree_material(kind)
 			mi.extra_cull_margin = 2.5
 		elif kind == "kelp":
-			mi.material_override = swaying
+			mi.material_override = KelpLooks.material()
 			mi.extra_cull_margin = 0.65
 		elif kind in Items.FLOWERS or kind in ["tuft", AnimalHome.REED]:
 			mi.material_override = world.scenery.plants
@@ -445,16 +444,9 @@ static func _mesh(kind: String) -> ArrayMesh:
 				var b := Vector3(cos(a), 0, sin(a)) * 0.05 * sqrt(i)
 				k.fin(b + Vector3(0.05, 0, 0), b * 3.0 + Vector3(0, 0.5 + 0.2 * (i % 3), 0), b - Vector3(0.05, 0, 0), Color("a9c95a").lerp(Color("d9cf74"), rng.randf()))
 		"kelp":
-			for strand in 4:
-				var base := Vector3(cos(strand * 1.7), 0, sin(strand * 1.7)) * 0.4
-				var tall := 5 + strand * 2
-				for i in tall:
-					var a := base + Vector3(0, i * 0.6, 0)
-					var w := 0.13 * (1.0 - 0.6 * i / tall)
-					k.fin(a + Vector3(w, 0, 0), a + Vector3(0, 0.6, 0), a - Vector3(w, 0, 0), Color("4c8a3f"))
-					var turn := i * 1.9 + strand
-					var leaf := Vector3(cos(turn), 0.35, sin(turn)) * 0.75
-					k.fin(a, a + leaf + Vector3(0, 0.2, 0), a + leaf * 0.5 - Vector3(0, 0.14, 0), Color("7cb04a") if i % 2 else Color("629c42"))
+			# Fuller and brighter than the wild kelp round it, with golden floats: worth a cut.
+			for i in 4:
+				KelpLooks.strand(k, Vector3(cos(i * 1.7), 0, sin(i * 1.7)) * 0.4, 3.0 + i * 1.2, i * 1.7, true)
 		"sandpile":
 			k.rod(Vector3(0, -0.1, 0), Vector3(0, 0.3, 0), 0.85, 0.12, 8, Color("fbeec4"))
 			k.rod(Vector3(0.6, -0.1, 0.3), Vector3(0.6, 0.15, 0.3), 0.45, 0.08, 7, Color("f3dfa8"))
