@@ -455,6 +455,9 @@ func _physics_process(delta: float) -> void:
 			else:
 				global_position = Homely.seat_pose(_homely_seat, world)
 		world.together.snug.hold(self, delta)          # to one side, with a friend on the other
+		if sitting and not frozen and Controls.tapped("lamp"):
+			lamp = not lamp                              # to blink at the squid from the stone
+			Sfx.play("click", -6.0)
 		velocity = Vector3.ZERO
 		_breathe(delta)
 		_get_hungry(delta)
@@ -1459,6 +1462,7 @@ func _show_tool(delta: float) -> void:
 		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false
+	NightCards.hold(self, mi, delta)
 
 
 func _camera(delta: float) -> void:

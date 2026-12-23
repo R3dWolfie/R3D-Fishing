@@ -13,6 +13,7 @@ const STEPS := [
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
 	{"id": "reef", "name": "Swim into a room of your own", "tip": "Buy Windows and then Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
+	{"id": "night", "name": "Watch a night under the sea", "tip": "West of the pier, a ring of pale pebbles lies on the sea floor. Swim over after sunset and turn your lamp off"},
 	{"id": "friend", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
 	{"id": "kinds", "name": "Catch 8 kinds of fish", "tip": "The fish log in your pack says where and when each kind bites"},
 	{"id": "cafe", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
@@ -33,6 +34,7 @@ static func done(world: World, id: String) -> bool:
 		"islander": return _met_islander(world)
 		"sparks": return machine_on_sparks(world)
 		"reef": return world.base.pieces.values().any(func(p: Base.Piece) -> bool: return ReefHome.is_room(p.kind) and world.base.reef.can_get_in(p.cell))
+		"night": return not Save.nights.seen.is_empty()
 		"friend": return float(Save.tally.get("friend", 0)) > 0.0
 		"kinds": return Save.log_book.size() >= KINDS
 		"cafe": return Save.cafe_served > 0 or world.cafe.places.values().any(func(r: Dictionary) -> bool: return int(r.served) > 0)

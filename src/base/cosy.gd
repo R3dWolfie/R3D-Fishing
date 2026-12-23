@@ -29,7 +29,7 @@ const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round
 	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign"]
 const GREEN := NeighbourRoom.PLANTS + ["wall_plant", "grow_shelf"]
 const KEEPSAKES := ["trophy", "tank", "aquarium", "figurine", "bookshelf", "book_ledge", "plush", "tugboat",
-	"music_box", "sea_glass_chime", "keepsake_shelf", CafeData.TANK]
+	"music_box", "sea_glass_chime", "keepsake_shelf", CafeData.TANK, NightGlobe.KIND]
 const WINDOWS := ["window", "round_window", "glass_wall"]
 ## What NeighbourRoom says when the space around a bed isn't a room yet.
 const OPEN := ["The room needs a floor", "It needs a roof over the bed", "A wall is missing around the room", "The room needs a roof"]
@@ -52,7 +52,7 @@ static func given(kind: String, data: Dictionary) -> Array:
 		out.append("fire")
 	if kind in SOFT:
 		out.append("soft")
-	if kind in WALL_THINGS or kind.begins_with(NeighbourPeople.PORTRAIT):
+	if kind in WALL_THINGS or kind.begins_with(NeighbourPeople.PORTRAIT) or NightCards.is_card(kind):
 		out.append("walls")
 	if kind in GREEN:
 		out.append("green")

@@ -38,7 +38,7 @@ func _ready() -> void:
 
 ## Prizes with your name on them and tools stay yours. Baskets with an animal in them have papers.
 static func givable(item: String) -> bool:
-	if item.is_empty() or item.length() > 64 or item in RacePieces.RIBBONS or item == AnimalHome.BASKET:
+	if item.is_empty() or item.length() > 64 or item in RacePieces.RIBBONS or item == AnimalHome.BASKET or item == NightGlobe.KIND:
 		return false
 	if item.begins_with("catch:"):
 		return Cookbook.fresh(item)

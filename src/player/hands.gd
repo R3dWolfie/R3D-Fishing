@@ -240,6 +240,8 @@ func _physics_process(delta: float) -> void:
 			return
 	if piece == null and player.world.springs.hands(self):
 		return
+	if piece == null and player.world.nights.hands(self):
+		return
 	if BeeWear.use_held(self) or cafe.ring_held(self):
 		return
 	if player.held == "item" and Controls.tapped("reel"):
@@ -661,6 +663,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return not player.building()
 	if p.kind in SeaAnimals.KINDS:
 		return SeaHands.use(self, p, go)
+	if NightCards.ours(p.kind):
+		return NightCards.hands(self, p, go)
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
 	if TidyHands.use(self, p, go) or (Base.is_store(p.kind) or Base.is_machine(p.kind)) and TidyHands.sign(self, p):

@@ -39,6 +39,7 @@ var diving := DiveWorld.new()
 var deep := DeepSea.new()
 var springs := WarmSprings.new()
 var air := SeaAir.new()                # where bubbles rise, you can breathe
+var nights := Nights.new()             # six places where something wakes at night
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
@@ -119,6 +120,9 @@ func _ready() -> void:
 	air.name = "SeaAir"
 	air.world = self
 	add_child(air)
+	nights.name = "Nights"
+	nights.world = self
+	add_child(nights)
 	racing.name = "RaceMeet"
 	racing.world = self
 	add_child(racing)
@@ -183,6 +187,7 @@ func _on_started() -> void:
 	deep.reset()
 	springs.reset()
 	air.reset()
+	nights.reset()
 	cafe.reset()
 	if hosting:
 		lurker.reset()
@@ -578,7 +583,7 @@ func _process(delta: float) -> void:
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
-		Sfx.music("calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if nights.sings() else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:

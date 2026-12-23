@@ -1038,6 +1038,7 @@ func _draw_marks(chart: TextureRect) -> void:
 	IsleLetters.chart(world.isles, chart)
 	world.goal.draw_on(chart)
 	world.springs.draw_on(chart)
+	world.nights.draw_on(chart)
 	for p: Base.Piece in world.base.pieces.values():
 		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
 			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)

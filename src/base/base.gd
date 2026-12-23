@@ -220,7 +220,7 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 
 ## Free building still uses the sapling that goes in the ground.
 static func price(kind: String, level: int) -> Dictionary:
-	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS else Pieces.cost_of(kind, level)
+	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) else Pieces.cost_of(kind, level)
 
 
 ## Every slot a piece takes. Only a dome takes more than one.
@@ -491,6 +491,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return Ideas.price_text(idea)
 	if pieces.size() >= MAX_PIECES:
 		return "This base is as big as it gets"
+	var asleep := world.nights.in_the_way(kind, c, pos)
+	if not asleep.is_empty():
+		return asleep
 	var info: Dictionary = Pieces.LIST[kind]
 	if ShipDock.is_dock(kind) and not Shipyard.supported():
 		return "Ships need a newer host"
@@ -746,6 +749,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return RoomFurniture.placement(self, kind, pos, yaw)
 	if kind == "wax_lily":
 		return AnimalHome.surface_reason(self, pos, me_id)
+	var hung: Variant = NightCards.why_not(self, kind, pos, yaw)
+	if hung != null:
+		return hung
 	var spring: Variant = SeaPower.why_not(self, kind, pos, yaw)      # null leaves it to the rules below
 	if spring != null:
 		return spring
@@ -1191,6 +1197,8 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	if kind == SeaPower.POCKET:
 		dir = PocketJars.set_down()        # its sparks go along with it
+	elif NightCards.is_card(kind):
+		dir = NightCards.with_code(kind)
 	if kind in RoomFurniture.PIECES:
 		return room_requests.send(self, 0, "room_build", {"kind": kind, "pos": pos, "yaw": yaw, "from": pay[1]}, pay[0])
 	if kind in RacePieces.LIBRARY:
@@ -1384,6 +1392,15 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			return
 	var cost := price(kind, c.y if Pieces.LIST[kind].slot != "free" else 0)
 	var sparks := PocketJars.clean(dir) if kind == SeaPower.POCKET else 0.0
+	var night_card := {}
+	if NightCards.ours(kind):
+		if not Power.paid_for(cost, paid, from):
+			return
+		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5 or (not p.local and power.limited(peer, "night card", 0.18)):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+		night_card = NightCards.fresh(world, peer, kind, dir)
+		yaw = fposmod(yaw, TAU)
 	if SeaPower.PIECES.has(kind):
 		if not Power.paid_for(cost, paid, from):
 			_refund.rpc_id(peer, {}, "Check the materials")
@@ -1484,6 +1501,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		data = {"items": {}}
 	if kind == SeaPower.POCKET:
 		data = {"sparks": sparks}
+	data.merge(night_card)
 	data["build_cost"] = cost.duplicate()
 	if ReefHome.is_room(kind) or kind in ReefHome.YARD:
 		data["since"] = Clock.now              # corals settle on it as it gets older
@@ -1552,7 +1570,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -2766,6 +2784,11 @@ func _model(p: Piece) -> void:
 				return
 			if DeepData.PIECES.has(p.kind):
 				DeepLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if NightCards.ours(p.kind):
+				NightCards.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

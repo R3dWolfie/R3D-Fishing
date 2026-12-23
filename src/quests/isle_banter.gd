@@ -45,6 +45,7 @@ const LINES := [
 		"I laid out two lengths of twine. The island has borrowed one.",
 		"I've got a book of knots. I use the same four knots to hold it shut.",
 		"I leave one chair empty by the door. Sometimes I use that one.",
+		"There's a spot west of your pier where it snows at night. The wrong way up, I'm told.",
 	],
 	[
 		"I put the kettle on before I put my slippers on. Some things are urgent.",
@@ -91,6 +92,7 @@ const LINES := [
 		"If you see a biscuit on the path, that's quite likely mine.",
 		"There's a spring as warm as tea on the bottom of the bay, south of your island. I named it the Teacup.",
 		"Follow the bubbles down and there's always somebody warming their feet. Mostly crabs.",
+		"Somewhere past the kelp the snails put their lamps on after dark. I keep meaning to go.",
 	],
 	[
 		"The light has been slow to go out this morning. Same here.",
@@ -135,6 +137,7 @@ const LINES := [
 		"The lagoon smells like rain even on days when the sky has forgotten.",
 		"I counted seven lamps at supper. That depends on whether you count the stove.",
 		"I do have a spare pair of shoes. I think they're in the first pair.",
+		"Some lights only come out when yours is off. I've had to learn to sit in the dark.",
 	],
 	[
 		"Dawn is the island trying on its pale clothes.",
@@ -179,6 +182,7 @@ const LINES := [
 		"I ought to put a hook on the back of that door. It's where my coat falls.",
 		"I like the first cup from a pot and the last spoon from a pan.",
 		"The mushrooms grow more after rain. So does my list of repairs.",
+		"I hear there's singing at night where the coral starts. Low, and all together.",
 	],
 	[
 		"The birds started work early. They've gone through two whole branches.",
@@ -223,6 +227,7 @@ const LINES := [
 		"The island is longer than it looks if you're carrying a plank.",
 		"The ground gets in the way of the stairs. I think it was here first.",
 		"I didn't nail that bit down. It has plans to expand in spring.",
+		"If you find a ring of pale pebbles on the bottom, go back after sunset. Sit down first.",
 	],
 ]
 

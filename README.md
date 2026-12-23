@@ -144,6 +144,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.
+[Nights at the bottom of the sea](docs/NIGHTS.md) covers six places that wake up after sunset, and the picture cards you get for watching.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
 [Seasons and festivals](docs/SEASONS.md) covers the four seasons, fog, snow, northern lights and a festival in each season.
 [Submarine tools](docs/SUBMARINE_TOOLS.md) covers the Walnut's claw arm, drill and fish bowl.
@@ -218,6 +219,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh deck             # decks and piers, rods in holders, drying fish, rugs, paint sets; --coop with a friend
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking
     tools/test.sh seapower         # sparks under water: sun leaves, warm springs, the scrap pot, jars to carry, the dial, air in bubbles, a new player's first light, and a guest
+    tools/test.sh nights           # the six night places: where, when, the cards, shy of lamps, and a guest
     tools/test.sh character        # outfits, achievements, and the Character page
     tools/test.sh hookcam          # the hook glass: opening, words, where its camera stands, a server without one; --coop with a guest
     tools/test.sh rods             # rod unlocks, fishing traits, saves, and picker

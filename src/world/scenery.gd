@@ -296,6 +296,8 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 	var squares := {}
 	var side := 35.0 if rough else 70.0
 	for t in turns:
+		if low < -3.0 and NightPlaces.close(t.origin, t.basis.x.length()):
+			continue                             # the free sand of a night place, only in the picture
 		squares.get_or_add(Vector2i(floori(t.origin.x / side), floori(t.origin.z / side)), []).append(t)
 	for list: Array in squares.values():
 		var drawn := [_square(mesh, list, mat, 0.0, near if rough else 190.0)]

@@ -603,3 +603,148 @@ def reef_home():
 
 
 reef_home()
+
+
+def nights():
+    """Six quiet tunes for the places that wake at night, and what goes with them. The tunes run
+    round without a seam. They're kept at a lower rate: soft, far away, under water."""
+    r = np.random.default_rng(6021)
+    rate = 12000
+
+    def hz(midi): return 440.0 * 2 ** ((midi - 69) / 12)
+
+    def loop(name, seconds, fill, peak):
+        long = int(rate * seconds)
+        out = np.zeros(long)
+
+        def add(at, y, loud=1.0):
+            np.add.at(out, (int(at * rate) + np.arange(len(y))) % long, loud * y)
+
+        fill(add, seconds)
+        out = out / np.max(np.abs(out)) * peak
+        with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes((out * 32767).astype("<i2").tobytes())
+
+    def span(s): return np.arange(int(rate * s)) / rate
+
+    def bell(midi, ring, bright=0.25):
+        x = span(ring * 5)
+        f = hz(midi)
+        y = np.sin(2 * np.pi * f * x) + bright * np.sin(2 * np.pi * f * 2.76 * x) * np.exp(-x / (ring * 0.3)) + 0.12 * np.sin(4 * np.pi * f * x)
+        return y * np.minimum(1, x / 0.006) * np.exp(-x / ring)
+
+    def hum(midi, s, wide=0.004, soft=0.3, rise=0.35):
+        """A held note with a slow swell, a little unsure of itself, like glass or a voice."""
+        x = span(s)
+        shake = 1 + wide * np.sin(2 * np.pi * 4.6 * x + r.uniform(0, 6)) * np.minimum(1, x / 0.8)
+        turn = 2 * np.pi * np.cumsum(hz(midi) * shake) / rate
+        y = np.sin(turn) + soft * np.sin(2 * turn + 0.3) + 0.35 * soft * np.sin(3 * turn)
+        return y * np.sin(np.pi * np.minimum(1, x / (2 * rise * s))  * 0.5) ** 2 * np.sin(np.pi * 0.5 * np.minimum(1, (s - x) / (0.42 * s))) ** 2
+
+    def snow(add, s):
+        for i, chord in enumerate([(53, 60, 64, 69), (50, 57, 65, 69), (53, 60, 67, 72), (48, 55, 64, 71)]):
+            for n in chord:
+                add(i * s / 4, hum(n, s / 4 * 1.7, 0.002, 0.18), 0.16)
+        scale = [77, 79, 81, 84, 86, 89, 91, 93]
+        for i in range(118):
+            at = s * (i + r.uniform(0, 0.8)) / 118
+            add(at, bell(scale[int(r.integers(0, 8))], r.uniform(0.16, 0.34), 0.12), r.uniform(0.05, 0.16))
+
+    def choir(add, s):
+        # Eight notes of two beats. High voices first, the way the rows sit.
+        parts = [(76, 72, 69, 71, 67, 72, 74, 71), (67, 64, 65, 67, 64, 69, 65, 67), (60, 57, 60, 62, 60, 60, 62, 59), (48, 45, 41, 43, 52, 45, 50, 43)]
+        for row, line in enumerate(parts):
+            for i, n in enumerate(line):
+                x = hum(n, 3.0 * 1.16, 0.006, 0.42 if row < 2 else 0.62, 0.20)
+                sung = (i + row) % 4 < 2
+                add(i * 3.0 + 0.10, x, (0.30 if sung else 0.13) * (1.0, 0.8, 0.9, 1.0)[row])
+        for i in range(16):
+            chord = [p[i // 2] for p in parts]
+            add(i * 1.5, bell(chord[1 + i % 2] + 12, 0.42, 0.08), 0.11)
+
+    def tree(add, s):
+        scale = [50, 54, 57, 59, 62, 66, 69, 71, 74, 78, 81, 83, 86]
+        step = s / 64
+        for i in range(64):
+            bar = i // 8
+            n = scale[min(12, bar % 4 + bar // 2 + (0, 2, 1, 3, 2, 4, 3, 5)[i % 8])]
+            add(i * step + r.uniform(-0.012, 0.012), bell(n, 0.30, 0.34), 0.34 if i % 4 == 0 else 0.20)
+            if i % 2 == 0:
+                x = span(0.05)
+                add(i * step + 0.02, r.uniform(-1, 1, len(x)) * np.exp(-x / 0.007), 0.05)
+        for i, n in enumerate((38, 43, 35, 45)):
+            add(i * s / 4, hum(n, s / 4 * 1.3, 0.001, 0.5), 0.20)
+
+    def burst(add, s):
+        for i, chord in enumerate([(41, 53, 60, 67), (43, 55, 62, 69), (45, 52, 60, 67), (41, 48, 60, 64)]):
+            for n in chord:
+                add(i * s / 4, hum(n, s / 4 * 1.8, 0.002, 0.35), 0.18)
+        for i in range(10):
+            at = s * i / 10 + r.uniform(0, 1.2)
+            for j in range(9):
+                add(at + j * 0.13, bell(98 - 2 * j - (j > 4), 0.12, 0.05), 0.045 * (1 - j / 10))
+
+    def school(add, s):
+        words = [(62, 66, 69), (69, 66, 71), (66, 62, 74)]
+        for i, word in enumerate(words):
+            for j, n in enumerate(word):
+                add(i * 6.0 + 0.25 + j * 0.62, bell(n, 0.40, 0.45), 0.55)
+                for k in range(4):
+                    off = r.uniform(-0.03, 0.04)
+                    x = span(0.34)
+                    f = hz(n + 12) * (1 + r.uniform(-0.006, 0.006))
+                    chirp = np.sin(2 * np.pi * np.cumsum(f * (1 + 0.05 * np.exp(-x / 0.03))) / rate) * np.minimum(1, x / 0.02) * np.exp(-x / 0.10)
+                    add(i * 6.0 + 3.22 + j * 0.62 + off, chirp, 0.17)
+            # And the one who isn't sure.
+            add(i * 6.0 + 3.6 + 0.62 * 2.4, bell(words[(i + 1) % 3][1] + 12, 0.16, 0.1), 0.18)
+        for i, n in enumerate((38, 43, 45)):
+            add(i * 6.0, hum(n, 8.0, 0.001, 0.45), 0.16)
+            add(i * 6.0, hum(n + 19, 8.0, 0.002, 0.2), 0.07)
+
+    def sky(add, s):
+        for i, chord in enumerate([(38, 57, 66, 73), (47, 62, 66, 73), (43, 59, 66, 74), (45, 61, 64, 71)]):
+            for j, n in enumerate(chord):
+                add(i * s / 4 + j * 0.5, hum(n, s / 4 * 1.8, 0.0025, 0.22), 0.22)
+                add(i * s / 4 + j * 0.5, hum(n + 0.06, s / 4 * 1.8, 0.0025, 0.1), 0.14)
+        for i in range(26):
+            add(s * (i + r.uniform(0, 0.9)) / 26, bell([90, 93, 97, 98, 102][int(r.integers(0, 5))], 0.5, 0.06), r.uniform(0.02, 0.07))
+
+    loop("night_snow", 22, snow, 0.42)
+    loop("night_choir", 24, choir, 0.50)
+    loop("night_tree", 20, tree, 0.42)
+    loop("night_burst", 24, burst, 0.42)
+    loop("night_school", 18, school, 0.42)
+    loop("night_sky", 30, sky, 0.44)
+
+    # A firework that takes its time: a soft push, and a chord that opens after it.
+    x = t(3.2)
+    push = sweep(x, 118, 62) * env(x, 0.05, 0.30)
+    open_ = np.zeros(len(x))
+    for i, n in enumerate((60, 67, 72, 76, 79)):
+        y = np.maximum(0, x - 0.10 - 0.07 * i)
+        open_ += np.sin(2 * np.pi * hz(n) * x + i) * np.minimum(1, y / 0.35) * np.exp(-y / 0.85) / (1 + 0.35 * i)
+    dust = 0.10 * band(r.uniform(-1, 1, len(x)), 1800, 6500) * np.minimum(1, x / 0.4) * np.exp(-x / 0.7)
+    save("night_bloom", push * 0.9 + open_ * 0.42 + dust, 0.5)
+
+    # A card slides into the pack.
+    x = t(1.0); out = np.zeros(len(x))
+    y = t(0.26)
+    out[:len(y)] = 0.5 * band(r.uniform(-1, 1, len(y)), 900, 5200) * np.sin(np.pi * y / 0.26) ** 1.5
+    for at, n, loud in ((0.16, 81, 0.5), (0.30, 88, 0.6)):
+        y = t(0.68); i = int(SR * at)
+        out[i:i + len(y)] += loud * (np.sin(2 * np.pi * hz(n) * y) + 0.2 * np.sin(4 * np.pi * hz(n) * y)) * env(y, 0.006, 0.15)
+    save("night_card", out, 0.42)
+
+    # They pull in their heads.
+    x = t(0.7)
+    save("night_hush", (sweep(x, 392, 262) + 0.4 * sweep(x, 588, 393)) * np.sin(np.pi * np.minimum(1, x / 0.7)) ** 1.3, 0.3)
+    # "We heard you."
+    x = t(0.62); out = np.zeros(len(x))
+    for at, low in ((0.0, 740), (0.14, 880), (0.28, 1108)):
+        y = t(0.3); i = int(SR * at)
+        out[i:i + len(y)] += sweep(y, low, low * 1.12) * env(y, 0.012, 0.07)
+    save("night_reply", out, 0.34)
+
+
+nights()

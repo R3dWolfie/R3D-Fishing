@@ -17,7 +17,7 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 
 The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
 
-After the five first steps the Lighthouse window lists fifteen **further steps** for the first weeks: a longer line, a crab that digs, the Hazelnut, the first lens piece, a boat, an islander, a machine on sparks, a room of your own under water, a sea friend, eight kinds of fish, a restaurant, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+After the five first steps the Lighthouse window lists sixteen **further steps** for the first weeks: a longer line, a crab that digs, the Hazelnut, the first lens piece, a boat, an islander, a machine on sparks, a room of your own under water, a night on the sea floor, a sea friend, eight kinds of fish, a restaurant, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
 
 ## The way down
 
@@ -42,6 +42,10 @@ The chimneys puff warm water. Swim into one of the big plumes and it carries you
 ## Warm springs
 
 Eighteen small warm springs lie on flat spots of the sea floor, from the Teacup and the Footbath in the bay to Grandfather and the Oven between the smokers. They are in `src/sea_power/warm_springs.gd` with fixed places on the frozen heights, away from trees, ore, caves, reefs and every place an island may stand. A home that already stood on one hides it. The springs a player has found are kept with the player and drawn on their map. Their bubbles are air. [Electricity](POWER.md#sparks-under-water) says what else they're good for.
+
+## Night places
+
+Six rings of pale pebbles lie on the sea floor, from 6 m deep beside the pier to the floor of the Well. Something wakes in each of them at night. They are in `src/nights/night_places.gd` with fixed places on the frozen heights, away from everything else that has a place, each with a spare for worlds where somebody had already built there. The ones a player has watched are kept with the player and drawn on their map as small moons. [Nights at the bottom of the sea](NIGHTS.md) says how to watch them.
 
 ## The Well
 

@@ -626,7 +626,7 @@ static func _close_to(at: Vector2, spots: PackedVector2Array, reach: float) -> b
 
 
 func covered(at: Vector3, radius: float) -> bool:
-	if WarmSprings.close(at, radius + 1.4):
+	if WarmSprings.close(at, radius + 1.4) or NightPlaces.close(at, radius):
 		return true
 	if at.y < -3.0 and not world.caves.is_inside(at + Vector3.UP * 0.5):
 		# Under water only what's really in the way goes: a raised room keeps its reef.

@@ -23,6 +23,8 @@ func _draw(id: String) -> SubViewport:
 		mesh = Items.mesh_of(id)
 		if id.begins_with("fish:"):
 			turn = Vector3(0.2, PI / 2 + 0.35, 0)
+		elif NightCards.is_card(id):
+			turn = Vector3(0.12, 0.18, 0)                 # a picture faces you
 	var vp := SubViewport.new()
 	vp.size = Vector2i(72, 72)
 	vp.own_world_3d = true

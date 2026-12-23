@@ -113,6 +113,8 @@ func run(aimed: Base.Piece) -> void:
 		player.hands.prompt = SeaPlaces.words(SeaPlaces.sunny_at(player.world.base, _pos + Garden.WET_OFFSET))
 	if ReefHome.PIECES.has(kind) or kind == ReefHome.POD:
 		player.hands.prompt = ReefHome.site_words(kind, _cell.y, why)       # how deep, what that takes, or why not
+	if NightCards.is_card(kind):
+		NightCards.tell(player.hands, kind)
 	if DeckHands.laying(self) or Controls.tapped("reel"):
 		player.swing()
 		if why.is_empty():
@@ -237,6 +239,8 @@ func _aim_free() -> void:
 			_pos = site[0]
 			_yaw = site[1]
 			why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
+	if NightCards.is_card(kind) and NightCards.aim(self, eye, look, hit):
 		return
 	if kind.begins_with(NeighbourPeople.PORTRAIT) and not hit.is_empty() and NeighbourLooks.hang_picture(self, hit):
 		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)

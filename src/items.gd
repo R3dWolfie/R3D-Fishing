@@ -211,6 +211,7 @@ static func _static_init() -> void:
 	SubFittings.install(LIST)
 	SeaPower.install(LIST)
 	LIST.merge(CafeData.ITEMS)
+	NightCards.install(LIST)                # picture cards of the night places, and their globe
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}

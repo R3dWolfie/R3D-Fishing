@@ -107,7 +107,7 @@ static func grown(base: Base, p: Base.Piece) -> Array:
 			var patience := rng.randf() * 0.6
 			at.y = base.world.terrain.height(at.x, at.z)
 			if how < patience or at.y > -1.2 or middle.y - at.y > 7.0 or base.world.terrain.is_cut(at.x, at.z) \
-					or base.reef.sea.hides(at, 0.35 * size, 0.7 * size):
+					or base.reef.sea.hides(at, 0.35 * size, 0.7 * size) or NightPlaces.close(at, 0.3 * size):
 				continue
 			out.append([kind, Transform3D(Basis(Vector3.UP, turned), at - Vector3.UP * 0.03), size, tone])
 	for row: Array in out:
