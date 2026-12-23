@@ -146,6 +146,7 @@ func _process(delta: float) -> void:
 	var hurry := float(plan.get("pace", NeighbourWalk.SPEED)) > NeighbourLead.BRISK - 0.1
 	critter.pace = (5.6 if hurry else 3.4) if (pose.moving or _catching.length_squared() > 0.06) and not rowing else 0.0
 	critter.sitting = sitting or rowing or afloat
+	critter.lean_on(furniture.kind if sitting and furniture != null else "")
 	critter.asleep = sleeping
 	var small := sin(Clock.now * 2.8)
 	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)

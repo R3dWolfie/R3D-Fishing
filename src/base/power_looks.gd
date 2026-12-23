@@ -66,13 +66,13 @@ static func cable_mesh() -> ArrayMesh:
 
 
 static func _foot(k: MeshKit, radius: float, color := OAK, at := Vector3.ZERO) -> void:
-	k.rod(at, at + Vector3.UP * 0.07, radius * 0.88, radius, 10, BARK)
-	k.rod(at + Vector3.UP * 0.07, at + Vector3.UP * 0.19, radius, radius * 0.91, 10, color)
-	k.rod(at + Vector3.UP * 0.19, at + Vector3.UP * 0.22, radius * 0.91, radius * 0.76, 10, HONEY)
+	k.rod(at, at + Vector3.UP * 0.07, radius * 0.88, radius, 16, BARK)
+	k.rod(at + Vector3.UP * 0.07, at + Vector3.UP * 0.19, radius, radius * 0.91, 16, color)
+	k.rod(at + Vector3.UP * 0.19, at + Vector3.UP * 0.22, radius * 0.91, radius * 0.76, 16, HONEY)
 
 
 static func _band(k: MeshKit, at: Vector3, radius: float, across: Vector3, color := BRASS) -> void:
-	k.rod(at - across * 0.035, at + across * 0.035, radius, radius, 10, color)
+	k.rod(at - across * 0.035, at + across * 0.035, radius, radius, 16, color)
 
 
 static func _pin(k: MeshKit, y: float, x := 0.0, z := 0.0) -> void:
@@ -197,7 +197,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.blob(Vector3(0, 0.46, 0.30), Vector3(0.17, 0.16, 0.08), MOSS)
 		"music_box":
 			_foot(k, 0.42, PINK)
-			k.rod(Vector3(0, 0.13, 0), Vector3(0, 0.33, 0), 0.39, 0.36, 10, OAK)
+			k.rod(Vector3(0, 0.19, 0), Vector3(0, 0.33, 0), 0.375, 0.36, 16, OAK)
 			_band(k, Vector3.UP * 0.3, 0.385, Vector3.UP, BRASS)
 			k.blob(Vector3(0, 0.23, 0.365), Vector3(0.10, 0.045, 0.025), MOSS, 4, 8)
 			k.rod(Vector3(0.25, 0.30, -0.1), Vector3(0.25, 0.53, -0.1), 0.053, 0.047, 8, BRASS)
@@ -379,6 +379,8 @@ static func sample(kind: String) -> ArrayMesh:
 		var k := MeshKit.new()
 		build(k, kind)
 		_detail(k, kind, _offset(kind))
+		if kind in Pieces.PLUMP:
+			k.soften()
 		_samples[kind] = k.commit()
 	return _samples[kind]
 
@@ -413,6 +415,8 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 	if not _details.has(kind):
 		var k := MeshKit.new()
 		_detail(k, kind, Vector3.ZERO)
+		if kind in Pieces.PLUMP:
+			k.soften()
 		_details[kind] = k.commit()
 	var detail := base._mesh(root, _details[kind], _parts)
 	detail.position = _offset(kind)
@@ -455,6 +459,7 @@ static func _bulb_mesh() -> ArrayMesh:
 		_band(k, Vector3.UP * 0.074, 0.066, Vector3.UP, BRASS)
 		k.blob(Vector3.UP * 0.185, Vector3(0.095, 0.11, 0.095), MeshKit.glow(GOLD, 0.92), 7, 12)
 		k.blob(Vector3.UP * 0.30, Vector3.ONE * 0.02, BRASS, 3, 6)
+		k.soften()
 		_bulb = k.commit()
 	return _bulb
 

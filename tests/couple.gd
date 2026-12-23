@@ -608,12 +608,14 @@ func _against_the_back() -> void:
 		world.base._add(id, kind, Vector3i.ZERO, 0, PIER + Vector3(0, 0, -20), 0.0, {}, false)
 		await wait(0.1)
 		var piece: Base.Piece = world.base.pieces[id]
-		# They all face the front, so the back of it is as far as it goes the other way.
+		# The game turns them the way the seat goes: a bench has its back at +Z, a sofa at -Z.
+		var behind := signf(-Vector3.FORWARD.rotated(Vector3.UP, Snug.piece_turn(piece)).z)
 		var back := 0.0
 		for node: Node in piece.node.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
 			if mi.mesh != null and mi.is_visible_in_tree():
-				back = minf(back, (piece.node.global_transform.affine_inverse() * mi.global_transform * mi.mesh.get_aabb()).position.z)
+				var box := piece.node.global_transform.affine_inverse() * mi.global_transform * mi.mesh.get_aabb()
+				back = maxf(back, box.end.z if behind > 0.0 else -box.position.z)
 		var worst := 0.0
 		var whose := ""
 		for look: Dictionary in looks:
@@ -637,14 +639,14 @@ func _against_the_back() -> void:
 						for v in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 							out = maxf(out, (piece.node.global_transform.affine_inverse() * (mi.global_transform * v)).z)
 					feet = minf(feet, out)
-			for on: Node3D in [c._tail, c._body]:
+			for on: Node3D in [c._tail, c._body, c._back]:
 				for mi in ClosePose._worn_on(c, on):
 					if not mi.is_visible_in_tree():
 						continue
 					var points: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 					for n in range(0, points.size(), 7):
 						var at := mi.global_transform * points[n]
-						var deep := back - (piece.node.global_transform.affine_inverse() * at).z
+						var deep := (piece.node.global_transform.affine_inverse() * at).z * behind - back
 						if deep > worst:
 							worst = deep
 							whose = _called(look) + str(look.wear.get("back", ""))

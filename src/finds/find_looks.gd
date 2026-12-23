@@ -97,9 +97,14 @@ static func furniture(k: MeshKit, id: String, preview := false) -> bool:
 				k.rod(stride * w * 0.79 + Vector3.UP * 0.065, stride * w * 0.49 + Vector3.UP * h, 0.073, 0.098, 8, HONEY)
 				k.blob(stride * w * 0.79 + Vector3.UP * 0.068, Vector3(0.079, 0.071, 0.079), WOOD, 6, 9)
 			k.blob(Vector3.UP * h, Vector3(w, 0.098, w * 0.76), HONEY, 8, 18, 0.0, null, WOOD)
+			# The ribs of a shell, fanning out from one side and lying on the curve of the top.
 			for i in 7:
-				var a := (i - 3) * 0.19
-				k.rod(Vector3(a * w, h + 0.091, 0.0), Vector3(a * w * 1.7, h + 0.08, w * 0.48), 0.006, 0.004, 5, Color("b98359"))
+				var edge := Vector2(sin((i - 3) * 0.42) * 0.86, cos((i - 3) * 0.42) * 0.86)
+				var rib: Array[Vector3] = []
+				for j in 7:
+					var on := Vector2(0, -0.72).lerp(edge, j / 6.0)
+					rib.append(Vector3(on.x * w, h + 0.098 * sqrt(1.0 - on.length_squared()) - 0.001, on.y * w * 0.76))
+				Homely._path(k, rib, 0.007, Color("b98359"))
 		_:
 			return false
 	return true

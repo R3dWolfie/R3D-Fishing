@@ -310,9 +310,9 @@ static func _deck(k: MeshKit, kind: String, side: int, variant: int) -> void:
 				for x: Vector2 in [Vector2(-1.273, -0.689), Vector2(-0.611, 0.611), Vector2(0.689, 1.273)]:
 					_flat(k, x, z, -0.019 if top else -0.088, top)
 		"big_dome":
-			ReefLooks.deck_dome(k, variant, 0.046)
+			ReefLooks.deck_dome(k, variant, ReefLooks.FLOOR + 0.011)
 		"pod", "dug":
-			var y := 0.046 if top else (2.397 if kind == "pod" else 2.35)
+			var y := (ReefLooks.FLOOR + 0.011 if kind == "pod" else 0.046) if top else (2.397 if kind == "pod" else 2.35)
 			if kind == "pod":
 				ReefLooks.deck(k, variant, y, top)
 				return

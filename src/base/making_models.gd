@@ -28,6 +28,8 @@ static func cached(key: String, build: Callable) -> Mesh:
 	if not _meshes.has(key):
 		var k := MeshKit.new()
 		build.call(k)
+		if key == "empty_spool":
+			k.soften()
 		_meshes[key] = k.commit()
 	return _meshes[key]
 
@@ -155,10 +157,19 @@ static func shelf(k: MeshKit, at: Vector3, size: Vector2, color: Color) -> void:
 
 
 static func _ring(k: MeshKit, at: Vector3, x: float, z: float, thick: float, color: Color) -> void:
-	for i in SIDES:
-		var a := TAU * i / SIDES
-		var b := TAU * (i + 1) / SIDES
-		k.rod(at + Vector3(cos(a) * x, 0, sin(a) * z), at + Vector3(cos(b) * x, 0, sin(b) * z), thick, thick, 6, color)
+	# One closed tube. Rods end to end left a notch at every corner.
+	for i in 20:
+		var ends: Array[Vector3] = []
+		for step in 2:
+			var a := TAU * (i + step) / 20.0
+			var mid := at + Vector3(cos(a) * x, 0, sin(a) * z)
+			var out := Vector3(cos(a) * z, 0, sin(a) * x).normalized()
+			for j in 7:
+				var u := TAU * j / 6.0
+				ends.append(mid + (out * cos(u) + Vector3.UP * sin(u)) * thick)
+		var inside := (ends[0] + ends[3] + ends[7] + ends[10]) * 0.25
+		for j in 6:
+			k.quad_out(ends[j], ends[j + 1], ends[j + 8], ends[j + 7], color, inside)
 
 
 static func bowl(k: MeshKit, at: Vector3, radius: float, height: float, color: Color, inside: Color) -> void:
@@ -289,10 +300,7 @@ static func kiln_glow(k: MeshKit) -> void:
 
 static func spool_core(k: MeshKit) -> void:
 	for z: float in [-0.132, 0.132]:
-		for i in SIDES:
-			var a := z * Vector3.BACK + Vector3(cos(TAU * i / SIDES), sin(TAU * i / SIDES), 0) * 0.25
-			var b := z * Vector3.BACK + Vector3(cos(TAU * (i + 1) / SIDES), sin(TAU * (i + 1) / SIDES), 0) * 0.25
-			k.rod(a, b, 0.035, 0.035, 7, Color("504962"))
+		Homely._hoop(k, Vector3(0, 0, z), 0.25, 0.035, Color("504962"), Basis(Vector3.RIGHT, PI * 0.5), 24)
 		for j in 5:
 			var a := j * TAU / 5.0
 			var out := Vector3(cos(a), sin(a), 0)

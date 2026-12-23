@@ -70,6 +70,7 @@ void fragment() {
 		// A bright window straight up, darker toward the edges.
 		float window = smoothstep(0.35, 0.75, facing);
 		ALBEDO = vec3(0.0);
+		SPECULAR = 0.0;                                    // or every lamp of a home below hangs up here as a white blot
 		EMISSION = mix(vec3(0.03, 0.2, 0.26), vec3(0.55, 0.9, 0.9), window) * (0.15 + 0.85 * daylight);
 		ALPHA = mix(0.9, 0.45, window);
 	} else {

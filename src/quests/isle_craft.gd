@@ -141,8 +141,8 @@ static func build(k: MeshKit, id: String) -> bool:
 			for x: float in [-0.55, 0.55]:
 				k.rod(Vector3(x * 1.17, 0, 0), Vector3(x, 0.47, 0), 0.105, 0.11, 8, wood)
 			k.blob(Vector3(0, 0.44, 0), Vector3(0.85, 0.065, 0.34), trim, 6, 14)
-			k.blob(Vector3(0, 0.68, -0.23), Vector3(0.80, 0.15, 0.09), wood, 5, 14)
+			k.blob(Vector3(0, 0.68, 0.23), Vector3(0.80, 0.15, 0.09), wood, 5, 14)      # behind you: you look along -Z
 			for x: float in [-0.54, 0.54]:
-				k.rod(Vector3(x, 0.4, -0.1), Vector3(x, 0.69, -0.23), 0.07, 0.06, 7, wood)
+				k.rod(Vector3(x, 0.4, 0.1), Vector3(x, 0.69, 0.23), 0.07, 0.06, 7, wood)
 		_: return false
 	return true

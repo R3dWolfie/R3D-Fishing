@@ -330,15 +330,17 @@ static func _sofa(k: MeshKit) -> void:
 		for z: float in [-0.31, 0.31]:
 			k.rod(Vector3(x * 1.05, 0, z * 1.12), Vector3(x, 0.19, z), 0.062, 0.089, 8, BARK)
 	_soft(k, Vector3(0, 0.276, 0), Vector3(2.01, 0.285, 0.94), 0.132, TEAL.darkened(0.18))
-	_soft(k, Vector3(0, 0.72, -0.342), Vector3(1.98, 0.78, 0.31), 0.147, TEAL)
+	# The back is two plump hills with a dip between them, not a board.
+	for s: float in [-1.0, 1.0]:
+		_cushion(k, Vector3(s * 0.485, 0.69, -0.345), Vector3(1.05, 0.86, 0.33), TEAL)
 	for s: float in [-1.0, 1.0]:
 		var x := s * 0.438
 		_cushion(k, Vector3(x, 0.431, 0.084), Vector3(0.865, 0.182, 0.783), TEAL.lightened(0.29))
 		_cushion(k, Vector3(x, 0.764, -0.23), Vector3(0.84, 0.59, 0.247), TEAL.lightened(0.31), Basis(Vector3.RIGHT, -0.095))
 		for j in 2:
 			_pin(k, Vector3(x - 0.17 + j * 0.34, 0.77, -0.103), 0.028, TEAL.darkened(0.13))
-		_soft(k, Vector3(s * 0.941, 0.546, 0.018), Vector3(0.23, 0.4, 0.90), 0.108, TEAL)
-		k.blob(Vector3(s * 0.935, 0.681, 0.044), Vector3(0.125, 0.108, 0.43), TEAL.lightened(0.1), 5, 11)
+		_cushion(k, Vector3(s * 0.925, 0.51, 0.018), Vector3(0.25, 0.50, 0.92), TEAL)
+		k.blob(Vector3(s * 0.93, 0.692, 0.03), Vector3(0.128, 0.10, 0.445), TEAL.lightened(0.1), 9, 16)
 	_cushion(k, Vector3(-0.62, 0.72, -0.04), Vector3(0.405, 0.409, 0.185), CLAY.lightened(0.13), Basis(Vector3.BACK, -0.27) * Basis(Vector3.RIGHT, -0.24))
 	_cushion(k, Vector3(0.64, 0.674, 0.005), Vector3(0.34, 0.34, 0.185), CREAM, Basis(Vector3.BACK, 0.31))
 	_pin(k, Vector3(0.64, 0.68, 0.094), 0.035, BRASS)
@@ -814,6 +816,8 @@ static func sample(kind: String) -> ArrayMesh:
 				_roses(k)
 			"hot_tub", "frog_pond":
 				_water(k, kind)
+		if kind in Pieces.PLUMP:
+			k.soften()
 	)
 
 

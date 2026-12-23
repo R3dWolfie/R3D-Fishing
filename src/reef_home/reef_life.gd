@@ -227,6 +227,12 @@ func _spoil(block: Block) -> void:
 	block.dirty = true
 
 
+## How much of a lamp's light is left beside the sun that comes down to it. With both at full
+## a white rabbit was only a white spot.
+static func daytime(high: float) -> float:
+	return lerpf(1.0, 0.35, clampf(Clock.sun() * exp(high * 0.025), 0.0, 1.0))
+
+
 ## How bright the lamps of a room are, also of one that is just being drawn again.
 func glow(id: int) -> float:
 	return BRIGHT if _bright.get(id, false) else DIM
@@ -548,13 +554,15 @@ func _process(delta: float) -> void:
 		if p == null:
 			continue
 		var share := glow(id)
-		if absf(float(p.parts.get("glowing", 0.0)) - share) < 0.01:
+		var by_day := daytime(p.at().y)
+		if absf(float(p.parts.get("glowing", 0.0)) - share) < 0.01 and absf(float(p.parts.get("by_day", -1.0)) - by_day) < 0.03:
 			continue
+		p.parts["by_day"] = by_day
 		# Rooms change in one go: their light is part of the mesh.
 		var now := share
 		p.parts["glowing"] = now
 		for light: OmniLight3D in p.parts.get("reef_lights", []):
-			light.light_energy = float(light.get_meta("full", 1.0)) * now
+			light.light_energy = float(light.get_meta("full", 1.0)) * now * by_day
 		tint(p)
 		for mi: Node in p.node.get_children():
 			if mi.has_meta("reef_shell"):

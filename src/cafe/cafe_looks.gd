@@ -153,6 +153,14 @@ static func shell_badge(lit: bool) -> ArrayMesh:
 	return _cached("badge%s" % lit, func(k: MeshKit) -> void: scallop(k, Vector3.ZERO, 0.062, 0.012, GOLD if lit else Color("cdbb9e")))
 
 
+## The little board for what's special about tonight, on two strings under the paddle.
+static func evening_board() -> ArrayMesh:
+	return _cached("evening_board", func(k: MeshKit) -> void:
+		for x: float in [-0.2, 0.2]:
+			k.rod(Vector3(x, 0.15, 0), Vector3(x, 0.05, 0), 0.009, 0.009, 5, CREAM.darkened(0.12))
+		_plank(k, Vector3.ZERO, Vector3(0.80, 0.15, 0.045), 0.07, BARK))
+
+
 static func _board(k: MeshKit) -> void:
 	var turn := Basis(Vector3.RIGHT, LEAN)
 	var mid := Vector3(0, 0.80, 0.05)

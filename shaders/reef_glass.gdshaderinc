@@ -57,6 +57,7 @@ void fragment() {
 	float across = at.x * 0.55 + at.y * 0.95 + at.z * 0.42;
 	float slide = smoothstep(0.86, 0.99, sin(across * 1.9 + 0.5 * sin(wave_time * 0.3 + at.x * 0.4) - wave_time * 0.24));
 	slide *= 1.0 - 0.85 * smoothstep(0.12, 0.6, edge);        // no hard ribbon where the glass turns away
+	slide *= mix(0.12, 1.0, clamp(daylight * exp(min(at.y, 0.0) * 0.03), 0.0, 1.0));        // it's sunlight: none at night or far down
 	float top = smoothstep(0.35, 0.95, abs(up.y));
 	float lit = mix(0.30, 1.0, clamp(daylight * 1.15, 0.0, 1.0));
 	vec3 glass = mix(vec3(0.30, 0.66, 0.66), vec3(0.86, 0.99, 0.96), clamp(edge * mix(0.9, 0.3, indoors) + slide * 0.55, 0.0, 1.0));

@@ -22,6 +22,9 @@ const OWN := {
 	"rhino": {"ears": "small", "tail": "cat", "pattern": "belly", "horns": "nose"}, "dragon": {"ears": "fins", "tail": "dragon", "pattern": "belly", "horns": "dragon"},
 	"human": {"ears": "human", "tail": "none", "pattern": "plain", "hair": "bob"},
 }
+## Seats with a back, and how far it is behind whoever sits there. Round people move up to make room.
+const BACKRESTS := {"chair": 0.18, "rocking_chair": 0.18, "bench": 0.27, "cove_chair": 0.19, "sofa": 0.27, "porch_swing": 0.29,
+	"deck_chair": 0.40, "tuck_bench": 0.16}
 ## Heads that are a little different.
 const HEADS := {"rabbit": Vector3(0.95, 1.0, 1.0), "fox": Vector3(1.03, 0.97, 1.0), "human": Vector3(0.94, 1.0, 0.96), "rhino": Vector3(1.0, 1.0, 1.04), "lion": Vector3(0.97, 0.98, 1.0)}
 
@@ -55,6 +58,8 @@ var _mouth := Node3D.new()
 var _back := Node3D.new()       # backpacks, capes and wings, so they can fold in
 var snug := {}                  # how they fit under the glass of a small ship, see SubSnug
 var snug_for: Array = []        # for which ship, seat and look that was worked out
+var backrest := INF             # what we lean against while sitting, see BACKRESTS
+var _slid := 0.0                # how far we moved up for it
 var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
 var _made: Array[MeshInstance3D] = []
 var _eye_line := 0.0
@@ -104,6 +109,15 @@ func get_snug(how: Dictionary) -> void:
 	if how != snug:
 		snug = how
 		_fold_in()
+
+
+## Sitting against something: no room for a bag, a cape or wings, and a round belly needs the space
+## in front. Snug says the same for players, who may sit on more than this.
+func lean_on(kind: String) -> void:
+	var to: float = BACKRESTS.get(kind, INF)
+	if to != backrest:
+		backrest = to
+		_back.visible = to == INF
 
 
 func _fold_in() -> void:
@@ -832,6 +846,10 @@ func _process(delta: float) -> void:
 	_body.position.y = lerpf(_body.position.y, 0.04 if riding else (0.5 if swimming else (absf(sin(_t)) * 0.07 * going if still else 0.0)), 1.0 - exp(-12.0 * delta))
 	if floating:
 		_body.position.y = 0.49 - recline * 0.21 + sin(Clock.now * 1.9) * 0.037
+	var room := clampf(fig.girth(0.41).y * SCALE - backrest, 0.0, 0.24) if sitting and backrest < INF else 0.0
+	if room > 0.0 or _slid > 0.0:
+		_slid = lerpf(_slid, room, 1.0 - exp(-12.0 * delta)) if absf(_slid - room) > 0.001 else room
+		_body.position.z = -_slid
 	# Short legs waddle.
 	_body.rotation.z = lerpf(_body.rotation.z, sin(_t) * 0.085 * going if still else 0.0, k)
 	var breath := sin(_clock * (1.3 if asleep else 2.1)) * (0.02 if asleep else 0.011)

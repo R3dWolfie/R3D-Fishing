@@ -664,11 +664,12 @@ func _dress_sign(p: Base.Piece, row: Dictionary) -> void:
 				badge.position = CafeLooks.SIGN_FACE + Vector3((-0.30 + 0.15 * i) * s, -0.205, 0.004 if s > 0.0 else -0.175)
 				badge.rotation.y = 0.0 if s > 0.0 else PI
 		if not CafeDays.title(shells).is_empty() and rec.get("open", false):
+			_drawn(row.root, CafeLooks.evening_board()).position = Vector3(0.06, 0.655, 0.02)
 			for s: float in [1.0, -1.0]:
 				var l := _label(row.root, CafeDays.title(shells), 44, 0.0021, Color("ffe3a1"))
 				l.outline_size = 10
 				l.outline_modulate = Color("5b4a63")
-				l.position = Vector3(0.06, 0.66, 0.03 * s)
+				l.position = Vector3(0.06, 0.66, 0.02 + 0.027 * s)
 				l.rotation.y = 0.0 if s > 0.0 else PI
 		var paddle := Node3D.new()
 		paddle.position = CafeLooks.PADDLE

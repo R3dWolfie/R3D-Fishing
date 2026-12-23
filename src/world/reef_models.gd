@@ -80,13 +80,15 @@ static func _branch(kit: MeshKit) -> void:
 		var a := i * 2.4
 		var out := Vector3(cos(a), 0, sin(a))
 		var joint := out * (0.24 + 0.13 * (i % 3)) + Vector3.UP * (0.6 + 0.21 * (i % 3))
-		kit.rod(out * 0.08, joint, 0.15, 0.09, 5, BASE)
+		kit.rod(out * 0.08, joint, 0.15, 0.09, 6, BASE, false)
+		kit.blob(joint, Vector3.ONE * 0.105, CREAM, 4, 6)             # knuckles, or the arms look sawn off
 		for j in 3:
 			var side := out.rotated(Vector3.UP, (j - 1) * 1.15)
 			var fork := joint + side * (0.25 + 0.1 * j) + Vector3.UP * (0.19 + 0.13 * (j % 2))
 			var tip := fork + side * 0.07 + Vector3.UP * (0.25 + 0.07 * (i % 2))
 			kit.rod(joint, fork, 0.08, 0.054, 5, CREAM, false)
-			kit.rod(fork, tip, 0.056, 0.023, 5, TIP)
+			kit.rod(fork, tip, 0.056, 0.042, 5, TIP, false)
+			kit.blob(tip, Vector3(0.047, 0.055, 0.047), TIP, 3, 5)
 
 
 static func _fan(kit: MeshKit) -> void:

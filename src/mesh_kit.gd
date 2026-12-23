@@ -128,7 +128,11 @@ func blob(center: Vector3, radii: Vector3, col: Color, rings := 5, sides := 7, w
 			if under.a > 0.0:
 				c = col.lerp(under, smoothstep(0.35, 0.75, (r + 0.5) / rings))
 				c.a = col.a
-			quad_out(grid[r][s], grid[r][n], grid[r + 1][n], grid[r + 1][s], c, center)
+			# Every other row leans the other way. Cut across the short side, or it gets jagged teeth.
+			if r % 2:
+				quad_out(grid[r][s], grid[r][n], grid[r + 1][n], grid[r + 1][s], c, center)
+			else:
+				quad_out(grid[r][n], grid[r + 1][n], grid[r + 1][s], grid[r][s], c, center)
 
 
 ## A body made of rings along Z. Each ring is [z, half_height, half_width, y_offset].
@@ -154,6 +158,30 @@ func loft(rings: Array, sides: int, top: Color, belly: Color, stripe := Color(0,
 		var other := Vector3(0, 0, rings[rings.size() / 2][0])
 		for s in sides:
 			tri_out(mid, loops[end][s], loops[end][(s + 1) % sides], top, other)
+
+
+## Turns faces that nearly lie in line into one round surface, for things you want to lean on.
+## Edges sharper than `most` stay edges. The shape itself stays as it is.
+func soften(most := 0.92) -> void:
+	var meet := {}
+	for i in verts.size():
+		var at := Vector3i((verts[i] * 2000.0).round())
+		if meet.has(at):
+			meet[at].append(i)
+		else:
+			meet[at] = PackedInt32Array([i])
+	var limit := cos(most)
+	var round_ := norms.duplicate()
+	for at: Vector3i in meet:
+		var here: PackedInt32Array = meet[at]
+		for i in here:
+			var own := norms[i]
+			var sum := Vector3.ZERO
+			for j in here:
+				if own.dot(norms[j]) > limit:
+					sum += norms[j]
+			round_[i] = sum.normalized()
+	norms = round_
 
 
 func commit() -> ArrayMesh:

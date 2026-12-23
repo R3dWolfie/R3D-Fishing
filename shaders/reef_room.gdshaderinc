@@ -51,6 +51,8 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	float sun = daylight * exp(at.y * 0.045) * smoothstep(-0.2, 0.9, up.y);
-	EMISSION = c * glow * glow_strength * lamps
-		+ c * vec3(0.72, 1.0, 0.94) * caustic(at.xz) * sun * 0.95;
+	// By day, near the surface, a lamp is a warm spot of colour. Burning full it was only white.
+	float dim = mix(1.0, 0.42, clamp(daylight * exp(at.y * 0.025), 0.0, 1.0));
+	EMISSION = c * glow * glow_strength * lamps * dim
+		+ c * vec3(0.72, 1.0, 0.94) * caustic(at.xz) * sun * 0.8;
 }

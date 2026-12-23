@@ -311,6 +311,7 @@ static func feet_out(c: Critter, down := 1.38) -> void:
 ## long as somebody sits there.
 static func lean_back(c: Critter) -> void:
 	c._tail.visible = false
+	c._back.visible = false          # bags, capes and wings hang here since they fold up in a submarine
 	if not c.look.wear.has("back") or c.seen == Critter.Seen.INSIDE:
 		return
 	for mi in _worn_on(c, c._body):

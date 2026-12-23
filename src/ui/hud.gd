@@ -481,18 +481,25 @@ func _prompts() -> void:
 	_build_hint.text = "\n".join(lines)
 	# A second line ran over the hotbar: both go up by one instead.
 	var up := -27.0 * maxi(0, lines.size() - 1)
-	for l: Label in [_build_hint, _hot_name]:
-		l.offset_top = up
-		l.offset_bottom = up
+	# The name of what you took in hand goes over them, not across them.
+	for row: Array in [[_build_hint, up], [_hot_name, up * 2.0]]:
+		row[0].offset_top = row[1]
+		row[0].offset_bottom = row[1]
 	# In a narrow window the upper line would then lie on the air bar, so it moves aside.
 	var free := (_root.size.x - _build_hint.get_minimum_size().x) * 0.5
 	_build_hint.offset_left = 2.0 * maxf(0.0, AIR_BAR_END - free) if up < 0.0 and (me.swimming or me.oxygen < Save.tank_seconds() - 0.5) else 0.0
 
 
+## Pause and settings lie over the lower half of the hotbar in a big window.
+func _menu_up() -> bool:
+	var menu: Menu = get_parent().get("menu")
+	return menu != null and menu._root.visible
+
+
 ## The hotbar: nine places, the one you hold stands out, its name shows for a moment.
 func _tools(delta: float) -> void:
 	# A window with the hotbar in it covers half of this one.
-	_hotbar.visible = panels.kind.is_empty()
+	_hotbar.visible = panels.kind.is_empty() and not _menu_up()
 	_hot_left -= delta
 	_hot_name.modulate.a = clampf(_hot_left * 2.5, 0.0, 1.0)
 	var now := "%d %s %d %s" % [Save.hot, world.me.held, world.me.can_water, Save.hotbar]

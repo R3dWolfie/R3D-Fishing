@@ -1319,6 +1319,7 @@ func _process(delta: float) -> void:
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		var inside := ship != null and ship.in_cabin(ship.rider(id))
 		_critter.sitting = sitting or dive.ring > 0 or dive.resting or ship != null and not deck.up and ship.sits(ship.rider(id))
+		_critter.lean_on(_seat_kind())
 		_critter.scale = Vector3.ONE * (ship.size_of(ship.rider(id)) if ship != null else 1.0)
 		_critter.position.y = Ship.CUSHION if inside else (0.37 if in_hammock() else 0.0)
 		if ship != null and ship.dives():
@@ -1337,6 +1338,14 @@ func _process(delta: float) -> void:
 		if swimming and global_position.y < -1.5:
 			world.sealife.call_out(eye())
 	_draw_line()
+
+
+## What we're sitting on, as everybody knows it.
+func _seat_kind() -> String:
+	if not sitting:
+		return ""
+	var on: Base.Piece = world.base.pieces.get(world.together.snug.row_of(id))
+	return on.kind if on != null else ""
 
 
 ## Our own body under our own eyes, for when we look down, and the shadow it throws.
@@ -1369,6 +1378,8 @@ func _stand(delta: float, ship: Ship) -> void:
 	_critter.visible = not (swimming and not dive.weighted and dive.ring == 0 and dive.bell == 0 or asleep or Controls.clean or riding != null or ship != null and not seated and not afoot)
 	_critter.sitting = seated or mounted or dive.ring > 0 or dive.bell != 0
 	_shadow.sitting = _critter.sitting
+	for c: Critter in [_critter, _shadow]:
+		c.lean_on(_seat_kind())
 	_shadow.floating = dive.ring > 0
 	_shadow.gripping = dive.friend_ring != 0
 	_critter.floating = _shadow.floating

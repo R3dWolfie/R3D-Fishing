@@ -321,8 +321,14 @@ static func _fin(s: Soft, side: float) -> void:
 			var across := (j - 3) / 3.0
 			line.append(Vector3(side * (0.02 + 0.62 * t), -0.10 * t * t - 0.035 * absf(across) + 0.03 * sin(t * PI), across * wide + 0.05 * t))
 		rows.append(line)
-	s.sheet(rows, func(i: int, j: int) -> Color: return _leaf_tone.lightened(0.05 + 0.10 * float((i + absi(j - 3)) % 2)), Vector3(0.3 * side, -1.0, 0), false, true)
+	s.sheet(rows, func(_i: int, j: int) -> Color: return _leaf_tone.lightened(0.14 - 0.045 * absf(j - 2.5)), Vector3(0.3 * side, -1.0, 0), false, true)
 	s.limb(Vector3(-0.03 * side, 0, 0), Vector3(0.56 * side, -0.075, 0.045), 0.026, 0.008, Color("c9cf7a"), true, 7)
+	for i in [2, 4, 6]:                                # side veins, each out to a tooth of the edge
+		for j: int in [0, 6]:
+			var to: Vector3 = rows[i + 2][j].lerp(rows[i + 2][3], 0.12)
+			var by: Vector3 = rows[i + 1][5 if j else 1].lerp(rows[i + 1][4 if j else 2], 0.5)
+			s.limb(rows[i][3], by, 0.010, 0.008, Color("b9cf78"), false, 5)
+			s.limb(by, to, 0.008, 0.004, Color("b9cf78"), false, 5)
 	s.ball(Vector3.ZERO, Vector3(0.085, 0.085, 0.10), BRASS, Basis.IDENTITY, 8)
 
 

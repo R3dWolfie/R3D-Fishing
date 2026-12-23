@@ -3,6 +3,7 @@ class_name ReefLooks
 ## floors, a round belly underneath. Every shape is made once and kept, by which sides are
 ## open, so a big home shares its meshes.
 
+const FLOOR := 0.012               # the boards, hardly higher than where feet and rugs are, or both sink in
 const COPPER := Color("d98850")
 const BRASS := Color("edbb75")
 const ENAMEL := Color("5d9a92")          # plates from the ferry, painted
@@ -393,7 +394,7 @@ static func _border(s: Soft, at: PackedVector2Array, out: PackedVector2Array, cl
 	for j in at.size():
 		skirt.append(_up(at[j] - out[j] * 0.105, 0.07))
 	bar(s, skirt, 0.055, trimmed(CREAM), closed, 6)
-	for band: Array in [[0.17, 0.40, 0.036, BOARD_DARK.darkened(0.14)], [0.435, 0.475, 0.037, BRASS]]:
+	for band: Array in [[0.17, 0.40, FLOOR + 0.004, BOARD_DARK.darkened(0.14)], [0.435, 0.475, FLOOR + 0.005, BRASS]]:
 		for j in (at.size() if closed else at.size() - 1):
 			var k := (j + 1) % at.size()
 			_quad(s, _up(at[j] - out[j] * band[0], band[2]), _up(at[k] - out[k] * band[0], band[2]), _up(at[k] - out[k] * band[1], band[2]), _up(at[j] - out[j] * band[1], band[2]), Vector3.UP, plain(band[3]))
@@ -405,7 +406,7 @@ static func _star(s: Soft, size: float) -> void:
 		for i in 40:
 			var a := Vector2.from_angle(TAU * i / 40.0) * size
 			var b := Vector2.from_angle(TAU * (i + 1) / 40.0) * size
-			_quad(s, _up(a * ring[0], 0.038), _up(b * ring[0], 0.038), _up(b * ring[1], 0.038), _up(a * ring[1], 0.038), Vector3.UP, plain(ring[2]))
+			_quad(s, _up(a * ring[0], FLOOR + 0.006), _up(b * ring[0], FLOOR + 0.006), _up(b * ring[1], FLOOR + 0.006), _up(a * ring[1], FLOOR + 0.006), Vector3.UP, plain(ring[2]))
 	for i in 16:
 		var a := TAU * i / 16.0
 		var long := 0.8 if i % 2 == 0 else 0.5
@@ -413,11 +414,11 @@ static func _star(s: Soft, size: float) -> void:
 		for side: float in [-1.0, 1.0]:
 			var waist := Vector2.from_angle(a + side * PI / 16.0) * size * 0.27
 			var tone: Color = [SEA, CORAL][(i / 2) % 2] if i % 2 == 0 else CREAM
-			_face(s, _up(Vector2.ZERO, 0.039), _up(waist, 0.039), _up(tip, 0.039), Vector3.UP, Vector3.UP, Vector3.UP, plain(tone.lightened(0.12) if side > 0.0 else tone.darkened(0.08)))
+			_face(s, _up(Vector2.ZERO, FLOOR + 0.007), _up(waist, FLOOR + 0.007), _up(tip, FLOOR + 0.007), Vector3.UP, Vector3.UP, Vector3.UP, plain(tone.lightened(0.12) if side > 0.0 else tone.darkened(0.08)))
 	for i in 20:
 		var a := Vector2.from_angle(TAU * i / 20.0) * size * 0.14
 		var b := Vector2.from_angle(TAU * (i + 1) / 20.0) * size * 0.14
-		_face(s, _up(Vector2.ZERO, 0.04), _up(a, 0.04), _up(b, 0.04), Vector3.UP, Vector3.UP, Vector3.UP, plain(BRASS))
+		_face(s, _up(Vector2.ZERO, FLOOR + 0.008), _up(a, FLOOR + 0.008), _up(b, FLOOR + 0.008), Vector3.UP, Vector3.UP, Vector3.UP, plain(BRASS))
 
 
 ## Shells, stars and beads on strings, to hang where ways cross. It turns by itself.
@@ -543,7 +544,7 @@ static func pod_floor(pod: ReefShape.Pod, gone: int, flat: bool, tier: int, star
 				_border(s, at, out, closed)
 		_belly(s, loop, pod.inside, gone, flat, tier)
 		_fillings(pod, func(arc: PackedVector2Array, to: Vector2, corner: Vector2) -> void:
-			_patch(s, arc, corner, func(_q: Vector2) -> float: return 0.03, Vector3.UP, plain(BOARD.darkened(0.06)))
+			_patch(s, arc, corner, func(_q: Vector2) -> float: return FLOOR, Vector3.UP, plain(BOARD.darkened(0.06)))
 			if gone < 2:
 				var out := PackedVector2Array()
 				for p in arc:
@@ -569,7 +570,7 @@ static func _boards(s: Soft, reach: Callable, half: float, count: int) -> void:
 				var z1: float = reach.call(x1, side)
 				if z0 < 0.02 or z1 < 0.02:
 					continue
-				_quad(s, Vector3(x0, 0.03, 0), Vector3(x1, 0.03, 0), Vector3(x1, 0.03, z1 * side), Vector3(x0, 0.03, z0 * side), Vector3.UP, col)
+				_quad(s, Vector3(x0, FLOOR, 0), Vector3(x1, FLOOR, 0), Vector3(x1, FLOOR, z1 * side), Vector3(x0, FLOOR, z0 * side), Vector3.UP, col)
 				_quad(s, Vector3(x0 - 0.03, 0.004, 0), Vector3(x1 + 0.03, 0.004, 0), Vector3(x1 + 0.03, 0.004, z1 * side), Vector3(x0 - 0.03, 0.004, z0 * side), Vector3.UP, plain(GROOVE))
 
 
@@ -581,7 +582,7 @@ static func _round_boards(s: Soft, at: PackedVector2Array, hole: float) -> void:
 		if a.length() < hole + 0.03 and b.length() < hole + 0.03:
 			continue
 		var col := plain([BOARD, BOARD_DARK.lightened(0.16), BOARD.darkened(0.05)][j % 3])
-		_quad(s, _up(a, 0.03), _up(b, 0.03), _up(b.normalized() * hole, 0.03), _up(a.normalized() * hole, 0.03), Vector3.UP, col)
+		_quad(s, _up(a, FLOOR), _up(b, FLOOR), _up(b.normalized() * hole, FLOOR), _up(a.normalized() * hole, FLOOR), Vector3.UP, col)
 
 
 ## The round underside. Flat where another room lies below: that's its ceiling.
@@ -768,7 +769,7 @@ static func dome_floor(gone: int, tier: int) -> ArrayMesh:
 						var far := [ReefShape.dome_reach(x0), ReefShape.dome_reach(x1)]
 						var z: Array[float] = [clampf(mid.y - 1.5, -far[0], far[0]), clampf(mid.y - 1.5, -far[1], far[1]), clampf(mid.y + 1.5, -far[1], far[1]), clampf(mid.y + 1.5, -far[0], far[0])]
 						var col := plain([BOARD, BOARD_DARK.lightened(0.16), BOARD.darkened(0.05)][i % 3])
-						_quad(s, Vector3(x0, 0.03, z[0]), Vector3(x1, 0.03, z[1]), Vector3(x1, 0.03, z[2]), Vector3(x0, 0.03, z[3]), Vector3.UP, col)
+						_quad(s, Vector3(x0, FLOOR, z[0]), Vector3(x1, FLOOR, z[1]), Vector3(x1, FLOOR, z[2]), Vector3(x0, FLOOR, z[3]), Vector3.UP, col)
 						_quad(s, Vector3(x0 - 0.03, 0.004, z[0]), Vector3(x1 + 0.03, 0.004, z[1]), Vector3(x1 + 0.03, 0.004, z[2]), Vector3(x0 - 0.03, 0.004, z[3]), Vector3.UP, plain(GROOVE))
 						if gone != 0:
 							_quad(s, Vector3(x0 - 0.03, -0.14, z[0]), Vector3(x1 + 0.03, -0.14, z[1]), Vector3(x1 + 0.03, -0.14, z[2]), Vector3(x0 - 0.03, -0.14, z[3]), Vector3.DOWN, frame_color(tier).lerp(GROOVE, 0.25))
