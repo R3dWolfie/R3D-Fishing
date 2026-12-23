@@ -21,9 +21,9 @@ const WANTS := {
 }
 ## On the Willow nothing hangs on the walls, so a window does instead.
 const WANTS_ABOARD := {"walls": "a window"}
-const LIGHTS := NeighbourRoom.LIGHTS + ["paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP]
+const LIGHTS := NeighbourRoom.LIGHTS + ["paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP, SeaPower.JELLY]
 const TABLES := ["cove_table", "table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
-const FIRES := ["fireplace", "stove", DeepData.KETTLE]
+const FIRES := ["fireplace", "stove", DeepData.KETTLE, SeaPower.BASKET]
 const SOFT := ["rug", "cushion_table", "deck_rug", "floor_cushions"]
 const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",
 	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign"]
@@ -85,6 +85,8 @@ static func of_bed(base: Base, bed: Base.Piece) -> Dictionary:
 	var room := _rooms._inside(NeighbourRoom.cell_at(bed.pos))
 	var answer := {"room": room.why not in OPEN, "have": {}}
 	if answer.room:
+		if bed.pos.y < 0.0 and base.world != null and base.world.springs.warms(bed.pos):
+			answer.have["fire"] = true         # a warm spring by the wall does what a stove does
 		for cell: Vector3i in room.cells:
 			for p: Base.Piece in _rooms.free.get(cell, []):
 				for comfort: String in given(p.kind, p.data):

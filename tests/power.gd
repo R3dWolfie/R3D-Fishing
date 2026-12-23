@@ -316,7 +316,8 @@ func _power_picker() -> void:
 				spills.append(words.text)
 	var all := true
 	for kind: String in PowerLooks.NEW:
-		all = all and names.has(Pieces.LIST[kind].name)
+		if Pieces.LIST[kind].has("tab"):          # the old big jar only stands in older worlds
+			all = all and names.has(Pieces.LIST[kind].name)
 	check(frame.size == Vector2(900, 600) and all and spills.is_empty(), "all power cards fit the 900×600 picker %s" % [spills])
 	panels.close()
 
@@ -351,8 +352,8 @@ func _host() -> void:
 	world.lurker.set_physics_process(false)
 	me().teleport(_at(-0.7, 1.8))
 	stock({"plank": 20, "copper": 12, "gear": 4, "glass": 8, "rope": 5, "wood": 6})
-	check(b.build("hand_crank", Vector3i.ZERO, 0, _at(0), 0.0) == "Build this near a workbench or printer", "power pieces need an assembly bench")
-	check(b.build("workbench", Vector3i.ZERO, 0, _at(0, -4.0), 0.0).is_empty(), "host builds an assembly bench")
+	check(b.why_not("hand_crank", Vector3i.ZERO, 0, _at(0), 0.0).is_empty(), "a crank goes anywhere, no bench needed")
+	check(b.build("workbench", Vector3i.ZERO, 0, _at(0, -4.0), 0.0).is_empty(), "host builds a bench")
 	check(b.build("hand_crank", Vector3i.ZERO, 0, _at(0), 0.0).is_empty(), "host builds a crank")
 	await wait(0.45)
 	check(b.build("spark_jar", Vector3i.ZERO, 0, _at(0, -2.0), 0.0).is_empty(), "host builds a jar")

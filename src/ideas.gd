@@ -8,7 +8,7 @@ static var LIST := {
 	"first_sparks": {"name": "First sparks", "about": "Machines work faster on sparks, and lamps light up", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp"], "tip": "Build a hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
 	"sun_sparks": {"name": "Sun flowers", "about": "Sparks from the sun by day, lamps that wait for dusk", "price": 250, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 0), "pieces": ["sunflower_panel", "dusk_sensor", "petal_lamp"], "tip": "Sun flowers fill your jars by day. A dusk sensor turns the lamps on at night"},
 	"wind_sparks": {"name": "Cloth sails", "about": "Sparks from any breeze, and a switch for the grid", "price": 340, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["sail_wheel", "power_switch", "string_lights"], "tip": "A sail wheel turns in any breeze. A switch turns the whole grid off and on"},
-	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide on the sea floor, and a big jar", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "spark_bank"], "tip": "Tide wheels go on the sea floor, deeper is better. Run a cable up to a post"},
+	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide, and a jar for the whole night", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "granny_jar"], "tip": "Tide wheels go on the sea floor by your rooms. Deeper is better"},
 	"home_sparks": {"name": "Garden sparks", "about": "A pump that waters dry crops, and a music box", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"], "tip": "The pump waters dry crops from a barrel within 9 m. The music box plays on sparks"},
 	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window", "round_window", "glass_wall", "skylight"]},
@@ -54,6 +54,7 @@ static func _static_init() -> void:
 	LIST.merge(Greenhouse.IDEAS)
 	LIST.merge(Baking.IDEAS)
 	LIST.merge(SparkMill.IDEAS)
+	LIST.merge(SeaPower.IDEAS)
 	LIST.merge(Orchard.IDEAS)
 	LIST.merge(FarmStand.IDEAS)
 	LIST.merge(TidyData.IDEAS)

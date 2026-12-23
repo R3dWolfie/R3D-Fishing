@@ -2,12 +2,14 @@ class_name PowerWords
 ## What a spark piece or a station says when you look at it: running by hand or on
 ## sparks, why it isn't, and its grid at a glance. Only reads what every player has.
 
-const NO_GRID := "Not on a grid. Put a crank, jar or cable post beside it"
+const NO_GRID := "No sparks here yet. Put something that makes them close by"
 const HUB := ["hand_crank", "sunflower_panel", "sail_wheel", "tide_wheel", "turbine", "spark_jar", "spark_bank", "wire_post", "power_switch", "dusk_sensor", DeepData.KETTLE]
 
 
 ## For pieces known by name: the name and how it's doing.
 static func title(power: Power, p: Base.Piece) -> String:
+	if SeaPower.PIECES.has(p.kind):
+		return SeaWords.title(power, p)
 	var words: String = Pieces.LIST[p.kind].name
 	var state := ""
 	match p.kind:
@@ -30,6 +32,10 @@ static func hint(power: Power, p: Base.Piece) -> String:
 	var spec: Dictionary = Power.KINDS.get(p.kind, {})
 	var lines := PackedStringArray()
 	var own := ""
+	if spec.get("room", false):
+		return ""                     # you look at walls all day
+	if SeaPower.PIECES.has(p.kind):
+		return SeaWords.own(power, p, grid)
 	if spec.has("speed"):
 		own = station(power, p)
 	elif p.kind == "hand_crank":
@@ -75,6 +81,8 @@ static func station(power: Power, p: Base.Piece) -> String:
 		var why := _why_dark(power, grid)
 		if busy and why:
 			return "%s. %s" % [hand, why]
+		if busy and row.y <= 0:
+			return "%s. It rests so the lamps last" % hand
 		return "On a grid: %s%s as fast while it has sparks" % ["runs by itself, " if alone else "", fast]
 	if not Ideas.has("first_sparks"):
 		return "%s. The First sparks idea %s%s as fast" % [hand, "lets it run alone, " if alone else "makes it ", fast]
@@ -216,6 +224,8 @@ static func _some(n: int, thing: String) -> String:
 		return ("an " if thing.left(1) in ["a", "e", "i", "o", "u"] else "a ") + thing
 	if thing.ends_with("s"):
 		return "%d %s" % [n, thing]
+	if thing.ends_with("leaf"):
+		return "%d %sves" % [n, thing.trim_suffix("f")]
 	return "%d %s%s" % [n, thing, "es" if thing.ends_with("ch") or thing.ends_with("sh") or thing.ends_with("x") else "s"]
 
 

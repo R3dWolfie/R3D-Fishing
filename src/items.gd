@@ -205,6 +205,7 @@ static func _static_init() -> void:
 	DeepData.install(LIST)
 	DeckData.install_items(LIST)
 	SubFittings.install(LIST)
+	SeaPower.install(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -226,6 +227,7 @@ static func add_bait_recipes() -> void:
 	RECIPES.append(RacePieces.CUP_RECIPE) # Keep the indices of the earlier recipes.
 	RECIPES.append_array(DiveGear.RECIPES)
 	RECIPES.append_array(ShipLooks.RECIPES)
+	RECIPES.append_array(SeaPower.RECIPES)
 
 
 ## Garden days in good conditions. Mods may still give a duration in seconds.

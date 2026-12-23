@@ -9,6 +9,8 @@ var _bag: Label
 var _feed := VBoxContainer.new()
 var _prompt: Label
 var _note: Label
+const AIR_BAR_END := 312.0       # and room for the dark box behind words
+var _side: Label                 # what a spark piece says about its grid, out of the way
 var _note_left := 0.0
 var _cast_tip := false
 var _gauges := Gauges.new()
@@ -68,6 +70,13 @@ func _ready() -> void:
 
 	_prompt = _centered(UiKit.label("", 26), 0.62)
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# On the right over the prompt's line, growing upwards: below it ran into the air bar and the keys.
+	_side = _centered(UiKit.label("", 17), 0.603)
+	_side.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_side.anchor_left = 1.0
+	_side.offset_left = -290
+	_side.offset_right = -26
+	_side.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_note = _centered(UiKit.label("", 30, UiKit.GOLD), 0.3)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.offset_left = 110
@@ -226,7 +235,7 @@ func finish() -> void:
 
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
-	return [_prompt, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label) + _pickup_box.get_children()
+	return [_prompt, _side, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label) + _pickup_box.get_children()
 
 
 func note(text: String, seconds := 2.0) -> void:
@@ -422,6 +431,7 @@ func _process(delta: float) -> void:
 func _prompts() -> void:
 	var me := world.me
 	_prompt.text = ""
+	_side.text = ""
 	_build_hint.text = ""
 	if panels.kind or Controls.menu_open or me.frozen:
 		return
@@ -432,8 +442,7 @@ func _prompts() -> void:
 		panels.open("map")
 		return
 	_prompt.text = Controls.say(me.hands.prompt)
-	if me.hands.power_hint:
-		_prompt.text += ("\n" if _prompt.text else "") + me.hands.power_hint
+	_side.text = me.hands.power_hint if _pickup_box.get_child_count() == 0 else ""      # what you just got goes there
 	var lines := PackedStringArray()
 	var b := me.hands.builder
 	if me.held == "hammer" and b.kind and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):
@@ -455,8 +464,14 @@ func _prompts() -> void:
 	if Settings.now.build_help and me.hands.keys:
 		lines.append(Controls.say(me.hands.keys))
 	_build_hint.text = "\n".join(lines)
-	_hot_name.anchor_top = 0.785 if lines.size() < 2 else 0.74
-	_hot_name.anchor_bottom = _hot_name.anchor_top
+	# A second line ran over the hotbar: both go up by one instead.
+	var up := -27.0 * maxi(0, lines.size() - 1)
+	for l: Label in [_build_hint, _hot_name]:
+		l.offset_top = up
+		l.offset_bottom = up
+	# In a narrow window the upper line would then lie on the air bar, so it moves aside.
+	var free := (_root.size.x - _build_hint.get_minimum_size().x) * 0.5
+	_build_hint.offset_left = 2.0 * maxf(0.0, AIR_BAR_END - free) if up < 0.0 and (me.swimming or me.oxygen < Save.tank_seconds() - 0.5) else 0.0
 
 
 ## The hotbar: nine places, the one you hold stands out, its name shows for a moment.

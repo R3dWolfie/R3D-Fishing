@@ -3,6 +3,7 @@ extends Node3D
 ## The host accounts in sparks. Rates are sparks per second.
 
 const REACH := 7.5
+const SEA_REACH := 15.0            # from the sea floor outside to a room
 const WIRE_REACH := 16.0
 const USE_REACH := 4.8
 const END_REACH := 8.5
@@ -49,7 +50,24 @@ static var KINDS := {
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
 	TidyData.CRAB: TidyData.POWER,
 	HazelDock.KIND: HazelDock.POWER,
+	# A home on the sea floor: src/sea_power/.
+	SeaPower.LEAF: SeaPower.KINDS.sun_leaf,
+	SeaPower.CAP: SeaPower.KINDS.spring_cap,
+	SeaPower.POT: SeaPower.KINDS.scrap_pot,
+	SeaPower.GRANNY: SeaPower.KINDS.granny_jar,
+	SeaPower.POCKET: SeaPower.KINDS.pocket_jar,
+	SeaPower.DIAL: SeaPower.KINDS.home_dial,
+	SeaPower.JELLY: SeaPower.KINDS.jelly_lamp,
+	SeaPower.BASKET: SeaPower.KINDS.warm_basket,
+	SeaPower.FISH: SeaPower.KINDS.bubble_fish,
+	# A room under water carries sparks to everything in it and to the rooms beside it, and
+	# its own light shines brighter on them. So a generator near the house is all it takes.
+	"pod": SeaPower.ROOM,
 }
+## When the jars run low the last of them is for lamps, air and warmth: machines and
+## music only get what is made right now. SeaPower.rank says who is what.
+const SAVE_AT := 0.15
+const SAVE_TILL := 0.25
 
 class Grid:
 	var id := 0
@@ -63,6 +81,7 @@ class Grid:
 	var capacity := 0.0
 	var made := 0.0
 	var wanted := 0.0
+	var outside := 0.0                # what code-driven consumers asked for since the last step
 	var open := true
 	var dark := true
 
@@ -74,9 +93,11 @@ var _grid_of := {}
 var _islands := {}
 var _routes: Array[Array] = []    # [from island, to island, wire], tips first
 var _degree := {}
-var _benches: Array[Base.Piece] = []
 var _solar := {}
 var _tide := {}
+var _leaf := {}                   # sun leaf -> the share of the light that reaches it
+var _warm := {}                   # spring cap -> what its spring gives
+var _saving := {}                 # grid ID -> machines are resting for the lamps
 var _farms := {}
 var _wet_work := {}
 var _cranks := {}                 # peer -> [piece, expiry]
@@ -116,10 +137,9 @@ func _ready() -> void:
 func clear() -> void:
 	if _active == self:
 		_active = null
-	for map: Dictionary in [devices, wires, _grids, _grid_of, _islands, _degree, _solar, _tide, _farms, _wet_work, _cranks, _last_action, _last_pulse, _spent, _rate, _speeds, _meters, _totals, _flow, _hung, _balances, _last_made, _sounds]:
+	for map: Dictionary in [devices, wires, _grids, _grid_of, _islands, _degree, _solar, _tide, _leaf, _warm, _saving, _farms, _wet_work, _cranks, _last_action, _last_pulse, _spent, _rate, _speeds, _meters, _totals, _flow, _hung, _balances, _last_made, _sounds]:
 		map.clear()
 	_routes.clear()
-	_benches.clear()
 	_flow_dirty = false
 	_batch.multimesh = null
 	_elapsed = 0.0
@@ -165,17 +185,6 @@ func forget_peer(peer: int) -> void:
 
 func invalidate() -> void:
 	_dirty = true
-
-
-func can_assemble(at: Vector3) -> bool:
-	if Rules.on("free_building"):
-		return true
-	if _dirty:
-		rebuild()
-	for bench: Base.Piece in _benches:
-		if bench.pos.distance_squared_to(at) < Base.NEARBY * Base.NEARBY:
-			return true
-	return false
 
 
 static func _root(parents: Dictionary, id: int) -> int:
@@ -234,15 +243,14 @@ func rebuild() -> void:
 	_degree.clear()
 	_solar.clear()
 	_tide.clear()
+	_leaf.clear()
+	_warm.clear()
 	_farms.clear()
 	_totals.clear()
 	_spent.clear()
-	_benches.clear()
 	for p: Base.Piece in base.pieces.values():
 		if KINDS.has(p.kind):
 			devices[p.id] = p
-		if p.kind in ["workbench", "printer"]:
-			_benches.append(p)
 	for id: int in _meters.keys():
 		if not devices.has(id):
 			_meters.erase(id)
@@ -295,6 +303,7 @@ func rebuild() -> void:
 					for other: int in buckets.get(Vector3i(x, y, z), []):
 						if other != id and p.pos.distance_squared_to(devices[other].at()) < Base.POWER_REACH * Base.POWER_REACH:
 							_join(members, id, other)
+	_through_walls(members, ids)
 	for id: int in ids:
 		_islands[id] = _root(members, id)
 
@@ -344,6 +353,7 @@ func rebuild() -> void:
 			grid.capacity += spec.store
 			var charge := float(p.data.get("sparks", 0.0))
 			p.data["sparks"] = clampf(charge, 0.0, spec.store) if is_finite(charge) else 0.0
+			grid.charge += p.data.sparks
 		if spec.has("draw"):
 			grid.sinks.append(id)
 		if spec.has("control"):
@@ -354,6 +364,10 @@ func rebuild() -> void:
 			var at := p.pos + Vector3.UP
 			var depth := base._still_water(at) - at.y
 			_tide[id] = tide_at(at, depth)
+		if p.kind == SeaPower.LEAF and multiplayer.is_server():
+			_leaf[id] = SeaPower.leaf_share(base, p.pos)
+		if p.kind == SeaPower.CAP and multiplayer.is_server():
+			_warm[id] = base.world.springs.power_at(p.pos)
 		if p.kind == "garden_pump" and multiplayer.is_server():
 			_farms[id] = [[], []]
 	if not _farms.is_empty():
@@ -372,6 +386,41 @@ func rebuild() -> void:
 	for id: int in ids:
 		if PowerLooks.BULBS.has(devices[id].kind):
 			_bulb(devices[id])
+
+
+## Under water a room's wall is no wall to sparks, and the sea carries them a bit further:
+## whatever stands outside on the sea floor shares with the rooms within SEA_REACH.
+func _through_walls(members: Dictionary, ids: Array) -> void:
+	var indoors := {}
+	var outside: Array[int] = []
+	for id: int in ids:
+		var at: Vector3 = devices[id].at()
+		if at.y > -0.3:
+			continue
+		if base.is_room(Pieces.cell_of(at + Vector3.UP * 0.2)):
+			indoors.get_or_add(_bucket(at), []).append(id)
+		else:
+			outside.append(id)
+	if indoors.is_empty():
+		return
+	var far := ceili(SEA_REACH / REACH)
+	for id: int in outside:
+		var at: Vector3 = devices[id].at()
+		var k := _bucket(at)
+		for x in range(-far, far + 1):
+			for y in range(-far, far + 1):
+				for z in range(-far, far + 1):
+					for other: int in indoors.get(k + Vector3i(x, y, z), []):
+						if at.distance_squared_to(devices[other].at()) <= SEA_REACH * SEA_REACH:
+							_join(members, id, other)
+
+
+## Would something standing here share its sparks with a room?
+func reaches_room(at: Vector3) -> bool:
+	for p: Base.Piece in devices.values():
+		if at.distance_squared_to(p.at()) <= SEA_REACH * SEA_REACH and base.is_room(Pieces.cell_of(p.at() + Vector3.UP * 0.2)):
+			return true
+	return false
 
 
 func _route(root: int, branches: Dictionary) -> void:
@@ -457,6 +506,7 @@ func step(seconds: float, time: float, publish := true) -> void:
 	_rate.clear()
 	var hands := _hands_on_cranks()
 	var sun := Clock.sun(time)
+	var under_rain := SeaPower.leaf_weather(time)
 	var crew := {}
 	for who: Player in base.world.players.values():
 		if not who.asleep and not who.frozen:
@@ -470,6 +520,7 @@ func step(seconds: float, time: float, publish := true) -> void:
 		grid.wanted = 0.0
 		grid.open = true
 		grid.dark = true
+		var pots: Array[int] = []
 		for id: int in grid.controls:
 			var p: Base.Piece = devices[id]
 			if p.kind == "power_switch":
@@ -484,28 +535,45 @@ func step(seconds: float, time: float, publish := true) -> void:
 				"sunflower_panel": output *= maxf(0.0, sun) if _solar.get(id, false) else 0.0
 				"sail_wheel", "turbine": output *= wind_at(p.at(), time)
 				"tide_wheel": output = _tide.get(id, 0.0)
+				SeaPower.LEAF: output *= maxf(0.0, sun) * _leaf.get(id, 0.0) * under_rain
+				SeaPower.CAP: output = _warm.get(id, 0.0)
+				SeaPower.POT:
+					pots.append(id)              # only eats once we know how much is missing
+					output = 0.0
 			_last_made[id] = output
 			grid.made += output
 		for id: int in grid.jars:
 			grid.charge += devices[id].data.sparks
+		var need: Array[float] = [0.0, 0.0, 0.0, 0.0]
 		for id: int in grid.sinks:
 			var p: Base.Piece = devices[id]
 			var spec: Dictionary = KINDS[p.kind]
 			if _wants(p, spec, grid):
 				demand[id] = spec.draw
 				grid.wanted += spec.draw
-		var served := minf(grid.wanted * seconds, grid.made * seconds + grid.charge)
+				need[SeaPower.rank(p.kind)] += spec.draw
+		for id: int in pots:
+			var fill := grid.charge / grid.capacity if grid.capacity > 0.0 else -1.0
+			_last_made[id] = ScrapPot.work(self, devices[id], grid.wanted + grid.outside / seconds > grid.made, fill, seconds, time)
+			grid.made += _last_made[id]
+		grid.outside = 0.0
+		var low := grid.charge < grid.capacity * (SAVE_TILL if _saving.get(grid.id, false) else SAVE_AT)
+		var saving := low and grid.made < grid.wanted and need[0] + need[1] > 0.0
+		if saving and not _saving.get(grid.id, false) and need[2] + need[3] > 0.0 and publish:
+			base.sea.tell_short(grid)
+		_saving[grid.id] = saving
+		var factors := _share_out(grid, need, seconds, saving)
+		var served: float = factors[4]
 		var surplus := grid.made * seconds - served
 		var moved := _store(grid, surplus)
 		grid.spare = maxf(surplus - moved, 0.0)
-		var factor := served / (grid.wanted * seconds) if grid.wanted > 0.0 else 0.0
 		var used := 1.0 - grid.spare / (grid.made * seconds) if grid.made > 0.0 else 0.0
 		for id: int in grid.sources:
 			_balance(id, _last_made[id] * used * seconds)
 		for id: int in grid.sinks:
 			var p: Base.Piece = devices[id]
 			var spec: Dictionary = KINDS[p.kind]
-			var share := factor if demand.has(id) else 0.0
+			var share: float = factors[SeaPower.rank(p.kind)] if demand.has(id) else 0.0
 			_rate[id] = share
 			_balance(id, -float(demand.get(id, 0.0)) * share * seconds)
 			if spec.has("speed"):
@@ -523,9 +591,32 @@ func step(seconds: float, time: float, publish := true) -> void:
 		_publish(seconds)
 
 
+## How well each rank is served, 0 to 1, lamps first and music last. The fifth number is
+## the sparks that takes. While the grid saves, ranks 2 and 3 leave the jars alone.
+static func _share_out(grid: Grid, need: Array[float], seconds: float, saving: bool) -> Array[float]:
+	var out: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var fresh := grid.made * seconds
+	var stored := grid.charge
+	for rank in 4:
+		var want := need[rank] * seconds
+		if want <= 0.0:
+			continue
+		var got := minf(want, fresh)
+		fresh -= got
+		if not saving or rank < 2:
+			var more := minf(want - got, stored)
+			stored -= more
+			got += more
+		out[rank] = got / want
+		out[4] += got
+	return out
+
+
 func _wants(p: Base.Piece, spec: Dictionary, grid: Grid) -> bool:
 	if spec.get("external", false):
 		return false
+	if p.kind == SeaPower.FISH:
+		return grid.open and p.data.get("power_on", true) and base.sea.somebody_swims(p.pos)
 	if spec.has("speed"):
 		return grid.open and not p.data.get("queue", []).is_empty()
 	if not grid.open or (spec.get("light", false) and (not grid.dark or p.data.get("neighbour_dark", false))) or not p.data.get("power_on", p.kind != "music_box"):
@@ -594,9 +685,11 @@ func _take(id: int, amount: float) -> float:
 	var used: float = _spent.get(id, 0.0)
 	var wanted := minf(amount, maxf(0.0, float(spec.draw) * _step_seconds - used))
 	grid.wanted += wanted / _step_seconds
+	grid.outside += wanted
 	var direct := minf(wanted, grid.spare)
 	grid.spare -= direct
-	var got := direct - _store(grid, direct - wanted)
+	var resting: bool = _saving.get(grid.id, false) and SeaPower.rank(devices[id].kind) >= 2
+	var got := direct - (0.0 if resting else _store(grid, direct - wanted))
 	if got > 0.0:
 		_spent[id] = used + got
 		_rate[id] = (used + got) / (float(spec.draw) * _step_seconds)
@@ -606,6 +699,41 @@ func _take(id: int, amount: float) -> float:
 				_balance(source, direct * _last_made.get(source, 0.0) / grid.made)
 		_flow_dirty = true
 	return got
+
+
+## Puts sparks into the jars of the grid this piece is on: a submarine's jar emptied at
+## its dock, a pocket jar poured out. Returns how many fitted. The other way round is
+## take() for a registered consumer, at its own rate, or draw_off() for all at once.
+static func give(piece_id: int, amount: float) -> float:
+	if not is_instance_valid(_active) or not Net.active or not _active.multiplayer.is_server() or not is_finite(amount) or amount <= 0.0:
+		return 0.0
+	return _active._pour(piece_id, amount)
+
+
+func _pour(id: int, amount: float) -> float:
+	if _dirty:
+		rebuild()
+	var grid: Grid = _grid_of.get(id)
+	if grid == null:
+		return 0.0
+	_flow_dirty = true
+	return _store(grid, amount)
+
+
+## Host: takes up to that many sparks out of the grid's jars. Returns how many came.
+func draw_off(id: int, amount: float) -> float:
+	return -_pour(id, -amount) if is_finite(amount) and amount > 0.0 else 0.0
+
+
+## Sparks in the jars of the grid a piece is on, and how many fit. Every player knows it.
+func stock(id: int) -> Vector2:
+	var grid: Grid = _grid_of.get(id)
+	var now: Vector4i = _totals.get(grid.id, Vector4i.ZERO) if grid != null else Vector4i.ZERO
+	return Vector2(now.z, now.w)
+
+
+func own_charge(p: Base.Piece) -> float:
+	return float(p.data.get("sparks", 0.0)) if multiplayer.is_server() else _meters.get(p.id, Vector4i.ZERO).z * float(KINDS[p.kind].store) * 0.01
 
 
 func _pump_ready(id: int) -> bool:

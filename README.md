@@ -132,7 +132,7 @@ The host's computer keeps the world (three slots). Each player keeps their own p
 
 The map and the goal: `docs/MAP.md`, with the way down to all four lens pieces.
 
-Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. [Electricity](docs/POWER.md) covers cables, the workshop, and power for mods.
+Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. Under water it takes one thing near your rooms, a leaf in the sun, a cap on a warm spring or a pot of scraps, and the whole home lights up. [Electricity](docs/POWER.md) covers all of it, cables, the workshop, and power for mods.
 
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
@@ -203,6 +203,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh deck             # decks and piers, rods in holders, drying fish, rugs, paint sets; --coop with a friend
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking
+    tools/test.sh seapower         # sparks under water: sun leaves, warm springs, the scrap pot, jars to carry, the dial, air in bubbles, a new player's first light, and a guest
     tools/test.sh character        # outfits, achievements, and the Character page
     tools/test.sh hookcam          # the hook glass: opening, words, where its camera stands, a server without one; --coop with a guest
     tools/test.sh rods             # rod unlocks, fishing traits, saves, and picker

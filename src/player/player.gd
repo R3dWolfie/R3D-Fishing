@@ -480,6 +480,7 @@ func _physics_process(delta: float) -> void:
 		_swim(move, sunk, delta)
 		if dive.bell == 0 and not dive.weighted:
 			velocity.y += world.deep.lift(self) * delta      # warm water over the smokers
+			velocity.y += world.springs.lift(self) * delta
 	else:
 		_walk(move, delta)
 	var out := Vector2(global_position.x, global_position.z)
@@ -1008,6 +1009,8 @@ func _breathe(delta: float) -> void:
 			rate = 0.0
 		if dive.snorkels():
 			dive.give_air(delta * 14.0)
+		elif world.air.fills(self, delta):
+			pass                                             # in a stream of bubbles
 		elif world.lurker.gives_air(at) or world.shipyard.fittings.gives_air(at):
 			oxygen = minf(full, oxygen + delta * 4.0)
 		else:

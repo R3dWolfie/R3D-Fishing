@@ -460,6 +460,12 @@ static func _bulb_mesh() -> ArrayMesh:
 
 
 static func reading(p: Base.Piece, row: Vector4i, time: float) -> void:
+	if p.parts.has("room_light"):
+		SeaLooks.room(p, row.y * 0.01)
+		return
+	if SeaPower.PIECES.has(p.kind):
+		SeaLooks.reading(p, row, time)
+		return
 	var draw := row.y * 0.01
 	if p.parts.has("spark_light"):
 		var light: OmniLight3D = p.parts.spark_light

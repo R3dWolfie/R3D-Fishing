@@ -88,9 +88,9 @@ static var LIST := {
 	"hand_crank": {"name": "Hand crank", "tab": "Power", "slot": "free", "cost": {"plank": 8, "copper": 4, "gear": 2, "rope": 1}, "size": Vector3(1.15, 1.16, 1.1), "dry": true, "about": "Hold it to make sparks for anything within 7.5 m. Room for two friends"},
 	"sunflower_panel": {"name": "Sun flower", "tab": "Power", "slot": "free", "cost": {"plank": 6, "copper": 7, "glass": 8}, "size": Vector3(1.85, 2.25, 1.85), "dry": true, "about": "Follows the sun and folds its petals at night. Give it open sky"},
 	"sail_wheel": {"name": "Sail wheel", "tab": "Power", "slot": "free", "cost": {"plank": 12, "copper": 6, "gear": 3, "rope": 4, "fibre": 12}, "size": Vector3(2.45, 3.62, 1.4), "dry": true, "about": "Catches the breeze in five cloth sails"},
-	"tide_wheel": {"name": "Tide wheel", "tab": "Power", "slot": "free", "cost": {"plank": 10, "copper": 9, "gear": 4, "scrap": 2}, "size": Vector3(1.48, 1.92, 1.52), "wet": true, "about": "Steady sparks on the sea floor. Makes more in deeper water"},
+	"tide_wheel": {"name": "Tide wheel", "tab": "Power", "slot": "free", "cost": {"plank": 10, "copper": 9, "gear": 4, "scrap": 2}, "size": Vector3(1.48, 1.92, 1.52), "wet": true, "about": "Steady sparks on the sea floor, more in deeper water. Reaches through a pod's wall"},
 	"spark_jar": {"name": "Spark jar", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 4, "glass": 5}, "size": Vector3(0.82, 1.0, 0.82), "dry": true, "about": "Holds 180 sparks"},
-	"spark_bank": {"name": "Big spark jar", "tab": "Power", "slot": "free", "cost": {"plank": 8, "copper": 12, "glass": 12, "crystal": 2}, "size": Vector3(1.28, 1.22, 1.28), "dry": true, "about": "Holds 720 sparks for long nights"},
+	"spark_bank": {"name": "Big spark jar", "slot": "free", "cost": {"plank": 8, "copper": 12, "glass": 12, "crystal": 2}, "size": Vector3(1.28, 1.22, 1.28), "dry": true, "about": "Holds 720 sparks for long nights"},
 	"wire_post": {"name": "Cable post", "tab": "Power", "slot": "free", "cost": {"plank": 4, "copper": 2}, "size": Vector3(0.72, 2.05, 0.72), "about": "Shares sparks with everything within 7.5 m. Takes up to four cables"},
 	"power_cable": {"name": "Copper cable", "tab": "Power", "slot": "cable", "cost": {"rope": 1, "copper": 2}, "about": "Joins two grids. Pick one glowing end, then another within 16 m"},
 	"shell_lamp": {"name": "Shell lamp", "tab": "Power", "slot": "free", "cost": {"plank": 2, "copper": 2, "glass": 2}, "size": Vector3(0.98, 0.82, 0.64), "dry": true, "small": true, "about": "A little pool of amber light"},
@@ -148,6 +148,7 @@ static func _static_init() -> void:
 	LIST.merge(DeckSets.LIST)
 	LIST.merge(DeckData.PIECES)
 	LIST.merge(HazelDock.PIECES)
+	LIST.merge(SeaPower.PIECES)
 	Cosy.add_about(LIST)
 
 
@@ -221,6 +222,8 @@ static func sample(kind: String) -> ArrayMesh:
 		return GreenhouseLooks.sample()
 	if kind in PowerLooks.NEW:
 		return PowerLooks.sample(kind)
+	if SeaPower.PIECES.has(kind):
+		return SeaLooks.sample(kind)
 	if kind == "sea_glass_chime":
 		return _cached("sea_glass_chime_sample", func(k: MeshKit) -> void: FindLooks.furniture(k, kind, true))
 	match kind:
@@ -267,7 +270,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if RoundLooks.build(k, kind) or TidyLooks.build(k, kind):
 		return
-	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind) or DeepLooks.build(k, kind):
+	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind) or DeepLooks.build(k, kind) or SeaLooks.build(k, kind):
 		return
 	match kind:
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch":

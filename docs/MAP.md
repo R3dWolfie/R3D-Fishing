@@ -39,6 +39,10 @@ The chimneys puff warm water. Swim into one of the big plumes and it carries you
 ![Round clay chimneys with lit windows puff warm water in the dark](deep/field.webp)
 [A crab with its pebble](deep/crab.webp)
 
+## Warm springs
+
+Eighteen small warm springs lie on flat spots of the sea floor, from the Teacup and the Footbath in the bay to Grandfather and the Oven between the smokers. They are in `src/sea_power/warm_springs.gd` with fixed places on the frozen heights, away from trees, ore, caves, reefs and every place an island may stand. A home that already stood on one hides it. The springs a player has found are kept with the player and drawn on their map. Their bubbles are air. [Electricity](POWER.md#sparks-under-water) says what else they're good for.
+
 ## The Well
 
 A pale light falls down the middle to the last piece. Round it **lanterns** drift from the floor to the rim and back, each with a bubble under its bell. Swim up close to one for a breath: 45 seconds of air at the surface, a good few even at the bottom. The bubble grows back in under a minute. On the floor lie coins, an old bucket and **wish shells**. A shell opens by itself for nine seconds out of every twenty two. Take its pearl while it's open. **Wishpenny** live in the shaft, 92 to 122 m down, and take glow bait.

@@ -671,7 +671,7 @@ func _build() -> void:
 	if not tab in tabs:
 		tab = tabs[0]
 	var middle := _window(tab, "", tabs)
-	_info.text = "Build power pieces near a workbench or printer" if tab == "Power" else "Taking a piece down gives everything back. Point at one and press 1 to 9 to keep it at hand"
+	_info.text = "Put something that makes sparks near your rooms or machines, and they run on it" if tab == "Power" else "Taking a piece down gives everything back. Point at one and press 1 to 9 to keep it at hand"
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)
@@ -1026,6 +1026,7 @@ func _draw_marks(chart: TextureRect) -> void:
 			chart.draw_string(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
 	IsleLetters.chart(world.isles, chart)
 	world.goal.draw_on(chart)
+	world.springs.draw_on(chart)
 	for p: Base.Piece in world.base.pieces.values():
 		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
 			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)

@@ -37,6 +37,9 @@ var contest := FishingContest.new()
 var racing := RaceMeet.new()
 var diving := DiveWorld.new()
 var deep := DeepSea.new()
+var springs := WarmSprings.new()
+var wild := WildClear.new()            # wild kelp and rocks make room for homes
+var air := SeaAir.new()                # where bubbles rise, you can breathe
 var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
@@ -110,6 +113,14 @@ func _ready() -> void:
 	deep.name = "Deep"
 	deep.world = self
 	add_child(deep)
+	springs.name = "WarmSprings"
+	springs.world = self
+	add_child(springs)
+	wild.world = self
+	add_child(wild)
+	air.name = "SeaAir"
+	air.world = self
+	add_child(air)
 	racing.name = "RaceMeet"
 	racing.world = self
 	add_child(racing)
@@ -168,6 +179,8 @@ func _on_started() -> void:
 	diving.reset()
 	together.reset()
 	deep.reset()
+	springs.reset()
+	air.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08

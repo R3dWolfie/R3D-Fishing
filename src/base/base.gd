@@ -78,6 +78,7 @@ var _pet_fish_views := PetFish.new()
 var kitchen := Kitchen.new()
 var stand := FarmStand.new()
 var tidy := Tidy.new()                # crabs, basket lines, signs and putting away: src/tidy
+var sea := SeaPower.new()              # sparks for a home on the sea floor
 var _animated := {}
 var _making := Making.new()
 var cleared := {}                 # cells where a floor is set into the ground
@@ -131,6 +132,8 @@ func _ready() -> void:
 	add_child(stand)
 	tidy.name = "Tidy"
 	add_child(tidy)
+	sea.name = "SeaPower"
+	add_child(sea)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -177,6 +180,7 @@ func reset() -> void:
 	_making.clear()
 	unpowered.clear()
 	power.clear()
+	sea.reset()
 	water.clear()
 	kitchen.clear()
 	tidy.clear()
@@ -703,6 +707,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return RoomFurniture.placement(self, kind, pos, yaw)
 	if kind == "wax_lily":
 		return AnimalHome.surface_reason(self, pos, me_id)
+	var spring: Variant = SeaPower.why_not(self, kind, pos, yaw)      # null leaves it to the rules below
+	if spring != null:
+		return spring
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
@@ -765,6 +772,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 			continue
 		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
+		if SeaPower.hangs_over(p.kind, size.y):
+			continue                   # a dial on the wall over a table
 		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5) and not DeckLife.under_sail(kind, pos, yaw, half, p):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
 	if Pieces.role(kind_in(key(c, 1))) == "stairs":
@@ -1109,19 +1118,21 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Digging takes a pickaxe"
 	if kind == "dug" and not Save.room_for({"stone": DUG_STONE}):
 		return "Your pack is full"
-	if kind in PowerLooks.NEW and not power.can_assemble(world.me.global_position):
-		return "Build this near a workbench or printer"
 	var level := c.y if Pieces.LIST[kind].slot != "free" else 0
 	var pay := split_cost(price(kind, level), world.me.global_position)
 	if pay.is_empty():
 		return "Not enough materials"
+	if kind == SeaPower.POCKET:
+		dir = PocketJars.set_down()        # its sparks go along with it
 	if kind in RoomFurniture.PIECES:
 		return room_requests.send(self, 0, "room_build", {"kind": kind, "pos": pos, "yaw": yaw, "from": pay[1]}, pay[0])
 	if kind in RacePieces.LIBRARY:
 		return world.racing.place_piece(kind, pos, yaw, pay)
 	Save.take(pay[0])
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
-	if result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind)):
+	if result != OK and SeaPower.PIECES.has(kind):
+		_refund(pay[0], "Could not reach the host")
+	elif result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind)):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1305,6 +1316,17 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Move closer to build")
 			return
 	var cost := price(kind, c.y if Pieces.LIST[kind].slot != "free" else 0)
+	var sparks := PocketJars.clean(dir) if kind == SeaPower.POCKET else 0.0
+	if SeaPower.PIECES.has(kind):
+		if not Power.paid_for(cost, paid, from):
+			_refund.rpc_id(peer, {}, "Check the materials")
+			return
+		var wait := sea.why_wait(peer, p, pos)
+		if wait:
+			_refund.rpc_id(peer, paid, wait)
+			return
+		c = Vector3i.ZERO
+		yaw = fposmod(yaw, TAU)
 	if DiveGear.PIECES.has(kind):
 		if not Power.paid_for(cost, paid, from):
 			return
@@ -1316,9 +1338,6 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			return
 		if power.limited(peer, "power build") or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
-			return
-		if not power.can_assemble(p.global_position):
-			_refund.rpc_id(peer, paid, "Build this near a workbench or printer")
 			return
 		c = Vector3i.ZERO
 		yaw = fposmod(yaw, TAU)
@@ -1382,6 +1401,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		data = {"water": 0}
 	if is_store(kind) and data.is_empty():
 		data = {"items": {}}
+	if kind == SeaPower.POCKET:
+		data = {"sparks": sparks}
 	data["build_cost"] = cost.duplicate()
 	if kind in ["aquarium", "tank"]:
 		PetTarget.mark_home(data, peer)
@@ -1401,6 +1422,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		_count_placement(peer, "castle")
 	if kind == "dug":
 		_give.rpc_id(peer, {"stone": DUG_STONE})
+	elif kind == SeaPower.POCKET:
+		sea.jar_landed.rpc_id(peer)
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -1433,7 +1456,7 @@ func _request_remove(id: int) -> void:
 		var who: Player = world.players.get(peer)
 		if who == null or who.global_position.distance_to(p.pos) > 9.0:
 			why = "Too far away"
-	if why.is_empty() and (p.kind in PowerLooks.NEW or Waterworks.CAPACITY.has(p.kind) or wired) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in PowerLooks.NEW or SeaPower.PIECES.has(p.kind) or Waterworks.CAPACITY.has(p.kind) or wired) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty():
 		var word: Variant = Net.ask_mods("on_take_down", [peer, p.kind])
@@ -1456,6 +1479,8 @@ func _request_remove(id: int) -> void:
 	if p.kind in RacePieces.RIBBONS:
 		world.racing.ribbon_back.rpc_id(peer, p.kind, p.data.get("inscription", ""))
 	_give.rpc_id(peer, cost)
+	if p.kind == SeaPower.POCKET:
+		sea.jar_sparks.rpc_id(peer, PocketJars.clean(p.data.get("sparks")), true)
 
 
 func _refund_cost(p: Piece) -> Dictionary:
@@ -1468,6 +1493,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 	if Power.is_port(p):
 		power.add_cable_refunds(p.id, cost)
 	tidy.add_line_refunds(p.id, cost)
+	if p.kind == SeaPower.POT:
+		ScrapPot.add_meals(p, cost)
 	for side in 2:
 		if RoomFinishes.on_face(p, side).x > 0:
 			cost["paper_roll"] = cost.get("paper_roll", 0) + 1
@@ -1519,6 +1546,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if p != null and AnimalHome.managed(p.kind):
 		return
+	if what.begins_with("sea_"):
+		sea.request(peer, p, who, what, with)
+		return
 	if what.begins_with("stand_"):
 		stand.request(peer, p, who, what, with)
 		return
@@ -1553,7 +1583,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if p.kind in Cookbook.PIECES:
 		if what != "paint" or with.get("color") is not int or not Homely.near(who, p, Hands.ARM):
 			return
-	if p.kind in PowerLooks.NEW and what != "paint":
+	if SeaPower.PIECES.has(p.kind) or p.kind in PowerLooks.NEW and what != "paint":
 		return
 	if p.kind in PowerLooks.NEW and not power._near(peer, p, Power.USE_REACH):
 		return
@@ -2218,6 +2248,8 @@ func _give_fish(species: int, weight: float) -> void:
 @rpc("authority", "reliable", "call_local")
 func _refund(items: Dictionary, why: String) -> void:
 	Save.give(items)
+	if items.has(SeaPower.POCKET):
+		PocketJars.came_back()
 	said.emit(why)
 
 
@@ -2323,7 +2355,7 @@ func _block(body: StaticBody3D, center: Vector3, size: Vector3, turn := Basis.ID
 func _footing(p: Piece, root: Node3D) -> void:
 	var info: Dictionary = Pieces.LIST[p.kind]
 	var size := size_of(p.kind, p.data)
-	if info.get("small", false) or info.get("flat", false) or info.get("wet", false) or info.get("wall_prop", false) or p.kind in ["castle", "bunting", "sign", "trophy", "tool_wall"] or Trees.SECONDS.has(p.kind) or minf(size.x, size.z) < 0.45:
+	if info.get("small", false) or info.get("flat", false) or info.get("wet", false) and not SeaPower.PIECES.has(p.kind) or info.get("wall_prop", false) or p.kind == SeaPower.CAP or p.kind in ["castle", "bunting", "sign", "trophy", "tool_wall"] or Trees.SECONDS.has(p.kind) or minf(size.x, size.z) < 0.45:
 		return
 	if absf(world.terrain.height(p.pos.x, p.pos.z) - p.pos.y) > 0.25:
 		return                      # on a floor, not on the ground
@@ -2335,6 +2367,9 @@ func _footing(p: Piece, root: Node3D) -> void:
 	if low > -0.04:
 		return
 	low = maxf(low, -1.2) - 0.12
+	if SeaPower.PIECES.has(p.kind):
+		_mesh(root, SeaLooks.footing(maxf(size.x, size.z) * 0.5, low))       # round, like the pieces
+		return
 	var k := MeshKit.new()
 	var across := maxi(1, roundi(size.x / 0.5))
 	for i in across:
@@ -2536,6 +2571,7 @@ func _model(p: Piece) -> void:
 				light.distance_fade_begin = 45.0
 				light.distance_fade_length = 15.0
 				root.add_child(light)
+				p.parts["room_light"] = light           # brighter on sparks: SeaLooks.room
 		_:
 			if p.kind in RoomFurniture.PIECES:
 				RoomFurniture.furnish(self, p, root, body)
@@ -2564,6 +2600,11 @@ func _model(p: Piece) -> void:
 				return
 			if DeepData.PIECES.has(p.kind):
 				DeepLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if SeaPower.PIECES.has(p.kind):
+				SeaLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return
@@ -2883,6 +2924,10 @@ func _dress(p: Piece) -> void:
 		return
 	if p.kind == FarmStand.KIND:
 		FarmStandLooks.dress(self, p)
+		return
+	if SeaPower.PIECES.has(p.kind):
+		SeaLooks.dress(self, p)
+		power.dress(p)
 		return
 	var old_turbine := p.kind == "turbine" and not Power.available()
 	if old_turbine or p.kind == "sprinkler":

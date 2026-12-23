@@ -26,7 +26,7 @@ Look down at your left paw with the **dive watch** on. It shows metres below the
 
 Deep water uses air faster: at 100 m a breath costs six times what it does at the top, or four times with a **rebreather**. The gauge counts in real seconds at the depth you're at, so the number grows again as you come up.
 
-The line above it says how long an easy swim to the nearest air takes: "24 s up", "9 s to Walnut" or "6 s to the bell". The gold notch in the bar is the air that swim needs. When you get close to it the bar turns gold and says "Time to turn back". Red means go now. In a cave there's no straight way up, so it leaves that line out.
+The line above it says how long an easy swim to the nearest air takes: "24 s up", "9 s to Walnut", "6 s to the bell" or "5 s to the bubbles". The gold notch in the bar is the air that swim needs. When you get close to it the bar turns gold and says "Time to turn back". Red means go now. In a cave there's no straight way up, so it leaves that line out.
 
 [The gauge at the smokers](deep/swimmer.webp)
 
@@ -43,6 +43,14 @@ The line above it says how long an easy swim to the nearest air takes: "24 s up"
 
 [The scooter on its stand](diving/stand.webp)
 ![A fox wears a weight belt while a rhino carries a line reel and a dog shows its watch](diving/deep.webp)
+
+## Bubbles are air
+
+Where bubbles rise in a steady column, you can breathe. Put your head in it or right beside it: a few bubbles catch at your snout, you hear a small gulp, and light runs along the air bar while the tank fills. It works over the bubble streams between the corals (there are about a hundred on the reef), over every [warm spring](POWER.md#sparks-under-water) with or without a cap, and in the warm water over the smokers. They fill six and a half seconds of the tank for every second you stay, a [bubble fish](POWER.md#sparks-under-water) sixteen. Those seconds count for less the deeper you are, like all air. On the reef wild bubbles fill the whole tank. Below 30 m they get thinner, and at 100 m they fill a third of it, so a bigger tank, a rebreather and a ship still decide how far you get. A stream somebody built on is gone until they take the piece away. Single bubbles that drift by, and the ones fish and ships leave behind, don't count.
+
+[A snout full of bubbles](seapower/air.webp)
+
+In code: `world.air.put("my_key", foot, height, reach, SeaAir.MAKER, "to the Hazelnut")` makes anything a place to breathe, also something that moves, and `world.air.drop("my_key")` ends it. Call `put` again when it has moved.
 
 ## Stop for air
 

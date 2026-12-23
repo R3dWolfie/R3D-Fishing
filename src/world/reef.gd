@@ -60,6 +60,7 @@ var arches: Array[Arch] = []
 var _rng := RandomNumberGenerator.new()
 var _pending := {}
 var _rocks := {}
+var _streams: Array = []
 var _dirty := {}
 var _dirty_spots := PackedVector2Array()
 var _shafts: MultiMeshInstance3D
@@ -77,6 +78,16 @@ func _ready() -> void:
 		world.base.child_exiting_tree.connect(_base_changed)
 		Settings.changed.connect(_settings_changed)
 	set_process(_shafts != null)
+
+
+## Where bubbles rise between the corals: [foot, how high they go]. For SeaAir. Without
+## pictures nothing has been planted yet, so then it's worked out here, once.
+func bubble_streams() -> Array:
+	if _streams.is_empty():
+		_plan_picture()
+		_pending.clear()
+		_rocks.clear()
+	return _streams
 
 
 func _height(p: Vector3) -> float:
@@ -286,6 +297,7 @@ func blocks_build(at: Vector3, size: Vector3, yaw: float) -> bool:
 
 func _plan_picture() -> void:
 	_pending.clear()
+	_streams.clear()
 	_rocks.clear()
 	_rng.seed = SEED + 1
 	for i in arches.size():
@@ -447,6 +459,8 @@ func _plant(kind: K, p: Vector3, size: float, tint: Color, footprint: float) -> 
 	tint.a = 0.0
 	batch.tints.append(tint)
 	batch.reach.append(footprint)
+	if kind == K.BUBBLES:
+		_streams.append([p, 5.6 * size])
 
 
 static func _tile_center(tile: Vector2i) -> Vector3:
@@ -482,6 +496,7 @@ func _finish_batches() -> void:
 			var node := _multimesh(models[kind], materials[kind], center, batch.turns.size(),
 				kind in SOFT, low - 3.0, high + (7.0 if kind == K.BUBBLES else 4.5))
 			batch.mesh = node.multimesh
+			node.visible = kind != K.BUBBLES          # SeaAir draws those, round ones
 			for i in batch.turns.size():
 				var at := batch.turns[i]
 				at.origin -= center
@@ -611,4 +626,4 @@ static func _close_to(at: Vector2, spots: PackedVector2Array, reach: float) -> b
 
 
 func covered(at: Vector3, radius: float) -> bool:
-	return world.base.covers(at, 0.0) or world.base.covers(at, radius)
+	return world.base.covers(at, 0.0) or world.base.covers(at, radius) or WarmSprings.close(at, radius + 1.4)

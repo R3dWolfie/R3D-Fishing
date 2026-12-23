@@ -224,6 +224,8 @@ func _physics_process(delta: float) -> void:
 		builder.run(piece)
 		if builder.kind or tree:
 			return
+	if piece == null and player.world.springs.hands(self):
+		return
 	if BeeWear.use_held(self):
 		return
 	if player.held == "item" and Controls.tapped("reel"):
@@ -280,6 +282,8 @@ func _held_keys() -> String:
 			if SubFittings.of_item(player.held_item):
 				return "LMB  Click on a submarine at its dock"
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
+			if player.held_item == SeaPower.POCKET:
+				return PocketJars.hold_words()
 			if info.has("place"):
 				return "LMB  Place    R  Turn    X  Take away"
 			if info.has("food"):
@@ -289,7 +293,7 @@ func _held_keys() -> String:
 			if player.held_item == "compost":
 				return "LMB  Feed a bed"
 			if player.held_item in ["weed", "spoiled_fish"]:
-				return "LMB  Into a compost bin"
+				return "LMB  Into a compost bin or a scrap pot"
 		"hoe":
 			return "LMB  Loosen firm earth"
 	return ""
@@ -620,6 +624,10 @@ func _use_piece(p: Base.Piece) -> bool:
 		return WaterHands.on_piece(self, p, go)
 	if TidyHands.use(self, p, go) or (Base.is_store(p.kind) or Base.is_machine(p.kind)) and TidyHands.sign(self, p):
 		return not player.building() or go or Controls.tapped("reel")
+	if player.held_item == SeaPower.POCKET and PocketJars.at_grid(base.sea, self, p, go):
+		return true
+	if SeaPower.PIECES.has(p.kind):
+		return base.sea.hands(self, p, go)
 	match p.kind:
 		"picture_small", "picture_medium", "picture_large":
 			PictureBox.frame_hands(self, p, go)

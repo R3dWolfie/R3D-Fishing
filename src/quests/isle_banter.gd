@@ -89,6 +89,8 @@ const LINES := [
 		"The door always sticks in July. It also sticks most other months.",
 		"I knit the kettle a cover. I never considered how much it liked the cold.",
 		"If you see a biscuit on the path, that's quite likely mine.",
+		"There's a spring as warm as tea on the bottom of the bay, south of your island. I named it the Teacup.",
+		"Follow the bubbles down and there's always somebody warming their feet. Mostly crabs.",
 	],
 	[
 		"The light has been slow to go out this morning. Same here.",

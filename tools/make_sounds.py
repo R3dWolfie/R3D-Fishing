@@ -453,3 +453,44 @@ def submarines():
 
 
 submarines()
+
+
+def sea_power():
+    """A home on the sea floor: a pot that burps, sparks poured into a jar, a warm spring."""
+    r = np.random.default_rng(61)
+    x = t(0.62)
+    # A round, friendly burp: a low wobbling voice with a bubble at the end.
+    pitch = 92 + 46 * np.sin(np.pi * np.minimum(1, x / 0.42)) + 7 * np.sin(2 * np.pi * 21 * x)
+    voice = np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(pitch) / SR)) * (0.72 + 0.28 * np.sin(2 * np.pi * 24 * x))
+    voice = band(voice, 90, 900) * np.sin(np.pi * np.minimum(1, x / 0.44)) ** 0.7 * (x < 0.44)
+    y = t(0.16); i = int(SR * 0.43)
+    voice[i:i + len(y)] += 0.7 * sweep(y, 240, 760) * env(y, 0.004, 0.045)
+    save("pot_burp", voice, 0.5)
+
+    x = t(0.95); fill = np.zeros(len(x))
+    # Sparks running into glass: quick little glassy drops that climb.
+    for n in range(11):
+        y = t(0.30); i = int(SR * (0.02 + 0.055 * n))
+        hz = 620 * 2 ** (n / 9.0) * r.uniform(0.985, 1.015)
+        drop = (np.sin(2 * np.pi * hz * y) + 0.35 * np.sin(2 * np.pi * hz * 2.71 * y) * np.exp(-y / 0.03)) * env(y, 0.003, 0.06)
+        fill[i:i + len(y)] += drop[:len(fill) - i] * (0.5 + 0.05 * n)
+    save("jar_fill", fill, 0.4)
+
+    x = t(2.1); warm = np.zeros(len(x))
+    for _ in range(30):
+        y = t(r.uniform(0.05, 0.14)); i = r.integers(0, len(x) - len(y))
+        low = r.uniform(210, 470)
+        warm[i:i + len(y)] += sweep(y, low, low * r.uniform(1.5, 2.3)) * np.sin(np.pi * np.linspace(0, 1, len(y))) * r.uniform(0.2, 1.0)
+    warm += 0.3 * norm(band(r.uniform(-1, 1, len(x)), 90, 420))
+    save("spring_murmur", warm * np.sin(np.pi * np.linspace(0, 1, len(x))) ** 0.8, 0.42)
+
+    x = t(0.52); gulp = np.zeros(len(x))
+    # A small soft swallow and the bubble that slips past it.
+    for at, low, high, loud in ((0.0, 150, 265, 1.0), (0.15, 190, 330, 0.8), (0.29, 420, 980, 0.35)):
+        y = t(0.16); i = int(SR * at)
+        gulp[i:i + len(y)] += loud * sweep(y, low, high) * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 1.6
+    gulp += 0.10 * norm(band(r.uniform(-1, 1, len(x)), 200, 900)) * np.sin(np.pi * np.linspace(0, 1, len(x))) ** 2
+    save("gulp", gulp, 0.4)
+
+
+sea_power()

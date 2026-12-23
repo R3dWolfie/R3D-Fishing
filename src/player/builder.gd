@@ -104,6 +104,10 @@ func run(aimed: Base.Piece) -> void:
 	if DeckHands.rug(self):
 		return
 	_draw()
+	if why.is_empty() and Power.KINDS.has(kind):
+		player.hands.power_hint = SeaWords.promise(base, kind, _pos)      # is this a good spot?
+		if player.hands.power_hint:
+			_mat.set_shader_parameter("tone", SeaWords.glance())
 	if DeckHands.laying(self) or Controls.tapped("reel"):
 		player.swing()
 		if why.is_empty():
@@ -212,6 +216,8 @@ func _aim_free() -> void:
 	var look := player.look_basis() * Vector3.FORWARD
 	var space := player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * 6.0, player.collision_mask))
+	if SeaPower.PIECES.has(kind) and SeaPower.aim(self, eye, look, hit):
+		return
 	if RoomFurniture.mounted(kind):
 		var base := player.world.base
 		var site := RoomFurniture.aim(base, kind, hit, eye)
