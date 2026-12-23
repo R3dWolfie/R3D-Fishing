@@ -3,6 +3,8 @@ extends RefCounted
 ## Builds flat-shaded meshes in code. Vertex colour carries the paint;
 ## alpha below 1 means the face glows (1 - alpha is how much).
 
+const HAIR := 0.004
+
 var verts := PackedVector3Array()
 var norms := PackedVector3Array()
 var cols := PackedColorArray()
@@ -13,6 +15,7 @@ var parts := false
 var away := Vector3.ZERO
 var part := 0.0
 var _moves := PackedFloat32Array()
+var _boxes := 0
 
 
 static func glow(c: Color, amount := 1.0) -> Color:
@@ -69,7 +72,15 @@ func cloth(a: Vector3, tip: Vector3, b: Vector3, flutter: Vector3, phase: float,
 	part = 0.0
 
 
+## Two boxes or rods that end in the same plane would flicker, as neither lies in front. So
+## each one in a mesh gets its own hair's breadth: too little to see, enough to sort them.
+func _hair() -> float:
+	_boxes += 1
+	return HAIR * fposmod(_boxes * 0.6180339, 1.0)
+
+
 func box(center: Vector3, size: Vector3, col: Color, turn := Basis.IDENTITY) -> void:
+	size += Vector3.ONE * _hair()
 	var h := size * 0.5
 	var p: Array[Vector3] = []
 	for i in 8:
@@ -80,6 +91,9 @@ func box(center: Vector3, size: Vector3, col: Color, turn := Basis.IDENTITY) -> 
 
 func rod(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, col: Color, capped := true) -> void:
 	var axis := (to - from).normalized()
+	var hair := _hair() * 0.5
+	from -= axis * hair
+	to += axis * hair
 	var side := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()
 	var up := axis.cross(side)
 	var mid := (from + to) * 0.5

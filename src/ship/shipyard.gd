@@ -7,6 +7,9 @@ signal said(text: String)
 
 const MAX_SHIPS := 24
 const SEND_EVERY := 0.067
+## Positions of whoever steers arrive in bunches over Wi-Fi. What counts is how far they
+## got over a second or so, not between two messages that happen to arrive together.
+const LEEWAY := 1.2
 const DOCK_REACH := 8.0             # how far off a ship can be brought in
 const UPGRADES := {
 	"fast": {"name": "Wider leaf", "detail": "Sails faster", "cost": {"plank": 4, "rope": 6, "fibre": 14}},
@@ -407,6 +410,7 @@ func _new_helm(ship: Ship) -> void:
 	ship.sent = 0
 	ship.last_motion = _time
 	ship.last_pilot = _time
+	ship.leeway = SEND_EVERY * 3.0
 	ship.diving = ship.global_position.y < ship.waterline(ship.global_position) - 0.6
 
 
@@ -968,7 +972,8 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 		return
 	if seq <= ship.accepted or seq > ship.accepted + 96 or _time - ship.last_motion < 0.031:
 		return
-	var elapsed := clampf(_time - ship.last_pilot, 0.031, 0.19)
+	var waited := maxf(_time - ship.last_pilot, 0.0)
+	var elapsed := clampf(waited, SEND_EVERY, 0.4)
 	ship.last_motion = _time
 	ship.accepted = seq
 	var from := ship.global_position
@@ -978,7 +983,8 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 	var step := to - from
 	var horizontal := Vector2(step.x, step.z)
 	var turn := angle_difference(ship.rotation.y, yaw)
-	if horizontal.length() > (ship.speed_limit() + 0.32) * elapsed + 0.075 or absf(step.y) > 4.0 * elapsed + 0.06 or absf(turn) > float(ship.spec.turn) * elapsed + 0.065:
+	if not _honest(ship, horizontal.length(), absf(step.y), absf(turn), waited):
+		ship.last_pilot = _time
 		_correct.rpc_id(peer, id, lease, seq, from, ship.rotation.y)
 		return
 	var target := ship.limits(to)
@@ -995,13 +1001,31 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 		_scuff(ship)
 
 
+## Could a ship have gone this far since the last message? Time it didn't use is saved up,
+## but never much, so messages may bunch up and nobody can go faster than their ship.
+static func _honest(ship: Ship, along: float, height: float, turned: float, waited: float) -> bool:
+	var needs := maxf(maxf((along - 0.075) / (ship.speed_limit() + 0.32), (height - 0.06) / 4.0), (turned - 0.065) / float(ship.spec.turn))
+	ship.leeway = minf(ship.leeway + waited, LEEWAY)
+	if needs > ship.leeway:
+		return false
+	ship.leeway -= maxf(needs, 0.0)
+	return true
+
+
 @rpc("authority", "unreliable_ordered")
 func _correct(id: int, lease: int, seq: int, at: Vector3, yaw: float) -> void:
 	var ship: Ship = ships.get(id)
 	if ship == null or ship.crew[0] != Net.my_id() or ship.lease != lease or seq < ship.accepted:
 		return
 	ship.accepted = seq
+	# Only something in the way takes the speed out of a ship.
+	var going := ship.motion
+	var turning := ship.spin
 	_snap(ship, at, yaw)
+	var ahead := going * 0.25
+	if ship.sweep(at, ahead).distance_squared_to(at + ahead) < 0.01:
+		ship.motion = going
+		ship.spin = turning
 
 
 func _scuff(ship: Ship) -> void:

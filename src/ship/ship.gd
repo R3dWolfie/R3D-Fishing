@@ -71,6 +71,7 @@ var pedalling := {}
 var lease := 0
 var last_motion := 0.0
 var last_pilot := 0.0
+var leeway := 0.0                  # host: seconds of travel the one at the helm still has to their credit
 var blocked_since := -1.0
 var clear_until := 0.0
 var accepted := 0

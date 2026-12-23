@@ -52,6 +52,7 @@ func _solo() -> void:
 	await _surface()
 	await _deck_fishing()
 	await _limits()
+	_uneven()
 	await _obstacles()
 	await _pool()
 	await _remove_house()
@@ -247,6 +248,34 @@ func _limits() -> void:
 	press("down", false)
 	check(ship.global_position.y > -120.4 and ship.global_position.y < -118.6, "thicker shell presses up at the 120 m limit (%.2f m)" % -ship.global_position.y)
 	await _get_out("got out at 120 m without entering the rock")
+
+
+## Full speed over Wi-Fi: positions sent evenly arrive in bunches, now and then after a pause.
+func _uneven() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for pace: float in [1.0, 1.35]:
+		var fast := ship.speed_limit() * pace
+		ship.leeway = Shipyard.SEND_EVERY * 3.0
+		var heard := 0.0          # when the last message came
+		var there := 0.0          # and how far the host let the ship go
+		var refused := 0
+		for i in range(1, 121):
+			var sent := i * Shipyard.SEND_EVERY
+			var comes := maxf(heard, sent + rng.randf_range(0.02, 0.17) + (0.6 if i == 60 else 0.0))
+			if i > 60 and i < 69:
+				comes = maxf(comes, 60 * Shipyard.SEND_EVERY + 0.75)
+			if comes - heard < 0.031:
+				continue              # too soon after the last one, the next carries on from here
+			if Shipyard._honest(ship, fast * sent - there, 0.0, 0.0, comes - heard):
+				there = fast * sent
+			else:
+				refused += 1
+			heard = comes
+		if pace == 1.0:
+			check(refused == 0, "at full speed no uneven message pulls the ship back, %d of 120" % refused)
+		else:
+			check(refused > 20 and there < ship.speed_limit() * heard * 1.12 + 14.0, "somebody going a third too fast is still held back, %d refused" % refused)
 
 
 func _bump(label: String, at: Vector3, yaw: float, duration: float) -> void:

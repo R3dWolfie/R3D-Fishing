@@ -160,32 +160,90 @@ func _pier() -> void:
 func _shop() -> void:
 	var y := terrain.height(SHOP.x, SHOP.z) + 0.15
 	var kit := MeshKit.new()
-	kit.box(Vector3(0, -0.5, 0), Vector3(5.4, 1.2, 4.0), Color("9d7049"))
-	kit.box(Vector3(0, 1.4, -1.7), Vector3(4.8, 2.7, 0.2), Color("4fa3a5"))
-	for x: float in [-2.3, 2.3]:
-		kit.box(Vector3(x, 1.4, -0.3), Vector3(0.2, 2.7, 2.8), Color("458f94"))
-	kit.box(Vector3(0, 0.6, 1.0), Vector3(4.8, 1.0, 0.6), Color("c4986a"))
-	kit.box(Vector3(0, 1.14, 1.05), Vector3(5.0, 0.1, 0.85), Color("e8d3a8"))
-	for i in 8:
-		var stripe := Color("f3ead8") if i % 2 == 0 else Color("e2604f")
-		kit.box(Vector3(-2.45 + i * 0.7, 2.95, 0.1), Vector3(0.7, 0.14, 4.3), stripe, Basis(Vector3.RIGHT, 0.14))
-	# A fish on the roof does the job of a sign.
-	kit.blob(Vector3(0, 3.9, 0.2), Vector3(1.0, 0.55, 0.3), Color("ffb43c"), 5, 8)
-	kit.fin(Vector3(0.8, 3.9, 0.2), Vector3(1.6, 4.4, 0.2), Vector3(1.6, 3.4, 0.2), Color("ef7f32"))
-	kit.box(Vector3(-0.55, 4.05, 0.5), Vector3(0.16, 0.16, 0.06), Color("2a2233"))
-	kit.rod(Vector3(0, 3.0, 0.2), Vector3(0, 3.5, 0.2), 0.06, 0.06, 5, Color("5b4636"))
-	for i in 3:
-		kit.box(Vector3(2.9 + 0.1 * i, 0.25 + i * 0.55, 1.2), Vector3(0.8, 0.5, 0.8), Color("b98a5c").darkened(0.08 * i), Basis(Vector3.UP, 0.3 * i))
+	_shop_hut(kit)
 	var turn := Basis(Vector3.UP, 0.75)
 	var at := Transform3D(turn, Vector3(SHOP.x, y, SHOP.z))
 	_show(kit, at, true)
 	shopkeeper = Critter.new()
-	shopkeeper.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, 0.1))
+	# On a box behind the counter, to see who's there.
+	shopkeeper.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.62, 0.12))
 	var look := Wardrobe.plain()
 	look.fur = 14
 	shopkeeper.look = look
 	add_child(shopkeeper)
 	shop_spot = at * Vector3(0, 0, 2.2)
+
+
+## A round little stall: posts, a planked counter, jars on a shelf and a scalloped awning.
+func _shop_hut(k: MeshKit) -> void:
+	var teal := Color("4fa3a5")
+	var oak := Color("c4986a")
+	var pale := Color("e8d3a8")
+	var dark := Color("8a6244")
+	var up := Basis(Vector3.RIGHT, PI / 2)
+	RoundLooks._board(k, Vector3(0, -0.5, 0), Vector3(5.5, 1.2, 4.1), 0.45, 0.1, Color("9d7049"))
+	# The roof leans, so everything that holds it up ends just under it.
+	var under := func(z: float) -> float: return 2.92 + (0.1 - z) * 0.141
+	for i in 7:
+		var high: float = under.call(-1.66) - 0.06
+		RoundLooks._board(k, Vector3(-1.98 + i * 0.66, 0.06 + high * 0.5, -1.66), Vector3(0.65, 0.16, high), 0.1, 0.04, teal.lightened(0.05 * (i % 2)), up)
+	for s: float in [-1.0, 1.0]:
+		var side := Basis(Vector3.UP, PI / 2) * up
+		for i in 4:
+			var high: float = under.call(-0.98 + i * 0.66) - 0.06
+			RoundLooks._board(k, Vector3(2.26 * s, 0.06 + high * 0.5, -1.28 + i * 0.66), Vector3(0.65, 0.15, high), 0.1, 0.04, Color("458f94").lightened(0.05 * (i % 2)), side)
+		for z: float in [-1.72, 1.22]:
+			k.rod(Vector3(2.34 * s, 0.05, z), Vector3(2.34 * s, under.call(z) + 0.02, z), 0.15, 0.12, 9, dark)
+			k.blob(Vector3(2.34 * s, 0.14, z), Vector3(0.21, 0.12, 0.21), dark.darkened(0.1), 4, 9)
+	# The counter: a rounded front of planks under a thick top.
+	RoundLooks._board(k, Vector3(0, 0.6, 1.0), Vector3(4.36, 0.98, 0.56), 0.2, 0.06, dark)
+	for i in 6:
+		RoundLooks._board(k, Vector3(-1.75 + i * 0.7, 0.6, 1.3), Vector3(0.64, 0.1, 0.86), 0.12, 0.04, oak.lightened(0.07 * (i % 2)), up)
+	RoundLooks._board(k, Vector3(0, 1.15, 1.06), Vector3(5.05, 0.13, 0.98), 0.3, 0.06, pale)
+	RoundLooks._board(k, Vector3(0, 0.35, 0.1), Vector3(1.5, 0.54, 0.9), 0.1, 0.04, oak.darkened(0.12))
+	# Jars and rolls on the shelf behind.
+	RoundLooks._board(k, Vector3(0, 1.95, -1.42), Vector3(3.9, 0.08, 0.36), 0.12, 0.035, oak)
+	for i in 8:
+		var c: Color = [Color("e9a13b"), Color("7fb069"), Color("d9596a"), Color("8ec7d8")][i % 4]
+		var x := -1.7 + i * 0.485
+		k.rod(Vector3(x, 1.99, -1.42), Vector3(x, 2.25 + 0.06 * (i % 3), -1.42), 0.13, 0.12, 9, c)
+		k.blob(Vector3(x, 2.27 + 0.06 * (i % 3), -1.42), Vector3(0.12, 0.06, 0.12), pale if i % 2 else oak.darkened(0.15), 4, 9)
+	# The awning: soft stripes, each with a round end that hangs over the front.
+	var lean := Basis(Vector3.RIGHT, 0.14)
+	for i in 8:
+		var stripe := Color("f3ead8") if i % 2 == 0 else Color("e2604f")
+		var x := -2.45 + i * 0.7
+		RoundLooks._board(k, Vector3(x, 2.98, 0.1), Vector3(0.72, 0.15, 4.3), 0.07, 0.06, stripe, lean)
+		k.blob(Vector3(x, 2.60, 2.22), Vector3(0.345, 0.25, 0.07), stripe, 5, 10)
+	# A fish on the roof does the job of a sign.
+	var gold := Color("ffb43c")
+	k.rod(Vector3(0, 2.95, 0.2), Vector3(0, 3.6, 0.2), 0.08, 0.07, 8, Color("5b4636"))
+	k.blob(Vector3(0, 3.95, 0.2), Vector3(1.0, 0.6, 0.36), gold, 8, 14, 0.0, null, Color("ffe2a0"))
+	for s: float in [-1.0, 1.0]:
+		k.blob(Vector3(1.16, 3.95 + 0.27 * s, 0.2), Vector3(0.38, 0.24, 0.12), Color("ef7f32"), 5, 10)
+	k.blob(Vector3(0.1, 4.55, 0.2), Vector3(0.36, 0.18, 0.1), Color("ef7f32"), 5, 10)
+	for z: float in [-1.0, 1.0]:
+		k.blob(Vector3(-0.5, 4.08, 0.2 + 0.27 * z), Vector3(0.17, 0.18, 0.09), Color("fffaf0"), 6, 10)
+		k.blob(Vector3(-0.53, 4.08, 0.2 + 0.345 * z), Vector3(0.09, 0.10, 0.04), Color("2a2233"), 5, 8)
+		k.blob(Vector3(-0.68, 3.80, 0.2 + 0.245 * z), Vector3(0.11, 0.07, 0.05), Color("f58a7a"), 4, 8)
+		k.blob(Vector3(0.18, 3.86, 0.2 + 0.33 * z), Vector3(0.22, 0.13, 0.05), Color("ef7f32"), 4, 8)
+	# Lamps under the awning, crates and a barrel at the corner.
+	for s: float in [-1.0, 1.0]:
+		k.rod(Vector3(1.75 * s, 2.62, 1.75), Vector3(1.75 * s, 2.34, 1.75), 0.02, 0.02, 5, dark)
+		k.blob(Vector3(1.75 * s, 2.22, 1.75), Vector3(0.15, 0.17, 0.15), MeshKit.glow(Color("ffe3a0"), 0.75), 6, 10)
+	for i in 2:
+		var c := Color("b98a5c").darkened(0.07 * i)
+		var spin := Basis(Vector3.UP, 0.18 + 0.32 * i)
+		RoundLooks._board(k, Vector3(3.1, 0.34 + i * 0.6, 0.95), Vector3(0.84, 0.57, 0.84) * (1.0 - 0.1 * i), 0.07, 0.03, c, spin)
+		for h: float in [-0.23, 0.23]:
+			RoundLooks._board(k, Vector3(3.1, 0.34 + (i + h) * 0.6, 0.95), Vector3(0.89, 0.11, 0.89) * (1.0 - 0.1 * i), 0.08, 0.03, c.darkened(0.2), spin)
+	k.rod(Vector3(3.15, 0.05, -0.15), Vector3(3.15, 0.42, -0.15), 0.31, 0.38, 12, oak)
+	k.rod(Vector3(3.15, 0.42, -0.15), Vector3(3.15, 0.82, -0.15), 0.38, 0.31, 12, oak.lightened(0.04))
+	for h: float in [0.16, 0.42, 0.70]:
+		k.rod(Vector3(3.15, h - 0.03, -0.15), Vector3(3.15, h + 0.03, -0.15), 0.40 - absf(h - 0.42) * 0.17, 0.40 - absf(h - 0.42) * 0.17, 12, Color("6d7f86"))
+	for i in 5:
+		var a := i * TAU / 5.0
+		k.blob(Vector3(3.15 + cos(a) * 0.14, 0.88, -0.15 + sin(a) * 0.14), Vector3(0.13, 0.12, 0.13), Color("e9573f") if i % 2 else Color("f2b84b"), 5, 8)
 
 
 func _spot(zone: Array, low: float, high: float, max_slope: float) -> Vector3:
