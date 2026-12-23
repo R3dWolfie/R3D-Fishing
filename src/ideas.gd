@@ -1,7 +1,7 @@
 class_name Ideas
 ## Ideas are shared by everyone in the world. The host keeps the bought set.
 
-const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Power"]
+const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Under water", "Power"]
 
 # Each card has a column and a lane within its branch.
 static var LIST := {

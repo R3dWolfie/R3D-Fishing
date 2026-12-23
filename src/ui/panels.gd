@@ -825,6 +825,8 @@ func _ideas() -> void:
 			var card: Vector2i = idea.card
 			positions[key] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(card) * IDEA_STEP
 			lanes = maxi(lanes, card.y + 1)
+		if lanes == 0:
+			continue
 		var height := IDEA_STEP.y * lanes + 3.0
 		stripes[branch] = Rect2(0, y, IDEA_WIDTH, height)
 		y += height + 5.0
