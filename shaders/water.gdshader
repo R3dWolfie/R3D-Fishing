@@ -76,8 +76,11 @@ void fragment() {
 		float murk = 1.0 - exp(-thick * 0.16);
 		vec3 c = mix(shallow.rgb, deep.rgb, smoothstep(0.1, 0.95, murk));
 		float edge = 1.0 - smoothstep(0.0, 0.5 + 0.2 * sin(wave_time * 1.3 + world.x * 0.8 + world.z), thick);
-		float crest = smoothstep(0.24, 0.3, world.y) * step(0.5, fract(world.x * 0.37 + world.z * 0.53));
-		c = mix(c, foam.rgb, clamp(edge * 0.9 + crest * 0.25, 0.0, 1.0));
+		// Short soft streaks of foam ride the highest waves.
+		vec2 bent = world.xz + 0.55 * sin(world.zx * vec2(0.83, 0.71));
+		float streak = smoothstep(0.45, 0.95, sin(bent.x * 1.3 + bent.y * 1.9)) * smoothstep(0.05, 0.75, sin(bent.x * 1.05 - bent.y * 0.62 + 1.3));
+		float crest = smoothstep(0.2, 0.3, world.y) * streak;
+		c = mix(c, foam.rgb, clamp(edge * 0.9 + crest * 0.4, 0.0, 1.0));
 		// Short bright ripples travel with the wind, leaving the swimming surface alone.
 		float ripple_fade = 1.0 - smoothstep(19.0, 67.0, length(VERTEX));
 		if (ripple_fade > 0.0) {
