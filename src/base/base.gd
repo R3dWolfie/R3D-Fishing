@@ -2390,7 +2390,7 @@ func _model(p: Piece) -> void:
 	match p.kind:
 		"start_bell", "race_buoy":
 			RacePieces.dress_float(p, root, body)
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch":
 			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon":
 			body.set_meta("tree", true)

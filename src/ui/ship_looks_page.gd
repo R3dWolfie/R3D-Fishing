@@ -106,6 +106,8 @@ static func _choose(panel: Panels, ship: Ship, part: String, pick: int) -> void:
 
 ## What a part looks like before anyone paints it, for the first swatch.
 static func _built_colour(kind: String, part: String) -> Color:
+	if kind == Ship.HAZELNUT and part in ["hull", "trim", "fins"]:
+		return {"hull": HazelnutModel.NUT, "trim": HazelnutModel.CAP, "fins": HazelnutModel.LEAF}[part]
 	match part:
 		"hull":
 			return AcornModel.NUT if kind == Ship.ACORN else WalnutModel.WALNUT
@@ -166,7 +168,7 @@ static func preview(kind: String, looks: Dictionary, title: String, paint: int, 
 	# A Walnut stands on its lift, so the shell shows.
 	turn.position.y = 0.0 if acorn else 0.55
 	vp.add_child(turn)
-	var model := AcornModel.dress(turn) if acorn else WalnutModel.dress(turn)
+	var model := AcornModel.dress(turn) if acorn else (HazelnutModel.dress(turn) if kind == Ship.HAZELNUT else WalnutModel.dress(turn))
 	var dye := Color(1, 1, 1, 0)
 	if paint >= 0 and paint < Items.FLOWERS.size():
 		dye = Items.LIST[Items.FLOWERS[paint]].flower

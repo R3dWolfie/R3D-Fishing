@@ -11,7 +11,7 @@ const LINEN := Color("f7d5a2")
 const GOLD := Color("ffdb8d")
 const SIDES := 24
 const LAMP := Vector3(0, 0.61, -1.09)
-const STACK := Vector3(0.43, 0.75, 0.63)
+const STACK := Vector3(0.38, 0.75, 0.80)
 
 static var _meshes := {}
 # The choices a mesh is being built with. Only set while building, by the functions below.
@@ -181,6 +181,10 @@ static func _fittings(k: MeshKit) -> void:
 			var x := s * (0.81 if z < 0.4 else 0.72)
 			k.rod(Vector3(x, 0.20, z), Vector3(x, 0.48, z), 0.029, 0.025, 6, COPPER)
 		k.rod(Vector3(s * 0.81, 0.48, 0.06), Vector3(s * 0.72, 0.48, 0.57), 0.038, 0.038, 7, COPPER)
+		# A step below it for whoever rides along outside.
+		for z: float in [0.51, 0.60, 0.69]:
+			k.rod(Vector3(s * 0.84, -0.03, z), Vector3(s * 1.16, -0.03, z), 0.036, 0.036, 6, RIM)
+		k.rod(Vector3(s * 0.70, -0.035, 0.60), Vector3(s * 1.10, -0.045, 0.60), 0.028, 0.024, 6, COPPER)
 		for i in 6:
 			var z := 0.21 + i * 0.031
 			var x := s * (0.81 - (z - 0.06) * 0.176)

@@ -410,37 +410,6 @@ static func keepsake(which: int) -> ArrayMesh:
 
 # ------------------------------------------------------------------ made from it all
 
-## A belt of warm stones round the Walnut's shell, held by a copper band.
-static func line_shell(model: Dictionary, on: bool) -> void:
-	var belt: MeshInstance3D = model.get("hearth")
-	if belt == null:
-		if not on:
-			return
-		belt = WalnutModel.mesh(model.shell.get_parent(), mesh("hearth", _belt), material(Mode.STILL))
-		model["hearth"] = belt
-	belt.visible = on
-
-
-static func _belt(k: MeshKit) -> void:
-	var s := Soft.new()
-	var tilt := 0.34
-	var last := WalnutModel._bowl(0.0, tilt, 0.02)
-	for i in range(1, 25):
-		var next := WalnutModel._bowl(TAU * i / 24.0, tilt, 0.02)
-		s.limb(last, next, 0.026, 0.026, COPPER, false, 6)
-		last = next
-	for i in 12:
-		var a := TAU * (i + 0.5) / 12.0
-		if absf(sin(a) + 1.0) < 0.06:
-			continue                     # the bow stays free for its lantern and tools
-		var at := WalnutModel._bowl(a, tilt, 0.025)
-		var out := Vector3(cos(a), -0.3, sin(a)).normalized()
-		var turn := Basis.looking_at(out)
-		s.ball(at, Vector3(0.098, 0.082, 0.05), COPPER.darkened(0.12), turn, 6)
-		s.ball(at + out * 0.022, Vector3(0.074, 0.06, 0.05), _glow(EMBER.lerp(HONEY, 0.35 * (i % 2)), 0.6), turn, 6)
-	join(k, s)
-
-
 ## A round copper kettle on a bowl of warm stones. Its breath turns a little wheel.
 static func _kettle(k: MeshKit) -> void:
 	var s := Soft.new()

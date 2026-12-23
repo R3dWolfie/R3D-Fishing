@@ -32,7 +32,7 @@ There are three courses ready to use.
 
 - **Round the island** starts just east of the end of the pier.
 - **Lighthouse and back** starts west of the pier. Turn in the water off the lighthouse island and come back.
-- **Through the arches** starts above the pair of arches southeast of home, off the Kelp Shelf. Take a Walnut, ride a manta or swim. The course brings you back to the surface.
+- **Through the arches** starts above the pair of arches southeast of home, off the Kelp Shelf. Take a Walnut or a Hazelnut, ride a manta or swim. The course brings you back to the surface.
 
 The board at the bell shows the fastest times for each way of travelling. Your best run comes back as a pale ghost when you race that same route the same way again. The Acorn still sails faster with wind behind it. You can leave a race whenever you like.
 

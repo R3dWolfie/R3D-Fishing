@@ -40,12 +40,17 @@ func _init(on: Shipyard) -> void:
 
 
 static func fitted(ship: Ship, tool: String) -> bool:
-	return ship != null and ship.rig != null and tool in KINDS and bool(ship.get(tool))
+	return ship != null and ship.rig != null and tool in KINDS and ship.has_fit(tool)
 
 
 ## The drill needs both hands on the helm; arm and bowl work from either front seat.
 static func seat_can(tool: String, seat: int) -> bool:
 	return seat == 0 or (seat == 1 and tool != "drill")
+
+
+## With sparks in the jar the drill turns faster.
+static func drill_every(ship: Ship) -> float:
+	return DRILL_EVERY * (0.62 if ship.sparks() > 0.0 else 1.0)
 
 
 static func reach_of(tool: String) -> float:
@@ -58,7 +63,7 @@ static func reach_of(tool: String) -> float:
 
 
 static func can_fit(ship: Ship, action: String) -> bool:
-	return action in KINDS and ship.kind == Ship.WALNUT
+	return action in KINDS and ship.dives()
 
 
 ## Keeps a direction in ship space inside the cone in front.
@@ -75,15 +80,13 @@ static func clamp_aim(look: Vector3) -> Vector3:
 # ------------------------------------------------------------------ saving
 
 static func card(ship: Ship) -> Dictionary:
-	var out := {"arm": ship.arm, "drill": ship.drill, "bowl": ship.bowl}
+	var out := {}
 	if ship.rig != null:
 		out["tools"] = {"held": ship.rig.held.duplicate(), "fish": ship.rig.fish.duplicate(true)}
 	return out
 
 
 static func apply(ship: Ship, data: Dictionary) -> void:
-	for tool: String in KINDS:
-		ship.set(tool, data.get(tool, false) == true and ship.kind == Ship.WALNUT)
 	if ship.rig == null:
 		return
 	var tools: Variant = data.get("tools", {})
@@ -157,24 +160,26 @@ func usable(ship: Ship, seat: int) -> Array[String]:
 	return out
 
 
-## Called by Hands while we sit in a Walnut: aim, keys, and left mouse.
+## Called by Hands while we sit in a submarine: aim, keys, and left mouse.
 func hands(h: Hands, ship: Ship) -> void:
 	var p := h.player
 	var seat := ship.rider(p.id)
 	var rig := ship.rig
 	if rig == null:
 		return
-	var tool := current(ship, seat) if seat >= 0 and seat < 2 and not p.deck.up else ""
+	var tool := current(ship, seat) if ship.in_cabin(seat) and not p.deck.up else ""
 	if tool.is_empty() or ship.berth == Ship.Berth.BUILDING:
 		rig.hide_bead()
 		return
+	if usable(ship, seat).size() > 1:
+		h.keys = h.keys.replace("RMB  Basket", "RMB  Basket, tools")
 	# The tool points at whatever the pilot looks at, as far as its cone allows.
 	var space := ship.get_world_3d().direct_space_state
 	var eye := p.eye()
 	var look := p.look_basis() * Vector3.FORWARD
 	var seen := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye + look * 0.9, eye + look * 6.0, World.SOLID))
 	var spot: Vector3 = seen.position if not seen.is_empty() else eye + look * 4.0
-	var aim := clamp_aim(ship.global_basis.inverse() * (spot - ship.global_transform * SubToolRig.root_of(tool)))
+	var aim := clamp_aim(ship.global_basis.inverse() * (spot - ship.global_transform * SubToolRig.root_of(tool, ship.kind)))
 	rig.aim = aim
 	rig.aim_tool = tool
 	rig.aim_left = 0.5
@@ -182,7 +187,7 @@ func hands(h: Hands, ship: Ship) -> void:
 		_aim_left = 0.12
 		_sent_aim = aim
 		_aim.rpc_id(1, ship.id, tool, aim)
-	var from := ship.global_transform * SubToolRig.root_of(tool)
+	var from := ship.global_transform * SubToolRig.root_of(tool, ship.kind)
 	var dir := ship.global_basis * aim
 	var reach := reach_of(tool)
 	var ray := PhysicsRayQueryParameters3D.create(from, from + dir * reach, World.SOLID)
@@ -211,8 +216,6 @@ func hands(h: Hands, ship: Ship) -> void:
 			words = "LMB  Scoop  %d/%d" % [rig.fish.size(), BOWL_ROOM]
 			if not target.is_empty():
 				h.prompt = "LMB  Scoop the %s" % target.name
-	if usable(ship, seat).size() > 1:
-		h.keys = h.keys.replace("RMB  Basket", "RMB  Basket, tools")
 	h.keys += "    " + words
 	if not at_sea:
 		return
@@ -222,7 +225,7 @@ func hands(h: Hands, ship: Ship) -> void:
 		return
 	var go := Controls.held("reel") if tool == "drill" else Controls.tapped("reel")
 	if go and _cooldown <= 0.0:
-		_cooldown = DRILL_EVERY if tool == "drill" else 0.4
+		_cooldown = drill_every(ship) if tool == "drill" else 0.4
 		_use.rpc_id(1, ship.id, tool, aim, _chart_here(from, dir) if tool == "drill" and target.is_empty() else "")
 
 
@@ -311,7 +314,7 @@ func _aim(id: int, tool: String, aim: Vector3) -> void:
 		return
 	var peer := Net.sender()
 	var ship := yard.aboard(peer)
-	if ship == null or ship.id != id or not fitted(ship, tool) or not seat_can(tool, ship.rider(peer)) or not aim.is_finite():
+	if ship == null or ship.id != id or not fitted(ship, tool) or not ship.in_cabin(ship.rider(peer)) or not seat_can(tool, ship.rider(peer)) or not aim.is_finite():
 		return
 	if _time < float(_next_at.get(-peer, 0.0)):
 		return
@@ -328,7 +331,7 @@ func _aim(id: int, tool: String, aim: Vector3) -> void:
 @rpc("authority", "unreliable_ordered")
 func _aimed(id: int, tool: String, aim: Vector3) -> void:
 	var ship: Ship = yard.ships.get(id)
-	if ship == null or ship.rig == null or ship.crew.has(Net.my_id()) and ship.rider(Net.my_id()) < 2:
+	if ship == null or ship.rig == null or ship.in_cabin(ship.rider(Net.my_id())):
 		return
 	ship.rig.aim = clamp_aim(aim)
 	ship.rig.aim_tool = tool
@@ -361,14 +364,14 @@ func _use(id: int, tool: String, aim: Vector3, item: String) -> void:
 		return
 	var seat := ship.rider(peer)
 	var which := "arm" if tool == "let_go" else tool
-	if not fitted(ship, which) or not seat_can(which, seat) or ship.berth != Ship.Berth.FREE:
+	if not fitted(ship, which) or not ship.in_cabin(seat) or not seat_can(which, seat) or ship.berth != Ship.Berth.FREE:
 		return
 	# The drill turns over steadily; anything else waits for the last move to finish.
 	if _time < float(_next_at.get(peer, 0.0)):
 		return
-	_next_at[peer] = _time + (DRILL_EVERY * 0.9 if tool == "drill" else 0.35)
+	_next_at[peer] = _time + (drill_every(ship) * 0.9 if tool == "drill" else 0.35)
 	aim = clamp_aim(aim)
-	var from := ship.global_transform * SubToolRig.root_of(which)
+	var from := ship.global_transform * SubToolRig.root_of(which, ship.kind)
 	var dir := ship.global_basis * aim
 	match tool:
 		"arm":
@@ -491,6 +494,7 @@ func _drill(peer: int, p: Player, ship: Ship, from: Vector3, dir: Vector3, item:
 		_note(peer, "Something is in the way")
 		return
 	_show_work(ship, "drill", target.at)
+	yard.fittings.draw(ship, SubFittings.DRILL_USES)
 	h._hp[i] = h._hp.get(i, kind.hp) - 1
 	if h._hp[i] > 0:
 		h._struck.rpc(i)
@@ -565,7 +569,7 @@ func _end_scoop(id: int, scoop: Dictionary) -> void:
 	var peer: int = scoop.peer
 	if ship == null or ship.rig == null or not ship.bowl or ship.rig.fish.size() >= BOWL_ROOM:
 		return
-	var from := ship.global_transform * SubToolRig.BOWL_ROOT
+	var from := ship.global_transform * SubToolRig.root_of("bowl", ship.kind)
 	if f == null or f.mode != Shoal.Mode.SWIM or f.pos.distance_to(from) > BOWL_REACH + 0.8:
 		_note(peer, "It slipped away")
 		return
@@ -710,11 +714,11 @@ func _released(f: Dictionary, ok: bool) -> void:
 
 ## The tool choice and the bowl, in the ship's basket window.
 func basket_row(panels: Panels, col: Control, ship: Ship) -> void:
-	if ship.rig == null or not (ship.arm or ship.drill or ship.bowl):
+	var seat := ship.rider(Net.my_id())
+	if ship.rig == null or not ship.bowl and (not ship.in_cabin(seat) or usable(ship, seat).is_empty()):
 		return
 	var row := UiKit.row(col, 8)
-	var seat := ship.rider(Net.my_id())
-	if seat >= 0 and seat < 2:
+	if ship.in_cabin(seat):
 		var now := current(ship, seat)
 		for tool: String in usable(ship, seat):
 			var b := UiKit.button(NAMES[tool], UiKit.SEA if tool == now else Color("a08a78"))
@@ -738,28 +742,3 @@ func basket_row(panels: Panels, col: Control, ship: Ship) -> void:
 			take.add_theme_font_size_override("font_size", 20)
 			take.pressed.connect(func() -> void: panels._try(carry(ship)))
 			row.add_child(take)
-
-
-## The three tools in the dock window, side by side so it still fits.
-func dock_row(panels: Panels, col: Control, ship: Ship) -> void:
-	if not can_fit(ship, "arm"):
-		return
-	var row := UiKit.row(col, 10)
-	for tool: String in KINDS:
-		var spec: Dictionary = Shipyard.UPGRADES[tool]
-		var cell := VBoxContainer.new()
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.add_theme_constant_override("separation", 2)
-		row.add_child(cell)
-		if ship.get(tool):
-			cell.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
-			continue
-		var cost := Shipyard.price(spec.cost)
-		var button := UiKit.button(spec.name)
-		button.tooltip_text = spec.detail
-		button.custom_minimum_size.y = 38
-		button.add_theme_font_size_override("font_size", 20)
-		cell.add_child(button)
-		var line := UiKit.row(cell, 4)
-		button.disabled = not panels._costs(line, cost, 18.0)
-		button.pressed.connect(func() -> void: panels._try(yard.buy(ship.id, tool, cost)))

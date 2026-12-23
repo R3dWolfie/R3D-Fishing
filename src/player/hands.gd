@@ -277,6 +277,8 @@ func _held_keys() -> String:
 				return animal_keys
 			if Cookbook.serving(player.held_item):
 				return "LMB  Set it on a table" if Baking.whole(player.held_item) else "LMB  Eat or serve at a table"
+			if SubFittings.of_item(player.held_item):
+				return "LMB  Click on a submarine at its dock"
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
 			if info.has("place"):
 				return "LMB  Place    R  Turn    X  Take away"
@@ -300,11 +302,12 @@ func _ship_keys(ship: Ship) -> String:
 		out.append("Space  Hop")
 	elif seat == 0:
 		if ship.berth == Ship.Berth.HELD:
-			out.append("W  Set off")
+			out.append("W  Set off    Ctrl  Dive" if ship.dives() else "W  Set off")
 		elif ship.berth == Ship.Berth.FREE:
+			var plays: bool = ship.spec.get("leaps", false)
 			if ship.dives():
 				out.append("Space  Up    Ctrl  Down")
-			out.append("Shift  Faster")
+			out.append("Shift  Burst" if plays else "Shift  Faster")
 		out.append("F  Lantern")
 	elif ship.crew[0] == 0:
 		out.append("W  Take the helm")
@@ -379,6 +382,7 @@ func _ship() -> bool:
 		return false
 	ship = yard.aimed(player)
 	if ship == null or ship.berth == Ship.Berth.BUILDING:
+		yard.company.hint(self)
 		return false
 	if ship.berth == Ship.Berth.HELD and Controls.tapped("pick_piece"):
 		wants_panel.emit("dock", ship.dock)
@@ -386,6 +390,8 @@ func _ship() -> bool:
 	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "%s is full" % ship.title
 	if ship.berth == Ship.Berth.HELD:
 		prompt += "    RMB  Dock"
+		if yard.fittings.hands(self, ship):
+			return true
 	if Controls.tapped("interact"):
 		yard.order(ship.id, "board")
 	return true
@@ -658,10 +664,8 @@ func _use_piece(p: Base.Piece) -> bool:
 				base.ask(p.id, "power_toggle")
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post", DeepData.KETTLE:
 			prompt = base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
-			prompt = "E  %s" % Pieces.LIST[p.kind].name
-			if go:
-				wants_panel.emit("dock", p.id)
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch":
+			ShipDock.use(self, p, go)
 		"door", "gate":
 			prompt = "E  Close" if d.get("open", false) else "E  Open"
 			if go:

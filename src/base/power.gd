@@ -48,6 +48,7 @@ static var KINDS := {
 	"spark_mill": SparkMill.POWER,
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
 	TidyData.CRAB: TidyData.POWER,
+	HazelDock.KIND: HazelDock.POWER,
 }
 
 class Grid:

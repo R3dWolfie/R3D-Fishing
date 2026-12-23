@@ -47,8 +47,10 @@ static func way_back(p: Player) -> Dictionary:
 	if w.cover_at(eye) < 0.2 and not w.sheltered(eye):
 		best = _nearer({}, p.depth, p.depth, 0.0, "up")
 	for ship: Ship in w.shipyard.ships.values():
-		if not ship.dives() or ship.berth == Ship.Berth.BUILDING or ship.crew[0] != 0 and ship.crew[1] != 0:
+		if not ship.dives() or ship.berth == Ship.Berth.BUILDING:
 			continue
+		if not ship.has_fit("bubbles") and not ship.crew.slice(0, int(ship.spec.dry)).has(0):
+			continue                     # no dry seat left, and no bubbles round it
 		var at := ship.global_position + Vector3.UP * 0.6
 		var far := eye.distance_to(at)
 		if far < SHIP_NEAR:
@@ -100,8 +102,8 @@ static func ship_words(ship: Ship) -> String:
 
 ## Said when somebody pushes on past it: what would take the ship further.
 static func further(ship: Ship) -> String:
-	if not ship.shell:
-		return "This shell is safe to %d m. The dock can fit a thicker one" % roundi(ship.depth_limit())
+	if not ship.shell and not ship.hearth:
+		return "This shell is safe to %d m. A workbench makes a thicker one" % roundi(ship.depth_limit())
 	if not ship.hearth:
 		return "Safe to %d m. Lined with warm stones from the Smoker Field it goes deeper" % roundi(ship.depth_limit())
 	return "That's as deep as anybody has been"
@@ -130,7 +132,11 @@ static func way_there(world: World, piece: int) -> String:
 		return "%s can go down there" % best.title
 	if need <= DeepData.SAFE[0]:
 		return "A bigger air tank reaches it, or a Walnut"
-	if need <= DeepData.SAFE[1]:
+	# A Hazelnut doesn't go as deep as a Walnut with the same shell.
+	var safe: Array = best.spec.safe if best != null else DeepData.SAFE
+	if best != null and need > float(safe[2]):
+		return "Only a Walnut with a thicker shell goes there" if need <= DeepData.SAFE[1] else "Only a Walnut lined with warm stones goes there"
+	if need <= float(safe[1]):
 		return "A Walnut with a thicker shell goes there" if best == null else "%s needs a thicker shell for that" % best.title
 	if best == null or not best.shell:
 		return "Only a Walnut lined with warm stones goes there"
@@ -170,3 +176,15 @@ static func draw_ship(g: Gauges, ship: Ship, foot: float) -> void:
 	var color := Color("7cc4d8") if share < 0.85 else UiKit.GOLD
 	g._bar(bar, share, color)
 	g._text(Vector2(28, foot - 34), ship_words(ship), 20, UiKit.FOAM if share < 0.85 else UiKit.GOLD)
+	if ship.has_fit("jar"):
+		_draw_sparks(g, ship, foot)
+
+
+## How full the jar aboard is, and what fills it.
+static func _draw_sparks(g: Gauges, ship: Ship, foot: float) -> void:
+	var full := ship.jar
+	g._bar(Rect2(28, foot - 80, 260, 12), full, Color("9ff0dc") if full > 0.12 else UiKit.GOLD)
+	var words := "%d sparks" % roundi(ship.sparks()) if full > 0.004 else "Jar empty, pedalling"
+	if ship.outfit.flow > 0.05 and full < 0.995:
+		words += ", %s fills it" % ship.outfit.flow_word if not " and " in ship.outfit.flow_word else ", %s fill it" % ship.outfit.flow_word
+	g._text(Vector2(28, foot - 92), words, 20, UiKit.FOAM if full > 0.12 else UiKit.GOLD)

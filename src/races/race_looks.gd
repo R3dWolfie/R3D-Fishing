@@ -207,8 +207,8 @@ static func bell(root: Node3D, floating: bool) -> Label3D:
 				k.blob(Vector3(x, y, 0.532), Vector3.ONE * 0.027, HONEY, 5, 8))
 	mesh(root, plaque)
 	var title := text(root, Vector3(0, 1.25, 0.533), 0.0049, INK, 34)
-	for i in 4:
-		var column := text(root, Vector3((i - 1.5) * 0.55, 1.10, 0.533), 0.00251, INK, 28)
+	for i in 5:
+		var column := text(root, Vector3((i - 2.0) * 0.44, 1.10, 0.533), 0.00251, INK, 28)
 		column.name = "Times%d" % i
 		column.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	return title
@@ -347,6 +347,8 @@ static func ghost(root: Node3D, kind: String) -> Node3D:
 		AcornModel.dress(n)
 	elif kind == Ship.WALNUT:
 		WalnutModel.dress(n)
+	elif kind == Ship.HAZELNUT:
+		HazelnutModel.dress(n)
 	else:
 		var k := MeshKit.new()
 		k.blob(Vector3(0, 0.09, 0), Vector3(0.41, 0.19, 0.83), MINT, 8, 12)

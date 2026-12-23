@@ -204,6 +204,7 @@ static func _static_init() -> void:
 	GrowWords.install(LIST)                 # after every dish exists: what each one does
 	DeepData.install(LIST)
 	DeckData.install_items(LIST)
+	SubFittings.install(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -320,6 +321,8 @@ static func mesh_of(id: String) -> Mesh:
 static func _build(id: String) -> ArrayMesh:
 	if ShipLooks.ITEMS.has(id):
 		return ShipLooks.item_mesh(id)
+	if SubFittings.of_item(id):
+		return SubFittingModels.item_mesh(SubFittings.of_item(id))
 	if DiveGear.TOOLS.has(id) or DiveGear.ITEMS.has(id):
 		return DiveLooks.item(id)
 	if Baits.LIST.has(id):

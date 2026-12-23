@@ -6,6 +6,7 @@ const POOL := "walnut_pool"
 const HOUSE := "boathouse"
 const SLIP := "boat_dock"
 const HOUSEBOAT := "houseboat_dock"
+const HAZEL := HazelDock.KIND
 const BERTH_OUT := 0.60            # a moored boat sits this far out of the middle of its slip
 const LANE := 3.7                  # where a ship lines up before it comes in
 const RADIUS := 1.24
@@ -26,24 +27,61 @@ static var _cord: ArrayMesh
 
 
 static func is_dock(kind: String) -> bool:
-	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT
+	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT or kind == HAZEL
 
 
 ## On the water, with a walkway behind it.
 static func on_surface(kind: String) -> bool:
-	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT or kind == "landing"
+	return kind == HOUSE or kind == SLIP or kind == HOUSEBOAT or kind == "landing" or kind == HAZEL
 
 
-## Which ship is built here and fits in here.
+## Which ship is built here first of all.
 static func ship_kind(kind: String) -> String:
 	if kind == HOUSEBOAT:
 		return Ship.WILLOW
+	if kind == HAZEL:
+		return Ship.HAZELNUT
 	return Ship.ACORN if kind == SLIP else Ship.WALNUT
+
+
+## Which ships can come in here. A small submarine also fits where the big one goes.
+static func takes(kind: String, ship: String) -> bool:
+	return kind in Ship.KINDS.get(ship, {}).get("berth", [])
 
 
 ## Slips a boat floats in, rather than being lifted.
 static func floats_in(kind: String) -> bool:
 	return kind == SLIP or kind == HOUSEBOAT
+
+
+## E at a dock. Ringing for a ship and building the Hazelnut need no window.
+static func use(h: Hands, dock: Base.Piece, go: bool) -> void:
+	var yard: Shipyard = h.player.world.shipyard
+	var here := yard.moored(dock.id)
+	var home := yard.home_ship(dock.id)
+	if here == null and home != null:
+		h.prompt = "E  Ring for %s" % home.title
+		if go:
+			yard.order(dock.id, "bell")
+	elif dock.kind == HAZEL and here == null:
+		var cost := Shipyard.price(Ship.KINDS[Ship.HAZELNUT].cost)
+		h.prompt = "E  Build the Hazelnut" + (": " + Items.list_text(cost) if cost else "")
+		if go:
+			var stock := h.player.world.base.stock_near(h.player.global_position)
+			var short := {}
+			for item: String in cost:
+				var have: int = Save.count(item) + int(stock.get(item, 0))
+				if have < cost[item]:
+					short[item] = cost[item] - have
+			var no := "Still missing %s" % Items.list_text(short) if short else yard.buy(dock.id, "build", cost)
+			if no:
+				h._say(no)
+	elif here != null and here.berth == Ship.Berth.BUILDING:
+		h.prompt = "%s, %d s" % [here.spec.name, ceili(here.build_left)]
+	else:
+		h.prompt = "E  %s" % Pieces.LIST[dock.kind].name
+		if go:
+			h.wants_panel.emit("dock", dock.id)
 
 
 static func turn(dock: Base.Piece) -> Basis:
@@ -53,7 +91,7 @@ static func turn(dock: Base.Piece) -> Basis:
 static func held_at(dock: Base.Piece) -> Vector3:
 	if floats_in(dock.kind):
 		return released_at(dock)
-	return dock.at() + Vector3.UP * SEATED
+	return dock.at() + Vector3.UP * SEATED + turn(dock) * Vector3(0, 0, HazelDock.OUT if dock.kind == HAZEL else 0.0)
 
 
 static func released_at(dock: Base.Piece) -> Vector3:
@@ -61,7 +99,8 @@ static func released_at(dock: Base.Piece) -> Vector3:
 	if floats_in(dock.kind):
 		at += turn(dock) * Vector3(0, 0, HouseboatDock.BERTH_OUT if dock.kind == HOUSEBOAT else BERTH_OUT)
 		at.y = Ocean.height(at.x, at.z)
-	elif dock.kind == HOUSE:
+	elif dock.kind == HOUSE or dock.kind == HAZEL:
+		at += turn(dock) * Vector3(0, 0, HazelDock.OUT if dock.kind == HAZEL else 0.0)
 		at.y = Ocean.height(at.x, at.z) - Ship.FLOAT_SET
 	else:
 		at.y += DEEP_ENTRY
@@ -77,6 +116,8 @@ static func control_at(dock: Base.Piece) -> Vector3:
 	var offset := Vector3(1.30, 0.72, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.72, -1.25)
 	if dock.kind == HOUSEBOAT:
 		offset = HouseboatDock.CONSOLE + Vector3.UP * 0.72
+	elif dock.kind == HAZEL:
+		offset = HazelDock.CONSOLE + Vector3.UP * 0.72
 	return dock.at() + turn(dock) * offset
 
 
@@ -117,6 +158,9 @@ static func model(k: MeshKit, kind: String) -> void:
 		return
 	if kind == HOUSEBOAT:
 		HouseboatDock.model(k)
+		return
+	if kind == HAZEL:
+		HazelDock.model(k)
 		return
 	for s: float in [-1, 1]:
 		var x := 1.34 * s
@@ -204,6 +248,9 @@ static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D
 	base._mesh(root, Pieces.plain(dock.kind))
 	if dock.kind == HOUSEBOAT:
 		HouseboatDock.setup(base, dock, root, body)
+		return
+	if dock.kind == HAZEL:
+		HazelDock.setup(base, dock, root, body)
 		return
 	var control := Vector3(1.30, 0.45, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.45, -1.25)
 	base._block(body, control, Vector3(0.26, 0.90, 0.26))
@@ -308,6 +355,8 @@ static func make_lines(dock: Base.Piece, root: Node3D) -> void:
 
 
 static func tie(dock: Base.Piece, ship: Ship) -> void:
+	if ship != null:
+		ship.hangs = dock.kind == HAZEL
 	var lines: Array = dock.parts.get("lines", [])
 	for i in lines.size():
 		var line: MeshInstance3D = lines[i]
@@ -328,6 +377,9 @@ static func tie(dock: Base.Piece, ship: Ship) -> void:
 
 
 static func show_lift(dock: Base.Piece, height: float) -> void:
+	if dock.kind == HAZEL:
+		HazelDock.show_lift(dock, height)
+		return
 	if not dock.parts.has("wheel"):
 		return
 	dock.parts.wheel.rotation.z = height * 8.0

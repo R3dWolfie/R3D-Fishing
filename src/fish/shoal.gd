@@ -417,6 +417,8 @@ func _step(f: Fish, delta: float) -> void:
 			for d: Player in world.players.values():
 				if d.swimming and d.global_position.distance_to(f.pos) < 2.6:
 					_flee(f, d.global_position)
+			if not world.shipyard.fittings.stirring.is_empty():
+				world.shipyard.fittings.stir(f, self)
 		Mode.LURED:
 			f.goal = p.hook
 			f.timer -= delta

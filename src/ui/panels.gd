@@ -468,9 +468,9 @@ func _recipes(col: VBoxContainer, station: String) -> void:
 		var r: Dictionary = Items.RECIPES[i]
 		if r.at != station and not (station == "workbench" and r.at == "hand"):
 			continue
-		if Items.is_gear(r.gives) and Save.tools.has(r.gives):
+		if Items.is_gear(r.gives) and Save.tools.has(r.gives) or SubFittings.hidden(world, r.gives):
 			continue
-		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times, id)), not Items.is_gear(r.gives))
+		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times, id)), not Items.is_gear(r.gives) and SubFittings.of_item(r.gives).is_empty())
 
 
 func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool, seconds := 0) -> void:
@@ -511,6 +511,12 @@ func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable
 	row.add_child(words)
 	var n: int = r.get("count", 1)
 	words.add_child(UiKit.label(Items.name_of(r.gives) + (" x%d" % n if n > 1 else ""), 21, UiKit.INK, false))
+	var fitting := SubFittings.of_item(r.gives)
+	if fitting:
+		var does := UiKit.label(SubFittings.sentence(fitting), 16, UiKit.INK.lightened(0.15), false)
+		does.clip_text = true
+		does.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.add_child(does)
 	var costs := HFlowContainer.new()
 	costs.add_theme_constant_override("h_separation", 4)
 	costs.add_theme_constant_override("v_separation", 0)
@@ -1183,6 +1189,10 @@ func _ship_dock() -> void:
 		if home == null:
 			var plan: Dictionary = Ship.KINDS[ShipDock.ship_kind(dock.kind)]
 			_ship_purchase(col, "Build the %s" % plan.name, plan.about, Shipyard.price(plan.cost), id, "build")
+			# The little one fits in the big docks too.
+			if ShipDock.takes(dock.kind, Ship.HAZELNUT) and dock.kind != ShipDock.HAZEL and Ideas.has("hazelnut"):
+				var small: Dictionary = Ship.KINDS[Ship.HAZELNUT]
+				_ship_purchase(col, "Build the %s" % small.name, small.about, Shipyard.price(small.cost), id, "build", {"kind": Ship.HAZELNUT})
 			_info.text = "It stays with this dock. Ring the bell and it comes back on its own"
 		else:
 			col.add_child(UiKit.label("%s is away" % home.title, 25, UiKit.INK, false))
@@ -1228,20 +1238,34 @@ func _ship_dock() -> void:
 		var swatch: Button = swatches.get_child(i + 1)
 		swatch.tooltip_text = Items.name_of(Items.FLOWERS[i])
 		swatch.accessibility_name = "%s, %d in pack" % [swatch.tooltip_text, Save.count(Items.FLOWERS[i])]
+	if ship.dives():
+		_ship_state(col, ship)
+		_info.text = "A dock mends scuffs while the ship is in it"
+		return
 	for upgrade: String in ship.spec.upgrades:
-		# One row for the shell: the thicker one first, then its lining.
-		if upgrade == ("hearth" if not ship.shell else "shell") and ship.dives():
-			continue
 		var spec: Dictionary = Shipyard.UPGRADES[upgrade]
 		if ship.get(upgrade):
 			col.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
 		else:
 			_ship_purchase(col, spec.name, spec.detail, Shipyard.price(spec.cost), ship.id, upgrade)
-	yard.tools.dock_row(self, col, ship)
-	_info.text = "Warm stones lie round the chimneys of the Smoker Field" if ship.shell and not ship.hearth else "A dock mends scuffs while the ship is in it"
+	_info.text = "A dock mends scuffs while the ship is in it"
 
 
-func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionary, target: int, action: String) -> void:
+## What a submarine can do as it is, and what's in it. Fittings go in and out at the ship.
+func _ship_state(col: Control, ship: Ship) -> void:
+	var names := PackedStringArray(ship.fitted.map(func(f: String) -> String: return SubFittings.spec(f).name.to_lower()))
+	var lines := PackedStringArray(["Safe to %d m" % roundi(ship.depth_limit())])
+	if ship.has_fit("jar"):
+		lines.append("%d of %d sparks" % [roundi(ship.sparks()), roundi(SubFittings.JAR)])
+	col.add_child(UiKit.label(",  ".join(lines), 21, UiKit.INK, false))
+	var inside := UiKit.label("Fittings %d of %d%s" % [ship.fitted.size(), SubFittings.sockets(ship), ": " + ", ".join(names) if names else ""], 20, UiKit.INK, false)
+	inside.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inside.custom_minimum_size.x = 820
+	col.add_child(inside)
+	col.add_child(UiKit.label("Make fittings at a workbench. Look at the ship and click to put one in", 19, UiKit.INK.lightened(0.15), false))
+
+
+func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionary, target: int, action: String, more := {}) -> void:
 	var row := UiKit.row(col, 10)
 	var button := UiKit.button(title)
 	button.custom_minimum_size.x = 175
@@ -1250,7 +1274,7 @@ func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionar
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(note)
 	button.disabled = not _costs(row, cost, 22.0)
-	button.pressed.connect(func() -> void: _try(world.shipyard.buy(target, action, cost)))
+	button.pressed.connect(func() -> void: _try(world.shipyard.buy(target, action, cost, more)))
 
 
 func _choices(col: Control, names: Array, now: int, pick: Callable, colors: Array = []) -> void:

@@ -886,7 +886,7 @@ func buy_idea(id: String) -> String:
 	if Ideas.LIST.get(id, {}).get("branch") == "Power" and not Power.available():
 		return "This world has no spark grid"
 	var why := _why_no_idea(id)
-	if not Shipyard.supported() and id in ["walnut", "walnut_pool"]:
+	if not Shipyard.supported() and id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings"]:
 		return "Ships need a newer host"
 	if why:
 		return why
@@ -933,7 +933,7 @@ func _request_idea(id: String) -> void:
 	Ideas.bought[id] = true
 	var known := Ideas.bought.keys()
 	var sparks: bool = Ideas.LIST[id].branch == "Power"
-	var sails := id in ["walnut", "walnut_pool"]
+	var sails := id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings"]
 	if not sparks and not sails:
 		_set_ideas.rpc(known, id, peer)
 		return

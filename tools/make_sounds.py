@@ -423,3 +423,33 @@ def decks():
 
 
 decks()
+
+
+def submarines():
+    """The little submarine's wound-up burst, a fitting clicking home, and the hum of the echo shell."""
+    r = np.random.default_rng(31)
+    x = t(0.75)
+    whirr = sweep(x, 190, 520) * (0.6 + 0.4 * np.sin(2 * np.pi * 27 * x)) * np.exp(-x / 0.22)
+    rush = band(r.uniform(-1, 1, len(x)), 260, 2100) * np.sin(np.pi * np.minimum(1, x / 0.75)) ** 1.6
+    for at in (0.18, 0.29, 0.43):
+        y = t(0.11); i = int(SR * at)
+        whirr[i:i + len(y)] += 0.35 * sweep(y, 420, 940) * np.sin(np.pi * y / 0.11)
+    save("hazel_burst", 0.75 * whirr + 0.6 * rush, 0.5)
+    x = t(0.42); click = np.zeros(len(x))
+    for at, hz, loud in ((0.0, 210, 0.7), (0.085, 300, 1.0)):
+        y = t(0.12); i = int(SR * at)
+        click[i:i + len(y)] += loud * (band(r.uniform(-1, 1, len(y)), 250, 1900) * env(y, 0.001, 0.016) + 0.8 * sweep(y, hz, hz * 0.7) * env(y, 0.001, 0.028))
+    i = int(SR * 0.085); y = x[:len(x) - i]
+    click[i:] += 0.22 * (np.sin(2 * np.pi * 1174.7 * y) + 0.5 * np.sin(2 * np.pi * 1760 * y)) * env(y, 0.002, 0.09)
+    save("fit_click", click, 0.55)
+    x = t(3.2)
+    slide = 196 + 26 * np.sin(np.pi * np.minimum(1, x / 1.5)) ** 2
+    tone = np.sin(2 * np.pi * np.cumsum(slide) / SR)
+    hum = (tone + 0.42 * np.sin(4 * np.pi * np.cumsum(slide) / SR) + 0.16 * np.sin(6 * np.pi * np.cumsum(slide) / SR)) * np.minimum(1, x / 0.18) * np.exp(-np.maximum(0, x - 0.75) / 0.36)
+    out = hum.copy()
+    for wait, loud in ((0.62, 0.34), (1.18, 0.17), (1.74, 0.08)):
+        out += loud * np.concatenate([np.zeros(int(SR * wait)), hum])[:len(hum)]
+    save("echo_hum", band(out, 90, 2200), 0.55)
+
+
+submarines()

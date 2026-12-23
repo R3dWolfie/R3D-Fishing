@@ -426,6 +426,7 @@ func _physics_process(delta: float) -> void:
 	dive.prepare(delta)
 	if not frozen and Controls.tapped("call"):
 		world.pets.request(Vector3i.ZERO, "recall")
+		world.shipyard.company.whistle(self)
 		if companion != null:
 			companion.call_over()
 	var ship := boat()
@@ -1007,7 +1008,7 @@ func _breathe(delta: float) -> void:
 			rate = 0.0
 		if dive.snorkels():
 			dive.give_air(delta * 14.0)
-		elif world.lurker.gives_air(at):
+		elif world.lurker.gives_air(at) or world.shipyard.fittings.gives_air(at):
 			oxygen = minf(full, oxygen + delta * 4.0)
 		else:
 			oxygen = maxf(0.0, oxygen - rate * delta / Rules.much("air"))
@@ -1283,14 +1284,18 @@ func _process(delta: float) -> void:
 		if ship != null and deck.up:
 			_critter.pace = deck.pace.length()
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if _critter.swimming else 0.0)
-		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id)
+		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
 		_critter.asleep = asleep
 		_name_tag.visible = Settings.now.names and not Controls.clean
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		var inside := ship != null and ship.in_cabin(ship.rider(id))
 		_critter.sitting = sitting or dive.ring > 0 or dive.resting or ship != null and not deck.up and ship.sits(ship.rider(id))
-		_critter.scale = Vector3.ONE * (Ship.SNUG if inside else 1.0)
+		_critter.scale = Vector3.ONE * (ship.size_of(ship.rider(id)) if ship != null else 1.0)
 		_critter.position.y = Ship.CUSHION if inside else (0.37 if in_hammock() else 0.0)
+		if ship != null and ship.dives():
+			SubSnug.settle(_critter, ship, ship.rider(id), yaw, pitch)
+		else:
+			SubSnug.rise(_critter)
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)
@@ -1327,7 +1332,10 @@ func _stand(delta: float, ship: Ship) -> void:
 	if afoot:
 		pace = deck.pace.length()
 	for c: Critter in [_critter, _shadow]:
-		c.global_transform = Transform3D(turn.scaled(Vector3.ONE * (Ship.SNUG if inside else 1.0)), at)
+		if ship != null and ship.dives():
+			continue                     # settled below, once the rest is set
+		SubSnug.rise(c)
+		c.global_transform = Transform3D(turn, at)
 		c.pace = pace
 	_critter.visible = not (swimming and not dive.weighted and dive.ring == 0 and dive.bell == 0 or asleep or Controls.clean or riding != null or ship != null and not seated and not afoot)
 	_critter.sitting = seated or mounted or dive.ring > 0 or dive.bell != 0
@@ -1340,6 +1348,9 @@ func _stand(delta: float, ship: Ship) -> void:
 	_shadow.riding = mounted
 	_shadow.swimming = swimming and not mounted and not dive.weighted and dive.ring == 0 and dive.bell == 0
 	_shadow.asleep = asleep
+	if ship != null and ship.dives():
+		for c: Critter in [_critter, _shadow]:
+			SubSnug.settle(c, ship, ship.rider(id), yaw, pitch)
 
 
 func _show_tool(delta: float) -> void:
@@ -1395,7 +1406,7 @@ func _camera(delta: float) -> void:
 	var ship := boat()
 	if ship != null and not frozen:
 		_low = lerpf(_low, ship.eye_drop(deck.up, asleep), 1.0 - exp(-9.0 * delta))
-		base = _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low)
+		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.dives() else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low)
 	if dive.ring > 0 and ship == null:
 		base.y += 0.03 - 0.22 * smoothstep(0.0, 1.1, pitch)
 	var drift := _sway.view.value.limit_length(0.014) * float(Settings.now.sway)
@@ -1405,11 +1416,12 @@ func _camera(delta: float) -> void:
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
 	var target_roll := companion.bank * 0.34 if companion != null and companion.mounted else dive.tilt()
 	_ride_roll = lerpf(_ride_roll, target_roll, 1.0 - exp(-6.0 * delta))
+	var lean := ship.view_lean() if ship != null and not frozen else Basis.IDENTITY
 	var much: float = Settings.now.shake
 	var s := shake * shake * 0.06 * much
-	camera.fov = Settings.now.fov
+	camera.fov = Settings.now.fov + (ship.view_push(delta) * much if ship != null else 0.0)
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
-	camera.global_basis = look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
+	camera.global_basis = lean * look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
 
 
 func _draw_line() -> void:

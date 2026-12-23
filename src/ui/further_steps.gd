@@ -7,6 +7,7 @@ class_name FurtherSteps
 const STEPS := [
 	{"id": "line", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
 	{"id": "helper", "name": "Let a crab dig for you", "tip": "Buy Little helpers in the Workshop row of Ideas. Set a wind-up crab beside a rock and it digs by itself"},
+	{"id": "hazelnut", "name": "Dive in the Hazelnut", "tip": "Buy Hazelnut in the Sea row of Ideas and build a Hazel branch on the water beside the pier. It keeps you dry down to 40 m"},
 	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
@@ -15,7 +16,7 @@ const STEPS := [
 	{"id": "ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
 	{"id": "lens2", "name": "Bring back two lens pieces", "tip": "The lighthouse window says where the pieces went. The ring on the map shows the next one"},
 	{"id": "walnut", "name": "Build the Walnut", "tip": "The Submarine idea opens a dock for the Walnut. It dives where your air runs out"},
-	{"id": "hearth", "name": "Line the Walnut's shell", "tip": "Warm stones lie by the chimneys of the Smoker Field, 100 m down. The dock lines the Walnut with them, and then it reaches the Well"},
+	{"id": "hearth", "name": "Line the Walnut's shell", "tip": "Warm stones lie by the chimneys of the Smoker Field, 100 m down. A workbench makes the lining, and with that the Walnut reaches the Well"},
 	{"id": "lamp", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
 ]
 const KINDS := 8
@@ -25,7 +26,8 @@ static func done(world: World, id: String) -> bool:
 	match id:
 		"line": return Save.gear_level("line") > 0
 		"helper": return not world.base.tidy.gatherers.is_empty()
-		"boat": return not world.shipyard.ships.is_empty()
+		"hazelnut": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return s.dives())
+		"boat": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return not s.dives())
 		"islander": return _met_islander(world)
 		"sparks": return machine_on_sparks(world)
 		"friend": return float(Save.tally.get("friend", 0)) > 0.0

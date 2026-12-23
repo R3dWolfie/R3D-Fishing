@@ -27,6 +27,10 @@ Every Acorn and Walnut can look like your own. Bring the ship into its dock, loo
 - **Periscope** with a hat: bobble hat, straw hat, sailor cap or a ring of flowers.
 - **Nose light**: the lantern, a round bulb, a star or a fish.
 
+**The Hazelnut**
+
+- **Shell**, **Face** and **Leaves** in any colour, **Pattern**, and the same **Periscope** hats.
+
 ![A maple leaf sail seen from the helm, between the two bent twigs](shiplooks/leaf_maple_helm.webp)
 
 ![Six Walnuts with patterned shells, coloured fins and hats on their periscopes](shiplooks/walnuts.webp)

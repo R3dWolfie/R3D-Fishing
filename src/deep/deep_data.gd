@@ -61,7 +61,8 @@ static func install_fish() -> void:
 
 ## How deep a ship is safe with what's fitted.
 static func safe_depth(ship: Ship) -> float:
-	return SAFE[2] if ship.hearth and ship.shell else (SAFE[1] if ship.shell else SAFE[0])
+	var safe: Array = ship.spec.get("safe", SAFE)
+	return safe[2] if ship.hearth else (safe[1] if ship.shell else safe[0])
 
 
 ## Extra things to gather, after everything from the baked map so saved numbers keep

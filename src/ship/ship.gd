@@ -16,23 +16,32 @@ const REACH := 4.3
 const BUILD_SECONDS := 30.0
 const GRIP_LAYER := 32
 const WALNUT := "walnut"
+const HAZELNUT := "hazelnut"
 const ACORN := "acorn"
 const WILLOW := "willow"
 const SEATS := [
 	Vector3(-0.30, -0.27, -0.01), Vector3(0.30, -0.27, -0.01),
-	Vector3(-0.73, 0.02, 0.52), Vector3(0.73, 0.02, 0.52),
+	Vector3(-1.04, 0.02, 0.61), Vector3(1.04, 0.02, 0.61),
 ]
 const BENCHES := [
 	Vector3(0, 0.08, 0.98), Vector3(-0.40, 0.08, 0.06),
 	Vector3(0.40, 0.08, 0.06), Vector3(0, 0.08, -1.02),
 ]
-## The Walnut dives, the Acorn sails. The first seat steers.
+## The Walnut and the Hazelnut dive, the Acorn sails. The first seat steers.
+## For ships that dive: `dry` seats are behind glass, `sockets` hold fittings (SubFittings),
+## `safe` is how deep the bare, thick and lined shell may go, `hull` is its radius, height
+## and middle, `berth` names the docks that take it. `grip`, `helm`, `rise` and `kick` are how it drives.
 const KINDS := {
 	WALNUT: {"name": "Walnut", "about": "A submarine for four. Dives to 60 m", "speed": BASE_SPEED, "turn": 1.1, "dives": true, "seats": SEATS,
+		"dry": 2, "sockets": 8, "safe": DeepData.SAFE, "hull": Vector3(HULL_RADIUS, 2.11, 0.38), "berth": ["boathouse", "walnut_pool"],
 		"seconds": BUILD_SECONDS, "cost": {"plank": 26, "copper": 12, "glass": 10, "rope": 5, "gear": 3}, "upgrades": ["shell", "hearth", "bright", "roomy"]},
-	ACORN: {"name": "Acorn", "about": "A sailing boat for four. Fish from any seat", "speed": 7.4, "turn": 1.3, "dives": false, "seats": BENCHES,
+	HAZELNUT: {"name": "Hazelnut", "about": "A quick little submarine for one, and a friend can hold on. Dives to 40 m", "speed": 6.3, "turn": 2.2, "dives": true, "seats": HazelnutModel.SEATS,
+		"dry": 1, "sockets": 4, "safe": [40.0, 75.0, 120.0], "hull": Vector3(0.88, 1.9, 0.33), "berth": ["hazel_branch", "boathouse", "walnut_pool"],
+		"grip": 3.3, "helm": 6.5, "rise": 3.5, "kick": 3.6, "leaps": true,
+		"seconds": 10.0, "cost": {"plank": 10, "glass": 5, "copper": 3, "rope": 3}, "upgrades": ["shell", "hearth", "bright", "roomy"]},
+	ACORN: {"name": "Acorn", "about": "A sailing boat for four. Fish from any seat", "speed": 7.4, "turn": 1.3, "dives": false, "seats": BENCHES, "berth": ["boat_dock"],
 		"seconds": 16.0, "cost": {"plank": 18, "rope": 5, "fibre": 12}, "upgrades": ["fast", "bright", "roomy"]},
-	WILLOW: {"name": "Willow", "about": "A houseboat for six. Build rooms on its deck", "speed": 3.5, "turn": 0.55, "dives": false, "seats": WillowModel.SEATS,
+	WILLOW: {"name": "Willow", "about": "A houseboat for six. Build rooms on its deck", "speed": 3.5, "turn": 0.55, "dives": false, "seats": WillowModel.SEATS, "berth": ["houseboat_dock"],
 		"seconds": 24.0, "cost": {"plank": 46, "rope": 10, "fibre": 16, "copper": 4}, "upgrades": ["bright", "roomy"]},
 }
 
@@ -50,21 +59,40 @@ var looks := {}                    # ShipLooks choices, part -> number
 var items := {}
 var missing_cargo := {}
 var cargo_reserved := 0
-var shell := false
-var hearth := false                # warm stones in the shell, see DeepData
-var bright := false
-var roomy := false
-var fast := false
-var arm := false                   # the Walnut's tools, see SubTools
-var drill := false
-var bowl := false
+var fitted: Array[String] = []       # what sits in its sockets, see SubFittings
+var shell: bool:
+	get: return fitted.has("shell")
+	set(on): put_fit("shell", on)
+var hearth: bool:                  # warm stones in the shell, see DeepData
+	get: return fitted.has("hearth")
+	set(on): put_fit("hearth", on)
+var bright: bool:
+	get: return fitted.has("bright")
+	set(on): put_fit("bright", on)
+var roomy: bool:
+	get: return fitted.has("roomy")
+	set(on): put_fit("roomy", on)
+var fast: bool:
+	get: return fitted.has("fast")
+	set(on): put_fit("fast", on)
+var arm: bool:                     # the tools under the bow, see SubTools
+	get: return fitted.has("arm")
+	set(on): put_fit("arm", on)
+var drill: bool:
+	get: return fitted.has("drill")
+	set(on): put_fit("drill", on)
+var bowl: bool:
+	get: return fitted.has("bowl")
+	set(on): put_fit("bowl", on)
 var rig: SubToolRig
+var outfit: SubFittingRig          # draws the rest of the fittings
 var scuffed := false
 var lamp := false
 var jar := 1.0
 var home := 0
 var dock := 0
 var berth := Berth.FREE
+var hangs := false                 # from a branch, so it swings
 var build_left := 0.0
 var crew := PackedInt32Array([0, 0, 0, 0])
 var pedalling := {}
@@ -82,6 +110,11 @@ var target := Vector3.ZERO
 var target_yaw := 0.0
 var diving := false
 var cabin: Cabin                    # rooms built on the Willow's deck
+# Coming when called, see SubCompany.
+var last_rider := 0
+var coming_to := 0
+var coming_left := 0.0
+var coming_stuck := 0.0
 var _model: Dictionary
 var _body: Node3D
 var _spot: SpotLight3D
@@ -95,19 +128,32 @@ var _fold := 0.0
 var _built := false
 var _sound_left := 0.0
 var _creak_left := 0.0
+# The Hazelnut's hops and bursts, see SubDrive.
+var aloft := false
+var flew := false                  # seen over the waves, a splash is due
+var kick_left := 0.0
+var kick_ready := true
+var rise_was := 0.0
+var from_below := 0.0
+var leap_rest := 0.0
+var _push_seen := 0.0
 
-static var _shape: CylinderShape3D
+static var _shapes := {}           # kind -> the round hull of a ship that dives
 static var _long_shape: CapsuleShape3D
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	process_priority = -5              # the hull leans first, then whoever sits in it
 	_body = Node3D.new()
+	_body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # it leans each frame, not each tick
 	add_child(_body)
 	crew.resize(spec.seats.size())
 	if kind == WILLOW:
 		_model = WillowModel.dress(_body)
 		cabin = Cabin.new(self, _body)
+	elif kind == HAZELNUT:
+		_model = HazelnutModel.dress(_body)
 	else:
 		_model = AcornModel.dress(_body) if kind == ACORN else WalnutModel.dress(_body)
 	_glass = _model.glass
@@ -136,13 +182,40 @@ func _ready() -> void:
 	_spot.distance_fade_length = 15.0
 	_body.add_child(_spot)
 	if dives():
-		_bubbles = _spray(WalnutModel.STACK + Vector3.UP * 0.02, true)
+		_bubbles = _spray(_stack() + Vector3.UP * 0.02, true)
 		_drops = _spray(Vector3(0, -0.28, 0), false)
 	_wake = _foam()
-	if kind == WALNUT:
+	if dives():
 		rig = SubToolRig.new(self)
 		_body.add_child(rig)
+		outfit = SubFittingRig.new(self, _model)
+		_body.add_child(outfit)
 	look_finished()
+
+
+## In or out of a socket. The host decides who may, see SubFittings.
+func put_fit(id: String, on: bool) -> void:
+	if on and not fitted.has(id):
+		fitted.append(id)
+	elif not on:
+		fitted.erase(id)
+
+
+func _lamp_power() -> float:
+	return (13.0 if bright else 8.0) * (1.0 + 0.12 * jar + (0.25 if sparks() > 0.0 else 0.0))
+
+
+func has_fit(id: String) -> bool:
+	return fitted.has(id)
+
+
+## Sparks in the jar aboard. The little lantern jar every ship has doesn't count.
+func sparks() -> float:
+	return jar * SubFittings.JAR if fitted.has("jar") else 0.0
+
+
+func _stack() -> Vector3:
+	return HazelnutModel.STACK if kind == HAZELNUT else WalnutModel.STACK
 
 
 func dives() -> bool:
@@ -152,6 +225,8 @@ func dives() -> bool:
 func lamp_at() -> Vector3:
 	if kind == WILLOW:
 		return WillowModel.LAMP
+	if kind == HAZELNUT:
+		return HazelnutModel.LAMP
 	return AcornModel.LAMP if kind == ACORN else WalnutModel.LAMP
 
 
@@ -161,7 +236,12 @@ func float_set() -> float:
 
 ## Dry and warm behind glass, even under water.
 func in_cabin(seat: int) -> bool:
-	return kind == WALNUT and seat >= 0 and seat < 2
+	return seat >= 0 and seat < int(spec.get("dry", 0))
+
+
+## Whoever rides a submarine is drawn small, inside and out, or they don't fit beside the glass.
+func size_of(seat: int) -> float:
+	return SNUG if dives() and seat >= 0 else 1.0
 
 
 func sits(seat: int) -> bool:
@@ -172,7 +252,7 @@ func sits(seat: int) -> bool:
 func can_fish(seat: int) -> bool:
 	if kind == ACORN or kind == WILLOW:
 		return seat >= 0 and (seat > 0 or motion.length_squared() < 1.2)
-	return seat >= 2 and at_surface()
+	return seat >= int(spec.dry) and at_surface()
 
 
 ## Two soft streaks of foam that stay on the water behind us.
@@ -266,12 +346,12 @@ func depth_limit() -> float:
 
 
 func top_speed(rush := false) -> float:
-	return (float(spec.speed) + (1.6 if fast else 0.0) + PEDAL_BOOST * pedalling.size()) * (RUSH if rush else 1.0)
+	return (float(spec.speed) + (1.6 if fast else 0.0) + PEDAL_BOOST * pedalling.size()) * (RUSH if rush else 1.0) + SubDrive.push(self, rush)
 
 
 ## The fastest anyone could honestly be going.
 func speed_limit() -> float:
-	return top_speed(true) + (0.0 if dives() else TAILWIND)
+	return top_speed(true) + (SubDrive.slack(self) if dives() else TAILWIND)
 
 
 ## What the wind adds to the sail: something from behind, nothing from ahead.
@@ -293,8 +373,29 @@ func occupied() -> bool:
 
 func seat_pose(seat: int, render := false) -> Transform3D:
 	var pose := get_global_transform_interpolated() if render else global_transform
+	if render and dives():
+		pose.origin = drawn() * (spec.seats[seat] as Vector3)
+		return pose
 	pose.origin += pose.basis * spec.seats[seat]
 	return pose
+
+
+## The hull as it's drawn this frame, with its lean, its nose up or down and the waves.
+func drawn() -> Transform3D:
+	return get_global_transform_interpolated() * _body.transform
+
+
+## Where whoever rides a submarine is drawn: fixed to the hull, however it leans.
+func rider_pose(seat: int, snug := {}) -> Transform3D:
+	var at: Vector3 = spec.seats[seat]
+	if in_cabin(seat):
+		at += Vector3(snug.get("aside", 0.0), CUSHION - float(snug.get("low", 0.0)), 0)
+	return drawn() * Transform3D(Basis.from_scale(Vector3.ONE * float(snug.get("size", size_of(seat)))), at)
+
+
+## The eyes of whoever rides it, `high` over their seat. They stay inside the shell with us.
+func eye_at(seat: int, high: float) -> Vector3:
+	return drawn() * ((spec.seats[seat] as Vector3) + Vector3.UP * high)
 
 
 ## Where somebody standing in the boat is. What we draw leans with the boat.
@@ -345,7 +446,24 @@ func eye_drop(up: bool, asleep: bool) -> float:
 		return Player.EYE - 0.55
 	if kind == WILLOW and not up and rider(Net.my_id()) == 0:
 		return -0.3 - cabin.helm_lift()   # the captain sits up tall to see over the roofs
+	if kind == HAZELNUT:
+		return 0.13 if rider(Net.my_id()) == 0 else -0.24      # a friend behind looks over the hood
 	return 0.17 if kind == ACORN and not up else 0.0
+
+
+## A burst of speed opens the view a little, in degrees.
+func view_push(delta: float) -> float:
+	var over := clampf((motion.length() - top_speed(false)) / 4.0, 0.0, 1.0) if berth == Berth.FREE else 0.0
+	_push_seen = lerpf(_push_seen, over, 1.0 - exp(-5.0 * delta))
+	return 9.0 * _push_seen if spec.has("kick") else 0.0
+
+
+## How much the view tips with the hull, nose and sides: a little, and less with less sway.
+func view_lean() -> Basis:
+	if not dives():
+		return Basis.IDENTITY
+	var turn := Basis(Vector3.UP, rotation.y)
+	return turn * Basis.from_euler(Vector3(_body.rotation.x * 0.22, 0.0, _body.rotation.z * 0.42) * float(Settings.now.sway)) * turn.inverse()
 
 
 func at_surface() -> bool:
@@ -359,20 +477,20 @@ func waterline(at: Vector3) -> float:
 	return Ocean.height(at.x, at.z) if is_nan(line) else line
 
 
-func limits(at: Vector3) -> Vector3:
+func limits(at: Vector3, air := false) -> Vector3:
 	var flat := Vector2(at.x, at.z).limit_length(SeaMap.EDGE - 0.8)
 	var result := Vector3(flat.x, at.y, flat.y)
 	if not dives():
 		result.y = waterline(result)
 		return result
 	var low := Ocean.height(flat.x, flat.y) - depth_limit()
-	result.y = clampf(at.y, low, maxf(low, waterline(result) - FLOAT_SET + 0.07))
+	result.y = clampf(at.y, low, maxf(low, waterline(result) - FLOAT_SET + (SubDrive.LEAP if air and spec.get("leaps", false) else 0.07)))
 	return result
 
 
 func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 	var turn_speed := steer.x * float(spec.turn)
-	spin = lerpf(spin, turn_speed, 1.0 - exp(-3.8 * delta))
+	spin = lerpf(spin, turn_speed, 1.0 - exp(-float(spec.get("helm", 3.8)) * delta))
 	var heading := wrapf(rotation.y - spin * delta, -PI, PI)
 	var stuck := false
 	if dives() or absf(spin) < 0.0001 or fits(global_position, heading) or not fits(global_position):
@@ -383,20 +501,24 @@ func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 	var pace := top_speed(rush)
 	if steer.y < 0.0:
 		pace += push()
+	pace += SubDrive.kick(self, delta, rush and steer.y < 0.0)
 	var wanted := basis * Vector3.FORWARD * (-steer.y * pace * (1.0 if steer.y < 0.0 else 0.48))
 	if not dives():
 		return _sail_on(delta, wanted) or stuck
+	if spec.get("leaps", false) and SubDrive.leap(self, delta, rise, wanted):
+		return false
 	var at := global_position
 	var low := Ocean.height(at.x, at.z) - depth_limit()
-	var floor_push := clampf((low + 2.4 - at.y) * 1.1, 0.0, DIVE_SPEED + 0.9)
+	var dive_speed: float = spec.get("rise", DIVE_SPEED)
+	var floor_push := clampf((low + 2.4 - at.y) * 1.1, 0.0, dive_speed + 0.9)
 	var pressing := rise < -0.1 and floor_push > 0.65
 	var surface := waterline(at) - FLOAT_SET
 	diving = rise < -0.1 or (diving and at.y < surface - 0.24)
 	if not diving and rise >= 0.0:
 		wanted.y = clampf((surface - at.y) * 5.0, -1.9, 2.8)
 	else:
-		wanted.y = rise * DIVE_SPEED + floor_push
-	motion = motion.lerp(wanted, 1.0 - exp(-2.15 * delta))
+		wanted.y = rise * dive_speed + floor_push
+	motion = motion.lerp(wanted, 1.0 - exp(-float(spec.get("grip", 2.15)) * delta))
 	var step := limits(at + motion * delta) - at
 	var arrived := sweep(at, step)
 	var hit := (arrived - at - step).length_squared() > 0.00005
@@ -492,13 +614,15 @@ func hull_at(at: Vector3, heading := INF) -> PhysicsShapeQueryParameters3D:
 		long.transform = Transform3D(Basis(Vector3.UP, rotation.y if is_inf(heading) else heading) * Basis(Vector3.RIGHT, PI / 2), Vector3(at.x, 0.42 + (0.0 if is_nan(still) else still), at.z))
 		long.collision_mask = World.SOLID
 		return long
-	if _shape == null:
-		_shape = CylinderShape3D.new()
-		_shape.radius = HULL_RADIUS
-		_shape.height = 2.11
+	var round_hull: Vector3 = spec.hull
+	if not _shapes.has(kind):
+		var made := CylinderShape3D.new()
+		made.radius = round_hull.x
+		made.height = round_hull.y
+		_shapes[kind] = made
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _shape
-	query.transform.origin = at + HULL_CENTER
+	query.shape = _shapes[kind]
+	query.transform.origin = at + Vector3.UP * round_hull.z
 	query.collision_mask = World.SOLID
 	return query
 
@@ -520,13 +644,12 @@ func look_finished() -> void:
 		part.set_instance_shader_parameter("paint", dye)
 	ShipLooks.wear(_model, kind, looks, dye)
 	_spot.spot_range = 38.0 if bright else 23.0
-	_spot.light_energy = (13.0 if bright else 8.0) * (1.0 + 0.12 * jar)
+	_spot.light_energy = _lamp_power()
 	_spot.visible = lamp and berth != Berth.BUILDING
 	_model.wick.visible = _spot.visible
 	if rig != null:
 		rig.refresh()
-	if kind == WALNUT:
-		DeepLooks.line_shell(_model, hearth and berth != Berth.BUILDING)
+		outfit.refresh()
 
 
 func _process(delta: float) -> void:
@@ -551,6 +674,12 @@ func _process(delta: float) -> void:
 	if near and not fold:
 		fold = yard.near_pool(global_position)
 	_fold = move_toward(_fold, float(fold), delta * 2.6)
+	SubDrive.landing(self, water)
+	if kind == HAZELNUT:
+		HazelnutModel.looks(self, _model, _body, delta, near, going, _fold)
+		_dive_looks(near, water)
+		_finish_looks(delta, distance, going)
+		return
 	_paddle += delta * (2.7 + 5.0 * going)
 	if near:
 		_body.rotation.x = sin(Ocean.clock * 1.65 + id) * 0.048 * float(bob)
@@ -562,9 +691,13 @@ func _process(delta: float) -> void:
 			var flap := sin(phase) * (0.12 + 0.53 * going)
 			fin.rotation.y = side * lerpf(0.30 + flap, -1.40 if i < 2 else 1.32, _fold)
 			fin.rotation.z = side * lerpf(cos(phase) * (0.09 + going * 0.24), 0.36, _fold)
-	_bubbles.emitting = near and berth == Berth.FREE and global_position.y + WalnutModel.STACK.y < water - 0.15
-	_drops.emitting = near and berth == Berth.RISING
+	_dive_looks(near, water)
 	_finish_looks(delta, distance, going)
+
+
+func _dive_looks(near: bool, water: float) -> void:
+	_bubbles.emitting = near and berth == Berth.FREE and global_position.y + _stack().y < water - 0.15
+	_drops.emitting = near and berth == Berth.RISING
 
 
 ## The boat leans with the waves, and the leaf turns into the wind.
@@ -589,24 +722,25 @@ func _sail_looks(delta: float, near: bool, going: float) -> void:
 func _finish_looks(delta: float, distance: float, going: float) -> void:
 	var near := distance < 80.0 * 80.0
 	if near and _spot.visible:
-		_spot.light_energy = (13.0 if bright else 8.0) * (1.0 + 0.12 * jar)
+		_spot.light_energy = _lamp_power()
 	_sound_left -= delta
 	var bubbling := _bubbles != null and _bubbles.emitting
 	var dripping := _drops != null and _drops.emitting
 	if distance < 20.0 * 20.0 and _sound_left <= 0.0 and (going > 0.20 or bubbling or dripping):
 		_sound_left = (0.95 if going > 0.20 else 2.1) + randf_range(0.0, 0.25)
+		var hush := -9.0 if has_fit("moss") else 0.0
 		var sound := "walnut_pedal" if going > 0.20 else ("walnut_bubbles" if bubbling else "drip")
 		if not dives():
 			sound = "acorn_wash"
 			_sound_left = randf_range(1.0, 1.35)
-		Sfx.play_at(sound, global_position, -18.0 + (4.0 * going if not dives() else 0.0), randf_range(0.92, 1.08), 16.0)
+		Sfx.play_at(sound, global_position, -18.0 + hush + (4.0 * going if not dives() else 0.0), randf_range(0.92, 1.08) * (1.28 if kind == HAZELNUT else 1.0), 16.0)
 	var finished := berth != Berth.BUILDING
 	if finished and _built:
 		return
 	_built = finished
 	# It grows from the keel up.
 	var cut := 10.0 if finished else lerpf(-0.67, 1.44 if dives() else 3.6, 1.0 - build_left / float(spec.seconds))
-	for part: String in ["fixed", "shell"]:
+	for part: String in ["fixed", "shell"] + (["cap"] if kind == HAZELNUT else []):
 		_model[part].set_instance_shader_parameter("cut", cut)
 	if kind == WILLOW:
 		Cabin.building(_model, cut, finished)

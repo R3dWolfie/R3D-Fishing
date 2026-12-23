@@ -17,7 +17,7 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 
 The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
 
-After the six first steps the Lighthouse window lists eleven **further steps** for the first weeks: a longer line, a boat, an islander, a machine on sparks, a sea friend, eight kinds of fish, a ribbon, two lens pieces, the Walnut, its lining and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+After the six first steps the Lighthouse window lists twelve **further steps** for the first weeks: a longer line, the Hazelnut, a boat, an islander, a machine on sparks, a sea friend, eight kinds of fish, a ribbon, two lens pieces, the Walnut, its lining and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
 
 ## The way down
 
@@ -48,7 +48,7 @@ A pale light falls down the middle to the last piece. Round it **lanterns** drif
 
 | Made from | What | Where |
 |---|---|---|
-| 8 warm stones, 8 copper, 4 glass, 2 gears | Hearth lining: the Walnut goes to 200 m | at its dock |
+| 8 warm stones, 8 copper, 4 glass, 2 gears | Hearth lining: the Walnut goes to 200 m | workbench |
 | 4 warm stones, 6 copper, 2 gears | Warm kettle: 5 sparks a second day and night, and a fire for a cosy room | hammer, Power |
 | 1 wish pearl, 2 glass, 1 copper | Wish lamp | hammer, Home |
 | 2 wish pearls, 1 copper, 1 rope | Pearl drop: a lure the glow fish take without glow bait | workbench |

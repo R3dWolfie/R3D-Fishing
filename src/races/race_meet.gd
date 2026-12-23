@@ -9,8 +9,8 @@ const USE_DISTANCE := 6.0
 const TICK := 0.10
 const LIMIT := 680.0
 const STRIDE := 0.8
-const KINDS := [Ship.ACORN, Ship.WALNUT, "manta", "swim"]
-const NAMES := {Ship.ACORN: "Acorn", Ship.WALNUT: "Walnut", "manta": "Manta", "swim": "Swim"}
+const KINDS := [Ship.ACORN, Ship.WALNUT, "manta", "swim", Ship.HAZELNUT]
+const NAMES := {Ship.ACORN: "Acorn", Ship.WALNUT: "Walnut", Ship.HAZELNUT: "Hazelnut", "manta": "Manta", "swim": "Swim"}
 
 class Run:
 	var kind := ""
@@ -295,10 +295,12 @@ func _draw_board(id: int) -> void:
 		cols.append("\n".join(column))
 	var parent: Node3D = label.get_parent()
 	label.text = "%s\n%s" % [course.name, ("Set 3 to 16 buoys" if course.gates.size() < 3 else "%d buoys" % course.gates.size())]
-	for i in 4:
+	var wide := 2.2 / maxi(cols.size(), 1)
+	for i in 5:
 		var l: Label3D = parent.get_node("Times%d" % i)
+		l.position.x = (i - (cols.size() - 1) * 0.5) * wide
 		l.text = cols[i] if i < cols.size() and course.gates.size() >= 3 else ""
-		RaceLooks.fit_lines(l, 0.51, 28)
+		RaceLooks.fit_lines(l, wide - 0.04, 28)
 
 
 func standings(id: int, kind: String) -> Array:
@@ -306,7 +308,7 @@ func standings(id: int, kind: String) -> Array:
 	var list: Array = records.get(_key(id, kind), []).duplicate()
 	if id < 0:
 		var distance := RaceCourses.length(course)
-		var pace: float = {Ship.ACORN: 7.9, Ship.WALNUT: 5.4, "manta": 5.0, "swim": 4.1}[kind]
+		var pace: float = {Ship.ACORN: 7.9, Ship.WALNUT: 5.4, "manta": 5.0, "swim": 4.1, Ship.HAZELNUT: 7.4}[kind]
 		for i in IsleStories.PEOPLE.size():
 			var person: Dictionary = IsleStories.PEOPLE[i]
 			for run in 3:

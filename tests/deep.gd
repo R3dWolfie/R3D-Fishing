@@ -98,18 +98,19 @@ func _places() -> void:
 	check(-world.goal._nodes[2].position.y < DeepData.SAFE[1] and -world.goal._nodes[3].position.y < DeepData.SAFE[2] - 2.0, "the thicker shell is enough for lens 3 and the lining for lens 4")
 
 
-## A ship from before the lining, and one that claims it without the shell.
+## A ship from before the lining, and one that has only the lining.
 func _old_worlds() -> void:
 	var old := yard._new_ship(90, Vector3(40, -0.1, -90), 0.0)
 	var card := yard._card(old)
 	card.erase("hearth")
+	card.erase("fits")                # each upgrade stood by itself then
 	card["shell"] = true
 	yard._apply(old, card)
 	check(not old.hearth and is_equal_approx(old.depth_limit(), 120.0), "a Walnut from an older world keeps its 120 m")
 	card["hearth"] = true
 	card["shell"] = false
 	yard._apply(old, card)
-	check(is_equal_approx(old.depth_limit(), 60.0), "a lining without the thicker shell changes nothing")
+	check(is_equal_approx(old.depth_limit(), 200.0), "the lining works by itself")
 	yard.reset()
 
 
@@ -130,10 +131,6 @@ func _buy_ship() -> bool:
 	Net.set_rule("free_building", false)
 	check(ready and is_equal_approx(ship.depth_limit(), 60.0), "a new Walnut is safe to 60 m")
 	heard.clear()
-	Save.pack = DeepData.HEARTH.cost.duplicate()
-	yard.buy(ship.id, "hearth", DeepData.HEARTH.cost)
-	await wait(0.3)
-	check(not ship.hearth and Save.pack == DeepData.HEARTH.cost and heard.has("The lining goes inside a thicker shell"), "the lining needs the thicker shell first, and the stones come back")
 	Save.pack = Shipyard.UPGRADES.shell.cost.duplicate()
 	yard.buy(ship.id, "shell", Shipyard.UPGRADES.shell.cost)
 	await wait(0.3)

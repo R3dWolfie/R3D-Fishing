@@ -65,7 +65,7 @@ func _draw() -> void:
 		_text(Vector2(36 + long, foot - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.FOAM if drink > 0.2 else UiKit.GOLD)
 	var breathing := me.swimming or me.oxygen < Save.tank_seconds() - 0.5
 	var under := ship != null and ship.dives() and ship.berth == Ship.Berth.FREE
-	var up := foot - high - (142.0 if breathing else 48.0) - (58.0 if under else 0.0)
+	var up := foot - high - (142.0 if breathing else 48.0) - (58.0 if under else 0.0) - (58.0 if under and ship.has_fit("jar") else 0.0)
 	if under:
 		DepthWords.draw_ship(self, ship, foot - high - (120.0 if breathing else 36.0))
 	for b: String in Save.buffs:

@@ -4,9 +4,11 @@ extends Node3D
 ## move. The host decides; everyone draws it from the ship's card and short news.
 
 const ARM_ROOT := Vector3(0, -0.47, -0.8)
-const DRILL_ROOT := Vector3(0.62, -0.2, -0.82)
-const BOWL_ROOT := Vector3(-0.7, -0.08, -0.78)
+const DRILL_ROOT := Vector3(0.69, 0.065, -0.92)
+const BOWL_ROOT := Vector3(-0.76, 0.06, -0.92)
 const REST_ARM := Vector3(0, -0.3, -0.55)       # from the shoulder, folded under the bow
+const SMALL_ROOTS := {"arm": Vector3(0, -0.50, -0.56), "drill": Vector3(0.74, 0.12, -0.50), "bowl": Vector3(-0.80, 0.16, -0.54)}   # on the Hazelnut
+const NET_UP := 0.80                              # the net stands in its clip on the bowl, over the lid
 const FAR := 60.0                               # draw the motion closer than this
 
 var ship: Ship
@@ -20,6 +22,7 @@ var reach_left := 0.0
 var drill_left := 0.0
 var scoop_left := 0.0
 var bead: MeshInstance3D        # the pilot's own aiming spot
+var _brackets := {}
 var _arm: Node3D
 var _elbow: Node3D
 var _wrist: Node3D
@@ -53,7 +56,7 @@ func _init(on: Ship) -> void:
 
 
 func _ready() -> void:
-	_hand = ARM_ROOT + REST_ARM
+	_hand = root_of("arm", ship.kind) + REST_ARM
 	_light = SpotLight3D.new()
 	_light.light_color = Color("ffe2b0")
 	_light.light_energy = 2.2
@@ -81,9 +84,14 @@ func hide_bead() -> void:
 		bead.visible = false
 
 
+## The part that holds a tool to the hull. It stays put while the tool turns.
+func _bracket(id: String) -> MeshInstance3D:
+	return SubFittingModels.part(self, "bracket:%s:%s" % [ship.kind, id], SubFittingModels.bracket.bind(ship.kind, id))
+
+
 func _build_arm() -> void:
 	_arm = Node3D.new()
-	_arm.position = ARM_ROOT
+	_arm.position = root_of("arm", ship.kind)
 	add_child(_arm)
 	SubToolModels.part(_arm, "shoulder", SubToolModels.shoulder).position = Vector3.ZERO
 	var upper := Node3D.new()
@@ -114,8 +122,9 @@ func _build_arm() -> void:
 
 
 func _build_drill() -> void:
+	_brackets["drill"] = _bracket("drill")
 	_drill = Node3D.new()
-	_drill.position = DRILL_ROOT
+	_drill.position = root_of("drill", ship.kind)
 	add_child(_drill)
 	SubToolModels.part(_drill, "drill_body", SubToolModels.drill_body)
 	SubToolModels.part(_drill, "drill_dome", SubToolModels.drill_dome, SubToolModels.glass()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -172,8 +181,9 @@ func _particles(color: Color, size: float, amount: int, rise: float) -> GPUParti
 
 
 func _build_bowl() -> void:
+	_brackets["bowl"] = _bracket("bowl")
 	_bowl = Node3D.new()
-	_bowl.position = BOWL_ROOT
+	_bowl.position = root_of("bowl", ship.kind)
 	add_child(_bowl)
 	SubToolModels.part(_bowl, "bowl_frame", SubToolModels.bowl_frame)
 	var water := SubToolModels.part(_bowl, "bowl_water", SubToolModels.bowl_water, SubToolModels.water())
@@ -221,6 +231,8 @@ func refresh() -> void:
 	for part: Array in [[_arm, ship.arm], [_drill, ship.drill], [_bowl, ship.bowl]]:
 		if part[0] != null:
 			part[0].visible = part[1] and not building
+	for id: String in _brackets:
+		_brackets[id].visible = ship.has_fit(id) and not building
 	if _bowl == null:
 		_dress_held()
 		return
@@ -280,7 +292,9 @@ func _dress_grip(what: String) -> void:
 
 
 ## Where a tool starts, in the ship's space.
-static func root_of(tool: String) -> Vector3:
+static func root_of(tool: String, kind := Ship.WALNUT) -> Vector3:
+	if kind == Ship.HAZELNUT:
+		return SMALL_ROOTS.get(tool, SMALL_ROOTS.arm)
 	match tool:
 		"drill":
 			return DRILL_ROOT
@@ -329,7 +343,7 @@ func _process(delta: float) -> void:
 		_move_bowl(delta)
 	_light.visible = aiming and aim_tool in ["arm", "drill", "bowl"]
 	if _light.visible:
-		var from := root_of(aim_tool)
+		var from := root_of(aim_tool, ship.kind)
 		_light.position = from
 		_light.basis = Basis.looking_at(aim, Vector3.UP if absf(aim.y) < 0.97 else Vector3.BACK)
 		_light.spot_range = SubTools.reach_of(aim_tool) + 0.8
@@ -348,7 +362,8 @@ func _local(world_point: Vector3) -> Vector3:
 
 
 func _move_arm(delta: float, aiming: bool) -> void:
-	var want := ARM_ROOT + REST_ARM + Vector3(sin(Ocean.clock * 0.7 + ship.id) * 0.03, sin(Ocean.clock * 1.1) * 0.02, 0)
+	var root := root_of("arm", ship.kind)
+	var want := root + REST_ARM + Vector3(sin(Ocean.clock * 0.7 + ship.id) * 0.03, sin(Ocean.clock * 1.1) * 0.02, 0)
 	var grabbing := reach_left > 0.0 and reach_at.is_finite()
 	if grabbing:
 		# Out slowly, hold a moment, back slowly.
@@ -358,12 +373,12 @@ func _move_arm(delta: float, aiming: bool) -> void:
 		want = want.lerp(there, out)
 		_open = move_toward(_open, 1.0 if t < 0.4 else 0.0, delta * 2.4)
 	elif aiming:
-		want = ARM_ROOT + aim * (SubTools.ARM_REACH * 0.45)
+		want = root + aim * (SubTools.ARM_REACH * 0.45)
 		_open = move_toward(_open, 0.0 if not held.is_empty() else 0.55, delta * 2.0)
 	else:
 		_open = move_toward(_open, 0.0 if not held.is_empty() else 0.15 + 0.08 * sin(Ocean.clock * 0.9), delta * 1.5)
 	_hand = _hand.lerp(want, 1.0 - exp(-3.2 * delta))
-	_bend(_hand - ARM_ROOT)
+	_bend(_hand - root)
 	for finger: Node3D in _fingers:
 		finger.rotation.x = lerpf(-0.55, 0.45, _open)
 
@@ -386,7 +401,7 @@ func _bend(to: Vector3) -> void:
 func _move_drill(delta: float, aiming: bool) -> void:
 	var toward := aim if aiming or drill_left > 0.0 else SubTools.AXIS.lerp(Vector3.DOWN, 0.35).normalized()
 	if drill_left > 0.0 and reach_at.is_finite():
-		toward = (_local(reach_at) - DRILL_ROOT).normalized()
+		toward = (_local(reach_at) - _drill.position).normalized()
 	var wanted := Basis.looking_at(toward, Vector3.UP if absf(toward.y) < 0.97 else Vector3.BACK)
 	_drill.basis = _drill.basis.slerp(wanted, 1.0 - exp(-3.5 * delta)).orthonormalized()
 	var working := drill_left > 0.0
@@ -412,11 +427,11 @@ func _move_bowl(delta: float) -> void:
 	_scoop_out = lerpf(_scoop_out, out, 1.0 - exp(-6.0 * delta))
 	var rest := Vector3(0.1, 0.85, 0.5).normalized()
 	var toward := rest
-	var length := 0.46
+	var length := NET_UP
 	if scooping:
-		var there := _local(reach_at) - BOWL_ROOT - _scoop.position
+		var there := _local(reach_at) - _bowl.position - _scoop.position
 		toward = rest.slerp(there.normalized(), _scoop_out).normalized()
-		length = lerpf(0.46, clampf(there.length(), 0.46, SubTools.BOWL_REACH), _scoop_out)
+		length = lerpf(NET_UP, clampf(there.length(), 0.46, SubTools.BOWL_REACH), _scoop_out)
 	_scoop.basis = Basis.looking_at(toward, Vector3.UP if absf(toward.y) < 0.97 else Vector3.BACK)
 	_handle.scale = Vector3(1, 1, maxf(0.05, length - 0.46))
 	_net.position = Vector3(0, 0, -(length - 0.46))

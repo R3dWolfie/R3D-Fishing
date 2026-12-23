@@ -29,8 +29,8 @@ const BELL_AT := Vector3(0, 1.21, 1.99)
 const BOXES_AT: Array[float] = [-0.62, 0.10]
 const FLAG_AT := Vector3(0, 3.50, -0.80)
 const BUNTING_END := Vector3(0, 1.30, 1.79)
-## Where the periscope stands on the Walnut, mirroring the stovepipe.
-const SCOPE_AT := Vector3(-0.40, 0.26, 0.60)
+## Where the periscope stands on the Walnut: behind the glass, clear of heads and of the name.
+const SCOPE_AT := Vector3(-0.19, 0.24, 1.07)
 
 static var _paint_materials := {}
 
@@ -415,12 +415,13 @@ static func _star_lamp(k: MeshKit, at: Vector3, glowing: bool, tone: Color) -> v
 		k.rod(at + Vector3.UP * 0.06, at + Vector3.UP * 0.13, 0.012, 0.012, 5, BRASS)
 
 
-static func _periscope(k: MeshKit, hat: int) -> void:
-	var top := SCOPE_AT + Vector3(0, 1.22, 0)
-	k.rod(SCOPE_AT, top, 0.042, 0.04, 8, COPPER)
+static func _periscope(k: MeshKit, hat: int, foot := SCOPE_AT, tall := 1.22) -> void:
+	var top := foot + Vector3(0, tall, 0)
+	k.rod(foot, top, 0.042, 0.04, 8, COPPER)
 	for n in 4:
-		var y := 0.22 + n * 0.3
-		k.rod(SCOPE_AT + Vector3(0, y, 0), SCOPE_AT + Vector3(0, y + 0.035, 0), 0.05, 0.05, 8, BRASS)
+		var y := tall - 1.0 + n * 0.3
+		if y > 0.02:
+			k.rod(foot + Vector3(0, y, 0), foot + Vector3(0, y + 0.035, 0), 0.05, 0.05, 8, BRASS)
 	# The head looks ahead.
 	var head := top + Vector3(0, 0.04, 0)
 	k.blob(head, Vector3(0.06, 0.06, 0.07), COPPER, 5, 9)

@@ -25,7 +25,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 			"feet": _feet([kits.leg0, kits.leg1], id, c)
 			"hands": _hands([kits.arm0, kits.arm1], fig, id, c)
 			"neck": _neck(kits.torso, fig, id, c)
-			"back": _back(kits.torso, fig, id, c)
+			"back": _back(kits.back, fig, id, c)
 			"face": _glasses(kits.face, fig, look, id, c)
 			"hat": _hat(kits.face, fig, look, id, c)
 		IsleClothes.trim(named, c, fig, kits)

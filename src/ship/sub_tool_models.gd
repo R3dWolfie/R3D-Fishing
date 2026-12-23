@@ -107,9 +107,6 @@ static func drill_body(k: MeshKit) -> void:
 		band(k, Vector3(0, 0, z), 0.133, 0.018, COPPER, Basis.IDENTITY, 14)
 	k.rod(Vector3(0, 0, -0.14), Vector3(0, 0, -0.18), 0.09, 0.07, 12, COPPER)
 	band(k, Vector3(0, 0.12, 0.0), 0.075, 0.016, COPPER, Basis(Vector3.RIGHT, PI / 2), 12)
-	# Bracket back to the hull.
-	k.rod(Vector3(0, 0, 0.14), Vector3(-0.2, 0.06, 0.26), 0.04, 0.034, 7, COPPER)
-	k.blob(Vector3(-0.2, 0.06, 0.26), Vector3.ONE * 0.055, BRASS, 3, 7)
 
 
 static func drill_dome(k: MeshKit) -> void:
@@ -140,14 +137,13 @@ static func bit(k: MeshKit) -> void:
 # ------------------------------------------------------------------ bowl
 
 static func bowl_frame(k: MeshKit) -> void:
-	# Brass rim, a little hatch hinge and the bracket that holds it to the hull.
+	# Brass rim and a little hatch hinge. What holds it to the hull is its own part.
 	band(k, Vector3(0, 0.17, 0), 0.105, 0.022, BRASS, Basis(Vector3.RIGHT, PI / 2), 14)
 	band(k, Vector3(0, -0.17, 0), 0.085, 0.02, BRASS, Basis(Vector3.RIGHT, PI / 2), 12)
 	k.rod(Vector3(0, -0.17, 0), Vector3(0, -0.22, 0), 0.09, 0.06, 12, DARK)
-	k.rod(Vector3(0.15, -0.05, 0.08), Vector3(0.31, 0.02, 0.2), 0.034, 0.03, 7, COPPER)
-	k.rod(Vector3(0, -0.2, 0), Vector3(0.22, -0.12, 0.16), 0.03, 0.03, 7, COPPER)
-	k.blob(Vector3(0.31, 0.02, 0.2), Vector3.ONE * 0.05, BRASS, 3, 7)
 	k.blob(Vector3(0.1, 0.18, 0.0), Vector3(0.025, 0.025, 0.04), COPPER, 3, 6)
+	# The clip the net stands in.
+	k.rod(Vector3(0.03, 0.02, -0.19), Vector3(0.05, 0.12, -0.17), 0.028, 0.034, 8, COPPER)
 
 
 static func bowl_glass(k: MeshKit) -> void:

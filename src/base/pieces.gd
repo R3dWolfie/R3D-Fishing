@@ -28,8 +28,8 @@ static var LIST := {
 	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
 	"pod": {"name": "Pod", "tab": "Structure", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water. Pods side by side open up to each other"},
 	"boat_dock": {"name": "Boat dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 10, "rope": 4}, "about": "Build and tie up the Acorn, a sailing boat. Goes on the water beside a floor or the pier"},
-	"boathouse": {"name": "Submarine dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "Build and lift the Walnut, a submarine. Goes on the water beside a floor or the pier"},
-	"walnut_pool": {"name": "Submarine pool", "tab": "Docks", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "The Walnut comes up inside your base. Replaces the floor of a pod with water under it"},
+	"boathouse": {"name": "Submarine dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "Build and lift the Walnut, a submarine. A Hazelnut fits too. Goes on the water beside a floor or the pier"},
+	"walnut_pool": {"name": "Submarine pool", "tab": "Docks", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "Any submarine comes up inside your base. Replaces the floor of a pod with water under it"},
 	"dug": {"name": "Dug room", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}, "about": "Cut into solid rock with a pickaxe. Opens by itself into caves, pods, other rooms and open air"},
 	"workbench": {"name": "Workbench", "tab": "Work", "slot": "free", "cost": {"wood": 6}, "size": Vector3(1.8, 1.0, 0.8), "station": true, "dry": true, "about": "Planks and better tools"},
 	"campfire": {"name": "Campfire", "tab": "Work", "slot": "free", "cost": {"wood": 3, "stone": 4}, "size": Vector3(1.0, 0.6, 1.0), "station": true, "dry": true, "about": "Cooks fish and crops"},
@@ -147,6 +147,7 @@ static func _static_init() -> void:
 	LIST.merge(TidyData.PIECES)
 	LIST.merge(DeckSets.LIST)
 	LIST.merge(DeckData.PIECES)
+	LIST.merge(HazelDock.PIECES)
 	Cosy.add_about(LIST)
 
 
@@ -269,7 +270,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind) or DeepLooks.build(k, kind):
 		return
 	match kind:
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch":
 			ShipDock.model(k, kind)
 		"floor":
 			for i in 6:

@@ -97,12 +97,13 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 
 ## Boats and docks
 
-The **Docks** tab of the hammer has four. Three go on the water right beside a floor or the pier, with open water in front:
+The **Docks** tab of the hammer has five. Four go on the water right beside a floor or the pier, with open water in front:
 
 - **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still). Space stands you up: walk about, fish from anywhere on board, hop over the side. Look at a bench and press E to sit, or at the stem to steer. While the captain is up, somebody else can take over.
-- **Submarine dock** for the Walnut. It lifts the ship out of the water.
+- **Hazel branch** for the Hazelnut, a quick little submarine for one, and a friend can hold on behind. The first one you can afford. It leaps out of the waves and comes when you press H. [Submarines and their fittings](docs/SUBMARINE_TOOLS.md)
+- **Submarine dock** for the Walnut, a submarine for four. It lifts the ship out of the water. A Hazelnut fits too.
 - **Houseboat dock** for the Willow, a slow houseboat for six with rooms you build on its deck. [The houseboat](docs/HOUSEBOAT.md)
-- **Submarine pool** replaces the floor of a pod that has water under it, so the Walnut comes up inside your base.
+- **Submarine pool** replaces the floor of a pod that has water under it, so a submarine comes up inside your base.
 
 Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Its **Looks** tab dresses the ship: hull colours and patterns, sail leaves, figureheads, flags and more, see [Ship looks](docs/SHIP_LOOKS.md). Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
 
@@ -194,6 +195,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh ship             # the Walnut, both docks, collision, and saving
     tools/test.sh ship --coop      # host, driver, and late passenger over ENet
     tools/test.sh shiplooks        # every ship look on both ships, prices, refusals, saves, the window, and a guest
+    tools/test.sh subs             # the Hazelnut, fittings, sparks aboard, who fits in (add --coop for a host and a guest)
     tools/test.sh subtools         # the Walnut's claw, drill and fish bowl, alone and over ENet
     tools/test.sh deep             # the way to all four lens pieces, the Smoker Field and the Well; --coop with a friend
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building

@@ -32,6 +32,7 @@ var pace := 0.0          # how fast the legs go
 var swimming := false
 var floating := false
 var gripping := false
+var holding := 0.0              # both arms this far up in front, on a bar
 var recline := 0.0
 var dive_bits := 0
 var riding := false
@@ -51,6 +52,9 @@ var _ears: Array[Node3D] = []
 var _tail := Node3D.new()
 var _eyes := Node3D.new()
 var _mouth := Node3D.new()
+var _back := Node3D.new()       # backpacks, capes and wings, so they can fold in
+var snug := {}                  # how they fit under the glass of a small ship, see SubSnug
+var snug_for: Array = []        # for which ship, seat and look that was worked out
 var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
 var _made: Array[MeshInstance3D] = []
 var _eye_line := 0.0
@@ -67,7 +71,7 @@ func _ready() -> void:
 	_body.scale = Vector3.ONE * SCALE
 	add_child(_body)
 	head.position = Vector3(0, 0.64, 0)
-	for n: Node3D in [head, _tail, _skirt]:
+	for n: Node3D in [head, _tail, _back, _skirt]:
 		_body.add_child(n)
 	head.add_child(_eyes)
 	head.add_child(_mouth)
@@ -95,6 +99,23 @@ func dress(with: Dictionary) -> void:
 		_build()
 
 
+## Under the glass of a small ship wings and tails fold in and long ears lie back.
+func get_snug(how: Dictionary) -> void:
+	if how != snug:
+		snug = how
+		_fold_in()
+
+
+func _fold_in() -> void:
+	var behind := Vector3(0, 0.40, fig.girth(0.4).y * 0.8)
+	var tuck: float = snug.get("back", 1.0)
+	_back.scale = Vector3.ONE * tuck
+	_back.position = behind * (1.0 - tuck)
+	var curl: float = snug.get("tail", 1.0)
+	_tail.scale = Vector3.ONE * curl
+	_tail.position = Vector3(0, 0.27, fig.girth(0.27).y - 0.04).lerp(behind, 1.0 - curl)
+
+
 func dress_dive(bits: int) -> void:
 	if bits != dive_bits:
 		dive_bits = bits
@@ -119,9 +140,9 @@ func _build() -> void:
 			var foot := Vector2(0.065, 0.165 - fig.round).rotated(-LEAN)
 			_legs[i].position = Vector3(_legs[i].position.x * 1.1, foot.x + 0.163, foot.y - 0.042)
 	hand.position = fig.hands[1] + Vector3(0, 0.02, -0.05)
-	_tail.position = Vector3(0, 0.27, fig.girth(0.27).y - 0.04)
+	_fold_in()
 	var kits := _sew(seen != Seen.INSIDE)
-	var homes := {"torso": _body, "face": head, "eyes": _eyes, "mouth": _mouth, "tail": _tail, "skirt": _skirt, "leg0": _legs[0], "leg1": _legs[1], "arm0": _arms[0], "arm1": _arms[1], "ear0": _ears[0], "ear1": _ears[1]}
+	var homes := {"torso": _body, "face": head, "eyes": _eyes, "mouth": _mouth, "tail": _tail, "skirt": _skirt, "back": _back, "leg0": _legs[0], "leg1": _legs[1], "arm0": _arms[0], "arm1": _arms[1], "ear0": _ears[0], "ear1": _ears[1]}
 	for part: String in kits:
 		if kits[part].verts.is_empty() or seen == Seen.INSIDE and part in ["face", "eyes", "mouth", "ear0", "ear1", "arm0", "arm1"]:
 			continue
@@ -140,7 +161,7 @@ func _build() -> void:
 ## Everything they're made of, body, head and clothes, around the figure they have.
 func _sew(whole := true) -> Dictionary:
 	var kits := {}
-	for part: String in ["torso", "face", "eyes", "mouth", "tail", "skirt", "leg0", "leg1", "arm0", "arm1", "ear0", "ear1"]:
+	for part: String in ["torso", "face", "eyes", "mouth", "tail", "back", "skirt", "leg0", "leg1", "arm0", "arm1", "ear0", "ear1"]:
 		kits[part] = Soft.new()
 	var wear: Dictionary = look.wear.duplicate()
 	if look.animal == "human":
@@ -169,7 +190,7 @@ static func arms_of(with: Dictionary, long: float) -> Array[ArrayMesh]:
 	tailor.fig.hands = [Vector3(0, 0, -long), Vector3(0, 0, -long)]
 	var kits := tailor._sew(false)
 	var out: Array[ArrayMesh] = [kits.arm0.commit(), kits.arm1.commit()]
-	for loose: Node in [tailor.head, tailor.hand, tailor._body, tailor._tail, tailor._eyes, tailor._mouth, tailor._skirt, tailor]:
+	for loose: Node in [tailor.head, tailor.hand, tailor._body, tailor._tail, tailor._eyes, tailor._mouth, tailor._skirt, tailor._back, tailor]:
 		loose.free()
 	return out
 
@@ -253,7 +274,7 @@ func _bare(kits: Dictionary, c: Dictionary, wear: Dictionary) -> void:
 	_tail_of(kits.tail, shape_of(look, "tail"), c, pattern)
 	if look.animal == "dragon" and not wear.has("back"):
 		for s: float in [-1.0, 1.0]:
-			_wing(k, s, c.fur.darkened(0.08), c.inner)
+			_wing(kits.back, s, c.fur.darkened(0.08), c.inner)
 
 
 ## Wings a dragon is born with: too small to fly, big enough to be proud of.
@@ -827,19 +848,25 @@ func _process(delta: float) -> void:
 	if gripping:
 		_arms[0].rotation.x = -0.95
 		_arms[1].rotation.x = -0.95
+	if holding > 0.0:
+		_arms[0].rotation.x = holding
+		_arms[1].rotation.x = holding
 	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
 	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
 	var wag: float = 0.65 if look.animal == "dog" else 0.35
 	_tail.rotation.y = sin(_t * 0.6) * wag
 	_tail.rotation.x = sin(_clock * 1.1) * 0.08
+	var folded_ears: float = snug.get("ears", 0.0)
+	if snug:
+		_tail.rotation *= 0.25
 	# Ears follow the bounce a little late, and twitch now and then.
 	_bounce = absf(sin(_t)) * going
 	_lag = lerpf(_lag, _bounce, 1.0 - exp(-9.0 * delta))
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
 		var twitch := maxf(0.0, sin(_clock * 0.9 + i * 2.0) - 0.96) * 9.0 * sin(_clock * 34.0)
-		_ears[i].rotation.z = -s * ((_lag - _bounce) * 0.3 + twitch * 0.35) + sin(_clock * 1.4 + i) * 0.02
-		_ears[i].rotation.x = (_bounce - _lag) * 0.35
+		_ears[i].rotation.z = -s * ((_lag - _bounce) * 0.3 + twitch * (0.35 if snug.is_empty() else 0.12)) + sin(_clock * 1.4 + i) * 0.02
+		_ears[i].rotation.x = (_bounce - _lag) * 0.35 + folded_ears
 	if world_animation:
 		_blink = fposmod(_clock, 3.5 + fposmod(animation_offset, 1.7)) - 0.14
 	else:
