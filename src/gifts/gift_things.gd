@@ -97,7 +97,7 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 static func dress(base: Base, p: Base.Piece, was: Dictionary) -> void:
 	match p.kind:
 		Present.KIND:
-			_write_tag(p)
+			write_tag(p.parts.get("words"), p.data)
 		WinterTree.KIND:
 			WinterTree.dress(p)
 		_:
@@ -105,40 +105,57 @@ static func dress(base: Base, p: Base.Piece, was: Dictionary) -> void:
 
 
 static func _present(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
-	Present.learn(p.data.get("present", ""))
-	var it := Present.read(p.data.get("present", ""))
-	var paper: int = it.get("paper", 0)
-	var box := Node3D.new()
-	root.add_child(box)
-	p.parts["box"] = box
-	base._mesh(box, PresentLooks.whole(paper, it.get("pattern", 0))).set_meta("keep_color", true)
+	var it := box(p.data.get("present", ""), func(at: Node3D, mesh: Mesh) -> void: base._mesh(at, mesh).set_meta("keep_color", true))
+	root.add_child(it)
+	p.parts["box"] = it
 	base._block(body, Vector3(0, 0.16, 0), Vector3(PresentLooks.LID, 0.38, PresentLooks.LID) * PresentLooks.S)
+	if it.has_meta("words"):
+		p.parts["words"] = it.get_meta("words")
+
+
+## One with its tag, for a floor ashore or on a ship. `add` puts a mesh under a node.
+static func box(present: String, add: Callable) -> Node3D:
+	Present.learn(present)
+	var it := Present.read(present)
+	var paper: int = it.get("paper", 0)
+	var out := Node3D.new()
+	add.call(out, PresentLooks.whole(paper, it.get("pattern", 0)))
 	var tag := Node3D.new()
 	# On its string over the lid's edge, leaning a little.
-	tag.position = Vector3(0.062, 0.268, -PresentLooks.LID * 0.5 - 0.016) * PresentLooks.S
-	tag.rotation = Vector3(0.06, PI, 0.10)
-	box.add_child(tag)
-	base._mesh(tag, PresentLooks.tag(paper)).set_meta("keep_color", true)
+	tag.position = Vector3(0.036, 0.250, -PresentLooks.LID * 0.5 - 0.018) * PresentLooks.S
+	tag.rotation = Vector3(0.06, PI, 0.04)
+	out.add_child(tag)
+	add.call(tag, PresentLooks.tag(paper))
 	if not Net.dedicated:
-		var words := Label3D.new()
-		words.position = Vector3(0, -0.008, 0.0065)
-		words.pixel_size = 0.00100
-		words.font_size = 40
-		words.outline_size = 0
-		words.line_spacing = -8.0
-		words.modulate = PresentLooks.INK
-		words.double_sided = false
-		words.visibility_range_end = 14.0
-		tag.add_child(words)
-		p.parts["words"] = words
+		var words := _written(tag, Vector3(0, 0.014, 0.0065))
+		_written(words, Vector3(0, -0.058, 0))
+		out.set_meta("words", words)
+	return out
 
 
-static func _write_tag(p: Base.Piece) -> void:
-	var words: Label3D = p.parts.get("words")
+static func _written(on: Node3D, at: Vector3) -> Label3D:
+	var line := Label3D.new()
+	line.position = at
+	line.pixel_size = 0.00100
+	line.outline_size = 0
+	line.modulate = PresentLooks.INK
+	line.shaded = true                       # it's ink, it doesn't shine at night
+	line.double_sided = false
+	line.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	line.visibility_range_end = 14.0
+	on.add_child(line)
+	return line
+
+
+## The name as big as it goes, so it can be read standing up, and small below who it's from.
+static func write_tag(words: Label3D, data: Dictionary) -> void:
 	if words == null:
 		return
-	words.text = "\n".join(Gifts.tag_words(p.data))
-	RaceLooks.fit_lines(words, 0.190, 40)
+	words.text = str(data.get("for_name", "")) if data.get("for", "") else "For anyone"
+	RaceLooks.fit_lines(words, 0.262, 98)
+	var from: Label3D = words.get_child(0)
+	from.text = Gifts.tag_words(data)[1]
+	RaceLooks.fit_lines(from, 0.250, 44)
 
 
 # ------------------------------------------------------------------ hands and the host
@@ -168,10 +185,10 @@ static func request(base: Base, p: Base.Piece, peer: int, action: String, data: 
 
 
 ## Why it can't be taken down with the hammer, or "".
-static func why_keep(p: Base.Piece) -> String:
-	if p.kind == Present.KIND:
-		return "That's a present. It waits for %s" % p.data.for_name if p.data.get("for", "") else "That's a present. Open it, or leave it for somebody"
-	if p.kind == WinterTree.KIND and WinterTree.count(p.data) > 0:
+static func why_keep(kind: String, data: Dictionary) -> String:
+	if kind == Present.KIND:
+		return "That's a present. It waits for %s" % data.for_name if data.get("for", "") else "That's a present. Open it, or leave it for somebody"
+	if kind == WinterTree.KIND and WinterTree.count(data) > 0:
 		return "Take the things off the tree first"
 	return ""
 
@@ -210,20 +227,30 @@ static func glow(at: Vector3) -> void:
 
 # ------------------------------------------------------------------ on a boat's deck
 
-## What Pieces.sample leaves out: things on the tree, bulbs that glow, and the record.
-static func aboard(room: Cabin.Room, solid: Cabin.Merge, turn: Transform3D) -> void:
+## A present stands there by itself, and the tree has leaves of its own for a ship.
+static func own_look(kind: String) -> bool:
+	return kind == Present.KIND or kind == WinterTree.KIND
+
+
+## What Pieces.sample leaves out: things on the tree, bulbs that glow, the record and the glass of a
+## bottle. Presents and the ship in that bottle are nodes of their own: GiftsAboard.
+static func aboard(room: Cabin.Room, solid: Cabin.Merge, glass: Cabin.Merge, turn: Transform3D) -> void:
 	match room.kind:
+		CosyCorner.BOTTLE:
+			glass.add(CosyCorner._soft("bottle_glass", CosyLooks.bottle), turn)
 		WinterTree.KIND:
 			var list := WinterTree.hung(room.data)
 			for i in list.size():
 				if list[i] and Items.LIST.has(list[i]):
 					solid.add(WinterTree._dangling(list[i]), turn * Transform3D(Basis(Vector3.UP, WinterTree.facing(i)), WinterTree.spots()[i]))
-			solid.add(part("tree_lights_aboard", WinterTree.steady_lights), turn)
+			solid.add(part("tree_aboard", WinterTree.whole_aboard), turn)
 		CosyCorner.RECORDS:
 			solid.add(CosyLooks.record(maxi(0, CosyCorner.playing(room.data) - 1)), turn * Transform3D(Basis.IDENTITY, Vector3(0.035, 0.231, 0.03)))
 
 
 static func use_aboard(h: Hands, ship: Ship, room: Cabin.Room, go: bool) -> bool:
+	if room.kind == Present.KIND:
+		return h.player.world.together.gifts.use_aboard(h, ship, room)
 	var yard := h.player.world.shipyard
 	var order := func(what: String, n: int, item: String) -> void:
 		var data := {"piece": room.id, "what": "gift", "do": what, "n": n, "item": item}

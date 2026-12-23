@@ -34,6 +34,8 @@ static func resting(hands: Hands, delta: float) -> bool:
 		hands.keys = hands._held_keys()        # sat in the sand, with a line out
 	if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
 		stand(player, ship)
+	else:
+		GiftsAboard.make_room(player, ship, delta)
 	return true
 
 
@@ -265,7 +267,9 @@ static func _use(hands: Hands, ship: Ship, room: Cabin.Room) -> bool:
 					Sfx.play("click", -9.0, 0.9)
 			elif info.has("seat"):
 				hands.prompt = "E  Sit"
-				if go:
+				if go and GiftsAboard.why_full(player, ship, room):
+					hands._say(GiftsAboard.why_full(player, ship, room))
+				elif go:
 					sit(player, ship, room)
 			else:
 				return false

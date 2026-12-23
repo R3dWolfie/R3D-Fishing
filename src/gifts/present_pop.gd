@@ -14,6 +14,8 @@ var it := {}                       # what Present.read says
 var who: Player                    # whoever opens it
 var other: Critter                 # or a neighbour or islander
 var in_paws := false               # follows the paws, or stands where it stood
+var ship: Ship                     # and if that's aboard, it goes where the ship goes
+var spot := Transform3D.IDENTITY
 var after := Callable()            # called once, when it reaches the paws
 var _t := 0.0
 var _body := MeshInstance3D.new()
@@ -85,6 +87,10 @@ static func _bit() -> ArrayMesh:
 
 
 func _place() -> void:
+	if ship != null:
+		if is_instance_valid(ship) and ship.is_inside_tree():
+			global_transform = ship.drawn() * spot
+		return
 	if not in_paws:
 		return
 	if who != null and is_instance_valid(who) and who.local:

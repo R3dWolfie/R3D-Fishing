@@ -12,6 +12,7 @@ var b: Base
 var sync := ""
 var noted: Array[String] = []
 var moss := "Moss".sha256_text()
+var sails: Ship                        # goes on by itself while the two of you are aboard
 
 
 func _ready() -> void:
@@ -36,12 +37,24 @@ func _ready() -> void:
 	finish()
 
 
+func _physics_process(delta: float) -> void:
+	if is_instance_valid(sails):
+		sails.position += Vector3(0.7, 0, -1.5) * delta
+		sails.rotation.y += 0.05 * delta
+
+
 func _mark(name_: String) -> void:
 	FileAccess.open(sync.path_join(name_), FileAccess.WRITE).store_8(1)
 
 
 func _until_mark(name_: String, seconds := 25.0) -> bool:
 	return await until(func() -> bool: return FileAccess.file_exists(sync.path_join(name_)), seconds)
+
+
+## What's written on the tag of one that stands there.
+func _tag(box: Node3D) -> String:
+	var words: Label3D = box.get_meta("words")
+	return "%s / %s" % [words.text, (words.get_child(0) as Label3D).text]
 
 
 func _calm() -> void:
@@ -124,6 +137,8 @@ func _solo() -> void:
 	await _seats()
 	await _small()
 	await _aboard()
+	await _coconut()
+	await _cards()
 	await _again()
 
 
@@ -165,6 +180,8 @@ func _wrap() -> void:
 	check(main.hud.panels.kind == "wrap", "the left mouse asks what goes in")
 	var slots: Array = main.hud.panels.find_children("*", "HFlowContainer", true, false)[0].get_children()
 	var at := GivePage.offers().filter(func(i: String) -> bool: return Present.fits(i)).find("honey_biscuit")
+	(slots[at] as Button).mouse_entered.emit()
+	check(main.hud.panels._info.text == "Honey biscuit x5", "the mouse on something says what it is: %s" % main.hud.panels._info.text)
 	(slots[at] as Button).pressed.emit()
 	await wait(0.2)
 	var mine := _presents()
@@ -209,7 +226,7 @@ func _down_and_back() -> void:
 	if p == null:
 		return
 	check(Save.gift_book[world.isles.world_id].out.is_empty() and g.settled.size() == 1, "and the book is closed on both sides")
-	check(p.parts.words.text == "For Moss\nfrom Clover", "the tag says so: %s" % p.parts.words.text.replace("\n", " / "))
+	check(_tag(p.parts.box) == "Moss / from Clover", "the tag says so: %s" % _tag(p.parts.box))
 	me().pick(0)
 	me().rest_paws()
 	face(p.pos + Vector3.UP * 0.2)
@@ -225,10 +242,10 @@ func _down_and_back() -> void:
 	await tap("turn")
 	await wait(0.2)
 	check(p.data["for"] == "", "R on it writes another name")
-	g._ask_name(p.id, "nobody at all")
+	g._ask_name(0, p.id, "nobody at all")
 	check(p.data["for"] == "", "but only one that exists")
 	await wait(0.2)
-	g._ask_name(p.id, moss)
+	g._ask_name(0, p.id, moss)
 	await wait(0.2)
 	check(p.data["for"] == moss, "Moss again")
 	# Over a restart.
@@ -294,9 +311,9 @@ func _opening() -> void:
 	p = _put(Present.KIND, PIER + Vector3(0, -0.05, -1.5), PI, {"present": _wrapped("plush", 1, "Hazel"), "for": moss, "for_name": "Moss", "by": "Hazel".sha256_text(), "by_name": "Hazel"})
 	await _prompt("For Moss, from Hazel")
 	await _hold("interact", 1.4)
-	g._ask_take(p.id, true)
+	g._ask_take(0, p.id, true)
 	await wait(0.2)
-	g._ask_take(p.id, false)
+	g._ask_take(0, p.id, false)
 	await wait(0.2)
 	check(b.pieces.has(p.id) and Save.count("plush") == 1, "somebody else's stays shut, whatever you ask")
 	_clear()
@@ -319,12 +336,12 @@ func _tickets() -> void:
 	check(Save.count(there) == 1 and g.parcels.is_empty(), "one that was on its way arrives once, however often it's sent")
 	g._parcel(key, "c".repeat(24), there, false)
 	check(Save.count(there) == 1, "even when it comes again later")
-	g._ask_down("d".repeat(24), there, Vector3(0, 90, 0), 0.0, "")
-	g._ask_down("d".repeat(24), "wrap_nonsense", PIER, 0.0, "")
-	g._ask_down("short", there, PIER, 0.0, "")
-	g._ask_down("e".repeat(24), Present.pack("catch:sprat", 1, {"weight": 4000.0, "value": 900000}, 0, 0, Present.my_token(), "x"), PIER + Vector3(0, 0, -1), 0.0, "")
+	g._ask_down("d".repeat(24), there, 0, Vector3(0, 90, 0), 0.0, "")
+	g._ask_down("d".repeat(24), "wrap_nonsense", 0, PIER, 0.0, "")
+	g._ask_down("short", there, 0, PIER, 0.0, "")
+	g._ask_down("e".repeat(24), Present.pack("catch:sprat", 1, {"weight": 4000.0, "value": 900000}, 0, 0, Present.my_token(), "x"), 0, PIER + Vector3(0, 0, -1), 0.0, "")
 	await wait(0.3)
-	g._ask_down("9".repeat(24), there, PIER + Vector3(0, -0.05, -1.4), 0.0, "7".repeat(64))
+	g._ask_down("9".repeat(24), there, 0, PIER + Vector3(0, -0.05, -1.4), 0.0, "7".repeat(64))
 	check(_all(Present.KIND).is_empty(), "far away, made up for a stranger or with an impossible fish in it: nothing is set down")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(Save.gift_book))
 	check(Present.tidy(saved) == Save.gift_book and Present.tidy("x") == {} and Present.tidy({"k": {"out": {"no": 3}, "had": [4]}}) == {}, "the book survives a save, and nonsense doesn't get in")
@@ -666,7 +683,7 @@ func _aboard() -> void:
 	ship.build_left = 0.02
 	await wait(0.6)
 	var y := WillowModel.DECK_Y
-	check(Cabin.allowed(WinterTree.KIND) == "" and Cabin.allowed(CosyCorner.TEA) == "" and Cabin.allowed(CosyCorner.RECORDS) == "" and Cabin.allowed(CosyCorner.NEST) == "" and Cabin.allowed(CosyCorner.CHAIR) != "" and Cabin.allowed(FairyLights.KIND) != "" and Cabin.allowed(CosyCorner.CLOCK) != "" and Cabin.allowed(Present.KIND) != "", "the tree, records, tea and cushions go aboard, what hangs or slides stays ashore")
+	check(Cabin.allowed(WinterTree.KIND) == "" and Cabin.allowed(CosyCorner.TEA) == "" and Cabin.allowed(CosyCorner.RECORDS) == "" and Cabin.allowed(CosyCorner.NEST) == "" and Cabin.allowed(CosyCorner.BOTTLE) == "" and ship.cabin.fits_here(CosyCorner.CHAIR) != "" and Cabin.allowed(FairyLights.KIND) != "" and Cabin.allowed(CosyCorner.CLOCK) != "", "the tree, records, tea, cushions and a bottle go aboard, what hangs stays ashore")
 	var tree := ship.cabin.add(WinterTree.KIND, Vector3i(-1, -1, 0), Vector3(0.4, y, 0.2), 0.0)
 	var player := ship.cabin.add(CosyCorner.RECORDS, Vector3i(-1, -1, 0), Vector3(-1.0, y, 0.2), 0.0)
 	var kettle := ship.cabin.add(CosyCorner.TEA, Vector3i(-1, -1, 0), Vector3(-0.9, y, -1.4), 0.0)
@@ -704,11 +721,360 @@ func _aboard() -> void:
 	check(GiftThings.request_aboard(yard, ship, tree, 1, 0, {"do": "gift_hang", "n": 0, "item": "poppy"}) != "" and GiftThings.request_aboard(yard, ship, tree, 1, 5, {"do": "gift_hang", "n": 90, "item": "poppy"}) != "" and GiftThings.request_aboard(yard, ship, tree, 1, 5, {"do": "gift_unhang", "n": 0, "item": "poppy"}) != "", "odd requests are turned down there too")
 	tree.data["hung"] = ["poppy"]
 	check(ship.cabin.why_keep(tree.id).contains("off the tree"), "a tree with things on it stays")
+	ship.cabin.remove(kettle.id)
+	# Without its dock a ship floats free, with everything in it.
+	GiftsAboard.stand(ship, {"present": _wrapped("plush", 1), "for": moss, "for_name": "Moss", "by": Present.my_token(), "by_name": "Clover"}, Vector3(1.0, y, -1.9), 0.0)
+	var held := ship.cabin.save()
+	var dock := yard.dock_piece(ship.dock)
+	check(yard.take_down(dock, 1) == "" and yard.ships.has(ship.id) and ship.berth == Ship.Berth.FREE and ship.cabin.save() == held, "taking its dock down sets the Willow adrift, presents and all")
+	ship.cabin.remove(ship.cabin._next - 1)
+	await _presents_on(ship, Vector3(0.6, y, -0.9), Vector3(1.0, y, -1.9))
 	yard.order(ship.id, "leave")
 	await wait(0.5)
 	me().teleport(PIER)
+	yard.reset()
 	Net.set_rule("free_building", false)
 	_clear()
+
+
+func _rooms(ship: Ship, kind: String) -> Array:
+	return ship.cabin.rooms.values().filter(func(r: Cabin.Room) -> bool: return r.kind == kind)
+
+
+## On our feet at a place in the ship, looking at another.
+func _on_deck(ship: Ship, feet: Vector3, at: Vector3) -> void:
+	me().deck.at = Vector3(feet.x, ship.deck_height(feet), feet.z)
+	me().deck.landed = true
+	me().deck.pace = Vector2.ZERO
+	await wait(0.12)
+	face(ship._body.global_transform * at)
+	await wait(0.15)
+
+
+## The same things you do with a present ashore, in the room of a ship.
+func _presents_on(ship: Ship, feet: Vector3, spot: Vector3) -> void:
+	var where := ship.title
+	var yard := world.shipyard
+	var count := ship.cabin.rooms.size()
+	var key: String = world.isles.world_id
+	g.people[moss] = ["Moss", 5]
+	g._picked = false
+	_pack({})
+	var mine := _wrapped("honey_biscuit", 3)
+	Save.give({mine: 1})
+	me().hold_item(mine)
+	await _on_deck(ship, feet, spot)
+	check(await _prompt("For Moss") and me().hands.keys.begins_with("LMB  Set it down") and g._ghost.visible, "%s: a place on the floor, %s | %s" % [where, me().hands.prompt.replace("\n", " / "), me().hands.keys])
+	await tap("reel")
+	await wait(0.3)
+	var list := _rooms(ship, Present.KIND)
+	check(list.size() == 1 and list[0].pos.distance_to(spot) < 0.35 and list[0].data["for"] == moss and _presents().is_empty() and Save.gift_book[key].out.is_empty(), "%s: a click sets it down for Moss" % where)
+	if list.is_empty():
+		return
+	var room: Cabin.Room = list[0]
+	var box := GiftsAboard.box_of(ship.cabin, room.id)
+	check(box != null and _tag(box) == "Moss / from Clover", "%s: with its tag" % where)
+	me().rest_paws()
+	await _on_deck(ship, feet, room.pos + Vector3.UP * 0.2)
+	check(await _prompt("For Moss, from you\nE  Take it back"), "%s: looking at it, %s" % [where, me().hands.prompt.replace("\n", " / ")])
+	await tap("turn")
+	await wait(0.2)
+	check(room.data["for"] == "" and _tag(GiftsAboard.box_of(ship.cabin, room.id)) == "For anyone / from Clover", "%s: R writes another name" % where)
+	yard.order(ship.id, "unroom", {"piece": room.id})
+	await wait(0.3)
+	check(ship.cabin.rooms.has(room.id) and ship.cabin.why_keep(room.id).contains("present"), "%s: the hammer leaves it alone" % where)
+	# A ship keeps what it carries: called to its dock, moved, saved and opened again.
+	var row := room.row().duplicate(true)
+	var state: Array = str_to_var(var_to_str(yard.save_state()))
+	var other := Cabin.new(ship, Node3D.new())
+	for saved: Dictionary in state:
+		if saved.id == ship.id:
+			other.load_rows(saved.rooms)
+	check(other.rooms.has(room.id) and other.rooms[room.id].row() == row, "%s: it's in the save as it stands here" % where)
+	other._root.get_parent().free()
+	await tap("interact")
+	check(await until(func() -> bool: return Save.count(mine) == 1, 2.0) and _rooms(ship, Present.KIND).is_empty() and g.parcels.is_empty(), "%s: E takes it back, once" % where)
+
+	# On a table.
+	var table := ship.cabin.add("shell_table", GiftsAboard.OPEN, _near_spot(ship, "shell_table", spot + Vector3(-0.2, 0, 0.1), 0.0), 0.0)
+	me().hold_item(mine)
+	await _on_deck(ship, feet, Vector3(table.pos.x, Cabin.top_of(table), table.pos.z))
+	await tap("reel")
+	await wait(0.3)
+	list = _rooms(ship, Present.KIND)
+	check(list.size() == 1 and absf(list[0].pos.y - Cabin.top_of(table)) < 0.01 and ship.cabin.why_keep(table.id) == "Take the things off it first", "%s: one stands on a table too, and the table stays" % where)
+	for r: Cabin.Room in list:
+		ship.cabin.remove(r.id)
+	ship.cabin.remove(table.id)
+
+	# One for us, opened while the ship goes on.
+	_pack({})
+	me().rest_paws()
+	GiftsAboard.stand(ship, {"present": _wrapped("plush", 1, "Hazel"), "for": Present.my_token(), "for_name": "Clover", "by": "Hazel".sha256_text(), "by_name": "Hazel"}, spot, 0.4)
+	room = _rooms(ship, Present.KIND)[0]
+	await _on_deck(ship, feet, room.pos + Vector3.UP * 0.2)
+	check(await _prompt("For you, from Hazel\nHold E  Open it"), "%s: one for you, %s" % [where, me().hands.prompt.replace("\n", " / ")])
+	var from := ship.position
+	press("interact")
+	for i in 14:
+		if ship.berth == Ship.Berth.FREE:
+			ship.position += Vector3(0.25, 0, -0.35)
+			ship.rotation.y += 0.03
+		await wait(0.1)
+		face(ship._body.global_transform * (room.pos + Vector3.UP * 0.2))
+	press("interact", false)
+	await wait(0.3)
+	check(Save.count("plush") == 1 and Save.count("fibre") == 2 and _rooms(ship, Present.KIND).is_empty() and me().held_item == "plush", "%s: holding E opens it%s" % [where, ", %.1f m further on" % from.distance_to(ship.position) if from != ship.position else ""])
+
+	# Somebody else's, and everything that isn't allowed.
+	GiftsAboard.stand(ship, {"present": _wrapped("plush", 1, "Hazel"), "for": moss, "for_name": "Moss", "by": "Hazel".sha256_text(), "by_name": "Hazel"}, spot, 0.0)
+	room = _rooms(ship, Present.KIND)[0]
+	me().rest_paws()
+	await _on_deck(ship, feet, room.pos + Vector3.UP * 0.2)
+	await _prompt("For Moss, from Hazel")
+	await _hold("interact", 1.3)
+	for open: bool in [true, false]:
+		g._ask_take(ship.id, room.id, open)
+		await wait(0.25)
+	g._ask_name(ship.id, room.id, Present.my_token())
+	await wait(0.2)
+	yard.order(ship.id, "cabin", {"piece": room.id, "what": "gift", "do": "gift_record", "n": 1, "item": ""})
+	await wait(0.2)
+	yard.order(ship.id, "cabin", {"piece": room.id, "what": "toggle"})
+	await wait(0.2)
+	check(_rooms(ship, Present.KIND) == [room] and room.data["for"] == moss and Save.count("plush") == 1, "%s: somebody else's stays shut, whatever you ask" % where)
+	yard.buy(ship.id, "room", {}, {"kind": Present.KIND, "slot": Vector3i(-1, -1, 0), "pos": spot + Vector3(-0.6, 0, 0), "yaw": 0.0})
+	await wait(0.3)
+	check(_rooms(ship, Present.KIND).size() == 1, "%s: and nobody builds one with the hammer" % where)
+
+	# The same ticket twice, a ship we aren't on, a place out of reach or inside something.
+	_pack({})
+	var next := _wrapped("carrot", 2)
+	Save.give({next: 1})
+	var ticket := g._let_go(next)
+	var beside := spot + Vector3(-0.55, 0, 0.1)
+	g._ask_down(ticket, next, ship.id, beside, 0.0, "")
+	await wait(0.2)
+	g._ask_down(ticket, next, ship.id, beside + Vector3(0, 0, 0.5), 0.0, "")
+	await wait(0.2)
+	check(_rooms(ship, Present.KIND).size() == 2 and Save.count(next) == 0, "%s: asked twice, one stands there" % where)
+	var sorry := _wrapped("carrot", 1)
+	for at: Array in [[ship.id + 40, spot], [ship.id, Vector3(0, spot.y, 40)], [ship.id, spot], [ship.id, Vector3(NAN, 0, 0)], [ship.id, spot + Vector3.UP * 1.2]]:
+		Save.give({sorry: 1})
+		noted.clear()
+		g._ask_down(g._let_go(sorry), sorry, at[0], at[1], 0.0, "")
+		await wait(0.25)
+		check(Save.count(sorry) == 1 and not noted.is_empty(), "%s: turned down and back in the pack: %s" % [where, noted])
+		Save.take({sorry: 1})
+	check(_rooms(ship, Present.KIND).size() == 2 and Save.gift_book[key].out.is_empty(), "%s: nothing extra stands there" % where)
+	for r: Cabin.Room in _rooms(ship, Present.KIND):
+		ship.cabin.remove(r.id)
+
+	# In our own paws, on our feet aboard.
+	_pack({})
+	var it := _wrapped("chocolate", 4, "Hazel")
+	Save.give({it: 1})
+	me().hold_item(it)
+	me().pitch = 0.5
+	await wait(0.2)
+	await _hold("reel", 1.7)
+	check(Save.count(it) == 0 and Save.count("chocolate") == 4, "%s: holding the left mouse opens the one in your paw: %s" % [where, me().hands.keys])
+
+	# Round the foot of the tree on the winter morning.
+	var tree: Cabin.Room = _rooms(ship, WinterTree.KIND)[0]
+	tree.data["owner"] = Present.my_token()
+	var day := Clock.day()
+	while Seasons.festival(day) != Seasons.WINTER:
+		day += 1
+	var before := Clock.now
+	Clock.now = (day - 1) * Clock.DAY + Clock.DAY * 0.05
+	g.mornings.clear()
+	g.tree.morning()
+	g.tree.morning()
+	var found := _rooms(ship, Present.KIND)
+	check(found.size() == 1 and found[0].pos.distance_to(tree.pos) < 1.2 and found[0].data["for"] == Present.my_token() and found[0].data.by_name == Gifts.ISLANDERS, "%s: on the winter morning one lies under the tree aboard, once" % where)
+	g.mornings.clear()
+	var far := _put(WinterTree.KIND, PIER + Vector3(0.9, -0.05, 9.0), 0.0, {"owner": moss})
+	g.tree.morning()
+	check(_rooms(ship, Present.KIND).size() == 2 and _all(Present.KIND).is_empty(), "%s: your own tree comes first, also when somebody has one ashore" % where)
+	tree.data["owner"] = moss
+	far.data["owner"] = Present.my_token()
+	g.mornings.clear()
+	g.tree.morning()
+	check(_rooms(ship, Present.KIND).size() == 2 and _all(Present.KIND).size() == 1, "%s: and one of yours ashore before a friend's aboard" % where)
+	Clock.now = before
+	for r: Cabin.Room in _rooms(ship, Present.KIND):
+		ship.cabin.remove(r.id)
+	_clear_shore(ship.dock)
+	check(ship.cabin.rooms.size() == count and GiftsAboard.box_of(ship.cabin, 99999) == null and (ship.cabin._root.get_node(GiftsAboard.SHELF) as Node3D).get_child_count() == _rooms(ship, CosyCorner.BOTTLE).size(), "%s: and nothing is left of it all" % where)
+	_pack({})
+
+
+func _clear_shore(keep: int) -> void:
+	for id: int in b.pieces.keys():
+		if id != keep:
+			b._remove.rpc(id)
+
+
+## The free place nearest to where it should go.
+func _near_spot(ship: Ship, kind: String, at: Vector3, yaw: float) -> Vector3:
+	var best := at
+	var least := INF
+	for x in range(-8, 9):
+		for z in range(-8, 9):
+			var p := at + Vector3(x, 0, z) * 0.06
+			if p.distance_to(at) < least and ship.cabin.why_not(kind, GiftsAboard.OPEN, p, yaw).is_empty():
+				best = p
+				least = p.distance_to(at)
+	return best
+
+
+## The round room: everything of ours stands in it, and a record stays inside.
+func _coconut() -> void:
+	_clear()
+	var yard := world.shipyard
+	Net.set_rule("free_building", true)
+	var ship := yard._new_ship(60, Vector3(16, 0, -84), 0.5, Ship.COCONUT)
+	ship.look_finished()
+	ship.crew[5] = 1
+	yard.riders[1] = ship
+	await wait(0.4)
+	var floor_y := CocoHull.FLOOR
+	me().deck.stand(Vector3(0.2, floor_y, 0.1), ship)
+	await wait(0.2)
+	check(me().deck.up and me().boat() == ship, "aboard the Coconut, on your feet")
+	var stands := {}
+	for thing: Array in [[WinterTree.KIND, Vector3(1.5, floor_y, -0.6), 0.0], [CosyCorner.NEST, Vector3(-1.38, floor_y, -0.36), PI / 2], [CosyCorner.RECORDS, Vector3(1.75, floor_y, 0.85), -PI / 2], [CosyCorner.TEA, Vector3(-1.6, floor_y, 1.34), PI / 2], [CosyCorner.BOTTLE, Vector3(1.7, floor_y, 1.55), -PI / 2]]:
+		thing[1] = _near_spot(ship, thing[0], thing[1], thing[2])
+		var why := ship.cabin.why_not(thing[0], GiftsAboard.OPEN, thing[1], thing[2])
+		check(why.is_empty(), "a %s fits in there (%s)" % [Pieces.LIST[thing[0]].name.to_lower(), why])
+		yard.buy(ship.id, "room", {}, {"kind": thing[0], "slot": GiftsAboard.OPEN, "pos": thing[1], "yaw": thing[2]})
+		await wait(0.25)
+		var made := _rooms(ship, thing[0])
+		stands[thing[0]] = made[0] if not made.is_empty() else null
+	check(stands.values().all(func(r: Cabin.Room) -> bool: return r != null), "and is built")
+	if stands.values().has(null):
+		return
+	check(stands[WinterTree.KIND].data.owner == Present.my_token() and stands[CosyCorner.BOTTLE].data.ship == Ship.COCONUT and stands[CosyCorner.BOTTLE].data.title == "Coconut", "it's your tree, and the Coconut is in the bottle: %s" % [stands[CosyCorner.BOTTLE].data.get("title")])
+	var shelf: Node = ship.cabin._root.get_node_or_null(GiftsAboard.SHELF)
+	check(shelf != null and shelf.get_child_count() == 1, "in small")
+	var empty := ship.cabin.rooms.duplicate()
+	for id: int in empty.keys():
+		if empty[id].kind != CosyCorner.CHAIR:
+			ship.cabin.rooms.erase(id)
+	check(ship.cabin.why_not(CosyCorner.CHAIR, GiftsAboard.OPEN, Vector3(-1.0, floor_y, -0.5), PI / 2) == "", "a hanging chair has room under the round ceiling (%s)" % ship.cabin.why_not(CosyCorner.CHAIR, GiftsAboard.OPEN, Vector3(-1.0, floor_y, -0.5), PI / 2))
+	ship.cabin.rooms = empty
+	# The record fills the room, and is faint out in the water.
+	stands[CosyCorner.RECORDS].data.merge({"tune": 2, "since": Clock.now}, true)
+	var loud := func(ear: Vector3) -> float:
+		g._listen(ship.to_global(ear))
+		if g._music == null or not g._music.playing:
+			return -99.0
+		var d := g._music.global_position.distance_to(ship.to_global(ear))
+		return minf(3.0, linear_to_db(g._music.unit_size / maxf(d, 0.01)) + g._music.volume_db) + linear_to_db(maxf(0.0001, 1.0 - d / g._music.max_distance)) if d < g._music.max_distance else -99.0
+	var near: float = loud.call(Vector3(1.2, 0.3, 0.9))
+	var bow: float = loud.call(Vector3(0, 0.0, -3.0))
+	var tells := g.record_near
+	var stern: float = loud.call(Vector3(-0.9, 0.0, 3.2))
+	var out: float = loud.call(Vector3(3.6, 0.0, 0.75))
+	var away: float = loud.call(Vector3(9.0, 0.0, 0.75))
+	check(tells and near - minf(bow, stern) < 9.0 and minf(bow, stern) > -12.0, "the record is heard all through the room: %.0f dB beside it, %.0f at the wheel, %.0f at the back" % [near, bow, stern])
+	check(out < minf(bow, stern) - 8.0 and away < -60.0 and not g.record_near, "right outside it's faint, %.0f dB, and further off there's nothing" % out)
+	stands[CosyCorner.RECORDS].data["tune"] = 0
+	ship.cabin.remove(stands[CosyCorner.TEA].id)
+	await _presents_on(ship, Vector3(0.1, floor_y, 0.2), Vector3(0.35, floor_y, -1.3))
+	# Up on the sand there's no place for one.
+	var mine := _wrapped("poppy", 2)
+	Save.give({mine: 1})
+	me().hold_item(mine)
+	me().deck.stand(CocoWalk.AT_HATCH, ship)
+	me().pitch = 0.1
+	await wait(0.3)
+	check(me().hands.prompt.contains("down the hatch"), "up on the sand it says where it goes: %s" % me().hands.prompt.replace("\n", " / "))
+	await tap("reel")
+	await wait(0.2)
+	check(Save.count(mine) == 1 and _rooms(ship, Present.KIND).is_empty(), "and stays in the paw")
+	# Two in the nest: alone in the middle, then each on a side.
+	me().rest_paws()
+	me().deck.stand(Vector3(0.0, floor_y, 0.0), ship)
+	var nest: Cabin.Room = stands[CosyCorner.NEST]
+	await _on_deck(ship, Vector3(0.0, floor_y, 0.0), nest.pos + Vector3.UP * 0.3)
+	check(await _prompt("E  Sit"), "the nest asks you to sit: %s" % me().hands.prompt)
+	await tap("interact")
+	await wait(0.4)
+	var side := func() -> float: return (me().deck.at - nest.pos).rotated(Vector3.UP, -nest.yaw).x
+	check(me().sitting and absf(side.call()) < 0.05 and me()._seat_kind() == CosyCorner.NEST, "alone in the middle")
+	check(CocoHull.out_in(ship.global_transform.affine_inverse() * me().camera.global_position, 0.15) < 1.0, "with your head in the room")
+	var look := Wardrobe.of_animal("rabbit")
+	Net.roster[7] = {"name": "Moss", "color": look.fur, "look": {"character": look, "rod": Rods.FIRST, "charms": [], "paint": ["", ""], "growth": 0}}
+	Net.roster_changed.emit()
+	await wait(0.2)
+	var friend: Player = world.players[7]
+	yard.riders[7] = ship
+	ship.crew[4] = 7
+	friend.deck.boat = ship
+	friend.deck.span = ship.deck_span()
+	friend.deck.up = true
+	friend.sitting = true
+	friend.deck.at = me().deck.at
+	await wait(1.4)
+	check(absf(side.call() + Snug.half(CosyCorner.NEST)) < 0.05, "with Moss there you move to your side: %.2f" % side.call())
+	friend.deck.at = nest.pos + Vector3(-Snug.half(CosyCorner.NEST), 0.0, 0.16).rotated(Vector3.UP, nest.yaw)
+	await wait(1.4)
+	check(absf(side.call() - Snug.half(CosyCorner.NEST)) < 0.05, "or to the other one when Moss has that: %.2f" % side.call())
+	yard.riders.erase(7)
+	Net.roster.erase(7)
+	Net.roster_changed.emit()
+	await tap("interact")
+	await wait(0.2)
+	check(not me().sitting, "and up again")
+	# An open boat has no floor for one, but you can still open what you hold.
+	yard.reset()
+	var nut := yard._new_ship(61, Vector3(16, 0, -84), 0.5, Ship.ACORN)
+	nut.look_finished()
+	nut.crew[1] = 1
+	yard.riders[1] = nut
+	await wait(0.3)
+	me().deck.stand(nut.spec.seats[1], nut)
+	_pack({})
+	var small := _wrapped("chocolate", 2, "Moss")
+	Save.give({small: 1})
+	me().hold_item(small)
+	me().pitch = 0.4
+	await wait(0.4)
+	check(me().hands.prompt.begins_with("It would slide about") and not g._ghost.visible, "on the Acorn: %s | %s" % [me().hands.prompt.replace("\n", " / "), me().hands.keys])
+	await tap("reel")
+	await wait(0.2)
+	check(Save.count(small) == 1, "it stays in the paw")
+	await _hold("reel", 1.7)
+	check(Save.count("chocolate") == 2, "and opens there")
+	yard.reset()
+	me().teleport(PIER)
+	await wait(0.2)
+	Net.set_rule("free_building", false)
+	_clear()
+
+
+## Cards from the night places go in a box, the globe with your name in its glass doesn't.
+func _cards() -> void:
+	var right := true
+	for place: Dictionary in NightPlaces.LIST:
+		var card: String = NightCards.KIND + place.id
+		_pack({Present.BOX: 1, card: 1})
+		g.wrap(card, 1)
+		var made := _presents()
+		right = right and made.size() == 1 and Save.count(card) == 0 and Present.read(made[0]).item == card and not Present.words(Present.read(made[0])).is_empty()
+		if made.is_empty():
+			continue
+		g.open_mine(made[0])
+		right = right and Save.count(card) == 1 and _presents().is_empty()
+		await get_tree().process_frame
+	check(right, "every picture card can be wrapped, and it's the same card again when it's opened")
+	_pack({Present.BOX: 1, NightGlobe.KIND: 1})
+	g.wrap(NightGlobe.KIND, 1)
+	check(_presents().is_empty() and Save.count(NightGlobe.KIND) == 1 and Save.count(Present.BOX) == 1 and not GivePage.offers().has(NightGlobe.KIND), "the night globe stays yours")
+	check(Present.read(Present.pack(NightGlobe.KIND, 1, {}, 0, 0, moss, "Moss")).is_empty(), "also in a present somebody made up")
+	_pack({})
 
 
 ## A world from before all this, and everything through a save.
@@ -794,7 +1160,7 @@ func _host() -> void:
 	me().teleport(PIER + Vector3(-0.4, 0, 1.6))
 	_mark("race")
 	await _until_mark("race_ready")
-	g._ask_take.rpc_id(1, id, true)
+	g._ask_take.rpc_id(1, 0, id, true)
 	await _until_mark("race_done")
 	await wait(0.5)
 	var theirs := int(FileAccess.get_file_as_string(sync.path_join("race_count")))
@@ -808,9 +1174,61 @@ func _host() -> void:
 	check(await until(func() -> bool: return _all(Present.KIND).filter(func(p: Base.Piece) -> bool: return p.data.by == "").size() == 2, 6.0), "on the winter morning there's one for each of you under Hazel's tree")
 	_mark("winter")
 	await _until_mark("winter_done")
+	await _host_aboard()
 	await wait(0.4)
 	_mark("end")
 	await wait(0.6)
+
+
+## Hazel comes along in the Coconut, which doesn't stop for anything.
+func _host_aboard() -> void:
+	var hazel: Player = world.players.values().filter(func(p: Player) -> bool: return p != me())[0]
+	var token: String = g.here[hazel.id]
+	var yard := world.shipyard
+	var ship := yard._new_ship(60, Vector3(16, 0, -84), 0.5, Ship.COCONUT)
+	ship.look_finished()
+	for row: Array in [[5, 1], [4, hazel.id]]:
+		ship.crew[row[0]] = row[1]
+		yard.riders[row[1]] = ship
+	var y := CocoHull.FLOOR
+	ship.cabin.add(WinterTree.KIND, GiftsAboard.OPEN, Vector3(1.5, y, -0.6), 0.0, {"owner": Present.my_token()})
+	yard._publish(ship)
+	await wait(0.2)
+	me().deck.stand(Vector3(-0.5, y, 0.4), ship)
+	sails = ship
+	var by := {"by": Present.my_token(), "by_name": "Clover"}
+	GiftsAboard.stand(ship, {"present": _wrapped("vase", 1), "for": token, "for_name": "Hazel"}.merged(by), Vector3(0.35, y, -1.3), 0.0)
+	GiftsAboard.stand(ship, {"present": _wrapped("candle", 1), "for": moss, "for_name": "Moss"}.merged(by), Vector3(-0.35, y, -1.3), 0.0)
+	noted.clear()
+	_mark("aboard")
+	check(await _until_mark("aboard_tried", 40.0), "Hazel tried everything on the ship")
+	var left := _rooms(ship, Present.KIND)
+	check(left.size() == 2 and g.parcels.is_empty(), "both presents are still aboard, and nothing is owed")
+	_mark("aboard_open")
+	check(await _until_mark("aboard_opened", 20.0), "she opens hers while the ship goes on")
+	await wait(0.3)
+	check(_rooms(ship, Present.KIND).size() == 1 and noted.has("Hazel opened your present"), "and you hear about it: %s" % [noted])
+	# She asks for the next one and is gone before it comes.
+	GiftsAboard.stand(ship, {"present": _wrapped("bouquet_poppy", 1), "for": token, "for_name": "Hazel"}.merged(by), Vector3(0.35, y, -1.3), 0.0)
+	_mark("aboard_next")
+	check(await until(func() -> bool: return world.players.size() == 1, 25.0), "Hazel's line breaks")
+	await wait(0.3)
+	check(_rooms(ship, Present.KIND).size() == 1, "her present is on its way to her")
+	sails = null
+	var where := ship.position
+	world.save_world()
+	Net.leave()
+	await wait(0.5)
+	check(Net.host({"port": coop_port(PORT), "max_players": 4}) == "", "the world opens a third time")
+	await wait(0.4)
+	_calm()
+	open_test_ideas()
+	me().teleport(PIER + Vector3(0, 0, 3))
+	ship = yard.ships.get(60)
+	check(ship != null and ship.position.distance_to(where) < 1.5 and _rooms(ship, Present.KIND).size() == 1 and _rooms(ship, Present.KIND)[0].data["for"] == moss, "the ship lies where it was, with Moss's present in it")
+	_mark("third")
+	check(await _until_mark("third_done", 40.0), "Hazel is back")
+	check(g.parcels.is_empty() and _rooms(ship, Present.KIND).size() == 1, "and has what was hers: %s" % [g.parcels])
 
 
 func _guest() -> void:
@@ -852,11 +1270,11 @@ func _guest() -> void:
 	face(others.pos + Vector3.UP * 0.2)
 	check(await _prompt("For Moss, from Clover"), "Moss's present says so: %s" % me().hands.prompt)
 	await _hold("interact", 1.5)
-	g._ask_take.rpc_id(1, others.id, true)
+	g._ask_take.rpc_id(1, 0, others.id, true)
 	await wait(0.3)
-	g._ask_take.rpc_id(1, others.id, false)
+	g._ask_take.rpc_id(1, 0, others.id, false)
 	await wait(0.3)
-	g._ask_name.rpc_id(1, others.id, g.here[me().id])
+	g._ask_name.rpc_id(1, 0, others.id, g.here[me().id])
 	await wait(0.3)
 	b._request_remove.rpc_id(1, others.id)
 	await wait(0.3)
@@ -864,8 +1282,8 @@ func _guest() -> void:
 	b._request_use.rpc_id(1, others.id, "toggle", {})
 	await wait(0.2)
 	g._parcel.rpc_id(1, world.isles.world_id, "a".repeat(24), others.data.present, true)
-	g._popped.rpc_id(1, me().id, "wrap_x", Vector3.ZERO, 0.0)
-	g._ask_down.rpc_id(1, "b".repeat(24), "wrap_nonsense", PIER, 0.0, "")
+	g._popped.rpc_id(1, me().id, "wrap_x", 0, Vector3.ZERO, 0.0)
+	g._ask_down.rpc_id(1, "b".repeat(24), "wrap_nonsense", 0, PIER, 0.0, "")
 	g._ask_use.rpc_id(1, record.id, "gift_record", 77, "", 0)
 	g._ask_use.rpc_id(1, record.id, "gift_brew", 0, "kettle_mint", 0)
 	await wait(0.5)
@@ -876,14 +1294,14 @@ func _guest() -> void:
 	Present.learn(mine)
 	Save.give({mine: 1})
 	var ticket := g._let_go(mine)
-	g._ask_down.rpc_id(1, ticket, mine, PIER + Vector3(1.0, -0.05, -1.0), 0.0, "")
-	g._ask_down.rpc_id(1, ticket, mine, PIER + Vector3(1.0, -0.05, -1.6), 0.0, "")
+	g._ask_down.rpc_id(1, ticket, mine, 0, PIER + Vector3(1.0, -0.05, -1.0), 0.0, "")
+	g._ask_down.rpc_id(1, ticket, mine, 0, PIER + Vector3(1.0, -0.05, -1.6), 0.0, "")
 	await wait(0.6)
 	var down := _all(Present.KIND).filter(func(p: Base.Piece) -> bool: return p.data.present == mine)
 	check(down.size() == 1 and Save.count(mine) == 0 and Save.gift_book[world.isles.world_id].out.is_empty(), "asked twice, one stands there")
 	if not down.is_empty():
-		g._ask_take.rpc_id(1, down[0].id, false)
-		g._ask_take.rpc_id(1, down[0].id, false)
+		g._ask_take.rpc_id(1, 0, down[0].id, false)
+		g._ask_take.rpc_id(1, 0, down[0].id, false)
 	check(await until(func() -> bool: return Save.count(mine) == 1, 3.0), "and comes back once")
 	await wait(0.3)
 	check(Save.count(mine) == 1, "really once")
@@ -919,8 +1337,8 @@ func _guest() -> void:
 	me().teleport(anyone.pos + Vector3(0.9, 0.05, -0.2))
 	await wait(0.5)
 	_mark("race_ready")
-	g._ask_take.rpc_id(1, anyone.id, true)
-	g._ask_take.rpc_id(1, anyone.id, true)
+	g._ask_take.rpc_id(1, 0, anyone.id, true)
+	g._ask_take.rpc_id(1, 0, anyone.id, true)
 	await wait(1.0)
 	FileAccess.open(sync.path_join("race_count"), FileAccess.WRITE).store_string(str(Save.count("sunflower")))
 	_mark("race_done")
@@ -928,4 +1346,95 @@ func _guest() -> void:
 	await _until_mark("winter")
 	check(await until(func() -> bool: return _all(Present.KIND).filter(func(p: Base.Piece) -> bool: return p.data["for"] == Present.my_token() and p.data.by == "").size() == 1, 5.0), "one of the winter presents is Hazel's")
 	_mark("winter_done")
+	await _guest_aboard()
 	await _until_mark("end", 15.0)
+
+
+func _guest_aboard() -> void:
+	await _until_mark("aboard", 20.0)
+	var yard := world.shipyard
+	check(await until(func() -> bool: return me().boat() != null and _rooms(me().boat(), Present.KIND).size() == 2, 6.0), "aboard, and there are two presents")
+	var ship := me().boat()
+	if ship == null:
+		for stage: String in ["aboard_tried", "aboard_opened", "third_done"]:
+			_mark(stage)
+		return
+	var y := CocoHull.FLOOR
+	_pack({})
+	me().deck.stand(Vector3(0.1, y, 0.2), ship)
+	await wait(0.5)
+	var hers: Cabin.Room = _rooms(ship, Present.KIND).filter(func(r: Cabin.Room) -> bool: return r.data["for"] == Present.my_token())[0]
+	var others: Cabin.Room = _rooms(ship, Present.KIND).filter(func(r: Cabin.Room) -> bool: return r.data["for"] == moss)[0]
+	check(_tag(GiftsAboard.box_of(ship.cabin, others.id)) == "Moss / from Clover", "with their tags")
+	await _on_deck(ship, Vector3(0.1, y, 0.2), others.pos + Vector3.UP * 0.2)
+	check(await _prompt("For Moss, from Clover"), "Moss's says so: %s" % me().hands.prompt.replace("\n", " / "))
+	await _hold("interact", 1.4)
+	for open: bool in [true, false]:
+		g._ask_take.rpc_id(1, ship.id, others.id, open)
+		await wait(0.3)
+	g._ask_name.rpc_id(1, ship.id, others.id, Present.my_token())
+	await wait(0.2)
+	yard.order(ship.id, "unroom", {"piece": others.id})
+	await wait(0.3)
+	# Set down twice with one ticket, taken back twice in one breath.
+	var mine := Present.pack("carrot", 3, {}, 5, 2, Present.my_token(), "Hazel")
+	Present.learn(mine)
+	Save.give({mine: 1})
+	var ticket := g._let_go(mine)
+	g._ask_down.rpc_id(1, ticket, mine, ship.id, Vector3(0.1, y, -0.75), 0.0, "")
+	g._ask_down.rpc_id(1, ticket, mine, ship.id, Vector3(-0.6, y, -0.75), 0.0, "")
+	check(await until(func() -> bool: return _rooms(ship, Present.KIND).size() == 3, 3.0), "she sets one down")
+	await wait(0.4)
+	var down := _rooms(ship, Present.KIND).filter(func(r: Cabin.Room) -> bool: return r.data.present == mine)
+	check(down.size() == 1 and Save.count(mine) == 0 and Save.gift_book[world.isles.world_id].out.is_empty(), "asked twice, one stands there")
+	if not down.is_empty():
+		g._ask_take.rpc_id(1, ship.id, down[0].id, false)
+		g._ask_take.rpc_id(1, ship.id, down[0].id, false)
+	await wait(0.8)
+	check(Save.count(mine) == 1 and _rooms(ship, Present.KIND).size() == 2, "and comes back once")
+	# Not onto a ship she isn't on, nor out of one.
+	ticket = g._let_go(mine)
+	g._ask_down.rpc_id(1, ticket, mine, 61, Vector3(0.1, y, -0.75), 0.0, "")
+	await wait(0.4)
+	check(Save.count(mine) == 1, "a ship that isn't there takes nothing")
+	_pack({})
+	_mark("aboard_tried")
+
+	await _until_mark("aboard_open")
+	me().rest_paws()
+	var from := ship.position
+	await _on_deck(ship, Vector3(0.1, y, 0.2), hers.pos + Vector3.UP * 0.2)
+	check(await _prompt("For you, from Clover"), "hers: %s" % me().hands.prompt.replace("\n", " / "))
+	press("interact")
+	for i in 16:
+		await wait(0.1)
+		face(ship._body.global_transform * (hers.pos + Vector3.UP * 0.2))
+	press("interact", false)
+	var inside: String = Present.read(hers.data.present).item
+	check(await until(func() -> bool: return Save.count(inside) == 1, 4.0) and not ship.cabin.rooms.has(hers.id), "she opens it %.1f m further on" % from.distance_to(ship.position))
+	_mark("aboard_opened")
+
+	await _until_mark("aboard_next")
+	check(await until(func() -> bool: return _rooms(ship, Present.KIND).size() == 2, 4.0), "and there's another")
+	var last: Cabin.Room = _rooms(ship, Present.KIND).filter(func(r: Cabin.Room) -> bool: return r.data["for"] == Present.my_token())[0]
+	var then: String = Present.read(last.data.present).item
+	_pack({})
+	g._ask_take.rpc_id(1, ship.id, last.id, true)
+	await get_tree().process_frame
+	Net.leave()
+	await wait(0.5)
+	var early := Save.count(then)
+	await _until_mark("third", 30.0)
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "she comes back")
+	if not await until(func() -> bool: return Net.active and world.players.size() == 2 and me() != null, 16.0):
+		check(false, "and is in")
+		_mark("third_done")
+		return
+	_calm()
+	check(await until(func() -> bool: return Save.count(then) == 1, 5.0), "what she had asked for is hers (%d before the line broke)" % early)
+	await wait(0.6)
+	check(Save.count(then) == 1 and Save.count("fibre") == 2, "once: %s" % [Save.pack])
+	ship = world.shipyard.ships.get(60)
+	var there := _rooms(ship, Present.KIND) if ship != null else []
+	check(there.size() == 1 and _tag(GiftsAboard.box_of(ship.cabin, there[0].id)) == "Moss / from Clover", "coming in late she sees Moss's present in the ship")
+	_mark("third_done")

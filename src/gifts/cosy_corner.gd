@@ -43,6 +43,7 @@ const MOST_CUPS := 12
 const WARM := 240.0                     # seconds a cup keeps you warm
 const SIP := 24.0                       # and how much it helps against thirst
 const HEARD := 20.0                     # metres a record carries
+const HUSK := 3.0                       # and that many times less through the side of the Coconut
 
 static var _streams := {}
 static var players := {}                # piece id -> piece: the record players there are
@@ -309,6 +310,13 @@ static func mini_ship(kind: String, looks: Dictionary, paint: int) -> Node3D:
 		Ship.WALNUT: model = WalnutModel.dress(root)
 		Ship.HAZELNUT: model = HazelnutModel.dress(root)
 		Ship.WILLOW: model = WillowModel.dress(root)
+		Ship.COCONUT:
+			model = CocoModel.dress(root)
+			CocoLooks.still(model)
+			for inside: String in ["flesh", "boards", "inner", "cushions", "pool"]:
+				(model[inside] as MeshInstance3D).visible = false      # nobody sees that far in
+			for foot: MeshInstance3D in model.feet:
+				foot.visible = false               # they'd stick out through the glass
 		_:
 			root.free()
 			return null
@@ -338,6 +346,8 @@ static func mini_ship(kind: String, looks: Dictionary, paint: int) -> Node3D:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Ships are built with the water at y 0, so that's where the sea in the bottle comes.
 	var fit := minf(0.172 / maxf(0.1, box.end.y), minf(0.30 / maxf(0.1, box.size.z), 0.19 / maxf(0.1, box.size.x)))
+	if kind == Ship.COCONUT:
+		fit *= 0.88                          # it lies deeper than the others
 	root.basis = Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE * fit)
 	root.position = Vector3(-0.03, CosyLooks.SEA, 0) - root.basis * Vector3(box.get_center().x, 0, box.get_center().z)
 	return root

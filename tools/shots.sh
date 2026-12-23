@@ -202,6 +202,8 @@ if [ "${2%%:*}" = gifts ]; then
 		run_gifts clock,tea,bottle,wreaths,strings,deck_dusk
 		run_gifts room,room_evening,room_eyes,pod
 		run_gifts bubble,glasses,boards,willow
+		run_gifts willow_gifts,coco
+		run_gifts coco_open,coco_eyes,coco_chair
 	else
 		run_gifts "${2#gifts:}"
 	fi

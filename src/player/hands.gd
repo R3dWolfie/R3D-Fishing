@@ -160,7 +160,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if finds.run():
 		return
-	if WillowHands.aboard(self):
+	if WillowHands.aboard(self) or aboard and player.world.together.gifts.aboard(self, delta):
 		return
 	if _ship():
 		return

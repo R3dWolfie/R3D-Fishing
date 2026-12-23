@@ -24,7 +24,7 @@ const FEET := 0.2
 const HOLDS := ["chest", "parts_shelf"]
 ## Pieces that need the ground, the garden or the sea under them.
 const ASHORE := ["planter", "barrel", "water_tank", "sun_still", "kettle_still", "water_filter", "compost_bin", "scarecrow",
-	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + CafeData.KINDS + [KitchenRules.LONG, Present.KIND, CosyCorner.CHAIR, CosyCorner.LIGHTS, CosyCorner.BOTTLE]
+	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + CafeData.KINDS + [KitchenRules.LONG, CosyCorner.LIGHTS]
 const FIRE := ["campfire", "kiln", "sunfurnace"]
 ## Where the light sits, its colour, reach and strength, and whether it starts lit.
 const LIGHTS := {
@@ -35,7 +35,7 @@ const LIGHTS := {
 	"garden_light": [Vector3(0, 0.45, 0), Color("ffd9a0"), 4.0, 0.8, true],
 	"stove": [Vector3(0, 0.55, 0.45), Color("ff9a52"), 5.0, 1.3, false],
 	"fireplace": [Vector3(0, 0.55, 0.45), Color("ff9a52"), 6.5, 1.6, false],
-	WinterTree.KIND: [Vector3(0, 0.9, 0.7), Color("ffd49a"), 3.4, 0.5, true],
+	WinterTree.KIND: [Vector3(0, 1.0, 0.7), Color("ffcd86"), 4.4, 0.75, true],
 }
 const MOST_LIGHTS := 6
 const HELM_SEE := 0.5              # how see-through the roofs get for whoever steers
@@ -235,6 +235,8 @@ static func allowed(kind: String) -> String:
 func fits_here(kind: String) -> String:
 	if not plan.grid and (kind in EDGES or kind in TOPS):
 		return "The hull is wall and roof enough"
+	if plan.grid and kind == CosyCorner.CHAIR:
+		return "It would swing about out here"
 	var no := allowed(kind)
 	return "An open fire is too smoky in here. A clay stove is fine" if not plan.grid and kind in FIRE else no
 
@@ -362,8 +364,8 @@ func why_keep(id: int) -> String:
 	var room: Room = rooms.get(id)
 	if room == null:
 		return "It's already gone"
-	if room.kind == WinterTree.KIND and WinterTree.count(room.data) > 0:
-		return "Take the things off the tree first"
+	if not GiftThings.why_keep(room.kind, room.data).is_empty():
+		return GiftThings.why_keep(room.kind, room.data)
 	if room.kind in HOLDS and not room.data.get("items", {}).is_empty():
 		return "Empty it first"
 	if room.kind in EDGES:
@@ -500,6 +502,7 @@ func refresh() -> void:
 		_roof.set_surface_override_material(i, _solid.material_override)
 	if _roof.mesh != null and _roof.mesh.get_surface_count() > boards:
 		_roof.set_surface_override_material(boards, _glass_mat)
+	GiftsAboard.show(self)
 
 
 func _draw(room: Room, solid: Merge, glass: Merge) -> void:
@@ -538,8 +541,9 @@ func _draw(room: Room, solid: Merge, glass: Merge) -> void:
 			solid.add(Pieces.roof(mask), xform)
 		return
 	var turn := Transform3D(Basis(Vector3.UP, room.yaw), room.pos)
-	solid.add(Pieces.sample(kind), turn)
-	GiftThings.aboard(room, solid, turn)       # what hangs on the winter tree, the record on its plate
+	if not GiftThings.own_look(kind):
+		solid.add(Pieces.sample(kind), turn)
+	GiftThings.aboard(room, solid, glass, turn)       # what hangs on the winter tree, the record on its plate
 	var info: Dictionary = Pieces.LIST[kind]
 	if LIGHTS.has(kind):
 		var bulb: Array = LIGHTS[kind]

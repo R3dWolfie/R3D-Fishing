@@ -1364,7 +1364,7 @@ func _seat_kind() -> String:
 	if not sitting:
 		return ""
 	var on: Base.Piece = world.base.pieces.get(world.together.snug.row_of(id))
-	return on.kind if on != null else ""
+	return on.kind if on != null else GiftsAboard.seat_kind(self)
 
 
 ## A tool in front of a counter went right into it. Closer to the eye and as much smaller it looks

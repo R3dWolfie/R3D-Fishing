@@ -219,9 +219,9 @@ static func _inside(s: Soft) -> void:
 static func tag(paper_: int) -> ArrayMesh:
 	return _mesh("tag%d" % paper_, func(s: Soft) -> void:
 		# A card with round corners, a little thick, so it isn't a floating picture.
-		_card(s, Vector2(0.256, 0.132), 0.026, 0.010, CARD)
-		s.ring(Vector3(0, 0.048, 0.0), Vector2(0.010, 0.010), 0.0035, ribbon(paper_), Basis(Vector3.RIGHT, PI * 0.5), 1.4)
-		s.limb(Vector3(0, 0.050, 0.002), Vector3(0.012, 0.118, 0.040), 0.0035, 0.0035, ribbon(paper_), true, 6))
+		_card(s, Vector2(0.346, 0.178), 0.030, 0.010, CARD)
+		s.ring(Vector3(0, 0.071, 0.0), Vector2(0.010, 0.010), 0.0035, ribbon(paper_), Basis(Vector3.RIGHT, PI * 0.5), 1.4)
+		s.limb(Vector3(0, 0.073, 0.002), Vector3(0.012, 0.136, 0.040), 0.0035, 0.0035, ribbon(paper_), true, 6))
 
 
 static func _card(s: Soft, size: Vector2, r: float, thick: float, c: Color) -> void:

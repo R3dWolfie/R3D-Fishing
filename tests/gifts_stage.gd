@@ -6,7 +6,7 @@ const PIER := Vector3(0.0, Scenery.DECK, -52.0)
 const HAZEL := 2
 const MOSS := 3
 const SCENES := ["papers", "patterns", "box", "own_box", "page", "own_present", "set_down", "tag", "hand_over", "unwrap", "unwrap_near", "own_unwrap", "neighbour", "tree", "tree_night", "tree_things",
-	"records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow"]
+	"records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow", "willow_gifts", "coco", "coco_open", "coco_eyes", "coco_chair"]
 
 var folder := ""
 var only := ""
@@ -281,7 +281,7 @@ func _unwrap() -> void:
 	_put(MOSS, PIER + Vector3(1.3, 0, 0.3), PI * 0.6)
 	_beside(PIER + Vector3(-0.5, 1.3, 2.7), PIER + Vector3(0.2, 0.95, 0), 40.0)
 	await wait(0.4)
-	gifts._popped(HAZEL, _wrapped("honey_biscuit", 3, 2, 0), Vector3.INF, 0.0)
+	gifts._popped(HAZEL, _wrapped("honey_biscuit", 3, 2, 0), 0, Vector3.INF, 0.0)
 	await _strip("unwrap_paws", [0.3, 0.75, 1.1, 1.65])
 	await wait(1.6)
 
@@ -293,7 +293,7 @@ func _unwrap_near() -> void:
 	_put(MOSS, PIER + Vector3(1.3, 0, 0.3), PI * 0.6)
 	_beside(PIER + Vector3(-0.7, 1.25, 2.9), PIER + Vector3(0.1, 0.65, 0.3), 40.0)
 	await wait(0.4)
-	gifts._popped(HAZEL, _wrapped("plush", 1, 5, 2), PIER + Vector3(0.0, 0, 0.85), PI)
+	gifts._popped(HAZEL, _wrapped("plush", 1, 5, 2), 0, PIER + Vector3(0.0, 0, 0.85), PI)
 	await _strip("unwrap_floor", [0.4, 0.72, 1.1, 1.75])
 	await wait(1.6)
 
@@ -669,8 +669,8 @@ func _boards() -> void:
 	await _snap("boards")
 
 
-## The tree, records and tea on a houseboat's deck.
-func _willow() -> void:
+## A Willow at its dock, with nothing on it.
+func _houseboat() -> Ship:
 	_outside()
 	world.base.load_state([])
 	Net.set_rule("free_building", true)
@@ -688,6 +688,12 @@ func _willow() -> void:
 				ship = world.shipyard.moored(dock.id)
 	ship.build_left = 0.02
 	await wait(1.0)
+	return ship
+
+
+## The tree, records and tea on a houseboat's deck.
+func _willow() -> void:
+	var ship := await _houseboat()
 	var y := WillowModel.DECK_Y
 	ship.cabin.add(WinterTree.KIND, Vector3i(-1, -1, 0), Vector3(0.95, y, -1.6), 0.3, {"hung": HUNG})
 	ship.cabin.add(CosyCorner.RECORDS, Vector3i(-1, -1, 0), Vector3(-0.9, y, -2.0), 0.4, {"tune": 1, "since": Clock.now})
@@ -700,3 +706,216 @@ func _willow() -> void:
 		await _snap("willow_day" if hour < 0.5 else "willow_night")
 	Clock.now = Clock.DAY * 0.3
 	Net.set_rule("free_building", false)
+
+
+# ------------------------------------------------------------------ presents aboard
+
+## Somebody on their feet or on a seat aboard: `at` in the ship's space, `turn` from its bow.
+func _on_board(ship: Ship, id: int, seat: int, at: Vector3, turn: float, sits := false) -> Player:
+	var p := _put(id, ship.to_global(at), ship.rotation.y + turn)
+	ship.crew[seat] = id
+	world.shipyard.riders[id] = ship
+	p.deck.boat = ship
+	p.deck.span = ship.deck_span()
+	p.deck.up = true
+	p.deck.at = at
+	p.deck._seen = at
+	p.sitting = sits
+	return p
+
+
+func _everybody_off() -> void:
+	for ship: Ship in world.shipyard.ships.values():
+		ship.crew.fill(0)
+	world.shipyard.riders.clear()
+	world.shipyard.reset()
+	for id: int in [HAZEL, MOSS]:
+		world.players[id].deck.sit()
+	me().deck.sit()
+	Net.set_rule("free_building", false)
+
+
+func _nest_seat(room: Cabin.Room, side: float) -> Vector3:
+	return room.pos + Vector3(side * Snug.half(room.kind), float(Pieces.LIST[room.kind].seat) - 0.34, Homely.SEAT_IN[room.kind]).rotated(Vector3.UP, room.yaw)
+
+
+func _tagged(to: String, by: String, paper: int, pattern: int) -> Dictionary:
+	return {"present": _wrapped("honey_biscuit", 3, paper, pattern, by), "for": Present.my_token() if to == "Clover" else (to.sha256_text() if to else ""), "for_name": to, "by": by.sha256_text(), "by_name": by}
+
+
+func _aboard(ship: Ship, from: Vector3, to: Vector3, fov: float) -> void:
+	_beside(ship.drawn() * from, ship.drawn() * to, fov)
+
+
+## One roofed corner of the Willow in the evening: a tree, what lies round it, two in the cushions.
+func _willow_gifts() -> void:
+	var ship := await _houseboat()
+	var y := WillowModel.DECK_Y
+	var open := GiftsAboard.OPEN
+	ship.cabin.add(WinterTree.KIND, open, Vector3(1.0, y, -1.75), 0.3, {"hung": HUNG})
+	var nest := ship.cabin.add(CosyCorner.NEST, open, Vector3(-0.55, y, 0.85), PI)
+	GiftsAboard.stand(ship, _tagged("Moss", "Hazel", 5, 2), Vector3(0.24, y, -1.66), 0.2)
+	GiftsAboard.stand(ship, _tagged("Hazel", "Moss", 2, 0), Vector3(0.32, y, -2.18), 0.05)
+	GiftsAboard.stand(ship, _tagged("Clover", "Moss", 7, 1), Vector3(0.62, y, -0.98), 0.4)
+	_on_board(ship, HAZEL, 1, _nest_seat(nest, -1.0), nest.yaw + PI, true)
+	_on_board(ship, MOSS, 2, _nest_seat(nest, 1.0), nest.yaw + PI, true)
+	for hour: float in [0.3, 0.84]:
+		Clock.now = Clock.DAY * hour
+		await wait(1.0)
+		_aboard(ship, Vector3(-1.9, y + 1.9, -4.4), Vector3(0.25, y + 0.45, -0.5), 52.0)
+		await _snap("willow_gifts_day" if hour < 0.5 else "willow_gifts_night")
+	ship.crew[1] = 0
+	_on_board(ship, HAZEL, 1, Vector3(-0.42, y, -2.10), -PI * 0.52)
+	_aboard(ship, Vector3(-0.25, y + 1.6, 0.55), Vector3(0.22, y + 0.72, -2.1), 50.0)
+	await wait(0.4)
+	var mine: Cabin.Room = ship.cabin.rooms.values().filter(func(r: Cabin.Room) -> bool: return r.data.get("for_name", "") == "Hazel")[0]
+	gifts._popped(HAZEL, mine.data.present, ship.id, mine.pos, mine.yaw)
+	ship.cabin.remove(mine.id)
+	await _strip("willow_open", [0.4, 0.75, 1.15, 1.75])
+	await wait(1.4)
+	_everybody_off()
+	Clock.now = Clock.DAY * 0.3
+
+
+## The round room with everything of ours in it.
+func _nut() -> Ship:
+	_outside()
+	world.base.load_state([])
+	Net.set_rule("free_building", true)
+	Net.set_rule("free_ideas", true)
+	var ship := world.shipyard._new_ship(60, Vector3(16, -7.0, -84), 0.5, Ship.COCONUT)
+	ship.berth = Ship.Berth.FREE
+	ship.diving = true
+	ship.look_finished()
+	return ship
+
+
+func _furnish_nut(ship: Ship) -> Cabin.Room:
+	var y := CocoHull.FLOOR
+	var open := GiftsAboard.OPEN
+	ship.cabin.add("rug", open, Vector3(0.0, y, -0.9), 0.0)
+	ship.cabin.add(WinterTree.KIND, open, Vector3(1.5, y, -0.62), 0.3, {"hung": HUNG})
+	var nest := ship.cabin.add(CosyCorner.NEST, open, Vector3(-1.38, y, -0.36), PI / 2)
+	ship.cabin.add(CosyCorner.RECORDS, open, Vector3(1.75, y, 0.85), -PI / 2 - 0.2, {"tune": 1, "since": Clock.now})
+	ship.cabin.add(CosyCorner.TEA, open, Vector3(-1.6, y, 1.34), PI / 2 + 0.4, {"cups": 4, "leaf": "daisy"})
+	for one: Array in [["Moss", "Hazel", 5, 2, Vector3(0.78, y, -0.62), 0.35], ["Clover", "Moss", 7, 1, Vector3(1.36, y, -1.40), 0.0], ["Hazel", "Moss", 2, 0, Vector3(0.84, y, -1.20), 0.2], ["", "Clover", 0, 3, Vector3(1.32, y, 0.12), -0.5]]:
+		var out: Vector3 = one[4] - Vector3(1.5, y, -0.62)
+		GiftsAboard.stand(ship, _tagged(one[0], one[1], one[2], one[3]), one[4], atan2(out.x, out.z) + PI + float(one[5]))
+	for room: Cabin.Room in ship.cabin.rooms.values():
+		var why := ""
+		ship.cabin.rooms.erase(room.id)
+		why = ship.cabin.why_not(room.kind, open, room.pos, room.yaw)
+		ship.cabin.rooms[room.id] = room
+		if why:
+			print("NOTE  %s: %s" % [room.kind, why])
+	return nest
+
+
+func _coco() -> void:
+	var ship := _nut()
+	var y := CocoHull.FLOOR
+	var nest := _furnish_nut(ship)
+	_on_board(ship, HAZEL, 3, _nest_seat(nest, -1.0), nest.yaw + PI, true)
+	_on_board(ship, MOSS, 4, _nest_seat(nest, 1.0), nest.yaw + PI, true)
+	for hour: float in [0.84, 0.3]:
+		var when := "night" if hour > 0.5 else "day"
+		Clock.now = Clock.DAY * hour
+		await wait(1.2)
+		_aboard(ship, Vector3(-0.42, y + 1.75, 2.75), Vector3(0.22, y + 0.55, -1.2), 74.0)
+		await _snap("coco_" + when)
+		_aboard(ship, Vector3(-1.7, y + 1.5, -1.9), Vector3(1.0, y + 0.5, 0.0), 74.0)
+		await _snap("coco_tree_" + when)
+		_aboard(ship, Vector3(1.0, y + 1.45, 0.45), Vector3(-1.4, y + 0.65, -0.4), 70.0)
+		await _snap("coco_nest_" + when)
+	_aboard(ship, Vector3(5.6, 0.5, -1.0), Vector3(0, -0.1, -0.2), 55.0)
+	Clock.now = Clock.DAY * 0.84
+	await wait(0.8)
+	await _snap("coco_out")
+	# What they see from there.
+	for id: int in [HAZEL, MOSS]:
+		world.players[id].deck.sit()
+	var seat := _nest_seat(nest, 1.0)
+	for look: Array in [["coco_window", Vector3(2.9, 0.27, 0.05)], ["coco_window_up", Vector3(2.8, 0.30, -1.55)]]:
+		_aboard(ship, seat + Vector3(0, 1.02, 0), look[1], 75.0)
+		Clock.now = Clock.DAY * 0.3
+		await wait(0.6)
+		await _snap(look[0])
+	_everybody_off()
+
+
+func _coco_open() -> void:
+	var ship := _nut()
+	var y := CocoHull.FLOOR
+	_furnish_nut(ship)
+	Clock.now = Clock.DAY * 0.84
+	_on_board(ship, HAZEL, 3, Vector3(0.12, y, -1.55), -PI * 0.62)
+	_aboard(ship, Vector3(0.05, y + 1.5, 0.95), Vector3(0.62, y + 0.62, -1.3), 60.0)
+	await wait(1.0)
+	var one: Cabin.Room = ship.cabin.rooms.values().filter(func(r: Cabin.Room) -> bool: return r.data.get("for_name", "") == "Hazel")[0]
+	gifts._popped(HAZEL, one.data.present, ship.id, one.pos, one.yaw)
+	ship.cabin.remove(one.id)
+	await _strip("coco_open", [0.4, 0.75, 1.15, 1.75])
+	await wait(1.4)
+	_everybody_off()
+
+
+## Our own eyes: where one would go, one for us, one for somebody else.
+func _coco_eyes() -> void:
+	var ship := _nut()
+	var y := CocoHull.FLOOR
+	_furnish_nut(ship)
+	Clock.now = Clock.DAY * 0.84
+	ship.crew[5] = 1
+	world.shipyard.riders[1] = ship
+	await wait(0.4)
+	_own_eyes()
+	var mine := Present.pack("honey_biscuit", 3, {}, 2, 3, Present.my_token(), "Clover")
+	_pack({mine: 1})
+	me().hold_item(mine)
+	me().deck.stand(Vector3(0.1, y, 0.55), ship)
+	await wait(0.4)
+	face(ship.to_global(Vector3(0.1, y, -1.2)))
+	await wait(6.0)                          # until the name of the place is gone
+	await _snap("coco_set_down")
+	_pack({})
+	me().rest_paws()
+	me().deck.at = Vector3(0.55, y, 0.15)
+	await wait(0.2)
+	face(ship.to_global(Vector3(1.32, y + 0.2, 0.12)))
+	await wait(0.6)
+	await _snap("coco_anyone")
+	me().deck.at = Vector3(0.3, y, -1.75)
+	await wait(0.2)
+	face(ship.to_global(Vector3(1.36, y + 0.2, -1.40)))
+	await wait(0.6)
+	await _snap("coco_yours")
+	me().deck.at = Vector3(-0.35, y, -0.5)
+	await wait(0.2)
+	face(ship.to_global(Vector3(0.78, y + 0.2, -0.62)))
+	await wait(0.6)
+	await _snap("coco_other")
+	_outside()
+	_everybody_off()
+
+
+## The hanging chair and the ship in its bottle.
+func _coco_chair() -> void:
+	var ship := _nut()
+	var y := CocoHull.FLOOR
+	var open := GiftsAboard.OPEN
+	Clock.now = Clock.DAY * 0.3
+	var chair := ship.cabin.add(CosyCorner.CHAIR, open, Vector3(-1.02, y, -0.5), PI / 2)
+	ship.cabin.add("shell_table", open, Vector3(1.55, y, -0.4), PI / 2)
+	ship.cabin.add("lamp", open, Vector3(1.75, y, 0.8), 0.0)
+	var data := {}
+	CosyCorner.show_ship(world, data, false)
+	ship.cabin.add(CosyCorner.BOTTLE, open, Vector3(1.5, y + 0.82, -0.4), -PI / 2, data)
+	print("NOTE  chair: %s" % ship.cabin.why_not(CosyCorner.CHAIR, open, chair.pos + Vector3(0, 0, 0.01), chair.yaw))
+	_on_board(ship, MOSS, 4, chair.pos + Vector3(0, float(Pieces.LIST[chair.kind].seat) - 0.34, Homely.SEAT_IN[chair.kind]).rotated(Vector3.UP, chair.yaw), chair.yaw + PI, true)
+	_aboard(ship, Vector3(1.2, y + 1.55, 1.7), Vector3(-0.8, y + 1.0, -0.5), 72.0)
+	await wait(1.4)
+	await _snap("coco_chair")
+	_aboard(ship, Vector3(0.75, y + 1.15, -0.1), Vector3(1.5, y + 0.92, -0.4), 45.0)
+	await wait(0.4)
+	await _snap("coco_bottle")
+	_everybody_off()

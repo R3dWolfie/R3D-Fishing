@@ -891,8 +891,8 @@ func why_keep(id: int) -> String:
 	var kitchen_why := KitchenRules.guarded(p)
 	if not kitchen_why.is_empty():
 		return kitchen_why
-	if GiftThings.has(p.kind) and GiftThings.why_keep(p):
-		return GiftThings.why_keep(p)
+	if GiftThings.has(p.kind) and GiftThings.why_keep(p.kind, p.data):
+		return GiftThings.why_keep(p.kind, p.data)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
 		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():

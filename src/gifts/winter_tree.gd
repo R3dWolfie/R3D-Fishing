@@ -170,20 +170,33 @@ func morning() -> void:
 		var paper := 1 + absi(("%d%s" % [day, token]).hash()) % Items.FLOWERS.size()
 		var present := Present.pack(pick[0], pick[1], {}, paper, absi(token.hash() + day) % 4, Gifts.ISLANDERS, Gifts.ISLANDERS)
 		Present.learn(present)
-		gifts._stand({"present": present, "for": token, "for_name": gifts._name_of(token), "by": "", "by_name": Gifts.ISLANDERS}, spot.pos, spot.yaw)
+		gifts._stand({"present": present, "for": token, "for_name": gifts._name_of(token), "by": "", "by_name": Gifts.ISLANDERS}, spot.pos, spot.yaw, spot.get("ship"))
 		gifts._note.rpc_id(peer, "Something is under your tree this morning")
 		world.save_world()
 
 
-## A free place round the nearest tree of theirs, or round the nearest one there is.
+## A free place round the nearest tree of theirs, or round the nearest one there is, ashore or on a
+## ship: {pos, yaw} and the ship it's on.
 func _under(token: String, at: Vector3) -> Dictionary:
 	var base := gifts.together.world.base
-	var trees: Array = base.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == KIND)
-	trees.sort_custom(func(a: Base.Piece, b: Base.Piece) -> bool:
-		var own_a: bool = a.data.get("owner", "") == token
-		var own_b: bool = b.data.get("owner", "") == token
-		return own_a if own_a != own_b else a.pos.distance_squared_to(at) < b.pos.distance_squared_to(at))
-	for tree: Base.Piece in trees:
+	var trees: Array = []                  # [theirs, how far, the tree, its ship]
+	for p: Base.Piece in base.pieces.values():
+		if p.kind == KIND:
+			trees.append([p.data.get("owner", "") == token, p.pos.distance_squared_to(at), p, null])
+	for ship: Ship in gifts.together.world.shipyard.ships.values():
+		if ship.cabin == null or ship.berth == Ship.Berth.BUILDING:
+			continue
+		for room: Cabin.Room in ship.cabin.rooms.values():
+			if room.kind == KIND:
+				trees.append([room.data.get("owner", "") == token, ship.to_global(room.pos).distance_squared_to(at), room, ship])
+	trees.sort_custom(func(a: Array, b: Array) -> bool: return a[0] if a[0] != b[0] else a[1] < b[1])
+	for row: Array in trees:
+		if row[3] != null:
+			var aboard := GiftsAboard.round_tree(row[3], row[2])
+			if not aboard.is_empty():
+				return aboard
+			continue
+		var tree: Base.Piece = row[2]
 		for r: float in [0.70, 0.95]:
 			for i in 10:
 				var a := tree.yaw + TAU * i / 10.0 + (0.3 if r > 0.8 else 0.0)
@@ -212,19 +225,24 @@ static func _leaves(s: Soft) -> void:
 static func _night_leaves() -> ArrayMesh:
 	var s := Soft.new()
 	_leaves(s)
-	var bulbs: Array[Vector3] = []
-	for i in LIGHTS:
-		bulbs.append(_bulb_at(i))
-	for i in s.verts.size():
-		var near := INF
-		for at in bulbs:
-			near = minf(near, at.distance_squared_to(s.verts[i]))
-		s.cols[i].a = 1.0 - 0.85 * exp(-near / 0.0075)
+	_warm(s, 0, 0.85)
 	var star := s.verts.size()
 	_starfish(s, STAR)
 	for i in range(star, s.verts.size()):
 		s.cols[i].a = 0.35
 	return s.commit()
+
+
+## Everything built since `from`: the nearer to a bulb, the more it glows.
+static func _warm(s: Soft, from: int, much: float) -> void:
+	var bulbs: Array[Vector3] = []
+	for i in LIGHTS:
+		bulbs.append(_bulb_at(i))
+	for i in range(from, s.verts.size()):
+		var near := INF
+		for at in bulbs:
+			near = minf(near, at.distance_squared_to(s.verts[i]))
+		s.cols[i].a = 1.0 - much * exp(-near / 0.0075)
 
 
 static func _foot(s: Soft) -> void:
@@ -365,9 +383,15 @@ static func facing(i: int) -> float:
 	return atan2(spots()[i].x, spots()[i].z) + PI + 0.25 * sin(i * 2.1)
 
 
-## The bulbs for a boat, where everything is one mesh: they glow a little all the time.
-static func steady_lights() -> ArrayMesh:
+## The tree for a ship, where everything is one mesh: bulbs, star and the leaves beside each bulb glow
+## a little all the time. By day nobody sees that.
+static func whole_aboard() -> ArrayMesh:
 	var s := Soft.new()
+	_foot(s)
+	wire(s)
+	var from := s.verts.size()
+	_leaves(s)
+	_warm(s, from, 0.38)
 	for i in LIGHTS:
 		s.ball(_bulb_at(i), Vector3(0.018, 0.022, 0.018), MeshKit.glow(BULBS[i % BULBS.size()], 0.55), Basis.IDENTITY, 5)
 	var star := s.verts.size()

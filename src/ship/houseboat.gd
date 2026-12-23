@@ -33,7 +33,7 @@ static func _place(yard: Shipyard, ship: Ship, peer: int, player: Player, receip
 	var slot: Variant = data.get("slot", Vector3i(-1, -1, 0))
 	var pos: Variant = data.get("pos", Vector3.ZERO)
 	var yaw: Variant = data.get("yaw", 0.0)
-	if kind is not String or slot is not Vector3i or pos is not Vector3 or yaw is not float or not Pieces.LIST.has(kind):
+	if kind is not String or slot is not Vector3i or pos is not Vector3 or yaw is not float or not Pieces.LIST.has(kind) or kind == Present.KIND:
 		yard._result(peer, receipt, "Choose a piece")
 		return
 	var cabin := ship.cabin
@@ -55,7 +55,9 @@ static func _place(yard: Shipyard, ship: Ship, peer: int, player: Player, receip
 	var cost := Base.price(kind, 0)
 	if not yard._pay(peer, receipt, cost, data, player.global_position):
 		return
-	cabin.add(kind, slot, pos, yaw, {"build_cost": cost.duplicate()})
+	var fresh := GiftThings.fresh(yard.world, kind, Pets.owner_token(peer))      # whose tree, which ship in the bottle
+	fresh["build_cost"] = cost.duplicate()
+	cabin.add(kind, slot, pos, yaw, fresh)
 	yard.world.base._count_placement(peer, kind)
 	yard._publish(ship)
 	yard._result(peer, receipt, "")

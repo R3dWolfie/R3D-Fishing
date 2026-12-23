@@ -42,13 +42,13 @@ var _glow_wait := 0.0
 var _clock := 0.0
 var record_near := false               # a record is playing by us: the world's own music waits
 var _music: AudioStreamPlayer3D
-var _turning: Base.Piece
+var _turning := {}                     # the record we hear, as _records() has it
 var _notes: Array[MeshInstance3D] = []
 var _string := MeshInstance3D.new()
 var _string_mat := ShaderMaterial.new()
 var _string_for := 0.0
 var _slow := 0.0
-var _sent := {}                        # requests on their way: piece id -> until
+var _sent := {}                        # requests on their way: what it is about -> until
 
 
 func _ready() -> void:
@@ -59,7 +59,7 @@ func _ready() -> void:
 		_sent.clear()
 		_site = {}
 		FairyLights.from = {}
-		_turning = null
+		_turning = {}
 		record_near = false
 		if _music != null:
 			_music.stop()
@@ -317,6 +317,23 @@ func held(h: Hands, delta: float) -> bool:
 	return false
 
 
+## The same on a ship we stand on. E stays the ship's and so does RMB, but for the colour of the paper.
+func aboard(h: Hands, delta: float) -> bool:
+	var p := h.player
+	var ours := keys(p) if p.deck.up else ""
+	if ours.is_empty():
+		return false
+	if p.held_item == Present.BOX and papers().size() > 1 and Controls.tapped("pick_piece"):
+		return not held(h, delta)
+	h._ship()
+	var theirs := h.prompt
+	h.prompt = ""
+	held(h, delta)
+	h.prompt = "\n".join([h.prompt, theirs].filter(func(line: String) -> bool: return not line.is_empty()))
+	h.keys = ours
+	return true
+
+
 func _tag_for(present: String) -> Array:
 	return addressee() if Present.mine(present) else [Present.my_token(), "you"]
 
@@ -342,7 +359,7 @@ func _look_for_place(p: Player, delta: float) -> void:
 	_site_wait = 0.06
 	_site = {}
 	if p.boat() != null:
-		_site = {"pos": p.global_position, "yaw": 0.0, "why": "It would slide about. Set it down ashore"}
+		_site = GiftsAboard.site(p, p.boat())
 		return
 	var eye := p.eye()
 	var ray := PhysicsRayQueryParameters3D.create(eye, eye + p.look_basis() * Vector3.FORWARD * REACH, p.collision_mask)
@@ -372,7 +389,7 @@ func set_down(p: Player, present: String) -> void:
 		return
 	_wait = 0.25
 	p.swing()
-	_ask_down.rpc_id(1, ticket, present, _site.pos, _site.yaw, _tag_for(present)[0])
+	_ask_down.rpc_id(1, ticket, present, _site.ship.id if _site.has("ship") else 0, _site.pos, _site.yaw, _tag_for(present)[0])
 
 
 ## Out of the pack and into the book, in one go. The ticket, or "" when we don't have it.
@@ -389,15 +406,16 @@ static func _book(key: String) -> Dictionary:
 	return Save.gift_book.get_or_add(key, {"out": {}, "had": []})
 
 
+## `on` is the ship it goes on, 0 for ashore. Then `pos` and `yaw` are in that ship's space.
 @rpc("any_peer", "reliable", "call_local")
-func _ask_down(ticket: String, present: String, pos: Vector3, yaw: float, for_who: String) -> void:
+func _ask_down(ticket: String, present: String, on: int, pos: Vector3, yaw: float, for_who: String) -> void:
 	if not multiplayer.is_server() or not Net.active or not HandOver._is_ticket(ticket):
 		return
 	var peer := Net.sender()
 	if ticket in settled:
 		_answer.rpc_id(peer, ticket, true, "")
 		return
-	var why := _why_not_down(peer, present, pos, yaw)
+	var why := _why_not_down(peer, present, on, pos, yaw)
 	if why.is_empty() and for_who and not people.has(for_who) and not _their_other_half(peer, for_who):
 		why = "Nobody here knows that name. R picks another"        # never quietly for anyone
 	if why:
@@ -405,13 +423,17 @@ func _ask_down(ticket: String, present: String, pos: Vector3, yaw: float, for_wh
 		return
 	var token := Pets.owner_token(peer)
 	var data := {"present": present, "for": for_who, "for_name": _name_of(for_who, peer), "by": token, "by_name": Pairs._name(Net.name_of(peer))}
-	_stand(data, pos, fposmod(yaw, TAU))
+	_stand(data, pos, fposmod(yaw, TAU), world_ship(on))
 	_settle(ticket)
 	together.world.save_world()
 	_answer.rpc_id(peer, ticket, true, "")
 
 
-func _why_not_down(peer: int, present: String, pos: Vector3, yaw: float) -> String:
+func world_ship(on: int) -> Ship:
+	return together.world.shipyard.ships.get(on)
+
+
+func _why_not_down(peer: int, present: String, on: int, pos: Vector3, yaw: float) -> String:
 	var world := together.world
 	var p: Player = world.players.get(peer)
 	if p == null or not pos.is_finite() or not is_finite(yaw) or p.frozen or p.asleep or Pets.owner_token(peer).is_empty():
@@ -420,6 +442,8 @@ func _why_not_down(peer: int, present: String, pos: Vector3, yaw: float) -> Stri
 		return "That isn't a present"
 	if world.base.power.limited(peer, "present", 0.18):
 		return "Give it a moment"
+	if on != 0:
+		return GiftsAboard.why_not_down(world, p, on, pos, yaw)
 	if p.eye().distance_to(pos) > REACH + 0.9:
 		return "Come a little closer"
 	return world.base.why_not(Present.KIND, Vector3i.ZERO, 0, pos, yaw)
@@ -461,7 +485,10 @@ func _name_of(token: String, by_peer := 0) -> String:
 	return "Someone"
 
 
-func _stand(data: Dictionary, pos: Vector3, yaw: float) -> void:
+func _stand(data: Dictionary, pos: Vector3, yaw: float, ship: Ship = null) -> void:
+	if ship != null:
+		GiftsAboard.stand(ship, data, pos, yaw)
+		return
 	var base := together.world.base
 	base._add.rpc(base._next_id, Present.KIND, Vector3i.ZERO, 0, pos, yaw, data, true)
 
@@ -513,13 +540,22 @@ static func tag_words(data: Dictionary, token := "") -> PackedStringArray:
 
 ## Hands: looking at a present.
 func use(h: Hands, p: Base.Piece, _go: bool) -> bool:
+	return _at_one(h, p.data, 0, p.id, p.parts.get("box"))
+
+
+func use_aboard(h: Hands, ship: Ship, room: Cabin.Room) -> bool:
+	return _at_one(h, room.data, ship.id, room.id, GiftsAboard.box_of(ship.cabin, room.id))
+
+
+func _at_one(h: Hands, data: Dictionary, ship: int, id: int, box: Node3D) -> bool:
 	if h.player.building():
 		return false                       # the hammer has its own R and X
 	var token := Present.my_token()
-	var can := may(p.data, token)
-	h.prompt = ", ".join(tag_words(p.data, token))
+	var can := may(data, token)
+	h.prompt = ", ".join(tag_words(data, token))
 	var delta := get_physics_process_delta_time()
-	if float(_sent.get(p.id, 0.0)) > _clock:
+	var on := "%d:%d" % [ship, id]
+	if float(_sent.get(on, 0.0)) > _clock:
 		return true
 	match can:
 		"back":
@@ -527,23 +563,22 @@ func use(h: Hands, p: Base.Piece, _go: bool) -> bool:
 			h.keys = "R  For somebody else"
 			if Controls.tapped("interact"):
 				if Save.room_for({"present": 1}):
-					_sent[p.id] = _clock + 1.5
-					_ask_take.rpc_id(1, p.id, false)
+					_sent[on] = _clock + 1.5
+					_ask_take.rpc_id(1, ship, id, false)
 				else:
 					together.noted.emit("Your pack is full")
 			elif Controls.tapped("turn"):
-				_ask_name.rpc_id(1, p.id, _next(choices(), p.data.get("for", ""))[0])
+				_ask_name.rpc_id(1, ship, id, _next(choices(), data.get("for", ""))[0])
 				Sfx.play("click", -12.0, 1.15)
 			return true
 		"open":
 			h.prompt += "\nHold E  Open it"
 	h.keys = "R  Shake it"
 	if Controls.tapped("turn"):
-		shake(p.data.present)
-		_wiggle(p, 0.35)
+		shake(data.present)
+		_wiggle(box, 0.35)
 	if can.is_empty():
 		return true
-	var on := "piece%d" % p.id
 	if Controls.tapped("interact"):
 		_hold = 0.0
 		_hold_on = on
@@ -551,20 +586,19 @@ func use(h: Hands, p: Base.Piece, _go: bool) -> bool:
 	if _hold_on == on and Controls.held("interact") and not _spent:
 		_hold += delta
 		_show_ring(_hold / OPEN_FOR)
-		_wiggle(p, 0.12)
+		_wiggle(box, 0.12)
 		if _hold >= OPEN_FOR:
 			_spent = true
-			var why := Present.why_not_open(Present.read(p.data.present))
+			var why := Present.why_not_open(Present.read(data.present))
 			if why:
 				together.noted.emit(why)
 			else:
-				_sent[p.id] = _clock + 1.5
-				_ask_take.rpc_id(1, p.id, true)
+				_sent[on] = _clock + 1.5
+				_ask_take.rpc_id(1, ship, id, true)
 	return true
 
 
-func _wiggle(p: Base.Piece, seconds: float) -> void:
-	var box: Node3D = p.parts.get("box")
+func _wiggle(box: Node3D, seconds: float) -> void:
 	if box == null or box.has_meta("wiggles"):
 		return
 	box.set_meta("wiggles", true)
@@ -575,53 +609,69 @@ func _wiggle(p: Base.Piece, seconds: float) -> void:
 	tween.tween_callback(box.remove_meta.bind("wiggles"))
 
 
+## The host: what stands there under that number, ashore (`on` 0) or on a ship: {data, pos, yaw, far}.
+func _find(who: Player, on: int, id: int) -> Dictionary:
+	if who == null:
+		return {}
+	if on != 0:
+		return GiftsAboard.find(together.world, who, on, id)
+	var p: Base.Piece = together.world.base.pieces.get(id)
+	return {} if p == null or p.kind != Present.KIND else {"data": p.data, "pos": p.pos, "yaw": p.yaw, "far": who.eye().distance_to(p.pos + Vector3.UP * 0.2)}
+
+
 ## Opened by whoever it's for, or taken back by whoever gave it. From here it's on its way to them.
 @rpc("any_peer", "reliable", "call_local")
-func _ask_take(id: int, open: bool) -> void:
+func _ask_take(on: int, id: int, open: bool) -> void:
 	if not multiplayer.is_server() or not Net.active:
 		return
 	var peer := Net.sender()
 	var world := together.world
 	var token := Pets.owner_token(peer)
 	var who: Player = world.players.get(peer)
-	var p: Base.Piece = world.base.pieces.get(id)
-	if p == null or p.kind != Present.KIND or token.is_empty() or who == null or who.frozen or who.asleep:
+	var it := _find(who, on, id)
+	if it.is_empty() or token.is_empty() or who.frozen or who.asleep:
 		return
-	if world.base.power.limited(peer, "present", 0.18) or who.eye().distance_to(p.pos + Vector3.UP * 0.2) > REACH + 0.9:
+	if world.base.power.limited(peer, "present", 0.18) or it.far > REACH + 0.9:
 		_note.rpc_id(peer, "Come a little closer")
 		return
-	if may(p.data, token) != ("open" if open else "back"):
-		_note.rpc_id(peer, "That one is for %s" % p.data.get("for_name", "somebody else") if p.data.get("for", "") else "That one isn't yours")
+	var data: Dictionary = it.data
+	if may(data, token) != ("open" if open else "back"):
+		_note.rpc_id(peer, "That one is for %s" % data.get("for_name", "somebody else") if data.get("for", "") else "That one isn't yours")
 		return
 	var ticket := Crypto.new().generate_random_bytes(12).hex_encode()
-	var present: String = p.data.present
-	parcels[ticket] = {"to": token, "present": present, "open": open, "from": p.data.get("by_name", "")}
-	world.base._remove.rpc(id)
+	var present: String = data.present
+	parcels[ticket] = {"to": token, "present": present, "open": open, "from": data.get("by_name", "")}
+	if on != 0:
+		GiftsAboard.changed(world, on, id, true)
+	else:
+		world.base._remove.rpc(id)
 	world.save_world()
 	if open:
-		_popped.rpc(peer, present, p.pos, p.yaw)
+		_popped.rpc(peer, present, on, it.pos, it.yaw)
 	_parcel.rpc_id(peer, world.isles.world_id, ticket, present, open)
-	if open and p.data.get("by", "") and p.data.by != token:
+	if open and data.get("by", "") and data.by != token:
 		for other: int in here:
-			if here[other] == p.data.by:
+			if here[other] == data.by:
 				_note.rpc_id(other, "%s opened your present" % Net.name_of(peer))
 
 
 @rpc("any_peer", "reliable", "call_local")
-func _ask_name(id: int, token: String) -> void:
+func _ask_name(on: int, id: int, token: String) -> void:
 	if not multiplayer.is_server() or not Net.active:
 		return
 	var peer := Net.sender()
 	var world := together.world
-	var who: Player = world.players.get(peer)
-	var p: Base.Piece = world.base.pieces.get(id)
-	if p == null or p.kind != Present.KIND or who == null or p.data.get("by", "") != Pets.owner_token(peer) or world.base.power.limited(peer, "present name", 0.12):
+	var it := _find(world.players.get(peer), on, id)
+	if it.is_empty() or it.data.get("by", "") != Pets.owner_token(peer) or world.base.power.limited(peer, "present name", 0.12):
 		return
-	if who.eye().distance_to(p.pos) > REACH + 1.2 or token and not people.has(token) and not _their_other_half(peer, token):
+	if it.far > REACH + 1.2 or token and not people.has(token) and not _their_other_half(peer, token):
 		return
-	p.data["for"] = token
-	p.data["for_name"] = _name_of(token, peer)
-	world.base._tell(p)
+	it.data["for"] = token
+	it.data["for_name"] = _name_of(token, peer)
+	if on != 0:
+		GiftsAboard.changed(world, on, id, false)
+	else:
+		world.base._tell(world.base.pieces[id])
 
 
 ## It's ours. Written down first, so hearing it twice changes nothing.
@@ -698,22 +748,24 @@ func _land() -> void:
 
 func _take_up(item: String) -> void:
 	var me := together.world.me
-	if me != null and Hotbar.fits(item) and not me.asleep and me.boat() == null and (me.held == "hand" or me.held == "item"):
+	if me != null and Hotbar.fits(item) and not me.asleep and (me.boat() == null or me.deck.up) and (me.held == "hand" or me.held == "item"):
 		me.hold_item(item)
 
 
 @rpc("any_peer", "reliable", "call_local")
 func _show_open(present: String) -> void:
 	if multiplayer.is_server() and Net.active and Present.learn(present) and together.world.players.has(Net.sender()) and not together.world.base.power.limited(Net.sender(), "present show", 0.4):
-		_popped.rpc(Net.sender(), present, Vector3.INF, 0.0)
+		_popped.rpc(Net.sender(), present, 0, Vector3.INF, 0.0)
 
 
 @rpc("authority", "reliable", "call_local")
-func _popped(peer: int, present: String, pos: Vector3, yaw: float) -> void:
+func _popped(peer: int, present: String, on: int, pos: Vector3, yaw: float) -> void:
 	if Net.dedicated or DisplayServer.get_name() == "headless":
 		return
 	var who: Player = together.world.players.get(peer)
-	if who == null or together.world.me == null or together.world.me.global_position.distance_to(pos if pos.is_finite() else who.global_position) > 60.0:
+	var ship := world_ship(on)
+	var there := who.global_position if who != null and not pos.is_finite() else (ship.to_global(pos) if ship != null else pos)
+	if who == null or together.world.me == null or on != 0 and ship == null or together.world.me.global_position.distance_to(there) > 60.0:
 		if peer == Net.my_id():
 			_land()
 		return
@@ -724,8 +776,10 @@ func _popped(peer: int, present: String, pos: Vector3, yaw: float) -> void:
 	pop.in_paws = not pos.is_finite()
 	if who.local:
 		pop.after = _land
+	pop.ship = ship
+	pop.spot = Transform3D(Basis(Vector3.UP, yaw), pos)
 	add_child(pop)
-	if pos.is_finite():
+	if pos.is_finite() and ship == null:
 		pop.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 
 
@@ -1023,7 +1077,7 @@ func string_ghost(a: Vector3, b: Vector3, shape: int, ok := true) -> void:
 
 # Records
 
-## [data, where] of everything that plays, on land and on a boat's deck.
+## Everything that plays, ashore and on a ship: {data, at, piece, ship, room}.
 func _records() -> Array:
 	var out: Array = []
 	var pieces := together.world.base.pieces
@@ -1032,31 +1086,35 @@ func _records() -> Array:
 		if not is_same(pieces.get(id), p):
 			CosyCorner.players.erase(id)
 		elif CosyCorner.playing(p.data) > 0:
-			out.append([p.data, p.pos + Vector3.UP * 0.6, p])
+			out.append({"data": p.data, "at": p.pos + Vector3.UP * 0.6, "piece": p, "ship": null})
 	for ship: Ship in together.world.shipyard.ships.values():
 		if ship.cabin == null:
 			continue
 		for room: Cabin.Room in ship.cabin.rooms.values():
 			if room.kind == CosyCorner.RECORDS and CosyCorner.playing(room.data) > 0:
-				out.append([room.data, ship.to_global(room.pos + Vector3.UP * 0.6), null])
+				out.append({"data": room.data, "at": ship.to_global(room.pos + Vector3.UP * 0.6), "piece": null, "ship": ship, "room": room})
 	return out
 
 
 func record_at(at: Vector3, reach: float) -> bool:
-	return _records().any(func(row: Array) -> bool: return row[1].distance_to(at) < reach)
+	return _records().any(func(row: Dictionary) -> bool: return row.at.distance_to(at) < reach)
 
 
 ## The nearest one plays for us, at the place in the record where everyone else is too.
 func _listen(ear: Vector3) -> void:
-	var best: Array = []
+	var best := {}
 	var near := CosyCorner.HEARD
-	for row: Array in _records():
-		var d: float = row[1].distance_to(ear)
+	var hull := CocoHull.ship_of(ear)
+	for row: Dictionary in _records():
+		# From the other side of a husk it's faint, and only right beside it.
+		var room: Ship = row.ship if row.ship != null and row.ship.has_room() else null
+		row["through"] = room != hull
+		var d: float = row.at.distance_to(ear) * (CosyCorner.HUSK if row.through else 1.0)
 		if d < near:
 			near = d
 			best = row
-	record_near = not best.is_empty() and near < CosyCorner.HEARD * 0.75
-	_turning = best[2] if not best.is_empty() else null
+	record_near = not best.is_empty() and near < CosyCorner.HEARD * 0.75 and not best.through
+	_turning = best
 	if best.is_empty():
 		if _music != null and _music.playing:
 			_music.stop()
@@ -1064,15 +1122,15 @@ func _listen(ear: Vector3) -> void:
 	if _music == null:
 		_music = AudioStreamPlayer3D.new()
 		_music.bus = "Music"
-		_music.max_distance = CosyCorner.HEARD
-		_music.unit_size = 4.0
-		_music.volume_db = -7.0
-		_music.attenuation_filter_cutoff_hz = 20500.0
 		add_child(_music)
-	var tune := CosyCorner.playing(best[0])
+	_music.max_distance = CosyCorner.HEARD / (CosyCorner.HUSK if best.through else 1.0)
+	_music.unit_size = 1.6 if best.through else (8.0 if hull != null else 4.0)      # even all through a round room
+	_music.volume_db = -16.0 if best.through else (-9.0 if hull != null else -7.0)
+	_music.attenuation_filter_cutoff_hz = 900.0 if best.through else 20500.0
+	var tune := CosyCorner.playing(best.data)
 	var stream := CosyCorner.stream(tune)
-	var at := CosyCorner.needle(best[0])
-	_music.global_position = best[1]
+	var at := CosyCorner.needle(best.data)
+	_music.global_position = best.at
 	var off := absf(_music.get_playback_position() - at)
 	if _music.stream != stream or not _music.playing or minf(off, stream.get_length() - off) > 0.40:
 		_music.stream = stream
@@ -1081,12 +1139,17 @@ func _listen(ear: Vector3) -> void:
 
 ## The record turns and notes float up, only for the one we hear.
 func _turn(delta: float) -> void:
-	var p: Base.Piece = _turning if _turning != null and is_instance_valid(_turning.node) else null
+	var p: Base.Piece = _turning.get("piece")
+	var ship: Ship = _turning.ship if is_instance_valid(_turning.get("ship")) else null
+	var on := ship != null or p != null and is_instance_valid(p.node)
 	for i in _notes.size():
-		_notes[i].visible = p != null
-	if p == null:
+		_notes[i].visible = on
+	if not on:
 		return
-	if p.parts.has("disc"):
+	var foot := p.node.global_transform if ship == null else ship.drawn() * Transform3D(Basis(Vector3.UP, _turning.room.yaw), _turning.room.pos)
+	if ship != null:
+		_music.global_position = foot * Vector3(0, 0.6, 0)      # it doesn't fall behind a ship that goes
+	elif p.parts.has("disc"):
 		p.parts.disc.rotation.y = fposmod(-Clock.now * 3.5, TAU)
 	while _notes.size() < 3:
 		var one := MeshInstance3D.new()
@@ -1099,7 +1162,7 @@ func _turn(delta: float) -> void:
 		var t := fposmod(Clock.now * 0.27 + i / 3.0, 1.0)
 		var big := smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.70, 1.0, t))
 		var out := Vector3(0.10 * sin(t * 6.0 + i * 2.0) + (i - 1) * 0.10, 0.80 + 0.62 * t, 0.16 + 0.26 * t)
-		_notes[i].global_transform = Transform3D(p.node.global_basis * Basis(Vector3.BACK, 0.35 * sin(t * 5.0 + i)).scaled(Vector3.ONE * maxf(0.001, big)), p.node.to_global(out))
+		_notes[i].global_transform = Transform3D(foot.basis * Basis(Vector3.BACK, 0.35 * sin(t * 5.0 + i)).scaled(Vector3.ONE * maxf(0.001, big)), foot * out)
 
 
 # ------------------------------------------------------------------ people who come and go
@@ -1152,13 +1215,16 @@ func _process(delta: float) -> void:
 	if _ring_for <= 0.0:
 		_ring.show_value(-1.0)
 	var me := together.world.me
-	var show := me != null and not _site.is_empty() and me.boat() == null and me.held == "item" and Present.is_one(me.held_item) and not me.frozen and not me.asleep and not Controls.menu_open and not Controls.clean
+	if _site.has("ship") and not is_instance_valid(_site.ship) or not _site.is_empty() and _site.get("ship") != (me.boat() if me != null else null):
+		_site = {}                         # we got on or off
+	var show: bool = me != null and not _site.is_empty() and _site.pos.is_finite() and me.held == "item" and Present.is_one(me.held_item) and not me.frozen and not me.asleep and not Controls.menu_open and not Controls.clean
 	_ghost.visible = show
 	if show:
 		if _ghost_for != me.held_item:
 			_ghost_for = me.held_item
 			_ghost.mesh = Items.mesh_of(me.held_item)
-		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _site.yaw), _site.pos)
+		var place := Transform3D(Basis(Vector3.UP, _site.yaw), _site.pos)
+		_ghost.global_transform = _site.ship.drawn() * place if _site.has("ship") else place
 		_ghost_mat.set_shader_parameter("tone", Color(0.45, 1.0, 0.85) if str(_site.why).is_empty() else Color(1.0, 0.4, 0.35))
 	elif me == null or me.held != "item" or not Present.is_one(me.held_item):
 		_site = {}
