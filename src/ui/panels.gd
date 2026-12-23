@@ -393,6 +393,7 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 		var pic := icons.rect(item, size_px)
 		pic.mouse_filter = Control.MOUSE_FILTER_PASS
 		pic.mouse_entered.connect(world.base.tidy.finder.seek.bind(item))        # shows which chests have it
+		pic.mouse_entered.connect(func() -> void: _tell(describe(item)))         # what it is and where to get it
 		pair.add_child(pic)
 		pair.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 17, UiKit.good() if ok else UiKit.bad(), false))
 	return enough

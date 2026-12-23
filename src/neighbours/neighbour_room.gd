@@ -5,7 +5,8 @@ extends RefCounted
 
 const MAX_CELLS := Base.MAX_PIECES
 const LIGHTS := ["lamp", "wall_lantern", "moon_lamp", "candle", "work_light", "crystal_lamp",
-	"garden_light", "shell_lamp", "petal_lamp", "string_lights", "fireplace"]
+	"garden_light", "shell_lamp", "petal_lamp", "string_lights", "fireplace",
+	"paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP, SeaPower.JELLY, "clam_light"]
 const PLANTS := ["planter", "flower_bed", "pot", "vase", "rose_trellis", "tree_palm", "tree_pine"] + Orchard.KINDS + DeckData.FLOWERY
 const DOORS := ["door", "gate"]
 
@@ -64,6 +65,8 @@ func inspect(mat: Base.Piece, fresh := false) -> Dictionary:
 				continue
 			if p != null and p.kind in DOORS:
 				candidates.append([door_cell, gap, step, p.id])
+			elif p != null and p.kind == ReefHome.DOOR and base.is_room(door_cell):
+				candidates.append([door_cell, gap, step, 0])         # a home on the sea floor has its sea door
 			elif base.is_dug(door_cell) and not base.is_room(door_cell + Pieces.DIRS[d]) and base.side_open(door_cell, d):
 				candidates.append([door_cell, gap, step, 0])
 		var below := door_cell - Vector3i.UP
@@ -106,6 +109,7 @@ func _inside(start: Vector3i) -> Dictionary:
 	var open := false
 	var no_roof := false
 	var roof_over_bed := true
+	var for_two := false
 	var i := 0
 	while i < todo.size():
 		var c := todo[i]
@@ -113,6 +117,7 @@ func _inside(start: Vector3i) -> Dictionary:
 		var roof := covered(c)
 		no_roof = no_roof or not roof
 		for p: Base.Piece in free.get(c, []):
+			for_two = for_two or Bedding.for_two(p.kind)
 			if p.kind == "bed":
 				if room.bed == 0:
 					room.bed = p.id
@@ -162,7 +167,7 @@ func _inside(start: Vector3i) -> Dictionary:
 	elif no_roof:
 		room.why = "The room needs a roof"
 	elif room.bed == 0:
-		room.why = "The room needs a bed"
+		room.why = "The bed for two is yours. A neighbour needs a bed too" if for_two else "The room needs a bed"
 	elif room.light == 0:
 		room.why = "The room needs a light"
 	elif room.seat == 0:

@@ -17,7 +17,7 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 
 The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
 
-After the six first steps the Lighthouse window lists fourteen **further steps** for the first weeks: a longer line, a crab that digs, the Hazelnut, a boat, an islander, a machine on sparks, a room of your own under water, a sea friend, eight kinds of fish, a restaurant, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+After the five first steps the Lighthouse window lists fifteen **further steps** for the first weeks: a longer line, a crab that digs, the Hazelnut, the first lens piece, a boat, an islander, a machine on sparks, a room of your own under water, a sea friend, eight kinds of fish, a restaurant, a ribbon, two lens pieces, the Walnut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
 
 ## The way down
 

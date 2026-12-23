@@ -5,7 +5,7 @@
 Build a room and put a **Welcome mat** from the hammer's **Home** tab beside its door or gate. The mat costs 3 fibre. Look down at it to see what the room needs.
 
 - Close the room with walls, windows and a door or gate. Put a roof, skylight or another storey's floor above it. Put a bed, a light and a seat inside.
-- An underwater pod or dug cave room works too. Put the mat beside the room's entry hatch or the opening of the dug room. A mat can go on either side of the threshold.
+- An underwater pod or dug cave room works too. Put the mat beside the room's sea door or entry hatch, or the opening of the dug room. A mat can go on either side of the threshold.
 - Each room takes one neighbour. A wall between two rooms keeps them separate. Up to eight neighbours can live in a world.
 
 When the room is ready, someone comes the next morning. Right-click the mat to choose who to invite from three names. They'll arrive from the pier or beach, look around and tell you what they noticed.

@@ -59,14 +59,15 @@ static func _cell_seen(hands: Hands, p: Base.Piece) -> Vector3i:
 
 static func _sit(player: Player, p: Base.Piece) -> void:
 	var base := player.world.base
-	var out := ReefFittings.outward(base, p)
-	var to := p.node.global_basis * Vector3(0, 0, out)
-	var at := p.node.global_position
+	if not player.world.together.snug.take(player, p):
+		return
+	var seat := ReefFittings.seat_frame(base, p)
+	var to := -seat.basis.z
 	player._homely_seat = null
 	player.sitting = true
 	player.angler.cancel()
-	player.teleport(at + to * 0.42 + Vector3.UP * 0.12)
-	player._exit = at - to * 0.75 + Vector3.UP * 0.05
+	player.teleport(seat.origin)
+	player._exit = seat.origin - to * 1.17 - Vector3.UP * 0.07
 	player.yaw = atan2(-to.x, -to.z)
 	player.pitch = 0.0
 	base.reef.sat_down(p)

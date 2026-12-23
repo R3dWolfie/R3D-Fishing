@@ -24,6 +24,13 @@ static func outward(base: Base, p: Base.Piece) -> float:
 	return 1.0 if base.is_room(Vector3i(k.x, k.y, k.z)) else -1.0
 
 
+## The middle of a bubble window's cushion, looking out to sea.
+static func seat_frame(base: Base, p: Base.Piece) -> Transform3D:
+	var k := Base.slot_key(p.kind, p.cell, p.dir)
+	var out := (Vector3.RIGHT if k.w == 2 else Vector3.BACK) * outward(base, p)
+	return Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), Base._edge_mid(k) + out * 0.42 + Vector3.UP * 0.12)
+
+
 static func furnish_edge(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	var turn := Basis(Vector3.UP, PI) if outward(base, p) > 0.0 else Basis.IDENTITY
 	var tier := ReefHome.tier(p.cell.y)

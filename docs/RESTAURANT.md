@@ -37,7 +37,7 @@ The hammer only shows what you've earned.
 
 ![Barnaby would like crab cakes](restaurant/order.webp)
 
-They're neighbours, travellers and, in time, islanders. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come up through the hatch or the pool in your floor. Say hello with **E**, and they tell you what they like.
+They're neighbours, travellers and, in time, islanders. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. Say hello with **E**, and they tell you what they like.
 
 Nobody is ever cross. Somebody who waits long yawns. Somebody who waits very long comes back another day.
 

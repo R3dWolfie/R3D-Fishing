@@ -565,6 +565,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 			for p: Piece in pieces.values():
 				if Trees.SECONDS.has(p.kind) and Trees.blocks_floor(p, at):
 					return "A tree is in the way"
+				if p.kind == ReefHome.LIFT and p.pos.y < at.y and absf(p.pos.x - at.x) < 2.4 and absf(p.pos.z - at.z) < 2.4:
+					return "The bell comes up here"
 		"volume":
 			if kind == "dug":
 				return _why_not_dug(c)

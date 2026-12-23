@@ -54,7 +54,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | T or Enter | Chat, `/help` for commands |
 | V | Hold to talk to people nearby |
 | B | Glow bait on or off, or give a fish to a nearby ray or turtle |
-| H | Call your sea companion or recall a hunting pet |
+| H | Call your sea companion or an empty Hazelnut, or recall a hunting pet |
 | Z | Wave to a friend, or point at what you look at |
 | F | Lamp, on a ship its lantern |
 | Space / Ctrl | Up and down: jump, climb, swim, dive |
@@ -229,6 +229,8 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
     tools/test.sh reefhome         # rooms under water: a new player, doors, chutes, towers, depth, the bell; --coop with a guest, --big measures a huge home
+    tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one
+    tools/test.sh from_012         # a world written by 0.12.0 opens, stands and saves the same
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps

@@ -186,6 +186,42 @@ if [ "$name" = couple ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = all_parts ]; then
+	# A home with all the new parts together: alone, then a host and a guest. --speed measures a big one.
+	run_all() {
+		role=$1; scene=$2; shift 2
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-240} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" "res://tests/$scene.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=
+	pair=all_parts_pair
+	if [ "${1:-}" = --speed ]; then pair=all_parts_speed; fi
+	if [ "${1:-}" != --coop ] && [ "${1:-}" != --speed ]; then
+		roles=solo
+		run_all solo all_parts --fixed-fps 60 || bad=1
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest"
+		run_all host $pair & host=$!
+		run_all guest $pair || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== all_parts, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR|   *at: )' "$tmp/$role.log" | grep -vE 'still in use|leaked|at: (cleanup|clear) '
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
+if [ "$name" = from_012 ]; then
+	# A world that 0.12.0 itself wrote, opened from a copy.
+	cp tests/from_012/* "$tmp"/
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/from_012.tscn -- --save="$tmp/s.json" >"$tmp/log" 2>&1
+	grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR| )' "$tmp/log" | grep -v 'at: '
+	if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/log" || ! grep -q '^RESULT ok' "$tmp/log"; then exit 1; fi
+	exit 0
+fi
 if [ "$name" = shiplooks ]; then
 	run_looks() {
 		role=$1; shift

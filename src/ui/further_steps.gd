@@ -8,10 +8,11 @@ const STEPS := [
 	{"id": "line", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
 	{"id": "helper", "name": "Let a crab dig for you", "tip": "Buy Little helpers in the Workshop row of Ideas. Set a wind-up crab beside a rock and it digs by itself"},
 	{"id": "hazelnut", "name": "Dive in the Hazelnut", "tip": "Buy Hazelnut in the Sea row of Ideas and build a Hazel branch on the water beside the pier. It keeps you dry down to 40 m"},
+	{"id": "lens", "name": "Find a lens piece", "tip": "The lighthouse in the west is out. Light in your pack ({log}) says where its lens went, and the map ({map}) rings the first piece"},
 	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
 	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
 	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
-	{"id": "reef", "name": "Swim into a room of your own", "tip": "Buy Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
+	{"id": "reef", "name": "Swim into a room of your own", "tip": "Buy Windows and then Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
 	{"id": "friend", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
 	{"id": "kinds", "name": "Catch 8 kinds of fish", "tip": "The fish log in your pack says where and when each kind bites"},
 	{"id": "cafe", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
@@ -36,6 +37,7 @@ static func done(world: World, id: String) -> bool:
 		"kinds": return Save.log_book.size() >= KINDS
 		"cafe": return Save.cafe_served > 0 or world.cafe.places.values().any(func(r: Dictionary) -> bool: return int(r.served) > 0)
 		"ribbon": return _has_ribbon()
+		"lens": return world.goal.count() > 0 or world.goal.burning
 		"lens2": return world.goal.count() >= 2 or world.goal.burning
 		"walnut": return _has_ship(world, Ship.WALNUT)
 		"lamp": return world.goal.burning
@@ -89,7 +91,7 @@ static func _has_ship(world: World, kind: String) -> bool:
 ## A step's tip with the player's own keys in it.
 static func tip(i: int) -> String:
 	var keys := {}
-	for action: String in ["interact", "bait", "log"]:
+	for action: String in ["interact", "bait", "log", "map"]:
 		keys[action] = Controls.key(action)
 	return String(STEPS[i].tip).format(keys)
 

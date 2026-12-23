@@ -232,6 +232,8 @@ func _physics_process(delta: float) -> void:
 	if player.building():
 		builder.run(piece)
 		if builder.kind or tree:
+			if piece == null:
+				_beside_building()
 			return
 	if piece == null and player.world.springs.hands(self):
 		return
@@ -814,6 +816,23 @@ func _next_fish(p: Base.Piece) -> void:
 
 func _use_planter(p: Base.Piece, go: bool) -> void:
 	garden.use(p, go)
+
+
+## With a piece on the hammer E still opens the shop and the lighthouse and picks up what lies
+## about, on land and on the sea floor. Right after the workbench the tip says to go to the shop,
+## and E did nothing there.
+func _beside_building() -> void:
+	var w := player.world
+	if not player.swimming and (w.at_shop(player) or player.global_position.distance_to(w.scenery.light_door) < 3.6):
+		_place_things()
+		return
+	var i := w.harvest.aimed(player.eye(), player.look_basis() * Vector3.FORWARD)
+	if i < 0 or Harvest.KINDS[w.harvest.kinds[i]].tool != "":
+		return
+	var site := prompt                 # what a room says about its place stays above it
+	_harvest()
+	if site:
+		prompt = site + "\n" + prompt
 
 
 func _place_things() -> void:

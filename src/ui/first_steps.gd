@@ -10,7 +10,6 @@ const STEPS := [
 	{"id": "hammer", "name": "Make a hammer", "tip": "Pick up driftwood and stones with {interact}, then press {log} to make a hammer"},
 	{"id": "bench", "name": "Build a workbench", "tip": "Hold the hammer and press {pick_piece} to choose a piece. A workbench turns wood into planks"},
 	{"id": "idea", "name": "Buy an idea", "tip": "Ideas at the shop open new pieces and recipes for everyone in the world"},
-	{"id": "lens", "name": "Find a lens piece", "tip": "The lighthouse in the west is out. Light in your pack ({log}) says where its lens went, and the map ({map}) rings the first piece"},
 ]
 const FIRST_WAIT := 3.0          # after arriving, so the name of the place goes first
 const NEXT_WAIT := 2.5           # after a step is done, so the card and the coins go first
@@ -61,8 +60,7 @@ static func done(world: World, id: String) -> bool:
 		"sell": return float(Save.tally.get("sold", 0)) > 0.0
 		"hammer": return Save.tools.has("hammer")
 		"bench": return has_bench(world)
-		"idea": return not Ideas.bought.is_empty()
-		"lens": return world.goal.count() > 0 or world.goal.burning
+		"idea": return not Ideas.bought.is_empty() or world.goal.count() > 0 or world.goal.burning
 	return false
 
 
@@ -121,7 +119,7 @@ func _further() -> void:
 		if marks[i] and not _far_marks[i]:
 			# In the list at the side, so the lens and lamp keep their own moment in the middle.
 			hud.feed("Further out: %s, done" % FurtherSteps.STEPS[i].name, UiKit.GOLD)
-			if FurtherSteps.STEPS[i].id not in ["lens2", "lamp"]:
+			if FurtherSteps.STEPS[i].id not in ["lens", "lens2", "lamp"]:
 				Sfx.play("jingle", -5.0, 1.25)
 			_wait = maxf(_wait, 5.0)
 	_far_marks = marks
@@ -145,7 +143,7 @@ func wants_shop() -> bool:
 ## A step's tip with the player's own keys in it.
 static func tip(i: int) -> String:
 	var keys := {}
-	for action: String in ["reel", "interact", "log", "pick_piece", "map"]:
+	for action: String in ["reel", "interact", "log", "pick_piece"]:
 		keys[action] = Controls.key(action)
 	return String(STEPS[i].tip).format(keys)
 

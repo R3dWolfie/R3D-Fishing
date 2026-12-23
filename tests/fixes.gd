@@ -405,9 +405,11 @@ func _first_steps() -> void:
 	Save.tools = ["rod", "hammer"]
 	check(FirstSteps.current(world) == 3, "an older save with a hammer skips the steps before it")
 	Ideas.bought = {"windows": true}
-	check(FirstSteps.current(world) == 5, "a world with ideas bought skips to the lens")
+	check(FirstSteps.current(world) == 5, "a world with ideas bought is past the first steps, so the further ones start before any lens piece")
+	check(not FurtherSteps.done(world, "lens"), "the first lens piece is a further step")
 	world.goal.have = [true, false, false, false]
-	check(FirstSteps.current(world) == FirstSteps.STEPS.size(), "a lens piece found means no more steps")
+	check(FirstSteps.current(world) == FirstSteps.STEPS.size(), "a lens piece found means no more first steps")
+	check(FurtherSteps.done(world, "lens"), "and ticks the further one")
 	var col := VBoxContainer.new()
 	FirstSteps.fill(col, world)
 	check(col.get_child_count() > 0 and col.get_child(0) is Label and (col.get_child(0) as Label).text.begins_with("Further out"), "once the first steps are done, the Lighthouse window lists the further ones")

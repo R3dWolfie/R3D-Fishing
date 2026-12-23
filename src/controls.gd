@@ -8,7 +8,7 @@ const ACTIONS := {
 	"reel": ["Use what you hold", ["Mouse1"]], "interact": ["Use what you look at", ["E"]],
 	"pick_piece": ["Choices for what you hold", ["Mouse2"]], "take_down": ["Take away", ["X"]], "turn": ["Turn", ["R"]], "flip": ["Flip upside down", ["G"]],
 	"line_up": ["Hotbar back, hook up", ["WheelUp"]], "line_down": ["Hotbar on, hook down", ["WheelDown"]],
-	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your pet", ["H"]], "point": ["Wave, point", ["Z"]],
+	"bait": ["Glow bait", ["B"]], "lamp": ["Lamp", ["F"]], "call": ["Call your pet or submarine", ["H"]], "point": ["Wave, point", ["Z"]],
 	"slot1": ["Hotbar 1", ["1"]], "slot2": ["Hotbar 2", ["2"]], "slot3": ["Hotbar 3", ["3"]], "slot4": ["Hotbar 4", ["4"]], "slot5": ["Hotbar 5", ["5"]], "slot6": ["Hotbar 6", ["6"]], "slot7": ["Hotbar 7", ["7"]], "slot8": ["Hotbar 8", ["8"]], "slot9": ["Hotbar 9", ["9"]],
 	"last_tool": ["What you held before", ["Q"]],
 	"log": ["Pack, crafting", ["Tab"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]], "voice": ["Talk", ["V"]],

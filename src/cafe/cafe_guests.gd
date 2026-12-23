@@ -118,7 +118,7 @@ func shut(s: CafeSite) -> String:
 	for row: Dictionary in s.places:
 		if not cafe.ways.of(s, cafe.world.base.pieces[row.seat], s.layout).is_empty():
 			return ""
-	return "Guests can't find a way to the table"
+	return "Guests can't find a way to the table" + (". Keep one free from a sea door, a hatch or a pool" if s.under else "")
 
 
 func open_now() -> bool:

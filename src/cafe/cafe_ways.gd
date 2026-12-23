@@ -1,8 +1,8 @@
 class_name CafeWays
 extends RefCounted
 ## How guests get here from outside. By rowing boat to the pier, to the edge of any deck by the
-## water or to a beach, and then on foot. A place under the sea has its hatch or its pool: the
-## boat stops above it, and they put on a helmet and swim down. Worked out on the host when a
+## water or to a beach, and then on foot. A place under the sea has its hatch, its pool or its sea
+## door: the boat stops above it, and they put on a helmet and swim down. Worked out on the host when a
 ## guest sets out, and remembered until something is built.
 
 const PIER_SPOTS := [-15, -16, -14, -17, -13, -18, -12, -19, -11, -20, -10]
@@ -35,6 +35,7 @@ func of(site: CafeSite, goal: Base.Piece, layout: int) -> Array:
 		_decks(site, goal, out)
 	if site.under:
 		_hatches(site, goal, out)
+		_sea_doors(site, goal, out)
 	if out.is_empty():
 		_beach(site, goal, out)
 	if out.is_empty():
@@ -152,6 +153,44 @@ func _hatches(site: CafeSite, goal: Base.Piece, out: Array) -> void:
 				if sea.is_finite():
 					swim.append(stand)
 					out.append({"kind": "swim", "dock": dock, "land": stand, "sea": sea, "swim": swim})
+
+
+## Every home on the sea floor has a sea door. From the boat straight down in front of it, and in.
+func _sea_doors(site: CafeSite, goal: Base.Piece, out: Array) -> void:
+	var middle := NeighbourRoom.cell_at(site.sign_piece.pos)
+	if not world.base.reef.can_get_in(middle):
+		return
+	var found: Array = []
+	for door: Base.Piece in world.base.reef.doors:
+		var k := Base.slot_key(door.kind, door.cell, door.dir)
+		var a := Vector3i(k.x, k.y, k.z)
+		var b := a + (Vector3i(1, 0, 0) if k.w == 2 else Vector3i(0, 0, 1))
+		var inside := a if world.base.is_room(a) else b
+		var far := Vector3(inside - middle).length()
+		if far < 9.0:
+			found.append([far, inside, Base._edge_mid(k), (Pieces.center(b) - Pieces.center(a)).normalized() * (1.0 if inside == a else -1.0)])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for row: Array in found:
+		if out.size() >= MOST:
+			return
+		var step: Vector3 = row[2]
+		var way: Vector3 = row[3]
+		var outside := step + way * 1.7 + Vector3.UP * 0.35
+		var clear := world.terrain.height(outside.x, outside.z) < DEEP
+		for i in 7:
+			var p := outside.lerp(Vector3(outside.x, -0.2, outside.z), i / 6.0) + Vector3.UP * 0.4
+			clear = clear and not world.is_rock(p) and not world.base.is_room(Pieces.cell_of(p))
+		var stand := walk.stand(row[1])
+		if not clear or not stand.is_finite() or not _walks(stand, goal):
+			continue
+		var top := Vector3(outside.x, 0.28, outside.z)
+		var dock := top + way * 1.0
+		if _near_other(dock, out):
+			continue
+		var sea := _from_sea(dock, way, 0.0)
+		if sea.is_finite():
+			out.append({"kind": "swim", "dock": dock, "land": stand, "sea": sea,
+				"swim": PackedVector3Array([top + Vector3.DOWN * 0.5, outside, step + Vector3.UP * 0.1, stand])})
 
 
 ## A way in under a room that isn't blocked by the next room. The middle of that side, at floor height.

@@ -182,6 +182,44 @@ static func why_not(base: Base, kind: String, c: Vector3i) -> String:
 				return "Take the %s off that side first" % Pieces.LIST[edge].name.to_lower()
 			if base.kind_in(Base.edge_key(cell + Pieces.DIRS[d], d)) == ReefHome.CHUTE:
 				return "A splash chute comes out here"
+	return _in_the_way(base, whole)
+
+
+## What stands on the sea floor or floats here already. A room went right through a lantern, a
+## leaf's line, the way of the bell or a submarine that was waiting there.
+static func _in_the_way(base: Base, whole: Array[Vector3i]) -> String:
+	var low := Pieces.level_y(whole[0].y) - 0.14
+	var half := Vector3(1.4, 0, 1.4)
+	for p: Base.Piece in base.pieces.values():
+		var info: Dictionary = Pieces.LIST[p.kind]
+		if info.slot != "free" or p.pos.y > 1.5:
+			continue
+		var top := p.pos.y + Base.size_of(p.kind, p.data).y
+		var line := 0.0                    # how far round its middle something goes on upwards
+		if p.kind == ReefHome.LIFT:
+			top = 2.0
+			line = 0.9
+		elif p.kind == SeaPower.LEAF:
+			top = SeaPower.leaf_at(p.pos).y
+			line = 0.2
+		if top < low + 0.2:
+			continue
+		for cell in whole:
+			var at := Pieces.center(cell)
+			if absf(p.pos.x - at.x) > 4.0 or absf(p.pos.z - at.z) > 4.0 or p.pos.y > at.y + Pieces.LEVEL - 0.2 or top < at.y + 0.06:
+				continue
+			if line > 0.0 and absf(p.pos.x - at.x) < 1.5 + line and absf(p.pos.z - at.z) < 1.5 + line:
+				return "The bell comes up here" if p.kind == ReefHome.LIFT else "The line of a sun leaf runs here"
+			if p.pos.y + Base.size_of(p.kind, p.data).y > at.y + 0.06 and Base._overlap(at, 0.0, half, p.pos, p.yaw, Base.size_of(p.kind, p.data) * 0.5):
+				return "The %s is in the way" % str(info.name).to_lower()
+	for ship: Ship in base.world.shipyard.ships.values():
+		if ship.berth != Ship.Berth.FREE:
+			continue
+		var hull: Vector3 = ship.spec.hull if ship.spec.has("hull") else Vector3(1.2, 1.5, 0)
+		for cell in whole:
+			var to := ship.global_position - Pieces.center(cell)
+			if absf(to.x) < 1.5 + hull.x and absf(to.z) < 1.5 + hull.x and to.y > -hull.y and to.y < Pieces.LEVEL:
+				return "%s is in the way" % ship.title
 	return ""
 
 

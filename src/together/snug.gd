@@ -144,7 +144,9 @@ func _facing(p: Player) -> float:
 	return NAN
 
 
-static func piece_turn(piece: Base.Piece) -> float:
+func piece_turn(piece: Base.Piece) -> float:
+	if piece.kind == ReefHome.WINDOW:
+		return ReefFittings.seat_frame(together.world.base, piece).basis.get_euler().y
 	var turned := piece.kind in Homely.SEAT_IN or piece.kind in RoomFurniture.SEAT_IN or Bedding.is_bed(piece.kind)
 	return piece.yaw + (PI if turned else 0.0)
 
@@ -182,7 +184,7 @@ func _sit(id: int, side: int) -> void:
 	var peer := Net.sender()
 	var p: Player = together.world.players.get(peer)
 	var piece: Base.Piece = together.world.base.pieces.get(id)
-	if p == null or piece == null or not (Pieces.LIST[piece.kind].has("seat") or Bedding.is_bed(piece.kind)) or Together.where(p).distance_to(piece.pos) > REACH:
+	if p == null or piece == null or not (Pieces.LIST[piece.kind].has("seat") or Bedding.is_bed(piece.kind)) or Together.where(p).distance_to(piece.at()) > REACH:
 		return
 	_leave(peer)
 	var row: Array = rows.get(id, [0, 0])
@@ -294,6 +296,8 @@ func hold(p: Player, delta: float) -> void:
 	var at := piece.pos
 	if p.asleep:
 		at += Vector3(_shift, 0.5, -0.36 if Bedding.for_two(piece.kind) else 0.0).rotated(Vector3.UP, piece.yaw)
+	elif piece.kind == ReefHome.WINDOW:
+		at = ReefFittings.seat_frame(together.world.base, piece).origin       # for one: two don't fit under its glass
 	elif piece.kind in Homely.SEAT_IN or piece.kind in RoomFurniture.SEAT_IN:
 		at = Homely.seat_pose(piece, together.world) + Vector3(_shift, 0, 0).rotated(Vector3.UP, piece.yaw)
 	else:
