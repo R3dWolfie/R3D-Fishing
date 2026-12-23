@@ -201,7 +201,7 @@ static func chute_frame(tier: int) -> ArrayMesh:
 
 ## A bubble window swells sideways once it's through the wall, so two big heads fit side by side.
 static func swell(z: float) -> float:
-	return 1.0 + 0.26 * smoothstep(0.0, 0.34, -z)
+	return 1.0 + 0.228 * smoothstep(0.0, 0.34, -z)
 
 
 ## How far to the side the glass is, `b` round from level. Broad in the shoulders, for wide hats.
