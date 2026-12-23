@@ -451,6 +451,7 @@ func _physics_process(delta: float) -> void:
 				stand_up()
 			else:
 				global_position = Homely.seat_pose(_homely_seat, world)
+		world.together.snug.hold(self, delta)          # to one side, with a friend on the other
 		velocity = Vector3.ZERO
 		_breathe(delta)
 		_get_hungry(delta)
@@ -467,17 +468,19 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("splash", -4.0)
 		if dive.ring == 0:
 			angler.cancel()
-	var move := Vector2.ZERO if frozen else Controls.move_vector()
+	var keys := Vector2.ZERO if frozen else Controls.move_vector()
+	var move := world.together.sweet.steer(self, keys, delta) if not frozen else keys       # taken along by the paw
 	if _pull > 0.0 or swimming and not frozen and not dive.weighted and dive.bell == 0 and _grab_edge(move, surface):
 		_pull_up(delta)
 		_breathe(delta)
 		_get_hungry(delta)
 		return
-	climbing = not frozen and (not swimming or not dive.weighted) and dive.bell == 0 and _climb(move)
+	climbing = not frozen and (not swimming or not dive.weighted) and dive.bell == 0 and _climb(keys)
 	if climbing:
 		pass
 	elif swimming:
-		_swim(move, sunk, delta)
+		if not world.together.sweet.tow(self, delta):
+			_swim(move, sunk, delta)
 		if dive.bell == 0 and not dive.weighted:
 			velocity.y += world.deep.lift(self) * delta      # warm water over the smokers
 			velocity.y += world.springs.lift(self) * delta
@@ -570,7 +573,7 @@ func _walk_deck(ship: Ship, delta: float) -> bool:
 			deck.stand(ship.spec.seats[_ship_seat], ship)
 			Sfx.play("step", -13.0, 0.8)
 		return false
-	var keys := Controls.move_vector()
+	var keys := world.together.sweet.steer_deck(self, ship, Controls.move_vector())
 	var move := Basis(Vector3.UP, yaw - ship.rotation.y) * Vector3(keys.x, 0, keys.y)
 	var before := deck.landed
 	if deck.step(move, jump, Controls.held("sprint"), delta, ship):
@@ -1076,6 +1079,20 @@ func _take_up() -> void:
 		_tell_held()
 
 
+## Both paws free for somebody else's. What was in them comes out again afterwards.
+func rest_paws() -> void:
+	if held + held_item != "hand":
+		held = "hand"
+		held_item = ""
+		angler.cancel()
+		_tell_held()
+
+
+func take_up_again() -> void:
+	if held == "hand" and _slot == Hotbar.now():
+		_take_up()
+
+
 ## With a hammer, or with something in hand that can be put down.
 func building() -> bool:
 	return held == "hammer" or held == "item" and Items.LIST.get(held_item, {}).has("place")
@@ -1162,7 +1179,7 @@ func speak(text: String) -> void:
 
 
 func in_hammock() -> bool:
-	return sitting and (net_hammock or _homely_seat != null and _homely_seat.kind == "hammock")
+	return sitting and (net_hammock or _homely_seat != null and _homely_seat.kind == "hammock") and not world.together.snug.shared(id)
 
 
 ## Sitting where nothing was built: a log by an island fire, a warm spring.
@@ -1182,6 +1199,8 @@ func sit(p: Base.Piece) -> void:
 	var homely := p.kind in Homely.SEAT_IN or p.kind in RoomFurniture.SEAT_IN
 	if homely and not Homely.exit_at(self, p).is_finite():
 		angler.message.emit("Needs room to stand up")
+		return
+	if not world.together.snug.take(self, p):
 		return
 	_homely_seat = p if homely else null
 	sitting = true
@@ -1203,6 +1222,7 @@ func stand_up() -> void:
 		_homely_seat = null
 		sitting = false
 		net_hammock = false
+		world.together.snug.stood()
 		teleport(at)
 
 
@@ -1417,7 +1437,7 @@ func _camera(delta: float) -> void:
 		base += Vector3(drift.x, 0.0, 0.0).rotated(Vector3.UP, yaw) + Vector3.UP * drift.y
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
-	var target_roll := companion.bank * 0.34 if companion != null and companion.mounted else dive.tilt()
+	var target_roll := companion.bank * 0.34 if companion != null and companion.mounted else dive.tilt() + world.together.snug.tilt(self)
 	_ride_roll = lerpf(_ride_roll, target_roll, 1.0 - exp(-6.0 * delta))
 	var lean := ship.view_lean() if ship != null and not frozen else Basis.IDENTITY
 	var much: float = Settings.now.shake

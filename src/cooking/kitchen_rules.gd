@@ -151,6 +151,8 @@ static func spots(p: Base.Piece) -> Array[Vector3]:
 			return [Vector3(-0.43, y, 0), Vector3(0.43, y, 0)]
 		"kitchen":
 			return [Vector3(0.78, y, 0.18)]
+		Picnic.KIND:
+			return Picnic.spots(p)
 		"workbench":
 			return [Vector3(-0.03, 0.959, 0.15)]
 		"sewing":

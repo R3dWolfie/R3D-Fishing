@@ -204,6 +204,7 @@ static func _static_init() -> void:
 	Smores.install(LIST, CROPS, SEED_PRICES)
 	BeeWear.install(LIST)
 	Baking.install(LIST, CROPS, SEED_PRICES)
+	CoupleThings.install(LIST)
 	GrowWords.install(LIST)                 # after every dish exists: what each one does
 	DeepData.install(LIST)
 	DeckData.install_items(LIST)
@@ -325,6 +326,9 @@ static func mesh_of(id: String) -> Mesh:
 
 
 static func _build(id: String) -> ArrayMesh:
+	var given := MeshKit.new()
+	if CoupleLooks.item(given, id):
+		return given.commit()
 	if ShipLooks.ITEMS.has(id):
 		return ShipLooks.item_mesh(id)
 	if SubFittings.of_item(id):

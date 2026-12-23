@@ -157,6 +157,16 @@ Look at a friend who stands close and press **E**.
 
 **Z** waves when you look at a friend and points when you look at anything else. The others see a drop hanging over the spot and a mark on their compass. Friends are on the compass too, with their name and how far they are when you turn to them, and the map says what each of them is doing. A little book or cloud over somebody means they're in their pack or writing.
 
+### For two
+
+Everything here happens only when both say yes. Who may ask you is up to you: Settings, Online, **Sweet gestures**.
+
+- Look at each other and press **E**. It begins with a high five or a hug, and then **E** is for whatever fits the moment: a walk paw in paw after a hug, a kiss on the cheek while you walk, a slow dance by a music box or by a fire in the evening. The other one looks at you and presses **E**, or **X** for not now.
+- Paw in paw, whoever walks goes ahead and the other comes along beside them, over stairs, through doors, on deck and in the water. **X** lets go.
+- Sofas, benches, swings, hammocks and picnic blankets have room for two, and you can sit on the edge of a pier: look down over it and press **E**. Look at whoever sits beside you and **E** leans on them, then shares a blanket. The **Bed for two** is in the Home tab.
+- Hold a **Woven bracelet** (by hand) or a **Heart locket** (workbench), look at somebody and ask whether you belong together: sweethearts, partners or best friends, **R** picks the word. They give you one back. You wear what you were given, find each other by a heart on the compass and the map, and a **Jar of days** gets a paper heart for every day since. **/together** in the chat shows the two of you, the notes you kept, and a way to end it.
+- **Note paper** sticks to beds, doors and chests. If you belong with somebody only they can read it. With an axe in hand, **right mouse** carves your two names in a tree. Five flowers make a bouquet: hold one and press **right mouse**. At night by the water, let **Two paper lanterns** go.
+
 The **Picture box** in the hammer's Home tab takes a picture of everyone in front of it. Press **E**, then you have six seconds to run round. You all keep the picture, in every world: press **E** at a picture frame to hang it up.
 
 ## Ideas

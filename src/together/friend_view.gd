@@ -1,6 +1,7 @@
 class_name FriendView
 ## Where your friends are and what they're doing, in the few words the compass and the map have room for.
 
+const HEART := Color("ff7f98")
 const NEAR := 7                    # on the compass and beside the map at most this many
 const WAYS := ["north", "north east", "east", "south east", "south", "south west", "west", "north west"]
 
@@ -78,6 +79,14 @@ static func asleep(world: World, lying: int, needed: int) -> String:
 	return "%s. %s" % [line, "%s is %s, %s" % [Net.name_of(first.id), doing(world, first), far(world.me.global_position, first.global_position)] if up.size() == 1 else "%d friends are still up" % up.size()]
 
 
+## A small heart, for the one you belong with.
+static func heart(on: CanvasItem, at: Vector2, size: float, c: Color) -> void:
+	var points := PackedVector2Array()
+	for p: Vector2 in Soft.outline(Soft.HEART):
+		points.append(at + Vector2(p.x, -p.y) * size)
+	on.draw_colored_polygon(points, c)
+
+
 # ------------------------------------------------------------------ the compass
 
 static func compass(g: Gauges, at: Vector2, half: float, me: Player) -> void:
@@ -89,6 +98,9 @@ static func compass(g: Gauges, at: Vector2, half: float, me: Player) -> void:
 	var ahead: Player = null
 	var under := at.x
 	var list := others(world).slice(0, NEAR)
+	var mate: Player = world.players.get(world.together.pairs.mate())
+	if mate != null and mate not in list:
+		list.append(mate)             # never too far to be on it
 	list.reverse()                    # the nearest goes on top
 	for p: Player in list:
 		var to := p.global_position - here
@@ -97,8 +109,12 @@ static func compass(g: Gauges, at: Vector2, half: float, me: Player) -> void:
 		var off := wrapf(me.yaw - atan2(-to.x, -to.z), -PI, PI)
 		var spot := at + Vector2(clampf(off / 1.1, -1.08, 1.08) * half, 17)
 		var beat := 1.0 + 0.35 * absf(sin(Clock.now * 5.0)) if world.together.gestures.kind_of(p.id) in [Gestures.WAVE, Gestures.POINT] else 1.0
-		g.draw_circle(spot, 9.0 * beat, UiKit.INK, true, -1.0, true)
-		g.draw_circle(spot, 6.0 * beat, color(p.id), true, -1.0, true)
+		if p == mate:
+			heart(g, spot, 11.5 * beat, UiKit.INK)
+			heart(g, spot, 8.0 * beat, HEART)
+		else:
+			g.draw_circle(spot, 9.0 * beat, UiKit.INK, true, -1.0, true)
+			g.draw_circle(spot, 6.0 * beat, color(p.id), true, -1.0, true)
 		if absf(off) < close:
 			close = absf(off)
 			ahead = p
@@ -125,6 +141,9 @@ static func chart(world: World, chart_: Control, spot: Callable) -> void:
 		var at: Vector2 = spot.call(p.global_position)
 		var title := Net.name_of(p.id)
 		var wide := UiKit.FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		if world.together.pairs.are(Net.my_id(), p.id):
+			heart(chart_, at + Vector2(0, -17), 9.0, UiKit.INK)
+			heart(chart_, at + Vector2(0, -17), 6.0, HEART)
 		var by := at + Vector2(14, 6)
 		if by.x + wide > chart_.size.x - 6.0:
 			by.x = at.x - 14.0 - wide

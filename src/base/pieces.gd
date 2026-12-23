@@ -153,6 +153,7 @@ static func _static_init() -> void:
 	LIST.merge(GrowShelf.PIECES)
 	LIST.merge(SeaAnimals.PIECES)
 	LIST.merge(CafeData.PIECES)
+	LIST.merge(CoupleThings.pieces())
 	Cosy.add_about(LIST)
 
 
@@ -265,7 +266,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if Waterworks.CAPACITY.has(kind):
 		WaterLooks.build(k, kind)
 		return
-	if NeighbourLooks.build(k, kind) or PictureBox.build(k, kind):
+	if NeighbourLooks.build(k, kind) or PictureBox.build(k, kind) or CoupleThings.build(k, kind):
 		return
 	if IsleCraft.build(k, kind) or FindLooks.furniture(k, kind):
 		return

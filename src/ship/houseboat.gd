@@ -164,8 +164,8 @@ static func forget_beds(world: World, owner: String, boats_only: bool) -> void:
 	if boats_only:
 		return
 	for p: Base.Piece in world.base.pieces.values():
-		if p.kind == "bed" and p.data.get("who", "") == owner:
-			p.data.erase("who")
+		if Bedding.is_bed(p.kind) and Bedding.owned(p.data, owner):
+			Bedding.disown(p.data, owner)
 			world.base._tell(p)
 
 

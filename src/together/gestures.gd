@@ -9,7 +9,7 @@ const TIMES := {WAVE: 2.3, POINT: 6.0, PAW: 8.0, CLAP: 0.8, HUG: 2.8, CHEER: 3.4
 const SIGHT := 45.0                # as far as you can point, and see somebody to wave at
 const ARM := 1.68                  # what Critter.wave.x makes of 1
 const CLOSE := 3.4                 # for a high five or a hug, on the host
-const HUG_AT := Vector2(0.40, 0.80)    # where the other stands in a hug: past our right cheek, and ahead
+const HUG_AT := Vector2(0.50, 0.86)    # where the other stands in a hug: past our right cheek, and ahead
 
 var together: Together
 var acts := {}                     # peer -> {kind, other, at, began}
@@ -137,6 +137,12 @@ func _ask(kind: int, other: int, at: Vector3) -> void:
 	_show.rpc(peer, kind, other, at if kind == POINT else Vector3.ZERO, Clock.now)
 
 
+## Host: whoever asks for something else takes their paw down first.
+func lower(peer: int) -> void:
+	if kind_of(peer) == PAW:
+		_show.rpc(peer, NONE, 0, Vector3.ZERO, Clock.now)
+
+
 func send_to(peer: int) -> void:
 	for other: int in acts:
 		if kind_of(other) in [PAW, POINT]:
@@ -202,8 +208,7 @@ static func drop_mesh() -> ArrayMesh:
 static func heart_mesh() -> ArrayMesh:
 	if _heart_mesh == null:
 		var k := Soft.new()
-		k.heart(Vector3.ZERO, 0.045, MeshKit.glow(Color.WHITE, 0.25))
-		k.heart(Vector3(0, 0, 0.006), 0.045, MeshKit.glow(Color.WHITE, 0.25), Basis(Vector3.UP, PI))
+		CoupleLooks.heart(k, Vector3.ZERO, 0.052, MeshKit.glow(Color.WHITE, 0.25))
 		_heart_mesh = k.commit()
 	return _heart_mesh
 
@@ -342,7 +347,8 @@ func _physics_process(delta: float) -> void:
 		me.yaw = lerp_angle(me.yaw, atan2(-flat.x, -flat.z), 1.0 - exp(-7.0 * delta))
 	if act.kind == HUG and me.boat() == null and not me.sitting and not me.swimming:
 		var dir: Vector3 = act.get_or_add("dir", flat.normalized())
-		var from := dir.cross(Vector3.UP) * HUG_AT.x + dir * HUG_AT.y
+		var beside := hug_at(me, q)
+		var from := dir.cross(Vector3.UP) * beside.x + dir * beside.y
 		me.yaw = lerp_angle(me.yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-12.0 * delta))
 		var step := (flat - from).limit_length(1.4) * (1.0 - exp(-4.0 * delta))
 		if not me.test_move(me.global_transform, step):
@@ -390,6 +396,17 @@ static func shape(kind: int, t: float, up := 0.0) -> Array:
 	return out
 
 
+## The same for these two: as far apart as their heads are wide, so cheek lies on cheek.
+func hug_at(a: Player, b: Player) -> Vector2:
+	var ca := Sweet.body_of(a)
+	var cb := Sweet.body_of(b)
+	var way := Vector3(HUG_AT.x, 0, -HUG_AT.y).normalized()
+	var near := 0.90
+	var head := ClosePose.head_place(Vector3(0.06, 0, 0), Vector3(0, 0, 0.22))
+	var there := Transform3D(Basis(Vector3.UP, PI), way * near) * head
+	return HUG_AT.normalized() * minf(near + ClosePose.room_for(ca, head, cb, there, -way, 0.05), 1.5)
+
+
 func _want(p: Player) -> Array:
 	var kind := kind_of(p.id)
 	var out := REST
@@ -403,6 +420,8 @@ func _want(p: Player) -> Array:
 	elif together.signs.kind_of(p.id) == BusySigns.CRANKING or p.local and absf(Clock.now - together.signs.turned) < 0.5:
 		var round_ := Clock.now * 7.0 + p.id % 7
 		out = [Vector3(1.15 + 0.30 * sin(round_), 0.45, 0.35), Vector3(-0.10 + 0.30 * sin(round_ + 0.4), 0.0, 0.1), -0.08 + 0.05 * cos(round_), 0.0, 0.0]
+	if kind == NONE and together.sweet.asking(p.id) != Sweet.NONE:
+		out = Sweet.ask_shape(together.sweet.asking(p.id), age(together.sweet.asks[p.id]))
 	if together.hand_over.arm(p.id):
 		out = out.duplicate()
 		out[1] = Vector3(0.34, 0.12, 0.35)

@@ -16,6 +16,9 @@ func _ready() -> void:
 
 func say(text: String) -> void:
 	text = text.strip_edges().replace("\n", " ").left(MOST)
+	if text.to_lower() == "/together" and Net.active and Net._world.me != null:
+		Net._world.me.hands.wants_panel.emit("pair", 0)        # the two of you, on our own screen
+		return
 	if text and Net.active:
 		_say.rpc_id(1, text)
 
@@ -89,7 +92,7 @@ func command(id: int, line: String) -> void:
 				await get_tree().create_timer(1.5).timeout
 				whisper(id, "That's not it")
 		"help":
-			whisper(id, "/list  /me something" + ("  /say  /kick name  /ban name  /unban name  /rule name value  /time 0-24  /give name item amount  /tp name name  /admin name  /save" if Net.is_admin(id) else ""))
+			whisper(id, "/list  /me something  /together" + ("  /say  /kick name  /ban name  /unban name  /rule name value  /time 0-24  /give name item amount  /tp name name  /admin name  /save" if Net.is_admin(id) else ""))
 		"list":
 			var names: Array = Net.roster.keys().map(func(p: int) -> String: return Net.name_of(p))
 			whisper(id, "%d of %d: %s" % [names.size(), Net.settings.max_players, ", ".join(names)])

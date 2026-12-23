@@ -530,6 +530,8 @@ func _handed(giver: int, taker: int, item: String, n: int) -> void:
 	var to: Player = together.world.players.get(taker)
 	if from == null or to == null:
 		return
+	if item.begins_with(CoupleThings.BOUQUET) and DisplayServer.get_name() != "headless":
+		together.gestures.burst((from.global_position + to.global_position) * 0.5 + Vector3.UP * 1.6, true)
 	if from.local:
 		together.noted.emit("%s took %s" % [Net.name_of(taker), words(item, n)])
 		Sfx.play("pickup", -10.0, 0.92)

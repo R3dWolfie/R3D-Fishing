@@ -12,6 +12,10 @@ static func fill(panel: Panels) -> void:
 		return
 	var who := Net.name_of(panel.id)
 	var col := panel._window("Something for %s" % who)
+	if panel.world.together.pairs.are(Net.my_id(), panel.id):
+		var ours := UiKit.button("The two of you, together %s" % Pairs.day_words(Pairs.days(int(Pairs.mine().since))), Color("c9707c"))
+		col.add_child(ours)
+		ours.pressed.connect(func() -> void: panel.open("pair"))
 	var list := panel._list(col)
 	var things := offers()
 	if things.is_empty():

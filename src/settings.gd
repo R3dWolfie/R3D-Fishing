@@ -72,6 +72,7 @@ const ROWS := [
 	{"key": "mic_gate", "page": "Online", "name": "Ignore sounds below", "kind": "slider", "base": 0.25, "low": 0.0, "high": 1.0, "step": 0.05, "show": "%d%%", "times": 100.0, "about": "For Always on: keeps fans and keyboards out. Set it a little above where the bar below sits when you're quiet"},
 	{"key": "chat", "page": "Online", "name": "Chat", "kind": "toggle", "base": true, "about": "What people write, in the corner"},
 	{"key": "bubbles", "page": "Online", "name": "Words over heads", "kind": "toggle", "base": true, "about": "What people write also shows above them"},
+	{"key": "close", "page": "Online", "name": "Sweet gestures", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may ask you to hold paws, dance, lean on you or kiss your cheek. Nothing happens until you say yes"},
 	{"key": "names", "page": "Online", "name": "Names over heads", "kind": "toggle", "base": true, "about": "Who is who"},
 	{"key": "hide_addresses", "page": "Online", "name": "Hide addresses", "kind": "toggle", "base": false, "about": "For streaming and recording: never shows your address or a server's"},
 ]

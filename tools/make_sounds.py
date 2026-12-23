@@ -526,3 +526,50 @@ def cafe():
 
 
 cafe()
+
+
+def couple():
+    """A shy question, a kiss on the cheek, and a slow waltz for two."""
+    r = np.random.default_rng(31)
+    x = t(0.62); shy = np.zeros(len(x))
+    for at, hz, loud in ((0.0, 659.3, 0.8), (0.13, 784.0, 1.0)):
+        y = t(0.46); i = int(SR * at)
+        shy[i:i + len(y)] += loud * (np.sin(2 * np.pi * hz * y) + 0.16 * np.sin(4 * np.pi * hz * y)) * np.minimum(1, y / 0.018) * np.exp(-y / 0.12)
+    save("ask", shy, 0.34)
+    x = t(0.55)
+    # Lips: a tiny drawn breath, a soft pop, and a warm note under it.
+    draw = 0.16 * band(r.uniform(-1, 1, len(x)), 1800, 5200) * np.sin(np.pi * np.minimum(1, x / 0.10)) ** 2
+    pop = np.zeros(len(x)); y = t(0.10); i = int(SR * 0.10)
+    pop[i:i + len(y)] = sweep(y, 1150, 520) * env(y, 0.001, 0.014) + 0.35 * band(r.uniform(-1, 1, len(y)), 900, 4200) * env(y, 0.001, 0.009)
+    glow = np.zeros(len(x)); y = t(0.40); i = int(SR * 0.13)
+    glow[i:i + len(y)] = 0.30 * (np.sin(2 * np.pi * 523.3 * y) + 0.7 * np.sin(2 * np.pi * 784 * y)) * np.minimum(1, y / 0.03) * np.exp(-y / 0.10)
+    save("kiss", draw + pop + glow, 0.40)
+
+    # Sixteen bars of three, 0.6 s a beat, at half the rate: it plays softly and far away.
+    rate = SR // 2
+    beat = int(rate * 0.6)
+    long = beat * 48
+    tune = np.zeros(long)
+    def pluck(start, midi, loud, ring, soft=0.22):
+        y = np.arange(int(rate * ring * 5)) / rate
+        hz = 440.0 * 2 ** ((midi - 69) / 12)
+        n = (np.sin(2 * np.pi * hz * y) + soft * np.sin(4 * np.pi * hz * y) + 0.07 * np.sin(6 * np.pi * hz * y)) * np.minimum(1, y / 0.012) * np.exp(-y / ring)
+        np.add.at(tune, (int(start * beat) + np.arange(len(y))) % long, loud * n)
+    chords = [(48, 64, 67), (45, 60, 64), (41, 57, 60), (43, 59, 62), (48, 64, 67), (52, 59, 67), (41, 57, 65), (43, 59, 65),
+              (45, 60, 64), (52, 59, 64), (41, 57, 60), (48, 60, 64), (50, 57, 65), (43, 59, 65), (48, 60, 64), (48, 64, 67)]
+    for bar, (low, mid, high) in enumerate(chords):
+        pluck(bar * 3, low, 0.50, 0.62, 0.35)
+        for b in (1, 2):
+            pluck(bar * 3 + b, mid, 0.17, 0.34)
+            pluck(bar * 3 + b, high, 0.15, 0.34)
+    air = [(0, 76), (2, 79), (3, 81), (5, 79), (6, 77), (7, 76), (8, 74), (9, 71), (12, 76), (14, 79), (15, 83), (17, 81), (18, 84), (20, 81), (21, 79),
+           (24, 81), (26, 84), (27, 83), (29, 79), (30, 77), (31, 79), (32, 81), (33, 79), (36, 77), (37, 76), (38, 74), (39, 74), (40, 77), (41, 71), (42, 72)]
+    for at, midi in air:
+        pluck(at + r.uniform(-0.02, 0.02) if at else 0, midi, 0.42, 0.46, 0.15)
+    tune = tune / np.max(np.abs(tune)) * 0.5
+    with wave.open(str(OUT / "slow_dance.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes((tune * 32767).astype("<i2").tobytes())
+
+
+couple()

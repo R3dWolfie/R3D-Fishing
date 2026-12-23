@@ -1723,16 +1723,16 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			d["species"] = posmod(int(with.get("species", 0)), FishDB.LIST.size())
 		"sleep":
 			var nap: Variant = with.get("nap", false)
-			if p.kind != "bed" or nap is not bool or who.eye().distance_squared_to(p.pos) > Builder.REACH * Builder.REACH:
+			if not Bedding.is_bed(p.kind) or nap is not bool or who.eye().distance_squared_to(p.pos) > Builder.REACH * Builder.REACH:
 				if nap is bool and nap:
 					_wake.rpc_id(peer)
 				return
 			var owner := Net.name_of(peer)
 			for other: Piece in pieces.values():
-				if other != p and other.kind == "bed" and other.data.get("who", "") == owner:
-					other.data.erase("who")
+				if other != p and Bedding.is_bed(other.kind) and Bedding.owned(other.data, owner):
+					Bedding.disown(other.data, owner)
 					_tell(other)
-			d["who"] = owner
+			Bedding.claim(p, owner)
 			Houseboat.forget_beds(world, owner, true)
 			if nap and Clock.is_night():
 				sleepers[peer] = id
@@ -2624,6 +2624,11 @@ func _model(p: Piece) -> void:
 				add_child(root)
 				_dress(p)
 				return
+			if p.kind == Picnic.KIND:
+				Picnic.furnish(self, p, root)
+				add_child(root)
+				_dress(p)
+				return
 			if p.kind == FarmStand.KIND:
 				FarmStandLooks.furnish(self, p, root, body)
 				add_child(root)
@@ -3091,6 +3096,8 @@ func _dress(p: Piece) -> void:
 			PetFish.dress_tank(self, p, _swim)
 		PictureBox.KIND:
 			PictureBox.dress(self, p)
+		Bedding.TWO, CoupleThings.HEARTS:
+			CoupleThings.dress(p, world)
 	if is_store(p.kind) or is_machine(p.kind) or TidyData.PIECES.has(p.kind):
 		TidyLooks.dress(self, p)
 	if is_machine(p.kind):

@@ -130,6 +130,32 @@ if [ "${2%%:*}" = seapower ]; then
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
+if [ "${2%%:*}" = couple ]; then
+	# Two people who are fond of each other: paw in paw, noses, seats, dancing, what they leave: tools/shots.sh /folder couple[:name,name]
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	run_couple() {
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 170 nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/couple_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$1" >"$tmp/log" 2>&1 || { cat "$tmp/log"; return 1; }
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then return 1; fi
+	}
+	if [ "$2" = couple ]; then
+		run_couple asks,walk,walk_own,kiss,own_nose
+		run_couple walk_looks,seats
+		run_couple lean,blanket,lean_own,edge,bed
+		run_couple dance,dance_own,float
+		run_couple things,worn,jar,picnic,note
+		run_couple carve,lanterns,keep,page,hearts
+		run_couple ears,boat
+	else
+		run_couple "${2#couple:}"
+	fi
+	exit 0
+fi
 if [ "$2" = firsthour ]; then
 	# A new player's first hour, from the title on, on a fresh data folder: tools/shots.sh /folder firsthour [name,name]
 	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done

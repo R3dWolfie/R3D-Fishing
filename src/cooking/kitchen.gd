@@ -464,7 +464,7 @@ func _reach(peer: int, p: Base.Piece, lane: String, spot := -1) -> bool:
 	if lane in CafeData.LANES:
 		return base.world.cafe.near(peer, p, lane, spot)
 	var who: Player = base.world.players.get(peer)
-	if who == null or p == null or who.swimming or who.sitting:
+	if who == null or p == null or who.swimming or who.sitting and not Picnic.is_one(p.kind):
 		return false
 	var local := Vector3.ZERO
 	match lane:

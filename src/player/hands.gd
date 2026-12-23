@@ -243,6 +243,8 @@ func _physics_process(delta: float) -> void:
 		_place_things()
 	if prompt.is_empty() and player.near_ladder() and not player.climbing:
 		prompt = "Space  Climb"
+	if prompt.is_empty() and player.world.together.snug.edge_hands(self):
+		return
 	# Only until you've looked, and again when there's a new one.
 	# Not before the first fish is sold: until then the rod is for casting.
 	if prompt.is_empty() and player.held == "rod" and Save.rods.size() > Save.tally.get("rods_seen", 0) and not player.swimming and player.angler.state == Angler.State.IDLE and float(Save.tally.get("sold", 0)) > 0.0:
@@ -255,6 +257,9 @@ func _physics_process(delta: float) -> void:
 
 ## The line above the hotbar. Left mouse uses what you hold, right mouse has choices for it.
 func _held_keys() -> String:
+	var ours := player.world.together.keys(player)
+	if ours:
+		return ours
 	match player.held:
 		"rod":
 			if not player.can_fish_in_water() or not player.can_fish_aboard():
@@ -545,6 +550,7 @@ func _brush(piece: Base.Piece) -> void:
 
 func get_up() -> void:
 	player.asleep = false
+	player.world.together.snug.stood()
 	player.world.base.ask(player.bed_id, "get_up")
 
 
@@ -720,6 +726,8 @@ func _use_piece(p: Base.Piece) -> bool:
 				_say("Soft")
 		Keepsakes.KIND:
 			Keepsakes.use(self, p, go)
+		CoupleThings.HEARTS:
+			player.world.together.pairs.jar_hands(self, p, go)
 		"tall_clock":
 			prompt = Cosy.clock_words(Clock.part())
 		"chair", "rocking_chair", "bench", "stool", "tide_stool":
@@ -744,11 +752,13 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  Take %d fish" % room if room else ("Your tackle box is full" if n else "Nothing in the trap yet")
 			if go and room:
 				base.ask(p.id, "empty", {"n": room})
-		"bed":
+		"bed", Bedding.TWO:
 			prompt = "E  Sleep" if Clock.is_night() else "E  Wake up here from now on"
 			prompt += "\n" + Cosy.line(Cosy.of_bed(base, p))
 			if go:
 				var nap := Clock.is_night()
+				if nap and not player.world.together.snug.take(player, p):
+					return true
 				if nap:
 					player.asleep = true
 					player.bed_id = p.id

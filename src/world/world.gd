@@ -155,7 +155,8 @@ func _ready() -> void:
 	base.woke_up.connect(func() -> void:
 		if me != null:
 			Cosy.woke(me)
-			me.asleep = false)
+			me.asleep = false
+			together.snug.stood())
 	Net.started.connect(_on_started)
 	Net.ended.connect(_on_ended)
 	Net.roster_changed.connect(_sync_players)
@@ -536,8 +537,8 @@ func _tell_day(day: int) -> void:
 
 func _spawn_point(id: int) -> Vector3:
 	for p: Base.Piece in base.pieces.values():
-		if p.kind == "bed" and p.data.get("who", "") == Net.name_of(id):
-			return p.pos + Basis(Vector3.UP, p.yaw) * Vector3(0, 0.9, 0)
+		if Bedding.is_bed(p.kind) and Bedding.owned(p.data, Net.name_of(id)):
+			return Bedding.wake_at(p, Net.name_of(id))
 	var afloat := Houseboat.bed_spot(self, Net.name_of(id))
 	if afloat.is_finite():
 		return afloat

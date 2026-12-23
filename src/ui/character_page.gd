@@ -695,6 +695,8 @@ func _refresh() -> void:
 						row.status.text = "A gift from %s" % NeighbourPeople.PEOPLE[piece.neighbour].name
 					elif piece.has("islander"):
 						row.status.text = "A letter from %s" % IsleStories.PEOPLE[piece.islander].name
+					elif piece.has("keepsake"):
+						row.status.text = "From somebody you belong with"
 					else:
 						var trophy: Dictionary = Wardrobe.TROPHIES[piece.trophy]
 						row.status.text = "%s\n%s" % [trophy.about, _progress(trophy)]
@@ -724,6 +726,8 @@ func _refresh_fitting() -> void:
 			_details.text = "A gift from %s" % NeighbourPeople.PEOPLE[viewed.neighbour].name
 		elif viewed.has("islander"):
 			_details.text = "In a letter from %s" % IsleStories.PEOPLE[viewed.islander].name
+		elif viewed.has("keepsake"):
+			_details.text = "Give each other a bracelet or a locket"
 		elif viewed.has("trophy"):
 			_details.text = Wardrobe.TROPHIES[viewed.trophy].name
 		elif can_buy and Save.money < int(piece.price):

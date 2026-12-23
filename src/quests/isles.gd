@@ -418,8 +418,9 @@ func _tick_visits() -> void:
 func _visit_beds() -> Dictionary:
 	var out := {}
 	for bed: Base.Piece in world.base.pieces.values():
-		if bed.kind == "bed" and bed.data.has("who") and not out.has(bed.data.who):
-			out[bed.data.who] = bed.pos + Basis(Vector3.UP, bed.yaw) * Vector3(0, 0.9, 0)
+		for key: String in ["who", "who2"]:
+			if Bedding.is_bed(bed.kind) and bed.data.has(key) and not out.has(bed.data[key]):
+				out[bed.data[key]] = Bedding.wake_at(bed, bed.data[key])
 	return out
 
 

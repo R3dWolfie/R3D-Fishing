@@ -14,11 +14,14 @@ var _look_back := -1
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	# It ends above the line in the middle that says what a key does, so a long one never runs into it.
+	anchor_top = 0.6
+	anchor_bottom = 0.6
+	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	offset_left = 24
-	offset_top = -470
+	offset_top = -300
 	offset_right = 500
-	offset_bottom = -170
+	offset_bottom = 0
 	alignment = BoxContainer.ALIGNMENT_END
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -125,10 +128,21 @@ func _on_key(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var n := _lines.get_child_count()
-	for i in n:
+	var high := 0.0
+	# Between the big words in the upper half and the line that says what a key does. Long lines
+	# push the oldest out. While you write there's more to look back on.
+	var tall := get_viewport_rect().size.y
+	var room := tall * 0.6 - 140.0 if writing else tall * 0.3 - 40.0
+	for i in range(n - 1, -1, -1):
 		var l: Control = _lines.get_child(i)
-		l.set_meta("left", l.get_meta("left") - delta)
-		l.visible = i >= n - SHOWN and (writing or l.get_meta("left") > 0.0)
+		# Behind a window nobody reads it, and over one it's in the way: it waits.
+		var window := Controls.menu_open and not writing
+		if not window:
+			l.set_meta("left", l.get_meta("left") - delta)
+		l.visible = i >= n - SHOWN and not window and (writing or l.get_meta("left") > 0.0)
+		if l.visible:
+			high += l.get_combined_minimum_size().y
+			l.visible = high <= room or i == n - 1
 		l.modulate.a = 1.0 if writing else clampf(l.get_meta("left"), 0.0, 1.0)
 	if not writing and not Controls.menu_open and Controls.tapped("chat"):
 		start.call_deferred()

@@ -3,7 +3,7 @@ class_name Cookbook
 
 const FIELDS := ["kitchen_learned", "kitchen_payment"]
 const PIECES := ["stove", "chopping_board", "dinner_table", "long_stove"] + Baking.PIECES
-const SURFACES := ["table", "dinner_table", "kitchen", "workbench", "sewing", "solder_bench"]
+const SURFACES := ["table", "dinner_table", "kitchen", "workbench", "sewing", "solder_bench", Picnic.KIND]
 const FOODS := {
 	"potato": Color("e5ba78"), "tomato": Color("eb6547"), "pumpkin": Color("ffa04c"),
 	"carrot": Color("f78143"), "pea": Color("9ac555"), "glowcap": Color("b994e9"),

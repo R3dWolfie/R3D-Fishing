@@ -160,7 +160,7 @@ static func _slept_in(player: Player) -> Dictionary:
 		if bed != null and bed.kind == "bed":
 			return of_cabin(ship.cabin, bed)
 	var p: Base.Piece = player.world.base.pieces.get(player.bed_id)
-	if p == null or p.kind != "bed" or player.global_position.distance_to(p.pos) > 3.0:
+	if p == null or not Bedding.is_bed(p.kind) or player.global_position.distance_to(p.pos) > 3.0:
 		return {"room": false, "have": {}}
 	_seen.erase(p.id)
 	return of_bed(player.world.base, p)
@@ -254,7 +254,7 @@ const ABOUT := {
 	"frog_pond": "A frog lives here",
 }
 ## Added to what the bed already says.
-const MORE := {"bed": "A cosy room leaves you well rested: slower to get hungry and thirsty"}
+const MORE := {"bed": "A cosy room leaves you well rested: slower to get hungry and thirsty", Bedding.TWO: "A cosy room leaves you well rested"}
 
 
 ## Pieces merged in from a const list are read-only, so each gets its own copy.

@@ -189,6 +189,8 @@ func _show() -> void:
 		"map": _map()
 		"give": GivePage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
+		"pair": PairPage.fill(self)
+		"note": LoveNotes.page(self)
 		"letters":
 			var letters := _list(_window("Letters"))
 			IsleLetters.fill(letters, world.isles, id)

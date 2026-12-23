@@ -19,6 +19,12 @@ var gestures := Gestures.new()
 var landing := LandingHelp.new()
 var signs := BusySigns.new()
 var pictures := PictureBox.new()
+var sweet := Sweet.new()           # paw in paw, a kiss, a dance: two people who are fond of each other
+var snug := Snug.new()             # two on one seat
+var pairs := Pairs.new()           # and who belongs together
+var notes := LoveNotes.new()
+var carvings := Carvings.new()
+var lanterns := WishLanterns.new()
 var _pressed := -1.0               # how long E has been down on a friend, -1 when it isn't
 var _press_on := 0
 var _done := false                 # this press has had its effect
@@ -33,21 +39,34 @@ func _ready() -> void:
 	landing.name = "Landing"
 	signs.name = "Signs"
 	pictures.name = "Pictures"
-	for part: Node in [hand_over, gestures, landing, signs, pictures]:
+	sweet.name = "Sweet"
+	snug.name = "Snug"
+	pairs.name = "Pairs"
+	notes.name = "Notes"
+	carvings.name = "Carvings"
+	lanterns.name = "Lanterns"
+	for part: Node in [hand_over, gestures, landing, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns]:
 		part.set("together", self)
 		add_child(part)
 
 
 func reset() -> void:
 	hand_over.journal = {}
+	pairs.reset()
+	notes.reset()
+	carvings.reset()
 
 
 func save_state() -> Dictionary:
-	return {"hands": hand_over.save_state()}
+	return {"hands": hand_over.save_state(), "pairs": pairs.save_state(), "notes": notes.save_state(), "carvings": carvings.save_state()}
 
 
 func load_state(data: Variant) -> void:
-	hand_over.load_state(data.get("hands") if data is Dictionary else null)
+	var state: Dictionary = data if data is Dictionary else {}
+	hand_over.load_state(state.get("hands"))
+	pairs.load_state(state.get("pairs"))
+	notes.load_state(state.get("notes"))
+	carvings.load_state(state.get("carvings"))
 
 
 ## Everything somebody who just came needs to see what's going on.
@@ -55,6 +74,12 @@ func send_to(peer: int) -> void:
 	hand_over.send_to(peer)
 	gestures.send_to(peer)
 	landing.send_to(peer)
+	snug.send_to(peer)
+	sweet.send_to(peer)
+	pairs.send_to(peer)
+	notes.send_to(peer)
+	carvings.send_to(peer)
+	lanterns.send_to(peer)
 
 
 ## Whoever comes later wants to know where the others are.
@@ -123,18 +148,51 @@ func hands(h: Hands, delta: float) -> bool:
 		return false
 	gestures.keys(p)
 	var other := p.angler.state in [Angler.State.FIGHT, Angler.State.CHARGE, Angler.State.FLY]
-	if world.players.size() < 2 or other:
+	if other:
 		_pressed = -1.0
 		return false
+	if world.players.size() < 2:
+		_pressed = -1.0
+		return _leave_behind(h, delta)
+	if sweet.hands(h, delta):
+		return true
 	if landing.hold(h, delta):
 		return true
 	if hand_over.holding(h, delta):
 		return true
 	var friend := friend_at(p)
+	if friend == null and h.aimed_piece() == null:
+		friend = sweet.still_here(p)
+		_aim = Vector2(0, 1.0)
 	if friend == null:
 		_pressed = -1.0
-		return false
-	return _with(h, friend, delta)
+		return _leave_behind(h, delta)
+	return _with(h, friend, delta) or _leave_behind(h, delta)
+
+
+## Nobody to look at: notes, two names in a tree, lanterns, flowers in a bunch, a picnic.
+func _leave_behind(h: Hands, delta: float) -> bool:
+	var p := h.player
+	if snug.meal(h, delta) or notes.hands(h, delta) or carvings.hands(h, delta) or lanterns.hands(h, delta):
+		return true
+	if p.held == "item" and p.held_item in Items.FLOWERS and not p.sitting and Controls.tapped("pick_piece") and CoupleThings.flowers_in_pack() >= CoupleThings.BUNCH:
+		var made := CoupleThings.tie(p.held_item)
+		if made:
+			p.hold_item(made)
+			noted.emit("Five flowers and a ribbon")
+			Sfx.play("pickup", -8.0, 1.25)
+		return true
+	return false
+
+
+## The line above the hotbar for what's ours to do with the thing in hand.
+func keys(p: Player) -> String:
+	for line: String in [sweet.keys(p), notes.keys(p), carvings.keys(p), lanterns.keys(p)]:
+		if line:
+			return line
+	if p.held == "item" and p.held_item in Items.FLOWERS and CoupleThings.flowers_in_pack() >= CoupleThings.BUNCH:
+		return "LMB  Plant in loose earth    RMB  Tie a bouquet"
+	return ""
 
 
 func _with(h: Hands, friend: Player, delta: float) -> bool:
@@ -175,6 +233,8 @@ func _with(h: Hands, friend: Player, delta: float) -> bool:
 		return false
 	if p.dive.ring == 0 and friend.dive.ring > 0:
 		return false                      # E holds on to their ring
+	if pairs.offer_hands(h, friend):
+		return true
 	var mine := p.held_item if p.held == "item" else ""
 	if HandOver.givable(mine) and HandOver.has(mine) > 0:
 		var all := HandOver.most(mine)
@@ -184,6 +244,14 @@ func _with(h: Hands, friend: Player, delta: float) -> bool:
 		match _press(friend.id, delta):
 			1: hand_over.offer(p, mine, 1)
 			2: hand_over.offer(p, mine, all)
+	elif gestures.kind_of(p.id) == Gestures.PAW and gestures.acts[p.id].other == friend.id:
+		h.prompt = "Paw up to %s, for a high five or a hug" % who
+		h.keys = "X  Put it down"
+		if Controls.tapped("interact") or Controls.tapped("take_down"):
+			gestures.ask(Gestures.PAW, friend.id)
+		return true
+	elif sweet.offer_hands(h, friend):
+		return true
 	else:
 		h.prompt = "E  Hold up a paw to %s" % who
 		h.keys = "RMB  Give something"
@@ -221,7 +289,7 @@ func draw(p: Player, critter: Critter, delta: float) -> bool:
 	if Net.dedicated:
 		return false
 	gestures.pose(p, critter, delta)
-	var full := hand_over.draw(p, critter, delta) or gestures.full(p.id)
+	var full := hand_over.draw(p, critter, delta) or gestures.full(p.id) or sweet.full(p)
 	if full:
 		(p.view_rod if p.local else p._rod).visible = false
 	return full
@@ -229,7 +297,7 @@ func draw(p: Player, critter: Critter, delta: float) -> bool:
 
 ## Nothing for this body to do but stand there.
 func idle(peer: int) -> bool:
-	return not hand_over.arm(peer) and landing.helpers.is_empty() and signs.kind_of(peer) != BusySigns.CRANKING \
+	return not hand_over.arm(peer) and sweet.asking(peer) == Sweet.NONE and landing.helpers.is_empty() and signs.kind_of(peer) != BusySigns.CRANKING \
 		and not (peer == Net.my_id() and absf(Clock.now - signs.turned) < 0.5)
 
 
@@ -238,6 +306,7 @@ func paws(view: Paws, who: Player, want: Array[Vector3], sure: Array) -> void:
 	hand_over.paws(want)
 	landing.paws(want)
 	gestures.paws(view, who, want, sure)
+	sweet.paws(view, who, want, sure)
 
 
 ## Somebody landed a fish: everyone hears it from the host and sees it held up.
