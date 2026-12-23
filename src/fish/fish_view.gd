@@ -17,6 +17,8 @@ var _want := 0.0
 var _phase := randf() * TAU
 var _facing := Vector3.FORWARD
 var stride := 1              # far fish move every few frames; the shoal sets it
+var bait := Vector3.INF      # the hook it has its mouth on, or nearly
+var _shift := Vector3.ZERO   # from its middle to where we draw it because of that
 var _held := 0.0
 var _count := 0
 
@@ -82,10 +84,12 @@ func _process(delta: float) -> void:
 		delta = _held
 		_held = 0.0
 		_count = 0
-	var before := position
-	position = target if pinned else position.lerp(target, 1.0 - exp(-9.0 * delta))
-	var moved := (position - before) / maxf(delta, 0.0001)
+	var before := position - _shift
+	var middle := target if pinned else before.lerp(target, 1.0 - exp(-9.0 * delta))
+	var moved := (middle - before) / maxf(delta, 0.0001)
 	var speed := moved.length()
+	var close := _reach_for_bait(middle, delta)
+	position = middle + _shift
 	_phase += delta * (4.0 + speed * 3.0)
 	set_instance_shader_parameter("swim_phase", _phase)
 	if _act:
@@ -101,9 +105,28 @@ func _process(delta: float) -> void:
 			set_instance_shader_parameter("split", s)
 			if not FishDB.get_species(species).glow:
 				_light.light_energy = 0.25 + 1.5 * s
-	if speed > 0.15:
-		_facing = _facing.slerp(moved / speed, 1.0 - exp(-6.0 * delta)).normalized()
+	if speed > 0.15 or close > 0.5:
+		var ahead := moved / speed if close <= 0.5 else (bait - position).normalized() * Vector3(1.0, 0.4, 1.0)
+		if ahead.length_squared() > 0.5:
+			_facing = _facing.slerp(ahead, 1.0 - exp(-6.0 * delta)).normalized()
 		var flat := _facing
 		flat.y = clampf(flat.y, -0.7, 0.7)
 		if Vector2(flat.x, flat.z).length() > 0.05:
 			basis = Basis.looking_at(flat).scaled(scale)
+
+
+## The host says where the middle of a fish is. On a hook, or having a nibble at it, the
+## mouth belongs there and the rest of the fish behind it. Returns how busy it is with it.
+func _reach_for_bait(middle: Vector3, delta: float) -> float:
+	var want := Vector3.ZERO
+	var close := 0.0
+	if bait.is_finite():
+		var half := scale.z * 0.44
+		if pinned:
+			want = -_facing * half
+		else:
+			half = scale.z * 0.53         # only the lips touch it, on a hook it's in the mouth
+			close = 1.0 - smoothstep(half * 0.6, half + 1.0, middle.distance_to(bait))
+			want = (bait - middle - _facing * half + (middle - bait) * 0.5) * close
+	_shift = _shift.lerp(want, 1.0 - exp(-8.0 * delta)) if want != Vector3.ZERO or _shift.length_squared() > 0.0001 else Vector3.ZERO
+	return close

@@ -110,6 +110,8 @@ Now and then somebody rows over: next to your boat while you fish, or to the pie
 
 [Contests and races](docs/RACES.md) has the daily fishing board and courses you can sail, swim or build.
 
+While your line is out a round glass at the side shows the water around your hook, and says why nothing bites. See [The hook glass](docs/FISHING.md#the-hook-glass).
+
 The shop wants one kind of fish each day and pays half again for it. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
 
 Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand and mod crops.
@@ -198,6 +200,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking
     tools/test.sh character        # outfits, achievements, and the Character page
+    tools/test.sh hookcam          # the hook glass: opening, words, where its camera stands, a server without one; --coop with a guest
     tools/test.sh rods             # rod unlocks, fishing traits, saves, and picker
     tools/rods.sh /tmp/rods        # the rod display and picker on a hidden screen
     tools/test.sh ideas            # buying ideas, older saves, menus, sprinklers

@@ -34,6 +34,7 @@ var _race_time: Label
 var _pickups := {}              # item -> {n, label, left}
 var _pickup_box := VBoxContainer.new()
 var steps := FirstSteps.new()
+var hook_glass := HookGlass.new()
 var _stock := {}                # what nearby chests hold, for the cost line, looked up now and then
 var _stock_at := -1000
 
@@ -48,6 +49,8 @@ func _ready() -> void:
 	_gauges.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gauges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauges)
+	hook_glass.hud = self
+	_root.add_child(hook_glass)
 
 	var left := VBoxContainer.new()
 	left.position = Vector2(24, 18)

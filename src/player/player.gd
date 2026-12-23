@@ -105,6 +105,7 @@ var _float := MeshInstance3D.new()
 var _second_float: MeshInstance3D
 var _hook_node := MeshInstance3D.new()
 var _hook_glow := OmniLight3D.new()
+var _bead := MeshInstance3D.new()        # the eye of the hook glass, on everybody's line
 var _view_tool: MeshInstance3D
 var _tool: MeshInstance3D
 var _shown_tool := ""
@@ -347,17 +348,18 @@ func _make_line() -> void:
 	bob.blob(Vector3.ZERO, Vector3(0.16, 0.16, 0.16), Color("ff4b3e"), 4, 7, 0.0, null, Color("ffffff"))
 	bob.rod(Vector3(0, 0.12, 0), Vector3(0, 0.34, 0), 0.025, 0.025, 4, Color("2a2233"))
 	_float.mesh = bob.commit()
-	var lure := MeshKit.new()
-	lure.blob(Vector3.ZERO, Vector3(0.07, 0.1, 0.07), Color("d97b6c"), 4, 5)
-	_hook_shape = lure.commit()
+	_hook_shape = TackleLooks.plain_hook()
 	_hook_node.mesh = _hook_shape
 	_hook_glow.light_color = Color("ffc34d")
 	_hook_glow.omni_range = 5.0
 	_hook_glow.light_energy = 1.6
 	_hook_node.add_child(_hook_glow)
-	for n: MeshInstance3D in [_float, _hook_node]:
+	_bead.mesh = HookView.bead()
+	if local:
+		_bead.layers = HookView.NOT_OURS     # it can't see itself
+	for n: MeshInstance3D in [_float, _hook_node, _bead]:
 		n.material_override = Scenery.material()
-	for n: Node3D in [_line_node, _float, _hook_node]:
+	for n: Node3D in [_line_node, _float, _hook_node, _bead]:
 		n.top_level = true
 		n.visible = false
 		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -1413,6 +1415,7 @@ func _draw_line() -> void:
 	if _second_float != null:
 		_second_float.visible = _float.visible and Rods.LIST[rod_id].get("special", "") == "double"
 	_hook_node.visible = out
+	_bead.visible = out and bobber.y - hook.y > 0.6
 	_line_mesh.clear_surfaces()
 	if _wake != null:
 		_wake.visible = false
@@ -1420,20 +1423,25 @@ func _draw_line() -> void:
 		return
 	_hook_node.global_position = hook
 	var bait := angler.cast_bait if local else fishing_bait
-	if bait != _shown_bait:
-		_shown_bait = bait
+	var shown := -1 if bait == 0 and glow_bait else bait      # glow bait looks like glow bait
+	if shown != _shown_bait:
+		_shown_bait = shown
 		var id := Baits.item(bait)
-		_hook_node.mesh = _hook_shape if id.is_empty() else Items.mesh_of(id)
+		_hook_node.mesh = TackleLooks.plain_hook(shown < 0) if id.is_empty() else Items.mesh_of(id)
 		_hook_node.scale = Vector3.ONE * (1.0 if id.is_empty() else 0.42)
 	if bait > 0:
 		_hook_node.rotation.z = sin(Clock.now * 4.3) * 0.32
 		_hook_node.rotation.y = Clock.now * 1.8
+	else:
+		_hook_node.rotation.z = sin(Clock.now * 1.9) * 0.2
+		_hook_node.rotation.y = Clock.now * 0.6
 	_hook_glow.visible = glow_bait or Baits.item(bait) == DeepData.LURE
 	var dunk := 0.0
 	if line == Line.BITE:
 		dunk = 0.35 + 0.12 * sin(Time.get_ticks_msec() * 0.03)
 	_float.global_position = bobber - Vector3(0, dunk, 0)
 	var tip := rod_tip()
+	_bead.global_position = hook + (Vector3.UP * 0.45 if line != Line.FIGHT else (tip - hook).normalized() * 0.6)
 	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	if line == Line.FIGHT:
 		var slack := 1.0 - smoothstep(0.12, 0.52, tension)

@@ -49,6 +49,35 @@ if [ "$name" = tidy ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = hookcam ]; then
+	# Alone, then a server with nobody at it, which must have no glass. With --coop a host and
+	# a guest instead (use the co-op lock).
+	bad=0
+	if [ "${1:-}" = --coop ]; then
+		run_pair() {
+			timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/hookcam.tscn -- --save="$tmp/$1.json" --role="$1" >"$tmp/$1.log" 2>&1
+		}
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		run_pair host & host=$!
+		run_pair guest || bad=1
+		wait "$host" || bad=1
+		for role in host guest; do
+			echo "== hookcam, $role"
+			grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log"
+			if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+		done
+		exit "$bad"
+	fi
+	for role in solo server; do
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		at=; if [ "$role" = server ]; then at="--server=$tmp/server"; mkdir "$tmp/server"; printf '{"port": 24689}' >"$tmp/server/server.json"; fi
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/hookcam.tscn -- --save="$tmp/$role.json" $at "$@" >"$tmp/$role.log" 2>&1 || bad=1
+		echo "== hookcam, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^ +at:' "$tmp/$role.log" | grep -vE 'still in use|leaked|cleanup|clear \('
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = pack ]; then
 	# Alone, then a host and a guest (use the co-op lock): tools/test.sh pack [--solo]
 	run_pack() {

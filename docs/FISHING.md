@@ -8,6 +8,33 @@ The ring beside the bar empties as the fish tires. After a last run it passes cl
 
 **Settings → Game → Fishing** has Relaxed, Normal and Tricky. In Relaxed, left mouse can reel and scoop on its own. **Tap to reel** under Comfort lets a click start winding and a second click stop it.
 
+## The hook glass
+
+A glass float hangs at the right side of the screen while your line is in the water. It shows what is around your hook: the bait turning, the light from above, the sea floor, and the fish. It opens by itself when the hook goes under and closes when the line is in. Everybody has it from the first cast.
+
+![A nibble, a bite, a sandy shallow, a cave pool, a Nightbloom at night and a Lantern Gob](hookglass/glass.webp)
+
+The picture says most of it. One short line under it says what you can't see, like why nothing bites:
+
+| It says | What to do |
+|---|---|
+| 3 fish about | They can find this hook. Give it a moment |
+| More fish further down, More fish higher up | Roll the wheel that way. A gold arrow in the glass points there too |
+| That's the bottom | The hook lies just over the sea floor and goes no deeper here |
+| They live deeper than this line | The shop has longer lines under Gear |
+| Lantern Gob wants glow bait | Press **B** before you cast |
+| Bread bead works down to 9 m | Your lure is at the wrong depth, or out at the wrong time of day |
+| Nobody about just now | Cast somewhere else |
+| Butterbelly is curious | One is on its way. It goes round the hook first, then nibbles, then bites. Three soft drops tell you when you're looking elsewhere |
+
+Fish you have caught before go by their name. When a fish takes the bait the brass rim shines, and through the fight the glass follows the fish. The only words then are a warning when the line runs close to the rocks.
+
+**Settings → Game → Hook glass** makes it small or big, or turns it off.
+
+The camera is `src/fish/hook_view.gd`, what the fish are up to is `src/fish/hook_sense.gd`, and the float on the screen is `src/ui/hook_glass.gd`. The second picture is small, has no shadows, sees 24 m, and is drawn 15 to 24 times a second only while the line is out.
+
+In the water it's a small glass bead on the line, over the hook, and friends who dive past can see it. [More pictures](hookglass/)
+
 ## The fish log and the wish of the day
 
 **Tab → Fish** lists every kind. It says where each one lives, in words for the ones that only live in caves, by an island or on the star festival night, which ones bite more in their season, and what a kind you've caught cooks into. With friends in the world it also shows the bay record for each kind: the heaviest anyone has landed there. Beat someone else's record and everybody hears about it.

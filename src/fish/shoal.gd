@@ -31,6 +31,8 @@ class Fish:
 	var mode := Mode.SWIM
 	var peer := 0
 	var timer := 0.0
+	var look := 0.0              # seconds left of going round the hook before it dares
+	var side := 1.0
 	var nibbles := 0
 	var bite_rate := 1.0
 	var school := -1
@@ -224,8 +226,12 @@ func _rest_far() -> void:
 	var eye := cam.global_position
 	var far := 80.0 * float(Settings.now.get("distance", 1.0)) + 10.0
 	far *= far
+	# With the hook glass open there's a second eye by our hook.
+	var second := world.me.hook if HookGlass.looking else Vector3.INF
 	for v: FishView in views.values():
 		var d := v.position.distance_squared_to(eye)
+		if second.is_finite():
+			d = minf(d, v.position.distance_squared_to(second))
 		var near := v.pinned or d < far
 		if v.is_processing() != near:
 			v.set_process(near)
@@ -340,10 +346,12 @@ func _lure(p: Player) -> void:
 		if score < best_score:
 			best_score = score
 			best = f
-	if best != null and rng.randf() < 0.55:
+	if best != null and rng.randf() < 0.75:
 		best.mode = Mode.LURED
 		best.peer = p.id
 		best.timer = 14.0
+		best.look = 0.0 if caved else rng.randf_range(0.4, 1.2)
+		best.side = 1.0 if rng.randf() < 0.5 else -1.0
 		var selected_bait := targets.has(FishDB.get_species(best.species).id)
 		best.contest_bait = p.fishing_bait if selected_bait else 0
 		best.bite_rate = rate * (1.65 if selected_bait else 1.0)
@@ -411,11 +419,18 @@ func _step(f: Fish, delta: float) -> void:
 		Mode.LURED:
 			f.goal = p.hook
 			f.timer -= delta
-			speed *= 1.3
-			if f.pos.distance_to(p.hook) < 0.6:
+			speed *= 1.5
+			var round_it := 0.8 + float(s.length) * 0.6
+			if f.look > 0.0 and f.pos.distance_to(p.hook) < round_it + 0.8:
+				# Has a look at it from the side first.
+				f.look -= delta * f.bite_rate
+				var from := Vector3(f.pos.x - p.hook.x, 0.0, f.pos.z - p.hook.z)
+				if from.length_squared() > 0.01:
+					f.goal = p.hook + from.normalized().rotated(Vector3.UP, f.side * 0.8) * round_it + Vector3.UP * 0.12
+			elif f.pos.distance_to(p.hook) < 0.6:
 				f.mode = Mode.NIBBLE
 				f.nibbles = rng.randi_range(0, 2)
-				f.timer = rng.randf_range(0.4, 1.0) / f.bite_rate
+				f.timer = rng.randf_range(0.3, 0.7) / f.bite_rate
 			elif f.timer <= 0.0:
 				_flee(f, p.hook)
 		Mode.NIBBLE:
@@ -493,10 +508,12 @@ func _process(delta: float) -> void:
 	var mine: FishView = views.get(a.fish) if a.state == Angler.State.FIGHT else null
 	if _pinned != null and _pinned != mine:
 		_pinned.pinned = false
+		_pinned.bait = Vector3.INF
 	_pinned = mine
 	if mine != null:
 		mine.pinned = true
 		mine.target = world.me.hook
+		mine.bait = world.me.hook
 		a.in_two = mine.split > 0.5
 
 

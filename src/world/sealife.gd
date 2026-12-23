@@ -372,9 +372,10 @@ func _process(delta: float) -> void:
 		return
 	var now := Clock.now
 	var eye := cam.global_position
+	var second := world.me.hook if HookGlass.looking and world.me != null else eye      # the hook glass looks from there
 	for b in beasts:
 		var far := draw_distance(b) * float(Settings.now.distance) + 10.0
-		if not b.node.visible or b.node.position.distance_squared_to(eye) > far * far:
+		if not b.node.visible or b.node.position.distance_squared_to(eye) > far * far and b.node.position.distance_squared_to(second) > 1600.0:
 			continue
 		b.node.transform = pose(b, now)
 		if b.look == null:

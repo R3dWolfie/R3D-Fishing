@@ -10,6 +10,38 @@ static var _nets := {}
 static var _lamps := {}
 static var _reels := {}
 static var _guides := {}
+static var _hooks := {}
+
+
+## The hook with nothing special on it: a worm, or a berry of glow bait from the sea floor.
+## Seen up close in the hook glass, so it has a barb and a bead.
+static func plain_hook(glowing := false) -> Mesh:
+	if _hooks.has(glowing):
+		return _hooks[glowing]
+	var k := MeshKit.new()
+	var steel := Color("c3ced8")
+	k.rod(Vector3(0, 0.15, 0), Vector3(0, -0.07, 0), 0.012, 0.014, 6, steel)
+	_loop(k, Vector3(0.055, -0.07, 0), Vector2(0.055, 0.062), 0.014, steel, PI, TAU)
+	k.rod(Vector3(0.11, -0.07, 0), Vector3(0.112, 0.015, 0), 0.014, 0.003, 6, steel)
+	k.rod(Vector3(0.108, -0.01, 0), Vector3(0.08, -0.034, 0), 0.008, 0.002, 5, steel)
+	_loop(k, Vector3(0, 0.17, 0), Vector2.ONE * 0.021, 0.008, steel)
+	k.blob(Vector3(0, 0.125, 0), Vector3.ONE * 0.031, Color("ff6b57"), 5, 8)
+	k.blob(Vector3(0, 0.083, 0), Vector3.ONE * 0.023, Color("fff0ca"), 5, 8)
+	if glowing:
+		var gold := Color("ffc34d")
+		k.blob(Vector3(0.012, -0.055, 0), Vector3(0.074, 0.07, 0.074), MeshKit.glow(gold, 0.75), 6, 9)
+		k.blob(Vector3(0.066, 0.006, 0.03), Vector3.ONE * 0.036, MeshKit.glow(gold.lightened(0.3), 0.8), 5, 7)
+		k.blob(Vector3(-0.045, 0.012, -0.03), Vector3.ONE * 0.03, MeshKit.glow(gold.lightened(0.2), 0.7), 5, 7)
+		for x: float in [-1.0, 1.0]:
+			k.fin(Vector3(0.0, 0.01, 0), Vector3(x * 0.075, 0.07, 0.02), Vector3(x * 0.02, 0.045, 0), Color("7fb873"))
+	else:
+		var worm := Color("ee8d86")
+		for i in 9:
+			var t := i / 8.0
+			var at := Vector3(sin(t * 7.2) * 0.042 + t * 0.06, 0.045 - t * 0.2, cos(t * 7.2) * 0.03)
+			k.blob(at, Vector3.ONE * lerpf(0.032, 0.02, t), worm.lerp(Color("ffd0bd"), 0.5 * float(i % 2)), 5, 7)
+	_hooks[glowing] = k.commit()
+	return _hooks[glowing]
 
 
 static func gear_mesh(id: String) -> Mesh:

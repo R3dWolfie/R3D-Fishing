@@ -4,6 +4,7 @@ extends Node
 ## the fish themselves are real ones from the Shoal.
 
 signal message(text: String)
+signal nibbled
 
 enum State { IDLE, CHARGE, FLY, WAIT, FIGHT }
 
@@ -244,6 +245,7 @@ func nibble() -> void:
 	player.bobber.y -= 0.12
 	player.kick.x -= 0.012
 	Sfx.play_at("tick", player.bobber, 2.0, 0.8)
+	nibbled.emit()
 
 
 func bite(id: int, kind: int, kilos: float) -> void:
