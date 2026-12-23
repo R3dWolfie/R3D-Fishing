@@ -15,7 +15,7 @@ const SALE_EVERY := Vector2(0.05, 0.11)      # game days between buyers
 const MOST_AT_ONCE := 4                      # sales a long sleep can catch up on
 const REACH := 3.6
 ## Produce without food that still sells.
-const EXTRA := ["cocoa_beans", "beeswax"]
+const EXTRA := ["cocoa_beans", "beeswax", "sea_pearl"]
 const PIECES := {
 	"farm_stand": {"name": "Farm stand", "tab": "Garden", "slot": "free", "cost": {"plank": 6, "fibre": 6, "rope": 1}, "size": Vector3(1.9, 2.1, 1.1), "dry": true,
 		"about": "Put produce in its baskets. Passers-by buy it, and the coins wait in the tin for you"},

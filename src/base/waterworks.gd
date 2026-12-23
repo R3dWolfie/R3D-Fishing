@@ -78,7 +78,7 @@ func _rebuild() -> void:
 		if CAPACITY.has(p.kind):
 			_units.append(p)
 			buckets.get_or_add(_bucket(p.pos), []).append(p)
-		if p.kind in MACHINES or p.kind in ["sprinkler", "garden_pump"]:
+		if p.kind in MACHINES or p.kind in ["sprinkler", "garden_pump", GrowShelf.KIND]:
 			ends.append(p)
 	for p in ends:
 		var near: Array[Base.Piece] = []

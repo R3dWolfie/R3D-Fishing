@@ -428,6 +428,19 @@ func _process(delta: float) -> void:
 	Sfx.ambience(me.depth, fear, delta)
 
 
+## Hints start under the crosshair and grow down. Under water the air gauge is in the way
+## there, and four lines or more would run into the keys, so those end above them instead.
+func _make_room(diving: bool) -> void:
+	_grow_up(_prompt, 0.695 if diving else (0.8 if _prompt.text.count("\n") > 2 else 0.0), 0.62)
+
+
+## Ends at `up`, or starts at `down` when there's no `up`.
+static func _grow_up(l: Label, up: float, down: float) -> void:
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN if up > 0.0 else Control.GROW_DIRECTION_END
+	l.anchor_top = up if up > 0.0 else down
+	l.anchor_bottom = l.anchor_top
+
+
 func _prompts() -> void:
 	var me := world.me
 	_prompt.text = ""
@@ -443,6 +456,7 @@ func _prompts() -> void:
 		return
 	_prompt.text = Controls.say(me.hands.prompt)
 	_side.text = me.hands.power_hint if _pickup_box.get_child_count() == 0 else ""      # what you just got goes there
+	_make_room(me.swimming)
 	var lines := PackedStringArray()
 	var b := me.hands.builder
 	if me.held == "hammer" and b.kind and world.shipyard.aboard(me.id) == null and not (me.companion != null and me.companion.mounted):

@@ -85,7 +85,7 @@ static var LIST := {
 }
 
 const BUFF_SECONDS := 420.0
-const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs", "rested": "Well rested"}
+const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs", "rested": "Well rested", "warm": "Warm inside"}
 
 ## Tools are owned once and never break.
 static var TOOLS := {
@@ -190,6 +190,9 @@ static func _static_init() -> void:
 	SEED_PRICES["egg"] = AnimalHome.EGG_PRICE
 	Orchard.install(LIST, SEED_PRICES)                  # fruit is food the kitchen knows
 	FieldCrops.install(LIST, CROPS, SEED_PRICES)
+	SeaCrops.install(LIST, CROPS, SEED_PRICES)          # the sea farm: beds, animals, kitchen
+	SeaFood.install(LIST)
+	LIST.merge(SeaAnimals.ITEMS)
 	Cookbook.register(LIST)
 	LIST.merge(FindData.items())
 	LIST.merge(NeighbourPeople.ITEMS)
@@ -358,7 +361,7 @@ static func _build(id: String) -> ArrayMesh:
 		return k.commit()
 	if OrchardLooks.item(k, id) or FieldCropLooks.item(k, id):
 		return k.commit()
-	if DeepLooks.item(k, id):
+	if DeepLooks.item(k, id) or SeaFarmLooks.item(k, id):
 		return k.commit()
 	if LIST.has(id) and LIST[id].has("charm"):
 		Cute.charm(k, LIST[id].charm)

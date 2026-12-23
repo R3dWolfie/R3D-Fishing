@@ -79,7 +79,7 @@ func aim(p: Base.Piece, hit: Dictionary) -> void:
 	var eye := hands.player.eye()
 	var at: Vector3 = hit.position
 	var ray := at - eye
-	if absf(ray.y) > 0.01:
+	if absf(ray.y) > 0.01 and p.kind != GrowShelf.KIND:
 		at = eye + ray * clampf((p.pos.y + Garden.center(0, p.kind).y - eye.y) / ray.y, 0.8, 1.14)
 	slot = Garden.nearest(p, at)
 
@@ -129,7 +129,7 @@ func use(p: Base.Piece, go: bool) -> void:
 	elif tool == "hoe" and is_empty and plot.get("firm", false):
 		action = "hoe"
 		hands.prompt += "    LMB  Loosen"
-	elif item == "compost" and not wet:
+	elif item == "compost" and (not wet or SeaCrops.tended(p)):
 		if d.rich < Garden.RICH_HARVESTS:
 			action = "feed"
 			paid = item
@@ -139,7 +139,7 @@ func use(p: Base.Piece, go: bool) -> void:
 		if why.is_empty():
 			action = "plant"
 			paid = item
-			hands.prompt = "LMB  Plant %s" % Items.name_of(item).to_lower() + Greenhouse.note(who.world.base, p, crop)
+			hands.prompt = "LMB  Plant %s" % Items.name_of(item).to_lower() + Greenhouse.note(who.world.base, p, crop) + SeaCrops.note(who.world.base, p, crop)
 		else:
 			hands.prompt = why
 	if loose and tool != "hammer" and Controls.tapped("pick_piece") and not item.is_empty():
@@ -154,6 +154,8 @@ func use(p: Base.Piece, go: bool) -> void:
 	if Controls.tapped("reel"):
 		if not action.is_empty():
 			order(p, i, action, paid)
+		elif Items.LIST.get(item, {}).has("food"):
+			who.eat_held()                 # the key line says so, also right beside a bed
 		if more >= 1 and (action.is_empty() or action == sweep):
 			_begin(p, sweep, item, i)
 	var ripe := _left(p, "pick", "")
@@ -175,8 +177,15 @@ func use(p: Base.Piece, go: bool) -> void:
 	if not holds.is_empty():
 		hands.prompt += "\n" + "    ".join(holds)
 	var summary := BedWords.bed_line(Garden.summary(base, p), p, base)
+	if wet and action != "plant" and SeaGuests.here(base, p):
+		summary += (", " if summary else "") + "a seahorse gives one more"
 	if not summary.is_empty():
 		hands.prompt += "\nBed: " + summary
+	# What the water is like, while there's a place to fill. Plants say it for themselves.
+	if wet and is_empty and (p.kind == SeaCrops.BED or SeaCrops.in_bed(d)) and action != "plant":
+		hands.prompt += "\n" + SeaPlaces.words(SeaPlaces.sunny(base, p))
+	elif p.kind == GrowShelf.KIND and (is_empty or d.moisture < Garden.AUTO_LOW):
+		hands.prompt += "\n" + GrowShelf.words(base, p)
 
 
 ## Starts counting how long the key stays down. Past HOLD_START it works the whole bed.
@@ -321,6 +330,8 @@ func _small_fish() -> String:
 func collect(p: Base.Piece, i: int, action: String, loot: Dictionary) -> bool:
 	if Save.room_for(loot):
 		order(p, i, action)
+		if action == "pick" and Items.CROPS.get(p.data.plots[i].get("crop", ""), {}).has("cuts"):
+			Sfx.play("kelp_cut", -7.0, randf_range(0.92, 1.1))
 		return true
 	hands._say("Your pack is full")
 	return false
@@ -386,7 +397,7 @@ func reply(ticket: int, why: String) -> void:
 		Sfx.play("plop" if action == "scrap" else "step", -7.0, 0.83 + 0.04 * mini(_sweep_done, 6) if not _sweep.is_empty() else 0.83)
 		var bed: Base.Piece = who.world.base.pieces.get(_sweep_bed if not _sweep.is_empty() else _bed)
 		if action in ["plant", "hoe"] and bed != null and Garden.bed(bed.kind):
-			who.world.harvest.chips(Garden.at(bed, place) + Vector3.UP * 0.05, Color("8a6446"), 4)
+			who.world.harvest.chips(Garden.at(bed, place) + Vector3.UP * 0.05, Color("8a6446") if bed.kind != SeaCrops.BED else SeaFarmLooks.SAND, 4)
 	if action in ["plant", "hoe", "feed", "scrap", "water", "chop"]:
 		who.swing()
 

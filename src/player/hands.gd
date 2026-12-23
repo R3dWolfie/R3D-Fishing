@@ -219,6 +219,8 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("reel") or Controls.tapped("take_down"):
 			return
 	if piece != null and (_use_tree(piece) if tree else _use_piece(piece)):
+		if piece.kind in ["campfire", "fireplace"] and player.held == "item" and Controls.tapped("reel"):
+			player.eat_held()              # what you just made there, without turning away from the fire
 		return
 	if player.building():
 		builder.run(piece)
@@ -620,6 +622,8 @@ func _use_piece(p: Base.Piece) -> bool:
 	if p.kind in RacePieces.RIBBONS:
 		prompt = str(d.get("inscription", Pieces.LIST[p.kind].name)).replace("\n", "  ")
 		return not player.building()
+	if p.kind in SeaAnimals.KINDS:
+		return SeaHands.use(self, p, go)
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
 	if TidyHands.use(self, p, go) or (Base.is_store(p.kind) or Base.is_machine(p.kind)) and TidyHands.sign(self, p):
@@ -721,7 +725,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  %s" % Making.prompt(p, base) + TidyHands.maker_words(self, p)      # what it keeps making
 			if go:
 				wants_panel.emit("station", p.id)
-		"planter", "greenhouse":
+		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
 			_use_planter(p, go)
 		"compost_bin":
 			garden.use(p, go)

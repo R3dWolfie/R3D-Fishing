@@ -16,6 +16,8 @@ static func left_seconds(base: Base, p: Base.Piece, plot: Dictionary) -> float:
 	var d := p.data
 	var wet := base.is_wet(p.pos + Garden.WET_OFFSET)
 	var dark := not wet and base.is_dark(p.pos)
+	if p.kind == GrowShelf.KIND:
+		dark = false
 	if crop.get("wet", false) != wet or not wet and crop.get("dark", false) != dark:
 		return INF
 	var open := not wet and not dark and base.under_sky(p.pos)
@@ -28,8 +30,11 @@ static func left_seconds(base: Base, p: Base.Piece, plot: Dictionary) -> float:
 		var weeds := 0
 		for other: Dictionary in d.plots:
 			weeds += int(other.get("weed", false))
-		var light := (0.72 + 0.28 * SUN) if open else (0.58 + 0.22 * SUN)
+		var glow := GrowShelf.light(base, p)
+		var light := lerpf((0.72 + 0.28 * SUN) if open else (0.58 + 0.22 * SUN), GrowShelf.LAMP_LIGHT, glow.x) + glow.y
 		speed = damp * maxf(0.44, 1.0 - weeds * 0.10) * light * (1.14 if d.rich > 0 else 1.0) * (0.8 if plot.get("weed", false) else 1.0)
+	elif SeaCrops.is_sea(crop):
+		speed = SeaCrops.growth(d, plot, SeaPlaces.sunny(base, p)).x
 	speed *= Seasons.crop_pace(id, outside) * Greenhouse.pace(id, open and not outside) * Rules.much("growth")
 	if speed < 0.03:
 		return INF
@@ -46,7 +51,7 @@ static func outlook(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 		return ""
 	var left := left_seconds(base, p, plot)
 	var text := "Ripe " + GrowWords.when(left) if left < INF else ("Waiting for water" if Garden.moisture_word(crop, p.data.moisture) == "thirsty" else "Not growing")
-	if Garden.simple(crop) or float(plot.grown) < 0.12:
+	if Garden.simple(crop) and not SeaCrops.is_sea(crop) or float(plot.grown) < 0.12:
 		return text
 	var stars := Garden.stars(plot)
 	text += ", %s so far" % Garden.STARS[stars]
@@ -72,7 +77,7 @@ static func bed_line(summary: String, p: Base.Piece, base: Base = null) -> Strin
 		return line
 	if p.kind != Greenhouse.KIND and Garden.outdoors(base, p) and Weather.rain_at(p.pos + Garden.WET_OFFSET, base.world, Clock.now) > 0.0:
 		return line.replace("needs water", "the rain is watering it")
-	if near(base, p, ["sprinkler", "garden_pump"], Base.SPRINKLER_REACH) == 0:
+	if p.kind != GrowShelf.KIND and near(base, p, ["sprinkler", "garden_pump"], Base.SPRINKLER_REACH) == 0:
 		line += "\nA sprinkler by a rain barrel would water it for you"
 	return line
 

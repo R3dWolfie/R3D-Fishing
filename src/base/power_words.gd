@@ -140,6 +140,8 @@ static func _making(power: Power, p: Base.Piece) -> String:
 static func _appliance(power: Power, p: Base.Piece, grid: Power.Grid) -> String:
 	if not p.data.get("power_on", p.kind != "music_box"):
 		return ""
+	if p.kind == GrowShelf.KIND:
+		return GrowShelf.lamp_words(p, supplied(grid), _row(power, p).y, _why_dark(power, grid))
 	if not supplied(grid):
 		return NO_GRID
 	var served := _row(power, p).y

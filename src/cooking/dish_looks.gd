@@ -19,6 +19,8 @@ static func mesh(id: String) -> ArrayMesh:
 		_plate(k, soup, RIM.lerp(trim, 0.55))
 		if soup:
 			k.blob(Vector3(0, 0.123, 0), Vector3(0.36, 0.038, 0.36), main, 6, 24)
+		if id == "grape_prawns":
+			SeaFarmLooks.grape_bed(k)
 		_serve(k, row[4], main, trim, 0.151 if soup else 0.077)
 		_dishes[id] = k.commit()
 	return _dishes[id]

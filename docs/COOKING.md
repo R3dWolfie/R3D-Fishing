@@ -40,6 +40,21 @@ Islanders take dishes under **Give a present**. Hold the dish you want to give, 
 
 You can chop while someone else tends the pot. Everyone sees the food on the board, the spoon in the pot and the moment the pan flips.
 
+## The seaweed kitchen
+
+![A bowl of noodles and three dishes from the sea floor](seafarm/dishes.webp)
+
+The first dish from a [sea farm](FARMING.md#under-water) needs no stove. Hold **noodle kelp** near any lit fire, hold the left mouse button as you would for a marshmallow, and let go when it says it's ready. You have **kelp noodles**. They keep you warm inside: cold deep water doesn't slow you for 4 minutes, whatever suit you wear.
+
+| Dish | From | What it does |
+|---|---|---|
+| Kelp noodles | any fire: noodle kelp | Warm inside |
+| Shrimps on sea grapes | pan: sea grapes, shrimps | Big lungs |
+| Roe on pearl barley | pan: pearl barley, roe | Lantern eyes |
+| Reef supper | pot: sea grapes, noodle kelp, pearl barley, mussels | Full |
+
+Wild kelp burns in a stove as long as wood does, so a kitchen on the sea floor needs nothing from land.
+
 ## S'mores by the fire
 
 ![A marshmallow on a stick turns golden over an island fire](cooking/toast-golden.webp)

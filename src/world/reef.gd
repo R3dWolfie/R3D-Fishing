@@ -626,4 +626,6 @@ static func _close_to(at: Vector2, spots: PackedVector2Array, reach: float) -> b
 
 
 func covered(at: Vector3, radius: float) -> bool:
+	if at.y < -0.6 and world.base.farm.ground.hides(at, radius * 0.7, radius):
+		return true
 	return world.base.covers(at, 0.0) or world.base.covers(at, radius) or WarmSprings.close(at, radius + 1.4)

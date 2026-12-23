@@ -494,3 +494,21 @@ def sea_power():
 
 
 sea_power()
+
+
+def sea_farm():
+    """A kelp frond cut under water."""
+    r = np.random.default_rng(37)
+    x = t(0.42); out = np.zeros(len(x))
+    for at, loud in ((0.0, 0.8), (0.055, 1.0)):
+        y = t(0.09); i = int(SR * at)
+        out[i:i + len(y)] += loud * (band(r.uniform(-1, 1, len(y)), 700, 2600) * env(y, 0.002, 0.014) + 0.5 * sweep(y, 420, 240) * env(y, 0.002, 0.03))
+    y = t(0.32); i = int(SR * 0.09)
+    out[i:i + len(y)] += 0.4 * band(r.uniform(-1, 1, len(y)), 260, 1100) * np.sin(np.pi * y / 0.32) ** 1.5
+    for k in range(3):
+        y = t(0.07); i = int(SR * (0.14 + 0.07 * k))
+        out[i:i + len(y)] += 0.3 * sweep(y, 420 + 130 * k, 760 + 160 * k) * np.sin(np.pi * y / 0.07)
+    save("kelp_cut", out, 0.5)
+
+
+sea_farm()

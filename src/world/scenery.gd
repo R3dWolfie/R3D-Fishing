@@ -271,6 +271,9 @@ func _spot(zone: Array, low: float, high: float, max_slope: float) -> Vector3:
 	return Vector3.INF
 
 
+var sea_fields: Array = []
+
+
 func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max_slope: float, size: Vector2, mat: Material, sink := 0.1, clump := 0.0, rough: Mesh = null, near := 0.0) -> PackedVector3Array:
 	var spots := PackedVector3Array()
 	var turns: Array[Transform3D] = []
@@ -295,13 +298,17 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 	for t in turns:
 		squares.get_or_add(Vector2i(floori(t.origin.x / side), floori(t.origin.z / side)), []).append(t)
 	for list: Array in squares.values():
-		_square(mesh, list, mat, 0.0, near if rough else 190.0)
+		var drawn := [_square(mesh, list, mat, 0.0, near if rough else 190.0)]
 		if rough:
-			_square(rough, list, mat, near, 190.0)
+			drawn.append(_square(rough, list, mat, near, 190.0))
+		if low < -3.0 and not Net.dedicated:
+			var box := mesh.get_aabb()
+			for mm: MultiMesh in drawn:
+				sea_fields.append([mm, list, maxf(box.size.x, box.size.z) * 0.4, box.end.y])       # rooms under water keep it out
 	return spots
 
 
-func _square(mesh: Mesh, list: Array, mat: Material, from: float, until: float) -> void:
+func _square(mesh: Mesh, list: Array, mat: Material, from: float, until: float) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -319,6 +326,7 @@ func _square(mesh: Mesh, list: Array, mat: Material, from: float, until: float) 
 	elif mesh != DeepLooks.chimney():
 		node.add_to_group("wild")           # makes room for what people build: WildClear
 	add_child(node)
+	return mm
 
 
 func _rocks() -> void:

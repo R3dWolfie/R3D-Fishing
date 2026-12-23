@@ -18,6 +18,8 @@ var world: World
 var seconds := -1.0         # our own marshmallow over the flames, -1 while it's in the paw
 var by_fire := false        # we hold a marshmallow close enough to a fire
 var _spot := Vector3.INF    # the fire we hold it over
+var _raw := ""              # what we hold over it
+var _ready_for_fire := false
 var _serial := 0
 var _pending := {}          # receipt -> what we paid, until the host answers
 var _fires: Array[Vector3] = []
@@ -96,11 +98,20 @@ func _where(p: Player) -> Vector3:
 
 # ------------------------------------------------------------------ our own hands
 
+## Can this go over a fire? Marshmallows, and noodle kelp from the sea floor.
+static func raw(item: String) -> bool:
+	return item == Smores.RAW or SeaFood.OVER_FIRE.has(item)
+
+
 ## Hands asks first each frame. True while the stick is out, so nothing else takes the click.
 func hands(h: Hands, delta: float) -> bool:
 	var p := h.player
 	var mounted := p.companion != null and p.companion.mounted
-	var holding := p.held == "item" and p.held_item == Smores.RAW and Save.count(Smores.RAW) > 0 and not p.swimming and not p.asleep and p.riding == null and not mounted
+	var holding := p.held == "item" and raw(p.held_item) and (seconds < 0.0 or p.held_item == _raw) and Save.count(p.held_item) > 0 and not p.swimming and not p.asleep and p.riding == null and not mounted
+	if holding and not _ready_for_fire:
+		_fires_left = 0.0          # just taken in the paw: look for a fire now, not in half a second
+		_process(0.0)
+	_ready_for_fire = holding
 	var spot := fire_near(p.global_position, _fires) if holding else Vector3.INF
 	by_fire = spot.is_finite()
 	if seconds < 0.0:
@@ -109,6 +120,7 @@ func hands(h: Hands, delta: float) -> bool:
 		h.keys = "LMB  Hold over the fire"
 		if Controls.tapped("reel"):
 			seconds = 0.0
+			_raw = p.held_item
 			_spot = spot
 			_went_out.rpc_id(1)
 			return true
@@ -119,7 +131,7 @@ func hands(h: Hands, delta: float) -> bool:
 	_spot = spot
 	seconds += delta
 	h.keys = "LMB  Let go to take it back" if not Settings.now.reel_tap else "LMB  Take it back"
-	h.prompt = Smores.word(seconds)
+	h.prompt = Smores.word(seconds) if _raw == Smores.RAW else ("Warming up" if seconds < Smores.GOLDEN else "Ready")
 	return true
 
 
@@ -137,8 +149,8 @@ func _pull_back() -> void:
 	var got := Smores.outcome(held)
 	if got.is_empty():
 		return          # still white, it just goes back in the paw
-	var squish := Smores.golden(held) and Save.count("chocolate") > 0 and Save.count("honey_biscuit") > 0
-	var paid := {Smores.RAW: 1}
+	var squish := _raw == Smores.RAW and Smores.golden(held) and Save.count("chocolate") > 0 and Save.count("honey_biscuit") > 0
+	var paid := {_raw: 1}
 	if squish:
 		paid.merge(Smores.SQUISH)
 	if not Save.take(paid):
@@ -158,7 +170,7 @@ func seen(p: Player, held_code: int) -> int:
 	if held_code < CODE:
 		_seen.erase(p.id)
 		return held_code
-	if p.held_item == Smores.RAW:
+	if raw(p.held_item):
 		_seen[p.id] = [(held_code - CODE) / 4.0, Clock.now]
 	return 62
 
@@ -198,6 +210,7 @@ func draw(p: Player, critter: Critter, delta: float) -> bool:
 	var spot := _spot if p.local and _spot.is_finite() else fire_near(_where(p), _fires)
 	var to := over(spot, from) if spot.is_finite() else from + p.look_basis() * Vector3(0, -0.25, -0.9)
 	stick.visible = not (p.local and Controls.clean)
+	stick.hang(_raw if p.local else p.held_item)
 	stick.aim(from, from.lerp(to, smoothstep(0.0, 1.0, reach)), float(_shade.get(p.id, 0.0)), 1.0, now >= 0.0, delta)
 	return true
 
@@ -209,7 +222,7 @@ func _process(delta: float) -> void:
 		return
 	_fires_left = 0.5
 	_forget_gone()
-	var wanted := seconds >= 0.0 or not _seen.is_empty() or me.held_item == Smores.RAW
+	var wanted := seconds >= 0.0 or not _seen.is_empty() or raw(me.held_item)
 	if not wanted:
 		if not _fires.is_empty():
 			_fires.clear()
@@ -270,7 +283,8 @@ func _ask(held: float, squish: bool, paid: Dictionary, receipt: int) -> void:
 	var why := check(peer, held, squish, paid)
 	var gives := {}
 	if why.is_empty():
-		gives[Smores.SMORE if squish else Smores.outcome(held)] = 1
+		var kelp: String = SeaFood.OVER_FIRE.get(paid.keys()[0], "")
+		gives[kelp if kelp else (Smores.SMORE if squish else Smores.outcome(held))] = 1
 	_answer.rpc_id(peer, receipt, why, gives)
 
 
@@ -290,12 +304,14 @@ func check(peer: int, held: float, squish: bool, paid: Dictionary) -> String:
 	if not fire_near(_where(who), fires()).is_finite():
 		return "Come closer to the fire"
 	var cost := {Smores.RAW: 1}
+	if paid.size() == 1 and SeaFood.OVER_FIRE.has(paid.keys()[0]) and not squish:
+		cost = {paid.keys()[0]: 1}
 	if squish:
 		if not Smores.golden(held):
 			return "Only a golden one squishes"
 		cost.merge(Smores.SQUISH)
 	if not Power.paid_for(cost, paid, {}):
-		return "Hold a marshmallow"
+		return "Hold something for the fire"
 	_finished[peer] = Clock.now
 	return ""
 
@@ -310,7 +326,7 @@ func _answer(receipt: int, why: String, gives: Dictionary) -> void:
 		Save.give(paid)
 		world.base.said.emit(why)
 		return
-	if gives.size() != 1 or not Smores.ITEMS.has(gives.keys()[0]):
+	if gives.size() != 1 or not Smores.ITEMS.has(gives.keys()[0]) and gives.keys()[0] not in SeaFood.OVER_FIRE.values():
 		Save.give(paid)
 		return
 	var item: String = gives.keys()[0]

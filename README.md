@@ -115,7 +115,7 @@ While your line is out a round glass at the side shows the water around your hoo
 
 The shop wants one kind of fish each day and pays half again for it. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
 
-Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand and mod crops.
+Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand, beds on the sea floor and mod crops.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.
 
 Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.

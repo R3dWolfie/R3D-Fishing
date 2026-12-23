@@ -82,6 +82,7 @@ const SEEDS := ["seed_potato", "seed_carrot", "seed_pea", "seed_flax", "seed_tom
 ## Where a basket line hooks on, above the middle of a piece. Chests get theirs from their
 ## size, machines too. Other parts of the game add their own kinds here before a world opens.
 static var PORTS := {
+	"mussel_rope": Vector3(0.86, 2.6, 0), "fish_pen": Vector3(1.6, 2.1, 0),      # the sea farm
 	CRAB: Vector3(0, 1.42, -0.55),         # strapped to the back rim of its basket
 	CRADLE: Vector3(0.65, 2.0, 0.355),     # on top of one arm
 	POST: Vector3(0, 2.05, 0),

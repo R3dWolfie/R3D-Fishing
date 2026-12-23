@@ -13,10 +13,13 @@ const FOODS := {
 	"lavender_honey": Color("c4a6e0"), "sunflower_honey": Color("e58d12"), "bluebell_honey": Color("a9c2e6"), "spire_honey": Color("d27a36"), "glowcap_honey": Color("9d72e0"),
 	"apple": Color("e0473c"), "cherry": Color("b3223a"), "lemon": Color("f6d34a"),
 	"sweetcorn": Color("f6cf4f"), "radish": Color("e5506b"), "kale": Color("4f8f6c"),
+	# From the sea farm: SeaFood.
+	"noodle_kelp": Color("d9b24a"), "sea_grapes": Color("6fd0a4"), "pearl_barley": Color("ffdfe6"),
+	"roe": Color("ffae5a"),
 }
 const PREP_PAN := "prep_pan"
 const PAN_RECIPE := {"at": "workbench", "gives": PREP_PAN, "cost": {"copper": 1, "plank": 1}}
-const FUEL := {"wood": 48.0, "charcoal": 105.0}
+const FUEL := {"wood": 48.0, "charcoal": 105.0, "kelp": 48.0}
 ## Dishes you drink more than eat: this much more water, and half the food.
 const DRINKS := {"lemon_tea": 30}
 
@@ -52,6 +55,10 @@ const DISHES := {
 	"honey_radishes": ["Honey radishes", "pan", ["radish", "honey"], "legs", "batons", "e5506b", "ecad3f"],
 	"corn_fritters": ["Corn fritters", "pan", ["sweetcorn", "egg"], "legs", "cakes", "efc65a", "f6cf4f"],
 	"lemon_tea": ["Honey lemon tea", "pot", ["lemon", "honey"], "grip", "swirl", "f3dc8a", "ecad3f"],
+	# From the sea farm: SeaFood. The last one takes one of everything that grows there.
+	"grape_prawns": ["Shrimps on sea grapes", "pan", ["sea_grapes", "shrimp"], "lungs", "prawns", "6fc79b", "f79a7c"],
+	"roe_barley": ["Roe on pearl barley", "pan", ["pearl_barley", "roe"], "eyes", "cakes", "f6dfd8", "ff9d45"],
+	"reef_pot": ["Reef supper", "pot", ["sea_grapes", "noodle_kelp", "pearl_barley", "mussel"], "full", "shells", "a7a65e", "5a659a"],
 	"mixed_pan": ["Mixed pan", "pan", [], "full", "hash", "d5a05d", "a7b966"],
 	"odd_stew": ["Odd stew", "pot", [], "full", "cubes", "ad855e", "e0ab76"],
 }

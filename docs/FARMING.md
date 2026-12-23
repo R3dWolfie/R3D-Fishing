@@ -97,6 +97,36 @@ Taking a greenhouse down with X gives back all its materials. Ripe plants in its
 
 Run `tools/test.sh greenhouse` for the greenhouse alone and with a host and a guest. `tools/shots.sh docs/garden greenhouse` takes the pictures.
 
+## Under water
+
+![Beds of noodle kelp, sea grapes and pearl barley on the sea floor, with a mussel rope and a round pen](seafarm/farm.webp)
+
+Buy **Sea beds** under **Ideas → Under water** for $70 and put a **reef planter** on the sea floor. From there it's the garden you know: plant, wait and pick, with the same keys, weeds, compost and stars. Nothing down there needs water, and the sand never needs a hoe. An old wooden planter under water takes the same crops.
+
+| Crop | Likes | Where it comes from |
+|---|---|---|
+| Sea grapes | Any water | Shop, $10. Food and drink in one |
+| Noodle kelp | Sunny water, down to about 16 m | Shop, $12. Cut it like hair, it grows back twice |
+| Pearl barley | Dark water: deeper, in a cave or in the shade of something you built | Wild in the Lantern Trench, on the Coral Steps and the Ferry Flats |
+
+The hammer says whether a spot is sunny or dark before you put a bed there. A plant that likes its water stands tall. In the wrong water it hangs its head and takes longer, and it never dies.
+
+![Noodle kelp stands tall in the sun while pearl barley beside it hangs its head](seafarm/droop.webp)
+
+On some days a small seahorse moves into a bed without weeds, and everything you pick there gives one more.
+
+[The farm at night](seafarm/night.webp), [the three crops from start to ripe, the barley a little sad in the sun](seafarm/crops.webp), [a bed close by](seafarm/planter.webp), [pearl barley in the wild](seafarm/wild.webp)
+
+### A garden indoors
+
+![A shelf garden with its lamps on inside a pod](seafarm/shelf.webp)
+
+The **Shelf garden** ($130, after Sea beds) stands in any dry room, also under water. Its two troughs hold six land crops. On 1.5 sparks a second its lamps make them grow half as fast again, day and night. Without sparks it grows like any bed indoors. Water it with the can, or keep a tank, barrel or filter within 9 m and it drinks through its own hose. Winter doesn't reach a bed under water.
+
+[Mussels, the round pen and the snail](ANIMALS.md#on-the-sea-floor). [What to cook from it all](COOKING.md#the-seaweed-kitchen).
+
+Run `tools/test.sh seafarm` for all of this alone and with a host and a guest, the second part under the co-op lock. `tools/shots.sh /folder seafarm` takes the pictures.
+
 ## Mod crops
 
 Use `"liking": "dry"`, `"middle"` or `"thirsty"` in a crop entry. The default is `"middle"`. Give the time in game days with `"days": 0.4`, or use `"seconds"` for a fixed base duration as in older mods. Use `"looks"` to choose an existing crop model. `"wet": true` and `"dark": true` keep the simpler underwater and dark growing rules. See [Strawberry Bay](../examples/mods/strawberry_bay/mod.json).

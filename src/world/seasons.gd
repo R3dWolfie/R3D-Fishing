@@ -117,6 +117,8 @@ static func roofed(base: Base, at: Vector3) -> bool:
 	if Greenhouse.covers(base, at + Vector3(0, 0.2, 0)):
 		return true
 	var c := Pieces.cell_of(at + Vector3(0, 0.2, 0))
+	if base.is_room(c):
+		return true                    # the seasons stay outside a pod too
 	for l in range(1, 6):
 		if base.kind_in(Vector4i(c.x, c.y + l, c.z, 1)) == "skylight":
 			return true

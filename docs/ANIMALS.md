@@ -56,6 +56,18 @@ Make a **Candlestick** with beeswax and fibre at the workbench. The hammer's **H
 
 [Life with pets](PETS.md) covers treats, hats and sending an otter hunting.
 
+## On the sea floor
+
+![Fish swim round their pen while a shell on the stone table holds roe](seafarm/pen.webp)
+
+All of these are in the **Garden** tab of the hammer, the pearl light under **Home**, once you have their ideas under **Under water**. Nobody down there minds being forgotten. They just have nothing for you that day.
+
+- **Mussel rope** ($80 with the pearl light): mussels settle on it by themselves, six bunches in most of a day. Now and then one brings a **pearl**. Press **E** to take what's there. A pearl makes a **pearl light**, which glows in and out of the water without sparks, or sells for $27 at a farm stand.
+- **Round pen** ($150): room for six fish you caught, up to about 1.7 m long. **E** lets in the one it names, **right mouse** looks at another and **X** takes one out again. Hold weeds, kelp, peas or other greens and click to feed them all, once a day. In the morning each one has left some roe, and there's one more when two of you came to feed them.
+- **Snail house** ($130 with the shelf garden): put it in a room under water. The snail keeps the glass clean, and beds in there get more light. It wants nothing.
+
+[The snail on its pane](seafarm/snail.webp), [mussel ropes](seafarm/ropes.webp)
+
 ## Moving a home
 
 Take a home down with **X** while holding the hammer. You get back the building materials and what was ready to collect. The animals go into a basket in your pack. Build a matching home in the same world, hold the basket and left-click the home. Names and ages travel with the animals. When hungry, ducks and otters still stay near home and can be petted.

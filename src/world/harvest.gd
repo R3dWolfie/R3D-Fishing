@@ -27,6 +27,7 @@ const KINDS := {
 	"kelp": {"name": "Kelp", "tool": "", "hp": 1, "gives": {"fibre": 3, "kelp": 1}, "again": 240.0, "reach": 3.4, "tall": 1.6, "range": 70.0},
 	DeepData.STONE: DeepData.STONES,
 	DeepData.PEARL_NODE: DeepData.SHELL,
+	SeaCrops.WILD_BARLEY: SeaCrops.WILD,
 	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
 }
 
@@ -40,6 +41,7 @@ var away := {}                         # host: index -> seconds until it's back
 var _nodes: Array[Node3D] = []
 var _there := PackedByteArray()
 var _under_isles := PackedByteArray()
+var room_for := PackedFloat32Array()   # how much of each has space beside the rooms under water
 var _hp := {}                          # host: index -> hits left
 var _near := {}                        # Vector2i of 8 m squares -> indices
 static var _tree_meshes := {}
@@ -49,7 +51,8 @@ func _ready() -> void:
 	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/places.json"))
 	var meshes := {}
 	var paint := Scenery.material()
-	for n: Array in places.nodes + DeepData.nodes(world.terrain, world.scenery.chimneys, world.scenery.deep_rocks):
+	for n: Array in places.nodes + DeepData.nodes(world.terrain, world.scenery.chimneys, world.scenery.deep_rocks) \
+			+ SeaCrops.wild(world.terrain, world.scenery.deep_rocks):
 		var kind: String = n[0]
 		# Things in caves come with their own height.
 		var at := Vector3(n[1], n[5] if n.size() > 5 else world.terrain.height(n[1], n[2]), n[2])
@@ -62,6 +65,7 @@ func _ready() -> void:
 		spots.append(at)
 		_there.append(1)
 		_under_isles.append(0)
+		room_for.append(1.0)
 		var cell := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
 		_near.get_or_add(cell, []).append(i)
 		var node := Node3D.new()
@@ -81,7 +85,7 @@ func _ready() -> void:
 			mi.material_override = world.scenery.plants
 			mi.extra_cull_margin = 0.85
 		else:
-			mi.material_override = DeepLooks.node_material(kind, paint)
+			mi.material_override = SeaFarmLooks.node_material(kind, DeepLooks.node_material(kind, paint))
 		if n.size() > 5 and world.caves.is_inside(at + Vector3.UP * 0.3):
 			mi.set_instance_shader_parameter("wind_shelter", true)
 		Settings.draw_until(mi, KINDS[kind].range)
@@ -113,7 +117,7 @@ func _ready() -> void:
 
 
 func is_there(i: int) -> bool:
-	return _there[i] == 1 and _under_isles[i] == 0
+	return _there[i] == 1 and _under_isles[i] == 0 and room_for[i] > 0.0
 
 
 func middle(i: int) -> Vector3:
@@ -153,7 +157,7 @@ func diving_glints(at: Vector3, reach: float) -> PackedVector3Array:
 	for x in range(-radius, radius + 1):
 		for z in range(-radius, radius + 1):
 			for i: int in _near.get(cell + Vector2i(x, z), []):
-				if not is_there(i) or not kinds[i] in ["scrap", "copper", "kelp", "crystal", "glowcap", "pebble", DeepData.STONE, DeepData.PEARL_NODE]:
+				if not is_there(i) or not kinds[i] in ["scrap", "copper", "kelp", "crystal", "glowcap", "pebble", DeepData.STONE, DeepData.PEARL_NODE, SeaCrops.WILD_BARLEY]:
 					continue
 				var spot := middle(i) + Vector3.UP * 0.17
 				if at.distance_squared_to(spot) < reach * reach and world.base.is_wet(spot):
@@ -208,7 +212,16 @@ func send_to(peer: int) -> void:
 
 func _show(i: int, on: bool) -> void:
 	_there[i] = 1 if on else 0
-	_visible_node(i, on and _under_isles[i] == 0)
+	_visible_node(i, on and _under_isles[i] == 0 and room_for[i] > 0.0)
+
+
+## A room under water stands here, or over it: 0 hides it, less than 1 cuts it to fit.
+func make_room(i: int, share: float) -> void:
+	if room_for[i] == share:
+		return
+	room_for[i] = share
+	(_nodes[i].get_child(0) as Node3D).scale.y = maxf(share, 0.05)
+	_visible_node(i, is_there(i))
 
 
 func cover_by_isles(land: IsleLand) -> void:
@@ -372,7 +385,7 @@ static func _mesh(kind: String) -> ArrayMesh:
 	if kind in Items.FLOWERS:
 		return Plants.clump(kind)
 	var k := MeshKit.new()
-	if DeepLooks.node(k, kind):
+	if DeepLooks.node(k, kind) or SeaFarmLooks.node(k, kind):
 		return k.commit()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)

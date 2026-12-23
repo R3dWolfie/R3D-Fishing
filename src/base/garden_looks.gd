@@ -147,7 +147,8 @@ static func crop(id: String, step: int) -> ArrayMesh:
 	var key := "crop/%s/%d" % [looks, step]
 	if not _meshes.has(key):
 		var k := MeshKit.new()
-		_crop(k, looks, step)
+		if not SeaFarmLooks.crop(k, looks, step):
+			_crop(k, looks, step)
 		_meshes[key] = k.commit()
 	return _meshes[key]
 
@@ -553,10 +554,10 @@ static func _plate(k: MeshKit) -> void:
 
 static func setup(base: Base, p: Base.Piece, root: Node3D) -> void:
 	match p.kind:
-		"planter", "greenhouse":
+		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
 			var soils: Array[MeshInstance3D] = []
 			for i in Garden.PLACES:
-				var s := base._mesh(root, soil(p.data.moisture, p.data.rich > 0, false))
+				var s := base._mesh(root, _ground(p.kind, p.data.moisture, p.data.rich > 0, false))
 				s.position = Garden.center(i, p.kind)
 				Settings.draw_until(s, 55.0)
 				soils.append(s)
@@ -590,6 +591,13 @@ static func setup(base: Base, p: Base.Piece, root: Node3D) -> void:
 			base._wind_mesh(p, sleeves)
 
 
+## Earth, or the sand of a sea bed, or the little pots of earth in a mossy trough.
+static func _ground(kind: String, damp: float, rich: bool, firm: bool) -> ArrayMesh:
+	if kind == SeaCrops.BED:
+		return SeaFarmLooks.sand(rich)
+	return SeaFarmLooks.moss(rich) if kind == GrowShelf.KIND else soil(damp, rich, firm)
+
+
 static func motion(mode: int) -> ShaderMaterial:
 	if not _motion.has(mode):
 		var mat := ShaderMaterial.new()
@@ -617,7 +625,7 @@ static func dress(base: Base, p: Base.Piece) -> void:
 	_dress_gull(base, p)
 	for i in Garden.PLACES:
 		var plot: Dictionary = d.plots[i]
-		p.parts.garden_soils[i].mesh = soil(damp, d.rich > 0, plot.get("firm", false))
+		p.parts.garden_soils[i].mesh = _ground(p.kind, damp, d.rich > 0, plot.get("firm", false))
 		_dress_weed(base, p, plot, i)
 		_dress_plant(base, p, plot, i, wet)
 		GrowLooks.feather(base, p, plot, i)
@@ -657,6 +665,8 @@ static func _dress_weed(base: Base, p: Base.Piece, plot: Dictionary, i: int) -> 
 		weed.scale = Vector3.ONE * 0.12
 		weed.create_tween().tween_property(weed, "scale", Vector3.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	weed.position = Garden.center(i, p.kind) + (Vector3(0.11, 0.009, 0.13 if i >= 3 else -0.13) if plot.has("crop") else Vector3.UP * 0.009)
+	if p.kind == GrowShelf.KIND:
+		weed.position = Garden.center(i, p.kind) + Vector3(0.12, 0.0, 0.05)
 
 
 static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, wet: bool) -> void:
@@ -671,7 +681,7 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 			p.parts.garden_plants.erase(i)
 		return
 	var step := Garden.stage(plot.grown)
-	var droop := Garden.wilt(plot, p.data.moisture)
+	var droop := Garden.wilt(plot, p.data.moisture) or SeaCrops.droops(base, p, plot)
 	var key := [id, step, mate, droop]
 	if node != null and key == node.get_meta("garden_skin"):
 		return
@@ -683,12 +693,17 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 	if wet and _water == null:
 		_water = Scenery.material(1.1)
 	node.material_override = _water if wet else Scenery.moving(Scenery.Motion.STEM)
+	if SeaFarmLooks.CROP_MODE.has(id):
+		node.material_override = SeaFarmLooks.material(SeaFarmLooks.CROP_MODE[id])
+		node.extra_cull_margin = 0.7
 	base._wind_mesh(p, node)
 	node.set_meta("garden_skin", key)
 	node.mesh = mesh("giant_pumpkin") if mate >= 0 else Pieces.crop(id, step)
 	node.position = (Garden.center(i, p.kind) + Garden.center(mate, p.kind)) * 0.5 if mate >= 0 else Garden.center(i, p.kind)
 	node.rotation.y = 0.41 * i
 	var rest := Vector3(1.05, 0.57, 1.05) if droop else Vector3.ONE
+	if p.kind == GrowShelf.KIND:
+		rest *= GrowShelf.SMALL
 	var tilt := 0.43 if droop else 0.0
 	var height := node.mesh.get_aabb().end.y * rest.y
 	var box: BoxShape3D = pick.shape

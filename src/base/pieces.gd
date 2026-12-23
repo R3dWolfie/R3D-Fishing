@@ -149,6 +149,9 @@ static func _static_init() -> void:
 	LIST.merge(DeckData.PIECES)
 	LIST.merge(HazelDock.PIECES)
 	LIST.merge(SeaPower.PIECES)
+	LIST.merge(ReefPlanter.PIECES)
+	LIST.merge(GrowShelf.PIECES)
+	LIST.merge(SeaAnimals.PIECES)
 	Cosy.add_about(LIST)
 
 
@@ -224,6 +227,8 @@ static func sample(kind: String) -> ArrayMesh:
 		return PowerLooks.sample(kind)
 	if SeaPower.PIECES.has(kind):
 		return SeaLooks.sample(kind)
+	if kind in SeaAnimals.KINDS or kind in Garden.LOOSE:
+		return SeaFarmLooks.sample(kind)
 	if kind == "sea_glass_chime":
 		return _cached("sea_glass_chime_sample", func(k: MeshKit) -> void: FindLooks.furniture(k, kind, true))
 	match kind:
@@ -265,6 +270,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
+		return
+	if SeaFarmLooks.build(k, kind):
 		return
 	if KitchenLooks.build(k, kind):
 		return

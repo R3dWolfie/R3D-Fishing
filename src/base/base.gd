@@ -76,6 +76,7 @@ var water := Waterworks.new()
 var animals := Animals.new()
 var _pet_fish_views := PetFish.new()
 var kitchen := Kitchen.new()
+var farm := SeaAnimals.new()
 var stand := FarmStand.new()
 var tidy := Tidy.new()                # crabs, basket lines, signs and putting away: src/tidy
 var sea := SeaPower.new()              # sparks for a home on the sea floor
@@ -127,6 +128,9 @@ func _ready() -> void:
 	add_child(animals)
 	kitchen.name = "Kitchen"
 	add_child(kitchen)
+	farm.name = "SeaFarm"
+	farm.base = self
+	add_child(farm)
 	stand.name = "FarmStand"
 	stand.base = self
 	add_child(stand)
@@ -184,6 +188,7 @@ func reset() -> void:
 	water.clear()
 	kitchen.clear()
 	tidy.clear()
+	farm.clear()
 	world.weather.invalidate()
 	world.diving.clear_stations()
 	sleepers.clear()
@@ -851,6 +856,8 @@ func why_keep(id: int) -> String:
 		return "Empty it first"
 	if p.kind == "aquarium" and not p.data.get("fish", []).is_empty():
 		return "Take the fish out first"
+	if p.kind == SeaAnimals.PEN and not p.data.get("fish", []).is_empty():
+		return "Take the fish out first: X with empty paws"
 	if p.kind in ["tank", "trophy"] and p.data.get("species", -1) >= 0:
 		return "Take the fish out first"
 	if p.kind == Keepsakes.KIND and Keepsakes.count(p.data) > 0:
@@ -1132,7 +1139,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 	var result := rpc_id(1, &"_request_build", kind, c, dir, pos, yaw, pay[0], pay[1])
 	if result != OK and SeaPower.PIECES.has(kind):
 		_refund(pay[0], "Could not reach the host")
-	elif result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind)):
+	elif result != OK and (kind in PowerLooks.NEW or kind in Homely.NEW or kind in Garden.PIECES or Waterworks.CAPACITY.has(kind) or kind in Cookbook.PIECES or FindData.PIECES.has(kind) or DiveGear.PIECES.has(kind) or NeighbourPeople.own_piece(kind) or kind in SeaAnimals.KINDS):
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
@@ -1358,6 +1365,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if (not p.local and power.limited(peer, "garden build")) or p.eye().distance_squared_to(pos) > Builder.REACH * Builder.REACH or p.frozen or p.asleep:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
+	if kind in SeaAnimals.KINDS:
+		if not Power.paid_for(cost, paid, from):
+			return
+		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5 or power.limited(peer, "sea build"):
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	if kind == FarmStand.KIND:
 		if not Power.paid_for(cost, paid, from):
 			return
@@ -1450,7 +1463,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -1488,7 +1501,7 @@ func _refund_cost(p: Piece) -> Dictionary:
 	if ShipDock.is_dock(p.kind):
 		return price(p.kind, level)
 	var cost: Dictionary = p.data.get("build_cost", Pieces.cost_of(p.kind, level)).duplicate()
-	if p.kind == Greenhouse.KIND:
+	if p.kind == Greenhouse.KIND or p.kind in Garden.LOOSE:
 		Greenhouse.add_plants(p, cost)          # what grows inside comes back too
 	if Power.is_port(p):
 		power.add_cable_refunds(p.id, cost)
@@ -1601,7 +1614,7 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 	if Waterworks.CAPACITY.has(p.kind):
 		if what != "paint" or not with.get("color") is int or not power._near(peer, p, Waterworks.USE_REACH):
 			return
-	if p.kind in Garden.PIECES:
+	if p.kind in Garden.PIECES or p.kind in SeaAnimals.KINDS:
 		if what != "paint" or with.get("color") is not int or not power._near(peer, p, Hands.ARM):
 			return
 	var d := p.data
@@ -1899,8 +1912,10 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 	for p: Piece in pieces.values():
 		var step: bool = not skip_grid or not Power.KINDS.get(p.kind, {}).has("speed")
 		var changed := false
-		if p.kind in ["planter", "compost_bin", "greenhouse"]:
+		if Garden.bed(p.kind) or p.kind == "compost_bin":
 			changed = Garden.advance(self, p, seconds, growth)
+			if p.kind == GrowShelf.KIND:
+				GrowShelf.sip(self, p)
 		elif p.kind == "drying_rack":
 			changed = deck.dry(p, seconds)
 		else:
@@ -1962,6 +1977,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return stand.tick(p)
 	if p.kind == SparkMill.KIND:
 		return SparkMill.advance(p, seconds)
+	if p.kind in SeaAnimals.KINDS:
+		return farm.advance(p, seconds)
 	match "machine" if is_machine(p.kind) else p.kind:
 		"machine":
 			seconds *= power.speed(p) if Power.available() else 1.0
@@ -2162,6 +2179,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	if DiveGear.PIECES.has(kind):
 		world.diving.add_station(p)
 	animals.added(p)
+	farm.added(p)
 	_pet_fish_views.added(p)
 	_next_id = maxi(_next_id, id + 1)
 	if Pieces.LIST[kind].slot != "free":
@@ -2181,6 +2199,7 @@ func _remove(id: int) -> void:
 		return
 	world.diving.remove_station(p)
 	animals.removed(p)
+	farm.removed(p)
 	_pet_fish_views.removed(p)
 	power.forget_piece(p)
 	tidy.forget_piece(p)
@@ -2397,7 +2416,7 @@ func _model(p: Piece) -> void:
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
 			if TidyData.GATHERERS.has(p.kind):
 				TidyLooks.settle(self, p, root)
-			elif p.kind != "wax_lily" and not p.kind in RacePieces.FLOATS:
+			elif p.kind != "wax_lily" and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2598,6 +2617,11 @@ func _model(p: Piece) -> void:
 				add_child(root)
 				_dress(p)
 				return
+			if p.kind in SeaAnimals.KINDS:
+				farm.furnish(p, root, body)
+				add_child(root)
+				_dress(p)
+				return
 			if DeepData.PIECES.has(p.kind):
 				DeepLooks.furnish(self, p, root, body)
 				add_child(root)
@@ -2649,6 +2673,10 @@ func _model(p: Piece) -> void:
 					_block(body, Vector3(0, 0.1, 0), Vector3(2.7, 0.2, 1.4))
 				Greenhouse.KIND:
 					GreenhouseLooks.furnish(self, p, root, body)
+				SeaCrops.BED:
+					ReefPlanter.furnish(self, body)
+				GrowShelf.KIND:
+					GrowShelf.furnish(self, p, root, body)
 				"chair", "rocking_chair", "bench":
 					_block(body, Vector3(0, info.seat * 0.5, 0), Vector3(size.x, info.seat, 0.55))
 					_block(body, Vector3(0, 0.8, 0.3), Vector3(size.x, 0.7, 0.1))
@@ -2863,7 +2891,7 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["light"] = _glow(root, Vector3(0, 1.34, 0), Color("ffcf87"), 11.0, 1.8)
 		"crystal_lamp":
 			p.parts["light"] = _glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
-		"planter", "compost_bin", "scarecrow", "greenhouse":
+		"planter", "compost_bin", "scarecrow", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
 			GardenLooks.setup(self, p, root)
 		"sprinkler", "garden_pump":
 			if p.kind == "sprinkler":
@@ -2928,6 +2956,9 @@ func _dress(p: Piece) -> void:
 	if SeaPower.PIECES.has(p.kind):
 		SeaLooks.dress(self, p)
 		power.dress(p)
+		return
+	if p.kind in SeaAnimals.KINDS:
+		farm.dress(p, was)
 		return
 	var old_turbine := p.kind == "turbine" and not Power.available()
 	if old_turbine or p.kind == "sprinkler":
@@ -3019,8 +3050,9 @@ func _dress(p: Piece) -> void:
 		"lamp":
 			p.parts.glow.visible = d.get("on", true) and not d.get("neighbour_dark", false)
 			p.parts.light.visible = p.parts.glow.visible
-		"planter", "compost_bin", "greenhouse":
+		"planter", "compost_bin", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
 			GardenLooks.dress(self, p)
+			SeaGuests.dress(self, p)
 			if p.kind == Greenhouse.KIND:
 				GreenhouseLooks.dress(p, was)
 		"trap":

@@ -663,7 +663,7 @@ func _planter() -> void:
 	if any:
 		_tell("Hold a seed, then look at loose earth and click to plant")
 	else:
-		_tell("Dive for glow bait first" if world.base.is_wet(p.pos + Garden.WET_OFFSET) else "Find seeds at the shop or pick flowers in the grass")
+		_tell("The shop has sea grapes and noodle kelp. Pearl barley grows wild where it's dark" if Ideas.has("sea_beds") and world.base.is_wet(p.pos + Garden.WET_OFFSET) else "Dive for glow bait first" if world.base.is_wet(p.pos + Garden.WET_OFFSET) else "Find seeds at the shop or pick flowers in the grass")
 
 
 func _build() -> void:

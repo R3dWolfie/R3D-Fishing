@@ -1,9 +1,11 @@
 class_name Garden
 ## Bed state belongs to the host. Each place keeps its crop even when its mod is away.
 
-const PIECES := ["planter", "compost_bin", "scarecrow", "greenhouse"]
+const PIECES := ["planter", "compost_bin", "scarecrow", "greenhouse", SeaCrops.BED, GrowShelf.KIND]
 ## Pieces with six places to grow things. A greenhouse is a planter with walls.
-const BEDS := ["planter", "greenhouse"]
+const BEDS := ["planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND]
+## Sand and moss stay loose after a harvest. Earth wants a hoe.
+const LOOSE := [SeaCrops.BED, GrowShelf.KIND]
 const PLACES := 6
 const SOIL := 0.415
 const CAN_WATER := 0.30
@@ -34,6 +36,10 @@ const ACTIONS := ["plant", "hoe", "water", "feed", "weed", "pick", "chop", "scra
 static func center(slot: int, kind := "planter") -> Vector3:
 	if kind == Greenhouse.KIND:
 		return Greenhouse.center(slot)
+	if kind == SeaCrops.BED:
+		return ReefPlanter.center(slot)
+	if kind == GrowShelf.KIND:
+		return GrowShelf.center(slot)
 	return Vector3((slot % 3 - 1) * 0.53, SOIL, -0.22 if slot < 3 else 0.22)
 
 
@@ -49,6 +55,10 @@ static func nearest(p: Base.Piece, spot: Vector3) -> int:
 	var here := (spot - p.pos).rotated(Vector3.UP, -p.yaw)
 	if p.kind == Greenhouse.KIND:
 		return Greenhouse.nearest(here)
+	if p.kind == GrowShelf.KIND:
+		return GrowShelf.nearest(here)
+	if p.kind == SeaCrops.BED:
+		return ReefPlanter.nearest(here)
 	var x := clampi(roundi(here.x / 0.53), -1, 1)
 	return x + (1 if here.z < 0.0 else 4)
 
@@ -122,7 +132,7 @@ static func loot(plot: Dictionary) -> Dictionary:
 	var result := {}
 	var factor: float = [0.36, 0.68, 1.15][stars(plot) - 1]
 	for item: String in crop.gives:
-		result[item] = int(crop.gives[item]) if simple(crop) else maxi(1, roundi(crop.gives[item] * factor))
+		result[item] = int(crop.gives[item]) if simple(crop) and not SeaCrops.is_sea(crop) else maxi(1, roundi(crop.gives[item] * factor))
 	if not seed.is_empty() and not result.has(seed):
 		result[seed] = 1
 	return result
@@ -136,7 +146,7 @@ static func compostable(id: String) -> bool:
 		return index.is_valid_int() and fish_scrap(index.to_int()) and id == "fish:%d" % index.to_int()
 	if id in ["potato", "tomato", "pumpkin", "carrot", "pea", "coconut"] or id in Items.FLOWERS:
 		return true
-	if id in FieldCrops.PRODUCE or Orchard.FRUIT.values().has(id):
+	if id in FieldCrops.PRODUCE or Orchard.FRUIT.values().has(id) or SeaCrops.CROPS.has(id) or id == "kelp":
 		return true
 	return Items.LIST.get(id, {}).has("food") and not crop_of(id).is_empty()
 
@@ -148,6 +158,8 @@ static func fish_scrap(species: int) -> bool:
 static func can_plant(base: Base, p: Base.Piece, crop: Dictionary) -> String:
 	if crop.is_empty() or crop.get("wet", false) != base.is_wet(p.pos + WET_OFFSET):
 		return "That won't grow here"
+	if p.kind == GrowShelf.KIND:
+		return "Too bright for glowcaps" if crop.get("dark", false) else ""
 	if not crop.get("wet", false) and crop.get("dark", false) != base.is_dark(p.pos):
 		return "Too bright for glowcaps" if crop.get("dark", false) else "Too dark. Put a crystal lamp close by"
 	return ""
@@ -174,7 +186,8 @@ static func hint(plot: Dictionary, moisture: float, season := "") -> String:
 	if plot.has("giant"):
 		return "Giant pumpkin    LMB  Chop with an axe"
 	if plot.grown >= 1.0:
-		return "%s, ripe, %s    E  Pick" % [crop.name, STARS[stars(plot)]]
+		var cuts := int(crop.get("cuts", 0)) - int(plot.get("picked", 0)) - 1
+		return "%s, ripe, %s    E  %s" % [crop.name, STARS[stars(plot)], "Pick" if cuts <= 0 else "Cut, it grows back"]
 	var word := moisture_word(crop, moisture)
 	return "%s, %s%s%s" % [crop.name, STAGES[stage(plot.grown)], ", " + word if word else "", ", " + season if season else ""]
 
@@ -182,7 +195,11 @@ static func hint(plot: Dictionary, moisture: float, season := "") -> String:
 ## Whether the open air helps or holds back what grows here today.
 static func season_word(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 	var id: String = plot.get("crop", "")
-	if not Items.CROPS.has(id) or float(plot.get("grown", 1.0)) >= 1.0 or simple(Items.CROPS[id]):
+	if not Items.CROPS.has(id) or float(plot.get("grown", 1.0)) >= 1.0:
+		return ""
+	if SeaCrops.is_sea(Items.CROPS[id]):
+		return SeaCrops.word(id, SeaPlaces.sunny(base, p))
+	if simple(Items.CROPS[id]):
 		return ""
 	return FieldCrops.season_word(id, Seasons.crop_pace(id, outdoors(base, p)))
 
@@ -273,9 +290,13 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 	p.parts["garden_every"] = 2.0
 	var d := p.data
 	var wet := base.is_wet(p.pos + WET_OFFSET)
-	var dark := not wet and base.is_dark(p.pos)
+	var dark := not wet and p.kind != GrowShelf.KIND and base.is_dark(p.pos)
 	var open := not wet and not dark and base.under_sky(p.pos)
-	var sheltered := not open and base.world.wind_sheltered(p.pos + WET_OFFSET)
+	var sea := wet and SeaCrops.in_bed(p.data)
+	var sunny := sea and SeaPlaces.sunny(base, p)
+	var glow := GrowShelf.light(base, p)
+	var indoors := base.is_room(Pieces.cell_of(p.pos + Vector3.UP * 0.2))     # no wind, no gulls
+	var sheltered := indoors or not open and base.world.wind_sheltered(p.pos + WET_OFFSET)
 	var outside := open and not Seasons.roofed(base, p.pos)     # for the seasons
 	var glass := open and not outside                           # cocoa wants it
 	var from := Clock.now - elapsed
@@ -290,30 +311,31 @@ static func advance(base: Base, p: Base.Piece, seconds: float, growth: float) ->
 		var middle := from + step * 0.5
 		var sun := maxf(0.0, Clock.sun(middle))
 		var air := Wind.sample(p.pos, Wind.weather(middle, Clock.DAY), sheltered, wet).length()
-		var drying := (0.11 + 0.46 * sun + air * (0.22 + 0.24 * sun)) * (1.0 if open else 0.54)
+		var drying := (0.11 + 0.46 * sun + air * (0.22 + 0.24 * sun)) * (1.0 if open and not indoors else 0.54)
 		var moisture: float = d.moisture
 		var rain := Weather.rain_at(p.pos + WET_OFFSET, base.world, middle) if open else 0.0
 		if rain > 0.0:
 			d.moisture = maxf(moisture, minf(AUTO_WATER, moisture + rain * RAIN_SOAK * step / Clock.DAY))
 		elif not wet:
 			d.moisture = clampf(moisture - drying * step / Clock.DAY, 0.0, 1.0)
-		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open, outside, middle, glass)
-		if not wet and not dark:
+		_grow(d, step * growth, (moisture + d.moisture) * 0.5, sun, wet, dark, open, outside, middle, glass, sunny, glow)
+		if not dark and (not wet or sea):
 			_events(p, floori(from / (Clock.DAY / 8.0)), floori((from + step) / (Clock.DAY / 8.0)))
 		from += step
 		left -= step
-	var gull_changed := _gulls(base, p, open and p.kind != Greenhouse.KIND, old_turn != int(d.get("garden_turn", -1)))
+	var gull_changed := _gulls(base, p, open and p.kind != Greenhouse.KIND and not indoors, old_turn != int(d.get("garden_turn", -1)))
 	var after := skin(d)
 	p.parts["garden_skin"] = after
 	return gull_changed or before != after
 
 
-static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, wet: bool, dark: bool, open: bool, outside := false, at := Clock.now, glass := true) -> void:
+static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, wet: bool, dark: bool, open: bool, outside := false, at := Clock.now, glass := true, sunny := true, glow := Vector2.ZERO) -> void:
 	var weeds := 0
 	for plot: Dictionary in d.plots:
 		weeds += int(plot.get("weed", false))
 	var speed_weeds := maxf(0.44, 1.0 - weeds * 0.10)
 	var light := (0.72 + 0.28 * sun) if open else (0.58 + 0.22 * sun)
+	light = lerpf(light, GrowShelf.LAMP_LIGHT, glow.x) + glow.y
 	for plot: Dictionary in d.plots:
 		var crop: Dictionary = Items.CROPS.get(plot.get("crop", ""), {})
 		if crop.is_empty() or plot.grown >= 1.0 or crop.get("wet", false) != wet:
@@ -322,7 +344,11 @@ static func _grow(d: Dictionary, seconds: float, moisture: float, sun: float, we
 			continue
 		var speed := 1.0
 		var care := 0.72
-		if not simple(crop):
+		if SeaCrops.is_sea(crop):
+			var grows := SeaCrops.growth(d, plot, sunny)
+			speed = grows.x
+			care = grows.y
+		elif not simple(crop):
 			var range_ := liking(crop)
 			var damp := smoothstep(range_.x - 0.12, range_.x, moisture) * (1.0 - 0.66 * smoothstep(range_.y, range_.y + 0.15, moisture))
 			speed = damp * speed_weeds * light * (1.14 if d.rich > 0 else 1.0) * (0.8 if plot.get("weed", false) else 1.0)
@@ -449,9 +475,15 @@ static func _scared(base: Base, p: Base.Piece) -> bool:
 	return false
 
 
-static func harvest(p: Base.Piece, slot: int) -> void:
+## `loose` is for sand and sea water, where nothing gets trodden firm.
+static func harvest(p: Base.Piece, slot: int, loose := false) -> void:
 	var plot: Dictionary = p.data.plots[slot]
-	var next := empty(plot.rev + 1, true)
+	var next := empty(plot.rev + 1, p.kind not in LOOSE and not loose)
+	var cuts := int(Items.CROPS[plot.crop].get("cuts", 0))
+	if int(plot.picked) + 1 < cuts:
+		next = plant(plot.crop, plot.rev + 1, 0.45, 0.0)      # cut like hair, it grows back
+		next.picked = int(plot.picked) + 1
+		next["care"] = 0.45 * float(plot.care) / maxf(1.0, plot.get("care_time", 1.0))
 	if plot.crop == "tomato" and plot.picked < 2:
 		next = plant("tomato", plot.rev + 1, 0.53, 0.0)
 		next.picked = plot.picked + 1
@@ -468,7 +500,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 	var item: Variant = with.get("item")
 	if action is not String or action not in ACTIONS or slot is not int or slot < 0 or slot >= PLACES or rev is not int or item is not String or item.length() > 80:
 		return "That won't work"
-	if p == null or who == null or not p.kind in ["planter", "compost_bin", "greenhouse"]:
+	if p == null or who == null or not (bed(p.kind) or p.kind == "compost_bin"):
 		return "It's gone"
 	if action == "door":
 		if p.kind != Greenhouse.KIND or who.asleep or who.frozen or not who.eye().is_finite():
@@ -521,7 +553,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 			base.water._can.rpc_id(peer, who.can_water, false)
 			d.moisture = minf(1.0, d.moisture + CAN_WATER)
 		"feed":
-			if item != "compost" or d.rich >= RICH_HARVESTS or base.is_wet(p.pos + WET_OFFSET):
+			if item != "compost" or d.rich >= RICH_HARVESTS or base.is_wet(p.pos + WET_OFFSET) and not SeaCrops.tended(p):
 				return "The bed has enough"
 			d.rich = RICH_HARVESTS
 		"weed":
@@ -538,6 +570,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 				return "There's nothing to pick here"
 			var got := {"pumpkin": 14, "seed_pumpkin": 3} if giant else loot(plot)
 			base.animals.improve(at(p, slot), got)
+			SeaGuests.improve(base, p, got)
 			if who.local and not Save.room_for(got):
 				return "Your pack is full"
 			if giant:
@@ -545,7 +578,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 				base._count_placement(peer, "giant_pumpkin")
 			elif plot.get("crossed", false):
 				base._count_placement(peer, "garden_cross")
-			harvest(p, slot)
+			harvest(p, slot, base.is_wet(p.pos + WET_OFFSET))
 			base._count_placement(peer, "harvested")
 			base._give.rpc_id(peer, got)
 			base._garden_pop.rpc(p.id, slot, stars(plot))

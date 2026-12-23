@@ -80,7 +80,10 @@ func _places() -> void:
 	var same := true
 	for i in baked.nodes.size():
 		same = same and not h.kinds[i] in [DeepData.STONE, DeepData.PEARL_NODE]
-	check(same and h.spots.size() == baked.nodes.size() + stones + shells, "new things to gather come after the %d baked ones" % baked.nodes.size())
+	# And whatever later rounds add comes after these, so their numbers stay too.
+	for i in stones + shells:
+		same = same and h.kinds[baked.nodes.size() + i] in [DeepData.STONE, DeepData.PEARL_NODE]
+	check(same and h.spots.size() >= baked.nodes.size() + stones + shells, "new things to gather come after the %d baked ones" % baked.nodes.size())
 	check(stones >= 24 and deepest < DeepData.SAFE[1] - 2.0, "%d heaps of warm stones, all above %.0f m, so the thicker shell reaches them" % [stones, deepest])
 	check(stones * 2 >= DeepData.HEARTH.cost.warm_stone * 3, "enough stones for more than one lining")
 	check(shells >= 7, "%d wish shells on the floor of the Well" % shells)

@@ -457,7 +457,7 @@ static func _port(p: Base.Piece) -> Vector3:
 		"barrel": Vector3(0, 0.24, 0.405), "water_tank": Vector3(0, 0.43, 0.64),
 		"sun_still": Vector3(0.62, 0.14, 0.24), "kettle_still": Vector3(0.58, 0.14, 0.46),
 		"water_filter": Vector3(0.37, 0.34, 0.48), "sprinkler": Vector3(0, 0.11, 0.15),
-		"garden_pump": Vector3(0, 0.27, 0.54),
+		"garden_pump": Vector3(0, 0.27, 0.54), "grow_shelf": Vector3(0.86, 0.3, -0.22),
 	}.get(p.kind, Vector3.UP * 0.2)
 	return p.pos + v.rotated(Vector3.UP, p.yaw)
 

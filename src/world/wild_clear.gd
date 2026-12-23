@@ -61,11 +61,8 @@ func _refresh() -> void:
 			for z in range(-1, 2):
 				cells[_cell(spot.x, spot.y) + Vector2i(x, z)] = true
 	_spots.clear()
-	# What stands on the sea floor, by the same squares, so nothing asks every piece.
+	# Only rooms: what stands on the sea floor by itself makes its own room, see SeaGround.
 	var stands := {}
-	for p: Base.Piece in world.base.pieces.values():
-		if Pieces.LIST[p.kind].slot == "free" and p.pos.y < 0.0:
-			stands.get_or_add(_cell(p.pos.x, p.pos.z), []).append(p)
 	for c: Vector2i in cells:
 		if world.hosting:
 			for i: int in _grown.get(c, []):
@@ -84,11 +81,7 @@ func over(i: int) -> bool:
 	var at := world.harvest.spots[i]
 	if at.y > -0.8:
 		return false
-	var stands := {}
-	for p: Base.Piece in world.base.pieces.values():
-		if Pieces.LIST[p.kind].slot == "free" and p.pos.distance_squared_to(at) < 36.0:
-			stands.get_or_add(_cell(p.pos.x, p.pos.z), []).append(p)
-	return _blocks(i, stands)
+	return _blocks(i, {})
 
 
 func _blocks(i: int, stands: Dictionary) -> bool:

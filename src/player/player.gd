@@ -946,7 +946,7 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 	if cold > 0.0:
 		# Rock overhead shelters the old cave routes from the open-water chill.
 		cold *= 1.0 - world.cover_at(eye()) * 0.78
-	var warm := Save.gear_value("suit") * 0.01
+	var warm := maxf(Save.gear_value("suit") * 0.01, 0.95 if Save.buffs.has("warm") else 0.0)      # a warm supper: SeaFood
 	var top := (SWIM_FAST if fast else SWIM) * speed_up() * Save.gear_value("fins") * 0.01
 	top *= 1.0 - cold * (1.0 - warm)
 	if dive.speed(move, wish, sunk, top, delta):

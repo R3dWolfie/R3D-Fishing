@@ -34,6 +34,8 @@ const REMARKS := {
 	"duck_house": "The ducks have it better than most of us.",
 	"stove": "Something good happens at that stove. I can tell from the pans.",
 	"compost_bin": "A compost bin. The garden's savings account.",
+	"grow_shelf": "Tomatoes with a lamp of their own. I had to share mine with two brothers.",
+	"clam_light": "It leaves its light on for you. That's manners, for a clam.",
 	"well": "A well. You can tell a place is staying when it has one of those.",
 	"cove_picnic": "Four places at that table. I counted twice, in case one was for me.",
 	"deck_bed": "A bed out in the open. I'd only close one eye, for the view.",

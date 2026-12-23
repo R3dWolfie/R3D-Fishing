@@ -7,6 +7,7 @@ var _handle := MeshInstance3D.new()
 var _mallow := MeshInstance3D.new()
 var _flame := MeshInstance3D.new()
 var _sizzle := 0.0
+var _food := Smores.RAW
 
 
 func _ready() -> void:
@@ -24,6 +25,15 @@ func _ready() -> void:
 	hide()
 
 
+## What's on the end of it.
+func hang(item: String) -> void:
+	if item == _food or not Toasting.raw(item):
+		return
+	_food = item
+	_mallow.mesh = SmoresLooks.stuck() if item == Smores.RAW else SeaFarmLooks.on_stick()
+	_mallow.set_instance_shader_parameter("paint", Color(1, 1, 1, 0))
+
+
 ## From the paw at `from` to the marshmallow at `to`. `size` shrinks it as it's eaten.
 func aim(from: Vector3, to: Vector3, seconds: float, size := 1.0, sound := false, delta := 0.0) -> void:
 	var along := to - from
@@ -36,9 +46,10 @@ func aim(from: Vector3, to: Vector3, seconds: float, size := 1.0, sound := false
 	_mallow.position = Vector3(0, 0, -along.length())
 	_mallow.scale = Vector3.ONE * maxf(size, 0.001)
 	_mallow.visible = size > 0.02
-	var c := Smores.tint(seconds)
-	_mallow.set_instance_shader_parameter("paint", Color(c.r, c.g, c.b, 1.0))
-	var burning := seconds >= Smores.BLACK and size > 0.6
+	if _food == Smores.RAW:
+		var c := Smores.tint(seconds)
+		_mallow.set_instance_shader_parameter("paint", Color(c.r, c.g, c.b, 1.0))
+	var burning := _food == Smores.RAW and seconds >= Smores.BLACK and size > 0.6
 	_flame.visible = burning
 	if burning:
 		# The flame stands up whichever way the stick points, and flickers.

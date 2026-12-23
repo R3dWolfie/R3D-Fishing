@@ -60,6 +60,7 @@ static func _static_init() -> void:
 	LIST.merge(TidyData.IDEAS)
 	LIST.merge(DeckData.IDEAS)
 	LIST.merge(SubFittings.IDEAS)
+	LIST.merge(SeaAnimals.IDEAS)
 
 
 static func has(id: String) -> bool:

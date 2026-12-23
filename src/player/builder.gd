@@ -108,6 +108,8 @@ func run(aimed: Base.Piece) -> void:
 		player.hands.power_hint = SeaWords.promise(base, kind, _pos)      # is this a good spot?
 		if player.hands.power_hint:
 			_mat.set_shader_parameter("tone", SeaWords.glance())
+	if why.is_empty() and kind == SeaCrops.BED:
+		player.hands.prompt = SeaPlaces.words(SeaPlaces.sunny_at(player.world.base, _pos + Garden.WET_OFFSET))
 	if DeckHands.laying(self) or Controls.tapped("reel"):
 		player.swing()
 		if why.is_empty():

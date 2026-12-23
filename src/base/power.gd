@@ -63,6 +63,7 @@ static var KINDS := {
 	# A room under water carries sparks to everything in it and to the rooms beside it, and
 	# its own light shines brighter on them. So a generator near the house is all it takes.
 	"pod": SeaPower.ROOM,
+	GrowShelf.KIND: GrowShelf.POWER,
 }
 ## When the jars run low the last of them is for lamps, air and warmth: machines and
 ## music only get what is made right now. SeaPower.rank says who is what.
@@ -621,6 +622,8 @@ func _wants(p: Base.Piece, spec: Dictionary, grid: Grid) -> bool:
 		return grid.open and not p.data.get("queue", []).is_empty()
 	if not grid.open or (spec.get("light", false) and (not grid.dark or p.data.get("neighbour_dark", false))) or not p.data.get("power_on", p.kind != "music_box"):
 		return false
+	if p.kind == GrowShelf.KIND and not GrowShelf.growing(p):
+		return false                   # the lamps rest over empty troughs
 	return p.kind != "garden_pump" or _pump_ready(p.id) or base.world != null and base.world.diving.pump_needed(p.pos)
 
 
@@ -1084,6 +1087,7 @@ func _apply(id: int) -> void:
 	var p: Base.Piece = devices[id]
 	var row: Vector4i = _meters[id]
 	PowerLooks.reading(p, row, visual_time)
+	GrowShelf.glow(base, p)
 	if PowerLooks.BULBS.has(p.kind):
 		_bulb(p)
 	if p.kind == "hand_crank":
