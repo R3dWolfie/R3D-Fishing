@@ -12,8 +12,8 @@ void vertex() {
 	float r = INSTANCE_CUSTOM.y * (1.0 + 0.22 * sin(wave_time * 0.7 + INSTANCE_CUSTOM.x * 12.0)) * (1.0 + scare * 1.5);
 	vec3 at = vec3(cos(a) * r, INSTANCE_CUSTOM.z + 0.4 * sin(a * 2.0 + INSTANCE_CUSTOM.x * 5.0), sin(a) * r * 0.75);
 	vec3 way = normalize(vec3(-sin(a), 0.25 * cos(a * 2.0), cos(a) * 0.75));
-	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), way));
-	vec3 up = cross(way, side);
+	vec3 side = normalize(cross(way, vec3(0.0, 1.0, 0.0)));      // the other way round and they're inside out
+	vec3 up = cross(side, way);
 	float wiggle = sin(wave_time * 14.0 + INSTANCE_CUSTOM.x * 40.0) * 0.12 * (VERTEX.z + 0.5);
 	vec3 v = side * (VERTEX.x + wiggle) + up * VERTEX.y - way * VERTEX.z;
 	VERTEX = v + at / max(size, 0.001);

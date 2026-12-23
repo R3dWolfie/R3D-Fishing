@@ -611,13 +611,7 @@ func _jellies() -> void:
 
 func _clouds() -> void:
 	var kit := MeshKit.new()
-	var white := Color.WHITE
-	for s: float in [-1.0, 1.0]:
-		kit.fin(Vector3(0, 0, -0.5), Vector3(0.0, 0.17, -0.05), Vector3(0.1 * s, 0.0, -0.1), white)
-		kit.fin(Vector3(0, 0, -0.5), Vector3(0.0, -0.17, -0.05), Vector3(0.1 * s, 0.0, -0.1), white.darkened(0.15))
-		kit.fin(Vector3(0, 0.17, -0.05), Vector3(0, 0, 0.3), Vector3(0.1 * s, 0, -0.1), white)
-		kit.fin(Vector3(0, -0.17, -0.05), Vector3(0, 0, 0.3), Vector3(0.1 * s, 0, -0.1), white.darkened(0.15))
-		kit.fin(Vector3(0, 0, 0.24), Vector3(0, 0.16 * s, 0.5), Vector3(0, 0, 0.4), white)
+	_fry(kit)
 	var mesh := kit.commit()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/swarm.gdshader")
@@ -641,6 +635,22 @@ func _clouds() -> void:
 			mi.position = p
 			_swarms.append(mi)
 			world.base.reef.sea.clouds.append([mi, p, wide])
+
+
+## One of the tiny ones, 1 long and round enough to swim right past your window. The swarm
+## tints it, so white is its own colour. Kept to about a hundred faces: thousands are drawn.
+static func _fry(k: MeshKit) -> void:
+	var white := Color.WHITE
+	k.loft([[-0.47, 0.055, 0.045, -0.01], [-0.41, 0.125, 0.095, -0.005], [-0.27, 0.195, 0.14, 0.0], [-0.06, 0.225, 0.155, 0.0], [0.14, 0.13, 0.085, 0.01], [0.29, 0.045, 0.03, 0.015]], 7, white, white.lerp(Color("fff6e4"), 0.5).darkened(0.1))
+	k.soften(1.2)
+	for s: float in [-1.0, 1.0]:
+		# A round tail in two halves, and paddles that stick out.
+		k.fin(Vector3(0, 0.015, 0.25), Vector3(0, 0.19 * s + 0.01, 0.45), Vector3(0, 0.11 * s, 0.52), white.darkened(0.1))
+		k.fin(Vector3(0, 0.015, 0.25), Vector3(0, 0.11 * s, 0.52), Vector3(0, 0.01, 0.42), white.darkened(0.06))
+		k.fin(Vector3(0.13 * s, -0.04, -0.14), Vector3(0.27 * s, -0.10, 0.03), Vector3(0.13 * s, -0.08, -0.03), white.darkened(0.12))
+		k.rod(Vector3(0.09 * s, 0.045, -0.30), Vector3(0.138 * s, 0.05, -0.32), 0.062, 0.05, 7, Color("1c2430"))
+		k.rod(Vector3(0.12 * s, 0.072, -0.335), Vector3(0.143 * s, 0.073, -0.337), 0.02, 0.018, 4, Color("fffdf2"))
+	k.fin(Vector3(0, 0.20, -0.16), Vector3(0, 0.33, 0.06), Vector3(0, 0.14, 0.12), white.darkened(0.1))
 
 
 func _many(mm: MultiMesh, mat: Material, far: float) -> MultiMeshInstance3D:

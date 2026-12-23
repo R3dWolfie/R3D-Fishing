@@ -575,6 +575,7 @@ func _seats() -> void:
 	face(Pieces.center(C) + Vector3(2.2, 0.3, 0))
 	await wait(0.1)
 	check(me().hands.prompt == "E  Sit among the fish", "the window seat offers itself: %s" % me().hands.prompt)
+	check(not me().hands._held_keys().contains("Cast"), "no word of casting in a room without a pool: %s" % me().hands._held_keys())
 	await tap("interact")
 	await wait(0.2)
 	check(me().sitting and not me().under and me().global_position.x > Pieces.center(C).x + 1.6, "sits out in the bubble, dry")

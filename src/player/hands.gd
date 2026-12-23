@@ -6,6 +6,9 @@ signal wants_panel(kind: String, id: int)
 
 const ARM := 3.8
 
+var _dry_cell := Vector3i.MAX       # see _no_water_here
+var _dry_until := 0
+var _dry := false
 var player: Player
 var prompt := ""
 var power_hint := ""
@@ -259,6 +262,25 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("cast", -14.0, 1.3)
 
 
+## In a room under water the only place to fish is a pool in its floor.
+func _no_water_here() -> bool:
+	var base := player.world.base
+	var cell := Pieces.cell_of(player.global_position + Vector3.UP * 0.2)
+	if not base.is_room(cell) or player.eye().y > Ocean.height(player.global_position.x, player.global_position.z):
+		return false
+	if cell == _dry_cell and Time.get_ticks_msec() < _dry_until:
+		return _dry
+	_dry_cell = cell
+	_dry_until = Time.get_ticks_msec() + 1000
+	_dry = true
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			var c := cell + Vector3i(x, 0, z)
+			if base.is_room(c) and base.has_hatch(c):
+				_dry = false
+	return _dry
+
+
 ## The line above the hotbar. Left mouse uses what you hold, right mouse has choices for it.
 func _held_keys() -> String:
 	var ours := player.world.together.keys(player)
@@ -270,7 +292,7 @@ func _held_keys() -> String:
 				return ""
 			match player.angler.state:
 				Angler.State.IDLE:
-					return "LMB  Cast    RMB  Rods" + ("    B  Glow bait" if Save.glow_bait > 0 else "")
+					return ("RMB  Rods" if _no_water_here() else "LMB  Cast    RMB  Rods") + ("    B  Glow bait" if Save.glow_bait > 0 else "")
 				Angler.State.WAIT:
 					return "LMB  Reel in    Wheel  Hook up and down"
 				Angler.State.FIGHT:
