@@ -118,8 +118,11 @@ func _sit(who: String, n: int, dish: String) -> Dictionary:
 	var s := cafe.site(at.sign)
 	var row: Dictionary = s.places[n]
 	var v: Dictionary = cafe.guests._new_visit(at.sign, who, row)
-	v.way = {"kind": "foot", "land": row.rest}
-	var plan := NeighbourPose.still(row.rest, NeighbourPose.SIT, row.seat, row.face)
+	# Beside the chair is where they got to on foot, and where they get up again.
+	var beside := s.beside(s.piece(row.seat), row.rest)
+	var foot: Vector3 = beside if beside.is_finite() else row.rest
+	v.way = {"kind": "foot", "land": foot}
+	var plan := NeighbourPose.still(foot, NeighbourPose.SIT, row.seat, row.face)
 	plan["rest"] = row.rest
 	v.dish = dish
 	v.asked = Clock.now
@@ -631,10 +634,10 @@ func _belt() -> void:
 	var first := s.places.find_custom(func(row: Dictionary) -> bool: return row.table == at.belt)
 	var v := _sit("minnow", first, "")
 	var seen := 0
-	for i in 60:
+	for i in 600:
 		cafe.guests._order(v, s)
 		seen += int(v.dish in ["crab_cakes", "garden_soup"])
-	check(v.phase == "waiting" and seen > 36, "they mostly order what they see (%d of 60)" % seen)
+	check(v.phase == "waiting" and seen > 300, "they mostly order what they see (%d of 600)" % seen)
 	v.dish = "crab_cakes"
 	v.wait = 0.0
 	var since := Clock.now

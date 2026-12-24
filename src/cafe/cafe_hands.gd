@@ -95,6 +95,8 @@ func aboard(h: Hands, ship: Ship) -> bool:
 func people(h: Hands) -> bool:
 	tail = ""
 	var p := h.player
+	if cafe.world.scoop.hands.people(h):         # swimmers at the ice cream counter, and a cone for a neighbour
+		return true
 	if cafe.stock.hands.market(h):
 		return true
 	if p.swimming or cafe.places.is_empty():
@@ -243,6 +245,10 @@ func _nearest(at: Vector3) -> int:
 # ------------------------------------------------------------------ the pieces
 
 func piece(h: Hands, p: Base.Piece) -> bool:
+	if p != null and p.kind == ScoopData.BAR:
+		return cafe.world.scoop.hands.piece(h, p)
+	if p != null and p.kind == CafeShow.KIND:
+		return cafe.show.look(h, p)
 	if p == null or not p.kind in CafeData.KINDS:
 		return false
 	if h.player.building() and h.player.held == "hammer" and not Controls.tapped("interact"):

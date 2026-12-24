@@ -211,6 +211,44 @@ if [ "$name" = afloat ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = scoop ]; then
+	# The ice cream counter and the dinner show, part by part. With --coop a host and a guest (use the co-op lock).
+	run_scoop() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" "res://tests/$scene.tscn" -- --save="$tmp/$log.json" --role="$role" --sync="$tmp/$scene" $part >"$tmp/$log.log" 2>&1 </dev/null
+	}
+	bad=0
+	logs=
+	part=
+	mkdir "$tmp/scoop" "$tmp/show"
+	if [ "${1:-}" != --coop ]; then
+		for one in ${SCOOP_PART:-things words way making swimmers patience trouble treats seasons down stage show band stays act broken played show_words}; do
+			scene=scoop
+			case "$one" in stage|show|band|stays|act|broken|played|show_words) scene=show ;; esac
+			log=$one; part=--part=$one; logs="$logs $log"
+			run_scoop solo --fixed-fps 60 || bad=1
+		done
+		# And a server with nobody at it.
+		scene=show; log=server; logs="$logs $log"; part="--server=$tmp/server"
+		mkdir "$tmp/server"; printf '{"port": 24693, "pause_when_empty": false}' >"$tmp/server/server.json"
+		run_scoop server --fixed-fps 60 || bad=1
+	else
+		# One pair at the counter, then another one on the stage.
+		for scene in scoop show; do
+			logs="$logs $scene-host $scene-guest"
+			log=$scene-host; run_scoop host & host=$!
+			log=$scene-guest; run_scoop guest || bad=1
+			wait "$host" || bad=1
+		done
+	fi
+	for log in $logs; do
+		echo "== scoop, $log"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = together ]; then
 	# Alone, then a host, a guest, and a third who joins halfway.
 	run_together() {

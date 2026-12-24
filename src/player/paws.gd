@@ -58,6 +58,8 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 		if who.held == "item":
 			var box := tool.mesh.get_aabb()
 			want[1] = tool.transform * Vector3(box.get_center().x, box.position.y, box.get_center().z) + Vector3(0.02, -0.03, 0.06)
+			if ScoopData.treat(who.held_item):
+				want[1] = tool.transform * ScoopLooks.grip(who.held_item)       # round the cone, not under it
 		sure[1] = true
 	if who.dive.friend_ring != 0:
 		for i in 2:

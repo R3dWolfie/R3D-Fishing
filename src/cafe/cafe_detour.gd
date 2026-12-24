@@ -227,16 +227,22 @@ static func _other_door(g: CafeGuests, v: Dictionary, s: CafeSite, at: Vector3) 
 
 
 ## The boat's own place with the door of another way: they swim over to it along the surface. {} for none.
-static func _joined(g: CafeGuests, way: Dictionary, s: CafeSite, goal: Base.Piece, inside: Vector3) -> Dictionary:
+static func _joined(g: CafeGuests, way: Dictionary, s: CafeSite, goal: Base.Piece, inside: Vector3, seat := {}) -> Dictionary:
 	for other: Dictionary in g.cafe.ways.of(s, goal, s.layout):
 		if other.kind != "swim" or not passes(g.cafe.world.base, other.swim) or not g.cafe.ways._clear_water(way.dock, other.dock, 0.0):
 			continue
-		if inside.is_finite() and s.route(inside, other.land).is_empty():
+		if inside.is_finite() and _to_door(s, inside, other.land, seat).is_empty():
 			continue
 		var swim := PackedVector3Array([(way.swim as PackedVector3Array)[0]])
 		swim.append_array(other.swim)
 		return {"kind": "swim", "dock": way.dock, "sea": way.sea, "land": other.land, "swim": swim}
 	return {}
+
+
+## On foot to a sea door. Whoever sits at a table gets up beside the chair first.
+static func _to_door(s: CafeSite, at: Vector3, land: Vector3, seat: Dictionary) -> Dictionary:
+	var trail := s.route(at, land)
+	return trail if not trail.is_empty() or seat.is_empty() else s.way_from(s.piece(seat.seat), land, at)
 
 
 ## Going home on foot and through the water: the way they came, or another one. Sets v.way. {} when
@@ -258,10 +264,10 @@ static func out(g: CafeGuests, v: Dictionary, at: Vector3) -> Dictionary:
 		return {}
 	var chair := s.piece(seat.seat if not seat.is_empty() else s.places[0].seat)
 	if way.kind == "swim":
-		var other := _joined(g, way, s, chair, at)
+		var other := _joined(g, way, s, chair, at, seat)
 		if not other.is_empty():
 			v.way = other
-			return walk.route(at, other.land)
+			return _to_door(s, at, other.land, seat)
 		return {}
 	for other: Dictionary in g.cafe.ways.of(s, chair, s.layout):
 		var there := walk.route(at, other.land) if other.kind != "swim" else {}

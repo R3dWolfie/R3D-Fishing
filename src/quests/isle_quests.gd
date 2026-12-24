@@ -587,6 +587,15 @@ func unwrap(peer: int, isle: int, item: String) -> Array:
 	return ["", "Something you cooked, in paper with a bow. Thank you." if Cookbook.serving(item) else "There's a bow on it. I'm keeping the bow. Thank you for the other thing, too."]
 
 
+## A cone or a glass of juice, just like that: a heart, once a day with everything else they're given.
+func treated(peer: int, isle: int) -> void:
+	if not _books.has(peer) or day_seen(_books[peer], "given", IsleStories.PEOPLE[isle].id):
+		return
+	_mark_day(_books[peer], "given", IsleStories.PEOPLE[isle].id)
+	IsleBook.add_hearts(_books[peer], IsleStories.PEOPLE[isle].id, 1)
+	_sync(peer)
+
+
 func advance(peer: int, book: Dictionary, story: Dictionary, message: String) -> void:
 	var step := IsleBook.step(book, story)
 	if step.is_empty():

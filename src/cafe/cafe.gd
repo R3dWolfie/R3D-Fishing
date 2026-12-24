@@ -33,6 +33,7 @@ var caught := CafeFresh.new()        # catch of the day
 var belt := CafeBelt.new()           # plates that float past in nutshells
 var regulars := CafeRegulars.new()   # six guests who come back
 var party := CafeParty.new()         # somebody books an evening
+var show := CafeShow.new()           # the little stage, and guests who listen
 
 var places := {}
 var visits := {}
@@ -74,6 +75,9 @@ func _ready() -> void:
 	party.cafe = self
 	party.name = "Party"
 	add_child(party)
+	show.cafe = self
+	show.name = "Show"
+	add_child(show)
 	Net.left.connect(func(peer: int, _who: String) -> void: _asked.erase(peer))
 
 
@@ -97,6 +101,7 @@ func reset() -> void:
 	belt.reset()
 	regulars.reset()
 	party.reset()
+	show.reset()
 	view.reset()
 	stock.reset()
 	CafeMenu.forget()
@@ -321,6 +326,7 @@ func send_to(peer: int) -> void:
 	caught.send_to(peer)
 	regulars.send_to(peer)
 	party.send_to(peer)
+	show.send_to(peer)
 	view.send_trays(peer)
 	stock.send_to(peer)
 	pay_out(peer)
@@ -410,6 +416,7 @@ func _physics_process(delta: float) -> void:
 	caught.tick()
 	regulars.tick()
 	party.tick(STEP)
+	show.tick(STEP)
 	belt.tick(STEP)
 	for id: int in _dirty:
 		if places.has(id):
@@ -865,6 +872,8 @@ static func price_level(rec: Dictionary, dish: String) -> int:
 
 ## The kitchen's exchange asks here for a restaurant's lanes: is the player close enough?
 func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
+	if lane in ScoopData.LANES:
+		return world.scoop.near(peer, p, lane, spot)
 	var who: Player = world.players.get(peer)
 	if who == null or p == null or who.sitting or who.frozen or who.asleep:
 		return false
@@ -886,6 +895,8 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 
 ## And here the exchange happens. Returns why not, or "".
 func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary, fish: Dictionary) -> String:
+	if lane in ScoopData.LANES:
+		return world.scoop.apply(peer, p, action, lane, item, spot, reply)
 	if lane in StockData.LANES:
 		return stock.apply(peer, p, action, lane, item, spot, reply, fish)
 	var who: Player = world.players[peer]

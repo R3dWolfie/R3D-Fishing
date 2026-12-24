@@ -58,7 +58,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"cafe_lantern_fish":
 			_lantern_fish(k)
 		_:
-			return StockLooks.build(k, kind) or CafeBeltLooks.build(k, kind)
+			return StockLooks.build(k, kind) or CafeBeltLooks.build(k, kind) or ScoopLooks.build(k, kind) or ShowLooks.build(k, kind)
 	return true
 
 

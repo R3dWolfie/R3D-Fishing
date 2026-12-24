@@ -34,7 +34,7 @@ const PIECES := {
 		"about": "Snails, a sleepy crab and two pearls. They work here. Nobody in the tank is on the menu"},
 }
 ## Earned by the restaurant: kind -> shells. Until then the hammer doesn't show them.
-const EARNED := {"cafe_pass": 1, "cafe_board": 2, "cafe_lantern": 3, "cafe_tank": 5, CafeBelt.KIND: 3, CafeBelt.LONG: 3}
+const EARNED := {"cafe_pass": 1, "cafe_board": 2, CafeShow.KIND: CafeShow.SHELLS, "cafe_lantern": 3, "cafe_tank": 5, CafeBelt.KIND: 3, CafeBelt.LONG: 3}
 
 const IDEAS := {
 	"cafe": {"name": "A restaurant", "price": 60, "branch": "Home", "card": Vector2i(2, 3), "pieces": ["cafe_sign"],
@@ -62,7 +62,7 @@ const REACH := 16.0                 # how far from its sign a restaurant goes
 const HIGH := 6.0                   # and up or down
 const NAME_MOST := 26
 const DISH_MOST := 28
-const LANES := ["pass", "guest", "gift", "trim", "hire", "slab", CafeBelt.LANE] + StockData.LANES
+const LANES := ["pass", "guest", "gift", "trim", "hire", "slab", CafeBelt.LANE] + StockData.LANES + ScoopData.LANES
 
 ## Hearts it takes for each shell. The first guest always brings the first one.
 const SHELLS := [0, 1, 20, 90, 240, 460]
@@ -70,11 +70,11 @@ const LINES := [3, 3, 4, 5, 6, 7]             # dishes on the menu at each numbe
 const AT_ONCE := [2, 2, 3, 4, 6, 7]           # guests at the same time
 const WORLD_MOST := 16                        # guests in the whole world
 ## Every shell brings one thing. For the sign, and for the moment it's there.
-const NEXT := ["a pass that keeps plates warm", "a menu board", "bigger boats and a nutshell belt", "guests from the islands", "a pearl tank"]
+const NEXT := ["a pass that keeps plates warm", "a menu board and a little stage", "bigger boats and a nutshell belt", "guests from the islands", "a pearl tank"]
 const STEP_WORDS := [
 	"",
 	"Now you can build the pass. It keeps plates warm",
-	"Now you can build the menu board, with your own names and prices",
+	"Now you can build the menu board, and a little stage to play on",
 	"Bigger boats come now. You can build a nutshell belt and lanterns",
 	"The islanders have heard of you",
 	"Now you can build the pearl tank. Nobody in it is on the menu",

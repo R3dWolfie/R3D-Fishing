@@ -24,7 +24,7 @@ Happy guests bring shells to your sign, and every shell brings one new thing. Th
 | Shells | What it brings |
 |---|---|
 | 1, from your first guest | **the pass**: plates stay warm on it, and it has a till |
-| 2 | **the menu board**: your own prices, names and today's special |
+| 2 | **the menu board**: your own prices, names and today's special. And a [little stage](SCOOP.md#the-dinner-show) to play on |
 | 3 | **bigger boats** with three or four friends, the [nutshell belt](#the-nutshell-belt) and the fish lantern |
 | 4 | **guests from the islands**, and a full moon dinner on the last evening of every week |
 | 5 | **the pearl tank**, with two snails and a crab. They work here. Nobody in it is on the menu |
@@ -83,7 +83,7 @@ After about five good evenings somebody waits at your sign with a question: a bi
 
 You get two or three days. They'd like two dishes from your menu, and a cake or a dish of your own. The sign says when it is and what's still missing. Plates that are ready count, and so does everything in your chests and your pack. A cake is six pieces, so one or two will do.
 
-On the day the garlands go up by themselves and no other guests come. A big boat brings six to eight people who sit together. Serve them like anybody. When they've had their toast, they take the cake from the pass themselves. Something goes wrong every time, and nobody minds. With a record player or a music box in the room there's music, without one they sing.
+On the day the garlands go up by themselves and no other guests come. A big boat brings six to eight people who sit together. Serve them like anybody. When they've had their toast, they take the cake from the pass themselves. Something goes wrong every time, and nobody minds. With a record player or a music box in the room there's music, without one they sing. With a [little stage](SCOOP.md#the-dinner-show) they'd rather have you.
 
 They pay for their plates and leave a good deal on top, for everybody who cooked, served or was there. And there's a picture with everybody in it, you too: hang it in any frame with **E**.
 

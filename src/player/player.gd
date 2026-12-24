@@ -1197,7 +1197,7 @@ func eat_held() -> void:
 		angler.message.emit("You're full")
 	elif Save.eat(held_item):
 		swing()
-		Sfx.play("eat", -4.0)
+		Sfx.play("sip" if info.has("treat") and info.food < 5 else "eat", -4.0)       # a glass of juice
 
 
 func speak(text: String) -> void:
@@ -1277,7 +1277,7 @@ func _get_hungry(delta: float) -> void:
 	if can_rush() and (velocity.length() > 2.0 or ship != null and ship.crew[0] == id and ship.motion.length() > 2.0):
 		rate *= 1.3
 	Save.food = maxf(0.0, Save.food - rate * delta)
-	Save.drink = maxf(0.0, Save.drink - 100.0 / 1300.0 * Rules.much("thirst") * Cosy.pace() * delta)
+	Save.drink = maxf(0.0, Save.drink - 100.0 / 1300.0 * Rules.much("thirst") * Cosy.pace() * (ScoopData.COOL_THIRST if Save.buffs.has(ScoopData.COOL) else 1.0) * delta)
 	for b: String in Save.buffs.keys():
 		Save.buffs[b] -= delta
 		if Save.buffs[b] <= 0.0:

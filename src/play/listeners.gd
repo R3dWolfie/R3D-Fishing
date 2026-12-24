@@ -101,6 +101,9 @@ func pose(delta: float) -> void:
 		for guest: NeighbourActor in world.cafe.view.actors.values():
 			if guest.visible and guest.critter != null and not guest.plan.is_empty() and guest.critter.sitting:
 				_villager(guest.critter, guest.position, guest.plan.job, absi(int(hash(guest.who))) % 7, delta)
+		for swimmer: NeighbourActor in world.scoop.view.actors.values():       # the queue at the ice cream counter
+			if swimmer.visible and swimmer.critter != null and not swimmer.plan.is_empty() and not NeighbourPose.read(swimmer.plan).moving:
+				_friendly(swimmer.critter, swimmer.position, delta)
 		for site: IsleSite in world.isles.sites.values():
 			if site.actor != null and site.actor.critter != null and site.actor.critter.visible:
 				_villager(site.actor.critter, site.actor.position, "asleep" if site.actor.job == 4 else ("fish" if site.actor.rod.visible else "wait"), site.index, delta)
@@ -157,6 +160,16 @@ func _villager(c: Critter, at: Vector3, job: String, who: int, delta: float) -> 
 		PlayPose.groove(c, it.song, play.band.place(it), on, "", false, 0.0)       # the paws have something to do
 	else:
 		PlayPose.dance(c, it.song, play.band.place(it), on, who)
+
+
+## Somebody with both paws on their swim ring: the head nods and a foot taps.
+func _friendly(c: Critter, at: Vector3, delta: float) -> void:
+	var it := play.band.music_at(at, REACH)
+	if it == null and not _moved.has(c):
+		return
+	var on := _ease(c, 0.9 if it != null and c.pace < 0.1 else 0.0, delta)
+	if it != null and on > 0.0:
+		PlayPose.groove(c, it.song, play.band.place(it), on, "", false, 0.0)
 
 
 func _ducks() -> void:

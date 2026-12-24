@@ -18,6 +18,7 @@ const EFFECTS := {
 	"eyes": "see in the dark deep",
 	"legs": "run and swim faster",
 	"warm": "cold won't slow you",
+	"cool": "get thirsty half as fast",
 }
 ## A word on each seed bag. Seasonal crops and cocoa bring their own.
 const SEED_NOTES := {

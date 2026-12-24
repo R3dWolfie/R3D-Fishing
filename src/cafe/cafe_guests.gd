@@ -558,6 +558,13 @@ func _step(v: Dictionary, delta: float) -> void:
 				_react(v)
 		"enjoying":
 			if v.t > ENJOY + cafe.regulars.stays(v):
+				if cafe.show.keeps(v, s):
+					_go(v, "listening")               # somebody plays, and there's room for the next one
+					return
+				_pay_up(v, s)
+				_leave(v, at)
+		"listening":
+			if not cafe.show.keeps(v, s):
 				_pay_up(v, s)
 				_leave(v, at)
 		"riding":
@@ -797,6 +804,7 @@ func _pay_up(v: Dictionary, s: CafeSite) -> void:
 	if v.hearts >= 4 and _rng.randf() < (0.16 if v.hearts == 4 else 0.3):
 		bill.gift = CafeWords.gift(v.who, _rng)
 	bill.gift = cafe.regulars.gift(v, bill.gift)
+	cafe.show.paid(v, int(bill.pay))         # and something in the hat for whoever played
 	var row := s.place(v.key) if s != null else {}
 	if row.is_empty():
 		cafe._settle_into(cafe.places[v.place], bill)

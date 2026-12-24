@@ -325,7 +325,7 @@ static func _leaf(s: Soft, foot: Vector3, tip: Vector3, wide: float, deep: float
 	for front: float in [1.0, -1.0]:
 		var ridge := [foot, foot + along * 0.55 + up * front, tip]
 		for t: Array in [[ridge[0], ring[0], ridge[1]], [ring[0], ring[1], ridge[1]], [ring[1], ridge[2], ridge[1]], [ridge[2], ring[2], ridge[1]], [ring[2], ring[3], ridge[1]], [ring[3], ridge[0], ridge[1]]]:
-			for i: int in ([0, 1, 2] if front > 0.0 else [0, 2, 1]):
+			for i: int in ([0, 1, 2] if front < 0.0 else [0, 2, 1]):
 				s.verts.append(t[i])
 				s.norms.append(((t[i] as Vector3) - (foot + along * 0.5 - up * front * 1.6)).normalized().lerp(up.normalized() * front, 0.55).normalized())
 				s.cols.append(c)

@@ -362,6 +362,8 @@ func _held_keys() -> String:
 				return PocketJars.hold_words()
 			if info.has("place"):
 				return "LMB  Place    R  Turn    X  Take away"
+			if info.has("treat"):
+				return ScoopHands.keys(player.held_item)
 			if info.has("food"):
 				return "LMB  Eat"
 			if info.has("crop") or player.held_item == "glow_bait":

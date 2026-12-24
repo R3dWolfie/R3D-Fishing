@@ -309,7 +309,7 @@ func used(chest: int, item: String, n: int) -> void:
 ## back raw from there, so nobody has to bring it back.
 func cooked(p: Base.Piece, action: String, lane: String, item: String, reply: Dictionary) -> void:
 	var gone: Array = []
-	if action == "load" and (lane == "bowl" or lane in KitchenRules.lanes(p.kind)):
+	if action == "load" and (lane == "bowl" or lane in KitchenRules.lanes(p.kind)) or lane == "scoop" and action == "serve" and ScoopData.flavour(item):       # or in the ice cream counter
 		gone = [StockNeeds.plain(item)]
 	elif lane == "slab" and action == "take" and reply.has("learn"):
 		gone = CafeMenu.needs(reply.learn).map(Honey.plain)

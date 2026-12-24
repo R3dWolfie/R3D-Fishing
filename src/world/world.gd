@@ -51,6 +51,7 @@ var festivals := Festivals.new()
 var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
+var scoop := Scoop.new()          # the ice cream and juice counter
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var players := {}               # peer id -> Player
@@ -146,6 +147,8 @@ func _ready() -> void:
 	cafe.name = "Cafe"
 	cafe.world = self
 	add_child(cafe)
+	scoop.world = self
+	add_child(scoop)
 	play.world = self
 	add_child(play)
 	menu_camera.fov = 60.0
@@ -196,6 +199,7 @@ func _on_started() -> void:
 	air.reset()
 	nights.reset()
 	cafe.reset()
+	scoop.reset()
 	play.reset()
 	crumpet.reset()
 	if hosting:
@@ -274,6 +278,7 @@ func _on_ended(_reason: String) -> void:
 	if hosting:
 		save_world()
 	crumpet.reset()
+	scoop.reset()
 	cafe.reset()
 	play.reset()
 	neighbours.reset()
@@ -604,6 +609,7 @@ func _process(delta: float) -> void:
 			mood.aboard(at, _cover, weather.amount)       # in the Coconut: clear air in here, water behind the windows
 		else:
 			mood.apply(at, dry, _cover, base.reef.behind_glass(at), weather.amount)
+		cafe.show.hush(mood)                      # a little darker while somebody plays on a stage
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
@@ -744,6 +750,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		pets.send_to(peer)
 		together.send_to(peer)
 		cafe.send_to(peer)
+		scoop.send_to(peer)
 		play.send_to(peer)
 		crumpet.send_to(peer)
 

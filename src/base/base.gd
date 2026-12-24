@@ -1485,7 +1485,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or kind in [ScoopData.BAR, CafeShow.KIND]:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1601,7 +1601,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or p.kind in [ScoopData.BAR, CafeShow.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -1656,6 +1656,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 	tidy.add_line_refunds(p.id, cost)
 	if p.kind == SeaPower.POT:
 		ScrapPot.add_meals(p, cost)
+	if p.kind == ScoopData.BAR:
+		ScoopData.add_refund(p, cost)           # what's in it comes along in glasses and cones
 	for side in 2:
 		if RoomFinishes.on_face(p, side).x > 0:
 			cost["paper_roll"] = cost.get("paper_roll", 0) + 1
@@ -2815,6 +2817,12 @@ func _model(p: Piece) -> void:
 			if p.kind in CafeData.KINDS:
 				CafeLooks.furnish(self, p, root, body)
 				_furnish(p, root)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind in [ScoopData.BAR, CafeShow.KIND]:
+				ScoopLooks.furnish(self, p, root, body)
+				ShowLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

@@ -5,7 +5,7 @@ extends RefCounted
 const LIMIT := 176
 const SPEED := 1.55
 const MARGIN := 0.27
-const ROUND := ["dinner_table", CafeBelt.KIND]
+const ROUND := ["dinner_table", CafeBelt.KIND, ScoopData.BAR]
 const OFFSETS := [Vector2.ZERO, Vector2(0.86, 0.0), Vector2(-0.86, 0.0), Vector2(0.0, 0.86), Vector2(0.0, -0.86),
 	Vector2(0.86, 0.86), Vector2(-0.86, 0.86), Vector2(0.86, -0.86), Vector2(-0.86, -0.86)]
 

@@ -698,7 +698,15 @@ func _evening() -> void:
 		"treat":
 			_treat(s, sat, host, t)
 		"song":
+			if cafe.show.party_song(now.place, host, t):       # somebody plays for them on the stage
+				run["live"] = true
+				return
+			if run.get("live", false) and cafe.show.played_for():
+				_step("photo")
+				return
 			if not _did("song"):
+				run.since = Clock.now
+				t = 0.0
 				var player := _player(s)
 				run["hum"] = player == null
 				_say(host, CafeTales.HUM if player == null else (CafeTales.RECORD if player.kind == CosyCorner.RECORDS else CafeTales.BOX))
@@ -862,7 +870,7 @@ func _over(s: CafeSite, all: Array) -> void:
 		asked += CafeMenu.price(now.mains[i % now.mains.size()], 1)
 	asked += int(now.size) * 34.0
 	var part := clampf((int(run.get("ate", 0)) + int(run.get("treats", 0))) / float(all.size() * 2), 0.0, 1.0)
-	var purse := roundi(asked * EXTRA * (0.35 + 0.65 * part) * all.size() / float(now.size))
+	var purse := roundi(asked * EXTRA * (0.35 + 0.65 * part) * all.size() / float(now.size) * cafe.show.party_over())
 	var shares: Dictionary = now.by.duplicate()
 	for peer: int in _near_players(s):
 		var key := Cafe.key_of(peer)

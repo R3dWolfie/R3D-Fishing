@@ -185,7 +185,7 @@ func _dress_visit(v: Dictionary) -> void:
 		root.set_meta("dish", dish)
 		_bubbles[v.id] = {"root": root, "dish": v.dish}
 	# The plate in front of them.
-	var eats: bool = v.phase in ["eating", "enjoying"] and not String(v.plate).is_empty()
+	var eats: bool = v.phase in ["eating", "enjoying", "listening"] and not String(v.plate).is_empty()
 	if not eats:
 		if _table.has(v.id):
 			_table[v.id].root.queue_free()

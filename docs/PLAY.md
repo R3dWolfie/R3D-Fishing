@@ -22,6 +22,8 @@ Hold one and hold the **left mouse button**: you play along with a song. Whoever
 
 ![A fox, a rabbit and a dog play the nut guitar](play/guitar.webp)
 
+In a restaurant there can be [a stage](SCOOP.md#the-dinner-show) for it, with a curtain and guests who clap.
+
 The others listen. Friends tap a foot, neighbours come over and dance, ducks bob, little fish gather in a ring beside the pier and fireflies glow in time. Now and then somebody who lives here leaves a coin or a flower in front of you, at most three times a day. You pick it up when you stop.
 
 How loud it is belongs to **Music** in the sound settings. With captions on you read which song is playing and on what.
