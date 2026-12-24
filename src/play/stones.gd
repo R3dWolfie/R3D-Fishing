@@ -32,6 +32,7 @@ var _when := {}
 var _swing := {}                      # peer -> when they threw
 var _nodes := {}                      # what jumps or throws back: throw -> node
 var _in_paw: MeshInstance3D           # drawn back, in our own view
+var _aside := false                # something within reach that a click is for
 var _by_water := false                # there is water where we look, so it is a stone to throw
 
 
@@ -147,7 +148,7 @@ func first_touch(eye: Vector3, look: Vector3) -> Vector3:
 func keys(p: Player) -> String:
 	if _draw >= 0.0:
 		return "Let go when the ring is full" if not Settings.now.reel_tap else "LMB  Throw when the ring is full"
-	_by_water = _can(p) and _touch(p).is_finite()
+	_by_water = _can(p) and not _aside and _touch(p).is_finite()
 	return "Hold LMB  Skip it over the water" if _by_water else ""
 
 
@@ -164,6 +165,11 @@ func hands(h: Hands, delta: float) -> bool:
 		return true
 	if not _can(p):
 		_draw = -1.0
+		return false
+	# A chest on the pier wants its sign. The click is for what's within reach before it's for the water.
+	var near: Base.Piece = h.aimed_piece() if _draw < 0.0 else null
+	_aside = near != null and Pieces.LIST[near.kind].slot == "free"
+	if _aside:
 		return false
 	var there := _touch(p)
 	if _draw < 0.0:
