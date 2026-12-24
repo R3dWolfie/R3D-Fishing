@@ -52,11 +52,11 @@ static func given(kind: String, data: Dictionary) -> Array:
 		out.append("fire")
 	if kind in SOFT:
 		out.append("soft")
-	if kind in WALL_THINGS or kind.begins_with(NeighbourPeople.PORTRAIT) or NightCards.is_card(kind):
+	if kind in WALL_THINGS or kind.begins_with(NeighbourPeople.PORTRAIT) or NightCards.hangs(kind):
 		out.append("walls")
 	if kind in GREEN:
 		out.append("green")
-	if kind in KEEPSAKES and _shows(kind, data):
+	if CafeTokens.has(kind) or kind in KEEPSAKES and _shows(kind, data):
 		out.append("keepsake")
 	return out
 

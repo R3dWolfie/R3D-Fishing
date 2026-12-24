@@ -27,7 +27,7 @@ func _draw(id: String) -> SubViewport:
 			turn = Vector3(0.2, PI / 2 + 0.35, 0)
 		elif not OwnDish.key_in(id).is_empty():
 			turn = Vector3(1.0, 0.35, 0)                  # from above: what's in it is the point
-		elif NightCards.is_card(id):
+		elif NightCards.hangs(id):
 			turn = Vector3(0.12, 0.18, 0)                 # a picture faces you
 		elif id == PlayThings.KITE or id.begins_with("kite:"):
 			turn = Vector3(0.10, 0.12, 0)

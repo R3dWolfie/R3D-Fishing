@@ -11,6 +11,7 @@ extends Node3D
 ##   earned   what each player has taken out of tills in this world, in all. Players keep the same
 ##            number in their pack, so the difference is what they still get: never twice, never lost.
 
+signal spoke(visit: int, words: String)      # a guest says something, on every computer
 signal told(text: String)           # news worth a little longer on the screen: the day's total, a new shell
 
 const STEP := 0.25
@@ -26,6 +27,8 @@ var view := CafeView.new()
 var stock := CafeStock.new()        # the fisher, the market boat, the wanted board: src/cafe/stock*.gd
 var caught := CafeFresh.new()        # catch of the day
 var belt := CafeBelt.new()           # plates that float past in nutshells
+var regulars := CafeRegulars.new()   # six guests who come back
+var party := CafeParty.new()         # somebody books an evening
 
 var places := {}
 var visits := {}
@@ -60,6 +63,12 @@ func _ready() -> void:
 	belt.cafe = self
 	belt.name = "Belt"
 	add_child(belt)
+	regulars.cafe = self
+	regulars.name = "Regulars"
+	add_child(regulars)
+	party.cafe = self
+	party.name = "Party"
+	add_child(party)
 	Net.left.connect(func(peer: int, _who: String) -> void: _asked.erase(peer))
 
 
@@ -80,6 +89,8 @@ func reset() -> void:
 	hands.reset()
 	caught.reset()
 	belt.reset()
+	regulars.reset()
+	party.reset()
 	view.reset()
 	stock.reset()
 	CafeMenu.forget()
@@ -213,7 +224,7 @@ func save_state() -> Dictionary:
 	var kept := {}
 	for id: int in places:
 		kept[id] = _kept(id)
-	return {"places": kept, "away": away, "earned": earned, "stock": stock.save_state(), "fresh": caught.save_state()}
+	return {"places": kept, "away": away, "earned": earned, "stock": stock.save_state(), "fresh": caught.save_state(), "regulars": regulars.save_state(), "party": party.save_state()}
 
 
 ## Guests on their way aren't saved, but what they owe is.
@@ -239,6 +250,8 @@ func load_state(data: Dictionary) -> void:
 		places[id] = rec
 	stock.load_state(data.get("stock", {}))
 	caught.load_state(data.get("fresh"))
+	regulars.load_state(data.get("regulars"))
+	party.load_state(data.get("party"))
 	staff.woke()
 
 
@@ -253,6 +266,8 @@ func send_to(peer: int) -> void:
 		_boat.rpc_id(peer, id, boats[id])
 	staff.send_to(peer)
 	caught.send_to(peer)
+	regulars.send_to(peer)
+	party.send_to(peer)
 	view.send_trays(peer)
 	stock.send_to(peer)
 	pay_out(peer)
@@ -339,6 +354,8 @@ func _physics_process(delta: float) -> void:
 	guests.tick(STEP)
 	staff.tick(STEP)
 	caught.tick()
+	regulars.tick()
+	party.tick(STEP)
 	belt.tick(STEP)
 	for id: int in _dirty:
 		if places.has(id):
@@ -427,6 +444,7 @@ func add_up(id: int) -> void:
 	var words := staff.pay_day(id)
 	var t: Dictionary = rec.today
 	rec.last = t.duplicate()
+	party.added_up(rec)
 	var line := "%s today: %s, $%d in" % [title(rec), "%d guest%s" % [t.guests, "" if int(t.guests) == 1 else "s"], int(t["in"]) + int(t.tips)]
 	if int(t.wages) > 0:
 		line += ", and $%d went to your helpers" % t.wages
@@ -706,6 +724,8 @@ func _at_sign(peer: int, id: int, rec: Dictionary, s: CafeSite, what: String, da
 			if int(rec.served) == 0:
 				_tell_near(s.sign_piece.pos, "You're open. Somebody is rowing over")
 		"close":
+			if party.on(id):
+				return CafeTales.STILL_ON
 			rec.open = false
 			guests.closing(id)
 			staff.off_duty(id)
@@ -888,6 +908,7 @@ func _wipe(at: Vector3) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _says(visit: int, home: int, words: String) -> void:
+	spoke.emit(visit, words)
 	view.says(visit, home, words)
 
 

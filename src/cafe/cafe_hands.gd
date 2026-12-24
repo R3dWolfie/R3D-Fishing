@@ -117,13 +117,15 @@ func people(h: Hands) -> bool:
 	var card := cafe.view.card_at(p)
 	if card > 0 and cafe.visits.has(card):
 		return _card(h, cafe.visits[card])
-	return false
+	return cafe.regulars.look(h)
 
 
 func _guest(h: Hands, v: Dictionary) -> bool:
 	var p := h.player
 	var rec: Dictionary = cafe.places.get(v.place, {})
 	var name_ := CafePeople.name_of(v.who)
+	if cafe.party.guest_hands(h, v):
+		return true
 	if v.phase == "waiting":
 		var dish := Cafe.dish_name(rec, v.dish)
 		var item := _plate_for(p, v.dish)
@@ -154,7 +156,7 @@ func _table(h: Hands, row: Dictionary) -> bool:
 	var whole := h.player.held_item == CafeData.CLOTH
 	h.prompt = "E  Clear the whole table" if whole else ("E  Take the plate%s" % (" and $%d" % due if due > 0 else ""))
 	if not gift.is_empty():
-		h.prompt += "\n%s left you a parcel" % CafePeople.name_of(row.who)
+		h.prompt += "\n" + CafeRegulars.left_words(row)
 	if Controls.tapped("interact"):
 		if not gift.is_empty() and not whole and Save.room_for({gift: 1}):
 			_exchange(row.place, "take", "gift", gift, row.id)
@@ -270,6 +272,8 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 	if rec.is_empty() or s == null:
 		h.prompt = "Restaurant sign"
 		return
+	if cafe.party.sign_hands(h, p):
+		return
 	var menu: Array = rec.menu
 	var need := s.step(menu)
 	var held := CafeMenu.key_of(h.player.held_item)
@@ -291,7 +295,8 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 	elif rec.open and not cafe.guests.open_now() and int(rec.served) > 0:
 		h.prompt += "\n" + CafeGuests.ASLEEP
 	elif int(rec.served) > 0:
-		h.prompt += "\n" + standing(rec) + cafe.stock.hands.sign_line(p.id, rec, s)
+		var booked := cafe.party.sign_words(p.id)
+		h.prompt += "\n" + (booked if not booked.is_empty() else standing(rec) + cafe.stock.hands.sign_line(p.id, rec, s))
 	if int(rec.served) > 0:
 		h.keys = "RMB  Give it a name"
 		if Controls.tapped("pick_piece"):

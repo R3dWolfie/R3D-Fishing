@@ -29,6 +29,7 @@ func _ready() -> void:
 	base = world.base
 	base.said.connect(func(words: String) -> void: said.append(words))
 	cafe.told.connect(func(words: String) -> void: said.append(words))
+	cafe.spoke.connect(func(_visit: int, words: String) -> void: spoken.append(words))
 	Settings.now.pause = 0
 	Save.player_name = "Hazel"
 	world.lurker.set_physics_process(false)
@@ -40,7 +41,7 @@ func _ready() -> void:
 			await _guest()
 		_:
 			Net.play_solo()
-			for part: String in ["fresh", "mixes", "own", "tarts", "modded", "belt", "day", "econ", "econ_away"]:
+			for part: String in ["fresh", "mixes", "own", "tarts", "modded", "belt", "day", "lines", "regulars", "tokens", "asking", "party", "plain_party", "broken_party", "econ", "econ_away", "econ_party"]:
 				if _part == part or _part.is_empty() and not part.begins_with("econ"):
 					print("-- ", part)
 					await call("_" + part)
@@ -723,6 +724,568 @@ func _day() -> void:
 
 # ------------------------------------------------------------------ a host and a guest
 
+# ------------------------------------------------------------------ 4. regulars
+
+## How people talk: every line fits its bubble and its breath, and stays plain.
+func _lines() -> void:
+	var n := 0
+	for line: String in CafeTales.spoken():
+		n += 1
+		if line.is_empty() or line.length() > 60 or line.contains("!") or line.contains("—") or line.contains("\n"):
+			check(false, "plain: " + line)
+	check(n > 100, "%d lines, all of them short and plain" % n)
+	# In the voice of whoever says it, or of anybody who may.
+	for who: String in CafeRegulars.ORDER:
+		var row: Dictionary = CafeTales.REGULARS[who]
+		_breath([row.sits, row.other, row.loved, row.fine, row.poor, row.likes] + row.bits.reduce(func(all: Array, bit: Array) -> Array: return all + bit, []), [who])
+		check(CafePeople.TRAVELLERS.has(who) and row.bits.size() == CafeRegulars.BITS.size() and CafeTokens.has(CafeTokens.START + who), who + " has everything to say, and something to bring")
+	var everyone := CafePeople.everyone()
+	for key: String in CafeTales.PARTIES:
+		var row: Dictionary = CafeTales.PARTIES[key]
+		_breath(row.ask + [row.yes] + row.toast, [key] if CafePeople.TRAVELLERS.has(key) else CafePeople.NEIGHBOURS.keys())
+	_breath(CafeTales.anyone(), everyone)
+
+
+func _breath(lines: Array, who: Array) -> void:
+	for line: String in lines:
+		for one: String in who:
+			if Talk.phrase(line, CafePeople.look(one)).skimmed:
+				check(false, "too long for %s: %s" % [one, line])
+				break
+
+
+## One evening for one of them: sits, orders, is served by hand, eats, pays, leaves.
+func _evening(who: String, item := "", seat := -1) -> Dictionary:
+	var s := cafe.site(at.sign)
+	var free := cafe.guests._free_places(at.sign, s)
+	var row := cafe.regulars.seat(who, free, s) if seat < 0 else s.places[seat]
+	if row.is_empty():
+		row = cafe.guests._choose_seat(free, who, at.sign, s)
+	var best: String = CafePeople.taste(who).best
+	var v := _sit(who, s.places.find(row), best)
+	cafe.guests._remark(v, s)
+	await wait(0.3)
+	cafe.guests.serve(v, item if not item.is_empty() else CafeMenu.sample(best, 3), Cafe.my_key(), Cafe.my_key(), "")
+	v.t = CafeGuests.EAT - 0.5
+	v.plate_at = Clock.now - CafeGuests.EAT + 0.5
+	return v
+
+
+func _gone(v: Dictionary, seconds := 24.0) -> bool:
+	return await until(func() -> bool: return not cafe.visits.has(v.id) or v.phase in ["going", "out", "homeward"], seconds)
+
+
+func _regulars() -> void:
+	await _hut(0.6)
+	var r := cafe.regulars
+	var rec := _rec()
+	rec.menu = [{"dish": "moon_chowder", "name": "", "price": 1}, {"dish": "crab_cakes", "name": "", "price": 1}]
+	check(r.due(at.sign).is_empty(), "nobody comes back to a place that never had a guest")
+	rec.served = 3
+	check(r.due(at.sign) == "minnow", "after three guests Minnow turns up")
+	check(r.due(at.sign).is_empty(), "one at a time")
+	rec.served = 60
+	r._tried.clear()
+	Clock.now = Clock.DAY * 7.10
+	check(r.due(at.sign) == "minnow" and r.due(at.sign).is_empty(), "the others come later in the day")
+	var strangers := range(150).map(func(_i: int) -> String: return cafe.guests._somebody(rec))
+	check(not strangers.any(CafeRegulars.one_of), "the boats bring other people")
+	# Oskar, evening after evening.
+	Clock.now = Clock.DAY * 7.6
+	var s := cafe.site(at.sign)
+	me().teleport(s.places[0].plate + Vector3(0, 0, 2.0))
+	var told_at := []
+	for evening in range(1, 10):
+		spoken.clear()
+		Clock.now = Clock.DAY * (7.0 + evening * 2 + 0.5)
+		var v := await _evening("oskar", "", 1 if evening == 1 else -1)
+		check(s.places.find(s.place(v.key)) == 1, "evening %d: his own chair" % evening)
+		var had := int(r._row("oskar").told)
+		check(await until(func() -> bool: return v.phase == "enjoying", 4.0), "he eats up")
+		var page: Dictionary = r.book.oskar
+		if int(page.told) > had:
+			told_at.append(evening)
+			var bit: Array = CafeTales.REGULARS.oskar.bits[had]
+			check(await until(func() -> bool: return bit[0] in spoken and bit[1] in spoken, 12.0) and v.phase == "enjoying", "and tells us: %s %s" % bit)
+		check(await _gone(v), "then he goes home")
+		check(int(page.good) == evening and int(page.next) > Clock.day() + 1 and int(page.next) <= Clock.day() + 3, "a good evening, and back in two or three days")
+		check(r.due(at.sign) != "oskar", "not before that")
+		if evening == 1:
+			check(CafeTales.REGULARS.oskar.loved in spoken and page.place == at.sign and CafeRegulars._same(page.seat, s.places[1].plate), "it's his chair from now on")
+			await wait(1.2)
+			check(r._mats.has("oskar") and r._mats.oskar.at == s.places[1].plate, "with a mat where his plate goes")
+		if evening == 2:
+			check(CafeTales.REGULARS.oskar.sits in spoken, "he says so when he sits down (%s)" % str(spoken))
+		for left_id: int in cafe.left.keys():
+			var gift: String = cafe.left[left_id].gift
+			check(not Present.is_one(gift) or evening == 9, "no present before the ninth")
+			if evening < 9:
+				cafe.settle(left_id)
+	check(told_at == [2, 4, 6, 9], "something new after the 2nd, 4th, 6th and 9th (%s)" % str(told_at))
+	# The present.
+	var row: Dictionary = cafe.left.values()[0] if not cafe.left.is_empty() else {"gift": ""}
+	check(Present.is_one(row.gift) and Present.read(row.gift).item == "token_oskar" and r.book.oskar.box, "a wrapped box beside the plate (%s)" % row.gift)
+	_empty_paws()
+	me().teleport(row.at + Vector3(-1.1, -0.75, 0.9))
+	face(row.at)
+	await wait(0.3)
+	face(row.at)
+	await wait(0.1)
+	check(_words().contains("Oskar left you a present"), "it says so (%s)" % _words())
+	var wrapped: String = row.gift
+	await tap("interact")
+	check(await until(func() -> bool: return Save.count(wrapped) == 1, 3.0) and cafe.left.is_empty(), "into the pack with it")
+	world.together.gifts.open_mine(wrapped)
+	check(Save.count("token_oskar") == 1 and Save.count(wrapped) == 0, "his old float is in it")
+	Save.take({"token_oskar": 1})
+	await wait(0.2)
+	check(_words().contains("Oskar's place. Comes for moonjaw chowder"), "his mat says whose it is (%s)" % _words())
+	# He stays a regular, there's just no second box.
+	Clock.now = Clock.DAY * 30.5
+	var again := await _evening("oskar")
+	check(await _gone(again) and cafe.left.values().all(func(l: Dictionary) -> bool: return not Present.is_one(l.gift)), "one box is all there is")
+	for left_id: int in cafe.left.keys():
+		cafe.settle(left_id)
+	# Somebody else is on his chair.
+	Clock.now = Clock.DAY * 33.5
+	var other := _sit("tilly", 1, "moon_chowder")
+	spoken.clear()
+	var moved := await _evening("oskar")
+	check(moved.key != other.key and CafeTales.REGULARS.oskar.other in spoken, "his chair is taken, another will do (%s)" % str(spoken))
+	check(await _gone(moved) and CafeRegulars._same(r.book.oskar.seat, s.places[1].plate), "it stays his all the same")
+	cafe.guests._drop(other)
+	check(r.kept(s.places[1], "tilly", at.sign) > 1.0 and r.kept(s.places[1], "oskar", at.sign) == 0.0 and r.kept(s.places[0], "tilly", at.sign) == 0.0, "others would rather sit somewhere else")
+	# A bit that nobody hears waits.
+	r.book["gus"] = {"good": 1, "told": 0, "next": 0, "place": at.sign, "seat": s.places[0].plate, "box": false}
+	me().teleport(Vector3(0, 1.35, -60))
+	await wait(0.3)
+	var gus := await _evening("gus")
+	check(await _gone(gus) and r.book.gus.good == 2 and r.book.gus.told == 0, "nobody was there to hear it")
+	Clock.now += Clock.DAY * 3
+	for left_id: int in cafe.left.keys():
+		cafe.settle(left_id)
+	for id: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[id])
+	gus = _sit("gus", 0, "crab_cakes")
+	await _before(gus)
+	spoken.clear()
+	await tap("interact")
+	check(await until(func() -> bool: return CafeTales.REGULARS.gus.bits[0][0] in spoken and CafeTales.REGULARS.gus.bits[0][1] in spoken, 6.0) and r.book.gus.told == 1, "so he tells whoever says hello (%s)" % str(spoken))
+	# And whoever missed it asks another day.
+	spoken.clear()
+	for i in 4:
+		r.hello(gus)
+		await wait(CafeRegulars.LINE * 2.0 + 0.6)
+	check(CafeTales.REGULARS.gus.likes in spoken and CafeTales.REGULARS.gus.bits[0][1] in spoken, "you can hear it again (%s)" % str(spoken))
+	cafe.guests._drop(gus)
+	# Not served today: he tries tomorrow.
+	Clock.now = Clock.DAY * 40.5
+	gus = _sit("gus", 0, "crab_cakes")
+	await wait(0.5)
+	cafe.guests._leave(gus, gus.plan.rest)
+	check(r.book.gus.next == Clock.day() + 1 and r.book.gus.good == 2, "no dinner, no hard feelings, back tomorrow")
+	cafe.guests._drop(gus)
+	# Their taste in dishes of your own.
+	var sour := OwnDish.key_for("pan", ["shrimp", "lemon"])
+	check(r.favourite("juno", "glow_tide") and r.favourite("juno", sour) and not r.favourite("juno", "crab_cakes") and not r.favourite("tilly", "crab_cakes"), "Juno comes for the glowing soup, or for something of yours with lemon (%s)" % OwnDish.tastes_of(sour))
+	# It's all in the world's book.
+	var kept: Dictionary = bytes_to_var(var_to_bytes(cafe.save_state()))
+	r.load_state(kept.regulars)
+	check(r.book.oskar.good >= 9 and r.book.oskar.box and r.book.gus.told == 1 and CafeRegulars._same(r.book.oskar.seat, s.places[1].plate), "saved and loaded")
+	r.load_state(null)
+	check(r.book.is_empty(), "a world from before has no regulars yet")
+	r.load_state({"oskar": {"good": 3}, "nobody": {"good": 9}, 4: 5})
+	check(r.book.keys() == ["oskar"] and r.book.oskar.box == false, "and only people we know come in")
+	# The chair goes: the next good evening they pick another.
+	r.load_state(kept.regulars)
+	base._remove(s.places[1].seat)
+	await wait(1.4)
+	check(not r._mats.has("oskar"), "no chair, no mat")
+	Clock.now = Clock.DAY * 44.5
+	var new_chair := await _evening("oskar")
+	check(await _gone(new_chair), "he finds another")
+	check(CafeRegulars._same(r.book.oskar.seat, cafe.site(at.sign).place(new_chair.key).plate), "and that's his now")
+	# They come by themselves: boat, board, chair.
+	r.load_state(kept.regulars)
+	for id: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[id])
+	Clock.now = Clock.DAY * 50.05
+	_rec().wait = 0.0
+	_rec().served = 4
+	check(await until(func() -> bool: return cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == "minnow"), 8.0), "Minnow rows over by herself")
+
+
+## The six presents: hung up, stood on a table, touched, taken down.
+func _tokens() -> void:
+	await _hut(0.3)
+	for who: String in CafeRegulars.ORDER:
+		var kind := CafeTokens.START + who
+		check(Items.LIST.has(kind) and Pieces.LIST.has(kind) and Items.mesh_of(kind) != null and Pieces.sample(kind) != null and Present.fits(kind) and Base.price(kind, 0) == {kind: 1}, "%s: %s" % [who, Items.name_of(kind)])
+		var box := Present.pack(kind, 1, {}, 2, 1, "regular:" + who, CafePeople.name_of(who))
+		check(Present.known(box) and Present.read(box).item == kind and Items.name_of(box) == "Present from " + CafePeople.name_of(who), "fits in a box")
+	var table := _piece("round")
+	var y := Base.top_of(table)
+	var on := table.pos + Vector3(0.2, 0, 0.2)
+	check(base.why_not("token_oskar", Vector3i.ZERO, 0, Vector3(on.x, y, on.z), 0.0).is_empty(), "the float stands on a table (%s)" % base.why_not("token_oskar", Vector3i.ZERO, 0, Vector3(on.x, y, on.z), 0.0))
+	check(base.why_not("token_oskar", Vector3i.ZERO, 0, Vector3(6.2, 1.3, -43.0), 0.0) == CafeTales.STANDS, "not on the floor")
+	check(base.why_not("token_barnaby", Vector3i.ZERO, 0, Vector3(on.x, y, on.z), 0.0) == CafeTales.HOOKS_UP, "coat hooks want a wall")
+	check(base.why_not("token_juno", Vector3i.ZERO, 0, Vector3(on.x, y, on.z), 0.0).is_empty(), "a map can lean on a table")
+	# The horn with real keys: down on the table, a toot, and back into the pack.
+	await _hold("token_gus")
+	me().teleport(table.pos + Vector3(-1.05, 0.05, 1.75))
+	face(Vector3(table.pos.x - 0.2, y, table.pos.z + 0.35))
+	await wait(0.4)
+	check(me().hands.builder.why.is_empty(), "here is fine (%s, %s)" % [me().hands.builder.why, _words()])
+	await tap("reel")
+	var horn := func() -> Array: return base.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "token_gus")
+	check(await until(func() -> bool: return horn.call().size() == 1 and Save.count("token_gus") == 0, 3.0), "the horn stands there")
+	_empty_paws()
+	var h: Base.Piece = horn.call()[0]
+	face(h.pos + Vector3.UP * 0.15)
+	await wait(0.3)
+	check(_words().contains("Blow it"), "it can be blown (%s)" % _words())
+	await tap("interact")
+	check(await until(func() -> bool: return Sfx._streams.has("table_horn"), 2.0), "it toots")
+	check(await until(func() -> bool: return Sfx._streams.has("table_goat"), 4.0), "and a goat answers")
+	# On a wall, by the builder's own aim.
+	var wall := Pieces.center(Vector3i(3, 0, -16)) + Vector3(0, 1.6, -Pieces.CELL * 0.5 + 0.09)
+	await _hold("token_barnaby")
+	me().teleport(Vector3(wall.x, 1.35, wall.z + 1.9))
+	face(wall)
+	await wait(0.4)
+	check(me().hands.builder.why.is_empty(), "the keys go on the wall (%s, %s)" % [me().hands.builder.why, _words()])
+	await tap("reel")
+	var keys := func() -> Array: return base.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "token_barnaby")
+	check(await until(func() -> bool: return keys.call().size() == 1, 3.0), "there they hang")
+	_empty_paws()
+	var k: Base.Piece = keys.call()[0]
+	face(k.pos + Vector3(0.212, 0.30, 0.05))
+	await wait(0.3)
+	check(CafeTokens._key_at(k, me().hands._piece_hit.get("position", k.pos)) == 4, "the key we look at")
+	await tap("interact")
+	await wait(0.1)
+	check(k.parts.keys[4].rotation.x < -0.01, "goes down")
+	check("walls" in Cosy.given("token_juno", {}) and "keepsake" in Cosy.given("token_oskar", {}), "and both make a room cosier")
+	base._remove(k.id)
+	base._remove(h.id)
+
+
+# ------------------------------------------------------------------ 5. parties
+
+func _party_hut(part := 0.2, day := 9.0) -> void:
+	await _hut(part, day)
+	var rec := _rec()
+	rec.hearts = 140.0
+	rec.served = 40
+	rec.menu = [{"dish": "crab_cakes", "name": "", "price": 1}, {"dish": "garden_soup", "name": "", "price": 1}, {"dish": "bake:honey_cake", "name": "", "price": 1}]
+	cafe.tell(at.sign)
+	var p := _piece("sign")
+	me().teleport(p.node.to_global(Vector3(0.9, 0.05, 2.0)))
+	face(p.pos + Vector3.UP * 1.3)
+	await wait(0.2)
+
+
+func _look_at_sign() -> void:
+	var p := _piece("sign")
+	me().teleport(p.node.to_global(Vector3(0.55, 0.05, 1.9)))
+	face(p.node.to_global(CafeLooks.SIGN_FACE))
+	await wait(0.2)
+	face(p.node.to_global(CafeLooks.SIGN_FACE))
+	await wait(0.1)
+
+
+func _asker_there() -> Dictionary:
+	await until(func() -> bool: return cafe.visits.values().any(func(v: Dictionary) -> bool: return v.phase == "asking"), 60.0)
+	for v: Dictionary in cafe.visits.values():
+		if v.phase == "asking":
+			return v
+	return {}
+
+
+func _asking() -> void:
+	await _party_hut()
+	var party := cafe.party
+	party.good = 4
+	party._maybe_ask()
+	check(party.now.is_empty(), "nobody asks before five good evenings")
+	party.added_up({"today": {"guests": 5, "hearts": 16}})
+	party.added_up({"today": {"guests": 3, "hearts": 15}})
+	party.added_up({"today": {"guests": 6, "hearts": 12}})
+	check(party.good == 5, "a good evening is a few guests who liked it")
+	cafe.regulars.book["gus"] = {"good": 3, "told": 1, "next": 99, "place": 0, "seat": Vector3.INF, "box": false}
+	_rec().wait = 9999.0
+	spoken.clear()
+	party._slow = 0.0
+	check(await until(func() -> bool: return party.now.get("stage", "") == "asking", 6.0), "somebody comes to ask")
+	check(party.now.who == "gus" and party.now.title == "Aunt Ottilie's birthday" and party.now.size in [6, 8] and party.now.mains.size() == 2 and party.now.mains.all(func(d: String) -> bool: return not CafeParty.is_treat(d)), "Gus, for his aunt: %d guests, %s" % [party.now.size, party.now.mains])
+	var v := await _asker_there()
+	check(not v.is_empty() and NeighbourPose.read(v.plan).at.distance_to(_piece("sign").pos) < 2.2, "he stands at the sign")
+	check(await until(func() -> bool: return CafeTales.PARTIES.gus.ask[0] in spoken and CafeTales.PARTIES.gus.ask[1] in spoken, 8.0), "and says what for")
+	await _look_at_sign()
+	check(_words().contains("Gus asks for Aunt Ottilie's birthday in 3 days") and _words().contains("E  Yes") and _words().contains("X  Another time"), "the sign says it (%s)" % _words())
+	check(me().hands.prompt.length() < 150 and me().hands.prompt.count("\n") == 1, "in two lines")
+	face(cafe.guests.head_of(v) - Vector3.UP * 0.2)
+	await wait(0.2)
+	check(_words().contains("Gus asks for") or _words().contains("E  Yes"), "and so does he (%s)" % _words())
+	await _look_at_sign()
+	await tap("take_down")
+	check(await until(func() -> bool: return party.now.is_empty(), 3.0) and base.pieces.has(at.sign), "X is another time, and the sign stays up")
+	check(party.rest == Clock.day() + CafeParty.LATER and CafeTales.NO.any(func(l: String) -> bool: return l in spoken), "he takes it well (%s)" % str(spoken))
+	check(await until(func() -> bool: return v.phase in ["going", "out"] or not cafe.visits.has(v.id), 8.0), "and rows home")
+	party._maybe_ask()
+	check(party.now.is_empty(), "nobody asks again for a while")
+	# Another day, somebody else asks, and we say yes.
+	for id: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[id])
+	Clock.now += Clock.DAY * 6
+	party._slow = 0.0
+	v = await _asker_there()
+	check(not v.is_empty() and v.who != "gus", "another day, another question (%s: %s)" % [party.now.get("who", ""), party.now.get("title", "")])
+	await _look_at_sign()
+	await tap("interact")
+	check(await until(func() -> bool: return party.now.get("stage", "") == "booked", 3.0) and party.now.day == Clock.day() + 3 and _rec().open, "yes, in three days")
+	check(CafeTales.PARTIES[party.now.tale].yes in spoken, "that's a plan")
+	await until(func() -> bool: return v.phase == "going" or not cafe.visits.has(v.id), 10.0)
+	await _look_at_sign()
+	check(_words().contains("in 3 days") and _words().contains("Still missing"), "the sign says when, and what's missing (%s)" % _words())
+	# What it needs.
+	party.now.mains = ["crab_cakes", "garden_soup"]
+	party.now.size = 8
+	party.now.kind = "birthday"
+	party._tell()
+	var lack := party.needs(at.sign)
+	check(lack.dishes == {"crab_cakes": 4, "garden_soup": 4} and lack.treat, "four of each and a treat (%s)" % lack)
+	var each := CafeMenu.needs("crab_cakes")
+	check(int(lack.things.get("crab", 0)) == 4 * each.count("crab"), "and what goes in (%s)" % lack.things)
+	var box: Base.Piece = null
+	for p: Base.Piece in base.pieces.values():
+		if Base.is_store(p.kind) and cafe.place_of(p) == at.sign:
+			box = p
+	check(box != null, "there's a chest here")
+	box.data["items"] = {"crab": 3}
+	check(int(party.needs(at.sign).things.get("crab", 0)) == 4 * each.count("crab") - 3, "three crabs less")
+	for need: String in CafeMenu.needs("crab_cakes") + CafeMenu.needs("garden_soup"):
+		box.data.items[Cookbook.pack_id(need)] = 20
+	check(party.needs(at.sign).things.is_empty() and party.missing(at.sign).ends_with(CafeTales.A_CAKE), "all in the chest but the cake (%s)" % party.missing(at.sign))
+	CafePass.put(_piece("pass_"), Baking.item("honey_cake", 3), -1, Cafe.my_key(), "Hazel")
+	check(not party.needs(at.sign).treat, "a cake is six pieces")
+	for i in 4:
+		CafePass.put(_piece("pass_"), CafeMenu.sample("crab_cakes", 3), -1, Cafe.my_key(), "Hazel")
+	check(party.needs(at.sign).dishes == {"garden_soup": 4}, "plates that are ready count too")
+	check(party.missing(at.sign) == CafeTales.READY or party.missing(at.sign).contains("chair"), "nothing to cook with is missing (%s)" % party.missing(at.sign))
+	var chairs := cafe.site(at.sign).places.size()
+	party.now.size = chairs + 2
+	party._tell()
+	check(party.missing(at.sign).contains("2 chairs"), "it even counts chairs (%s)" % party.missing(at.sign))
+	# Kept with the world.
+	var kept: Dictionary = bytes_to_var(var_to_bytes(party.save_state()))
+	party.load_state(kept)
+	check(party.now.stage == "booked" and party.now.title == kept.now.title and party.asked_for.size() == 2 and party.shown.day == party.now.day, "saved and loaded")
+	party.load_state({"good": 7, "now": {"tale": "nobody", "mains": ["x"], "who": "?"}})
+	check(party.now.is_empty() and party.good == 7, "a party nobody knows is no party")
+	party.load_state(null)
+	check(party.now.is_empty() and party.good == 0, "nor is one in a world from before")
+
+
+## Booked for today, with this for a wish.
+func _book(tale: String, size := 6, part := 0.40) -> void:
+	await _party_hut(part)
+	var rec := _rec()
+	var row: Dictionary = CafeTales.PARTIES[tale]
+	var who := tale if CafePeople.TRAVELLERS.has(tale) else "fig"
+	cafe.party.now = {"who": who, "tale": tale, "kind": row.kind, "title": row["for"] % CafePeople.name_of(who) if row["for"].contains("%s") else row["for"], "place": at.sign, "size": size,
+		"mains": ["crab_cakes", "garden_soup"], "day": Clock.day(), "stage": "booked", "by": {}, "moved": false}
+	cafe.party._tell()
+	rec.wait = 0.0
+	me().teleport(_piece("table").pos + Vector3(1.8, 0.05, 1.2))
+
+
+func _guests() -> Array:
+	return cafe.party._all_guests()
+
+
+func _serve_mains() -> void:
+	for v: Dictionary in _guests():
+		if v.phase == "waiting":
+			cafe.guests.serve(v, CafeMenu.sample(v.dish, 3), Cafe.my_key(), Cafe.my_key(), "")
+
+
+func _until_step(step: String, seconds: float) -> bool:
+	return await until(func() -> bool: return cafe.party.run.get("step", "") == step, seconds)
+
+
+func _party() -> void:
+	Save.pictures = []
+	await _book("gus", 7, 0.40)
+	var party := cafe.party
+	await wait(4.0)
+	check(cafe.visits.is_empty() and party.holds(at.sign), "nobody else comes in right before it")
+	check(party._room.get("strings", []).size() >= 2, "garlands go up by themselves (%d)" % party._room.get("strings", []).size())
+	said.clear()
+	spoken.clear()
+	check(await until(func() -> bool: return party.on(at.sign), 30.0), "and in the evening it begins")
+	check(said.any(func(l: String) -> bool: return l.begins_with("Aunt Ottilie's birthday. They'd like ")), "we're told (%s)" % str(said))
+	var all := _guests()
+	check(all.size() == 7 and all[0].who == "gus" and all[1].who == "ottilie" and cafe.boats.size() == 1 and cafe.boats.values()[0].big and cafe.boats.values()[0].party.size() == 7, "one big boat with seven people")
+	check(cafe.party.look_of(all[2]).wear.hat[0] == "party_hat" and cafe.party.look_of(all[1]).wear.hat[0] == "flower_crown", "in party hats")
+	check(await _until_step("mains", 80.0), "everybody sits down")
+	check(party._sat().size() == 7 and party._sat().map(func(v: Dictionary) -> String: return v.key).all(func(k: String) -> bool: return not k.is_empty()), "each on a chair")
+	var tables := {}
+	for v: Dictionary in party._sat():
+		tables[v.key.get_slice(":", 0)] = true
+	check(tables.size() <= 3, "together (%d tables)" % tables.size())
+	check(all.filter(func(v: Dictionary) -> bool: return v.phase == "waiting" and v.dish == "crab_cakes").size() == 4, "four want crab cakes, three want soup")
+	check(cafe._at_sign(1, at.sign, _rec(), cafe.site(at.sign), "close", {}) == CafeTales.STILL_ON and _rec().open, "nobody can close on them")
+	# In the middle of it the world is saved: they'd come again tonight.
+	var kept: Dictionary = bytes_to_var(var_to_bytes(cafe.save_state()))
+	check(kept.party.now.stage == "booked" and kept.party.now.day == Clock.day() and not kept.party.now.has("host"), "a restart brings them again")
+	await _look_at_sign()
+	check(_words().begins_with("Aunt Ottilie's birthday"), "the sign only says whose evening it is (%s)" % _words())
+	# One plate with our own paws, the rest at once.
+	var one: Dictionary = all.filter(func(v: Dictionary) -> bool: return v.phase == "waiting")[0]
+	await _hold(CafeMenu.sample(one.dish, 3))
+	await _before(one)
+	check(_words().contains("Serve"), "they're served like anybody (%s)" % _words())
+	await tap("reel")
+	check(await until(func() -> bool: return one.phase == "eating", 3.0), "one plate by hand")
+	_serve_mains()
+	var before := Cafe.in_till(_rec())
+	check(await _until_step("toast", 40.0) and int(party.run.ate) == 7, "seven empty plates, and nobody gets up")
+	check(Cafe.in_till(_rec()) > before + 7 * 30, "all paid for ($%d)" % (Cafe.in_till(_rec()) - before))
+	CafePass.put(_piece("pass_"), Baking.item("honey_cake", 3), -1, Cafe.my_key(), "Hazel")
+	check(await until(func() -> bool: return CafeTales.PARTIES.gus.toast[0] in spoken and CafeTales.PARTIES.gus.toast[1] in spoken, 20.0), "a toast")
+	check(await _until_step("treat", 20.0), "then the cake")
+	check(await until(func() -> bool: return party.run.has("served"), 5.0) and CafePass.count(_piece("pass_"), "bake:honey_cake") == 0 and all.filter(func(v: Dictionary) -> bool: return v.phase == "eating" and v.get("treat", false)).size() == 6, "six pieces for six of them, straight from the pass")
+	check(await until(func() -> bool: return party.run.has("slip"), 20.0) and party.run.mishap == "drop", "a piece of it goes flying")
+	check(await until(func() -> bool: return party._room.has("landed"), 4.0), "and lands on a hat")
+	check(await until(func() -> bool: return CafeTales.DROPPED[0] in spoken and CafeTales.DROPPED[1] in spoken, 12.0), "nobody minds (%s)" % CafeTales.DROPPED[1])
+	check(await _until_step("song", 40.0), "a song")
+	check(await until(func() -> bool: return party.run.get("hum", false) and CafeTales.HUM in spoken, 2.0), "nobody has a record player, so they hum")
+	check(await _until_step("photo", 30.0), "and a picture")
+	before = Cafe.in_till(_rec())
+	said.clear()
+	check(await _until_step("bye", 20.0), "then it's late")
+	check(Save.pictures.size() == 1, "the picture is ours")
+	var photo := PictureBox.unpack(Save.pictures[0]) if not Save.pictures.is_empty() else {"who": []}
+	check(photo.who.size() == 8 and photo.who.any(func(w: Dictionary) -> bool: return w.name == "Hazel") and photo.who.any(func(w: Dictionary) -> bool: return w.name == "Aunt Ottilie"), "with everybody in it, and us (%d, %d letters)" % [photo.who.size(), Save.pictures[0].length() if not Save.pictures.is_empty() else 0])
+	check(photo.who.all(func(w: Dictionary) -> bool: return absf(float(w.turn)) < 0.8), "looking at whoever hangs it up")
+	check(PictureBox.caption(photo).begins_with("Aunt Ottilie's birthday, day "), PictureBox.caption(photo))
+	var purse := Cafe.in_till(_rec()) - before
+	check(purse > 250 and said.any(func(l: String) -> bool: return l.contains("$%d on top" % purse)), "$%d on top, all of it in the till" % purse)
+	check(await until(func() -> bool: return party.now.is_empty(), 40.0), "and everybody goes home")
+	check(party.rest == Clock.day() + CafeParty.REST and party.held == 1, "nobody asks for a few days")
+	check(await until(func() -> bool: return _guests().is_empty() and not cafe.boats.values().any(func(b: Dictionary) -> bool: return b.get("big", false)), 60.0), "the boat is gone")
+	await wait(1.6)
+	check(party._room.is_empty(), "and so are the garlands")
+	check(Clock.part() < CafeData.LIGHTS_OUT, "before it's night (%.2f)" % Clock.part())
+
+
+## Nothing on the pass, nobody serves: it's still a nice evening, with a smaller thank you.
+func _plain_party() -> void:
+	Save.pictures = []
+	var party := cafe.party
+	await _book("oskar", 6, 0.53)
+	party.held = 1
+	party._tell()
+	await wait(0.5)
+	check(await until(func() -> bool: return party.on(at.sign), 20.0), "the herring boat comes in, a bit late")
+	check(_guests().any(func(v: Dictionary) -> bool: return v.who == "stig"), "Stig is on it")
+	spoken.clear()
+	check(await _until_step("toast", 220.0), "they wait, and then there's bread")
+	check(CafeTales.BREAD.any(func(l: String) -> bool: return l in spoken) and int(party.run.ate) == 0 and _guests().size() == 6, "nobody leaves hungry, nobody leaves (%s)" % str(spoken.slice(-4)))
+	check(_guests().all(func(v: Dictionary) -> bool: return int(v.mood) == 0), "and nobody yawns")
+	check(await _until_step("song", 90.0) and CafeTales.NO_TREAT in spoken, "no cake either")
+	var before := Cafe.in_till(_rec())
+	check(await _until_step("bye", 60.0) and Save.pictures.size() == 1, "still a picture")
+	var purse := Cafe.in_till(_rec()) - before
+	check(purse > 60 and purse < 260, "and still something on top ($%d)" % purse)
+	check(await until(func() -> bool: return party.now.is_empty(), 40.0) and Clock.part() < CafeData.LIGHTS_OUT + 0.01, "everybody home before night (%.2f)" % Clock.part())
+
+
+## Missed days, a sign that goes, a chair that goes, somebody who shuts the world in the middle.
+func _broken_party() -> void:
+	var party := cafe.party
+	await _book("minnow", 6, 0.43)
+	me().teleport(Vector3(0, 1.35, -140))
+	said.clear()
+	await wait(3.0)
+	check(not party.on(at.sign), "nobody here, nobody comes")
+	Clock.now = Clock.DAY * (float(int(Clock.now / Clock.DAY)) + 0.57)
+	await wait(1.5)
+	check(party.now.day == Clock.day() + 1 and party.now.moved, "tomorrow, then")
+	var day: int = party.now.day
+	Clock.now += Clock.DAY * 3
+	await wait(1.5)
+	check(party.now.day >= day + 2, "however long we're away")
+	# Closed that evening.
+	Clock.now = Clock.DAY * (float(party.now.day) - 1.0 + 0.43)
+	me().teleport(_piece("table").pos + Vector3(1.8, 0.05, 1.2))
+	_rec().open = false
+	await wait(2.0)
+	check(not party.on(at.sign), "a closed place is left alone")
+	_rec().open = true
+	check(await until(func() -> bool: return party.on(at.sign), 5.0), "open it, and they come")
+	check(await _until_step("mains", 80.0), "Minnow's friends sit down")
+	var v: Dictionary = _guests()[2]
+	var seat: int = v.key.get_slice(":", 1).to_int()
+	base._remove(seat)
+	await wait(3.0)
+	check(not cafe.visits.has(v.id) or v.key.get_slice(":", 1).to_int() != seat, "a chair that goes sends one of them to another")
+	_serve_mains()
+	await wait(2.0)
+	# The sign is taken down in the middle.
+	said.clear()
+	base._remove(at.sign)
+	check(await until(func() -> bool: return party.now.get("stage", "") == "booked", 5.0) and party.now.day == Clock.day() + 1, "no sign, no party today")
+	check(said.any(func(l: String) -> bool: return l.contains("They come again tomorrow")), "we're told (%s)" % str(said))
+	check(party.shown.stage == "booked", "and so is everybody else")
+	check(await until(func() -> bool: return _guests().all(func(g: Dictionary) -> bool: return g.phase in ["going", "homeward", "out"]), 5.0), "they go back to the boat")
+	await wait(1.5)
+	check(int(party.now.place) == 0, "it belongs to no sign now")
+	var id := base._next_id
+	base._next_id += 1
+	base._add(id, "cafe_sign", Vector3i.ZERO, 0, Vector3(2.55, 1.3, -36.75), 0.0, {}, false)
+	check(await until(func() -> bool: return int(party.now.place) == id, 5.0), "and finds the next one")
+	at.sign = id
+	# The world is opened again.
+	var kept: Dictionary = bytes_to_var(var_to_bytes(cafe.save_state()))
+	for one: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[one])
+	party.load_state(kept.party)
+	Clock.now = Clock.DAY * (float(party.now.day) - 1.0 + 0.43)
+	_rec().open = true
+	check(await until(func() -> bool: return party.on(id), 8.0), "tomorrow they're back")
+	check(await until(func() -> bool: return party._sat().size() == _guests().size(), 80.0), "and sit down again")
+	# The third time it's the wrong paper that goes round.
+	party.held = 2
+	party._plan_mishap(party._sat())
+	spoken.clear()
+	party._step("toast")
+	check(await until(func() -> bool: return CafeTales.PARTIES.minnow.toast[1] in spoken, 20.0) and CafeTales.PAPER[0] in spoken and CafeTales.PAPER[1] in spoken and party.run.mishap == "paper", "somebody reads out a shopping list first (%s)" % CafeTales.PAPER[0])
+	# Music, when there's something to play it on.
+	var s := cafe.site(id)
+	check(party._player(s) == null, "nothing to play music on")
+	for kind: String in ["music_box", "record_player"]:
+		var one := base._next_id
+		base._next_id += 1
+		base._add(one, kind, Vector3i.ZERO, 0, Vector3(8.2, 1.3, -44.0), 0.0, {}, false)
+	var player := party._player(s)
+	check(player != null and player.kind == "record_player", "a music box without sparks is only a box, a record player always works")
+	party._put_on(player)
+	check(CosyCorner.playing(player.data) == 2, "somebody puts the boat one on")
+	party._lift_needle()
+	check(CosyCorner.playing(player.data) == 0, "and lifts the needle again")
+	party._put_on(null)
+	player.data["tune"] = 3
+	party._put_on(player)
+	party._lift_needle()
+	check(CosyCorner.playing(player.data) == 3, "what was playing already is left alone")
+	# Late already: they still get their picture and get home.
+	Clock.now = Clock.DAY * (float(int(Clock.now / Clock.DAY)) + 0.768)
+	Save.pictures = []
+	check(await _until_step("photo", 3.0) and await until(func() -> bool: return party.now.is_empty(), 60.0) and Save.pictures.size() == 1, "late, but a picture there is")
+
+
 func _signal(what: String, value := "ready") -> void:
 	var f := FileAccess.open(_sync.path_join(what + ".tmp"), FileAccess.WRITE)
 	f.store_string(value)
@@ -803,8 +1366,192 @@ func _host() -> void:
 	check(await _await_signal("left", 30.0) and await until(func() -> bool: return world.players.size() == 1, 10.0), "the friend leaves")
 	check(base.kitchen.own.may(1, MINE), "somebody else may look after their page now")
 	check(await _await_signal("back", 40.0), "and comes back")
+	await _host_evenings()
 	_signal("done")
 	await _await_signal("guest_done", 20.0)
+
+
+## Regulars and a party, with a friend in the same world.
+func _host_evenings() -> void:
+	var moss := func() -> int: return world.players.keys().filter(func(peer: int) -> bool: return peer != 1).front() if world.players.size() > 1 else 0
+	var r := cafe.regulars
+	var party := cafe.party
+	for id: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[id])
+	me().teleport(Vector3(0, 1.35, -58))
+	world.clock._set_now.rpc(Clock.DAY * 12.5)
+	r.book["oskar"] = {"good": 1, "told": 0, "next": 0, "place": 0, "seat": Vector3.INF, "box": false}
+	var v := _sit("oskar", 0, "salt_sprat")
+	_signal("regular", str(v.id))
+	check(await until(func() -> bool: return v.phase == "eating", 40.0), "the friend serves Oskar again")
+	v.t = CafeGuests.EAT - 0.3
+	v.plate_at = Clock.now - CafeGuests.EAT + 0.3
+	check(await until(func() -> bool: return int(r.book.oskar.told) == 1, 6.0) and r.book.oskar.good == 2, "a second good evening, and the friend is there to hear it")
+	check(await _await_signal("heard", 20.0), "they heard it")
+	r.book.oskar.good = 9
+	r.book.oskar.told = 4
+	await until(func() -> bool: return not cafe.visits.has(v.id) or v.phase == "going", 14.0)
+	for id: int in cafe.left.keys():
+		cafe.settle(id)
+	r.book.oskar.box = false
+	var gift := r.gift(v, "")
+	var row := {"id": cafe.serial(), "place": at.sign, "key": "", "table": at.table, "at": cafe.site(at.sign).places[0].plate, "t": 0.0, "who": "oskar", "plate": "", "pay": 12, "tip": 2, "by": Cafe.my_key(), "server": "", "gift": gift}
+	cafe.left[row.id] = row
+	cafe._left.rpc(row.id, row)
+	_signal("gift", str(row.id))
+	check(await _await_signal("gifted", 30.0) and cafe.left.is_empty(), "the friend took the box")
+	check(r.gift(v, "") == "", "there's no second one, whoever asks")
+	# A horn on the table.
+	var horn := base._next_id
+	base._next_id += 1
+	base._add.rpc(horn, "token_gus", Vector3i.ZERO, 0, Vector3(_piece("table").pos.x, Base.top_of(_piece("table")), _piece("table").pos.z), 0.0, {}, false)
+	_signal("horn", str(horn))
+	check(await _await_signal("tooted", 30.0), "it was blown")
+	# Somebody asks. The friend answers for the place.
+	for id: int in cafe.visits.keys():
+		cafe.guests._drop(cafe.visits[id])
+	var sign_ := _piece("sign")
+	var stands := cafe.site(at.sign).before(sign_, CafeParty.ASKERS)
+	world.clock._set_now.rpc(Clock.DAY * 13.3)
+	var asker: Dictionary = cafe.guests._new_visit(at.sign, "gus", {"key": ""})
+	asker.way = {"kind": "foot", "land": stands}
+	asker["asks"] = true
+	party.now = {"who": "gus", "tale": "gus", "kind": "birthday", "title": "Aunt Ottilie's birthday", "place": at.sign, "size": 6, "mains": ["salt_sprat", "crab_cakes"], "day": Clock.day() + 3, "stage": "asking", "visit": asker.id, "by": {}, "moved": false}
+	cafe.guests._go(asker, "asking", NeighbourPose.still(stands, NeighbourPose.WAIT, 0, Vector3.BACK))
+	party._tell()
+	_signal("asks")
+	check(await _await_signal("far", 20.0) and party.now.stage == "asking", "nobody answers from the pier")
+	_signal("still")
+	check(await until(func() -> bool: return party.now.get("stage", "") == "booked", 30.0), "the friend says yes at the sign")
+	check(await _await_signal("booked", 20.0) and party.now.stage == "booked", "and a no afterwards changes nothing")
+	# The evening. The friend leaves and comes back in the middle of it.
+	party.now.day = Clock.day() + 1
+	if cafe.visits.has(asker.id):
+		cafe.guests._drop(asker)
+	world.clock._set_now.rpc(Clock.DAY * 14.43)
+	me().teleport(_piece("table").pos + Vector3(1.6, 0.05, 1.4))
+	check(await until(func() -> bool: return party.on(at.sign), 20.0), "it begins")
+	_signal("on", str(_guests().size()))
+	check(await _await_signal("again", 60.0), "the friend is back for the rest of it")
+	check(party.on(at.sign) and _rec().open, "nobody closed on them")
+	party.now.by = {Cafe.key_of(moss.call()): 4, Cafe.my_key(): 2}
+	_signal("click")
+	party.run["ate"] = 6
+	party._step("photo")
+	check(await until(func() -> bool: return party.run.get("step", "") == "bye", 20.0), "the picture is taken")
+	check(int(_rec().share.get(Cafe.key_of(moss.call()), 0)) > int(_rec().share.get(Cafe.my_key(), 0)) and int(_rec().share.get(Cafe.my_key(), 0)) > 0, "whoever did more gets more of it (%s)" % str(_rec().share.values()))
+	check(await _await_signal("pictured", 30.0), "and both have it")
+
+
+func _guest_evenings(address: String) -> void:
+	await _await_signal("regular", 20.0)
+	var id := _read_signal("regular").to_int()
+	check(await until(func() -> bool: return cafe.visits.has(id), 6.0), "Oskar sits here again")
+	var sprat := Cookbook.meal("salt_sprat", 3)
+	await _hold(sprat)
+	await wait(0.4)
+	await _before(cafe.visits[id])
+	await wait(0.4)
+	await _before(cafe.visits[id])
+	spoken.clear()
+	await tap("reel")
+	check(await until(func() -> bool: return CafeTales.REGULARS.oskar.bits[0][0] in spoken and CafeTales.REGULARS.oskar.bits[0][1] in spoken, 30.0), "he tells me about his float (%s)" % str(spoken))
+	check(await until(func() -> bool: return cafe.regulars.book.get("oskar", {}).get("good", 0) == 2 and cafe.regulars._mats.has("oskar"), 5.0), "and there's a mat at his place on my side too")
+	# My own copy of the book is only for looking.
+	cafe.regulars.book.oskar.good = 99
+	_signal("heard")
+	await _await_signal("gift", 40.0)
+	var left_id := _read_signal("gift").to_int()
+	check(await until(func() -> bool: return cafe.left.has(left_id), 5.0), "a box beside a plate")
+	var wrapped: String = cafe.left[left_id].gift
+	_empty_paws()
+	var spot: Vector3 = cafe.left[left_id].at
+	me().teleport(spot + Vector3(-1.1, -0.75, 0.9))
+	face(spot)
+	await wait(0.6)
+	face(spot)
+	await wait(0.2)
+	check(_words().contains("Oskar left you a present"), "from Oskar (%s)" % _words())
+	base.kitchen.exchange(_piece("sign"), "take", "gift", "token_rolo", left_id)
+	await wait(0.6)
+	check(Save.count("token_rolo") == 0 and cafe.left.has(left_id), "there's only in it what he put in")
+	await tap("interact")
+	check(await until(func() -> bool: return Save.count(wrapped) == 1 and not cafe.left.has(left_id), 6.0), "mine")
+	base.kitchen.exchange(_piece("sign"), "take", "gift", wrapped, left_id)
+	await wait(0.6)
+	check(Save.count(wrapped) == 1, "once")
+	world.together.gifts.open_mine(wrapped)
+	check(Save.count("token_oskar") == 1, "his old float")
+	_signal("gifted")
+	await _await_signal("horn", 20.0)
+	var horn := _read_signal("horn").to_int()
+	check(await until(func() -> bool: return base.pieces.has(horn), 5.0), "a horn on the table")
+	me().teleport(Vector3(0, 1.35, -58))
+	await wait(0.5)
+	cafe.regulars._poke.rpc_id(1, horn, 0)
+	cafe.regulars._poke.rpc_id(1, at.table, 0)
+	cafe.regulars._poke.rpc_id(1, 987654, 3)
+	await wait(0.8)
+	check(not Sfx._streams.has("table_horn"), "nobody blows it from the pier")
+	var h: Base.Piece = base.pieces[horn]
+	me().teleport(h.pos + Vector3(-1.2, -0.9, 0.9))
+	face(h.pos + Vector3.UP * 0.15)
+	await wait(0.6)
+	face(h.pos + Vector3.UP * 0.15)
+	await wait(0.2)
+	await tap("interact")
+	check(await until(func() -> bool: return Sfx._streams.has("table_horn"), 4.0), "it toots for me too (%s)" % _words())
+	_signal("tooted")
+	# Somebody asks.
+	await _await_signal("asks", 30.0)
+	var party := cafe.party
+	check(await until(func() -> bool: return party.shown.get("stage", "") == "asking", 5.0), "Gus has a question")
+	me().teleport(Vector3(0, 1.35, -58))
+	await wait(0.6)
+	party._answer.rpc_id(1, true)
+	await wait(0.8)
+	check(party.shown.stage == "asking", "too far away to answer")
+	_signal("far")
+	await _await_signal("still", 10.0)
+	await _look_at_sign()
+	await wait(0.4)
+	await _look_at_sign()
+	check(_words().contains("Gus asks for Aunt Ottilie's birthday"), "at the sign (%s)" % _words())
+	await tap("interact")
+	check(await until(func() -> bool: return party.shown.get("stage", "") == "booked", 5.0), "yes, they can")
+	party._answer.rpc_id(1, false)
+	party._answer.rpc_id(1, true)
+	await wait(0.8)
+	await _look_at_sign()
+	check(party.shown.stage == "booked" and _words().contains("Aunt Ottilie's birthday") and _words().contains("Still missing"), "and it stays a yes (%s)" % _words())
+	_signal("booked")
+	await _await_signal("on", 40.0)
+	var many := _read_signal("on").to_int()
+	check(await until(func() -> bool: return party.shown.get("stage", "") == "on" and _guests().size() == many, 6.0), "%d people in a boat" % many)
+	await wait(0.5)
+	await Net.leave_gracefully()
+	await wait(0.6)
+	check(party.shown.is_empty() and party._room.is_empty(), "their party stays with their world")
+	check(Net.join(address).is_empty(), "joining in the middle of it")
+	check(await until(func() -> bool: return is_instance_valid(me()) and base.kitchen._next > 0 and base.pieces.has(at.sign) and party.shown.get("stage", "") == "on" and _guests().size() == many, 25.0), "they're all still here (%d)" % _guests().size())
+	Controls.set_menu_open(false)
+	var birthday: Dictionary = _guests().filter(func(g: Dictionary) -> bool: return g.who == "gus")[0]
+	check(await until(func() -> bool: return cafe.view.actors.has(birthday.id), 4.0) and cafe.view.actors[birthday.id].look.wear.hat[0] == "party_hat", "in their hats")
+	check(await until(func() -> bool: return party._room.get("strings", []).size() >= 2, 4.0), "with the garlands up")
+	await _look_at_sign()
+	await wait(0.4)
+	said.clear()
+	cafe.ask(at.sign, "close")
+	check(await until(func() -> bool: return said.any(func(l: String) -> bool: return l == CafeTales.STILL_ON), 4.0), "I can't send them home")
+	Save.pictures = []
+	_signal("again")
+	await _await_signal("click", 20.0)
+	me().teleport(_piece("table").pos + Vector3(-1.4, 0.05, 1.5))
+	check(await until(func() -> bool: return Save.pictures.size() == 1, 20.0), "the picture is mine too")
+	var names: Array = PictureBox.unpack(Save.pictures[0]).get("who", []).map(func(w: Dictionary) -> String: return w.name) if not Save.pictures.is_empty() else []
+	check("Moss" in names and "Hazel" in names and "Aunt Ottilie" in names and names.size() == many + 2, "all of us (%s)" % str(names))
+	check(await until(func() -> bool: return said.any(func(l: String) -> bool: return l.contains("on top, and a picture")), 8.0), "and what they left (%s)" % str(said))
+	_signal("pictured")
 
 
 func _guest() -> void:
@@ -914,6 +1661,7 @@ func _guest() -> void:
 	check(await until(ready_, 25.0) and OwnDish.pages.size() == 3 and Items.name_of(item).begins_with("Moss's very own"), "the book is as we left it")
 	check(await until(func() -> bool: return Save.count(item) == 1, 5.0), "and the dish is in my pack")
 	_signal("back")
+	await _guest_evenings(address)
 	await _await_signal("done", 20.0)
 	_signal("guest_done")
 
@@ -974,3 +1722,35 @@ func _econ_away() -> void:
 	var t: Dictionary = rec.last if not rec.last.is_empty() else rec.today
 	print("  AWAY with a belt and a cook: %d guests, $%d in, $%d tips, $%d wages, $%d of food, $%d in the till, $%.0f a minute" % [t.guests, t["in"], t.tips, t.wages, t.food, Cafe.in_till(rec), (int(t["in"]) + int(t.tips) - int(t.wages) - int(t.food)) / 14.0])
 	check(int(t.guests) >= 5 and _riding() >= 0, "the place ran by itself")
+
+
+## A party's evening against an ordinary one, from the same hour on: --part=econ_party.
+func _econ_party() -> void:
+	for plan: Array in [["two shells", 50.0, false], ["two shells, a party", 50.0, true], ["four shells", 300.0, false], ["four shells, a party", 300.0, true]]:
+		await _party_hut(0.40, 8.0)
+		var rec := _rec()
+		rec.hearts = plan[1]
+		rec.menu = ["crab_cakes", "garden_soup", "tide_skewers"].map(func(dish: String) -> Dictionary: return {"dish": dish, "name": "", "price": 1})
+		rec.wait = 1.0
+		rec.owner = Cafe.my_key()
+		cafe.party.rest = 99
+		var worth := [0]
+		if plan[2]:
+			cafe.party.now = {"who": "gus", "tale": "gus", "kind": "birthday", "title": "Aunt Ottilie's birthday", "place": at.sign, "size": mini(8, cafe.site(at.sign).places.size()), "mains": ["crab_cakes", "garden_soup"], "day": Clock.day(), "stage": "booked", "by": {}, "moved": false}
+			cafe.party._tell()
+			for i in 2:
+				CafePass.put(_piece("pass_"), Baking.item("honey_cake", 3), -1, Cafe.my_key(), "Hazel")
+				worth[0] += CafeMenu.worth("bake:honey_cake") * 6
+		me().teleport(Vector3(7.6, 1.35, -43.6))
+		var from := Clock.now
+		await until(func() -> bool:
+			for v: Dictionary in cafe.visits.values():
+				if v.phase == "waiting" and v.wait > 14.0:
+					worth[0] += CafeMenu.worth(v.dish)
+					cafe.guests.serve(v, CafeMenu.sample(v.dish, 3), Cafe.my_key(), Cafe.my_key(), "")
+			for id: int in cafe.left.keys():
+				if cafe.left[id].t > 6.0:
+					cafe.settle(id)
+			return Clock.part() > 0.79 or plan[2] and cafe.party.now.is_empty(), 900.0)
+		var t: Dictionary = rec.today if int(rec.today.guests) > 0 else rec.last
+		print("  ECON evening, %s: %d plates, $%d in, $%d tips, $%d of ingredients, $%d above them in %.1f minutes" % [plan[0], t.guests, t["in"], t.tips, worth[0], int(t["in"]) + int(t.tips) - worth[0], (Clock.now - from) / 60.0])

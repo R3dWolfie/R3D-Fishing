@@ -39,6 +39,23 @@ func long_hut(help := true) -> Dictionary:
 	return out
 
 
+## Three tables in a row for eight people, and nothing else in the room's middle.
+func feast_hut(help := true) -> Dictionary:
+	var out := hut(help)
+	var mid := Vector3(9.0, Y, -41.6)
+	_without(mid, 9.0)
+	out.erase("table")
+	var wide: float = Pieces.LIST.table.size.x
+	for i in 3:
+		var one := prop("table", mid + Vector3((i - 1) * wide, 0, 0))
+		if i == 1:
+			out.round = one
+	for i in 4:
+		for side: float in [-1.0, 1.0]:
+			prop("chair", mid + Vector3((i - 1.5) * 1.02, 0, side * (Pieces.LIST.table.size.z * 0.5 + 0.42)), 0.0 if side > 0.0 else PI)
+	return out
+
+
 func belt_reef() -> Dictionary:
 	var out := reef()
 	var y := Pieces.level_y(-3)

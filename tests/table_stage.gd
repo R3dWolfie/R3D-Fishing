@@ -7,7 +7,9 @@ var _which := "hut"
 
 
 func _scenes() -> Array:
-	return ["fresh_pass", "fresh_board", "fresh_guest", "fresh_name", "dishes_day", "dishes_lamp", "strange", "forms", "cookbook", "own_card", "oven", "belt_day", "belt_close", "belt_take", "belt_night", "belt_long", "belt_sea", "play_belt"] + (["many"] if "many" in _only else [])
+	return ["fresh_pass", "fresh_board", "fresh_guest", "fresh_name", "dishes_day", "dishes_lamp", "strange", "forms", "cookbook", "own_card", "oven", "belt_day", "belt_close", "belt_take", "belt_night", "belt_long", "belt_sea", "play_belt",
+		"tokens_table", "tokens_wall", "tokens_lean", "mats", "habit_minnow", "habit_oskar", "habit_gus", "habit_rolo", "habit_juno", "habit_barnaby", "nap", "regular_bit", "regular_gift", "mat_words",
+		"party_sign", "party_ask", "party_boat", "party_mains", "party_toast", "party_cake", "party_drop", "party_string", "party_song", "party_photo", "party_out"] + (["many"] if "many" in _only else [])
 
 
 # ------------------------------------------------------------------ dishes of your own
@@ -495,3 +497,438 @@ func _play_belt() -> void:
 	await _mine(p.pos + Vector3(-0.55, 0.05, 2.2), CafeBelt.shell_at(p, CafeBelt.nearest(p, p.pos + Vector3(-0.2, 0, 0.6), 2.0, 1)))
 	await _snap("play_belt")
 	_freeze(false)
+
+
+# ------------------------------------------------------------------ regulars
+
+func _put_down(kind: String, pos: Vector3, yaw := 0.0) -> Base.Piece:
+	var id := base._next_id
+	base._next_id += 1
+	base._add(id, kind, Vector3i.ZERO, 0, pos, yaw, {}, false)
+	return base.pieces.get(id)
+
+
+func _top(key: String) -> float:
+	return Base.top_of(base.pieces[at[key]])
+
+
+func _tokens_table() -> void:
+	await _hut(0.3)
+	main.hud._root.visible = false
+	var mid: Vector3 = base.pieces[at.round].pos
+	var y := _top("round")
+	_put_down("token_oskar", Vector3(mid.x - 0.42, y, mid.z + 0.05), 0.0)
+	_put_down("token_gus", Vector3(mid.x + 0.02, y, mid.z + 0.10), 0.2)
+	_put_down("token_rolo", Vector3(mid.x + 0.50, y, mid.z + 0.08), 0.0)
+	await _settle(20)
+	for id: int in cafe.view._menus:
+		cafe.view._menus[id].hide()
+	_look(Vector3(mid.x + 0.05, y + 0.52, mid.z + 1.20), Vector3(mid.x + 0.03, y + 0.10, mid.z), 42.0, 0.45)
+	await _settle(6)
+	await _snap("tokens_table")
+	main.hud._root.visible = true
+
+
+func _tokens_wall() -> void:
+	await _hut(0.3)
+	main.hud._root.visible = false
+	# On the east side of the north wall, over the kitchen.
+	var z := Pieces.center(Vector3i(3, 0, -16)).z - Pieces.CELL * 0.5 + 0.125
+	for p: Base.Piece in base.pieces.values().filter(func(q: Base.Piece) -> bool: return q.kind == "wall_lantern"):
+		base._remove(p.id)
+	for i in 3:
+		_put_down(["token_minnow", "token_barnaby", "token_juno"][i], Vector3(8.0 + i * 0.86, 2.55, z), 0.0)
+	await _settle(20)
+	_look(Vector3(8.75, 2.95, z + 1.75), Vector3(8.86, 2.80, z), 60.0, 0.5)
+	await _settle(6)
+	await _snap("tokens_wall")
+	for i in 3:
+		_look(Vector3(8.0 + i * 0.86 + 0.18, 2.95, z + 0.88), Vector3(8.0 + i * 0.86, 2.80, z), 48.0, 0.4)
+		await _settle(4)
+		await _snap("tokens_wall_" + ["ribbon", "keys", "map"][i])
+	main.hud._root.visible = true
+
+
+func _tokens_lean() -> void:
+	await _hut(0.62)
+	main.hud._root.visible = false
+	var mid: Vector3 = base.pieces[at.round].pos
+	var y := _top("round")
+	_put_down("token_juno", Vector3(mid.x - 0.36, y, mid.z), 0.15)
+	_put_down("token_minnow", Vector3(mid.x + 0.40, y, mid.z + 0.05), -0.25)
+	await _settle(20)
+	for id: int in cafe.view._menus:
+		cafe.view._menus[id].hide()
+	_look(Vector3(mid.x + 0.95, y + 0.50, mid.z + 1.25), Vector3(mid.x + 0.02, y + 0.23, mid.z), 44.0, 0.5)
+	await _settle(6)
+	await _snap("tokens_lean")
+	main.hud._root.visible = true
+
+
+## The world knows them, and each has a seat.
+func _known(good := 5, told := 2, first := "oskar", at_seat := 0) -> void:
+	var s := cafe.site(at.sign)
+	var who := CafeRegulars.ORDER.duplicate()
+	who.erase(first)
+	who.insert(mini(at_seat, 5), first)
+	for i in who.size():
+		if i < s.places.size():
+			cafe.regulars.book[who[i]] = {"good": good, "told": told, "next": 0, "place": at.sign, "seat": s.places[i].plate, "box": false}
+	cafe.regulars._slow = 0.0
+
+
+func _mats() -> void:
+	await _hut(0.35)
+	main.hud._root.visible = false
+	# All six on one table, close enough to see the stitches.
+	var mid: Vector3 = base.pieces[at.round].pos
+	var y := _top("round")
+	for i in 6:
+		var m := cafe.view._drawn(world, RegularLooks.mat(CafeRegulars.ORDER[i]))
+		m.position = Vector3(mid.x + (i % 3 - 1) * 0.50, y + 0.002, mid.z + (i / 3 - 0.5) * 0.50)
+		m.rotation.y = PI
+	await _settle(8)
+	for id: int in cafe.view._menus:
+		cafe.view._menus[id].hide()
+	_look(Vector3(mid.x, y + 1.15, mid.z + 0.95), Vector3(mid.x, y, mid.z + 0.03), 50.0, 0.4)
+	await _settle(4)
+	await _snap("mats")
+	main.hud._root.visible = true
+
+
+## One of them at the table before the food comes, seen from the other side of it.
+func _habit(who: String, n: int, turn := 0.5, back := 2.0, high := 0.35, phase := "waiting") -> void:
+	await _hut(0.45)
+	main.hud._root.visible = false
+	_known(5, 2, who, n)
+	var best: String = CafePeople.taste(who).best
+	var v := _sit(who, n, phase, best, "" if phase == "waiting" else CafeMenu.sample(best, 3))
+	if phase == "enjoying":
+		v.plate_at = Clock.now - CafeGuests.EAT - 7.0
+		cafe.guests.publish(v)
+	var row := cafe.site(at.sign).place(v.key)
+	var head := cafe.guests.head_of(v)
+	var way := (row.face as Vector3).rotated(Vector3.UP, turn)
+	# They look at whoever is near: that's us, behind the camera.
+	world.me.teleport(Vector3(head.x, 1.35, head.z) + way * (back + 0.6))
+	await _settle(40)
+	_look(head + way * back + Vector3.UP * high, head - Vector3.UP * 0.22 + (row.face as Vector3) * 0.18, 44.0, 0.45)
+	await _settle(10)
+	await _snap("habit_" + who if phase == "waiting" else "nap")
+	if phase == "waiting":
+		# And with the plate in front of them.
+		cafe.guests.serve(v, CafeMenu.sample(best, 3), "", "", "")
+		await _settle(30)
+		await _snap("habit_%s_eats" % who)
+	main.hud._root.visible = true
+
+
+func _habit_minnow() -> void:
+	await _habit("minnow", 2, 0.75, 2.2, 0.05)
+
+
+func _habit_oskar() -> void:
+	await _habit("oskar", 0, -0.55)
+
+
+func _habit_gus() -> void:
+	await _habit("gus", 3, -0.75)
+
+
+func _habit_rolo() -> void:
+	await _habit("rolo", 1, 0.6)
+
+
+func _habit_juno() -> void:
+	await _habit("juno", 2, 0.7)
+
+
+func _habit_barnaby() -> void:
+	await _habit("barnaby", 0, 0.65)
+
+
+func _nap() -> void:
+	await _habit("rolo", 1, 0.30, 1.9, 0.22, "enjoying")
+
+
+## A player beside the table hears what's new.
+func _regular_bit() -> void:
+	await _hut(0.5)
+	_known(4, 1)
+	var v := _sit("oskar", 0, "waiting", "moon_chowder")
+	_sit("tilly", 2, "eating", "honey_custard", Cookbook.meal("honey_custard", 3))
+	await _settle(10)
+	cafe.guests.serve(v, Cookbook.meal("moon_chowder", 3), Cafe.my_key(), Cafe.my_key(), "")
+	var row := cafe.site(at.sign).place(v.key)
+	var head := cafe.guests.head_of(v)
+	var spot: Vector3 = row.rest + (row.face as Vector3) * 2.1 + (row.face as Vector3).cross(Vector3.UP) * 0.8
+	world.me.pick(6)
+	await _mine(Vector3(spot.x, 1.35, spot.z), head - Vector3.UP * 0.32)
+	await _settle(6)
+	cafe.regulars._tell_bit(v, 1, 0.0)
+	await _settle(26)
+	await _snap("regular_bit")
+
+
+## After the ninth evening there's a wrapped box beside the plate.
+func _regular_gift() -> void:
+	await _hut(0.6)
+	_known(9, 4)
+	var v := _sit("oskar", 0, "enjoying", "moon_chowder", Cookbook.meal("moon_chowder", 3))
+	v.server = Cafe.my_key()
+	v.bill.server = Cafe.my_key()
+	var s := cafe.site(at.sign)
+	var row := s.place(v.key)
+	cafe.guests._pay_up(v, s)
+	cafe.guests._drop(v)
+	var spot: Vector3 = row.plate - (row.face as Vector3) * 0.55 + (row.face as Vector3).cross(Vector3.UP) * 1.35
+	world.me.pick(6)
+	await _mine(Vector3(spot.x, 1.35, spot.z), row.plate)
+	await _settle(20)
+	await _snap("regular_gift")
+
+
+func _mat_words() -> void:
+	await _hut(0.4)
+	_known()
+	var row: Dictionary = cafe.site(at.sign).places[1]
+	var spot: Vector3 = row.plate + (row.face as Vector3).cross(Vector3.UP) * 1.4 - (row.face as Vector3) * 0.3
+	world.me.pick(6)
+	await _mine(Vector3(spot.x, 1.35, spot.z), row.plate)
+	await _settle(80)
+	await _snap("mat_words")
+
+
+# ------------------------------------------------------------------ parties
+
+## Booked for this evening, or a few days ahead.
+func _party(tale := "gus", size := 8, part := 0.41, ahead := 0) -> void:
+	_which = "feast_hut"
+	await _hut(part)
+	_which = "hut"
+	_rec().served = 40
+	for p: Base.Piece in base.pieces.values().filter(func(q: Base.Piece) -> bool: return q.kind in ["rug", "bookshelf", "cafe_lantern"] and q.pos.distance_to(base.pieces[at.round].pos) < 4.2):
+		base._remove(p.id)
+	var row: Dictionary = CafeTales.PARTIES[tale]
+	var who := tale if CafePeople.TRAVELLERS.has(tale) else "fig"
+	cafe.party.now = {"who": who, "tale": tale, "kind": row.kind, "title": row["for"] % CafePeople.name_of(who) if row["for"].contains("%s") else row["for"], "place": at.sign, "size": size,
+		"mains": ["crab_cakes", "tide_skewers"], "day": Clock.day() + ahead, "stage": "booked", "by": {}, "moved": false}
+	cafe.party._tell()
+	world.me.teleport(Vector3(7.6, 1.35, -43.6))
+
+
+## Straight to their chairs: this step of the evening, this many seconds in.
+func _party_at(step: String, seconds: float, tale := "gus", size := 8, held := 0) -> Array:
+	await _party(tale, size, 0.60)
+	var party := cafe.party
+	party.held = held
+	var s := cafe.site(at.sign)
+	party.now.stage = "on"
+	party.run = {"step": step, "since": Clock.now - seconds, "ate": 6, "treats": 0}
+	var seats := party._seats(s, cafe.guests._free_places(at.sign, s), size)
+	seed(77)
+	var who := party._company(seats.size())
+	for i in seats.size():
+		var v := _sit(who[i], s.places.find(seats[i]), "party")
+		v["party"] = party.now.kind
+		v["hat"] = i
+		v["fed"] = true
+		if i == 0:
+			party.now["host"] = v.id
+		if cafe.view.actors.has(v.id):
+			cafe.view.actors[v.id].critter.dress(party.look_of(v))
+		cafe.guests.publish(v)
+	party._tell()
+	await _settle(40)
+	return party._all_guests()
+
+
+func _over_table(from: Vector3, high := 1.15, fov := 58.0) -> void:
+	var mid: Vector3 = base.pieces[at.round].pos
+	_look(mid + from, mid + Vector3.UP * high, fov, 0.22)
+
+
+## From across the table, looking at whoever gives the party.
+func _across(back := 2.9, aside := 0.9, high := 1.95, to := 0.95, fov := 60.0) -> void:
+	var mid: Vector3 = base.pieces[at.round].pos
+	var v: Dictionary = cafe.visits[int(cafe.party.now.host)]
+	var way := (mid - (v.plan.rest as Vector3)).slide(Vector3.UP)
+	way = Vector3(0, 0, signf(way.z))
+	var at_host := Vector3((v.plan.rest as Vector3).x, mid.y, mid.z)
+	_look(at_host + way * back + Vector3.RIGHT * aside + Vector3.UP * high, at_host + Vector3.UP * to, fov, 0.22)
+
+
+func _party_sign() -> void:
+	await _party("rolo", 8, 0.3, 2)
+	var p: Base.Piece = base.pieces[at.sign]
+	world.me.pick(6)
+	var spot := p.node.to_global(Vector3(0.5, 0.05, 1.75))
+	await _mine(Vector3(spot.x, 1.35, spot.z), p.node.to_global(Vector3(0.06, 1.32, 0.0)))
+	await _settle(30)
+	await _snap("party_sign")
+
+
+func _party_ask() -> void:
+	await _hut(0.25)
+	cafe.party.good = 5
+	cafe.regulars.book["barnaby"] = {"good": 3, "told": 1, "next": 99, "place": 0, "seat": Vector3.INF, "box": false}
+	var p: Base.Piece = base.pieces[at.sign]
+	var stands := cafe.site(at.sign).before(p, CafeParty.ASKERS)
+	var v: Dictionary = cafe.guests._new_visit(at.sign, "barnaby", {"key": ""})
+	v.way = {"kind": "foot", "land": stands, "dock": stands, "sea": stands}
+	v["asks"] = true
+	cafe.party.now = {"who": "barnaby", "tale": "barnaby", "kind": "crew", "title": CafeTales.PARTIES.barnaby["for"], "place": at.sign, "size": 8, "mains": ["crab_cakes", "moon_chowder"], "day": Clock.day() + 3, "stage": "asking", "visit": v.id, "by": {}, "moved": false}
+	cafe.guests._go(v, "asking", NeighbourPose.still(stands, NeighbourPose.WAIT, 0, Vector3.BACK.rotated(Vector3.UP, p.yaw)))
+	cafe.party._tell()
+	world.me.pick(6)
+	var spot := p.node.to_global(Vector3(2.9, 0.05, 1.75))
+	await _mine(Vector3(spot.x, 1.35, spot.z), cafe.guests.head_of(v) - Vector3.UP * 0.25)
+	await _settle(30)
+	cafe._says.rpc(v.id, 0, CafeTales.PARTIES.barnaby.ask[1])
+	await _settle(30)
+	await _snap("party_ask")
+
+
+func _party_boat() -> void:
+	await _party("oskar", 8, 0.425)
+	main.hud._root.visible = false
+	await until(func() -> bool: return cafe.party.on(at.sign), 6.0)
+	var boat: Dictionary = cafe.boats.values()[0]
+	await wait(5.2)
+	var root: Node3D = cafe.view._boats[boat.id]
+	var out: Vector3 = (boat.way.sea - boat.way.dock).normalized()
+	_look(root.position + out.cross(Vector3.UP) * 5.6 + out * 2.2 + Vector3.UP * 2.6, root.position + Vector3.UP * 0.9, 50.0, 0.3)
+	await _settle(4)
+	await _snap("party_boat")
+	main.hud._root.visible = true
+
+
+func _party_mains() -> void:
+	var all := await _party_at("mains", 12.0)
+	main.hud._root.visible = false
+	for i in all.size():
+		var v: Dictionary = all[i]
+		v.dish = cafe.party.now.mains[i % 2]
+		v.erase("fed")
+		v.asked = Clock.now
+		cafe.guests._go(v, "waiting")
+		if i % 4 != 3:
+			cafe.guests.serve(v, CafeMenu.sample(v.dish, 3), "", "", "lemon" if i % 2 == 0 else "")
+	await _settle(50)
+	_across(2.8, -1.0, 2.2, 0.80, 62.0)
+	await _settle(4)
+	await _snap("party_mains")
+	main.hud._root.visible = true
+
+
+func _party_toast() -> void:
+	await _party_at("toast", 2.4)
+	main.hud._root.visible = false
+	await _settle(24)
+	var host := cafe.view._body(cafe.visits[int(cafe.party.now.host)])
+	host.speak(CafeTales.PARTIES.gus.toast[1])
+	await _settle(14)
+	_across(2.7, 0.8, 1.95, 1.05, 62.0)
+	await _settle(4)
+	await _snap("party_toast")
+	main.hud._root.visible = true
+
+
+func _cake(all: Array, item: String) -> void:
+	for v: Dictionary in all.slice(0, 6):
+		v.dish = CafeMenu.key_of(item)
+		v["treat"] = true
+		cafe.guests.serve(v, item, "", "", "")
+	cafe.party.run["served"] = Clock.now
+
+
+func _party_cake() -> void:
+	var all := await _party_at("treat", 2.0)
+	main.hud._root.visible = false
+	_cake(all, CafeMenu.sample("bake:honey_cake", 3))
+	await _settle(50)
+	var v: Dictionary = all[1]
+	var head := cafe.guests.head_of(v)
+	var row := cafe.site(at.sign).place(v.key)
+	_look(head + (row.face as Vector3).rotated(Vector3.UP, 0.5) * 1.75 + Vector3.UP * 0.35, head - Vector3.UP * 0.25, 52.0, 0.45)
+	await _settle(4)
+	await _snap("party_cake")
+	main.hud._root.visible = true
+
+
+func _party_mishap(name_: String, what: String, after: float) -> void:
+	var all := await _party_at("treat", 6.0)
+	main.hud._root.visible = false
+	_cake(all, CafeMenu.sample("bake:honey_cake", 3))
+	await _settle(10)
+	cafe.party.run["mishap"] = what
+	cafe.party.run["a"] = all[2].id
+	cafe.party.run["b"] = cafe.party._other(all, all[2]).id
+	cafe.party.run["did"] = {"mishap": true}
+	cafe.party.run["slip"] = Clock.now
+	cafe.party._tell()
+	await wait(after)
+	var one: Dictionary = cafe.visits[cafe.party.run.b if what == "drop" else cafe.party.run.a]
+	cafe.view._body(one).speak(CafeTales.DROPPED[1] if what == "drop" else CafeTales.STRING[0])
+	await _settle(24)
+	var head := cafe.guests.head_of(one)
+	var row := cafe.site(at.sign).place(one.key)
+	_look(head + (row.face as Vector3).rotated(Vector3.UP, 0.5) * 1.65 + Vector3.UP * 0.60, head + Vector3.UP * 0.12, 60.0, 0.25)
+	await _settle(3)
+	await _snap(name_)
+	main.hud._root.visible = true
+
+
+func _party_drop() -> void:
+	await _party_mishap("party_drop", "drop", 1.6)
+
+
+func _party_string() -> void:
+	await _party_mishap("party_string", "string", 1.6)
+
+
+func _party_song() -> void:
+	await _party_at("song", 3.0, "rolo")
+	main.hud._root.visible = false
+	await _settle(10)
+	_across(2.8, 1.0, 1.95, 0.95, 60.0)
+	await _settle(4)
+	await _snap("party_song")
+	main.hud._root.visible = true
+
+
+## The picture itself, and the card everybody sees.
+func _party_photo() -> void:
+	await _party_at("photo", 3.0)
+	var look := Wardrobe.of_animal("fox")
+	look.wear = {"hat": ["straw_hat", 35], "top": ["overalls", 13]}
+	Net.roster[2] = {"name": "Moss", "color": 3, "look": {"character": Wardrobe.tidy(look), "rod": Rods.FIRST, "charms": [], "paint": ["", ""], "growth": 0}}
+	Net.roster_changed.emit()
+	await _settle(4)
+	world.players[2].global_position = Vector3(8.0, 1.35, -42.0)
+	world.players[2].net_position = Vector3(8.0, 1.35, -42.0)
+	cafe.party._picture(cafe.site(at.sign))
+	await _settle(20)
+	world.me.pick(6)
+	await _mine(Vector3(5.6, 1.35, -43.6), base.pieces[at.round].pos + Vector3(0, 0.75, 0))
+	await _settle(20)
+	await _snap("party_photo")
+	var booth := world.together.pictures.booth
+	await until(func() -> bool: return booth._done.has(Save.pictures[0]), 6.0)
+	if booth._done.has(Save.pictures[0]):
+		booth._done[Save.pictures[0]].get_image().save_png(_out.path_join("party_print.png"))
+	Net.roster.erase(2)
+	Net.roster_changed.emit()
+
+
+## In the open: a table on a deck, with two poles to hang it from.
+func _party_out() -> void:
+	await _party_at("mains", 12.0, "juno", 6)
+	main.hud._root.visible = false
+	for p: Base.Piece in base.pieces.values().filter(func(q: Base.Piece) -> bool: return Pieces.role(q.kind) in ["wall", "window", "roof", "door"] or q.kind in ["curtains", "bunting", "wall_lantern"]):
+		base._remove(p.id)
+	await _settle(50)
+	_over_table(Vector3(-3.3, 2.4, -3.3), 1.1, 60.0)
+	await _settle(4)
+	await _snap("party_out")
+	main.hud._root.visible = true

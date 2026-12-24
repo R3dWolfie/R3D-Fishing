@@ -72,11 +72,11 @@ static func everyone() -> Array:
 
 
 static func known(who: String) -> bool:
-	return NEIGHBOURS.has(who) or TRAVELLERS.has(who) or ISLANDERS.has(who)
+	return NEIGHBOURS.has(who) or TRAVELLERS.has(who) or ISLANDERS.has(who) or CafeParty.FOLK.has(who)
 
 
 static func taste(who: String) -> Dictionary:
-	return TRAVELLERS.get(who, ISLANDERS.get(who, NEIGHBOURS.get(who, {"tags": [], "best": "", "table": "quiet"})))
+	return TRAVELLERS.get(who, ISLANDERS.get(who, NEIGHBOURS.get(who, CafeParty.FOLK.get(who, {"tags": [], "best": "", "table": "quiet"}))))
 
 
 static func _islander(who: String) -> Dictionary:
@@ -89,6 +89,8 @@ static func _islander(who: String) -> Dictionary:
 static func name_of(who: String) -> String:
 	if TRAVELLERS.has(who):
 		return TRAVELLERS[who].name
+	if CafeParty.FOLK.has(who):
+		return CafeTales.FOLK_NAMES[who]
 	if ISLANDERS.has(who):
 		return _islander(who).get("name", who)
 	return NeighbourPeople.PEOPLE.get(who, {}).get("name", "Somebody")
@@ -97,7 +99,7 @@ static func name_of(who: String) -> String:
 static func look(who: String) -> Dictionary:
 	if NeighbourPeople.PEOPLE.has(who):
 		return NeighbourPeople.outfit(who)
-	var row: Dictionary = TRAVELLERS.get(who, {})
+	var row: Dictionary = TRAVELLERS.get(who, CafeParty.FOLK.get(who, {}))
 	var isle := row.is_empty()
 	if isle:
 		row = _islander(who)

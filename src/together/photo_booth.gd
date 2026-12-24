@@ -136,7 +136,29 @@ static func stage(photo: Dictionary) -> SubViewport:
 	view.add_child(_painted(photo, night, warm))
 	for who: Dictionary in photo.who:
 		view.add_child(_person(who))
+	if photo.has("for"):
+		_garlands(view, cam)
 	return view
+
+
+## A party's picture: two strings across the top of it, and a bench for whoever stands behind.
+const BENCH := 0.70
+
+static func _garlands(view: SubViewport, cam: Camera3D) -> void:
+	var s := Soft.new()
+	PresentLooks.round_box(s, Vector3(0, BENCH - 0.10, 4.45), Vector3(6.4, 0.10, 0.80), 0.04, Color("b57a52"))
+	for x: float in [-2.7, -0.9, 0.9, 2.7]:
+		s.limb(Vector3(x, 0.02, 4.45), Vector3(x, BENCH - 0.08, 4.45), 0.075, 0.065, Color("8a5a40"), true, 10)
+	var bench := MeshInstance3D.new()
+	bench.mesh = s.commit()
+	bench.material_override = Scenery.material()
+	view.add_child(bench)
+	for i in 2:
+		var m := MeshInstance3D.new()
+		m.mesh = PartyLooks.garland(2.4)
+		m.material_override = Scenery.material()
+		view.add_child(m)
+		m.transform = cam.transform * Transform3D(Basis(Vector3.UP, 0.10 - 0.2 * i).scaled(Vector3.ONE * 0.62), Vector3(-1.52 + i * 1.50, 0.74, -2.0))
 
 
 ## Where the box stood, but a step closer when everybody is far away or to one side.

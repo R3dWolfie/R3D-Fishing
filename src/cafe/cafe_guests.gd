@@ -31,7 +31,7 @@ func reset() -> void:
 
 func public(v: Dictionary) -> Dictionary:
 	var out := {}
-	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh"]:
+	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh", "party", "hat", "asks", "treat"]:
 		if v.has(key):
 			out[key] = v[key]
 	return out
@@ -99,7 +99,7 @@ func _small_talk(delta: float) -> void:
 	if _talk_left > 0.0:
 		return
 	_talk_left = _rng.randf_range(9.0, 17.0)
-	var sat: Array = cafe.visits.values().filter(func(v: Dictionary) -> bool: return v.phase in ["choosing", "waiting", "eating"] and v.t > 3.0 and v.plan.has("rest"))
+	var sat: Array = cafe.visits.values().filter(func(v: Dictionary) -> bool: return v.phase in ["choosing", "waiting", "eating"] and v.t > 3.0 and v.plan.has("rest") and not v.has("party"))
 	if sat.size() < 2:
 		return
 	var a: Dictionary = sat[_rng.randi() % sat.size()]
@@ -152,7 +152,7 @@ func gap(rec: Dictionary) -> float:
 
 func _invite(id: int, delta: float) -> void:
 	var rec: Dictionary = cafe.places[id]
-	if not rec.open or not open_now() and int(rec.served) > 0:
+	if not rec.open or not open_now() and int(rec.served) > 0 or cafe.party.holds(id):
 		return
 	rec.wait = float(rec.get("wait", 3.0)) - delta
 	if rec.wait > 0.0:
@@ -249,11 +249,14 @@ func _set_out(id: int, rec: Dictionary, s: CafeSite) -> bool:
 		return false
 	if Cafe.shells(rec) >= PARTY_FROM and _rng.randf() < PARTY_CHANCE and _party(id, rec, s, free):
 		return true
-	var home := _resident(id, rec, s) if _rng.randf() < 0.3 else 0
-	var who: String = cafe.world.neighbours.homes[home].who if home > 0 else _somebody(rec)
+	var known := cafe.regulars.due(id)          # somebody who comes every few days
+	var home := _resident(id, rec, s) if known.is_empty() and _rng.randf() < 0.3 else 0
+	var who: String = cafe.world.neighbours.homes[home].who if home > 0 else (known if not known.is_empty() else _somebody(rec))
 	if who.is_empty():
 		return false
-	var seat := _choose_seat(free, who, id, s)
+	var seat := cafe.regulars.seat(who, free, s)
+	if seat.is_empty():
+		seat = _choose_seat(free, who, id, s)
 	if seat.is_empty():
 		return false
 	if home > 0:
@@ -317,7 +320,7 @@ func _somebody(rec: Dictionary) -> String:
 	var sum := 0.0
 	var able: Array = []
 	for who: String in CafePeople.everyone():
-		if here.has(who) or CafePeople.ISLANDERS.has(who) and Cafe.shells(rec) < 4:
+		if here.has(who) or CafeRegulars.one_of(who) or CafePeople.ISLANDERS.has(who) and Cafe.shells(rec) < 4:
 			continue
 		var weight := 1.0
 		var taste := CafePeople.taste(who)
@@ -349,7 +352,7 @@ func _choose_seat(free: Array, who: String, id: int, s: CafeSite, table := 0) ->
 	var list: Array = []
 	for row: Dictionary in free:
 		if table == 0 or row.table == table:
-			list.append([_score(row, who, friends), row])
+			list.append([_score(row, who, friends) - cafe.regulars.kept(row, who, id), row])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for entry: Array in list:
 		if _reachable(entry[1], s):
@@ -475,6 +478,8 @@ func _step(v: Dictionary, delta: float) -> void:
 	if s == null and v.phase not in ["going", "out", "homeward", "aboard"]:
 		_leave(v, at)
 		return
+	if cafe.party.steps(v, s, done, at, delta):
+		return
 	match String(v.phase):
 		"rowing":
 			if done and not _walk_in(v, s, v.way.land):
@@ -525,7 +530,7 @@ func _step(v: Dictionary, delta: float) -> void:
 				_go(v, "enjoying")
 				_react(v)
 		"enjoying":
-			if v.t > ENJOY:
+			if v.t > ENJOY + cafe.regulars.stays(v):
 				_pay_up(v, s)
 				_leave(v, at)
 		"going":
@@ -561,6 +566,8 @@ func _still_there(v: Dictionary, s: CafeSite, at: Vector3) -> bool:
 func _walk_in(v: Dictionary, s: CafeSite, from: Vector3) -> bool:
 	if s == null:
 		return false
+	if v.has("party"):
+		return _to_seat(v, s, from, true)        # they know what they want
 	var goal := s.before(s.reads(), 1.15)
 	var to_board := goal.is_finite()
 	var trail := cafe.world.neighbours.walk.route(from, goal) if to_board else {}
@@ -616,6 +623,8 @@ func _to_seat(v: Dictionary, s: CafeSite, from: Vector3, first := false) -> bool
 
 
 func _remark(v: Dictionary, s: CafeSite) -> void:
+	if cafe.regulars.sat(v, s):
+		return
 	var rec: Dictionary = cafe.places[v.place]
 	var row := s.place(v.key)
 	var like: String = CafePeople.taste(v.who).table
@@ -653,6 +662,7 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 		w += 1.5 * float(line.dish == Cafe.special(rec))
 		w += 1.0 * float(CafeMenu.wanted(line.dish, cafe.world)) + 0.5 * float(CafeMenu.in_season(line.dish))
 		w += cafe.caught.pull(line.dish)
+		w *= cafe.regulars.pull(v, line.dish)
 		w *= [1.35, 1.0, 0.7][int(line.price)] * OwnDish.pull(line.dish) * cafe.belt.tempts(v, line.dish)
 		# They look at what's on the pass, so cooking ahead is never for nothing.
 		if CafePass.count(s.counter, line.dish) > int(asked.get(line.dish, 0)):
@@ -707,6 +717,7 @@ func _hearts(v: Dictionary, s: CafeSite) -> int:
 	if v.dish == Cafe.special(rec) or CafeMenu.wanted(v.dish, cafe.world):
 		n += 0.3
 	n = OwnDish.hearts(v.dish, n)            # somebody's own mix: how well it goes together
+	n += cafe.regulars.hearts(v)
 	if int(rec.served) == 0:
 		n = maxf(n + 0.6, 3.0)               # the very first guest is glad you opened
 	return clampi(roundi(n), 1, 5)
@@ -726,7 +737,8 @@ func _react(v: Dictionary) -> void:
 			if v.server == Cafe.key_of(peer) and v.hearts >= 4:
 				cafe.world.neighbours.talk.friend(peer, v.who)
 	cafe.tell(v.place)
-	cafe._says.rpc(v.id, v.home, CafeWords.verdict(v.who, v.dish, v.hearts, v.id))
+	if not cafe.regulars.ate(v):
+		cafe._says.rpc(v.id, v.home, CafeWords.verdict(v.who, v.dish, v.hearts, v.id))
 	var now := Cafe.shells(rec)
 	if now > had:
 		cafe._step_up.rpc(v.place, now)
@@ -742,6 +754,7 @@ func _pay_up(v: Dictionary, s: CafeSite) -> void:
 	bill.tip = tip
 	if v.hearts >= 4 and _rng.randf() < (0.16 if v.hearts == 4 else 0.3):
 		bill.gift = CafeWords.gift(v.who, _rng)
+	bill.gift = cafe.regulars.gift(v, bill.gift)
 	var row := s.place(v.key) if s != null else {}
 	if row.is_empty():
 		cafe._settle_into(cafe.places[v.place], bill)
@@ -806,7 +819,9 @@ func send_everyone_home(id: int) -> void:
 # ------------------------------------------------------------------ small kindnesses
 
 func hello(v: Dictionary) -> void:
-	if v.phase in ["rowing", "aboard", "out", "homeward"]:
+	if v.phase in ["rowing", "aboard", "out", "homeward", "asking"]:
+		return
+	if cafe.party.hello(v) or cafe.regulars.hello(v):
 		return
 	v.hello = true
 	var rec: Dictionary = cafe.places[v.place]

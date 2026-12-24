@@ -32,11 +32,19 @@ func reset() -> void:
 
 # ------------------------------------------------------------------ on the host
 
+## Which kinds can be the catch of the day: all of them. The only place that decides it, so the
+## shop's wish and the contest board can be brought together with it here.
+static func counts(_kind: String) -> bool:
+	return true
+
+
 ## Somebody landed a fish. After the last boat it counts for tomorrow's guests.
 func landed(peer: int, species: int) -> void:
 	if species < 0 or species >= FishDB.LIST.size():
 		return
 	var id: String = FishDB.LIST[species].id
+	if not counts(id):
+		return
 	var late := Clock.part() > CafeData.LAST_BOAT
 	var list: Array = caught.get_or_add(id, [])
 	var name_ := Net.name_of(peer).left(16)

@@ -14,6 +14,7 @@ const COUNT := 6.0
 const DEEP := Vector2(0.9, 8.0)    # how near and how far you can stand
 const SIDE := 0.60                 # half the width of the view, a metre away
 const PEOPLE := 6
+const PARTY := 14                  # a party's picture has everybody in it
 const KEEP := 16                   # pictures one player carries along
 const WALNUT := Color("9a5f47")
 const HONEY := Color("d9a36d")
@@ -411,6 +412,8 @@ static func unpack(text: String) -> Dictionary:
 
 
 static func caption(photo: Dictionary) -> String:
+	if photo.has("for"):
+		return "%s, day %d" % [photo["for"], int(photo.get("day", 1))]
 	var names: Array = photo.get("who", []).map(func(w: Dictionary) -> String: return w.name)
 	var line: String = names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + str(names[-1])
 	return "%s, day %d" % [line, int(photo.get("day", 1))]
@@ -425,7 +428,8 @@ static func tidy(raw: Variant) -> Dictionary:
 	if raw is not Dictionary or raw.get("who") is not Array:
 		return {}
 	var people: Array = []
-	for row: Variant in raw.who.slice(0, PEOPLE):
+	var title_ := str(raw.get("for", "")).strip_edges().replace("\n", " ").left(30)
+	for row: Variant in raw.who.slice(0, PEOPLE if title_.is_empty() else PARTY):
 		if row is not Dictionary:
 			continue
 		var held: Variant = row.get("held", "")
@@ -436,8 +440,11 @@ static func tidy(raw: Variant) -> Dictionary:
 			"sit": row.get("sit") == true, "small": row.get("small") == true, "act": int(_number(row.get("act"), 0, Gestures.CHEER, 1.0)), "held": item})
 	if people.is_empty():
 		return {}
-	return {"who": people, "day": int(_number(raw.get("day"), 1, 1_000_000, 1.0)), "part": _number(raw.get("part"), 0.0, 1.0),
+	var out := {"who": people, "day": int(_number(raw.get("day"), 1, 1_000_000, 1.0)), "part": _number(raw.get("part"), 0.0, 1.0),
 		"season": int(_number(raw.get("season"), 0, 3, 1.0)), "back": int(_number(raw.get("back"), 0, 2, 1.0))}
+	if not title_.is_empty():
+		out["for"] = title_
+	return out
 
 
 static func tidy_all(raw: Variant) -> Array:

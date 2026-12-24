@@ -19,7 +19,12 @@ static var _meshes := {}
 
 
 static func ours(kind: String) -> bool:
-	return kind.begins_with(KIND) and NightPlaces.index_of(kind.trim_prefix(KIND)) >= 0 or kind == NightGlobe.KIND
+	return kind.begins_with(KIND) and NightPlaces.index_of(kind.trim_prefix(KIND)) >= 0 or kind == NightGlobe.KIND or CafeTokens.has(kind)
+
+
+## Cards, and what regulars of a restaurant bring for the wall: both hang the same way.
+static func hangs(kind: String) -> bool:
+	return is_card(kind) or CafeTokens.hangs(kind)
 
 
 static func is_card(kind: String) -> bool:
@@ -35,6 +40,7 @@ static func install(list: Dictionary) -> void:
 	for place: Dictionary in NightPlaces.LIST:
 		list[KIND + place.id] = {"name": "%s, a card" % place.name, "place": KIND + place.id, "about": place.line}
 	list[NightGlobe.KIND] = NightGlobe.ITEM.duplicate()
+	CafeTokens.install(list)
 
 
 static func pieces() -> Dictionary:
@@ -42,6 +48,7 @@ static func pieces() -> Dictionary:
 	for place: Dictionary in NightPlaces.LIST:
 		out[KIND + place.id] = {"name": "%s, a card" % place.name, "slot": "free", "cost": {KIND + place.id: 1}, "size": SIZE, "small": true, "wall_prop": true, "about": place.line}
 	out[NightGlobe.KIND] = NightGlobe.PIECE.duplicate()
+	out.merge(CafeTokens.pieces())
 	return out
 
 
@@ -76,7 +83,7 @@ static func aim(builder: Builder, eye: Vector3, look: Vector3, hit: Dictionary) 
 static func _nowhere(builder: Builder, eye: Vector3, look: Vector3) -> bool:
 	builder._pos = eye + look * 1.7 - Vector3.UP * SIZE.y * 0.5
 	builder._yaw = atan2(-look.x, -look.z)
-	builder.why = "Hang it on a wall or stand it on a table"
+	builder.why = CafeTales.HOOKS_UP if builder.kind == "token_barnaby" else "Hang it on a wall or stand it on a table"
 	return true
 
 
@@ -126,7 +133,11 @@ static func hung_on(on: Base, pos: Vector3, yaw: float) -> Array:
 
 ## Null leaves it to the rules for small things on tables.
 static func why_not(on: Base, kind: String, pos: Vector3, yaw: float) -> Variant:
-	if not is_card(kind):
+	if CafeTokens.has(kind):
+		var no: Variant = CafeTokens.why_not(on, kind, pos, not hung_on(on, pos, yaw).is_empty())
+		if no != null:
+			return no
+	if not hangs(kind):
 		return null
 	if hung_on(on, pos, yaw).is_empty():
 		return null if on.table_at(pos) != null else "Hang it on a wall or stand it on a table"
@@ -163,6 +174,8 @@ static func fresh(world: World, peer: int, kind: String, code: int) -> Dictionar
 
 ## Looking at one that hangs or stands somewhere.
 static func hands(h: Hands, p: Base.Piece, go: bool) -> bool:
+	if CafeTokens.has(p.kind):
+		return CafeTokens.hands(h, p, go)
 	if not is_card(p.kind):
 		h.prompt = Pieces.LIST[p.kind].name
 		return not h.player.building()
@@ -180,6 +193,8 @@ static func hands(h: Hands, p: Base.Piece, go: bool) -> bool:
 static func build(k: MeshKit, kind: String) -> bool:
 	if kind == NightGlobe.KIND:
 		NightGlobe.build(k)
+		return true
+	if CafeTokens.build(k, kind):
 		return true
 	if not is_card(kind):
 		return false
@@ -289,6 +304,9 @@ static func hold(p: Player, mi: MeshInstance3D, delta: float) -> void:
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	if p.kind == NightGlobe.KIND:
 		NightGlobe.furnish(base, p, root, body)
+		return
+	if CafeTokens.has(p.kind):
+		CafeTokens.furnish(base, p, root, body)
 		return
 	base._block(body, Vector3(0, SIZE.y * 0.5, 0), Vector3(SIZE.x * 0.98, SIZE.y * 0.98, 0.09))
 	if Net.dedicated:

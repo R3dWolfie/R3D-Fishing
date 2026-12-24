@@ -240,7 +240,7 @@ func _aim_free() -> void:
 			_yaw = site[1]
 			why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 		return
-	if NightCards.is_card(kind) and NightCards.aim(self, eye, look, hit):
+	if NightCards.hangs(kind) and NightCards.aim(self, eye, look, hit):
 		return
 	if kind.begins_with(NeighbourPeople.PORTRAIT) and not hit.is_empty() and NeighbourLooks.hang_picture(self, hit):
 		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)

@@ -40,6 +40,7 @@ var recline := 0.0
 var dive_bits := 0
 var riding := false
 var asleep := false
+var dozing := false      # eyes shut, sitting up
 var sitting := false
 var wave := Vector2.ZERO
 var world_animation := false
@@ -899,7 +900,7 @@ func _process(delta: float) -> void:
 		_blink -= delta
 		if _blink < -0.14:
 			_blink = randf_range(1.6, 5.5) if randf() > 0.2 else 0.12
-	var open := 0.08 if asleep else (1.0 if _blink > 0.0 else maxf(0.08, absf(_blink + 0.07) / 0.07))
+	var open := 0.08 if asleep or dozing else (1.0 if _blink > 0.0 else maxf(0.08, absf(_blink + 0.07) / 0.07))
 	_eyes.scale.y = open
 	_eyes.position.y = _eye_line * (1.0 - open)
 	_mouth.visible = talking > 0.05

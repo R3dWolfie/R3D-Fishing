@@ -132,7 +132,7 @@ func visit_changed(id: int, row: Dictionary) -> void:
 		if actor == null:
 			actor = NeighbourActor.new()
 			actor.who = row.who
-			actor.look = CafePeople.look(row.who)
+			actor.look = cafe.party.look_of(row)
 			actor.world = cafe.world
 			actor.luggage = false
 			actor.plan = row.plan
@@ -148,9 +148,13 @@ func _forget_props(id: int) -> void:
 		if list.has(id):
 			list[id].root.queue_free()
 			list.erase(id)
+	cafe.regulars.forget(id)
+	cafe.party.forget(id)
 
 
 func _dress_visit(v: Dictionary) -> void:
+	cafe.regulars.dress(v)
+	cafe.party.dress(v)
 	# The order over their head.
 	var wants: bool = v.phase == "waiting" and CafeMenu.exists(v.dish)
 	var had: Dictionary = _bubbles.get(v.id, {})
@@ -253,8 +257,11 @@ func left_changed(id: int, row: Dictionary) -> void:
 			var pile := Vector3(0.25, 0.002, -0.02) if i % 3 == 0 else (Vector3(0.30, 0.002, 0.07) if i % 3 == 1 else Vector3(0.21, 0.002, 0.11 + 0.02 * i))
 			c.position = pile + Vector3(0.006 * (i % 2), 0.0165 * (i / 3), 0.0)
 	if not String(row.get("gift", "")).is_empty():
-		var gift := _drawn(root, CafeLooks.parcel())
+		var gift := _drawn(root, CafeRegulars.parcel(row.gift))
 		gift.position = Vector3(-0.22, 0, 0.02)
+		if Present.is_one(row.gift):
+			gift.scale = Vector3.ONE * 0.62
+			gift.position = Vector3(-0.31, 0, 0.03)
 		gift.rotation.y = 0.5
 
 
@@ -269,7 +276,7 @@ func boat_changed(id: int, row: Dictionary) -> void:
 	if not _boats.has(id):
 		var root := Node3D.new()
 		add_child(root)
-		_drawn(root, CafeLooks.party_boat())
+		_drawn(root, cafe.party.boat_mesh(row))
 		_boats[id] = root
 
 
@@ -420,8 +427,8 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 				_ride(actor, v)
 		"eating":
 			# One paw after the other, chewing in between.
-			c.wave = Vector2(0.38 + 0.34 * maxf(0.0, sin(t * 3.4)), -0.30)
-			c.working = 0.62 + 0.62 * maxf(0.0, sin(t * 3.4 + PI))
+			var on := CafeRegulars._reach(c, _table[v.id].root.global_position.y if _table.has(v.id) else INF)
+			CafeRegulars._paws(c, on.x + 0.62 * maxf(0.0, sin(t * 3.4)), on.y + 0.62 * maxf(0.0, sin(t * 3.4 + PI)), 0.22)
 			c.head.rotation.x = lerpf(c.head.rotation.x, -0.10 + 0.10 * absf(sin(t * 3.4)), 0.2)
 			c.talking = 0.42 * maxf(0.0, sin(t * 6.8))
 			if _table.has(v.id):
@@ -432,8 +439,7 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 			var joy := float(v.hearts) / 5.0
 			c.rotation.z = sin(t * 9.0) * 0.13 * joy
 			c.position.y += absf(sin(t * 9.0)) * 0.05 * joy
-			c.wave = Vector2(0.75 * joy, 0.5 + 0.3 * sin(t * 9.0))
-			c.working = 0.8 * joy
+			CafeRegulars._paws(c, 2.55 * joy, 2.35 * joy, 0.30 + 0.20 * sin(t * 9.0))
 			c.head.rotation.x = -0.12
 			if _table.has(v.id):
 				_table[v.id].food.scale = Vector3.ONE * 0.12
@@ -447,7 +453,7 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 				if y < 1.8:
 					var up := sin(y / 1.8 * PI)
 					c.talking = up * 0.9
-					c.wave = Vector2(0.9 * up, -0.35)
+					c.wave = Vector2(-1.32 * up, -0.35 * up)
 					c.head.rotation.x = 0.22 * up
 		"reading":
 			c.head.rotation.y = sin(t * 0.9) * 0.22
@@ -456,6 +462,8 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 			c.rotation.z = 0.0
 			if not v.phase in ["walking", "seating", "going"]:
 				c.head.rotation.x = 0.0
+	cafe.regulars.perform(actor, v)
+	cafe.party.perform(actor, v)
 	_swim_down(actor, v)
 	if _bubbles.has(v.id):
 		var root: Node3D = _bubbles[v.id].root
@@ -477,7 +485,7 @@ func _swim_down(actor: NeighbourActor, v: Dictionary) -> void:
 	var wet: bool = v.phase in ["walking", "seating", "going"] and cafe.world.base.is_wet(actor.position + Vector3.UP * 0.55) and actor.position.y < 0.2
 	if wet != actor.critter.swimming:
 		actor.critter.swimming = wet
-		var look := CafePeople.look(v.who)
+		var look := cafe.party.look_of(v)
 		if wet:
 			look.wear["hat"] = ["diving_helmet", 11]
 		actor.critter.dress(look)
@@ -499,7 +507,7 @@ func _float_boat(id: int) -> void:
 
 func _ride(actor: NeighbourActor, v: Dictionary) -> void:
 	var root: Node3D = _boats[v.boat]
-	var seat: Vector3 = CafeLooks.BOAT_SEATS[int(v.seat_no) % CafeLooks.BOAT_SEATS.size()]
+	var seat := cafe.party.boat_seat(cafe.boats.get(v.boat, {}), int(v.seat_no))
 	actor.global_transform = root.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if seat.z > 0.0 else PI), seat)
 	actor._shown = actor.position
 	actor._boat.hide()
@@ -507,8 +515,8 @@ func _ride(actor: NeighbourActor, v: Dictionary) -> void:
 	c.sitting = true
 	c.pace = 0.0
 	c.position.y = 0.0
-	c.working = 0.1
-	c.wave = Vector2(0.5 + 0.3 * sin(Clock.now * 5.0), 0.4) if int(v.seat_no) == int(Clock.now / 5.0) % 4 else Vector2.ZERO
+	c.working = -0.1
+	c.wave = Vector2(-1.5 - 0.1 * sin(Clock.now * 5.0), 0.25 + 0.2 * sin(Clock.now * 8.0)) if int(v.seat_no) % 4 == int(Clock.now / 5.0) % 4 else Vector2.ZERO
 
 
 func _at_work(actor: NeighbourActor, crew: Dictionary, _delta: float) -> void:
@@ -650,7 +658,7 @@ func _dress_piece(p: Base.Piece) -> void:
 func _dress_sign(p: Base.Piece, row: Dictionary) -> void:
 	var rec: Dictionary = cafe.places.get(p.id, {})
 	var shells := Cafe.shells(rec)
-	var state := "%s %d %s" % [rec.get("name", ""), shells, CafeDays.title(shells) if rec.get("open", false) else ""]
+	var state := "%s %d %s %s" % [rec.get("name", ""), shells, CafeDays.title(shells) if rec.get("open", false) else "", cafe.party.sign_state(p.id)]
 	if row.state != state:
 		row.state = state
 		if row.has("paddle"):
@@ -678,6 +686,7 @@ func _dress_sign(p: Base.Piece, row: Dictionary) -> void:
 				l.outline_modulate = Color("5b4a63")
 				l.position = Vector3(0.06, 0.66, 0.02 + 0.027 * s)
 				l.rotation.y = 0.0 if s > 0.0 else PI
+		cafe.party.dress_sign(p.id, row.root)
 		var paddle := Node3D.new()
 		paddle.position = CafeLooks.PADDLE
 		row.root.add_child(paddle)
