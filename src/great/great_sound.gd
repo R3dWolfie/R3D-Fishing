@@ -70,9 +70,13 @@ func _once() -> Array:
 		T.Act.RIDE:
 			return [
 				["great_water", 0.4, -3.0, 0.8, "a lot of water runs off"],
+				["great_rush", 7.2, -9.0, 1.05, "wind"],
+				["great_rush", GreatFlight.GATE - 0.55, -4.0, 1.45, "rock rushes past"],
+				["great_rush", GreatFlight.CLOUDS - 0.2, -12.0, 0.8, ""],
 				["great_breath", 31.5, -6.0, 0.92, "a slow breath"],
 				["great_rush", GreatFlight.DOWN, -3.0, 1.15, "wind"],
 				["great_burst", GreatFlight.SKIM - 0.2, -7.0, 1.2, "spray"],
+				["great_rush", GreatFlight.COIL - 0.5, -5.0, 1.3, ""],
 				["great_burst", GreatFlight.SPLASH, -5.0, 0.95, "the sea opens"],
 				["great_water", GreatFlight.LAND - 2.0, -7.0, 0.95, "water laps at the pier"],
 				["great_drips", 60.5, -7.0, 1.0, ""],

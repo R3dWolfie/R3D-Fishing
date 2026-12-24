@@ -22,9 +22,9 @@ func _init(after := 0) -> void:
 func _plan() -> PackedFloat32Array:
 	begin = 0.0
 	if _flew:
-		var places := GreatFlight.WAY.slice(38)
+		# The way she came, back from here.
+		var places := GreatFlight.WAY.slice(42)
 		places.reverse()
-		places.append_array([Vector3(200, -70, -255), Vector3(224, -70, -330), Vector3(120, -70, -436), Vector3(0, -70, -520), Vector3(0, -70, -700)])
 		_way = GreatPath.new(places, 4.0, false)
 	else:
 		_way = GreatPath.new(GreatFace.REST, 4.0, false)
@@ -45,7 +45,7 @@ func _goal(t: float, _d: float, _fast: float) -> Transform3D:
 func _piece(_i: int, s: float, t: float, _d: float) -> Vector3:
 	var p := _way.at(NECK + s)
 	if _flew:
-		p.y -= 150.0 * smoothstep(330.0, 760.0, s)
+		p.y -= 150.0 * smoothstep(140.0, 420.0, s)
 	var share := clampf(s / LONG, 0.0, 1.0)
 	var r := GreatMeshes.radius(share, GreatBody.BIG.thick) * 10.5
 	p.y += (50.0 - r) * smoothstep(-80.0, -58.0, p.y) * (1.0 - smoothstep(-40.0, -20.0, p.y)) * smoothstep(260.0, 420.0, s)

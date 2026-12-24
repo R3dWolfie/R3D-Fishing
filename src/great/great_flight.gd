@@ -1,10 +1,13 @@
 class_name GreatFlight
 extends GreatMotion
-## The ride, in seconds from when she lifts everybody off: up in one wide turn round home and out
-## to the south, a moment of quiet up there with the whole map lying below, down again and low over the bay, under
-## her own body, past the lighthouse, and back to the pier. The times are the music's.
+## The ride, in seconds from when she lifts everybody off: round home and low over the bay, close
+## by the beaches; out through the rock gate and up through the clouds; a moment of quiet up there
+## with all the lights lying below; down head first, between the boats, under her own body, round
+## the lighthouse at the height of its lamp, and back to the pier. The times are the music's.
 
 const LAST := 68.0
+const GATE := 18.0                   # through the rock arch, outside the map
+const CLOUDS := 22.0                 # in them from here on
 const HANG := 30.0
 const DOWN := 36.0
 const SKIM := 42.0
@@ -12,17 +15,31 @@ const COIL := 48.0
 const LIGHT := 54.0
 const SPLASH := 57.2                 # she's in the sea again, up to her chin
 const LAND := 64.0
+const FREE := 24.0                   # so many metres are left between her belly and the roofs of the bay
+const ARCH := 116.0                  # so high is the middle of her arch at the skim
 
-const WAY := [Vector3(-30, 9, -118), Vector3(-29, 20, -117), Vector3(-22, 40, -112), Vector3(0, 60, -102), Vector3(40, 74, -84), Vector3(86, 84, -44), Vector3(114, 92, 10), Vector3(112, 102, 76), Vector3(72, 116, 136), Vector3(0, 134, 166),
-	Vector3(-90, 156, 160), Vector3(-165, 182, 105), Vector3(-205, 210, 15), Vector3(-190, 240, -90), Vector3(-120, 268, -175), Vector3(30, 292, -205), Vector3(170, 314, -130), Vector3(250, 331, 40), Vector3(258, 344, 230), Vector3(165, 352, 385), Vector3(48, 356, 455),
-	Vector3(-6, 357, 440), Vector3(-20, 356, 405), Vector3(-22, 352, 360), Vector3(-20, 344, 280), Vector3(-14, 324, 165), Vector3(-6, 288, 26), Vector3(2, 232, -124), Vector3(5, 164, -196), Vector3(9, 102, -266), Vector3(16, 56, -338), Vector3(50, 36, -406), Vector3(120, 33, -436),
-	Vector3(192, 33, -408), Vector3(224, 33, -330), Vector3(200, 33, -255), Vector3(130, 33, -212), Vector3(50, 33, -196), Vector3(-40, 34, -180), Vector3(-120, 35, -150), Vector3(-190, 36, -125), Vector3(-262, 37, -128), Vector3(-335, 35, -165), Vector3(-366, 27, -240), Vector3(-335, 14, -318),
-	Vector3(-262, 8, -352), Vector3(-185, 7, -322), Vector3(-124, 7, -248), Vector3(-88, 7, -194), Vector3(-60, 7, -156), Vector3(-45, 7, -137), Vector3(-32.5, 7, -121)]
+## Home first, the islands and out to the gate; the climb in one wide turn; the dive and the round between the boats; west, and home.
+const WAY := [Vector3(-30, 9, -118), Vector3(-21, 21, -117), Vector3(3, 37, -121), Vector3(39, 50, -118), Vector3(77, 50, -97), Vector3(109, 42, -56), Vector3(136, 34, -8), Vector3(154, 30, 40), Vector3(164, 29, 86), Vector3(158, 29, 132), Vector3(133, 29, 174), Vector3(94, 29, 201), Vector3(48, 29, 215), Vector3(2, 29, 223), Vector3(-46, 29, 238),
+	Vector3(-100, 29, 264), Vector3(-155, 30, 300), Vector3(-207, 31, 338), Vector3(-259, 31, 379), Vector3(-310, 32, 420), Vector3(-352, 44, 468), Vector3(-378, 68, 526), Vector3(-380, 97, 588), Vector3(-354, 128, 648), Vector3(-306, 160, 696), Vector3(-246, 192, 726), Vector3(-180, 223, 734), Vector3(-116, 252, 718), Vector3(-60, 279, 682), Vector3(-16, 304, 634), Vector3(18, 326, 580), Vector3(42, 342, 522), Vector3(56, 352, 464), Vector3(60, 356, 420),
+	Vector3(50, 355, 390), Vector3(34, 348, 364), Vector3(22, 326, 328), Vector3(16, 288, 284), Vector3(12, 238, 232), Vector3(10, 184, 172), Vector3(9, 132, 104), Vector3(8, 90, 30), Vector3(8, 60, -50), Vector3(8, 42, -122), Vector3(8, 27, -190), Vector3(8, 21, -262), Vector3(12, 20, -334), Vector3(36, 20, -396), Vector3(88, 20, -430), Vector3(148, 20, -420), Vector3(192, 20, -376), Vector3(200, 20, -318), Vector3(170, 20, -268), Vector3(114, 20, -244), Vector3(58, 20, -240), Vector3(8, 20, -243),
+	Vector3(-80, 20, -254), Vector3(-168, 20, -264), Vector3(-256, 25, -262), Vector3(-336, 30, -236), Vector3(-394, 30, -186), Vector3(-426, 29, -120), Vector3(-428, 29, -52), Vector3(-396, 28, 8), Vector3(-347, 28, 56), Vector3(-286, 28, 71), Vector3(-231, 27, 51), Vector3(-202, 22, 5), Vector3(-194, 16, -46), Vector3(-190, 11, -104), Vector3(-172, 8, -160), Vector3(-132, 7, -190), Vector3(-90, 7, -180), Vector3(-60, 7, -150), Vector3(-45, 7, -136), Vector3(-32.5, 7, -121)]
 
 var _way: GreatPath
 var _zero := 0.0                     # where on the way she lies when it begins
 var _knots: Array = []               # [second, how far]
 var _phase := PackedFloat32Array()
+var _tour := Vector2.ZERO            # from where to where on the way she's among the islands
+var _skim := 0.0                     # where she's down again
+var _cross := 0.0                    # and where she passes below herself
+
+
+## Where her way is `f` metres after she set off, and which way it goes there.
+func on_way(f: float) -> Vector3:
+	return _way.at(_zero + f)
+
+
+func way_there(f: float) -> Vector3:
+	return _way.way(_zero + f)
 
 
 func _nearest(at: Vector3, from: float, to: float) -> float:
@@ -43,9 +60,16 @@ func _plan() -> PackedFloat32Array:
 	_way = GreatPath.new(places, 4.0, false)
 	var long := _way.length()
 	_zero = _nearest(GreatFace.REST[0], 1300.0, 1700.0)
-	var mark := func(at: Vector3, from: float) -> float: return _nearest(at, _zero + from, long) - _zero
-	_knots = [[0.0, 0.0], [0.6, 0.0], [6.0, mark.call(WAY[4], 60.0)], [HANG, mark.call(WAY[20], 1200.0)], [DOWN, mark.call(WAY[23], 1500.0)], [SKIM, mark.call(WAY[30], 2100.0)],
-		[COIL, mark.call(Vector3(4, 33, -188), 2700.0)], [LIGHT, mark.call(WAY[41], 3000.0)], [SPLASH, mark.call(WAY[44], 3300.0)], [61.0, mark.call(WAY[47], 3500.0)], [LAND, long - _zero - 1.0], [LAST, long - _zero]]
+	var at := [_zero]
+	for i in range(1, WAY.size()):
+		at.append(_nearest(WAY[i], at[-1] + 1.0, minf(at[-1] + 1.0 + 2.0 * WAY[i].distance_to(WAY[i - 1]), long)))
+	_knots = [[0.0, 0.0], [0.6, 0.0]]
+	for row: Array in [[6.0, 3], [14.0, 14], [GATE, 19], [HANG, 32], [DOWN, 35], [SKIM, 44], [COIL, 55], [LIGHT, 62], [SPLASH, 68], [61.0, 72]]:
+		_knots.append([row[0], at[row[1]] - _zero])
+	_knots.append_array([[LAND, long - _zero - 1.0], [LAST, long - _zero]])
+	_tour = Vector2(at[2] - _zero, at[17] - _zero)
+	_skim = at[43] - _zero
+	_cross = at[44] + 53.0 - _zero
 	var out := PackedFloat32Array()
 	var phase := 0.0
 	for n in int(LAST / STEP) + 1:
@@ -81,10 +105,14 @@ func _tilt(i: int) -> float:
 func _goal(t: float, d: float, fast_: float) -> Transform3D:
 	var here := _way.at(_zero + d)
 	var way := _way.way(_zero + d + 18.0)
-	# She holds her head flatter than her way goes, for those who stand on it.
-	way.y = way.y * lerpf(0.10, 0.50, smoothstep(34.0, 37.0, t)) - 0.16 * smoothstep(3.0, 7.0, t) * (1.0 - smoothstep(34.0, 38.0, t))
-	# High up, in the quiet, she looks down at all of it, and so can they.
-	way.y -= 0.50 * smoothstep(28.0, 30.6, t) * (1.0 - smoothstep(35.0, 36.6, t))
+	# She holds her head flatter than her way goes, for those who sit on her nose. Only when she
+	# tips over up there she really looks where it goes: down.
+	var falls := T.between(t, 35.0, 36.8, 39.6, 41.6)
+	way.y *= lerpf(lerpf(0.25, 0.75, T.between(t, 18.4, 20.0, 26.5, 29.0)), 1.12, falls)
+	# In the quiet she looks down at all of it, and so can they.
+	way.y -= 0.42 * T.between(t, 28.6, 31.0, 35.0, 36.4)
+	# And down at the water that rushes by.
+	way.y -= 0.11 * T.between(t, 41.4, 43.0, 47.0, 48.2) + 0.05 * T.between(t, 8.0, 10.0, 16.0, 18.0)
 	way = way.normalized()
 	var turn := _way.way(_zero + d + 45.0).signed_angle_to(_way.way(_zero + maxf(d - 35.0, 0.0)), Vector3.UP)
 	var bank := clampf(turn * 0.85 * clampf(fast_ / 60.0, 0.0, 1.4), -0.40, 0.40)
@@ -97,13 +125,26 @@ func _goal(t: float, d: float, fast_: float) -> Transform3D:
 
 func _piece(_i: int, s: float, t: float, d: float) -> Vector3:
 	var f := _zero + d - NECK - s
-	var p := _along(_way, f, s, _phase[clampi(roundi(t / STEP), 0, _phase.size() - 1)], 0.55 * smoothstep(3.0, 12.0, t))
-	# She lies as she lay before: with the arch, until the pull reaches it.
-	# Low over the bay the rest of her goes down into the sea behind her.
 	var g := d - NECK - s
-	var down: float = _knots[5][1] - 138.0
-	if g > down:
-		p.y -= 150.0 * smoothstep(330.0, 760.0, s) * smoothstep(down, down + 250.0, g)
+	var r := GreatMeshes.radius(clampf(s / LONG, 0.0, 1.0), GreatBody.BIG.thick) * 10.5
+	# Through the gate she has to go straight, and near the islands too.
+	var tight := smoothstep(_tour.x, _tour.x + 80.0, g) * (1.0 - smoothstep(_tour.y + 160.0, _tour.y + 420.0, g))
+	var p := _along(_way, f, s, _phase[clampi(roundi(t / STEP), 0, _phase.size() - 1)], 0.55 * smoothstep(3.0, 12.0, t) * (1.0 - 0.75 * tight))
+	# The arch she made beside the pier sinks as she sets off, or we'd fly right into it.
+	p.y -= 150.0 * smoothstep(-1480.0, -1400.0, g) * (1.0 - smoothstep(-1130.0, -1050.0, g)) * T.ease(t, 0.6, 5.2)
+	# Her head goes low by the beaches. The rest of her, a good deal thicker, stays over the roofs, and past
+	# the last island she lies on the water, or she wouldn't fit under the arch.
+	var over := smoothstep(_tour.x - 60.0, _tour.x + 60.0, g) * (1.0 - smoothstep(_tour.y + 260.0, _tour.y + 420.0, g))
+	var free := lerpf(FREE, 0.0, smoothstep(_tour.y - 140.0, _tour.y - 20.0, g))
+	# The same over home, when she comes down from up there.
+	var home := smoothstep(_skim - 330.0, _skim - 230.0, g) * (1.0 - smoothstep(_skim - 60.0, _skim + 40.0, g))
+	p.y += maxf(r + free * (1.0 - home) + FREE * home - p.y, 0.0) * maxf(over, home) * smoothstep(30.0, 230.0, s)
+	# Low over the bay the rest of her goes down into the sea behind her: it's narrow between boats and islands.
+	if g > _skim:
+		p.y -= 150.0 * smoothstep(140.0, 420.0, s) * smoothstep(_skim, _skim + 120.0, g)
+	# But where she'll pass once more she arches her back out of the water, high enough for a head with friends on it.
+	var arch := exp(-pow((g - _cross) / 105.0, 2.0)) * smoothstep(210.0, 430.0, s) * T.between(t, 44.0, 46.8, 51.0, 55.0)
+	p.y = lerpf(p.y, ARCH, arch)
 	return p
 
 
@@ -116,21 +157,29 @@ func _ray(k: int, way: Vector3, t: float, fast_: float) -> float:
 	var shut := smoothstep(34.0, 104.0, fast_)
 	var want := lerpf(0.10, 0.92, shut) + 0.05 * sin(t * (3.0 + 9.0 * shut) + k * 1.7)
 	want += 0.55 * clampf(-way.y * 1.3 - 0.1, 0.0, 1.0) * (1.0 - smoothstep(1.0, 6.0, t) + smoothstep(44.0, 47.0, t))
+	# Laid back while she passes the pier, or it would sweep everybody off it.
+	want = lerpf(want, 0.86, 0.85 * T.between(t, 2.2, 4.0, 8.0, 10.0))
 	return minf(want, 1.02)
 
 
 func _own_hits() -> Array:
 	return [hit(Vector2(-34, -124), 0.9, 1.7, 30.0, Vector2(34, 26), 0.9, 46.0, 20.0),
-		hit(Vector2(34, -384), SKIM - 0.4, 2.6, 46.0, Vector2(44, 26), 0.6, 34.0, 0.5),
-		hit(Vector2(-342, -312), SPLASH - 0.05, 4.8, 74.0, Vector2(52, 34), 1.2, 56.0, 2.0),
+		hit(Vector2(8, -236), SKIM - 0.2, 2.6, 46.0, Vector2(46, 24), PI * 0.5, 34.0, 0.5),
+		# Round her neck and low, not before her nose: those who sit there would go right through it.
+		_low(hit(Vector2(-200, 4), SPLASH - 0.05, 3.6, 24.0, Vector2(50, 36), PI * 0.5, 56.0, 2.0)),
 		hit(Vector2(-10, -90), LAND - 0.2, 1.3, 16.0, Vector2(32, 13), atan2(GreatFace.AHEAD.z, GreatFace.AHEAD.x), 26.0, 2.0)]
+
+
+static func _low(h: Dictionary) -> Dictionary:
+	h["sheet"] = 0.5
+	return h
 
 
 ## Low over the bay the air she drags along tears up the water below her.
 func cuts(t: float) -> Array[Vector4]:
 	var out := super(t)
 	var h := head_at(t).origin
-	var low := smoothstep(48.0, 36.0, h.y) * smoothstep(41.0, 42.5, t) * (1.0 - smoothstep(SPLASH - 0.6, SPLASH, t))
+	var low := smoothstep(46.0, 35.0, h.y) * smoothstep(7.0, 9.0, t) * (1.0 - smoothstep(SPLASH - 0.6, SPLASH, t))
 	if low > 0.02:
-		out[1] = Vector4(h.x, h.z, 27.0, 0.55 * low)
+		out[1] = Vector4(h.x, h.z, 27.0, 0.5 * low)
 	return out

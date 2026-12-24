@@ -553,6 +553,8 @@ func waterline(at: Vector3) -> float:
 
 
 func limits(at: Vector3, air := false) -> Vector3:
+	if Great.sweeps != null:
+		at += Great.aside(at) * get_physics_process_delta_time()
 	var flat := Vector2(at.x, at.z).limit_length(SeaMap.EDGE - 0.8)
 	var result := Vector3(flat.x, at.y, flat.y)
 	if not dives():

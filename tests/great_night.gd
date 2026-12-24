@@ -8,7 +8,7 @@ const CARRIES := 72.5                # Clover sets off on one of the three
 const UP := {HAZEL: 78.6, MOSS: 79.3, 1: 80.2}
 const DOWN := {HAZEL: 149.9, MOSS: 150.15, CLOVER: 150.4, 1: 150.9}
 const PETS := [72.8, 74.0]
-const ON_TOP := {1: Vector3(0.3, 0, -10.2), HAZEL: Vector3(-3.1, 0, -12.6), MOSS: Vector3(3.3, 0, -13.2), CLOVER: Vector3(-5.6, 0, -9.6)}
+const ON_TOP := {1: Vector3(0.2, 0, -68.4), HAZEL: Vector3(-3.0, 0, -70.2), MOSS: Vector3(3.1, 0, -70.6), CLOVER: Vector3(-5.2, 0, -66.4)}
 ## Where we stand on the pier: [second, aside, metres from its end].
 const WALK := [[-9.0, -0.35, 1.5], [2.6, -0.35, 1.5], [5.8, -0.15, 5.0], [27.8, -0.15, 5.0], [31.4, 0.0, 7.6], [70.4, 0.0, 7.6], [72.8, -1.15, 4.0], [81.0, -1.15, 4.0], [150.9, -0.8, 3.6], [999.0, -0.8, 3.6]]
 const EYES_CALL := [[-3.0, 0.62, -0.10], [0.6, 0.62, -0.10], [2.0, 0.25, -0.04], [3.4, 0.0, -0.04], [5.8, -0.02, -0.04], [7.2, 0.24, -0.04], [9.6, 0.20, -0.04], [11.4, -0.02, -0.07], [13.0, -0.10, -0.06], [14.2, -0.26, -0.03], [16.4, -0.22, -0.02], [18.0, -0.46, -0.02], [18.9, -0.52, -0.02], [20.9, -0.46, -0.02], [22.6, -0.04, -0.03], [24.6, 0.05, -0.02], [28.0, 0.0, 0.0], [28.9, 0.02, 0.0], [31.2, 3.30, 0.04]]
@@ -20,14 +20,23 @@ const THEIRS := {
 	CLOVER: [[-9.0, 0.95, 6.6], [4.0, 0.95, 6.6], [7.0, 1.30, 2.9], [27.6, 1.30, 2.9], [30.6, 1.28, 9.4], [999.0, 1.28, 9.4]],
 }
 ## On her head the way she looks is 0.
-const EYES_RIDE := [[81.4, 0.10, -0.05], [82.6, 0.45, -0.08], [84.6, 0.40, -0.05], [86.4, 0.20, -0.06], [87.6, -0.30, -0.14], [90.4, -0.80, -0.30], [94.4, -1.25, -0.40], [97.9, -1.20, -0.36], [100.0, -0.10, -0.12], [101.4, 0.05, -0.10], [103.6, -1.50, -0.08], [106.4, -2.35, 0.0], [109.4, -2.20, 0.0], [111.9, -0.90, -0.25], [114.4, -0.50, -0.42], [116.4, -0.22, -0.54], [120.8, 0.0, -0.56], [122.4, 0.0, -0.30], [125.2, 0.0, -0.22],
-	[127.2, 0.0, -0.04], [128.6, 0.45, -0.16], [130.0, 0.35, -0.12], [131.4, 0.0, 0.02], [133.0, 0.0, 0.16], [134.6, 0.0, 0.06], [136.6, 0.35, 0.02], [138.4, 0.75, 0.04], [140.2, 0.95, 0.04], [141.8, 0.20, -0.04], [144.0, 0.0, -0.04], [147.0, 0.0, -0.08], [149.6, 0.10, -0.10], [150.9, 0.10, -0.12]]
+const EYES_RIDE := [[80.2, 0.30, 0.05], [82.6, 0.15, -0.08], [85.4, 0.40, -0.10], [87.0, 0.30, -0.12], [88.6, -0.75, -0.16], [90.4, -1.30, -0.24], [92.2, -0.80, -0.20], [93.4, -0.10, -0.12], [95.0, -0.50, -0.20], [96.4, -0.25, -0.12], [97.6, 0.35, -0.10], [99.2, 0.0, -0.05],
+	[101.6, 0.0, 0.02], [102.9, 0.0, 0.42], [103.9, 0.05, 0.10], [104.5, 0.3, 0.05], [105.8, 2.75, 0.10], [107.6, 2.95, 0.08], [109.2, 1.2, 0.05], [111.2, 0.1, 0.04], [112.6, 0.25, -0.12], [114.4, 0.32, -0.34], [116.6, -0.22, -0.42], [119.0, -0.30, -0.44], [120.8, 0.05, -0.36],
+	[121.8, 0.0, -0.16], [124.6, 0.0, -0.05], [126.4, 0.0, -0.16], [127.6, 0.22, -0.18], [129.6, -0.22, -0.16], [131.0, -0.30, -0.10], [132.2, -0.05, -0.04], [132.9, 0.0, 0.20], [133.35, 0.1, 0.46], [133.9, 0.05, -0.12], [134.9, 0.0, -0.08], [135.7, -0.05, 0.16], [136.6, 0.0, 0.02],
+	[138.6, 0.55, -0.02], [140.8, 0.90, 0.0], [143.2, 0.75, -0.04], [144.8, 0.1, -0.06], [147.0, -0.2, -0.08], [149.4, 0.35, -0.10], [152.0, 0.4, -0.1]]
 const EYES_BYE := [[150.9, 0.50, 0.12], [152.6, 0.46, 0.12], [156.0, 0.46, 0.12], [159.0, 0.42, 0.16], [161.0, 0.38, 0.06], [164.0, 0.34, -0.02], [165.0, 0.20, 0.0], [167.4, -2.50, 0.02], [168.8, -3.26, 0.02], [172.0, -3.32, 0.04]]
-## Three looks from outside, each on a drum: [from, to, where, how wide]. What it looks at is her head, or a bit of her.
-const OUTSIDE := [[121.4, 125.2, Vector3(260, 120, -300), 55.0], [127.4, 130.6, Vector3(236, 5.5, -190), 62.0], [139.4, 142.2, Vector3(-420, 20, -20), 60.0]]
+## Where the friends look up there, 0 straight ahead: at each other, back at us, up at what's over them.
+const LOOK_UP := [
+	[[80.0, -0.9, 0.0], [84.0, -1.7, 0.05], [86.4, 0.2, -0.1], [89.0, 0.5, -0.2], [92.0, -1.8, 0.05], [94.0, -1.8, 0.05], [95.2, -0.3, -0.1], [99.6, 0.0, 0.1], [101.2, 0.0, 0.45], [101.9, -1.75, 0.15], [103.6, -1.75, 0.15], [105.0, 0.0, 0.1], [109.0, -2.1, 0.1], [112.4, -2.1, 0.12], [114.0, -0.2, -0.2], [116.4, -0.1, -0.3], [117.4, -1.9, 0.0], [119.4, -1.9, 0.0], [120.4, 0.0, -0.3], [121.3, -1.95, 0.12], [124.6, -1.95, 0.12], [126.0, 0.3, -0.2], [131.0, 0.3, -0.1], [132.4, 0.0, 0.5], [133.6, -1.7, 0.2], [134.8, -1.7, 0.15], [135.6, 0.0, 0.5], [137.2, 0.6, 0.0], [142.0, 0.8, -0.1], [144.6, -1.7, 0.05], [147.4, -1.7, 0.05], [149.0, -0.3, -0.2]],
+	[[80.0, 1.4, 0.0], [84.0, 1.5, 0.05], [86.6, 0.3, -0.1], [92.6, 0.0, -0.1], [93.4, 1.7, 0.05], [94.6, 1.7, 0.05], [96.0, 0.4, -0.2], [100.2, 0.0, 0.1], [101.4, 0.1, 0.45], [102.2, 1.7, 0.12], [103.8, 1.7, 0.12], [105.0, 0.0, 0.1], [110.4, 2.15, 0.1], [113.4, 2.15, 0.12], [114.6, 0.1, -0.25], [117.6, 0.2, -0.3], [118.4, 1.8, 0.0], [120.0, 1.8, 0.0], [120.9, 0.0, -0.3], [121.7, 2.05, 0.12], [124.9, 2.05, 0.12], [126.2, -0.4, -0.2], [131.4, -0.5, -0.1], [132.6, 0.0, 0.5], [133.9, 1.7, 0.2], [135.0, 1.7, 0.15], [135.8, 0.0, 0.5], [137.4, 0.3, 0.0], [142.4, 0.6, -0.1], [145.2, 1.7, 0.05], [147.6, 1.7, 0.05], [149.2, 0.3, -0.2]],
+	[[80.0, -0.6, 0.0], [120.0, -0.5, -0.2], [121.4, -0.9, 0.1], [125.0, -0.4, -0.1], [152.0, -0.4, -0.1]],
+]
+## Four looks from outside: [from, to, where, how wide, how high on her head it looks, how it moves].
+const OUTSIDE := [[102.7, 104.4, Vector3(-296, 13, 522), 66.0, 8.0, Vector3.ZERO], [116.9, 119.3, Vector3(-30, 330, 262), 52.0, 26.0, Vector3(11, 3, 5)], [127.9, 129.2, Vector3(-49.3, 2.3, -350.2), 64.0, -7.0, Vector3.ZERO], [138.7, 140.9, Vector3(-322, 23.0, 10), 70.0, 8.0, Vector3.ZERO]]
 
 var whole := 0.0
 var _begins := 0.0
+var _drifts := Vector3.INF
 var _yaw := 0.0
 
 
@@ -160,6 +169,9 @@ func _doing() -> void:
 	for id: int in DOWN:
 		if _once("down%d" % id, DOWN[id]):
 			great.ride.put_down(id)
+	for row: Array in [[HAZEL, 102.0, Gestures.CHEER], [MOSS, 111.2, Gestures.WAVE], [HAZEL, 121.35, Gestures.CHEER], [MOSS, 121.75, Gestures.CHEER], [CLOVER, 121.6, Gestures.CHEER], [HAZEL, 133.7, Gestures.CHEER], [MOSS, 134.0, Gestures.CLAP], [MOSS, 145.6, Gestures.CHEER]]:
+		if _once("up there %d %.1f" % [row[0], row[1]], row[1]):
+			gestures._show.rpc(row[0], row[2], 0, Vector3.ZERO, Clock.now)
 	if _once("waves us off", 158.0):
 		gestures._show.rpc(CLOVER, Gestures.WAVE, 0, Vector3.ZERO, Clock.now)
 
@@ -191,6 +203,8 @@ func _people() -> void:
 		look = _turn(EYES_FACE, whole)
 	elif up:
 		look = _turn(EYES_RIDE, whole)
+		if OS.get_cmdline_user_args().has("--ahead"):
+			look = Vector2(0.0, -0.10)
 		look.x += great.head_now().basis.get_euler().y
 		if not great.ride._lift.is_empty():
 			look = _turn(EYES_FACE, whole).lerp(look, smoothstep(0.2, 1.0, float(great.ride._lift[2])))
@@ -222,7 +236,8 @@ func _people() -> void:
 		elif whole < 66.2:
 			there = _turn(LOOKS, late - 31.2) + Vector2(TAU, 0)
 		elif ship == great.ride:
-			there = Vector2(great.head_now().basis.get_euler().y + [0.25, -0.35, 0.55][row] + 0.35 * sin(whole * 0.31 + row * 2.1), -0.10 + 0.12 * sin(whole * 0.4 + row))
+			there = _turn(LOOK_UP[row], late)
+			there = Vector2(great.head_now().basis.get_euler().y + there.x + 0.10 * sin(whole * 0.7 + row * 2.1), there.y + 0.05 * sin(whole * 0.9 + row))
 		elif whole < 90.0:
 			there = Vector2([0.50, 0.42, 0.40][row], 0.18)
 		else:
@@ -251,8 +266,17 @@ func _people() -> void:
 ## A few looks at all of it from outside.
 func _from_outside() -> void:
 	var now: Array = []
+	if OS.get_cmdline_user_args().has("--pier") and whole > 84.0:
+		now = [0.0, 999.0, PIER + Vector3(0.6, 2.2, 7.0), 78.0, 8.0, Vector3.ZERO]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--afloat="):       # what somebody sees who sits in a boat of their own: --afloat=x,z
+			var at := arg.trim_prefix("--afloat=").split_floats(",")
+			if not _drifts.is_finite():
+				_drifts = Vector3(at[0], 1.7, at[1])
+			_drifts += Great.aside(_drifts) * get_process_delta_time()
+			now = [0.0, 999.0, _drifts, 78.0, 0.0, Vector3.ZERO]
 	for one: Array in OUTSIDE:
-		if whole >= one[0] and whole < one[1]:
+		if whole >= one[0] and whole < one[1] and not OS.get_cmdline_user_args().has("--ahead") and now.is_empty():
 			now = one
 	if now.is_empty():
 		if cam.current:
@@ -260,6 +284,7 @@ func _from_outside() -> void:
 		return
 	var h := great.head_now()
 	cam.fov = now[3]
-	cam.look_at_from_position(now[2], h.origin.lerp(great.show_node.big.bone(8), 0.35) if now == OUTSIDE[0] else h.origin + Vector3.UP * 6.0)
+	var on_water := Vector3.UP * (Ocean.height(now[2].x, now[2].z) if now[2].y < 3.0 else 0.0)
+	cam.look_at_from_position(now[2] + on_water + now[5] * (whole - now[0]), h * Vector3(0, now[4], -30))
 	if not cam.current:
 		cam.make_current()

@@ -421,25 +421,22 @@ func _lighthouse() -> void:
 		kit.box(Vector3(0, 0.75 - i * 0.3, 4.1 + i * 0.4), Vector3(2.0, 0.3, 0.5), Color("a09c98"))
 	_show(kit, at, true)
 	light_door = at * Vector3(0, 0.9, 4.2)
-	var glow := MeshKit.new()
-	glow.blob(Vector3(0, 23.1, 0), Vector3(1.1, 1.0, 1.1), Color(1.0, 0.95, 0.75, 0.9), 5, 8)
-	for s: float in [-1.0, 1.0]:
-		for i in 9:
-			# Fades out along its length instead of ending in a hard edge.
-			var z0 := i * 26.0
-			glow.rod(Vector3(0, 23.1, s * z0), Vector3(0, 23.1, s * (z0 + 26.0)), 0.5 + i * 0.75, 1.25 + i * 0.75, 10, Color(1.0, 0.93, 0.75, 0.3 * pow(1.0 - i / 9.0, 1.6)), false)
-	var shine := MeshInstance3D.new()
-	shine.mesh = glow.commit()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.vertex_color_use_as_albedo = true
-	mat.disable_fog = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shine.material_override = mat
-	shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.add_child(shine)
+	# Light in the air is worked out dot by dot (shaders/light_beam.gdshader); this box only says where.
+	var box := BoxMesh.new()
+	box.size = Vector3(26, 26, 520)
+	var flat := QuadMesh.new()
+	flat.size = Vector2(2, 2)
+	for part: Array in [[box, preload("res://shaders/light_beam.gdshader"), 300.0], [flat, preload("res://shaders/light_flare.gdshader"), 260.0]]:
+		var shine := MeshInstance3D.new()
+		shine.mesh = part[0]
+		var mat := ShaderMaterial.new()
+		mat.shader = part[1]
+		mat.render_priority = 12
+		shine.material_override = mat
+		shine.position.y = 23.1
+		shine.extra_cull_margin = part[2]
+		shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.add_child(shine)
 	var lamp := OmniLight3D.new()
 	lamp.position.y = 23.0
 	lamp.omni_range = 60.0

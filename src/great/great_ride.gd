@@ -1,28 +1,33 @@
 class_name GreatRide
 extends Ship
-## The top of her head, between the brow and the mane: a deck for everybody. To seats, eyes and
+## The bridge of her nose, and from there up to the mane: a deck for everybody. Right at the front there's
+## nothing between you and the wind, and who looks back looks into her eyes. To seats, eyes and
 ## paws it's a ship, like Crumpet's back, but it's in no list of ships and nobody steers it. Where
 ## it is follows from the act (Great.head_now); the host only says who's on it.
 
 const ID := Crumpet.ID + 4                  # after the backs of the three little ones
 const ROOM_FOR := 64
-const WIDE := 15.5                          # half of what one can stand on, to the sides and along
-const LONG_ := 19.0
+const FRONT := -74.5                        # as far as one can go, along her nose
+const BACK := 14.0
+const NARROW := 6.8                         # half of what one can stand on: her nose, and her crown
+const WIDE := 13.5
 const X := 17.5                             # half of what the flags hold
-const Z := 21.5
+const Z := 46.0
+const MIDDLE := -30.0
 const CELL := 2.0
 const ACROSS := 19                          # cells of the ground
-const ALONG := 23
+const ALONG := 49
+const BEGINS := -80.0                       # where that net begins, along her
 const BRISK := 1.6
 const SIT := 0.32
-const LIFT := 1.7                           # seconds she takes to lift somebody up
+const LIFT := 1.7                           # seconds she takes to lift somebody up from right beside her nose
 
 static var _ground := PackedFloat32Array()
 
 var great: Great
 var _names := {}
 var _asked := {}
-var _lift: Array = []                       # [from, to, seconds]: we're on our way up
+var _lift: Array = []                       # [from, to, how far 0 to 1, seconds it takes]: we're on our way up
 var _sat := false
 
 
@@ -50,11 +55,13 @@ func _ready() -> void:
 	Net.left.connect(func(peer: int, _who: String) -> void: clear_rider(peer))
 
 
-## A place for each, close together but not on each other's feet.
+## A place for each: the first four side by side behind her nostrils, then rows of four, each beside the
+## gaps of the one in front.
 static func spot(n: int) -> Vector3:
-	var r := 1.40 * sqrt(n + 0.6)
-	var a := n * 2.39996 + 0.6
-	return Vector3(cos(a) * r, 0, -7.6 + sin(a) * r)
+	if n < 4:
+		return [Vector3(-1.1, 0, -70.4), Vector3(1.3, 0, -69.8), Vector3(-3.5, 0, -68.7), Vector3(3.8, 0, -68.1)][n]
+	var row := (n - 4) / 4
+	return Vector3((n % 4 - 1.5) * 2.5 + (0.9 if row % 2 == 0 else -0.9), 0, -65.8 + row * 2.2)
 
 
 # ------------------------------------------------------------------ the ground
@@ -75,16 +82,16 @@ static func survey() -> void:
 		var a := at[index[f]] * 10.5
 		var b := at[index[f + 1]] * 10.5
 		var c := at[index[f + 2]] * 10.5
-		if maxf(a.y, maxf(b.y, c.y)) < 12.0:
+		if maxf(a.y, maxf(b.y, c.y)) < 0.0:
 			continue
 		var low := Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z)))
 		var high := Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z)))
 		var area := (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
 		if absf(area) < 0.0001:
 			continue
-		for j in range(maxi(ceili(low.y / CELL) + ALONG / 2, 0), mini(floori(high.y / CELL) + ALONG / 2, ALONG - 1) + 1):
+		for j in range(maxi(ceili((low.y - BEGINS) / CELL), 0), mini(floori((high.y - BEGINS) / CELL), ALONG - 1) + 1):
 			for i in range(maxi(ceili(low.x / CELL) + ACROSS / 2, 0), mini(floori(high.x / CELL) + ACROSS / 2, ACROSS - 1) + 1):
-				var p := Vector2((i - ACROSS / 2) * CELL, (j - ALONG / 2) * CELL)
+				var p := Vector2((i - ACROSS / 2) * CELL, BEGINS + j * CELL)
 				var u := ((b.x - p.x) * (c.z - p.y) - (c.x - p.x) * (b.z - p.y)) / area
 				var v := ((c.x - p.x) * (a.z - p.y) - (a.x - p.x) * (c.z - p.y)) / area
 				if u > -0.001 and v > -0.001 and u + v < 1.001:
@@ -96,19 +103,23 @@ static func height(x: float, z: float) -> float:
 	if _ground.is_empty():
 		survey()
 	var f := clampf(x / CELL + ACROSS / 2, 0.0, ACROSS - 1.001)
-	var g := clampf(z / CELL + ALONG / 2, 0.0, ALONG - 1.001)
+	var g := clampf((z - BEGINS) / CELL, 0.0, ALONG - 1.001)
 	var i := int(f)
 	var j := int(g)
 	var k := j * ACROSS + i
 	return lerpf(lerpf(_ground[k], _ground[k + 1], f - i), lerpf(_ground[k + ACROSS], _ground[k + ACROSS + 1], f - i), g - j)
 
 
+## Half of what one can stand on there: narrow along her nose, wider between her eyes and up to the mane.
+static func half(z: float) -> float:
+	var wide := lerpf(NARROW, WIDE, smoothstep(-34.0, -12.0, z))
+	return wide * sqrt(clampf(minf(z - FRONT + 1.5, BACK + 4.0 - z) / 7.0, 0.04, 1.0))
+
+
 ## Where one can stand: not down the sides, not into the mane.
 static func hold(at: Vector3, keep := 0.0) -> Vector3:
-	var p := Vector2(at.x / (WIDE - keep), at.z / (LONG_ - keep))
-	if p.length() > 1.0:
-		p = p.normalized()
-	return Vector3(p.x * (WIDE - keep), at.y, p.y * (LONG_ - keep))
+	var z := clampf(at.z, FRONT + keep, BACK - keep)
+	return Vector3(clampf(at.x, keep - half(z), half(z) - keep), at.y, z)
 
 
 # ------------------------------------------------------------------ what a deck has to say
@@ -154,19 +165,19 @@ func deck_height(at: Vector3) -> float:
 
 
 func deck_half(z: float, _high: float) -> float:
-	return WIDE * sqrt(maxf(0.0, 1.0 - pow(z / LONG_, 2.0)))
+	return half(clampf(z, FRONT, BACK))
 
 
-func edge_height(_z: float) -> float:
-	return 10.0
+func edge_height(z: float) -> float:
+	return height(0.0, z) - 3.0                # whoever hops at the edge goes over it
 
 
 func deck_ends() -> Vector2:
-	return Vector2(-LONG_ + 0.2, LONG_ - 0.2)
+	return Vector2(FRONT + 0.2, BACK - 0.2)
 
 
 func deck_long() -> float:
-	return LONG_
+	return -FRONT
 
 
 func deck_span() -> Vector3:
@@ -174,11 +185,19 @@ func deck_span() -> Vector3:
 
 
 func deck_move(_from: Vector3, to: Vector3) -> Vector3:
-	return to
+	# Nobody hops into the mane, and at the tip of her nose the wind holds everybody back.
+	return Vector3(to.x, to.y, clampf(to.z, FRONT + 0.2, BACK - 0.2))
 
 
 func eye_drop(_up: bool, _asleep: bool) -> float:
-	return 0.36 if great.world.me != null and great.world.me.deck.resting and _lift.is_empty() else 0.0
+	return (0.36 if great.world.me != null and great.world.me.deck.resting and _lift.is_empty() else 0.0) - weightless(great)
+
+
+## When she tips over up there everybody hangs in the air for a moment; at the bottom they're pressed down.
+static func weightless(on: Great) -> float:
+	if on.act != GreatTimes.Act.RIDE:
+		return 0.0
+	return 0.75 * GreatTimes.between(on.t, 36.1, 37.0, 38.4, 39.6) - 0.28 * GreatTimes.between(on.t, 40.2, 41.0, 41.6, 42.8)
 
 
 ## Everything here is where she is this very moment, not where a tick of the physics had her.
@@ -202,18 +221,19 @@ func seat_pose(seat: int, render := false) -> Transform3D:
 	return deck_pose(at, render)
 
 
-## The eyes lean with her a little.
+## The eyes lean with her a little, and a good deal more when she tips over and falls.
 func view_lean() -> Basis:
 	var turn := Basis(Vector3.UP, rotation.y)
 	var e := rotation
-	return turn * Basis.from_euler(Vector3(e.x * 0.18, 0.0, e.z * 0.40) * float(Settings.now.sway)) * turn.inverse()
+	var falls := GreatTimes.between(great.t, 35.4, 37.4, 39.6, 41.8) if great.act == GreatTimes.Act.RIDE else 0.0
+	return turn * Basis.from_euler(Vector3(e.x * (0.34 + 0.34 * falls), 0.0, e.z * 0.40) * float(Settings.now.sway)) * turn.inverse()
 
 
 ## A little wider when it's quick.
 func view_push(delta: float) -> float:
 	var fast := great.motion.fast(great.t) if great.act == GreatTimes.Act.RIDE and great.motion != null else 0.0
-	_push_seen = lerpf(_push_seen, smoothstep(40.0, 115.0, fast), 1.0 - exp(-2.0 * delta))
-	return 11.0 * _push_seen
+	_push_seen = lerpf(_push_seen, smoothstep(40.0, 130.0, fast), 1.0 - exp(-2.0 * delta))
+	return 17.0 * _push_seen
 
 
 ## How somebody on it is drawn: leaning into the wind, not standing off her skin like a pin.
@@ -221,6 +241,7 @@ func settle(c: Critter) -> void:
 	var up := (c.get_parent() as Node3D).global_basis.inverse() * great.head_now().basis.y
 	c.rotation.x = atan2(up.z, up.y) * 0.6
 	c.rotation.z = -atan2(up.x, up.y) * 0.6
+	c.position.y = maxf(weightless(great), 0.0) * (0.8 + 0.2 * sin(Clock.now * 5.0 + c.get_instance_id() % 7))
 
 
 # ------------------------------------------------------------------ others see it from the flags, like Crumpet's
@@ -228,11 +249,11 @@ func settle(c: Critter) -> void:
 static func pack(d: DeckWalk) -> int:
 	var over := d.at.y - height(d.at.x, d.at.z)
 	var high := 0 if d.resting else clampi(roundi(over / 0.14) + 1, 1, 7)
-	return 1 << 44 | DeckWalk._bits(d.at.x / X * 0.5 + 0.5, 127) << 45 | DeckWalk._bits(d.at.z / Z * 0.5 + 0.5, 255) << 52 | high << 60
+	return 1 << 44 | DeckWalk._bits(d.at.x / X * 0.5 + 0.5, 127) << 45 | DeckWalk._bits((d.at.z - MIDDLE) / Z * 0.5 + 0.5, 255) << 52 | high << 60
 
 
 static func unpack(flags: int) -> Vector3:
-	var at := Vector3(((flags >> 45 & 127) / 127.0 - 0.5) * X * 2.0, 0, ((flags >> 52 & 255) / 255.0 - 0.5) * Z * 2.0)
+	var at := Vector3(((flags >> 45 & 127) / 127.0 - 0.5) * X * 2.0, 0, MIDDLE + ((flags >> 52 & 255) / 255.0 - 0.5) * Z * 2.0)
 	var over := flags >> 60 & 7
 	at.y = height(at.x, at.z) + (-SIT if over == 0 else (over - 1) * 0.14)
 	return at
@@ -252,14 +273,14 @@ func _process(delta: float) -> void:
 	if _lift.is_empty() or me == null or yard.aboard(me.id) != self:
 		_lift = []
 		return
-	# Up on her nose, over her brow and down on her crown.
-	_lift[2] = float(_lift[2]) + delta / LIFT
+	# Up beside her, and softly down onto her nose.
+	_lift[2] = float(_lift[2]) + delta / float(_lift[3])
 	var k := smoothstep(0.0, 1.0, minf(_lift[2], 1.0))
-	# Up beside her first, then over her brow: never through her.
+	# Never through her: whoever stands beside her goes up first.
 	var a: Vector3 = _lift[0]
 	var d: Vector3 = _lift[1]
-	var b := Vector3(a.x + 9.0 * signf(a.x), 26.0, a.z - 6.0)
-	var c := d + Vector3(0.35 * a.x, 15.0, -7.0)
+	var b := Vector3(a.x + 5.0 * signf(a.x), d.y + 7.0, a.z)
+	var c := d + Vector3(0.3 * a.x, 8.0, 0.25 * (a.z - d.z))
 	me.deck.at = a.bezier_interpolate(b, c, d, k)
 	if _lift[2] >= 1.0:
 		me.deck.at = d
@@ -276,11 +297,12 @@ func arrive(who: Player) -> void:
 	_sat = false
 	var to := spot(maxi(rider(who.id), 0))
 	to.y = height(to.x, to.z)
-	var from := great.head_now().affine_inverse() * who.global_position
+	# From where our eyes are, or getting off somebody's back would be a jolt.
+	var from := great.head_now().affine_inverse() * (who.camera.global_position - Vector3.UP * Player.EYE if who.local and who.camera != null and who.camera.is_inside_tree() else who.global_position)
 	who.deck.stand(to, self)
 	who.deck.at = from
 	who.deck.resting = true
-	_lift = [from, to, 0.0]
+	_lift = [from, to, 0.0, clampf(from.distance_to(to) / 20.0, LIFT, 3.2)]
 	who.yaw = rotation.y
 	who.pitch = 0.05
 	Sfx.play("step", -8.0, 0.8)

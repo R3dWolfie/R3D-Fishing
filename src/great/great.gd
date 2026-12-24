@@ -20,6 +20,10 @@ static var words := 1.0            # how much of the writing on the screen is th
 static var gust := 0.0             # the air she takes along
 static var wet := 0.0              # how hard it rains off her where we are
 
+static var sweeps: GreatMotion      # while she rushes low over the sea: her way, for aside()
+static var sweeps_t := 0.0
+const KEEP := 60.0                  # so far from the middle of her head nothing afloat is left
+const FLOWS := 1.4                  # so many seconds one act takes to flow into the next
 var world: World
 var open_for_tests := false        # hangs the bell up without waiting for anything
 var grown := func() -> int: return 0         # how many of the three little ones are grown, World connects it
@@ -161,7 +165,10 @@ func head_now() -> Transform3D:
 		return Transform3D(Basis.IDENTITY, Vector3(0, -200, -400))
 	var h := motion.head_at(t)
 	h = Transform3D(h.basis.orthonormalized(), h.origin)
-	return h * _lean() if act == T.Act.FACE else h
+	if act == T.Act.FACE:
+		h *= _lean()
+	# An act begins where the last one ended, breathing and all: no jolt for those who sit on her.
+	return _head_was.interpolate_with(h, smoothstep(0.0, FLOWS, t)) if _blends and t < FLOWS else h
 
 
 ## She leans into the paw that pets her, and turns to whoever waves.
@@ -564,6 +571,8 @@ func _state(which: int, since: float, over: bool, hangs: bool) -> void:
 		if world.me != null and _hidden(world.me):
 			_flicker = 0.0
 	if which != act:
+		_head_was = head_now() if motion != null else Transform3D()
+		_blends = motion != null and which >= T.Act.RIDE and act >= T.Act.FACE
 		motion = null
 		petted.clear()
 		waved.clear()
@@ -584,6 +593,8 @@ func _state(which: int, since: float, over: bool, hangs: bool) -> void:
 
 var _due: Array = []               # the act that begins in a moment, and when
 var _flew := false
+var _head_was := Transform3D()     # where her head was as this act began
+var _blends := false
 
 
 ## All of them are worked out on a thread while she's being called, and used when it's their turn.
@@ -726,6 +737,7 @@ func _waves() -> void:
 ## Everything as it was.
 func _stop() -> void:
 	motion = null
+	sweeps = null
 	joined.clear()
 	petted.clear()
 	waved.clear()
@@ -777,6 +789,8 @@ func _stop() -> void:
 ## The water lies still, sinks by a hand when she takes her run, and then it's anything but still.
 ## What she does to it herself is in GreatSea.
 func _sea() -> void:
+	sweeps = motion if act == T.Act.LEAP and t > 9.0 and t < 24.0 or act == T.Act.RIDE and t > 5.0 and t < 60.0 else null
+	sweeps_t = t
 	if act < T.Act.LEAP:
 		return
 	var rough := 1.0
@@ -818,7 +832,7 @@ func _sky() -> void:
 
 
 ## From the end of the pier inland, one after the other, and the lighthouse last. Back the same
-## way, and the lighthouse first: when she flies past it.
+## way, and the lighthouse first.
 func _lamps(delta: float) -> void:
 	var out := 1.0
 	var beam := world.goal.burning
@@ -826,7 +840,11 @@ func _lamps(delta: float) -> void:
 	match act:
 		T.Act.CALL, T.Act.ANSWER: out = 0.0
 		T.Act.LEAP: out = smoothstep(0.0, T.DARK, t)
-		T.Act.RIDE: beam = beam and t > GreatFlight.LIGHT - 0.6
+		T.Act.RIDE:
+			# Everything lights up again as she rises, so there's something to see from up there. When
+			# she comes back to the pier it goes quiet round her once more.
+			out = 1.0 - T.ease(t, 0.8, 5.6) + T.ease(t, 59.5, 64.5)
+			beam = beam and t > 3.4
 		T.Act.BYE:
 			out = 1.0 - T.ease(t, T.LAMPS, T.LAMPS + 7.0)
 			beam = beam and (_flew or out < 0.97)
@@ -960,9 +978,52 @@ static func stir(air: Vector4) -> Vector4:
 
 ## Whoever swims goes up and down with the hill and the rings. And whoever fell off her head is
 ## carried back to the pier.
+## The wave that runs ahead of her carries boats and swimmers aside, so she never comes over anybody: which way
+## and how fast, in metres a second. Nothing as long as she's high up or far off.
+static func aside(at: Vector3) -> Vector3:
+	if sweeps == null:
+		return Vector3.ZERO
+	var spot := Vector2(at.x, at.z)
+	var most := 0.0
+	var way := Vector2.ZERO
+	# Where her head will be in the next few seconds: until then it has to be out of there.
+	for k in 11:
+		var soon := k * 0.4
+		var h := sweeps.head_at(sweeps_t + soon)
+		if h.origin.y > 70.0 or h.origin.y < -60.0:
+			continue
+		var ahead := Vector2(-h.basis.z.x, -h.basis.z.z).normalized()
+		var off := spot - Vector2(h.origin.x, h.origin.z)
+		var along := off.dot(ahead)
+		var side := off - ahead * along
+		var far := side.length()
+		if along < -40.0 or along > 110.0 or far > KEEP:
+			continue
+		var need := (KEEP + 3.0 - far) / maxf(soon - 0.5, 0.35)
+		if need > most:
+			most = need
+			way = side / far if far > 0.5 else ahead.orthogonal()
+	# And the rest of her, where she lies in the water or close over it right now.
+	for i in range(2, GreatBody.BONES - 3):
+		var p := sweeps.point(sweeps_t, i)
+		var r: float = sweeps.thick[i]
+		if absf(p.y) > r + 3.0:
+			continue
+		var off := spot - Vector2(p.x, p.z)
+		# As wide as she is at the height of the water.
+		var gap := sqrt((r + 3.0) * (r + 3.0) - p.y * p.y) + 8.0 - off.length()
+		if gap > 0.0 and gap * 2.0 > most:
+			most = gap * 2.0
+			way = off.normalized() if off.length() > 0.5 else Vector2.RIGHT
+	most = minf(most, 36.0)
+	return Vector3(way.x * most, 0, way.y * most)
+
+
 static func carry(p: Player) -> void:
 	if not p.local:
 		return
+	if sweeps != null and not p.world.great._fetch.has(p.id):
+		p.move_and_collide(aside(p.global_position) * p.get_physics_process_delta_time())
 	var it := p.world.great
 	if it._fetch.has(p.id):
 		var to := Vector3(2.4, p.global_position.y, -52.0) - p.global_position

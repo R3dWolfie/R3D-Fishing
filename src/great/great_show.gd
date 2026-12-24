@@ -14,6 +14,10 @@ var world: World
 var big := GreatBody.new(GreatBody.BIG)
 var splash := GreatSplash.new()
 var glow := GreatGlow.new()
+var lanterns := GreatLanterns.new()
+var boats := GreatBoats.new()
+var clouds := GreatClouds.new()
+var wind := GreatWind.new()
 var t := 0.0                       # seconds in the act
 var lit := 0.0
 var purr := 0.0                    # how loud she purrs: planks and stripes tremble with it
@@ -32,11 +36,16 @@ func _ready() -> void:
 	big.mirror = not low
 	splash.coarse = low
 	glow.coarse = low
+	lanterns.coarse = low
 	_at.resize(GreatBody.BONES)
 	_up.resize(GreatBody.BONES)
 	add_child(big)
 	add_child(splash)
 	add_child(glow)
+	clouds.coarse = low
+	boats.coarse = low
+	for part: Node3D in [lanterns, boats, clouds, wind]:
+		add_child(part)
 	big.hide()
 	for i in 2:
 		var light := OmniLight3D.new()
@@ -64,6 +73,7 @@ func step(delta: float) -> void:
 	var m := great.motion
 	_three(m)
 	_calling()
+	_lanterns()
 	big.visible = big.made and m != null and t > m.begin - 0.02 and t < m.finish
 	if not big.visible:
 		splash.hide()
@@ -78,6 +88,7 @@ func step(delta: float) -> void:
 	m.lay(t, _at, _up)
 	m.fold(t, big.rays)
 	m.whiskers(t, big.hair)
+	_flow()
 	_glow()
 	big.pose(great.head_now(), _at, _up)
 	_eyes(m, delta)
@@ -94,7 +105,46 @@ func step(delta: float) -> void:
 	big.show_state(t)
 	splash.show_state(t, m, big, lit, _pulse())
 	glow.show_state(t, great.act, big, lit, _pulse(), _lit_from(), splash.eye_wet)
+	clouds.show_state(t if great.act == T.Act.RIDE else 0.0, great.head_now().origin, lit)
+	_blow(m)
 	_round_us(m)
+
+
+## The wind of the ride, for those who sit on her and those who look at them.
+func _blow(m: GreatMotion) -> void:
+	var rides := great.act == T.Act.RIDE and world.me != null
+	var h := great.head_now()
+	var fast := m.fast(t) if rides else 0.0
+	var up := rides and world.shipyard.aboard(world.me.id) == great.ride
+	var way := (m as GreatFlight).way_there(m.come(t)) if rides else Vector3.FORWARD
+	var low := smoothstep(40.0, 28.0, h.origin.y) * float(t > 8.0) * (1.0 - smoothstep(58.0, 60.0, t))
+	var cam := get_viewport().get_camera_3d()
+	wind.show_state(cam.global_position if cam != null else PIER, way, fast if up else 0.0, m.come(t) if rides else 0.0, low)
+	var blow := smoothstep(14.0, 85.0, fast)
+	for p: Player in world.players.values():
+		if p._critter != null and (world.shipyard.aboard(p.id) == great.ride or p._critter.blown > 0.0):
+			wind.ruffle(p._critter, way, blow if world.shipyard.aboard(p.id) == great.ride else 0.0)
+
+
+var _shown := -1                   # the act whose pictures we last drew
+var _last: Array = []              # how she lay then: bones, backs, mane, whiskers
+var _from: Array = []
+
+## One act flows into the next: for a moment she's still partly as she lay at the end of the last.
+func _flow() -> void:
+	if _shown != great.act:
+		_from = _last.map(func(a: Variant) -> Variant: return a.duplicate()) if _shown >= T.Act.FACE and great.act > _shown else []
+		_shown = great.act
+	if t < Great.FLOWS and _from.size() == 4:
+		var k := smoothstep(0.0, Great.FLOWS, t)
+		for i in GreatBody.BONES:
+			_at[i] = (_from[0][i] as Vector4).lerp(_at[i], k)
+			_up[i] = (_from[1][i] as Vector4).lerp(_up[i], k)
+		for i in big.rays.size():
+			big.rays[i] = lerpf(_from[2][i], big.rays[i], k)
+		for i in big.hair.size():
+			big.hair[i] = (_from[3][i] as Vector3).lerp(big.hair[i], k)
+	_last = [_at.duplicate(), _up.duplicate(), big.rays.duplicate(), big.hair.duplicate()] if t > 1.5 or _last.is_empty() else _last
 
 
 ## How far she has come out of the water, for the wet on her skin. It dries while she's with us.
@@ -108,6 +158,22 @@ func _run_off(m: GreatMotion) -> float:
 		T.Act.FACE: return 316.0 + 40.0 * t
 		T.Act.RIDE: return 900.0 - 700.0 * T.between(t, 57.0, 57.6, 60.0, 66.0)
 	return 700.0
+
+
+## Laid out while she lies with her chin on the pier, when nothing else happens, and lit in the ride.
+func _lanterns() -> void:
+	if great.act < T.Act.FACE or great.act == T.Act.BYE and not great._flew:
+		return
+	if not lanterns.built and GreatMotion.ready_for(T.Act.RIDE) and (great.act != T.Act.FACE or t > 9.0):
+		var way := GreatMotion.made(T.Act.RIDE) as GreatFlight
+		lanterns.build(world, way)
+		boats.build(world)
+		clouds.build(way)
+	var rides := t if great.act == T.Act.RIDE else 99.0 if great.act == T.Act.BYE else 0.0
+	var gone := t if great.act == T.Act.BYE else -1.0
+	var cam := get_viewport().get_camera_3d()
+	lanterns.show_state(rides, gone)
+	boats.show_state(rides, gone, cam.global_position if cam != null else PIER, great.head_now().origin)
 
 
 # ------------------------------------------------------------------ calling
@@ -308,7 +374,15 @@ func _air() -> void:
 		sky.ground_horizon_color = sky.ground_horizon_color.lerp(env.fog_light_color, much)
 	var low := env.fog_light_color.srgb_to_linear()
 	var high := low if under else (env.sky.sky_material as ProceduralSkyMaterial).sky_top_color.srgb_to_linear()
-	big.tell("haze", env.fog_density if under else 0.00075)
+	# In a cloud one sees as far as one's paw and her ears.
+	var mist := GreatClouds.inside(t) if great.act == T.Act.RIDE and world.me != null and world.shipyard.aboard(world.me.id) == great.ride else 0.0
+	if mist > 0.0:
+		env.fog_density = lerpf(env.fog_density, 0.020, mist)
+		env.fog_light_color = env.fog_light_color.lerp(Color(0.24, 0.30, 0.44), mist)
+		env.fog_sky_affect = maxf(env.fog_sky_affect, 0.92 * mist)
+		low = env.fog_light_color.srgb_to_linear()
+		high = high.lerp(low, mist)
+	big.tell("haze", env.fog_density if under else lerpf(0.00075, 0.016, mist))
 	big.tell("haze_low", Vector3(low.r, low.g, low.b))
 	big.tell("haze_high", Vector3(high.r, high.g, high.b))
 	big.tell("eye_wet", float(under))
@@ -352,9 +426,9 @@ func _round_us(m: GreatMotion) -> void:
 		var light := _lights[k]
 		var energy: float = 0.17 * lit * (1.0 - smoothstep(90.0, 170.0, best[k]))
 		if up:
-			# On her head the light comes from the stripe behind us and from the mane.
+			# On her nose the light comes from behind: her eyes, the mane and the first stripe.
 			energy = 0.11 * lit
-			spots[k] = great.head_now() * Vector3(-14.0 + 28.0 * k, 38.0, 26.0)
+			spots[k] = great.head_now() * Vector3(-16.0 + 32.0 * k, 34.0, -34.0)
 		elif great.act != T.Act.LEAP and k == 1:
 			# Her face beside the pier: the warm light of her eyes.
 			energy = maxf(energy, 0.16 * smoothstep(0.0, 4.0, t) * lit)
@@ -385,7 +459,7 @@ func _round_us(m: GreatMotion) -> void:
 			var fast := m.fast(t)
 			great.gust = smoothstep(15.0, 90.0, fast) if up else 0.8 * T.between(t, 1.5, 3.0, 9.0, 13.0) * near
 			if up:
-				hard = maxf(hard, 0.17 * smoothstep(60.0, 120.0, fast))
+				hard = maxf(hard, 0.20 * smoothstep(60.0, 125.0, fast))
 				hard = _blows(hard, [[GreatFlight.DOWN, 0.25], [GreatFlight.SKIM, 0.34], [GreatFlight.SPLASH, 0.50]])
 			else:
 				hard = _blows(hard, [[1.0, 0.30], [GreatFlight.SPLASH + 0.6, 0.25]])

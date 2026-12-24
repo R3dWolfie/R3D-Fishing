@@ -313,21 +313,24 @@ func _face_to_face() -> void:
 	# From one frame to the next the picture never jumps, also not in the one before the way up begins.
 	var eyes: Array[Vector3] = [me().camera.global_position]
 	var jumps: Array[float] = [0.0]
+	var steps: Array[String] = [""]
 	var see := func() -> void:
-		jumps[0] = maxf(jumps[0], me().camera.global_position.distance_to(eyes[0]))
+		if me().camera.global_position.distance_to(eyes[0]) > jumps[0]:
+			jumps[0] = me().camera.global_position.distance_to(eyes[0])
+			steps[0] = "%s to %s, lift %s, up %s" % [eyes[0].snappedf(0.1), me().camera.global_position.snappedf(0.1), great.ride._lift, me().deck.up]
 		eyes[0] = me().camera.global_position
 	get_tree().process_frame.connect(see)
 	await tap("interact")
 	check(await until(func() -> bool: return world.shipyard.aboard(1) == great.ride, 3.0), "she lifts us up")
-	await wait(2.0)
+	await wait(3.6)
 	get_tree().process_frame.disconnect(see)
-	check(jumps[0] > 0.1 and jumps[0] < 2.6, "and what we see glides up with us (at most %.1f m from one frame to the next)" % jumps[0])
+	check(jumps[0] > 0.1 and jumps[0] < 2.0, "and what we see glides up with us (at most %.1f m from one frame to the next: %s)" % [jumps[0], steps[0]])
 	var h := great.head_now()
 	check(me().deck.up and not me().deck.resting and absf(me().deck.at.y - GreatRide.height(me().deck.at.x, me().deck.at.z)) < 0.1 and me().global_position.distance_to(h * me().deck.at) < 0.8, "we stand on the top of her head")
 	var room := true
 	for i in GreatRide.ROOM_FOR:
 		var at := GreatRide.spot(i)
-		room = room and Vector2(at.x / GreatRide.WIDE, at.z / GreatRide.LONG_).length() < 1.0 and GreatRide.height(at.x, at.z) > 10.0
+		room = room and GreatRide.hold(at, 0.3).distance_to(at) < 0.01 and GreatRide.height(at.x, at.z) > 8.0
 	check(room, "there's a place for %d" % GreatRide.ROOM_FOR)
 
 
@@ -364,13 +367,14 @@ func _flight() -> void:
 		wet = maxf(wet, Ocean.height(p.x, p.z) - p.y)
 		if absf(p.x) < 498.0 and absf(p.z) < 498.0 and p.y < world.terrain.height(p.x, p.z) + 4.0 and rock.is_empty():
 			rock = "%.1f s at %s" % [great.t, p.round()]
-		if great.t > 53.0 and beam.is_empty():
-			beam = [world.scenery.beam.visible]
+		if great.t > 2.0 and beam.is_empty() or great.t > 12.0 and beam.size() == 1:
+			beam.append(world.scenery.beam.visible)
 	check(rock.is_empty(), "she never flies us into a hill  %s" % rock)
 	check(off < 0.5, "we stay where we stand on her (%.2f m)" % off)
 	check(wet < 0.0, "and dry, but for the spray (%.1f m over the water)" % -wet)
 	check(top > 120.0, "%.0f m up" % top)
-	check(beam == [false] and world.scenery.beam.visible, "the lighthouse burns again when she's past it")
+	check(beam == [false, true], "the lighthouse burns again as soon as she rises")
+	_nobody_run_over()
 	await until(func() -> bool: return great.t > GreatFlight.LAND + 1.2, 6.0)
 	check(me().hands.prompt == "E  Climb down", "back at the pier: %s" % me().hands.prompt.c_escape())
 	await tap("interact")
@@ -423,7 +427,7 @@ func _home_again() -> void:
 func _as_usual() -> void:
 	check(Great.calm == 0.0 and Great.scare == 0.0 and Great.words == 1.0 and Mood.night_held == 0.0 and Ocean.level.x == 0.0 and Ocean.level.z == 0.0 and great.show_node == null, "sea, wind, night and writing are as usual")
 	check(not GreatSea.on and is_equal_approx(Ocean.height(0, -61), Ocean.height(0, -61)) and Great.fall_limit == -INF and AudioServer.get_bus_effect_count(0) == _effects, "nothing is left in the water or on the loudspeakers")
-	check(me().camera.far == 900.0 and world.mood.stars.scale == Vector3.ONE and get_tree().get_nodes_in_group("clouds").all(func(c: GeometryInstance3D) -> bool: return c.visible and c.transparency == 0.0), "sky and eyes too")
+	check(me().camera.far == 900.0 and world.mood.stars.scale.is_equal_approx(Vector3.ONE) and get_tree().get_nodes_in_group("clouds").all(func(c: GeometryInstance3D) -> bool: return c.visible and c.transparency == 0.0), "sky and eyes too (%.0f m, stars %s, clouds %s)" % [me().camera.far, world.mood.stars.scale, get_tree().get_nodes_in_group("clouds").map(func(c: GeometryInstance3D) -> String: return "%s %.2f" % [c.visible, c.transparency])])
 
 
 func _again() -> void:
@@ -497,7 +501,7 @@ func _no_screen() -> void:
 	await wait(0.4)
 	great.ride.let_on(1)
 	await wait(2.4)
-	check(great.ride.rider(1) == 0 and me().global_position.distance_to(great.head_now().origin) < 60.0, "and whoever climbs on is up there for it too (%d, %.0f m)" % [great.ride.rider(1), me().global_position.distance_to(great.head_now().origin)])
+	check(great.ride.rider(1) == 0 and me().global_position.distance_to(great.head_now() * GreatRide.spot(0)) < 16.0, "and whoever climbs on is up there for it too (%d, %.0f m)" % [great.ride.rider(1), me().global_position.distance_to(great.head_now().origin)])
 	great.reset()
 	Net.dedicated = false
 	await wait(0.3)
@@ -594,7 +598,7 @@ func _host() -> void:
 	for i in 40:
 		await wait(0.2)
 		var on := great.head_now().affine_inverse() * other.global_position
-		worst = maxf(worst, absf(on.y - GreatRide.height(on.x, on.z)) if Vector2(on.x, on.z).length() < 20.0 else INF)
+		worst = maxf(worst, absf(on.y - GreatRide.height(on.x, on.z)) if GreatRide.hold(on).distance_to(on) < 0.5 else INF)
 	check(worst < 1.6, "the friend stands on her head for us too (%.2f m off)" % worst)
 	await _hop(T.Act.RIDE, GreatFlight.LAND + 1.5)
 	great.ride.ask("off")
@@ -673,3 +677,36 @@ func _guest() -> void:
 	check(great.done and great.show_node == null and Great.words == 1.0 and Mood.night_held == 0.0, "and all is as usual")
 	Net.leave()
 	await wait(0.5)
+
+
+## Boats and swimmers right in her way are carried aside before she comes: worked out for a few of them.
+func _nobody_run_over() -> void:
+	var was: Array = [Great.sweeps, Great.sweeps_t]
+	var least := INF
+	var where := ""
+	for row: Array in [[T.Act.RIDE, 5.0, 60.0], [T.Act.LEAP, 9.0, 24.0]]:
+		var m := GreatMotion.made(row[0])
+		Great.sweeps = m
+		for start: Vector2 in ([Vector2(8, -280), Vector2(62, -262), Vector2(150, -420), Vector2(-120, -255), Vector2(150, 60), Vector2(-420, -80), Vector2(20, -200)] if row[0] == T.Act.RIDE else [Vector2(-165, -100), Vector2(108, -45), Vector2(90, -60)]):
+			var at := Vector3(start.x, 0, start.y)
+			var t: float = row[1]
+			while t < float(row[2]):
+				Great.sweeps_t = t
+				at += Great.aside(at) * 0.05
+				t += 0.05
+				var h := m.head_at(t)
+				var gap := (h.affine_inverse() * at).abs()
+				# Her head, as a box: 30 m to each side, 76 ahead, and it has to be low.
+				if h.origin.y < 27.0 and gap.z < 76.0 and gap.x < 40.0 and gap.x - 24.0 < least:
+					least = gap.x - 24.0
+					where = "head, from %s at %.1f s, act %d" % [start, t, row[0]]
+				for i in range(4, GreatBody.BONES - 3):
+					var p := m.point(t, i)
+					# How wide she is at the height of the water; the first second it needs to get going.
+					var free := Vector2(at.x - p.x, at.z - p.z).length() - sqrt(maxf(m.thick[i] * m.thick[i] - p.y * p.y, 0.0))
+					if absf(p.y) < m.thick[i] and t > float(row[1]) + 1.5 and free < least:
+						least = free
+						where = "body, from %s at %.1f s, point %d, act %d" % [start, t, i, row[0]]
+	Great.sweeps = was[0]
+	Great.sweeps_t = was[1]
+	check(least > 0.0, "nobody afloat is run over: %.1f m of water left (%s)" % [least, where])

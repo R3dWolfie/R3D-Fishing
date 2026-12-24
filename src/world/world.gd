@@ -87,6 +87,8 @@ func _ready() -> void:
 	for pair: Array in [["Terrain", terrain], ["Caves", caves], ["Ocean", ocean], ["Scenery", scenery], ["Mood", mood], ["Clock", clock], ["Base", base], ["Harvest", harvest], ["BaitBeds", beds], ["Shoal", shoal], ["Lurker", lurker], ["Goal", goal], ["Wildlife", wildlife], ["Sealife", sealife]]:
 		pair[1].name = pair[0]
 	scenery.terrain = terrain
+	if not Net.dedicated:
+		add_child(SeaGate.new())
 	scenery.wind = wind
 	caves.terrain = terrain
 	for n: Node in [harvest, base, beds, shoal, lurker, goal, wildlife, sealife]:

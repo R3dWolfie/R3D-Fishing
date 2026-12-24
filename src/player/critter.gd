@@ -46,6 +46,8 @@ var wave := Vector2.ZERO
 var world_animation := false
 var animation_offset := 0.0
 var working := 0.0
+var blown := 0.0                 # a strong wind lays ears and tail back, 0 to 1
+var blown_way := Vector2(0, -1)  # where it comes from, seen from us: to the side, and behind
 var talking := 0.0       # 0 to 1, how far the mouth is open
 var seen := Seen.WHOLE
 var fig: Figure
@@ -908,6 +910,12 @@ func _process(delta: float) -> void:
 		var twitch := maxf(0.0, sin(_clock * 0.9 + i * 2.0) - 0.96) * 9.0 * sin(_clock * 34.0)
 		_ears[i].rotation.z = -s * ((_lag - _bounce) * 0.3 + twitch * (0.35 if snug.is_empty() else 0.12)) + sin(_clock * 1.4 + i) * 0.02
 		_ears[i].rotation.x = (_bounce - _lag) * 0.35 + folded_ears
+		if blown > 0.0:
+			var flap := blown * (1.0 + 0.07 * sin(_clock * 37.0 + i * 1.7) + 0.05 * sin(_clock * 23.0 + i))
+			_ears[i].rotation.x -= 1.15 * flap * blown_way.y
+			_ears[i].rotation.z += 0.75 * flap * blown_way.x
+	if blown > 0.0:
+		_tail.rotation.x -= blown * (0.35 + 0.10 * sin(_clock * 19.0)) * blown_way.y
 	if world_animation:
 		_blink = fposmod(_clock, 3.5 + fposmod(animation_offset, 1.7)) - 0.14
 	else:

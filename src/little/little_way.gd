@@ -163,7 +163,7 @@ func where(n: int, act: int, t: float) -> Dictionary:
 				out_.at = (out_.at as Transform3D).translated(Vector3.DOWN * 9.0 * T.ease(t, 0.2, 3.0))
 				out_["low"] = 9.0 * T.ease(t, 0.2, 3.0)
 				return out_
-			if t > 41.2 and t < 56.4:
+			if t > 7.6 and t < 17.0 or t > 41.2 and t < 57.0:
 				return _beside(n, t)
 			if t > 60.5:
 				return _on_line(n, _parking(n), _part(t, 60.5 + n * 0.4, 4.2) * 0.6 + 0.4, t)
@@ -197,14 +197,27 @@ func _on_line(n: int, curve: Curve3D, go: float, t: float, from := 0.0) -> Dicti
 	return {"at": Transform3D(Basis.looking_at(way, Vector3.UP), at + Vector3.UP * lift), "back": back, "pace": lerpf(0.9, 0.15, smoothstep(0.8, 1.0, go)), "seen": true, "still": still, "low": 0.0}
 
 
-## Leaping beside her like dolphins, one after the other.
+## When each of them jumps over us to the other side, in seconds of the ride. The last ones all together.
+const OVER := [[10.4, 14.2, 43.0, 45.7, 50.3, 53.0, 55.6], [11.8, 15.6, 43.9, 46.5, 50.6, 53.7], [13.0, 16.3, 44.8, 50.9, 54.6]]
+const LEAP := 1.25                   # so long it takes from the water to the middle of the jump
+
+## Along beside her nose, in and out of her bow wave like dolphins, and now and then in one long leap right
+## over the heads of whoever sits there.
 func _dolphin(n: int, t: float) -> Vector3:
 	var h := _great().motion.head_at(t)
 	var side: float = [-1.0, 1.0, -1.0][n]
+	var over := 0.0
+	for at: float in OVER[n]:
+		var x := (t - at) / LEAP
+		side *= 1.0 - 2.0 * smoothstep(-1.0, 1.0, x)
+		if absf(x) < 1.0:
+			over = 1.0 - x * x
 	var flat := Vector3(h.basis.x.x, 0, h.basis.x.z).normalized()
-	var at: Vector3 = h.origin + flat * side * (50.0 + 5.0 * n) - h.basis.z * [26.0, 34.0, 52.0][n]
-	var beat := TAU * (t / 2.5 + n * 0.37)
-	return Vector3(at.x, -2.0 + 10.5 * sin(beat), at.z)
+	var ahead := -Vector3(h.basis.z.x, 0, h.basis.z.z).normalized()
+	var at: Vector3 = h.origin + flat * side * (31.0 + 4.0 * n) + ahead * lerpf([112.0, 124.0, 101.0][n], 83.0 + 3.0 * n, over)
+	var beat := TAU * (t / 2.1 + n * 0.37)
+	var seat := (h * Vector3(0, 13.0, -69.0)).y
+	return Vector3(at.x, maxf(-1.5 + 6.5 * sin(beat) * (1.0 - over), lerpf(-1.5, seat + 6.5 + 1.5 * n, over)), at.z)
 
 
 func _beside(n: int, t: float) -> Dictionary:
@@ -212,7 +225,7 @@ func _beside(n: int, t: float) -> Dictionary:
 		return {"seen": false}
 	var at: Vector3 = _dolphin(n, t)
 	var way: Vector3 = (_dolphin(n, t + 0.04) - _dolphin(n, t - 0.04)).normalized()
-	return {"at": Transform3D(Basis.looking_at(way, Vector3.UP), at), "back": func(s: float) -> Vector3: return _dolphin(n, t - s / 85.0), "pace": 1.0, "seen": true, "still": 0.0, "low": 0.0}
+	return {"at": Transform3D(Basis.looking_at(way, Vector3.UP), at), "back": func(s: float) -> Vector3: return _dolphin(n, t - s / maxf(_great().motion.fast(t), 40.0)), "pace": 1.0, "seen": true, "still": 0.0, "low": 0.0}
 
 
 ## Where its head is and which way it looks, right now.
