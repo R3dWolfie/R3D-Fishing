@@ -109,8 +109,10 @@ func _light() -> void:
 		await _at(4, EVENING)
 		for near: bool in [false, true]:
 			_from(Vector3(-1.2, 3.0, -56), Vector3(-289, 18 if near else 12, -30), 9.5 if near else 40.0)
+			world.mood.stars.layers = 0 if near else 1       # stars are little cubes, and this looks through a spyglass
 			await wait(0.4)
 			await _snap("light_%d%s" % [n, "_near" if near else ""])
+	world.mood.stars.layers = 1
 	world.goal._apply([false, false, false, false], false)
 
 
