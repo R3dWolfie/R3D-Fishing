@@ -578,7 +578,7 @@ func _guest(v: Dictionary, s: CafeSite, done: bool, at: Vector3, delta: float) -
 			return true
 		"seating":
 			if done and v.t > 0.8:
-				if cafe.guests._player_on(s.place(v.key)):
+				if cafe.guests._player_on(s.place(v.key), s):
 					v.key = ""
 				if not s.place(v.key).is_empty():
 					cafe.guests._go(v, "party")
