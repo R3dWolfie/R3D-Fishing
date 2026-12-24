@@ -247,6 +247,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh play             # music together, kites, skipping stones; --coop with a guest who tries tricks, leaves and comes back
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
+    tools/test.sh sealife          # the shapes of the fish, a shoal that turns, the water's colours, rays and pets of the sea
     tools/test.sh reef             # reef passages and building on the sea floor
     tools/test.sh reefhome         # rooms under water: a new player, doors, chutes, towers, depth, the bell; --coop with a guest, --big measures a huge home
     tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one, --cosy two players at the same tree, chair, night place and Coconut at once, --evening two in a restaurant with its stage, the counter and the pier

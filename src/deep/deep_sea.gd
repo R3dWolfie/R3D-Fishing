@@ -320,6 +320,7 @@ func _in_squares(mesh: Mesh, mat: Material, turns: Array[Transform3D], custom: P
 func _draw_smokers(rng: RandomNumberGenerator) -> void:
 	var steam := ShaderMaterial.new()
 	steam.shader = preload("res://shaders/deep_plume.gdshader")
+	steam.render_priority = Undersea.AFTER
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 2.0
 	var turns: Array[Transform3D] = []
@@ -366,6 +367,7 @@ func _draw_well(rng: RandomNumberGenerator) -> void:
 	paper.shader = preload("res://shaders/deep_lantern.gdshader")
 	var air := ShaderMaterial.new()
 	air.shader = preload("res://shaders/deep_bubble.gdshader")
+	air.render_priority = Undersea.AFTER
 	var turns: Array[Transform3D] = []
 	var custom := PackedColorArray()
 	for m in _mine:
@@ -373,6 +375,7 @@ func _draw_well(rng: RandomNumberGenerator) -> void:
 		custom.append(Color(m.x, m.y, m.z, m.w))
 	var shine := ShaderMaterial.new()
 	shine.shader = preload("res://shaders/deep_halo.gdshader")
+	shine.render_priority = Undersea.AFTER
 	var quad := QuadMesh.new()
 	for pair: Array in [[DeepLooks.lantern(), paper], [DeepLooks.bubble(), air], [quad, shine]]:
 		var node := _many(pair[0], pair[1], turns, custom, 0.0, _well)
@@ -400,6 +403,7 @@ func _draw_well(rng: RandomNumberGenerator) -> void:
 	beam.mesh = tube
 	var pale := ShaderMaterial.new()
 	pale.shader = preload("res://shaders/deep_beam.gdshader")
+	pale.render_priority = Undersea.AFTER
 	beam.material_override = pale
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.position = Vector3(WELL.x, FLOOR + tube.height * 0.5, WELL.y)

@@ -23,7 +23,21 @@ static func wild(rough := false) -> ArrayMesh:
 	var k := MeshKit.new()
 	for i in 3:
 		strand(k, Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 0.35, 5.25 + i * 1.5, i * 2.1, false, rough)
-	return k.commit()
+	return _light(k)
+
+
+## Taller, for the kelp woods along the slopes: five strands that reach for the light.
+static func tall(rough := false) -> ArrayMesh:
+	var k := MeshKit.new()
+	for i in 5:
+		strand(k, Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (0.25 + 0.22 * i), 9.0 - i * 1.1, i * 2.4, i == 0, rough)
+	return _light(k)
+
+
+## The shader finds out itself which way a leaf faces, so its corners can be shared.
+static func _light(k: MeshKit) -> ArrayMesh:
+	k.norms.fill(Vector3.UP)
+	return FishKit.shared(k.commit())
 
 
 ## One strand from `base`, `tall` metres high. The kind that can be cut is brighter and

@@ -448,7 +448,7 @@ func _fish() -> void:
 				all += 1
 				home += int(SeaMap.zone_at(fish.home.x, fish.home.z) == f.zone and -fish.home.y >= f.depth.x and -fish.home.y <= f.depth.y)
 		check(all == int(f.lives) and home == all, "%d %s live in %s" % [all, f.name, f.zone])
-		check(FishMesh.get_mesh(kind).surface_get_array_len(0) / 3 < 9000, "%s uses %d triangles" % [f.name, FishMesh.get_mesh(kind).surface_get_array_len(0) / 3])
+		check(FishMesh.get_mesh(kind).get_faces().size() / 3 < 9000, "%s uses %d triangles" % [f.name, FishMesh.get_mesh(kind).get_faces().size() / 3])
 	check(FishNotes.where(world, FishDB.ids().find("kettlefin")) == "76 to 102 m, only in the Smoker Field", "the log says where (%s)" % FishNotes.where(world, FishDB.ids().find("kettlefin")))
 	check(FishNotes.where(world, FishDB.ids().find("wishpenny")) == "92 to 122 m, only in the Well, on glow bait", "and what it takes (%s)" % FishNotes.where(world, FishDB.ids().find("wishpenny")))
 

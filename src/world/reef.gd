@@ -8,6 +8,13 @@ const REACH := 82.0
 const MIN_REACH := 57.0
 const MAX_REACH := 111.0
 const SHAFT_SPACING := 10.0
+const SHAFTS := 4                 # by as many, for the hook glass
+const CLOSE := 62.0               # from here on a garden is drawn with fewer sides
+## Kelp woods around the home island, on the slope where it goes down. None in front of the pier.
+const WOODS := [
+	Vector2(14, -62), Vector2(20, -59), Vector2(-15, -63), Vector2(-24, -59), Vector2(31, -52), Vector2(-34, -52),
+	Vector2(43, -36), Vector2(-44, -30), Vector2(47, -8), Vector2(-52, -6), Vector2(45, 24), Vector2(-50, 27), Vector2(27, 47), Vector2(-22, 50),
+]
 const K := ReefModels.Kind
 # x, z, heading, outside span. Close neighbours share the same ridge or shelf.
 const ARCH_SITES := [
@@ -36,7 +43,7 @@ const WARM := [Color("ff9b8b"), Color("ffcc73"), Color("fc9fd2"), Color("ffaf75"
 const KELP := [Color("ffd17e"), Color("ffa583"), Color("f3a3bd"), Color("eac989"), Color("a8db87")]
 const MID := [Color("7ed8ce"), Color("b592ee"), Color("62c9b9"), Color("d296e8"), Color("99beeb")]
 const DEEP := [Color("71f4ed"), Color("ac91ff"), Color("6ce6ff"), Color("e19cf0"), Color("a1f6b1")]
-const SOFT := [K.GRASS, K.CARPET, K.PENDANT, K.STALKS, K.ANEMONE]
+const SOFT := [K.GRASS, K.CARPET, K.PENDANT, K.STALKS, K.ANEMONE, K.KELP]
 
 class Arch:
 	var at := Transform3D.IDENTITY
@@ -53,7 +60,8 @@ class Batch:
 	var turns: Array[Transform3D] = []
 	var tints := PackedColorArray()
 	var reach := PackedFloat32Array()
-	var mesh: MultiMesh
+	var tall := 0.0               # for what stands higher than its foot says
+	var meshes: Array[MultiMesh] = []
 
 var world: World
 var arches: Array[Arch] = []
@@ -74,6 +82,9 @@ func _ready() -> void:
 		_plan_picture()
 		_finish_batches()
 		_make_shafts()
+		var water := Undersea.new()
+		water.world = world
+		add_child(water)
 		world.base.child_entered_tree.connect(_base_changed)
 		world.base.child_exiting_tree.connect(_base_changed)
 		Settings.changed.connect(_settings_changed)
@@ -319,6 +330,7 @@ func _plan_picture() -> void:
 				_meadow(_flat(by), 3.4, 21)
 	for center in FEATURE_GARDENS:
 		_garden(center, 7.5, 43, true)
+	_woods()
 	for plan: Array in GARDEN_ZONES:
 		var zone := SeaMap.zone_rect(plan[0])
 		for i: int in range(plan[1]):
@@ -329,6 +341,30 @@ func _plan_picture() -> void:
 			_garden(center, radius, _rng.randi_range(14, 35))
 			if i % 3 == 0 and world.terrain.height(center.x, center.y) > -22.0:
 				_meadow(center + Vector2(cos(a), sin(a)) * radius, 5.4, 27)
+
+
+## Kelp in clumps, with fans and stones at its foot. It throws its own dice, so the gardens stay
+## where they were.
+func _woods() -> void:
+	var was := _rng.state
+	_rng.seed = SEED + 7
+	for center: Vector2 in WOODS:
+		for i in 13:
+			var at := center + Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * 5.5
+			var p := Vector3(at.x, 0, at.y)
+			p.y = _height(p)
+			var turn := _rng.randf()
+			if p.y > -4.0 or p.y < -26.0 or absf(p.x) < 9.5 and p.z < -20.0 or not _garden_ground(p):
+				continue
+			var kind: K = K.FAN if i % 5 == 1 else (K.BOULDER if i % 6 == 2 else K.KELP)
+			if kind == K.KELP:
+				# The crowns stay well under the waves, and out of the way of a boat.
+				var size := minf(lerpf(0.75, 1.25, turn), (-p.y - 1.9) / 9.2)
+				if size > 0.3:
+					_plant(kind, p - Vector3(0, 0.1, 0), size, Color.WHITE, 0.6)
+			else:
+				_plant(kind, p, lerpf(0.9, 1.45, turn), _palette(p)[int(turn * 4.99)] if kind == K.FAN else Color("b9cfb2"), _footprint(kind))
+	_rng.state = was
 
 
 func _meadow(center: Vector2, radius: float, count: int) -> void:
@@ -451,6 +487,7 @@ func _plant(kind: K, p: Vector3, size: float, tint: Color, footprint: float) -> 
 	var batch: Batch = by_kind.get(kind)
 	if batch == null:
 		batch = Batch.new()
+		batch.tall = 9.2 if kind == K.KELP else 0.0
 		by_kind[kind] = batch
 	var turn := Basis(Vector3.UP, _rng.randf() * TAU)
 	if kind in [K.CARPET, K.CLAM, K.URCHIN]:
@@ -463,6 +500,17 @@ func _plant(kind: K, p: Vector3, size: float, tint: Color, footprint: float) -> 
 		_streams.append([p, 5.6 * size])
 
 
+## One look for all stone under water.
+static var _stone: ShaderMaterial
+
+
+static func stone_look() -> ShaderMaterial:
+	if _stone == null:
+		_stone = ShaderMaterial.new()
+		_stone.shader = preload("res://shaders/sea_stone.gdshader")
+	return _stone
+
+
 static func _tile_center(tile: Vector2i) -> Vector3:
 	return Vector3((tile.x + 0.5) * TILE, 0, (tile.y + 0.5) * TILE)
 
@@ -470,7 +518,10 @@ static func _tile_center(tile: Vector2i) -> Vector3:
 func _finish_batches() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED + 2
+	var lean_rng := RandomNumberGenerator.new()
+	lean_rng.seed = SEED + 2
 	var models := {}
+	var lean := {}
 	var materials := {}
 	for kind: K in K.values():
 		var mat := ShaderMaterial.new()
@@ -480,9 +531,24 @@ func _finish_batches() -> void:
 			K.PENDANT: mat.set_shader_parameter("motion", 2)
 			K.CLAM: mat.set_shader_parameter("motion", 3)
 			K.BUBBLES: mat.set_shader_parameter("motion", 4)
+			K.FAN: mat.set_shader_parameter("lace", true)
+		# At night the soft ones shine a little, each kind in its own measure.
+		mat.set_shader_parameter("bloom", {K.ANEMONE: 1.0, K.BRANCH: 0.55, K.FAN: 0.7, K.BRAIN: 0.4, K.TABLE: 0.35, K.SPONGE: 0.25}.get(kind, 0.0))
+		mat.set_shader_parameter("mottle", 0.13 if kind == K.CARPET else 0.0)
+		mat.set_shader_parameter("shades", {K.CARPET: 0.25, K.VENT: 0.2}.get(kind, 0.45))
 		materials[kind] = mat
+		if kind == K.BOULDER:
+			mat.shader = preload("res://shaders/sea_stone.gdshader")
+			mat.set_shader_parameter("in_garden", true)
+		if kind == K.KELP:
+			mat.shader = preload("res://shaders/kelp.gdshader")
+			mat.set_shader_parameter("in_garden", true)
+			mat.set_shader_parameter("sway", 0.009)
+		if kind != K.BUBBLES:
+			Undersea.care(mat)
 		if kind != K.ARCH:
 			models[kind] = ReefModels.make(kind, rng)
+			lean[kind] = ReefModels.make(kind, lean_rng, true)
 	for tile: Vector2i in _pending:
 		var center := _tile_center(tile)
 		var batches: Dictionary = _pending[tile]
@@ -493,20 +559,20 @@ func _finish_batches() -> void:
 			for at in batch.turns:
 				low = minf(low, at.origin.y)
 				high = maxf(high, at.origin.y)
-			var node := _multimesh(models[kind], materials[kind], center, batch.turns.size(),
-				kind in SOFT, low - 3.0, high + (7.0 if kind == K.BUBBLES else 4.5))
-			batch.mesh = node.multimesh
-			node.visible = kind != K.BUBBLES          # SeaAir draws those, round ones
-			for i in batch.turns.size():
-				var at := batch.turns[i]
-				at.origin -= center
-				batch.mesh.set_instance_transform(i, at)
+			for near: bool in [true, false]:
+				var node := _multimesh((models if near else lean)[kind], materials[kind], center, batch.turns.size(),
+					kind in SOFT, low - 3.0, high + (7.0 if kind == K.BUBBLES else (12.0 if kind == K.KELP else 4.5)), 1 if near else 2)
+				batch.meshes.append(node.multimesh)
+				node.visible = kind != K.BUBBLES          # SeaAir draws those, round ones
+				for i in batch.turns.size():
+					var at := batch.turns[i]
+					at.origin -= center
+					node.multimesh.set_instance_transform(i, at)
 			_paint(batch)
 	for tile: Vector2i in _rocks:
-		var kit: MeshKit = _rocks[tile]
-		var model := kit.commit()
+		var model := FishKit.shared(ReefModels.rounded(_rocks[tile]).commit())
 		var bounds := model.get_aabb()
-		var node := _multimesh(model, materials[K.ARCH], _tile_center(tile), 1, false,
+		var node := _multimesh(model, stone_look(), _tile_center(tile), 1, false,
 			bounds.position.y, bounds.end.y)
 		var mm := node.multimesh
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
@@ -515,7 +581,7 @@ func _finish_batches() -> void:
 
 
 func _multimesh(model: Mesh, mat: Material, center: Vector3, count: int, soft: bool,
-		low: float, high: float) -> MultiMeshInstance3D:
+		low: float, high: float, tier := 0) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -529,7 +595,7 @@ func _multimesh(model: Mesh, mat: Material, center: Vector3, count: int, soft: b
 	# Keep range checks centred on the tile and leave room for wind and bubbles.
 	var edge := TILE * 0.5 + 8.0
 	node.custom_aabb = AABB(Vector3(-edge, low, -edge), Vector3(edge * 2.0, high - low, edge * 2.0))
-	Settings.draw_until(node, REACH)
+	Settings.draw_until(node, CLOSE if tier == 1 else REACH, CLOSE if tier == 2 else 0.0)
 	_limit_range(node)
 	if soft:
 		node.add_to_group("meadow")
@@ -548,11 +614,11 @@ func _make_shafts() -> void:
 	kit.tri(a, c, d, Color.WHITE)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/reef_shafts.gdshader")
-	_shafts = _multimesh(kit.commit(), mat, Vector3.ZERO, 16, false, -12.0, 0.0)
-	for z in 4:
-		for x in 4:
-			var at := Vector3((x - 1.5) * SHAFT_SPACING, -0.28, (z - 1.5) * SHAFT_SPACING)
-			_shafts.multimesh.set_instance_transform(z * 4 + x, Transform3D(Basis.IDENTITY, at))
+	_shafts = _multimesh(kit.commit(), mat, Vector3.ZERO, SHAFTS * SHAFTS, false, -18.0, 0.0)
+	for z in SHAFTS:
+		for x in SHAFTS:
+			var at := Vector3(x - (SHAFTS - 1) * 0.5, 0, z - (SHAFTS - 1) * 0.5) * SHAFT_SPACING + Vector3(0, -0.28, 0)
+			_shafts.multimesh.set_instance_transform(z * SHAFTS + x, Transform3D(Basis.IDENTITY, at))
 	_shafts.visible = false
 
 
@@ -562,9 +628,12 @@ func _process(_delta: float) -> void:
 		_shafts.visible = false
 		return
 	var at := camera.global_position
-	_shafts.visible = at.y < -0.15 and at.y > -15.0 and Clock.sun() > 0.04 and world.base.is_wet(at)
-	if _shafts.visible:
-		_shafts.position = Vector3(snappedf(at.x, SHAFT_SPACING), 0, snappedf(at.z, SHAFT_SPACING))
+	# The picture itself has its beams from the veil (Undersea). These are for the hook glass.
+	if at.y < 6.0 and HookGlass.looking:
+		# They lean the way the sun shines, but never lie down.
+		var way := -world.mood.sun.global_basis.z
+		var lean := (Vector2(way.x, way.z) / maxf(-way.y, 0.2)).limit_length(0.85)
+		(_shafts.material_override as ShaderMaterial).set_shader_parameter("slant", lean)
 
 
 func _settings_changed(key: String) -> void:
@@ -576,6 +645,11 @@ func _settings_changed(key: String) -> void:
 
 static func _limit_range(node: MultiMeshInstance3D) -> void:
 	# Even Near covers a tile corner. Far can reach at most three tile centres per axis.
+	if float(node.get_meta("far")) == CLOSE:
+		# On the light settings the simple one does for everything.
+		node.visibility_range_end = CLOSE if Settings.now.distance >= 1.0 else 0.01
+		return
+	node.visibility_range_begin = CLOSE if Settings.now.distance >= 1.0 and node.get_meta("near") > 0.0 else 0.0
 	node.visibility_range_end = clampf(node.visibility_range_end, MIN_REACH, MAX_REACH)
 
 
@@ -613,9 +687,10 @@ func _paint(batch: Batch, near := PackedVector2Array()) -> void:
 		if not near.is_empty() and not _close_to(Vector2(at.x, at.z), near, 7.0 + batch.reach[i]):
 			continue
 		var color := batch.tints[i]
-		color.a = float(covered(at, batch.reach[i]))
+		color.a = float(covered(at, batch.reach[i]) or batch.tall > 0.0 and world.base.reef.sea.hides(at, 1.0, batch.tall * batch.turns[i].basis.y.length()))
 		batch.tints[i] = color
-		batch.mesh.set_instance_custom_data(i, color)
+		for mesh in batch.meshes:
+			mesh.set_instance_custom_data(i, color)
 
 
 static func _close_to(at: Vector2, spots: PackedVector2Array, reach: float) -> bool:

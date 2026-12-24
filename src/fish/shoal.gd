@@ -64,12 +64,20 @@ var _hook_was := {}              # peer -> hook depth at the last look
 var _next_id := 1
 var _snap_left := 0.0
 var _lure_left := 0.0
+var _scare_left := 0.0
 var _follow_left := 1.0
 var landings := {}               # peer -> [fish id, world time the pass ends]
 var _requests := {}
 var _host_time := 0.0
 var clean_catch := false
 var _respawns: Array = []        # [{species, school, left}]
+
+
+func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		# The fine shapes while the world loads: each takes a few frames, too long when you swim up to one.
+		for species in FishDB.LIST.size():
+			FishMesh.get_mesh(species)
 
 
 func start() -> void:
@@ -189,11 +197,7 @@ func _physics_process(delta: float) -> void:
 	if not Net.active or not multiplayer.is_server():
 		return
 	_host_time += delta
-	for s: Dictionary in _schools:
-		s.left -= delta
-		if s.left <= 0.0:
-			s.left = rng.randf_range(3.0, 7.0)
-			s.goal = _wander(s.home, 0)
+	_lead_schools(delta)
 	_lure_left -= delta
 	if _lure_left <= 0.0:
 		_lure_left = 0.5
@@ -230,6 +234,8 @@ func _rest_far() -> void:
 	far *= far
 	# With the hook glass open there's a second eye by our hook.
 	var second := world.me.hook if HookGlass.looking else Vector3.INF
+	var wet := world.mood.depth > 0.0 and not HookGlass.looking
+	var reach := FishLook.NEAR if float(Settings.now.get("distance", 1.0)) >= 1.0 else FishLook.NEAR_LIGHT
 	for v: FishView in views.values():
 		var d := v.position.distance_squared_to(eye)
 		if second.is_finite():
@@ -240,6 +246,9 @@ func _rest_far() -> void:
 		if not near:
 			v.position = v.target
 		v.stride = 1 if v.pinned or d < 400.0 else (2 if d < 2025.0 else 4)
+		var by := d < reach * reach
+		if not v.suits(by, wet):
+			v.come_close(by, wet)
 
 
 ## Fish nobody is near move house to where somebody is.
@@ -278,9 +287,57 @@ func _follow_players() -> void:
 			if home != Vector3.INF:
 				s.home = home
 				s.goal = home
+				s.at = home
+				s.vel = Vector3.ZERO
 				for f: Fish in fish.values():
 					if f.school >= 0 and _schools[f.school] == s and f.mode == Mode.SWIM:
 						f.pos = home + f.offset
+
+
+## A school has a middle that swims, and everybody keeps their place around it: so they all
+## turn at the same moment, like one animal.
+func _lead_schools(delta: float) -> void:
+	_scare_left -= delta
+	var look := _scare_left <= 0.0
+	if look:
+		_scare_left = 0.4
+	for s: Dictionary in _schools:
+		s.left -= delta
+		s.hurry = move_toward(float(s.get("hurry", 0.0)), 0.0, delta * 0.45)
+		if s.left <= 0.0:
+			s.left = rng.randf_range(3.0, 7.0)
+			s.goal = _wander(s.home, 0)
+		var at: Vector3 = s.get("at", s.home)
+		if look:
+			for b in world.sealife.beasts:
+				# Something big comes by: off, all of them.
+				if b.node.visible and b.node.position.distance_squared_to(at) < (3.5 + b.span() * 0.5) ** 2:
+					_turn_school(s, b.node.position)
+					break
+		var to: Vector3 = (s.goal as Vector3) - at
+		var pace := float(FishDB.get_species(0).speed) * (0.5 + 1.1 * float(s.hurry))
+		var want := to.normalized() * pace * clampf(to.length(), 0.1, 1.0)
+		s.vel = (s.get("vel", Vector3.ZERO) as Vector3).lerp(want, 1.0 - exp(-(1.7 + 4.0 * float(s.hurry)) * delta))
+		s.at = at + s.vel * delta
+
+
+## The whole school turns away from there.
+func _turn_school(s: Dictionary, from: Vector3) -> void:
+	if float(s.get("hurry", 0.0)) > 0.55:
+		return                       # already on their way
+	var at: Vector3 = s.get("at", s.home)
+	var away := (at - from) * Vector3(1.0, 0.25, 1.0)
+	if away.length() < 0.1:
+		away = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1))
+	var goal := at + away.normalized() * 9.0
+	var ground := world.terrain.height(goal.x, goal.z)
+	if ground > -2.6:
+		goal = s.home
+	else:
+		goal.y = clampf(goal.y, ground + 1.2, -1.2)
+	s.goal = goal
+	s.left = 3.2
+	s.hurry = 1.0
 
 
 func _wander(home: Vector3, species: int) -> Vector3:
@@ -381,6 +438,8 @@ func _flee(f: Fish, from: Vector3) -> void:
 	f.mode = Mode.FLEE
 	f.peer = 0
 	f.timer = 2.5
+	if f.school >= 0:
+		_turn_school(_schools[f.school], from)
 	if f.isle >= 0:
 		f.goal = _wander(f.home, f.species)
 		return
@@ -395,6 +454,8 @@ func _flee(f: Fish, from: Vector3) -> void:
 func _step(f: Fish, delta: float) -> void:
 	var s := FishDB.get_species(f.species)
 	var speed: float = s.speed
+	var along := Vector3.ZERO        # with its school
+	var nimble := 2.5
 	var p: Player = world.players.get(f.peer)
 	if f.mode in [Mode.LURED, Mode.NIBBLE, Mode.BITE] and (p == null or p.line == Player.Line.NONE):
 		_flee(f, p.hook if p != null else f.pos)
@@ -415,12 +476,21 @@ func _step(f: Fish, delta: float) -> void:
 			return
 		Mode.SWIM:
 			f.goal_left -= delta
-			if f.school >= 0:
-				f.goal = _schools[f.school].goal + f.offset
-			elif f.goal_left <= 0.0 or f.pos.distance_to(f.goal) < 1.0:
-				f.goal_left = rng.randf_range(4.0, 10.0)
-				f.goal = _wander(f.home, f.species)
 			speed *= 0.5
+			if f.school >= 0:
+				var mates: Dictionary = _schools[f.school]
+				f.goal = (mates.get("at", mates.home) as Vector3) + f.offset
+				along = mates.get("vel", Vector3.ZERO)
+				nimble = 5.0
+			else:
+				if f.goal_left <= 0.0 or f.pos.distance_to(f.goal) < 1.0:
+					f.goal_left = rng.randf_range(4.0, 10.0)
+					f.goal = _wander(f.home, f.species)
+					_see_a_light(f)
+				# Small ones are nervous: a dart, and a rest. Big ones take their time.
+				var small := 1.0 - smoothstep(0.7, 1.4, float(s.length))
+				speed *= lerpf(0.9, 0.72 + 1.3 * smoothstep(0.72, 1.0, sin(_host_time * 1.3 + f.id * 2.4)), small)
+				nimble = lerpf(1.7, 3.2, small)
 			for d: Player in world.players.values():
 				if d.swimming and d.global_position.distance_to(f.pos) < 2.6:
 					_flee(f, d.global_position)
@@ -470,7 +540,9 @@ func _step(f: Fish, delta: float) -> void:
 				f.goal_left = 0.0
 	var to := f.goal - f.pos
 	var want := to.normalized() * speed * clampf(to.length(), 0.15, 1.0)
-	f.vel = f.vel.lerp(want, 1.0 - exp(-2.5 * delta))
+	if along != Vector3.ZERO:
+		want = (along + to * 1.3).limit_length(speed * 3.4)
+	f.vel = f.vel.lerp(want, 1.0 - exp(-nimble * delta))
 	if s.get("cave", false):
 		var next := f.pos + f.vel * delta
 		if world.caves.value(next) < -0.45 and world.base.is_wet(next + Vector3(0, 0.4, 0)):
@@ -508,6 +580,18 @@ func _step(f: Fish, delta: float) -> void:
 	if f.pos.y < ground:
 		f.pos.y = lerpf(f.pos.y, ground, 1.0 - exp(-10.0 * delta))
 	f.pos.y = minf(f.pos.y, -0.6)
+
+
+## A diver's lamp in the dark is worth a look, from where you can still get away.
+func _see_a_light(f: Fish) -> void:
+	if f.isle >= 0 or f.pos.y > -9.0 and not Clock.is_night() or rng.randf() > 0.45:
+		return
+	for d: Player in world.players.values():
+		if d.swimming and d.lamp and d.global_position.distance_squared_to(f.pos) < 100.0:
+			var spot := d.eye() + d.look_basis() * Vector3(rng.randf_range(-1.6, 1.6), rng.randf_range(-0.6, 0.8), -4.4)
+			if spot.y > world.terrain.height(spot.x, spot.z) + 0.8 and spot.y < -1.0:
+				f.goal = spot
+			return
 
 
 func _send_snapshot() -> void:

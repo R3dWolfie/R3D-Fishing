@@ -59,6 +59,7 @@ func _ready() -> void:
 	var ball := Soft.new()
 	ball.ball(Vector3.ZERO, Vector3.ONE, Color.WHITE, Basis.IDENTITY, 6)
 	_air = _many(ball.commit(), BUBBLES, preload("res://shaders/reef_bubbles.gdshader"), false)
+	_air.material_override.render_priority = Undersea.AFTER
 	var card := QuadMesh.new()
 	card.size = Vector2(2, 2)
 	_halo = _many(card, HALOS, preload("res://shaders/reef_halo.gdshader"), false)

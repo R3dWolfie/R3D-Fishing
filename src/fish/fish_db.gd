@@ -25,7 +25,7 @@ static var LIST := [
 		"id": "noodle_eel", "name": "Noodle Eel", "depth": Vector2(18, 36), "count": 10, "school": false, "glow": false,
 		"stamina": 1.07, "habits": ["left", "dive", "right", "circle", "circle"],
 		"weight": Vector2(3.0, 11.0), "value": Vector2(40, 70), "speed": 2.9, "strength": 1.25,
-		"length": 2.2, "top": Color("4f8f5b"), "belly": Color("cfe39a"), "fin": Color("2f6650"), "sway": 0.16,
+		"length": 2.2, "top": Color("4f8f5b"), "belly": Color("cfe39a"), "fin": Color("2f6650"), "sway": 0.10, "coils": 9.5,
 	},
 	{
 		"id": "lantern_gob", "name": "Lantern Gob", "depth": Vector2(32, 48), "count": 8, "school": false, "glow": true,

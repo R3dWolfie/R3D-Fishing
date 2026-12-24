@@ -419,15 +419,15 @@ static func _mesh(kind: String) -> ArrayMesh:
 				k.part = i + 1.0
 				k.rod(Vector3(0, y, 0), Vector3(0, y + 2.1, 0), 1.75 - i * 0.36, 0.04, 8, Color("3f7a52").lerp(Color("5c9c63"), i / 4.0))
 		"boulder":
-			k.blob(Vector3(0, 0.45, 0), Vector3(1.15, 0.95, 1.0), Color("8b8990"), 4, 6, 0.16, rng)
-			k.blob(Vector3(0.8, 0.15, 0.5), Vector3(0.5, 0.45, 0.45), Color("7d7a80"), 4, 5, 0.1, rng)
+			k.blob(Vector3(0, 0.45, 0), Vector3(1.15, 0.95, 1.0), Color("8b8990"), 6, 10, 0.08, rng)
+			k.blob(Vector3(0.8, 0.15, 0.5), Vector3(0.5, 0.45, 0.45), Color("7d7a80"), 5, 8, 0.07, rng)
 		"copper":
-			k.blob(Vector3(0, 0.3, 0), Vector3(0.85, 0.65, 0.75), Color("5d6876"), 4, 6, 0.14, rng)
+			k.blob(Vector3(0, 0.3, 0), Vector3(0.85, 0.65, 0.75), Color("5d6876"), 6, 10, 0.07, rng)
 			for i in 7:
 				var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.2, 1), rng.randf_range(-1, 1)).normalized()
-				k.box(Vector3(0, 0.3, 0) + d * Vector3(0.78, 0.6, 0.7), Vector3.ONE * rng.randf_range(0.18, 0.3), MeshKit.glow(Color("f09a58"), 0.18), Basis(d.cross(Vector3.UP).normalized(), 0.8))
+				k.box(Vector3(0, 0.3, 0) + d * Vector3(0.87, 0.67, 0.78), Vector3.ONE * rng.randf_range(0.18, 0.3), MeshKit.glow(Color("f09a58"), 0.18), Basis(d.cross(Vector3.UP).normalized(), 0.8))
 		"crystal":
-			k.blob(Vector3(0, 0.0, 0), Vector3(0.6, 0.25, 0.55), Color("5d6876"), 4, 6, 0.12, rng)
+			k.blob(Vector3(0, 0.0, 0), Vector3(0.6, 0.25, 0.55), Color("5d6876"), 5, 9, 0.07, rng)
 			for i in 7:
 				var a := i * 0.95
 				var lean := Vector3(cos(a), 0, sin(a)) * (0.14 + 0.05 * (i % 3)) * minf(i, 1.0)
@@ -463,6 +463,8 @@ static func _mesh(kind: String) -> ArrayMesh:
 		"sandpile":
 			k.rod(Vector3(0, -0.1, 0), Vector3(0, 0.3, 0), 0.85, 0.12, 8, Color("fbeec4"))
 			k.rod(Vector3(0.6, -0.1, 0.3), Vector3(0.6, 0.15, 0.3), 0.45, 0.08, 7, Color("f3dfa8"))
+	if kind in ["boulder", "copper", "crystal"]:
+		k.soften(0.9)                    # stone is round here, what sticks in it keeps its edges
 	return k.commit()
 
 

@@ -313,6 +313,7 @@ func paws(view: Paws, who: Player, want: Array[Vector3], sure: Array) -> void:
 	landing.paws(want)
 	gestures.paws(view, who, want, sure)
 	sweet.paws(view, who, want, sure)
+	LandedFish.paws(who, want, sure)
 
 
 ## Somebody landed a fish: everyone hears it from the host and sees it held up.

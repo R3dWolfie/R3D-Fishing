@@ -1316,7 +1316,7 @@ func _process(delta: float) -> void:
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_grip.scale = Vector3.ONE * _elbow_room
 		_camera(delta)
-		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)

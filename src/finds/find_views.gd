@@ -175,8 +175,7 @@ func _fish(v: View) -> void:
 	var current := {}
 	var names := FishDB.ids()
 	if _silk == null:
-		_silk = ShaderMaterial.new()
-		_silk.shader = preload("res://shaders/fish.gdshader")
+		_silk = FishLook.skin()
 	for f: Dictionary in v.r.fish:
 		var loc := Vector2(f.u, f.y)
 		current[loc] = true

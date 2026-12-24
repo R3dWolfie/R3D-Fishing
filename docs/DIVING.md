@@ -14,6 +14,18 @@ Open **Ideas → Gear** to learn the diving recipes. Once you make a piece of ge
 
 Make a **swim ring** at a workbench without buying an idea. The Gear page has flippers, and better tanks, hand lamps, suits and foraging nets.
 
+## Who swims there
+
+Every kind has a shape of its own, so you can tell from ten metres off who it is. Small ones dart about, big ones take their time. A shoal turns like one animal, and its silver flashes when it does. Swim up to one and it's off, and so it is when a manta or the whale comes by.
+
+They look at your hook when it's near, at the lamp you flick, and at you. In the dark some come over to see what your lamp is.
+
+![Sprats going by over the slope](sea/shoal.webp)
+
+The water gets its light from above. Near the top it runs over the sand and over the backs of the fish. It's gone by 20 m, and further down there's only blue, then ink, and whatever glows. Corals shine a little at night.
+
+How the fish are made is in `src/fish/fish_kit.gd` and `src/fish/bay_fish.gd`, how they move in `src/fish/fish_view.gd`, the big shoals that only pass by in `src/world/silver.gd`, and the colours of the water in `src/world/undersea.gd`. New pictures of all of it, always from the same places: `tools/shots.sh /folder undersea`.
+
 ## Find your way
 
 The **dive mask** clears the haze in water. Nearby ore, kelp and other finds catch a little glint. The **snorkel** lets you breathe with your eyes just underwater as long as its tip reaches air. The cork shuts it when you dive deeper.

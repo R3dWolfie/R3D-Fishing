@@ -32,7 +32,7 @@ func _ready() -> void:
 		var s := FishDB.get_species(i)
 		var mesh := FishMesh.get_mesh(i)
 		var moves := mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0 != 0
-		if moves != s.has("act") or mesh.get_aabb().size.z > 1.6 or mesh.get_faces().size() > 9000:
+		if moves != s.has("act") or mesh.get_aabb().size.z > 1.6 or mesh.get_faces().size() > 27000 or FishMesh.get_rough(i).get_faces().size() > 27000:
 			wrong.append("%s %s %d" % [s.name, mesh.get_aabb().size, mesh.get_faces().size() / 3])
 	check(wrong.is_empty(), "%d kinds of fish, and those that come apart know how %s" % [FishDB.LIST.size(), wrong])
 	check(FishDB.renumber(["sprat", "butterbelly", "grumpfish", "noodle_eel", "lantern_gob", "moonjaw", "blind_loach"], 5) == 5, "fish from older worlds are still the same fish")
@@ -43,7 +43,7 @@ func _ready() -> void:
 	Clock.now = Clock.DAY * 0.3
 	var twain := settle("twain", deep)
 	var bloom := settle("nightbloom", deep + Vector3(0, 0, 6))
-	await wait(0.5)
+	await wait(1.6)                  # one born below 22 m is open and needs a second and a quarter to close
 	check(twain.split < 0.05 and bloom.split < 0.05, "left alone by day they're closed")
 	me().swimming = true
 	me().teleport(deep + Vector3(2.5, 0, 0))

@@ -277,6 +277,7 @@ static func bubbles(root: Node3D, height: float, spread: float) -> MeshInstance3
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://src/diving/dive_bubbles.gdshader")
+	mat.render_priority = Undersea.AFTER
 	mat.set_shader_parameter("rise", height)
 	mat.set_shader_parameter("spread", spread)
 	mesh.material_override = mat

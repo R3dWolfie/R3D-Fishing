@@ -23,6 +23,17 @@ func _ready() -> void:
 		n += dressed(animal, {})
 	for id: String in Wardrobe.CLOTHES:
 		n += dressed("cat", {Wardrobe.CLOTHES[id].slot: [id, 3]})
+	# Fish, corals and stones, which aren't drawn without a screen. Sea grass and kelp are
+	# left out: their leaves all look up on purpose, to catch the light.
+	for i in FishDB.LIST.size():
+		n += look("fish %s" % FishDB.get_species(i).id, FishMesh.get_mesh(i))
+	for kind: ReefModels.Kind in ReefModels.Kind.values():
+		if not kind in [ReefModels.Kind.GRASS, ReefModels.Kind.KELP, ReefModels.Kind.ARCH]:
+			n += look("reef %d" % kind, ReefModels.make(kind, RandomNumberGenerator.new()))
+	for i in 3:
+		n += look("sea stone %d" % i, ReefModels.stone(i))
+	for kind: String in ["manta", "turtle", "whale"]:
+		n += look(kind, Sealife.mesh_of(kind))
 	# And everything that is out there on the first morning.
 	Net.play_solo()
 	await wait(2.0)

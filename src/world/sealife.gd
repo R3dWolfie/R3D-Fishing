@@ -62,6 +62,7 @@ var world: World
 var beasts: Array[Beast] = []
 var gone: Dictionary = {}
 var routes := RayRoutes.new()
+var silver: Silver                # the big shoals, only where there's a picture
 var _swarms: Array[MultiMeshInstance3D] = []
 var _rng := RandomNumberGenerator.new()
 var _song_left := 20.0
@@ -119,6 +120,9 @@ func _ready() -> void:
 	if _shown:
 		_jellies()
 		_clouds()
+		silver = Silver.new()
+		silver.life = self
+		add_child(silver)
 
 
 ## Called when islands have come up, before anybody swims there.
@@ -128,6 +132,8 @@ func land_changed() -> void:
 	routes.land_changed()
 	_walk_rounds()
 	_spread_out()
+	if silver != null:
+		silver.land_changed()
 	for i in range(STING_START, beasts.size()):
 		beasts[i].sting.setup(routes, i - STING_START)
 	_sample(Clock.now)
@@ -204,10 +210,7 @@ func draw_distance(b: Beast) -> float:
 
 
 static func skin() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/fish.gdshader")
-	m.set_shader_parameter("glow_strength", 2.2)
-	return m
+	return FishLook.skin(2.2)
 
 
 # ------------------------------------------------------------------ ways
@@ -594,6 +597,7 @@ func _spots(zone: Array, n: int, low: float, high: float) -> Array[Vector3]:
 func _jellies() -> void:
 	var kit := MeshKit.new()
 	_jelly(kit)
+	kit.soften(0.9)
 	var mesh := kit.commit()
 	for plan: Array in [[[0, -105, 80, 40], 16, -34.0, -9.0, Color("ffb7d8")], [[-165, -250, 100, 80], 18, -45.0, -14.0, Color("b9a7ff")], [[10, -395, 70, 60], 16, -130.0, -30.0, Color("7dffe0")], [[245, -285, 100, 90], 16, -70.0, -20.0, Color("ffc98a")], [[10, 165, 180, 110], 10, -12.0, -5.0, Color("d9f3ff")]]:
 		var spots := _spots(plan[0], plan[1], plan[2], plan[3])
@@ -678,7 +682,7 @@ static var _made := {}
 static func mesh_of(kind: String, body := 0, lights := -1) -> ArrayMesh:
 	var key := "%s:%d:%d" % [kind, body, lights]
 	if not _made.has(key):
-		var k := MeshKit.new()
+		var k := FishKit.new()
 		match kind:
 			"manta": _manta(k, body, lights)
 			"turtle":
@@ -761,8 +765,15 @@ static func _turtle(k: MeshKit, body: int, lights: int) -> void:
 			if lights >= 0 and ring == 2:
 				k.blob(at + n_ * 0.018, Vector3(0.018, 0.008, 0.018), MeshKit.glow(Companion.LIGHTS[lights], 0.65), 3, 6)
 	k.blob(Vector3(0, -0.04, 0.05), Vector3(0.27, 0.07, 0.35), Color("f1e6b4"), 4, 10)
-	k.rod(Vector3(0, 0.0, -0.28), Vector3(0, 0.035, -0.42), 0.075, 0.065, 7, skin)
-	k.blob(Vector3(0, 0.045, -0.47), Vector3(0.082, 0.072, 0.1), skin.lightened(0.06), 5, 9)
+	var neck := MeshKit.new()
+	neck.rod(Vector3(0, 0.0, -0.28), Vector3(0, 0.035, -0.42), 0.075, 0.065, 11, skin, false)
+	neck.blob(Vector3(0, 0.045, -0.47), Vector3(0.082, 0.072, 0.1), skin.lightened(0.06), 8, 14)
+	neck.soften(1.2)
+	for i in range(0, neck.verts.size(), 3):
+		var from := k.verts.size()
+		k.tri(neck.verts[i], neck.verts[i + 1], neck.verts[i + 2], neck.cols[i])
+		for j in 3:
+			k.norms[from + j] = neck.norms[i + j]
 	k.rod(Vector3(0, 0.03, -0.55), Vector3(0, 0.015, -0.59), 0.035, 0.012, 6, Color("d9c98a"))
 	k.part = 0.99
 	FishMesh.eye(k, Vector3(0.062, 0.065, -0.5), Vector3(1, 0.2, -0.5), 0.026, Color("5b3a22"), skin.darkened(0.25), 0.0)
@@ -770,22 +781,40 @@ static func _turtle(k: MeshKit, body: int, lights: int) -> void:
 	var edge := Color("c9dba0")
 	FishMesh.blades(k, Vector3(0.2, 0.0, -0.22), Vector3(0.24, -0.01, -0.06), Vector3(0.68, 0.02, 0.08), Vector3(0.06, 0.02, -0.16), skin, edge, 6)
 	FishMesh.blades(k, Vector3(0.17, -0.01, 0.3), Vector3(0.11, -0.01, 0.38), Vector3(0.32, -0.01, 0.56), Vector3(0.05, 0.0, 0.0), skin, edge, 4)
+	if k is FishKit:
+		(k as FishKit).gloss(0)
+		(k as FishKit).leather(0)
 
 
-static func _whale(k: MeshKit) -> void:
+static func _whale(k: FishKit) -> void:
 	var back := Color("35546e")
-	var rings := FishMesh.smooth([[-0.5, 0.03, 0.05, -0.01], [-0.44, 0.075, 0.085, 0.0], [-0.3, 0.12, 0.115, 0.0], [-0.1, 0.125, 0.12, 0.0], [0.12, 0.09, 0.085, 0.005], [0.32, 0.04, 0.035, 0.015], [0.44, 0.018, 0.02, 0.02]], 2)
-	FishMesh.skin(k, rings, 12, func(t: float, h: float) -> Color:
-		if h < -0.3 and t < 0.6:
-			return Color("dbe6ea") if int(t * 60.0) % 2 else Color("c3d2da")
-		return back.lightened(0.06) if h > 0.7 else back)
-	FishMesh.blades(k, Vector3(0.1, -0.05, -0.2), Vector3(0.1, -0.06, -0.1), Vector3(0.34, -0.14, 0.04), Vector3(0.05, 0.02, -0.05), back.darkened(0.08), Color("dbe6ea"), 5)
-	FishMesh.blades(k, Vector3(0.01, 0.02, 0.41), Vector3(0.01, 0.02, 0.45), Vector3(0.17, 0.02, 0.54), Vector3(0.03, 0.0, -0.03), back, back.lightened(0.2), 5)
-	FishMesh.blade(k, Vector3(0, 0.1, 0.1), Vector3(0, 0.075, 0.18), Vector3(0, 0.14, 0.21), Vector3.ZERO, back, back.lightened(0.1), 2)
-	FishMesh.eye(k, Vector3(0.093, -0.02, -0.36), Vector3(1, 0.0, -0.2), 0.011, Color("e8c67a"), back.darkened(0.3), 0.2)
+	var pale := Color("dbe6ea")
+	var rings := FishMesh.smooth([[-0.5, 0.035, 0.055, -0.01], [-0.44, 0.085, 0.095, 0.0], [-0.3, 0.128, 0.124, 0.0], [-0.1, 0.132, 0.128, 0.0], [0.12, 0.095, 0.09, 0.005], [0.32, 0.042, 0.036, 0.015], [0.44, 0.018, 0.02, 0.02]], 4)
+	k.skin(rings, 28, func(t: float, h: float) -> Color:
+		var c := pale.lerp(back, smoothstep(-0.52, -0.12, h + 0.55 * smoothstep(0.45, 0.8, t)))
+		return c.lerp(back.darkened(0.22), smoothstep(0.35, 1.0, h)), 0.0)
+	# Long folds down the throat, and barnacles where they like to sit.
+	for i in 9:
+		var a := -PI / 2 + (i - 4) * 0.17
+		var fold: Array = []
+		var thin: Array = []
+		for j in 9:
+			fold.append(FishMesh.on_skin(rings, -0.445 + j * (0.052 - absf(i - 4) * 0.004), a, -0.0004))
+			thin.append(0.0026 * sin(PI * (j + 0.6) / 9.2))
+		k.tube(fold, thin, Color("9fb6c2"), 4)
+	for i in 14:
+		var at := FishMesh.on_skin(rings, [-0.47, -0.45, -0.3, -0.12][i % 4] + 0.012 * sin(i * 2.7), 0.35 + 0.16 * (i % 7), 0.0) * Vector3(1.0 if i % 2 else -1.0, 1, 1)
+		k.lump(at, Vector3.ONE * (0.005 + 0.002 * (i % 3)), Color("c9d2cf"), Color(0, 0, 0, 0), Basis.IDENTITY, 4)
+	k.webs([Vector3(0.115, -0.05, -0.23), Vector3(0.12, -0.06, -0.13)], [Vector3(0.22, -0.10, -0.16), Vector3(0.36, -0.15, 0.00), Vector3(0.34, -0.155, 0.045), Vector3(0.21, -0.11, -0.02)], back.darkened(0.08), pale, 5.0, Vector3(0, 0.012, 0), 10, 5)
+	k.webs([Vector3(0.008, 0.02, 0.415), Vector3(0.008, 0.02, 0.45)], [Vector3(0.10, 0.025, 0.43), Vector3(0.18, 0.03, 0.515), Vector3(0.10, 0.02, 0.505), Vector3(0.012, 0.02, 0.485)], back, back.lightened(0.15), 6.0, Vector3.ZERO, 11, 5)
+	FishMesh.blade(k, Vector3(0, 0.095, 0.09), Vector3(0, 0.07, 0.18), Vector3(0, 0.135, 0.205), Vector3.ZERO, back, back.lightened(0.1), 2)
+	# A calm eye low on the side, and the line of its mouth.
+	k.eyes(Vector3(0.104, -0.024, -0.355), Vector3(1, 0.05, -0.15), 0.0125, Color("e8c67a"), 0.2)
+	for s: float in [-1.0, 1.0]:
+		k.tube([Vector3(0.004 * s, -0.012, -0.512), Vector3(0.058 * s, -0.016, -0.488), Vector3(0.093 * s, -0.028, -0.435), Vector3(0.108 * s, -0.046, -0.375)], [0.002, 0.003, 0.003, 0.001], back.darkened(0.45), 5)
 	var light := MeshKit.glow(Color("a9e8ff"), 0.7)
-	for i in 7:
-		FishMesh.dots(k, rings, [[-0.28 + i * 0.07, 0.35 + 0.12 * sin(i * 1.7)]], 0.012, light)
+	for i in 9:
+		BayFish.spots(k, rings, [[-0.28 + i * 0.06, 0.35 + 0.12 * sin(i * 1.7), 1.0 - 0.06 * i]], 0.0065, light)
 
 
 static func _jelly(k: MeshKit) -> void:

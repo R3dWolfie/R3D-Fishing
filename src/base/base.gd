@@ -156,8 +156,7 @@ func _ready() -> void:
 	_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_tank_glass = _glass.duplicate()
 	_tank_glass.albedo_color = Color(0.5, 0.88, 0.98, 0.2)
-	_swim = ShaderMaterial.new()
-	_swim.shader = preload("res://shaders/fish.gdshader")
+	_swim = FishLook.skin()
 	_clear_slots()
 
 
@@ -3266,9 +3265,11 @@ func _dress(p: Piece) -> void:
 				p.parts.erase("fish")
 			p.parts.words.text = "Catch something great"
 			if d.get("species", -1) >= 0:
-				var f := _mesh(p.node, FishMesh.get_mesh(int(d.species)))
-				f.scale = Vector3.ONE * (0.85 if int(d.species) not in [3, 5] else 1.02)
-				f.position = Vector3(0, 1.7, 0.16)
+				var f := _mesh(p.node, FishMesh.get_mesh(int(d.species)), _swim)
+				# On the board and off the words, however tall it is.
+				var tall := f.mesh.get_aabb()
+				f.scale = Vector3.ONE * minf(0.85 if int(d.species) not in [3, 5] else 1.02, 0.64 / tall.size.y)
+				f.position = Vector3(0, 1.74 - tall.get_center().y * f.scale.y, 0.16)
 				f.rotation.y = PI / 2
 				p.parts["fish"] = f
 				p.parts.words.text = "%s, %s   %s" % [FishDB.LIST[int(d.species)].name, Hud.kilos(d.weight), d.get("who", "")]
@@ -3292,7 +3293,7 @@ func _dress(p: Piece) -> void:
 		"figurine":
 			if p.parts.has("fish"):
 				p.parts.fish.queue_free()
-			var fish := _mesh(p.node, FishMesh.get_mesh(clampi(int(d.get("species", 0)), 0, FishDB.LIST.size() - 1)))
+			var fish := _mesh(p.node, FishMesh.get_mesh(clampi(int(d.get("species", 0)), 0, FishDB.LIST.size() - 1)), _swim)
 			fish.scale = Vector3.ONE * 0.42
 			fish.position = Vector3(0, 0.33, 0)
 			fish.rotation.y = PI / 2
@@ -3322,7 +3323,7 @@ func _dress(p: Piece) -> void:
 			for c in pen.get_children():
 				c.queue_free()
 			for i in d.get("fish", []).size():
-				var f := _mesh(pen, FishMesh.get_mesh(d.fish[i].species))
+				var f := _mesh(pen, FishMesh.get_mesh(d.fish[i].species), _swim)
 				f.scale = Vector3.ONE * 0.4
 				f.position = Vector3(-0.2 + 0.4 * (i % 2), 0.3 + 0.18 * (i / 2), -0.15 + 0.3 * (i % 2))
 				f.rotation.y = i * 1.4

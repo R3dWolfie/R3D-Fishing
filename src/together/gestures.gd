@@ -524,8 +524,9 @@ func _hold_fish(p: Player, critter: Critter) -> void:
 	if it[3] == null:
 		var node := MeshInstance3D.new()
 		node.mesh = FishMesh.get_mesh(it[0])
-		node.material_override = Scenery.material()
+		node.material_override = FishLook.wild(true)
 		critter.add_child(node)
+		FishMesh.animate(node, it[0])
 		it[3] = node
 	var show: MeshInstance3D = it[3]
 	var left := float(it[2]) - Clock.now
@@ -534,5 +535,6 @@ func _hold_fish(p: Player, critter: Critter) -> void:
 	var long := maxf(box.get_longest_axis_size(), 0.1)
 	var size := clampf(float(FishDB.get_species(it[0]).length) * FishDB.scale_of(it[0], it[1]), 0.30 / long, 1.9 / long)
 	show.scale = Vector3.ONE * maxf(size * grow, 0.001)
+	show.set_instance_shader_parameter("swim_phase", Clock.now * 15.0)
 	show.rotation = Vector3(0.0, PI * 0.5 + 0.12 * sin(Clock.now * 9.0), 0.10 * sin(Clock.now * 7.0))
 	show.position = Vector3(0, 1.60 - box.position.y * size * 0.6 + 0.03 * sin(Clock.now * 6.0), -0.08)
