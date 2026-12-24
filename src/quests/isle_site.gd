@@ -45,6 +45,7 @@ var resources: Array[Vector3] = []
 var resource_meshes: Array[MeshInstance3D] = []
 var plot_mark: MeshInstance3D
 var actor: IsleResident
+var note: IsleNote                 # on the front door while they're out for a meal
 var blockers: Array[Vector4] = []
 
 
@@ -82,6 +83,9 @@ func setup() -> void:
 	actor.site = self
 	add_child(actor)
 	IsleModels.dress(self)
+	if not Net.dedicated:
+		note = IsleNote.on_door(self)
+		add_child(note)
 
 
 func ground(by: Vector2) -> Vector3:

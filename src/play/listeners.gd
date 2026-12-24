@@ -98,7 +98,7 @@ func pose(delta: float) -> void:
 		for actor: NeighbourActor in world.neighbours.actors.values():
 			if actor.visible and actor.critter != null and not actor.plan.is_empty():
 				_villager(actor.critter, actor.position, actor.plan.job, absi(int(hash(actor.who))) % 7, delta)
-		for guest: NeighbourActor in world.cafe.view.actors.values():
+		for guest: NeighbourActor in world.cafe.view.actors.values() + world.bay.folk.actors.values():       # and on the edge of the pier
 			if guest.visible and guest.critter != null and not guest.plan.is_empty() and guest.critter.sitting:
 				_villager(guest.critter, guest.position, guest.plan.job, absi(int(hash(guest.who))) % 7, delta)
 		for swimmer: NeighbourActor in world.scoop.view.actors.values():       # the queue at the ice cream counter

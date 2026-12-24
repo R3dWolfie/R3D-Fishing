@@ -191,7 +191,8 @@ func _fresh() -> void:
 	# On the board, by itself.
 	await wait(0.3)
 	await _look_at(_piece("board"), Vector3(0, CafeLooks.LINE_TOP, 0.1), 1.6)
-	check(_words().contains("Catch of the day, caught by Hazel today. 2 plates of it"), "the board has a hook beside it (%s)" % _words())
+	# Today everybody asks for butterbellies, so sprats are fresh and no more. See ShopDay.
+	check(_words().contains("Caught by Hazel today. 2 plates of it") and not _words().contains("Catch of the day"), "the board has a hook beside it (%s)" % _words())
 	# Three guests, two fish.
 	var full := CafeMenu.price("salt_sprat", 1, 3, Cafe.shells(_rec()))
 	var paid: Array = []
@@ -801,12 +802,14 @@ func _regulars() -> void:
 	check(not strangers.any(CafeRegulars.one_of), "the boats bring other people")
 	# Oskar, evening after evening.
 	Clock.now = Clock.DAY * 7.6
+	await wait(0.5)                              # the place begins its new day before anybody sits down
 	var s := cafe.site(at.sign)
 	me().teleport(s.places[0].plate + Vector3(0, 0, 2.0))
 	var told_at := []
 	for evening in range(1, 10):
 		spoken.clear()
 		Clock.now = Clock.DAY * (7.0 + evening * 2 + 0.5)
+		await wait(0.5)
 		var v := await _evening("oskar", "", 1 if evening == 1 else -1)
 		check(s.places.find(s.place(v.key)) == 1, "evening %d: his own chair" % evening)
 		var had := int(r._row("oskar").told)
@@ -847,10 +850,13 @@ func _regulars() -> void:
 	world.together.gifts.open_mine(wrapped)
 	check(Save.count("token_oskar") == 1 and Save.count(wrapped) == 0, "his old float is in it")
 	Save.take({"token_oskar": 1})
+	await until(func() -> bool: return cafe.visits.values().all(func(o: Dictionary) -> bool: return o.who != "oskar" or o.phase == "out"), 60.0)      # out of our sight first
+	face(row.at)
 	await wait(0.2)
 	check(_words().contains("Oskar's place. Comes for moonjaw chowder"), "his mat says whose it is (%s)" % _words())
 	# He stays a regular, there's just no second box.
 	Clock.now = Clock.DAY * 30.5
+	await wait(0.5)
 	var again := await _evening("oskar")
 	check(await _gone(again) and cafe.left.values().all(func(l: Dictionary) -> bool: return not Present.is_one(l.gift)), "one box is all there is")
 	for left_id: int in cafe.left.keys():
@@ -872,6 +878,7 @@ func _regulars() -> void:
 	var gus := await _evening("gus")
 	check(await _gone(gus) and r.book.gus.good == 2 and r.book.gus.told == 0, "nobody was there to hear it")
 	Clock.now += Clock.DAY * 3
+	await wait(0.5)
 	for left_id: int in cafe.left.keys():
 		cafe.settle(left_id)
 	for id: int in cafe.visits.keys():
@@ -914,6 +921,7 @@ func _regulars() -> void:
 	await wait(1.4)
 	check(not r._mats.has("oskar"), "no chair, no mat")
 	Clock.now = Clock.DAY * 44.5
+	await wait(0.5)
 	var new_chair := await _evening("oskar")
 	check(await _gone(new_chair), "he finds another")
 	check(CafeRegulars._same(r.book.oskar.seat, cafe.site(at.sign).place(new_chair.key).plate), "and that's his now")
@@ -922,6 +930,7 @@ func _regulars() -> void:
 	for id: int in cafe.visits.keys():
 		cafe.guests._drop(cafe.visits[id])
 	Clock.now = Clock.DAY * 50.05
+	await wait(0.5)
 	_rec().wait = 0.0
 	_rec().served = 4
 	check(await until(func() -> bool: return cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == "minnow"), 8.0), "Minnow rows over by herself")
@@ -1054,7 +1063,22 @@ func _asking() -> void:
 	v = await _asker_there()
 	check(not v.is_empty() and v.who != "gus", "another day, another question (%s: %s)" % [party.now.get("who", ""), party.now.get("title", "")])
 	await _look_at_sign()
+	# A visitor walks by in front of the sign: the answer is still for whoever asked.
+	var visits := world.neighbours.visits
+	var before := visits.actor
+	var passer := NeighbourActor.new()
+	passer.who = "pike"
+	passer.world = world
+	passer.luggage = false
+	passer.plan = NeighbourPose.still(me().global_position.lerp(CafeBelt.out(cafe.site(at.sign), _piece("sign").pos), 0.7), NeighbourPose.WAIT)
+	passer.position = NeighbourPose.read(passer.plan).at
+	visits.add_child(passer)
+	visits.actor = passer
+	await wait(0.1)
+	check(visits.hands(me()).contains("Pike") and _words().contains("E  Yes") and not _words().contains("Talk to"), "somebody in front of the sign doesn't take the answer (%s)" % visits.hands(me()))
 	await tap("interact")
+	visits.actor = before
+	passer.queue_free()
 	check(await until(func() -> bool: return party.now.get("stage", "") == "booked", 3.0) and party.now.day == Clock.day() + 3 and _rec().open, "yes, in three days")
 	check(CafeTales.PARTIES[party.now.tale].yes in spoken, "that's a plan")
 	await until(func() -> bool: return v.phase == "going" or not cafe.visits.has(v.id), 10.0)

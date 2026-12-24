@@ -646,7 +646,7 @@ func objectives(book: Dictionary) -> Array:
 		var site: IsleSite = isles.sites.get(i)
 		var at := Vector3.INF
 		if site != null:
-			at = site.actor.schedule(Clock.now).at
+			at = site.home if site.actor.dining else site.actor.schedule(Clock.now).at
 			match str(s.kind):
 				"find": at = site.marks.get(s.mark, at)
 				"photo": at = site.ground(Vector2(-2, -4)) if s.fish == "wickflash" and i == 2 else site.secret
@@ -660,7 +660,7 @@ func objectives(book: Dictionary) -> Array:
 		var label := IsleWishes.label(i, wish) if IsleWishes.is_fish(wish) else "Bring %d %s to %s" % [
 			wish.count, Items.name_of(wish.item).to_lower(), IsleStories.PEOPLE[i].name]
 		list.append({"id": "wish_" + who, "name": "A small wish", "label": label, "isle": i,
-			"at": site.actor.schedule(Clock.now).at if site != null else Vector3.INF})
+			"at": (site.home if site.actor.dining else site.actor.schedule(Clock.now).at) if site != null else Vector3.INF})
 	return list
 
 

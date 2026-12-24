@@ -271,6 +271,8 @@ static func out(g: CafeGuests, v: Dictionary, at: Vector3) -> Dictionary:
 		return {}
 	for other: Dictionary in g.cafe.ways.of(s, chair, s.layout):
 		var there := walk.route(at, other.land) if other.kind != "swim" else {}
+		if there.is_empty() and not seat.is_empty() and other.kind != "swim":
+			there = s.way_from(chair, other.land, at)          # up from their chair first
 		if not there.is_empty() and (other.kind == "foot" or g._berth_free(other.dock)):
 			v.way = other
 			return there

@@ -486,7 +486,7 @@ func _lead(words: String, piece: String) -> void:
 func _mind_day(id: int) -> void:
 	var rec: Dictionary = places[id]
 	# A very first guest may come at any hour.
-	var night := Clock.part() > CafeData.LIGHTS_OUT and int(rec.served) > 0
+	var night := Clock.part() > CafeData.lights_out(world) and int(rec.served) > 0
 	if int(rec.today.day) != Clock.day() or night and not rec.today.has("done"):
 		if night or int(rec.served) > 0:        # or it was slept away with people at the tables
 			guests.closing(id)

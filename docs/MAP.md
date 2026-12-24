@@ -15,7 +15,9 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 | Smoker Field | north east | 100 m | Warm stones for the Walnut's lining and a kettle, Kettlefin, water that carries you up. **Lens 3** | done |
 | The Well | far north | 190 m | Lanterns with air, wish pearls, Wishpenny. **Lens 4** | done |
 
-The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
+The map rings the next piece nobody has found and says how deep it lies. Every piece that is back lights a window of the lighthouse. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world and [the bay stays awake longer](BAY.md#the-lighthouse).
+
+The home bay itself changes with what you do: boats that stay, lanterns down the pier, people in the evening. [The bay fills up](BAY.md).
 
 After the five first steps the Lighthouse window shows **what's next**: three things, one about the restaurant or the kitchen, one about the lens and one about gear or home. On the first evening that's a restaurant, the first lens piece and a longer line. When one is done the next one of its kind takes its place. There are nineteen, down to the Coconut and the lamp, and the ones that fit nowhere else (an islander, a sea friend, a night on the sea floor, a present, a ribbon) come up once a place is free. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names one of the three now and then, each in turn, and a line at the side says when one is done. They are in `src/ui/further_steps.gd`.
 

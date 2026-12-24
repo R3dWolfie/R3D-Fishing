@@ -246,7 +246,7 @@ func pay_day(id: int) -> String:
 # ------------------------------------------------------------------ the shift
 
 func _hours() -> bool:
-	return Clock.part() > CafeData.OPENS and Clock.part() < CafeData.LIGHTS_OUT
+	return Clock.part() > CafeData.OPENS and Clock.part() < CafeData.lights_out(cafe.world)
 
 
 func tick(delta: float) -> void:
@@ -266,7 +266,7 @@ func tick(delta: float) -> void:
 				_tell(crew[home])
 			elif not should and crew.has(home) and crew[home].step == "":
 				_end_shift(home)
-				if Clock.part() >= CafeData.LIGHTS_OUT:
+				if Clock.part() >= CafeData.lights_out(cafe.world):
 					cafe._says.rpc(0, home, CafeWords.pick(CafeWords.DONE, home + Clock.day()))
 	for c: Dictionary in crew.values():
 		_work(c, delta)

@@ -768,7 +768,7 @@ static func _on_slate(x: float, y: float, out: float) -> Vector3:
 func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 	var rec: Dictionary = cafe.places.get(cafe.place_of(p), {})
 	var room: int = CafeData.LINES[Cafe.shells(rec)]
-	var state := "%s %s %s %d" % [rec.get("name", ""), rec.get("menu", []), cafe.caught.board_state(rec.get("menu", [])), room]
+	var state := "%s %s %s %d %d" % [rec.get("name", ""), rec.get("menu", []), cafe.caught.board_state(rec.get("menu", [])), room, ShopDay.wanted(cafe.world)]
 	if row.state == state:
 		return
 	row.state = state
@@ -789,6 +789,7 @@ func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 			break
 		var line: Dictionary = menu[i]
 		var special := i == 0 and menu.size() > 1
+		var wanted := CafeMenu.wanted(line.dish, cafe.world)         # today's fish is in it: it gets its star by itself
 		var pic := _drawn(row.root, Items.mesh_of(CafeMenu.sample(line.dish)))
 		var box := pic.mesh.get_aabb()
 		var k := 0.128 / maxf(box.get_longest_axis_size(), 0.01)
@@ -796,7 +797,7 @@ func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 		pic.transform = Transform3D(turn.scaled(Vector3.ONE * k), _on_slate(-0.40, y, 0.035) - turn * box.get_center() * k)
 		pic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var words := Cafe.dish_name(rec, line.dish)
-		var name_ := _label(row.root, words, _fit(words, 0.565, 0.12, 0.002, 44, 18, 1), 0.002, Color("ffe49a") if special else CafeLooks.CHALK)
+		var name_ := _label(row.root, words, _fit(words, 0.565, 0.12, 0.002, 44, 18, 1), 0.002, Color("ffe49a") if special or wanted else CafeLooks.CHALK)
 		name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		name_.position = _on_slate(-0.312, y, 0.002)
 		name_.rotation = lean
@@ -808,8 +809,8 @@ func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 			var hook := _drawn(row.root, CafeFresh.chalk_hook())
 			hook.position = _on_slate(0.296, y, 0.006)
 			hook.rotation = lean
-		if special:
-			var star := _label(row.root, "today's special", 20, 0.002, Color("ffe49a"))
+		if special or wanted:
+			var star := _label(row.root, "%s today's fish" % CafeHands.STARS if wanted else "today's special", 20, 0.002, Color("ffe49a"))
 			star.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			star.position = _on_slate(-0.312, y - 0.054, 0.002)
 			star.rotation = lean

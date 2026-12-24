@@ -305,6 +305,46 @@ if [ "$name" = couple ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = bay ]; then
+	# The pier fills up, one fish a day, islanders one at a time: alone, with --coop a host and a guest,
+	# with --server somebody on a server nobody plays on, in a world from 0.13.0 (use the coop lock for both).
+	run_bay() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/bay.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	if [ "${1:-}" = --coop ]; then
+		roles="host guest"
+		run_bay host & host=$!
+		run_bay guest || bad=1
+		wait "$host" || bad=1
+	elif [ "${1:-}" = --server ]; then
+		roles="visitor"
+		mkdir "$tmp/server"; cp tests/from_013/s_world1.sav "$tmp/server/world.sav"
+		echo '{"port": 24989, "message": ""}' >"$tmp/server/server.json"
+		(until [ -e "$tmp/in" ]; do sleep 1; done; echo "time 21.7"; until [ -e "$tmp/done" ]; do sleep 1; done; echo stop) \
+			| timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . -- --server="$tmp/server" --save="$tmp/none.json" >"$tmp/server.log" 2>&1 & server=$!
+		run_bay visitor || bad=1
+		# A server ends itself with a kill once everything is on disk (Server.close), so look for that.
+		touch "$tmp/in" "$tmp/done"; wait "$server"; how=$?
+		if [ "$how" = 137 ] && grep -q '^Saving and closing' "$tmp/server.log" && [ -e "$tmp/server/.closed" ]; then
+			echo "PASS  the server saved and closed by itself"
+		else
+			echo "FAIL  the server should save and close by itself (exit $how)"; tail -5 "$tmp/server.log"; bad=1
+		fi
+		if grep -E '^(SCRIPT ERROR|SHADER ERROR)' -A1 "$tmp/server.log"; then bad=1; fi
+	else
+		run_bay solo --fixed-fps 60 || bad=1
+	fi
+	for role in $roles; do
+		echo "== bay, $role"
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = play ]; then
 	# Music, kites and skipping stones: alone, or with --coop a host and a guest who leaves and comes back (use the coop lock).
 	run_play() {

@@ -82,8 +82,10 @@ func _good(h: Hands, boat: Dictionary, at: int) -> void:
 
 
 ## Any piece of the restaurant will do for the kitchen's receipts. The sign always stands.
+## Where there's no restaurant yet, anything that's built will do.
 func _exchange(id: int, action: String, lane: String, item: String, spot: int) -> void:
-	stock.cafe.hands._exchange(id, action, lane, item, spot)
+	var built := stock.cafe.world.base.pieces
+	stock.cafe.hands._exchange(id if id != 0 or built.is_empty() else built.keys()[0], action, lane, item, spot)
 
 
 ## The same as on the sign, looked up twice a second at most.

@@ -1131,6 +1131,7 @@ func _goal() -> void:
 	if g.burning:
 		col.add_child(UiKit.label("The light is burning. Ships can find the bay again.", 22, UiKit.INK, false))
 		col.add_child(UiKit.label("With more buyers, every fish sells for a tenth more.", 20, UiKit.SEA.darkened(0.4), false))
+		col.add_child(UiKit.label("Guests row over until late in the evening.", 20, UiKit.SEA.darkened(0.4), false))
 	else:
 		if g.count() == 0:
 			var why := UiKit.label("Its lens broke in a storm, and four pieces rolled off into the sea. Bring them back and the light will shine again.", 20, UiKit.INK, false)

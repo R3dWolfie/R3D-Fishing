@@ -105,7 +105,7 @@ static func fine(world: World) -> bool:
 
 ## An islander's plan for this hour of this day.
 func _isle_plan(site: IsleSite) -> String:
-	if site.actor == null or site.actor.visiting.is_finite() or not site.actor.walk_plan.is_empty():
+	if site.actor == null or site.actor.dining or site.actor.visiting.is_finite() or not site.actor.walk_plan.is_empty():
 		return ""
 	var pose_: Dictionary = site.actor.schedule(Clock.now)
 	if not (pose_.move as Vector3).is_zero_approx():

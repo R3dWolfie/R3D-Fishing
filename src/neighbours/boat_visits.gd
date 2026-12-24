@@ -6,6 +6,7 @@ extends Node3D
 const STEP := 0.25
 const GAP := Vector2(0.35, 0.75)        # days from one visit to the next
 const DAYLIGHT := Vector2(0.06, 0.58)
+const AFTER_DARK := 0.16                # and this much later once the bay is lit, with a lamp on the boat
 const PACE := 3.0
 const BESIDE := 3.7
 const AWAY := 54.0                      # where the boat comes from, out of sight
@@ -108,7 +109,7 @@ func _set_out() -> void:
 	var day := Clock.now / Clock.DAY
 	if next < 0.0:
 		next = day + randf_range(0.10, 0.30)
-	if day < next or Clock.part() < DAYLIGHT.x or Clock.part() > DAYLIGHT.y or neighbours.world.weather.is_raining():
+	if day < next or Clock.part() < DAYLIGHT.x or Clock.part() > DAYLIGHT.y + (AFTER_DARK if neighbours.world.bay.step >= 5 else 0.0) or neighbours.world.weather.is_raining():
 		return
 	next = day + 0.02                   # nobody to visit: look again in a while
 	var peers := neighbours.world.players.keys()
@@ -131,7 +132,7 @@ func _thanks_reset() -> void:
 
 
 func _someone() -> String:
-	var here := neighbours.homes.values().map(func(h: Dictionary) -> String: return h.who)
+	var here := neighbours.homes.values().map(func(h: Dictionary) -> String: return h.who) + neighbours.world.bay.folk.out()
 	var free := NeighbourPeople.PEOPLE.keys().filter(func(who: String) -> bool: return not who in here and who != _last)
 	return free.pick_random() if not free.is_empty() else NeighbourPeople.PEOPLE.keys().pick_random()
 
@@ -176,7 +177,7 @@ func _open(a: Vector3, b: Vector3) -> bool:
 		var at := a.lerp(b, float(i) / steps)
 		if Vector2(at.x, at.z).length() > SeaMap.EDGE - 4.0 or world.terrain.height(at.x, at.z) > -0.7:
 			return false
-		if absf(at.x) < 3.4 and at.z < Scenery.PIER_START and at.z > Scenery.PIER_END - 2.0 or at.distance_squared_to(Scenery.BOAT_AT) < 16.0:
+		if absf(at.x) < 3.4 and at.z < Scenery.PIER_START and at.z > Scenery.PIER_END - 2.0 or at.distance_squared_to(world.bay.moored_at()) < 16.0:
 			return false
 		var c := NeighbourRoom.cell_at(Vector3(at.x, 0.8, at.z))
 		for side: Vector3i in [Vector3i.ZERO] + Pieces.DIRS:

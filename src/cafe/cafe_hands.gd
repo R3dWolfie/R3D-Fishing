@@ -101,6 +101,10 @@ func people(h: Hands) -> bool:
 		return true
 	if p.swimming or cafe.places.is_empty():
 		return false
+	# A question at the sign is answered first, whoever else walks by in front of it.
+	var sign_ := h.aimed_piece()
+	if sign_ != null and sign_.kind == CafeData.SIGN and cafe.party.asked_at(h, sign_.id):
+		return true
 	if _hiring(h):
 		return true
 	var best := {}

@@ -23,7 +23,7 @@ At two, four, six, eight and ten hearts you get a letter. It brings seeds, a bui
 
 Ask an islander **Walk with me** and they come along a step behind you, the way you went, until you say **That's all, thanks**, leave their island or it gets late. Then they walk back to whatever their day has got to. Close by, they turn their head to you as they pass.
 
-Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. Sit on the log across any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
+Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. When they are out for a meal at [your restaurant](BAY.md#islanders-come-to-eat), there's a note on the door instead. Sit on the log across any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
 
 ## Add a quest
 

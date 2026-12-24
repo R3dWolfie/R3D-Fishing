@@ -4,15 +4,15 @@
 
 Read the round notice board at the shore end of the pier, beside the shop. The board shows the day's contest and the top three catches. You enter by fishing. A short message appears when you move into the top three.
 
-The next contest starts at sunset. This lets the Nightbloom round start in the dark and finish at the following sunset. The board shows the day that round finishes.
+The next contest starts at sunset. This lets the Nightbloom round start in the dark and finish at the following sunset. Four of the seven contests are about [today's fish](BAY.md#todays-fish), the same one the shop wants, and the last line on the board says so. In the evening it's already tomorrow's.
 
 | Contest | What counts |
 |---|---|
-| Biggest fish | The heaviest fish of the kind on the board. The featured fish can be caught with a starting rod and line. |
+| Biggest fish | The heaviest of today's fish. |
 | Most kinds | The number of different kinds you land during the round. |
-| Longest fight | Time from hooking the fish to its first landing pass. |
-| Deepest catch | Depth when the fish takes the hook. |
-| Smallest fish | The lightest fish you land. |
+| Longest fight | Time from hooking one of today's fish to its first landing pass. |
+| Deepest catch | How deep one of today's fish takes the hook. |
+| Smallest fish | The lightest of today's fish. |
 | Night glow | The heaviest Nightbloom you hook after dark and land before the round ends. Try 6 to 26 m. |
 | One lure | The heaviest Puddle Sprat or Butterbelly taken on a Bread bead at 1 to 9 m. Make one at a workbench with fibre and a potato, then choose it under Bait with the rod out. |
 

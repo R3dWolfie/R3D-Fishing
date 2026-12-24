@@ -26,7 +26,7 @@ Happy guests bring shells to your sign, and every shell brings one new thing. Th
 | 1, from your first guest | **the pass**: plates stay warm on it, and it has a till |
 | 2 | **the menu board**: your own prices, names and today's special. And a [little stage](SCOOP.md#the-dinner-show) to play on |
 | 3 | **bigger boats** with three or four friends, the [nutshell belt](#the-nutshell-belt) and the fish lantern |
-| 4 | **guests from the islands**, and a full moon dinner on the last evening of every week |
+| 4 | **full moon dinners** on the last evening of every week: more guests, and they pay more |
 | 5 | **the pearl tank**, with two snails and a crab. They work here. Nobody in it is on the menu |
 
 The hammer only shows what you've earned.
@@ -37,7 +37,7 @@ The hammer only shows what you've earned.
 
 ![Barnaby would like crab cakes](restaurant/order.webp)
 
-They're neighbours, travellers and, in time, islanders. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. When you build in their way or take their door out, they look for another one. Say hello with **E**, and they tell you what they like.
+They're neighbours and travellers, and [islanders](BAY.md#islanders-come-to-eat) once you've met them, one more with every shell. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. When you build in their way or take their door out, they look for another one. Say hello with **E**, and they tell you what they like.
 
 Nobody is ever cross. Somebody who waits long yawns. Somebody who waits very long comes back another day.
 
@@ -47,7 +47,7 @@ Hearts float up when they've eaten. Good cooking makes the most of them. Their k
 
 ![A plate of today's sprat, and a guest who wants to know who caught it](restaurant/fresh.webp)
 
-Fish somebody here caught today is worth a third more on a plate. The plate sparkles, and looking at it says "Caught by Hazel today". Guests ask who caught it, and the name floats up over whoever it was.
+Fish somebody here caught today is worth a third more on a plate, and half again when it's [today's fish](BAY.md#todays-fish). A dish with that one has a star on the board by itself. The plate sparkles, and looking at it says "Caught by Hazel today". Guests ask who caught it, and the name floats up over whoever it was.
 
 There's nothing to set. The board draws a small hook beside every dish it's in. As many plates count as fish were caught, then it's an ordinary dish again. Fish from traps, helpers and shops never count, only what came up on somebody's own line. What bites after the last boat is for tomorrow's guests.
 

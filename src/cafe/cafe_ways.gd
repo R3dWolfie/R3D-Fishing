@@ -293,7 +293,7 @@ func _clear_water(a: Vector3, b: Vector3, skip: float) -> bool:
 		var at := a.lerp(b, float(i) / steps)
 		if Vector2(at.x, at.z).length() > SeaMap.EDGE - 4.0 or world.terrain.height(at.x, at.z) > -0.45:
 			return false
-		if absf(at.x) < 3.0 and at.z < Scenery.PIER_START and at.z > Scenery.PIER_END - 2.0 or at.distance_squared_to(Scenery.BOAT_AT) < 12.0:
+		if absf(at.x) < 3.0 and at.z < Scenery.PIER_START and at.z > Scenery.PIER_END - 2.0 or at.distance_squared_to(world.bay.moored_at()) < 12.0:
 			return false
 		var c := NeighbourRoom.cell_at(Vector3(at.x, 0.8, at.z))
 		if world.base.slots.has(Base.key(c, 0)) or world.base.slots.has(Base.key(c, 1)):

@@ -79,8 +79,9 @@ func _contests() -> void:
 	Save.give({"bread_bead": 1})
 	me().hold("rod")
 	world.shoal.clear()
-	var species := ["sprat", "butterbelly", "beadle", "grumpfish", "sprat", "nightbloom", "butterbelly"]
-	var depths := [4.0, 5.0, 13.0, 15.0, 4.0, 7.0, 5.0]
+	# Four of them are about today's fish, see ShopDay. The rest take any.
+	var species := ["sprat", "lampion", "butterbelly", "beadle", "grumpfish", "nightbloom", "butterbelly"]
+	var depths := [4.0, 5.0, 5.0, 13.0, 15.0, 7.0, 5.0]
 	var share := FishingContest.token(1)
 	for i in species.size():
 		if i == 5:

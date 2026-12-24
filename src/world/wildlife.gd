@@ -5,7 +5,7 @@ extends Node3D
 
 const BUTTERFLIES := 12
 const FIREFLIES := 26
-const GULLS := 4
+const GULLS := 8                 # more of them the further the bay has come, see Bay.gulls
 const CRABS := 5
 
 var world: World
@@ -124,9 +124,10 @@ func _process(delta: float) -> void:
 			var p := home + Vector3(clampf(sin(_t * 0.5 + i * 1.9) * 2.2, -1.0, 1.0) * 1.3, 0, 0)
 			p.y = world.terrain.height(p.x, p.z)
 			_crabs[i].position = p
+	var gulls := world.bay.gulls()
 	for i in _gulls.size():
-		_gulls[i].visible = not under and day
-		var a := _t * 0.12 + i * TAU / GULLS
+		_gulls[i].visible = not under and day and i < gulls
+		var a := _t * 0.12 + i * TAU / gulls
 		var r := 34.0 + i * 7.0
 		_gulls[i].position = Vector3(cos(a) * r, 17.0 + i * 2.5 + sin(_t * 0.4 + i) * 1.5, sin(a) * r - 20.0)
 		_gulls[i].rotation = Vector3(0, -a + PI, 0.25)

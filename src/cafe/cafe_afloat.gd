@@ -300,7 +300,7 @@ func _company(rec: Dictionary, where: String, most: int) -> Array[String]:
 		here[home.who] = true
 	if not cafe.world.neighbours.visits.visit.is_empty():
 		here[cafe.world.neighbours.visits.visit.who] = true
-	for who: String in rec.recent:
+	for who: String in rec.recent + cafe.world.bay.folk.out():
 		here[who] = true
 	var out: Array[String] = []
 	var native := CafeSeafolk.native(where)

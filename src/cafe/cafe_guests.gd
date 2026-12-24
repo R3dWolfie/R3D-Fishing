@@ -134,7 +134,7 @@ func shut(s: CafeSite) -> String:
 
 
 func open_now() -> bool:
-	return Clock.part() > CafeData.OPENS and Clock.part() < CafeData.LAST_BOAT
+	return Clock.part() > CafeData.OPENS and Clock.part() < CafeData.last_boat(cafe.world)
 
 
 ## Is anybody there to look after guests?
@@ -268,6 +268,8 @@ func _set_out(id: int, rec: Dictionary, s: CafeSite) -> bool:
 	if Cafe.shells(rec) >= PARTY_FROM and _rng.randf() < PARTY_CHANCE and _party(id, rec, s, free):
 		return true
 	var known := cafe.regulars.due(id)          # somebody who comes every few days
+	if known in cafe.world.bay.folk.out():
+		known = ""                              # already here, on the edge of the pier
 	var home := _resident(id, rec, s) if known.is_empty() and _rng.randf() < 0.3 else 0
 	var who: String = cafe.world.neighbours.homes[home].who if home > 0 else (known if not known.is_empty() else _somebody(rec))
 	if who.is_empty():
@@ -296,6 +298,17 @@ func _set_out(id: int, rec: Dictionary, s: CafeSite) -> bool:
 		return true
 	_go(v, "rowing", _row(way.sea, way.dock))
 	return true
+
+
+## Somebody you know from their island: whoever is near the restaurant hears that they've come.
+func _is_here(v: Dictionary) -> void:
+	if not CafePeople.ISLANDERS.has(v.who) or v.has("on") or v.has("here"):
+		return
+	v["here"] = true
+	var at := cafe.sign_at(v.place)
+	for peer: int in cafe.world.players:
+		if at.is_finite() and cafe.world.isles.player_pos(cafe.world.players[peer]).distance_to(at) < 60.0:
+			cafe.stock._side.rpc_id(peer, "%s is here today" % CafePeople.name_of(v.who))
 
 
 func _new_visit(id: int, who: String, seat: Dictionary) -> Dictionary:
@@ -333,14 +346,16 @@ func _somebody(rec: Dictionary) -> String:
 		here[home.who] = true
 	if not cafe.world.neighbours.visits.visit.is_empty():
 		here[cafe.world.neighbours.visits.visit.who] = true
-	for who: String in rec.recent:
+	for who: String in rec.recent + cafe.world.bay.folk.out():
 		here[who] = true
 	var sum := 0.0
 	var able: Array = []
 	for who: String in CafePeople.everyone():
-		if here.has(who) or CafeRegulars.one_of(who) or CafePeople.ISLANDERS.has(who) and Cafe.shells(rec) < 4:
+		if here.has(who) or CafeRegulars.one_of(who) or CafePeople.ISLANDERS.has(who) and not _from_an_island(who, rec):
 			continue
 		var weight := 1.0
+		if CafePeople.ISLANDERS.has(who):
+			weight = 1.6 if rec.book.has(who) else 9.0         # you've met, and they'd like to see the place
 		var taste := CafePeople.taste(who)
 		for line: Dictionary in rec.menu:
 			if line.dish == taste.best:
@@ -361,6 +376,19 @@ func _somebody(rec: Dictionary) -> String:
 				rec.recent.pop_front()
 			return row[0]
 	return ""
+
+
+## Islanders come once somebody here has met them, one more with every shell, and never two at a
+## time. Who has eaten here before may always come again.
+func _from_an_island(who: String, rec: Dictionary) -> bool:
+	var came := 0
+	for other: String in CafePeople.ISLANDERS:
+		came += int(rec.book.has(other))
+	if not rec.book.has(who) and came >= Cafe.shells(rec):
+		return false
+	if cafe.visits.values().any(func(v: Dictionary) -> bool: return CafePeople.ISLANDERS.has(v.who)):
+		return false
+	return (rec.book.has(who) or who in cafe.world.isles.met()) and cafe.world.isles.may_go(who)
 
 
 func _choose_seat(free: Array, who: String, id: int, s: CafeSite, table := 0) -> Dictionary:
@@ -395,8 +423,8 @@ func _pick_way(s: CafeSite, seat: Dictionary) -> Dictionary:
 	return able[_rng.randi() % mini(able.size(), 4)] if not able.is_empty() else {}
 
 
-func _berth_free(dock: Vector3) -> bool:
-	if cafe.stock.market.lies_at(dock, 3.4):
+func _berth_free(dock: Vector3, for_market := false) -> bool:
+	if cafe.stock.market.lies_at(dock, 3.4) or not for_market and cafe.world.bay.keeps_berth(dock):
 		return false
 	for v: Dictionary in cafe.visits.values():
 		if v.way.has("dock") and not v.has("on") and dock.distance_squared_to(v.way.dock) < 3.6 ** 2:
@@ -527,6 +555,7 @@ func _step(v: Dictionary, delta: float) -> void:
 					v.key = ""
 				if not s.place(v.key).is_empty():
 					_go(v, "choosing")
+					_is_here(v)
 					_remark(v, s)
 				elif not _to_seat(v, s, at):
 					_leave(v, at)

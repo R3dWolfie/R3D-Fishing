@@ -114,7 +114,9 @@ Now and then somebody rows over: next to your boat while you fish, or to the pie
 
 While your line is out a round glass at the side shows the water around your hook, and says why nothing bites. See [The hook glass](docs/FISHING.md#the-hook-glass).
 
-The shop wants one kind of fish each day and pays half again for it. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
+The more you do, the more [the bay fills up](docs/BAY.md): boats that stay, lanterns down the pier, people who come to sit there in the evening.
+
+Every day has [one fish everybody asks for](docs/BAY.md#todays-fish), at the shop, on the contest board and on your menu. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
 
 Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand, beds on the sea floor and mod crops.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.

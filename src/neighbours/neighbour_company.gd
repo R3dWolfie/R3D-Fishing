@@ -69,7 +69,7 @@ func reset() -> void:
 
 
 func busy(id: int) -> bool:
-	return walking.has(id) or greeting.has(id) or neighbours.world.cafe.staff.busy(id)      # at work, or out for a meal
+	return walking.has(id) or greeting.has(id) or neighbours.world.cafe.staff.busy(id) or neighbours.world.bay.folk.holds(id)      # at work, out for a meal, or down at the pier
 
 
 func with(peer: int) -> Array[int]:
@@ -95,6 +95,7 @@ func come_along(id: int, p: Player) -> bool:
 	if p == null or not can_come(id, p.id):
 		return false
 	greeting.erase(id)
+	neighbours.world.bay.folk.let_go(id)
 	walking[id] = {"peer": p.id, "since": Clock.now, "said": {}, "remark": Clock.now, "off": 0.0, "still": INF, "planned": -INF}
 	var record: Dictionary = neighbours.homes[id]
 	record.erase("chat_until")

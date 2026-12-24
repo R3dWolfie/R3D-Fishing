@@ -2,8 +2,9 @@ class_name IsleResident
 extends Node3D
 ## The host and every guest use the same walk and the same world time.
 
-const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Under cover", "Visiting", "Out walking"]
+const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Under cover", "Visiting", "Out walking", "Out for a meal"]
 const WALKING := 7                # walking with a player, from the host's plan
+const OUT := 8                    # at a table of somebody's restaurant, not here
 const TIMES := [0.0, 0.11, 0.34, 0.54, 0.73, 1.0]
 ## How fast each one's marshmallow browns. Velvet Brim likes theirs burnt.
 const TOAST_PACE := [0.36, 0.4, 0.33, 0.8, 0.38]
@@ -18,13 +19,14 @@ var stick: ToastStick
 var job := 0
 var visiting := Vector3.INF
 var visit_peer := 0
-var dining := false               # out on the Willow, at a table of the restaurant
+var dining := false               # at a table of a restaurant, or on the way: see Isles.mind_diners
 var _present := false
 var _wave := -10.0
 var _places: Array[Vector3] = []
 var walk_plan := {}               # while walking with a player: the host's plan, played from the clock
 var _shown := Vector3.INF         # where the body is drawn: it walks across any jump in the day
 var _catching := Vector3.ZERO
+var _returns := false              # on the way from the front door to wherever their day is
 
 
 func _ready() -> void:
@@ -90,6 +92,8 @@ func _label(text: String, y: float, height: int, color: Color) -> Label3D:
 
 
 func schedule(at: float) -> Dictionary:
+	if dining:
+		return {"at": Vector3.INF, "move": Vector3.ZERO, "job": OUT}
 	if not walk_plan.is_empty():
 		var pose := NeighbourPose.read(walk_plan)
 		var face: Vector3 = pose.face
@@ -124,6 +128,13 @@ func day_pose(at: float) -> Dictionary:
 			if stage == 4:
 				stage = 0
 	return {"at": to, "move": movement, "job": stage}
+
+
+## Home again: out of their own front door, and on with the day.
+func back_home() -> void:
+	_shown = site.home + Vector3(0, 0, (2.08 if site.index == 0 else 2.33) + 1.1)
+	_shown.y = site.world.terrain.height(_shown.x, _shown.z)
+	_returns = true
 
 
 func _process(delta: float) -> void:
@@ -210,7 +221,7 @@ func say(line: String) -> void:
 
 ## The day can jump (rain, a visit ending, a walk handed back). Walk the gap if it's short.
 func _catch_up(at: Vector3, delta: float) -> Vector3:
-	if not _shown.is_finite() or _shown.distance_squared_to(at) > 12.0 ** 2:
+	if not _shown.is_finite() or _shown.distance_squared_to(at) > (30.0 if _returns else 12.0) ** 2:
 		_shown = at
 		_catching = Vector3.ZERO
 		return at
@@ -219,4 +230,5 @@ func _catch_up(at: Vector3, delta: float) -> Vector3:
 	_catching = (at - _shown).slide(Vector3.UP)
 	if _catching.length_squared() < 0.04:
 		_catching = Vector3.ZERO
+		_returns = false
 	return _shown

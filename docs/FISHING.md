@@ -45,7 +45,7 @@ A **fish trap** ($35, in the Garden row of Ideas) catches small fish by itself: 
 
 **Tab → Fish** lists every kind. It says where each one lives, in words for the ones that only live in caves, by an island or on the star festival night, which ones bite more in their season, and what a kind you've caught cooks into. With friends in the world it also shows the bay record for each kind: the heaviest anyone has landed there. Beat someone else's record and everybody hears about it.
 
-The shop wants one kind of fish each day and pays half again for it. The shop window shows which, with what it pays and where to look, and the catch card and the fish log mark it. It follows the seasons: the season's own fish come up most, and an island's fish now and then. The wish is the same for everyone in a world.
+[Today's fish](BAY.md#todays-fish) is the one kind everybody asks for: the shop pays half again for it, the contest board wants it, and it gets a star on your menu. The shop window shows which, with what it pays and where to look, and the catch card and the fish log mark it. In the first days it's one from near the pier, later it follows the seasons, with an island's fish now and then. It takes a hook a little sooner than others, and it's the same for everyone in a world.
 
 While the lighthouse burns, ships find the bay again and every fish sells for a tenth more, for everyone in that world.
 

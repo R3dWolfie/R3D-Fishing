@@ -1065,10 +1065,16 @@ func _question(h: Hands) -> void:
 		_answer.rpc_id(1, false)
 
 
+func asked_at(h: Hands, id: int) -> bool:
+	if not _asking(id):
+		return false
+	_question(h)
+	return true
+
+
 ## At the sign: somebody stands there with a question. True when that's all it says now.
 func sign_hands(h: Hands, p: Base.Piece) -> bool:
-	if _asking(p.id):
-		_question(h)
+	if asked_at(h, p.id):
 		return true
 	if shown.get("stage", "") == "on" and int(shown.place) == p.id:
 		h.prompt = shown.title

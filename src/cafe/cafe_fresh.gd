@@ -1,11 +1,13 @@
 class_name CafeFresh
 extends Node
 ## Catch of the day. The host remembers what players landed: which kind, how many and who. A
-## plate with such a fish is worth a third more, and guests ask who caught it. It's a count, not
+## plate with such a fish is worth a third more, half again when it's today's fish (ShopDay), and
+## guests ask who caught it. It's a count, not
 ## a mark on a fish: every plate that's served uses one up, and then it's an ordinary dish again.
 ## Traps, helpers and shops never add to it, only a rod in somebody's paws does.
 
 const MORE := 1.0 / 3.0             # what a guest adds for it
+const MOST := 0.5                   # and for today's fish, the one everybody asks for, as at the shop
 const KEPT := 60                    # of one kind, enough for the longest day
 const PULL := 1.6                   # how much sooner guests order it
 const ASKS := ["Who caught this?", "Oh, who caught this one?", "Mm, who caught this?"]
@@ -32,10 +34,11 @@ func reset() -> void:
 
 # ------------------------------------------------------------------ on the host
 
-## Which kinds can be the catch of the day: all of them. The only place that decides it, so the
-## shop's wish and the contest board can be brought together with it here.
-static func counts(_kind: String) -> bool:
-	return true
+## The catch of the day is today's fish, the same one the shop and the contest board want, landed
+## by somebody here. Any other kind counts as fresh too, only not quite as much.
+func of_the_day(kind: String) -> bool:
+	var want := ShopDay.wanted(cafe.world)
+	return want >= 0 and FishDB.LIST[want].id == kind
 
 
 ## Somebody landed a fish. After the last boat it counts for tomorrow's guests.
@@ -43,9 +46,7 @@ func landed(peer: int, species: int) -> void:
 	if species < 0 or species >= FishDB.LIST.size():
 		return
 	var id: String = FishDB.LIST[species].id
-	if not counts(id):
-		return
-	var late := Clock.part() > CafeData.LAST_BOAT
+	var late := Clock.part() > CafeData.last_boat(cafe.world)
 	var list: Array = caught.get_or_add(id, [])
 	var name_ := Net.name_of(peer).left(16)
 	list.append([name_, Clock.day() + int(late), late])
@@ -83,7 +84,7 @@ func served(v: Dictionary, pay: int) -> int:
 	v["fresh"] = words(row)
 	cafe._says.rpc(v.id, v.home, CafeWords.pick(ASKS, v.id))
 	_answer.rpc(v.id, _peer_of(row[0]), row[0])
-	return pay + maxi(1, roundi(pay * MORE))
+	return pay + maxi(1, roundi(pay * (MOST if of_the_day(kind) else MORE)))
 
 
 func _peer_of(name_: String) -> int:
@@ -167,7 +168,10 @@ func on_pass(p: Base.Piece) -> Array:
 ## For the board: a line that has today's fish on it, and for how many plates.
 func board_words(dish: String) -> String:
 	var n := left(dish)
-	return "" if n == 0 else "\nCatch of the day, %s. %d plate%s of it" % [said(dish), n, "" if n == 1 else "s"]
+	if n == 0:
+		return "\nToday's fish is in it. Guests ask for that" if CafeMenu.wanted(dish, cafe.world) else ""
+	var who := said(dish)
+	return "\n%s. %d plate%s of it" % ["Catch of the day, " + who if of_the_day(_kind_for(dish)) else who[0].to_upper() + who.substr(1), n, "" if n == 1 else "s"]
 
 
 func board_state(menu: Array) -> String:

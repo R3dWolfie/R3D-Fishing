@@ -70,13 +70,13 @@ const LINES := [3, 3, 4, 5, 6, 7]             # dishes on the menu at each numbe
 const AT_ONCE := [2, 2, 3, 4, 6, 7]           # guests at the same time
 const WORLD_MOST := 16                        # guests in the whole world
 ## Every shell brings one thing. For the sign, and for the moment it's there.
-const NEXT := ["a pass that keeps plates warm", "a menu board and a little stage", "bigger boats and a nutshell belt", "guests from the islands", "a pearl tank"]
+const NEXT := ["a pass that keeps plates warm", "a menu board and a little stage", "bigger boats and a nutshell belt", "full moon dinners", "a pearl tank"]
 const STEP_WORDS := [
 	"",
 	"Now you can build the pass. It keeps plates warm",
 	"Now you can build the menu board, and a little stage to play on",
 	"Bigger boats come now. You can build a nutshell belt and lanterns",
-	"The islanders have heard of you",
+	"Full moon dinners now, every seventh evening. More guests come, and they pay more",
 	"Now you can build the pearl tank. Nobody in it is on the menu",
 ]
 
@@ -90,10 +90,20 @@ const TIPS := [0.0, 0.0, 0.05, 0.10, 0.17, 0.26]    # of the price, by hearts
 const OPENS := 0.03                 # share of the day: guests come between these
 const LAST_BOAT := 0.70
 const LIGHTS_OUT := 0.80            # and everybody has gone home by now
+const LAMP_LATER := 0.15            # while the lighthouse burns, all of it goes on for this much longer
 
 ## A sprig, slice or flower that goes on a plate before it's served.
 const TRIMS := ["lemon", "kale", "cherry", "radish", "sea_salt", "daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender",
 	"peachbloom", "plum_bell", "honey_spire", "glowcap", "kettle_mint", "sea_grape", "sea_berry", StockData.SPICE]
+
+
+## The last boat of the day, and when the last helper goes home. The light keeps the bay awake.
+static func last_boat(world: World) -> float:
+	return LAST_BOAT + (LAMP_LATER if ShopDay.burning(world) else 0.0)
+
+
+static func lights_out(world: World) -> float:
+	return LIGHTS_OUT + (LAMP_LATER if ShopDay.burning(world) else 0.0)
 
 
 ## Only whole numbers for worlds with a name.

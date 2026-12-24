@@ -72,7 +72,7 @@ static func log_words(world: World, i: int, seen: Dictionary, wanted: bool) -> C
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", -2)
 	if wanted:
-		col.add_child(UiKit.label("Wanted at the shop today", 17, UiKit.CORAL.darkened(0.3), false))
+		col.add_child(UiKit.label("Today's fish. The shop pays half again", 17, UiKit.CORAL.darkened(0.3), false))
 	if world != null and world.cafe.stock.on_a_note(i):
 		col.add_child(UiKit.label("Your kitchen needs this", 17, UiKit.SEA.darkened(0.45), false))
 	var asked := IsleWishes.log_line(world.isles.quests.local_book(), i) if world != null else ""

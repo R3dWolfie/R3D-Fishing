@@ -93,7 +93,7 @@ func _process(delta: float) -> void:
 		_further()
 		return
 	if now != _step:
-		if _step >= 0:
+		if _step >= 0 and _step < STEPS.size():
 			_wait = maxf(_wait, NEXT_WAIT)
 			hud.drop_tip(tip(_step))
 		_step = now

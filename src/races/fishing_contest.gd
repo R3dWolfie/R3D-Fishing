@@ -6,7 +6,7 @@ signal said(line: String)
 const TITLES := ["Biggest fish", "Most kinds", "Longest fight", "Deepest catch", "Smallest fish", "Night glow", "One lure", "Flower show"]
 const ROTATION := 7               # the fishing contests take turns; the flower show is Blossom day's
 const FLOWERS := 7
-const BIG_FISH := ["sprat", "butterbelly", "twain", "lampion"]
+const ONE_FISH := [0, 2, 3, 4]   # these are about today's fish, the same one the shop wants
 const LURE := "bread_bead"
 const LIGHT_FISH := "nightbloom"
 const REWARDS := [24, 16, 10]
@@ -38,13 +38,16 @@ static func day_at() -> int:
 	return floori(Clock.now / Clock.DAY + 1.0 - Clock.NIGHT_AT) + 1
 
 
-static func event_for(day: int) -> Dictionary:
+static func event_for(day: int, in_world: World = null) -> Dictionary:
 	var kind := posmod(day - 1, ROTATION)
 	if Seasons.festival(day) == Seasons.SPRING:
 		return {"day": day, "kind": FLOWERS, "fish": ""}
 	var fish := ""
-	if kind == 0:
-		fish = BIG_FISH[posmod(floori(float(day - 1) / ROTATION), BIG_FISH.size())]
+	if kind in ONE_FISH:
+		var want := ShopDay.wanted(in_world, day)
+		# The star fish only comes once this contest is over: that day any fish will do.
+		if want >= 0 and not FishDB.get_species(want).get("festival", false):
+			fish = FishDB.get_species(want).id
 	elif kind == 5:
 		fish = LIGHT_FISH
 	return {"day": day, "kind": kind, "fish": fish}
@@ -60,6 +63,17 @@ static func subject(event: Dictionary) -> String:
 	if event.kind == FLOWERS:
 		return "Every kind of flower counts"
 	return "Any fish"
+
+
+## Is that something the board could have said on that day, now or before 0.15.0? Which fish it was
+## may have changed since, and a ribbon keeps its words.
+static func was_title(day: int, words: String) -> bool:
+	var kind := int(event_for(day).kind)
+	var plain: String = TITLES[kind]
+	if words == plain:
+		return true
+	var rest := words.trim_prefix(plain + " / ") if words.begins_with(plain + " / ") else ""
+	return not rest.is_empty() and (kind == 6 and rest == Baits.LIST[LURE][0] or kind in ONE_FISH + [5] and FishDB.LIST.any(func(s: Dictionary) -> bool: return s.name == rest))
 
 
 static func title(event: Dictionary) -> String:
@@ -91,7 +105,7 @@ func begin() -> void:
 		if world_key.is_empty():
 			world_key = Crypto.new().generate_random_bytes(12).hex_encode()
 		_roll()
-		_publish(_rank(event_for(contest_day), _progress()))
+		_publish(_rank(event_for(contest_day, world), _progress()))
 	if not Net.dedicated:
 		board = Node3D.new()
 		add_child(board)
@@ -141,7 +155,7 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 	if not multiplayer.is_server():
 		return
 	_roll()
-	var event := event_for(contest_day)
+	var event := event_for(contest_day, world)
 	var spec := FishDB.get_species(species)
 	var id := token(peer)
 	if id.is_empty():
@@ -150,10 +164,9 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 	var entry := note_hook(peer)
 	var score := weight
 	var fish: String = spec.id
+	if event.fish != "" and fish != event.fish:
+		return
 	match event.kind:
-		0:
-			if fish != event.fish:
-				return
 		1:
 			entry.kinds[fish] = true
 			score = entry.kinds.size()
@@ -164,7 +177,7 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 		4:
 			score = -weight
 		5:
-			if fish != LIGHT_FISH or hooked_at <= Clock.NIGHT_AT or hooked_day != contest_day:
+			if hooked_at <= Clock.NIGHT_AT or hooked_day != contest_day:
 				return
 		6:
 			if Baits.item(bait) != LURE:
@@ -188,7 +201,7 @@ func enter_flower(peer: int, item: String) -> bool:
 	if not multiplayer.is_server():
 		return false
 	_roll()
-	var event := event_for(contest_day)
+	var event := event_for(contest_day, world)
 	var entry := note_hook(peer)
 	if event.kind != FLOWERS or entry.is_empty() or entry.kinds.has(item):
 		return false
@@ -218,7 +231,7 @@ func _roll() -> void:
 		_award()
 	entries = {}
 	contest_day = today
-	_publish(_rank(event_for(today), _progress()))
+	_publish(_rank(event_for(today, world), _progress()))
 
 
 func _rank(event: Dictionary, progress: float) -> Array:
@@ -249,8 +262,9 @@ static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
 	var weight := 0.0
 	var strength := 0.14 if FAVORITES[i] == event.kind or (i == 4 and event.kind == 1) else 0.0
 	var fish := Vector2(0.32, 3.5)
-	if not str(event.fish).is_empty():
-		fish = FishDB.get_species(FishDB.ids().find(event.fish)).weight
+	var spec: Dictionary = FishDB.get_species(FishDB.ids().find(event.fish)) if not str(event.fish).is_empty() else {}
+	if not spec.is_empty():
+		fish = spec.weight
 	elif event.kind == 6:
 		fish = Vector2(0.1, 2.2)
 	for slot in slots:
@@ -262,10 +276,11 @@ static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
 			FLOWERS:
 				score = mini(slot + 1, 2 + i % 3)
 				kilos = 0.0
-			2: score = snappedf(7.0 + luck * 23.0, 0.1)
-			3: score = snappedf(2.0 + luck * 11.0, 0.1)
+			# As long as such a fish holds out, and as deep as it lives.
+			2: score = snappedf(7.0 + luck * 23.0 if spec.is_empty() else 4.0 + luck * (9.0 + 12.0 * float(spec.strength)), 0.1)
+			3: score = snappedf(2.0 + luck * 11.0 if spec.is_empty() else float(spec.depth.x) + luck * minf(11.0, 0.8 * (spec.depth.y - spec.depth.x)), 0.1)
 			4:
-				kilos = snappedf(lerpf(0.12, 0.5, 1.0 - luck), 0.01)
+				kilos = snappedf(lerpf(0.12, 0.5, 1.0 - luck) if spec.is_empty() else lerpf(fish.x, fish.y, 0.03 + 0.35 * (1.0 - luck)), 0.01)
 				score = -kilos
 		if score > best:
 			best = score
@@ -283,7 +298,7 @@ static func result(kind: int, row: Dictionary) -> String:
 
 
 func _award() -> void:
-	var event := event_for(contest_day)
+	var event := event_for(contest_day, world)
 	var list := _rank(event, 1.0)
 	var places := {}
 	for i in mini(list.size(), 3):
@@ -373,7 +388,7 @@ static func _public_rows(list: Array) -> Array:
 
 
 func _publish(top: Array) -> void:
-	var update := event_for(contest_day)
+	var update := event_for(contest_day, world)
 	update["top"] = _public_rows(top)
 	update["records"] = records.duplicate(true)          # a copy, so a new record shows as a change; older guests read past it
 	if update != card:
@@ -398,6 +413,18 @@ func _note(line: String) -> void:
 	said.emit(line)
 
 
+## The last line: this is the fish everybody asks for today, or which one is. The contest begins at
+## sunset, so in the evening it's already about tomorrow's.
+static func about_fish(in_world: World, event: Dictionary) -> String:
+	var want := ShopDay.wanted(in_world, event.day)
+	if want < 0:
+		return "Day %d" % event.day
+	var when := "today's" if event.day <= Clock.day() else "tomorrow's"
+	if event.fish == FishDB.get_species(want).id:
+		return "That's %s fish" % when
+	return "%s: %s" % [when[0].to_upper() + when.substr(1) + " fish", FishDB.get_species(want).name]
+
+
 func _draw() -> void:
 	if board == null or card.is_empty():
 		return
@@ -408,10 +435,7 @@ func _draw() -> void:
 		lines.append("%d  %s  %s" % [i + 1, str(row.name).left(16), result(showing.kind, row)])
 	if showing.top.is_empty():
 		lines.append("Waiting for the first catch")
-	lines.append("Sunset prizes" if showing == recent else "Day %d" % showing.day)
-	var want := ShopDay.wanted(world, Clock.day())
-	if want >= 0 and showing != recent:
-		lines.append("Shop wants %s" % FishDB.get_species(want).name)
+	lines.append("Sunset prizes" if showing == recent else about_fish(world, showing))
 	words.text = "\n".join(lines)
 	RaceLooks.fit_lines(words, 1.81, 33)
 
@@ -445,7 +469,7 @@ func _process(delta: float) -> void:
 	_refresh -= delta
 	if _refresh <= 0.0:
 		_refresh = 2.0
-		_publish(_rank(event_for(contest_day), _progress()))
+		_publish(_rank(event_for(contest_day, world), _progress()))
 
 
 func save_state() -> Dictionary:

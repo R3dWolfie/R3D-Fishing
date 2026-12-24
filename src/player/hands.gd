@@ -210,6 +210,8 @@ func _physics_process(delta: float) -> void:
 	var hello := neighbours.hands(player)
 	if hello.is_empty():
 		hello = player.world.neighbours.visits.hands(player)
+	if hello.is_empty():
+		hello = player.world.bay.hands(player)        # who sits on the pier, and the tea stall
 	if not hello.is_empty():
 		prompt = hello + cafe.tail
 		if Controls.tapped("interact"):

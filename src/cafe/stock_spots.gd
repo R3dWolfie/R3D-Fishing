@@ -90,6 +90,8 @@ func vacant(spot: Dictionary, others: Array) -> bool:
 	for p: Player in world.players.values():
 		if world.isles.player_pos(p).distance_to(spot.at) < 0.85:
 			return false
+	if world.bay.folk.sits_at(spot.at):
+		return false
 	for home: Dictionary in world.neighbours.homes.values():
 		var plan: Dictionary = home.plan
 		var points: PackedVector3Array = plan.points
@@ -122,7 +124,7 @@ func _open(at: Vector3, kind := "deck") -> bool:
 		return world.base.pool_at(at) != null
 	if world.terrain.height(at.x, at.z) > -SHALLOW or absf(at.x) < Scenery.PIER_HALF + 0.5 and at.z < Scenery.PIER_START and at.z > Scenery.PIER_END - 0.6:
 		return false
-	if at.distance_squared_to(Scenery.BOAT_AT) < 9.0:
+	if at.distance_squared_to(world.bay.moored_at()) < 9.0:
 		return false
 	var c := NeighbourRoom.cell_at(Vector3(at.x, 0.8, at.z))
 	return not world.base.slots.has(Base.key(c, 0)) and not world.base.slots.has(Base.key(c, 1)) and not world.base.is_room(c - Vector3i.UP)

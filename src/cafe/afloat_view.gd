@@ -230,9 +230,7 @@ func _shine_back(near: Array) -> void:
 
 ## Whoever eats on board isn't at home on their island as well.
 func _islanders() -> void:
-	for site: IsleSite in view.cafe.world.isles.sites.values():
-		var who: String = IsleStories.PEOPLE[site.index].id
-		site.actor.dining = view.cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == who and v.has("on"))
+	view.cafe.world.isles.mind_diners()
 
 
 # ------------------------------------------------------------------ the boats

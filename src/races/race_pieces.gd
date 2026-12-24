@@ -195,5 +195,4 @@ static func _valid_inscription(label: String) -> String:
 	if not numeral.is_valid_int() or numeral.length() > 9 or numeral.to_int() <= 0:
 		return ""
 	var day := numeral.to_int()
-	var name := FishingContest.title(FishingContest.event_for(day))
-	return "Day %d\n%s" % [day, name] if name == lines[1] else ""
+	return "Day %d\n%s" % [day, lines[1]] if FishingContest.was_title(day, lines[1]) else ""

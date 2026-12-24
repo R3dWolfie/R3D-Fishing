@@ -74,7 +74,7 @@ func work(c: Dictionary, s: CafeSite, delta: float) -> void:
 	var staff := stock.cafe.staff
 	var row := _row(c)
 	var rec: Dictionary = stock.cafe.places[c.place]
-	var late: bool = not rec.open or Clock.part() > StockData.PACK_UP or Clock.part() < CafeData.OPENS
+	var late: bool = not rec.open or Clock.part() > StockData.PACK_UP + CafeData.lights_out(stock.cafe.world) - CafeData.LIGHTS_OUT or Clock.part() < CafeData.OPENS
 	match String(c.step):
 		"":
 			if c.t < 0.5:

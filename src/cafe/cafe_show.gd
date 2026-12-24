@@ -250,7 +250,7 @@ func keeps(v: Dictionary, s: CafeSite) -> bool:
 	if _clapping_at(v.place):
 		return true
 	v["listens"] = float(v.get("listens", 0.0)) + STEP
-	return playing(v.place) and float(v.listens) < STAYS and Clock.part() < CafeData.LIGHTS_OUT - 0.055 and not cafe.guests._free_places(v.place, s).is_empty()
+	return playing(v.place) and float(v.listens) < STAYS and Clock.part() < CafeData.lights_out(cafe.world) - 0.055 and not cafe.guests._free_places(v.place, s).is_empty()
 
 
 ## They pay for their dinner, and put something in the hat: once each, for whoever they heard.

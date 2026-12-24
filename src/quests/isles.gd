@@ -153,6 +153,40 @@ func raining() -> bool:
 	return _rain
 
 
+## Whoever eats somewhere, or is on the way there or back, isn't on their island as well.
+func mind_diners() -> void:
+	for site: IsleSite in sites.values():
+		var who: String = IsleStories.PEOPLE[site.index].id
+		var out := world.cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == who)
+		if site.note != null:
+			site.note.visible = out
+		if site.actor.dining and not out:
+			site.actor.back_home()
+		site.actor.dining = out
+
+
+## Host: could this one go out for a meal now? Not at night, not from a walk or a visit, and not
+## while somebody is on the island: nobody is gone from one moment to the next.
+func may_go(who: String) -> bool:
+	for site: IsleSite in sites.values():
+		if IsleStories.PEOPLE[site.index].id != who:
+			continue
+		if site.actor.dining or site.actor.visiting.is_finite() or walks.walks.has(site.index) or site.actor.day_pose(Clock.now).job == 4:
+			return false
+		return not world.players.values().any(func(p: Player) -> bool: return Vector2(player_pos(p).x, player_pos(p).z).distance_to(site.center) < 60.0)
+	return false
+
+
+## Host: the islanders somebody has talked to in this world, whoever it was.
+func met() -> Array[String]:
+	var out: Array[String] = []
+	var books: Array = journal.values().map(func(row: Dictionary) -> Dictionary: return row.get("book", {}))
+	for person: Dictionary in IsleStories.PEOPLE:
+		if (books + quests._books.values()).any(func(book: Dictionary) -> bool: return book.get("talked", {}).get(person.id, {}).has(world_id)):
+			out.append(person.id)
+	return out
+
+
 func island_build(peer: int, kind: String, c: Vector3i, pos: Vector3, paid: Dictionary, from: Dictionary) -> bool:
 	var free: bool = Pieces.LIST[kind].slot == "free"
 	var at := pos if free else Pieces.center(c)
@@ -203,8 +237,6 @@ func hands(p: Player) -> String:
 	var near := p.global_position
 	var flat := Vector2(near.x, near.z)
 	for site: IsleSite in sites.values():
-		if site.actor.dining:
-			continue
 		if flat.distance_squared_to(site.center) > 34.0 * 34.0 and near.distance_squared_to(site.actor.visiting) > REACH * REACH:
 			continue
 		var pose := site.actor.schedule(Clock.now)
@@ -242,7 +274,7 @@ func _seats(p: Player, site: IsleSite) -> String:
 	if aimed(p, door, REACH, 0.88):
 		if Controls.tapped("interact"):
 			_knock(site, door)
-		return "E  Knock"
+		return "E  Read the note" if site.actor.dining else "E  Knock"
 	if aimed(p, site.seat + Vector3.UP * 0.3, REACH, 0.9):
 		if Controls.tapped("interact"):
 			p.sit_at(site.seat, atan2(-site.seat_face.x, -site.seat_face.z), site.seat - site.seat_face * 0.7 + Vector3.UP * 0.2)
@@ -259,6 +291,15 @@ func _seats(p: Player, site: IsleSite) -> String:
 
 
 func _knock(site: IsleSite, door: Vector3) -> void:
+	if site.actor.dining:
+		var who_: String = IsleStories.PEOPLE[site.index].id
+		var place := "the restaurant"
+		for v: Dictionary in world.cafe.visits.values():
+			if v.who == who_:
+				place = Cafe.called(world.cafe.places.get(v.place, {}))
+		Sfx.play("ask", -10.0)
+		notice.emit(IsleNote.words(site.index, place))
+		return
 	Sfx.play_at("knock", door, -6.0)
 	var who: String = IsleStories.PEOPLE[site.index].name
 	var job: int = site.actor.schedule(Clock.now).job
@@ -374,6 +415,7 @@ func _process(delta: float) -> void:
 	var weather := world.get_node_or_null("Weather")
 	_rain = weather != null and weather.has_method("is_raining") and weather.call("is_raining") == true
 	quests.refresh()
+	mind_diners()
 	if not multiplayer.is_server():
 		return
 	for key: String in regrow.keys():
@@ -398,7 +440,7 @@ func _tick_visits() -> void:
 			if actor.visit_peer != 0:
 				_visit.rpc(site.index, 0, Vector3.INF)
 			continue
-		if actor.visit_peer != 0 or walks.walks.has(site.index):
+		if actor.visit_peer != 0 or walks.walks.has(site.index) or actor.dining:
 			continue
 		var who: String = IsleStories.PEOPLE[site.index].id
 		for p: Player in world.players.values():

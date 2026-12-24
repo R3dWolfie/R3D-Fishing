@@ -1,32 +1,52 @@
 class_name ShopDay
-## The shop asks for one kind of fish each day and pays half again for it, so a
-## day has a reason to try somewhere new. While the lighthouse burns, ships find the
-## bay again and every fish sells for a tenth more. Nothing is stored: both come from
-## the shared world day and the lighthouse, so everyone in a world sees the same.
+## Today's fish. One kind for each day that everybody asks for: the shop pays half again for it, the
+## contest board wants it, a dish with it has a star on your menu, and caught today it's the catch of
+## the day. While the lighthouse burns, ships find the bay again and every fish sells for a tenth
+## more. Nothing is stored: both come from the shared world day and the lighthouse, so everyone in a
+## world sees the same.
 
 const WANTED_EXTRA := 0.5
 const LIGHT_EXTRA := 0.1
-## One kind for each day of each season: the season's own fish first, then fish from
-## the islands and from anywhere. Winter's fourth day is the star festival.
+const PULL := 6.0                  # metres of head start on a hook, so it can always be found
+const ISLE := "isle"               # one of the islands' own, a different one each time
+## One kind for each day of each season. The first week needs no more than the line somebody has by
+## then, 15 m and then 35, no boat and no glow bait. The islands' fish come once most people sail, and
+## the ones that want glow bait or the third line in winter. Day six is the contest for Night glow, day
+## four of winter the star festival.
 const ROUNDS := [
-	["sprat", "lampion", "nightbloom", "seam_fin", "butterbelly", "wickflash", "twain"],
-	["butterbelly", "twain", "prismit", "brickback", "sprat", "acorn_skate", "grumpfish"],
-	["grumpfish", "beadle", "noodle_eel", "velvet_dace", "lampion", "seam_fin", "twain"],
-	["blind_loach", "moonjaw", "lantern_gob", FestivalLooks.STAR_FISH_ID, "butterbelly", "brickback", "grumpfish"],
+	["sprat", "lampion", "butterbelly", "twain", "grumpfish", "nightbloom", "beadle"],
+	["butterbelly", "twain", "prismit", "beadle", "sprat", "nightbloom", ISLE],
+	["grumpfish", "beadle", "noodle_eel", "lampion", "twain", "nightbloom", ISLE],
+	["prismit", "lantern_gob", "grumpfish", FestivalLooks.STAR_FISH_ID, "butterbelly", "nightbloom", "moonjaw"],
 ]
+const ISLES := ["acorn_skate", "velvet_dace", "seam_fin", "wickflash", "brickback"]
 const STAND_IN := ["butterbelly", "sprat"]       # when today's kind doesn't live in this world
+
+static var _last := [0, 0, null, -1]             # the day, how many kinds there are, the world, and the answer
 
 
 ## The kind wanted on that day, or -1.
 static func wanted(world: World, day := 0) -> int:
 	if day <= 0:
 		day = Clock.day()
+	if day == _last[0] and FishDB.LIST.size() == _last[1] and is_same(world, _last[2]):
+		return _last[3]
 	var ids := FishDB.ids()
-	for id: String in [ROUNDS[Seasons.of(day)][Seasons.day_in(day) - 1]] + STAND_IN:
+	var first: String = ROUNDS[Seasons.of(day)][Seasons.day_in(day) - 1]
+	if first == ISLE:
+		first = ISLES[posmod(day / Seasons.LENGTH, ISLES.size())]
+	for id: String in [first] + STAND_IN:
 		var at := ids.find(id)
 		if at >= 0 and lives_here(world, at):
+			if world != null and not world.isles.sites.is_empty():
+				_last = [day, FishDB.LIST.size(), world, at]
 			return at
 	return -1
+
+
+## Everybody looks for it, so it comes to the hook a little sooner.
+static func pull(world: World, species: int) -> float:
+	return PULL if species == wanted(world) else 0.0
 
 
 ## Island fish only live by an island this world has.
@@ -82,7 +102,7 @@ static func fill(col: Control, world: World) -> void:
 		var s := FishDB.get_species(want)
 		var low := FishDB.value_of(want, s.weight.x)
 		var high := FishDB.value_of(want, s.weight.y)
-		words.add_child(UiKit.label("Wanted at the shop today: %s" % s.name, 21, UiKit.INK, false))
+		words.add_child(UiKit.label("Today's fish: %s" % s.name, 21, UiKit.INK, false))
 		words.add_child(UiKit.label("Half again the price, $%d to $%d each" % [low + extra_for(world, want, low), high + extra_for(world, want, high)], 17, UiKit.CORAL.darkened(0.3), false))
 		words.add_child(UiKit.label(FishNotes.where(world, want), 17, UiKit.INK.lightened(0.15), false))
 	if burning(world):

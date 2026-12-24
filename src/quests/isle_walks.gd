@@ -41,7 +41,7 @@ func start(isle: int, p: Player) -> bool:
 	if p == null or not isles.sites.has(isle) or walking_with(isle) != 0:
 		return false
 	var actor: IsleResident = isles.sites[isle].actor
-	if actor.visiting.is_finite() or actor.schedule(Clock.now).job == 4:
+	if actor.dining or actor.visiting.is_finite() or actor.schedule(Clock.now).job == 4:
 		return false
 	var at: Vector3 = actor.schedule(Clock.now).at
 	walks[isle] = {"peer": p.id, "plan": NeighbourPose.still(at, NeighbourPose.FOLLOW, 0, isles.player_pos(p) - at),

@@ -173,6 +173,7 @@ func _ready() -> void:
 	world.base.tidy.said_away.connect(func(t: String) -> void: feed(t))
 	world.cafe.told.connect(func(t: String) -> void: note(t, 6.5))
 	world.cafe.stock.side.connect(func(t: String) -> void: feed(t))
+	world.bay.told.connect(func(t: String) -> void: feed(t))
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
@@ -343,7 +344,7 @@ func _show_card(species: int, weight: float, first: bool, value := -1) -> void:
 	col.add_child(sub)
 	if species == ShopDay.wanted(world):
 		var worth := value if value >= 0 else FishDB.value_of(species, weight)
-		var wish := UiKit.label("Wanted at the shop today, +$%d" % ShopDay.extra_for(world, species, worth), 19, UiKit.CORAL.darkened(0.25), false)
+		var wish := UiKit.label("Today's fish, +$%d at the shop" % ShopDay.extra_for(world, species, worth), 19, UiKit.CORAL.darkened(0.25), false)
 		wish.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(wish)
 	# An islander's open fish wish this catch would answer.

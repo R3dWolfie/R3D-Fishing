@@ -271,6 +271,9 @@ func _crowns(on: bool) -> void:
 	for actor: NeighbourActor in world.neighbours.actors.values():
 		if is_instance_valid(actor) and actor.critter != null:
 			heads.append(actor.critter.head)
+	for actor: NeighbourActor in world.bay.folk.actors.values():
+		if is_instance_valid(actor) and actor.critter != null:
+			heads.append(actor.critter.head)
 	var visitor: NeighbourActor = world.neighbours.visits.actor
 	if visitor != null and is_instance_valid(visitor) and visitor.critter != null:
 		heads.append(visitor.critter.head)

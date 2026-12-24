@@ -9,6 +9,7 @@ extends RefCounted
 ##   goods  [{id, item, n, price}]            item: what goes in the pack. Fish come cleaned
 
 const LOOK := 1.0
+const OWN_REACH := 40.0            # its own place at the pier is for restaurants no further than this
 
 var stock: CafeStock
 var boat := {}
@@ -68,7 +69,7 @@ func tick(delta: float) -> void:
 				stock._bell.rpc()
 		"moored":
 			var rec: Dictionary = stock.cafe.places.get(boat.place, {})
-			if Clock.day() != int(boat.day) or Clock.part() > StockData.NOON or rec.is_empty() or not _floats():
+			if Clock.day() != int(boat.day) or Clock.part() > StockData.NOON or rec.is_empty() and int(boat.place) != 0 or not _floats():
 				_row_home()
 			elif boat.goods.any(func(row: Dictionary) -> bool: return int(row.n) > 0) and Clock.now > float(boat.get("munched", boat.since)) + 70.0:
 				_munch()
@@ -91,16 +92,33 @@ func _morning() -> void:
 		if comes_to(stock.cafe.places[id]) and not stock.aboard(id) and stock.cafe.guests._minded(id, stock.cafe.site(id)):
 			able.append(id)
 	if able.is_empty():
+		_to_the_pier()
 		return
 	day = Clock.day()
 	if (day * 7 + 3) % StockData.DAY_OFF == 0 and times > 0:
 		return                                 # some mornings there's no market
 	able.sort()
 	var id: int = able[day % able.size()]
-	var way := _berth(stock.cafe.site(id))
+	var s := stock.cafe.site(id)
+	var way := _own_berth() if s.sign_piece.pos.distance_to(Bay.MARKET.dock) < OWN_REACH else {}
+	if way.is_empty():
+		way = _berth(s)
 	if way.is_empty():
 		return
 	set_out(id, way)
+
+
+## No restaurant for it, but a place of its own at the pier: then it comes for whoever is there.
+func _to_the_pier() -> void:
+	var world := stock.cafe.world
+	if stock.cafe.places.values().any(comes_to) or world.base.pieces.is_empty() or not world.bay.somebody_near():
+		return
+	var way := _own_berth()
+	if way.is_empty():
+		return
+	day = Clock.day()
+	if (day * 7 + 3) % StockData.DAY_OFF != 0 or times == 0:
+		set_out(0, way)
 
 
 func set_out(id: int, way: Dictionary) -> void:
@@ -116,6 +134,15 @@ func set_out(id: int, way: Dictionary) -> void:
 
 func _row(from: Vector3, to: Vector3) -> Dictionary:
 	return NeighbourPose.make({"points": PackedVector3Array([from, to]), "doors": {}}, NeighbourPose.BOAT, 0, Vector3.FORWARD, StockData.ROW)
+
+
+## Its own place at the pier, once the bay has come that far: src/bay/bay.gd.
+func _own_berth() -> Dictionary:
+	var out := stock.cafe.world.bay.market_berth()
+	if out.is_empty() or not stock.cafe.guests._berth_free(out.dock, true):
+		return {}
+	out["sea"] = stock.cafe.ways._from_sea(out.dock, out.out, 1.0)
+	return out if out.sea.is_finite() and _room(out, true) else {}
 
 
 ## Where guests tie up, with room for a bigger boat: along the pier when they come over it, else one
@@ -149,7 +176,7 @@ func _berth(s: CafeSite) -> Dictionary:
 
 
 ## Open water along the whole boat.
-func _room(way: Dictionary) -> bool:
+func _room(way: Dictionary, own := false) -> bool:
 	var out: Vector3 = way.get("out", ((way.sea as Vector3) - way.dock).slide(Vector3.UP).normalized())
 	for ladder: Array in Scenery.LADDERS:
 		if Vector2(way.dock.x, way.dock.z).distance_to(ladder[0]) < 2.9:
@@ -158,7 +185,7 @@ func _room(way: Dictionary) -> bool:
 	for shift: float in [-2.2, 2.2]:
 		var at: Vector3 = way.dock + along * shift + out * 0.6
 		var c := NeighbourRoom.cell_at(Vector3(at.x, 0.8, at.z))
-		if stock.cafe.world.terrain.height(at.x, at.z) > -0.5 or stock.cafe.world.base.slots.has(Base.key(c, 0)) or stock.cafe.world.base.slots.has(Base.key(c, 1)) or not stock.cafe.guests._berth_free(at):
+		if stock.cafe.world.terrain.height(at.x, at.z) > -0.5 or stock.cafe.world.base.slots.has(Base.key(c, 0)) or stock.cafe.world.base.slots.has(Base.key(c, 1)) or not stock.cafe.guests._berth_free(at, own):
 			return false
 	return true
 
@@ -222,9 +249,9 @@ static func item_of(id: String) -> String:
 
 ## Six kinds: up to four the menu lacks, lemons whatever happens, the season's own, and the spice.
 func goods(place: int) -> Array:
-	var rec: Dictionary = stock.cafe.places[place]
-	var s := stock.cafe.site(place)
-	var have := StockNeeds.stock(s)
+	var rec: Dictionary = stock.cafe.places.get(place, {"menu": []})
+	var s := stock.cafe.site(place) if place != 0 else null
+	var have := StockNeeds.stock(s) if s != null else {}
 	var lacks: Array = StockNeeds.short(rec.menu, have).map(func(row: Dictionary) -> String: return row.id).filter(sells)
 	var ids: Array = lacks.slice(0, 4)
 	if not "lemon" in ids:

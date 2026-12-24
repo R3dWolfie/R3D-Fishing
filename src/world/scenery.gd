@@ -27,10 +27,14 @@ var _rng := RandomNumberGenerator.new()
 var _paint: ShaderMaterial
 var _moored: MeshInstance3D
 var _mooring: MeshInstance3D
+var _boat_at := BOAT_AT
+var _boat_turn := BOAT_TURN
+var _boat_tie := MOORING
 var _pier_light: OmniLight3D
 var _drift := Node3D.new()
 const MOORING := Vector3(-1.4, 1.38, -55.2)
 const BOAT_AT := Vector3(-4.0, -0.49, -53.9)
+const BOAT_TURN := -0.56
 const BOAT_BOW := Vector3(0, 1.62, -3.0)
 const PIER_HINGE := Vector3(0.65, 3.97, -61.1)
 var chimneys: Array[Transform3D] = []  # the smokers, for what lives round them
@@ -449,10 +453,28 @@ func _process(delta: float) -> void:
 		_drift.visible = Settings.now.plants > 0.3
 
 
-func _moored_boat() -> void:
+## The first boat that comes to stay, see src/bay/. Without the oars laid across it while it's rowed.
+static func moored_hull(oars := true) -> ArrayMesh:
 	var hull := MeshKit.new()
-	boat(hull, Color("438a87"), Color("f6e0bc"), 0.83)
-	_moored = _show(hull, Transform3D(Basis.IDENTITY, BOAT_AT))
+	boat(hull, Color("438a87"), Color("f6e0bc"), 0.83, oars)
+	return hull.commit()
+
+
+## `turn` is which way its bow points, and the rope goes from there to `tie`.
+func set_moored(here: bool, at := BOAT_AT, turn := BOAT_TURN, tie := MOORING) -> void:
+	_moored.visible = here
+	_mooring.visible = here
+	_boat_at = at
+	_boat_turn = turn
+	_boat_tie = tie
+
+
+func _moored_boat() -> void:
+	_moored = MeshInstance3D.new()
+	_moored.mesh = moored_hull()
+	_moored.material_override = _paint
+	_moored.position = BOAT_AT
+	add_child(_moored)
 	keep_dry(_moored, boat_rim(0.83))
 	var line := MeshKit.new()
 	for i in 8:
@@ -463,18 +485,18 @@ func _moored_boat() -> void:
 
 
 func _move_mooring() -> void:
-	var push := Wind.sample(BOAT_AT, wind.air)
-	var swell := Ocean.height(BOAT_AT.x, BOAT_AT.z)
-	var turn := Basis(Vector3.UP, -0.56 + push.x * 0.07)
+	var push := Wind.sample(_boat_at, wind.air)
+	var swell := Ocean.height(_boat_at.x, _boat_at.z)
+	var turn := Basis(Vector3.UP, _boat_turn + push.x * 0.07)
 	var side := turn.x
 	var front := turn.z
-	var roll := Ocean.height(BOAT_AT.x + side.x, BOAT_AT.z + side.z) - swell
-	var pitch := Ocean.height(BOAT_AT.x + front.x, BOAT_AT.z + front.z) - swell
+	var roll := Ocean.height(_boat_at.x + side.x, _boat_at.z + side.z) - swell
+	var pitch := Ocean.height(_boat_at.x + front.x, _boat_at.z + front.z) - swell
 	_moored.basis = turn * Basis.from_euler(Vector3(-pitch * 0.85, 0, roll * 1.3 + push.y * 0.045))
-	_moored.position = BOAT_AT + Vector3(push.x * 0.23, swell * 0.88, push.y * 0.23)
+	_moored.position = _boat_at + Vector3(push.x * 0.23, swell * 0.88, push.y * 0.23)
 	var bow := _moored.transform * (BOAT_BOW * 0.83)
-	var reach := bow - MOORING
-	_mooring.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), MOORING)
+	var reach := bow - _boat_tie
+	_mooring.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), _boat_tie)
 	_mooring.set_instance_shader_parameter("rope_slack", clampf(0.53 - reach.length() * 0.12, 0.08, 0.42))
 	var lamp_push := Wind.sample(PIER_HINGE, wind.air)
 	var sideways := Vector2(-wind.air.y, wind.air.x)
@@ -524,7 +546,7 @@ static func boat_rim(size := 1.0) -> Array[Vector3]:
 
 ## A planked hull, bow toward -Z, about 6 m long at size 1. A small one is a rowing
 ## boat with everything in it; big ones are only the hull, for wrecks.
-static func boat(kit: MeshKit, hull: Color, trim: Color, size := 1.0) -> void:
+static func boat(kit: MeshKit, hull: Color, trim: Color, size := 1.0, oars := true) -> void:
 	var wood := Color("b98a58")
 	var small := size < 2.0
 	var cuts := BOAT_CUTS
@@ -584,13 +606,14 @@ static func boat(kit: MeshKit, hull: Color, trim: Color, size := 1.0) -> void:
 	for x in 5:
 		var off := (x - 2) * 0.26
 		kit.box(Vector3(off, 0.3, 0.35 + absf(off) * 0.3), Vector3(0.24, 0.05, 4.0 - absf(off) * 1.9), wood.darkened(0.1 + 0.05 * (x % 2)))
-	for seat: Array in [[-1.3, 2.0], [0.35, 2.34], [1.9, 2.14]]:
+	for seat: Array in [[-1.3, 1.78], [0.35, 2.18], [1.9, 1.92]]:        # they end inside the hull
 		kit.box(Vector3(0, 0.74, seat[0]), Vector3(seat[1], 0.07, 0.42), wood.lightened(0.1))
 		for s: float in [-1.0, 1.0]:
 			kit.box(Vector3(s * seat[1] * 0.3, 0.52, seat[0]), Vector3(0.07, 0.4, 0.3), wood.darkened(0.05))
 	for s: float in [-1.0, 1.0]:
-		kit.rod(Vector3(s * 0.34, 0.83, -1.75), Vector3(s * 0.62, 0.83, 1.5), 0.035, 0.035, 5, wood.lightened(0.25))
-		kit.box(Vector3(s * 0.665, 0.83, 2.0), Vector3(0.2, 0.03, 0.95), trim, Basis(Vector3.UP, s * 0.085))
+		if oars:
+			kit.rod(Vector3(s * 0.34, 0.83, -1.75), Vector3(s * 0.62, 0.83, 1.5), 0.035, 0.035, 5, wood.lightened(0.25))
+			kit.box(Vector3(s * 0.665, 0.83, 2.0), Vector3(0.2, 0.03, 0.95), trim, Basis(Vector3.UP, s * 0.085))
 		kit.rod(Vector3(s * 1.22, 1.05, -0.1), Vector3(s * 1.22, 1.2, -0.1), 0.03, 0.03, 5, Color("5d6876"))
 	# A coil of rope in the bow.
 	for i in 9:
