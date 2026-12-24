@@ -195,6 +195,38 @@ They know about each other. A fisher looks at the board before casting, the mark
 
 ![The same place in glass rooms under the sea](restaurant/under.webp)
 
+## At sea
+
+![The Willow at anchor off the beach in the evening, lanterns lit](restaurant/afloat_beach.webp)
+
+Put the sign on [the Willow](HOUSEBOAT.md) and your restaurant goes to sea. **Where she lies still, guests row over.** It's the same restaurant with the same shells, menu and people: take its sign down ashore, set it up on deck, and next to it a table, a seat and a stove. A striped awning goes up by itself over every part of the deck that has no roof, with paper lanterns under it, a bell and a ladder.
+
+![A full deck, and a boat on its way](restaurant/afloat_deck.webp)
+
+Every place has its own guests.
+
+| Where she lies | Who rows over |
+|---|---|
+| In the bay | your neighbours |
+| Off an island where somebody lives | the islander first of all, then friends of theirs. Ask Marm about her brother |
+| Out in the open sea | travellers, often two or three to a boat |
+
+In every one of these places there's somebody you only ever meet there. They turn up some evening, and once they've eaten they have a page in the guest book. The first evening in a new place always goes well: nobody gives up waiting, and everybody goes home happy.
+
+Guests tie up at her side and climb over the rail where no wall is in the way, or else over the bow. An empty boat waits behind the ship on a rope. Leave them a way to walk between your furniture.
+
+![Climbing aboard](restaurant/afloat_climb.webp)
+
+**Sail whenever you like.** Whoever is aboard stays for the ride, with the boats in tow behind you, and rows home from wherever you stop. Nobody new comes while she's moving. At her dock guests come over the bow. When somebody rings the bell to call her home, her guests get into their boats first.
+
+![Under way with guests aboard, their boats in tow](restaurant/afloat_tow.webp)
+
+A stove on a ship cooks like any other: hold wood or charcoal to its fire door. **E** lights a small fire just to sit by. Chopping board, mill, bowl and oven work too, as at home. The pass, the menu board, the till, the icebox, the fish lantern and the pearl tank go on deck as well. What stays ashore:
+
+- **Your helpers.** Neighbours get seasick. They have the day off, without wages.
+- **The long stove**, which is too long for a boat, and the campfire, which would burn the deck.
+- **The Coconut.** It has no room for a restaurant: guests can't row down to it.
+
 ## What it brings in
 
 Measured with the tests' bot over one day of 14 minutes, every dish three stars, compared with a bot that is good at fishing. What a guest pays is what went into the dish plus the work, so the numbers for the restaurant are on top of what the ingredients are worth.
@@ -238,7 +270,10 @@ Plates, coins, parcels and tools change hands through the kitchen's own receipts
 
 Where the food comes from is in files that start with `stock`, and the restaurant only knows `stock.gd`. A fisher (`stock_fisher.gd`) is one message for each cast, with the times of the bite and the pull in it, so everybody sees the same fish at the same moment and a late joiner lands in the middle of it. `stock_spots.gd` finds the places to sit, once after something was built. The market boat (`stock_market.gd`) has one stock for everybody, and what it costs leaves the purse in the same step as the thing goes in the pack. The wanted board (`stock_board.gd`) never makes money: what it pays is taken from the shares in the till. It remembers what left the kitchen's chests without being cooked, so carrying a tomato from the icebox to the board and back earns nothing, and it doesn't take cleaned fish at all.
 
+**On a ship.** A sign on the Willow has a number below zero, like everything that lives aboard (`CocoThings.number`). Its site is a `CafeDeck`: the same tables, seats and rules as a `CafeSite`, but every place is in the ship's own space, so nothing has to be worked out again when she turns or rides a wave. `site.piece(id)` gives a piece, `site.out(at)` and `cafe.out(place, at)` say where something is in the world. `deck_path.gd` finds ways between the furniture on a grid of 15 cm. A guest's plan with `on` in it is in the space of that ship, and `CafeView.ground(place)` is what people and plates stand on. `cafe_afloat.gd` (the host) decides whether she lies still, who comes where, and runs the boats: in, moored, parked, back, out. `cafe_seafolk.gd` has the people who are only met at sea. `afloat_view.gd` and `afloat_looks.gd` draw the awning, the lanterns, the climb and the boats; where an empty boat trails behind her is worked out on every computer by itself. The lanterns shine back from the water in `shaders/lantern_glints.gdshaderinc`.
+
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh stock` tests the fisher, the board and the market boat, alone and with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant stock:two,boat` takes the pictures.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cafe` plays somebody new from the shop to the first paid guest and counts presses, windows and words, then runs every part alone, and then a host and a guest. `--solo` leaves out the pair.
 - `tools/test.sh table` and `flock /tmp/r3d-fishing-coop.lock tools/test.sh table --coop` go through the catch of the day, dishes of your own, the belt, the regulars and a party.
+- `tools/test.sh afloat` plays the evenings at sea part by part, and `flock /tmp/r3d-fishing-coop.lock tools/test.sh afloat --coop` a host and a guest on one ship.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant cafe` takes the pictures. `cafe:evening,board` takes some of them.

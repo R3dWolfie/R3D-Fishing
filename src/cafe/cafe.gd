@@ -10,6 +10,9 @@ extends Node3D
 ##   boats    the bigger boats that bring a party
 ##   earned   what each player has taken out of tills in this world, in all. Players keep the same
 ##            number in their pack, so the difference is what they still get: never twice, never lost.
+##
+## A sign on the Willow has a number below zero, like everything that lives aboard. Then all places
+## are in the ship's own space: `out` says where they are in the world. See CafeAfloat.
 
 signal spoke(visit: int, words: String)      # a guest says something, on every computer
 signal told(text: String)           # news worth a little longer on the screen: the day's total, a new shell
@@ -22,6 +25,7 @@ var world: World
 var ways := CafeWays.new()
 var guests := CafeGuests.new()
 var staff := CafeStaff.new()
+var afloat := CafeAfloat.new()
 var hands := CafeHands.new()
 var view := CafeView.new()
 var stock := CafeStock.new()        # the fisher, the market boat, the wanted board: src/cafe/stock*.gd
@@ -50,6 +54,7 @@ func _ready() -> void:
 	ways.walk = world.neighbours.walk
 	guests.cafe = self
 	staff.cafe = self
+	afloat.cafe = self
 	hands.cafe = self
 	view.cafe = self
 	view.name = "View"
@@ -86,6 +91,7 @@ func reset() -> void:
 	ways.forget()
 	guests.reset()
 	staff.reset()
+	afloat.reset()
 	hands.reset()
 	caught.reset()
 	belt.reset()
@@ -111,8 +117,52 @@ func signs() -> Array:
 	return world.neighbours.rooms.kinds.get(CafeData.SIGN, [])
 
 
+## Every sign there is by its number: ashore, and on ships.
+func sign_ids() -> Array[int]:
+	var out := afloat.signs()
+	for p: Base.Piece in signs():
+		out.append(p.id)
+	return out
+
+
+## A place of a restaurant in the world.
+func out(id: int, at: Vector3) -> Vector3:
+	var ship := afloat.ship_of(id)
+	return at if ship == null else ship.global_transform * (ship._body.transform * at)
+
+
+## Where a restaurant's sign stands, INF when it's gone.
+func sign_at(id: int) -> Vector3:
+	var p := world.base.piece_of(id)
+	return p.pos if p != null and p.kind == CafeData.SIGN else Vector3.INF
+
+
+## Why a sign can't go up here while the restaurant is somewhere else: there's only one of it, and
+## it goes where its sign goes. Two signs ashore are as they always were.
+func elsewhere(kind := CafeData.SIGN) -> String:
+	if not away.is_empty():
+		return ""
+	for id: int in places:
+		if id < 0 and kind in ["", CafeData.SIGN]:
+			return CafeAfloat.ABOARD % afloat.ship_of(id).title if afloat.ship_of(id) != null else ""
+		if id > 0 and kind.is_empty():
+			return CafeAfloat.ASHORE
+	return ""
+
+
+## Does a guest sit on this chair aboard?
+func taken(ship: Ship, room: Cabin.Room) -> bool:
+	var seat := CocoThings.number(ship.id, room.id)
+	for v: Dictionary in visits.values():
+		if int(v.get("on", 0)) == ship.id and v.plan.has("rest") and v.key.get_slice(":", 1).to_int() == seat:
+			return true
+	return false
+
+
 ## The restaurant's pieces, looked at again only when something was built.
 func site(id: int) -> CafeSite:
+	if id < 0:
+		return afloat.deck(id)
 	var p: Base.Piece = world.base.pieces.get(id)
 	if p == null or p.kind != CafeData.SIGN:
 		_sites.erase(id)
@@ -134,6 +184,9 @@ func place_of(p: Base.Piece) -> int:
 		return 0
 	if p.kind == CafeData.SIGN:
 		return p.id
+	if p.id < 0:
+		var ship := afloat.ship_of(p.id)
+		return CocoThings.number(ship.id, ship.cabin.sign_id) if ship != null and ship.cabin.sign_id > 0 else 0
 	return CafeSite.owner_of(p.pos, signs())
 
 
@@ -156,7 +209,7 @@ static func called(rec: Dictionary) -> String:
 
 static func fresh() -> Dictionary:
 	return {"name": "", "open": false, "owner": "", "owner_name": "", "menu": [], "hearts": 0.0, "served": 0,
-		"share": {}, "book": {}, "staff": {}, "today": day_sheet(), "last": {}, "recent": [], "returns": {}, "shut": "", "wait": 4.0, "wanted": [], "debt": {}}
+		"share": {}, "book": {}, "staff": {}, "today": day_sheet(), "last": {}, "recent": [], "returns": {}, "shut": "", "wait": 4.0, "wanted": [], "debt": {}, "sea": {}}
 
 
 static func day_sheet() -> Dictionary:
@@ -276,7 +329,7 @@ func send_to(peer: int) -> void:
 func public(id: int) -> Dictionary:
 	var rec: Dictionary = places[id]
 	var out := {}
-	for key: String in ["name", "open", "owner", "owner_name", "menu", "hearts", "served", "share", "book", "today", "last", "shut", "returns", "staff", "wanted", "debt"]:
+	for key: String in ["name", "open", "owner", "owner_name", "menu", "hearts", "served", "share", "book", "today", "last", "shut", "returns", "staff", "wanted", "debt", "sea"]:
 		out[key] = rec[key]
 	return out
 
@@ -351,6 +404,7 @@ func _physics_process(delta: float) -> void:
 		_mind_day(id)
 		_pocket(id)
 		_guide(id)
+	afloat.tick(STEP)
 	guests.tick(STEP)
 	staff.tick(STEP)
 	caught.tick()
@@ -366,14 +420,14 @@ func _physics_process(delta: float) -> void:
 ## A new sign opens a book of its own, or carries on where the last one stopped.
 func _mind_signs() -> void:
 	var up := {}
-	for p: Base.Piece in signs():
-		up[p.id] = true
-		if not places.has(p.id):
+	for id: int in sign_ids():
+		up[id] = true
+		if not places.has(id):
 			var rec: Dictionary = away.pop_back() if not away.is_empty() else fresh()
 			rec.open = false
 			rec.today = day_sheet() if int(rec.today.get("day", 0)) != Clock.day() else rec.today
-			places[p.id] = rec
-			tell(p.id)
+			places[id] = rec
+			tell(id)
 	for id: int in places.keys():
 		if up.has(id):
 			continue
@@ -403,7 +457,7 @@ func _guide(id: int) -> void:
 		return
 	_guided[id] = step
 	if not step.is_empty():
-		_tell_near(s.sign_piece.pos, step, s.next_piece())
+		_tell_near(s.out(s.sign_piece.pos), step, s.next_piece())
 
 
 func _tell_near(at: Vector3, words: String, piece := "") -> void:
@@ -427,7 +481,7 @@ func _mind_day(id: int) -> void:
 	# A very first guest may come at any hour.
 	var night := Clock.part() > CafeData.LIGHTS_OUT and int(rec.served) > 0
 	if int(rec.today.day) != Clock.day() or night and not rec.today.has("done"):
-		if night:
+		if night or int(rec.served) > 0:        # or it was slept away with people at the tables
 			guests.closing(id)
 		if not rec.today.has("done") and (int(rec.today.guests) > 0 or not rec.staff.is_empty()):
 			add_up(id)
@@ -449,13 +503,20 @@ func add_up(id: int) -> void:
 	if int(t.wages) > 0:
 		line += ", and $%d went to your helpers" % t.wages
 	line += stock.board.day_words(t)
-	var at: Vector3 = world.base.pieces[id].pos if world.base.pieces.has(id) else Vector3.INF
+	var at := sign_at(id)
 	for peer: int in world.players:
 		var p: Player = world.players[peer]
 		if rec.share.has(key_of(peer)) or rec.owner == key_of(peer) or at.is_finite() and world.isles.player_pos(p).distance_to(at) < 30.0:
-			var more := words if not words.is_empty() else next_goal(rec)
+			var more := words if not words.is_empty() else (to_sea(id, rec) if not to_sea(id, rec).is_empty() else next_goal(rec))
 			_tell_all.rpc_id(peer, line + ("\n" + more if not more.is_empty() else ""))
 	tell(id)
+
+
+## Whoever has a Willow and a restaurant hears once an evening that the two go together, until they do.
+func to_sea(id: int, rec: Dictionary) -> String:
+	if id < 0 or not rec.get("sea", {}).is_empty() or shells(rec) < 1 or not world.shipyard.ships.values().any(func(s: Ship) -> bool: return s.kind == Ship.WILLOW):
+		return ""
+	return "Its sign fits on the Willow too. Guests row over wherever she lies still"
 
 
 ## Something to look forward to. Help is only talked about once there's enough to do.
@@ -601,15 +662,15 @@ func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> Str
 		return "That restaurant is gone"
 	match what:
 		"open", "close", "name", "start":
-			if not _by(who, s.sign_piece.pos + Vector3.UP * 1.3):
+			if not _by(who, s.out(s.sign_piece.pos + Vector3.UP * 1.3)):
 				return "Come closer to the sign"
 			return _at_sign(peer, id, rec, s, what, data)
 		"chalk", "wipe", "price", "special", "title":
-			if s.board == null or not _by(who, s.board.pos + Vector3.UP):
+			if s.board == null or not _by(who, s.out(s.board.pos + Vector3.UP)):
 				return "Come closer to the board"
 			return _at_board(id, rec, what, data)
 		"till", "ring", "back":
-			if s.counter == null or not _by(who, s.counter.pos + Vector3.UP):
+			if s.counter == null or not _by(who, s.out(s.counter.pos + Vector3.UP)):
 				return "Come closer to the pass"
 			match what:
 				"till":
@@ -620,7 +681,7 @@ func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> Str
 			rec["rung"] = Clock.now           # whoever serves takes what's ready, without waiting for you
 		"call":
 			# The hand bell. Boats further out hear it.
-			if who.held_item != CafeData.BELL or not _by(who, s.sign_piece.pos, CafeData.REACH + 4.0):
+			if who.held_item != CafeData.BELL or not _by(who, s.out(s.sign_piece.pos), CafeData.REACH + 4.0):
 				return "Ring it at your restaurant"
 			_ring.rpc(id, 0)
 			return guests.call_boat(id)
@@ -628,7 +689,7 @@ func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> Str
 			var row: Dictionary = left.get(int(data.get("left", 0)), {})
 			if row.is_empty() or row.place != id:
 				return ""
-			if not _by(who, row.at):
+			if not _by(who, out(id, row.at)):
 				return "Come closer to the table"
 			var whole := who.held_item == CafeData.CLOTH
 			for key: int in left.keys():
@@ -637,7 +698,7 @@ func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> Str
 						settle(key)
 					else:
 						_bank(key)
-			_wipe.rpc(row.at)
+			_wipe.rpc(out(id, row.at))
 		"hello":
 			var v: Dictionary = visits.get(int(data.get("visit", 0)), {})
 			if v.is_empty() or v.place != id:
@@ -722,7 +783,7 @@ func _at_sign(peer: int, id: int, rec: Dictionary, s: CafeSite, what: String, da
 			tell(id)
 			_opened.rpc(id, true)
 			if int(rec.served) == 0:
-				_tell_near(s.sign_piece.pos, "You're open. Somebody is rowing over")
+				_tell_near(s.out(s.sign_piece.pos), "You're open. Somebody is rowing over" if not afloat.under_way(id) else CafeAfloat.SAIL_WORDS)
 		"close":
 			if party.on(id):
 				return CafeTales.STILL_ON
@@ -817,9 +878,9 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 		"guest":
 			return visits.has(spot) and _by(who, guests.head_of(visits[spot]), 5.0)
 		"gift":
-			return left.has(spot) and _by(who, left[spot].at)
+			return left.has(spot) and _by(who, out(left[spot].place, left[spot].at))
 		"hire":
-			return p.kind == CafeData.SIGN and world.neighbours.homes.has(spot) and _by(who, NeighbourPose.read(world.neighbours.homes[spot].plan).at + Vector3.UP * 0.8, 5.0)
+			return p.kind == CafeData.SIGN and p.id > 0 and world.neighbours.homes.has(spot) and _by(who, NeighbourPose.read(world.neighbours.homes[spot].plan).at + Vector3.UP * 0.8, 5.0)
 	return false
 
 

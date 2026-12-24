@@ -203,6 +203,8 @@ func hands(p: Player) -> String:
 	var near := p.global_position
 	var flat := Vector2(near.x, near.z)
 	for site: IsleSite in sites.values():
+		if site.actor.dining:
+			continue
 		if flat.distance_squared_to(site.center) > 34.0 * 34.0 and near.distance_squared_to(site.actor.visiting) > REACH * REACH:
 			continue
 		var pose := site.actor.schedule(Clock.now)

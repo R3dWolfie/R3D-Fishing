@@ -258,7 +258,7 @@ func tick(delta: float) -> void:
 			if record.is_empty() or record.leaving:
 				_gone(id, home)
 				continue
-			var should: bool = rec.open and _hours() and int(rec.staff[home].owed) < 40
+			var should: bool = rec.open and id > 0 and _hours() and int(rec.staff[home].owed) < 40
 			if should and not crew.has(home) and _may_start(home, record):
 				crew[home] = {"home": home, "place": id, "who": record.who, "job": rec.staff[home].job, "step": "", "t": 0.0, "carry": [], "visit": 0, "task": {}, "act": ""}
 				rec.staff[home].worked = Clock.day()

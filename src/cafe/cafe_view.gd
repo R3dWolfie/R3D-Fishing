@@ -11,6 +11,7 @@ const PLATE := 0.42
 const INK := Color("5b4636")
 
 var cafe: Cafe
+var afloat := AfloatView.new()      # boats, the awning and the lamps of a place on the Willow
 var naming := 0                     # the chalk line that is getting a name
 var actors := {}                    # visit id -> their body, for guests from outside
 var trays := {}                     # peer -> what stands on their tray
@@ -23,7 +24,7 @@ var _gear := {}                     # home id -> {root, state}
 var _aprons := {}                   # home id -> true
 var _made := {}                     # piece id -> {node, state, root}
 var _menus := {}                    # "table id" -> Node3D
-var _cards: Array = []              # {visit, at, stove}
+var _cards: Array = []              # {visit, at, place, stove}
 var _card_roots := {}               # stove id -> {root, state}
 var _tray_nodes := {}               # peer -> {root, state}
 var _slow := 0.0
@@ -34,9 +35,17 @@ var _ready_pans := {}               # "stove lane" -> true while a finished dish
 
 func _ready() -> void:
 	process_priority = 10              # after the walking, before the bodies move
+	afloat.view = self
+
+
+## What a place's people and plates stand on: this, or the deck of the ship it's on.
+func ground(place: int) -> Node3D:
+	var ship := cafe.afloat.ship_of(place)
+	return self if ship == null else afloat.deck_of(ship)
 
 
 func reset() -> void:
+	afloat.reset()
 	for list: Dictionary in [actors, _left, _boats, _menus]:
 		for n: Node in list.values():
 			if is_instance_valid(n):
@@ -140,6 +149,8 @@ func visit_changed(id: int, row: Dictionary) -> void:
 			add_child(actor)
 			actors[id] = actor
 		actor.plan = row.plan
+		if row.has("on"):
+			afloat.stand(actor, row)
 	_dress_visit(row)
 
 
@@ -186,11 +197,11 @@ func _dress_visit(v: Dictionary) -> void:
 			var root := Node3D.new()
 			root.position = row.plate
 			root.rotation.y = atan2(row.face.x, row.face.z)
-			add_child(root)
+			ground(v.place).add_child(root)
 			_table[v.id] = {"root": root, "food": _set_plate(root, v.plate, v.trim)}
 			if not String(v.get("fresh", "")).is_empty():
 				CafeFresh.dress(root)
-			Sfx.play_at("clink", row.plate, -13.0, 1.25, 16.0)
+			Sfx.play_at("clink", cafe.out(v.place, row.plate), -13.0, 1.25, 16.0)
 	if v.phase == "enjoying" and not v.has("cheered"):
 		v["cheered"] = true
 		burst(cafe.guests.head_of(v) + Vector3.UP * 0.2, int(v.hearts))
@@ -245,7 +256,7 @@ func left_changed(id: int, row: Dictionary) -> void:
 		return
 	var root := Node3D.new()
 	root.position = row.at
-	add_child(root)
+	ground(row.place).add_child(root)
 	_left[id] = root
 	if int(row.pay) > 0:
 		_drawn(root, CafeLooks.crumbs()).scale = Vector3.ONE * PLATE
@@ -272,6 +283,10 @@ func boat_changed(id: int, row: Dictionary) -> void:
 		if _boats.has(id):
 			_boats[id].queue_free()
 			_boats.erase(id)
+		afloat.forget(id)
+		return
+	if row.has("on"):
+		_boats[id] = afloat.boat(id, row, _boats.get(id))
 		return
 	if not _boats.has(id):
 		var root := Node3D.new()
@@ -292,7 +307,7 @@ func crew_changed(home: int, row: Dictionary) -> void:
 # ------------------------------------------------------------------ little moments
 
 func opened(id: int, open: bool) -> void:
-	var p: Base.Piece = cafe.world.base.pieces.get(id)
+	var p := cafe.world.base.piece_of(id)
 	if p == null or Net.dedicated:
 		return
 	Sfx.play_at("knock" if not open else "shell_chime", p.pos + Vector3.UP, -8.0, 1.0, 26.0)
@@ -301,17 +316,17 @@ func opened(id: int, open: bool) -> void:
 func chalked(id: int) -> void:
 	var s := cafe.site(id)
 	if s != null and s.board != null and not Net.dedicated:
-		Sfx.play_at("brush", s.board.pos + Vector3.UP, -8.0, 1.7, 18.0)
+		Sfx.play_at("brush", s.out(s.board.pos + Vector3.UP), -8.0, 1.7, 18.0)
 
 
 func rang(id: int, piece: int) -> void:
 	if Net.dedicated:
 		return
-	var p: Base.Piece = cafe.world.base.pieces.get(piece if piece > 0 else id)
+	var p := cafe.world.base.piece_of(piece if piece != 0 else id)
 	if p == null:
 		return
 	_rung[p.id] = Clock.now
-	Sfx.play_at("cafe_bell", p.pos + Vector3.UP, -5.0, 1.0 if piece > 0 else 0.84, 34.0)
+	Sfx.play_at("cafe_bell", p.pos + Vector3.UP, -5.0, 1.0 if piece != 0 else 0.84, 34.0)
 
 
 func wiped(at: Vector3) -> void:
@@ -326,12 +341,12 @@ func says(visit: int, home: int, words: String) -> void:
 	if Net.dedicated or cafe.world.me == null or words.is_empty():
 		return
 	var actor: NeighbourActor = cafe.world.neighbours.actors.get(home) if home > 0 else actors.get(visit)
-	if actor != null and cafe.world.me.global_position.distance_squared_to(actor.position) < 13.0 ** 2:
+	if actor != null and cafe.world.me.global_position.distance_squared_to(actor.global_position) < 13.0 ** 2:
 		actor.speak(words)
 
 
 func step_up(id: int, shell: int) -> void:
-	var p: Base.Piece = cafe.world.base.pieces.get(id)
+	var p := cafe.world.base.piece_of(id)
 	if p == null or Net.dedicated or cafe.world.me == null:
 		return
 	var rec: Dictionary = cafe.places.get(id, {})
@@ -401,7 +416,9 @@ func _process(delta: float) -> void:
 		_slow = LOOK_EVERY
 		_look_around(cam.global_position)
 	for id: int in _boats:
-		_float_boat(id)
+		if not cafe.boats.get(id, {}).has("on"):
+			_float_boat(id)
+	afloat.run(cam, delta)
 	for v: Dictionary in cafe.visits.values():
 		var actor := _body(v)
 		if actor != null and actor.critter != null and actor.visible:
@@ -424,7 +441,10 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 	match String(v.phase):
 		"aboard", "homeward":
 			if _boats.has(v.boat):
-				_ride(actor, v)
+				if v.has("on"):
+					afloat.ride(actor, v)
+				else:
+					_ride(actor, v)
 		"eating":
 			# One paw after the other, chewing in between.
 			var on := CafeRegulars._reach(c, _table[v.id].root.global_position.y if _table.has(v.id) else INF)
@@ -455,6 +475,11 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 					c.talking = up * 0.9
 					c.wave = Vector2(-1.32 * up, -0.35 * up)
 					c.head.rotation.x = 0.22 * up
+		"riding":
+			# Looking out over the water, and about.
+			c.head.rotation.y = sin(t * 0.37) * 0.7
+			c.head.rotation.x = 0.05 * sin(t * 0.9)
+			c.rotation.z = 0.0
 		"reading":
 			c.head.rotation.y = sin(t * 0.9) * 0.22
 			c.head.rotation.x = 0.06 + 0.10 * sin(t * 1.3)
@@ -464,7 +489,10 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 				c.head.rotation.x = 0.0
 	cafe.regulars.perform(actor, v)
 	cafe.party.perform(actor, v)
-	_swim_down(actor, v)
+	if v.has("on"):
+		afloat.climbing(actor, v)
+	else:
+		_swim_down(actor, v)
 	if _bubbles.has(v.id):
 		var root: Node3D = _bubbles[v.id].root
 		root.position = c.head.global_position + Vector3(0, (1.34 if CafePeople.look(v.who).get("animal", "") == "rabbit" else 1.10) + 0.02 * sin(t * 1.7), 0)      # over long ears too
@@ -606,7 +634,11 @@ func _dress_worker(root: Node3D, crew: Dictionary) -> void:
 func _look_around(eye: Vector3) -> void:
 	for id: int in actors:
 		var a: NeighbourActor = actors[id]
-		a.show_near(NeighbourPose.read(a.plan).at.distance_squared_to(eye) < NEAR * NEAR)
+		if cafe.visits.get(id, {}).has("on"):
+			afloat.stand(a, cafe.visits[id])
+			a.show_near(cafe.guests.head_of(cafe.visits[id]).distance_squared_to(eye) < NEAR * NEAR)
+		else:
+			a.show_near(NeighbourPose.read(a.plan).at.distance_squared_to(eye) < NEAR * NEAR)
 	for home: int in _aprons.keys():
 		if not cafe.staff.crew.has(home):
 			_aprons.erase(home)
@@ -624,6 +656,12 @@ func _look_around(eye: Vector3) -> void:
 			seen[p.id] = true
 			if p.pos.distance_squared_to(eye) < 40.0 ** 2:
 				_dress_piece(p)
+	for id: int in cafe.places:
+		if id < 0:
+			for p: Base.Piece in afloat.pieces(id):
+				seen[p.id] = true
+				if p.pos.distance_squared_to(eye) < 40.0 ** 2:
+					_dress_piece(p)
 	for id: int in _made.keys():
 		if not seen.has(id):
 			_made.erase(id)
@@ -859,11 +897,11 @@ func _menus_and_cards(eye: Vector3) -> void:
 	for id: int in cafe.places:
 		var rec: Dictionary = cafe.places[id]
 		var s := cafe.site(id)
-		if s == null or s.sign_piece.pos.distance_squared_to(eye) > 34.0 ** 2:
+		if s == null or s.out(s.sign_piece.pos).distance_squared_to(eye) > 34.0 ** 2:
 			continue
 		if not rec.menu.is_empty():
 			for table: Base.Piece in s.tables:
-				tables[table.id] = table
+				tables[table.id] = [table, id]
 		if rec.open and not s.stoves.is_empty():
 			var ready := {}
 			for v: Dictionary in _in_order(id):
@@ -873,21 +911,21 @@ func _menus_and_cards(eye: Vector3) -> void:
 					ready[v.dish] -= 1
 					continue
 				var stove: Base.Piece = s.stoves[int(v.id) % s.stoves.size()]
-				stoves.get_or_add(stove.id, []).append(v)
+				stoves.get_or_add(stove.id, [stove, id, []])[2].append(v)
 			for stove: Base.Piece in s.stoves:
-				_pan_done(stove)
+				_pan_done(stove, id)
 				if not stoves.has(stove.id):
-					stoves[stove.id] = []
+					stoves[stove.id] = [stove, id, []]
 	for id: int in _menus.keys():
 		if not tables.has(id) or not is_instance_valid(_menus[id]):
 			if is_instance_valid(_menus[id]):
 				_menus[id].queue_free()
 			_menus.erase(id)
 	for id: int in tables:
-		var table: Base.Piece = tables[id]
+		var table: Base.Piece = tables[id][0]
 		var top := Vector3(table.pos.x, Base.top_of(table) + 0.012, table.pos.z)
 		# A vase or a candle in the middle of the table stays there, the menu makes room.
-		if _small_near(top) or Pieces.LIST[table.kind].has("seat") or CafeBelt.is_one(table):
+		if (_small_near(top) if id > 0 else afloat.small_near(tables[id][1], top)) or Pieces.LIST[table.kind].has("seat") or CafeBelt.is_one(table):
 			if _menus.has(id):
 				_menus[id].queue_free()
 				_menus.erase(id)
@@ -897,7 +935,7 @@ func _menus_and_cards(eye: Vector3) -> void:
 		var card := Node3D.new()
 		card.position = top
 		card.rotation.y = table.yaw + 0.5
-		add_child(card)
+		ground(tables[id][1]).add_child(card)
 		_drawn(card, CafeLooks.table_card()).scale = Vector3.ONE * 1.25
 		_menus[id] = card
 	for id: int in _card_roots.keys():
@@ -905,17 +943,17 @@ func _menus_and_cards(eye: Vector3) -> void:
 			_card_roots[id].root.queue_free()
 			_card_roots.erase(id)
 	for id: int in stoves:
-		_dress_cards(cafe.world.base.pieces[id], stoves[id])
+		_dress_cards(stoves[id][0], stoves[id][2], stoves[id][1])
 
 
 ## A soft ding when something on a restaurant's stove is done.
-func _pan_done(stove: Base.Piece) -> void:
+func _pan_done(stove: Base.Piece, place: int) -> void:
 	for lane: String in KitchenRules.lanes(stove.kind):
 		var key := "%d%s" % [stove.id, lane]
 		var done := not KitchenRules.output(stove, lane).is_empty()
 		if done and not _ready_pans.has(key):
 			_ready_pans[key] = true
-			Sfx.play_at("cafe_bell", stove.pos + Vector3.UP, -13.0, 1.5, 16.0)
+			Sfx.play_at("cafe_bell", cafe.out(place, stove.pos + Vector3.UP), -13.0, 1.5, 16.0)
 		elif not done:
 			_ready_pans.erase(key)
 
@@ -933,14 +971,14 @@ func _small_near(at: Vector3) -> bool:
 	return false
 
 
-func _dress_cards(stove: Base.Piece, orders: Array) -> void:
+func _dress_cards(stove: Base.Piece, orders: Array, place: int) -> void:
 	var state := ""
 	for v: Dictionary in orders:
 		state += "%d %s %s;" % [v.id, v.dish, v.get("cook", "")]
 	var row: Dictionary = _card_roots.get(stove.id, {})
 	if row.is_empty():
 		row = {"root": Node3D.new(), "state": "-"}
-		add_child(row.root)
+		ground(place).add_child(row.root)
 		_card_roots[stove.id] = row
 	row.root.transform = Transform3D(Basis(Vector3.UP, stove.yaw), stove.pos)
 	var long := stove.kind == KitchenRules.LONG
@@ -948,7 +986,7 @@ func _dress_cards(stove: Base.Piece, orders: Array) -> void:
 	var n := mini(orders.size(), 6 if long else 4)
 	var first := 0.29 - half
 	for i in n:
-		_cards.append({"visit": orders[i].id, "stove": stove.id, "at": row.root.transform * Vector3(first + 0.42 * i, 1.64, -0.50)})
+		_cards.append({"visit": orders[i].id, "stove": stove.id, "place": place, "at": row.root.transform * Vector3(first + 0.42 * i, 1.64, -0.50)})
 	if row.state == state:
 		return
 	row.state = state
@@ -990,7 +1028,7 @@ func card_at(p: Player) -> int:
 	var best := 0.972
 	var out := 0
 	for row: Dictionary in _cards:
-		var d := cafe.hands._look(p, row.at, 3.3)
+		var d := cafe.hands._look(p, cafe.out(row.place, row.at), 3.3)
 		if d > best:
 			best = d
 			out = row.visit
@@ -1000,7 +1038,7 @@ func card_at(p: Player) -> int:
 func card_stove(visit: int) -> Base.Piece:
 	for row: Dictionary in _cards:
 		if row.visit == visit:
-			return cafe.world.base.pieces.get(row.stove)
+			return cafe.world.base.piece_of(row.stove)
 	return null
 
 

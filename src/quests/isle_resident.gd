@@ -18,6 +18,7 @@ var stick: ToastStick
 var job := 0
 var visiting := Vector3.INF
 var visit_peer := 0
+var dining := false               # out on the Willow, at a table of the restaurant
 var _present := false
 var _wave := -10.0
 var _places: Array[Vector3] = []
@@ -128,7 +129,7 @@ func day_pose(at: float) -> Dictionary:
 func _process(delta: float) -> void:
 	var player := site.world.me
 	var where := visiting if visiting.is_finite() else site.home
-	var near := player != null and player.global_position.distance_squared_to(where) < 73.0 * 73.0
+	var near := player != null and not dining and player.global_position.distance_squared_to(where) < 73.0 * 73.0
 	if critter.visible != near:
 		critter.visible = near
 		critter.set_process(near)

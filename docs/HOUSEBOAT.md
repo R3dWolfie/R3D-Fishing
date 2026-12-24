@@ -47,7 +47,7 @@ Some things stay ashore: an open fire would burn the deck, so no campfires or ki
 Everything you build works as it does at home.
 
 - **Doors** open and close with **E**. Walls and closed doors stop you, open doors let you through.
-- **Lamps** light up and go out with **E**, and the stove's fire too.
+- **Lamps** light up and go out with **E**, and the stove's fire too. With wood or charcoal in it the stove cooks, as at home, and an oven bakes.
 - **Chests** keep their things, wherever the boat goes.
 - **Chairs, stools, sofas and benches**: look and press **E** to sit, and **Space** to get up.
 - **Beds**: by day, **E** makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed. Under a roof, with lamps, seats, rugs, plants and a window near it, the bed is cosy and you wake up well rested, as at home ([cosy rooms](walls/README.md#cosy-rooms)).
@@ -55,6 +55,8 @@ Everything you build works as it does at home.
 
 ![The bed in the back room, under its own round window](houseboat/bedroom.webp)
 ![A rainy night on the porch, seen from the dry front room](houseboat/rain.webp)
+
+Put the **restaurant sign** on her deck and the restaurant goes to sea: where she lies still, guests row over, and off an island other people than at home. [A restaurant at sea](RESTAURANT.md#at-sea)
 
 Everything on board is saved with the boat and comes back with it, at its dock or wherever you left it. Friends see what you build and can build too. The host checks every piece: it has to be in reach, paid for and in a place it can stand.
 

@@ -231,7 +231,7 @@ func cake(p: Base.Piece, spot: int, whole: String, take: bool, kitchen: Kitchen)
 
 ## Faint shapes over the bowl for the card's ingredients you have with you.
 func _guide_ghosts(base: Base) -> void:
-	var bowl: Base.Piece = base.pieces.get(_guide)
+	var bowl := base.piece_of(_guide)
 	var bake := ""
 	var have: Array[String] = []
 	if bowl != null and bowl.kind == "mixing_bowl" and bowl.pos.distance_to(cooking.hands.player.global_position) < 6.0:

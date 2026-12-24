@@ -183,6 +183,34 @@ if [ "$name" = table ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = afloat ]; then
+	# The restaurant on the Willow: every part alone, with --coop a host and a guest (use the co-op lock).
+	run_afloat() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/afloat.tscn -- --save="$tmp/$log.json" --role="$role" --sync="$tmp" $part >"$tmp/$log.log" 2>&1 </dev/null
+	}
+	bad=0
+	logs=
+	part=
+	if [ "${1:-}" != --coop ]; then
+		for one in ${AFLOAT_PART:-rules build bay rooms cook bakes sail shallow sea isle dock moves saves night tricks}; do
+			log=$one; part=--part=$one; logs="$logs $log"
+			run_afloat solo --fixed-fps 60 || bad=1
+		done
+	else
+		logs="host guest"
+		log=host; run_afloat host & host=$!
+		log=guest; run_afloat guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for log in $logs; do
+		echo "== afloat, $log"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = together ]; then
 	# Alone, then a host, a guest, and a third who joins halfway.
 	run_together() {

@@ -21,10 +21,10 @@ const TOPS := ["roof", "skylight"]
 const LOW := ["half_wall", "rail"]
 const DOOR_GAP := 0.372            # half the opening of a door at boat size
 const FEET := 0.2
-const HOLDS := ["chest", "parts_shelf"]
+const HOLDS := ["chest", "parts_shelf", CafeData.ICEBOX]
 ## Pieces that need the ground, the garden or the sea under them.
 const ASHORE := ["planter", "barrel", "water_tank", "sun_still", "kettle_still", "water_filter", "compost_bin", "scarecrow",
-	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + CafeData.KINDS + [KitchenRules.LONG, CosyCorner.LIGHTS]
+	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + [CosyCorner.LIGHTS]
 const FIRE := ["campfire", "kiln", "sunfurnace"]
 ## Where the light sits, its colour, reach and strength, and whether it starts lit.
 const LIGHTS := {
@@ -119,6 +119,9 @@ var more_lights := 0               # and those of what runs on sparks, see CocoT
 var _walls: Array = []             # [from, to] in the boat's space, flat
 var _things: Array = []            # [middle, yaw, half size]
 var beds := 0                      # so asking whose bed is where stays cheap
+var sign_id := 0                   # the restaurant's sign on deck, see CafeDeck
+var changes := 0                   # counts up whenever something was built, moved or opened
+var awning := 0                    # cells under the restaurant's own awning, a bit each like roof_cells
 var roof_cells := 0                # a bit for each roofed cell, row * COLS + column, for the rain
 var _roofs := 0
 var _heard := 0
@@ -234,8 +237,12 @@ static func allowed(kind: String) -> String:
 
 ## The same for this ship. The Coconut's hull is the room.
 func fits_here(kind: String) -> String:
-	if plan.round and CocoThings.lives(kind):
+	if CocoThings.lives_in(plan, kind):
 		return ""
+	if kind in CafeData.KINDS:
+		return CafeDeck.COCONUT
+	if kind == KitchenRules.LONG:
+		return CafeDeck.LONG_STOVE
 	if not plan.grid and (kind in EDGES or kind in TOPS):
 		return "The hull is wall and roof enough"
 	if plan.grid and kind == CosyCorner.CHAIR:
@@ -260,6 +267,9 @@ func why_not(kind: String, slot: Vector3i, pos: Vector3, yaw: float) -> String:
 	var idea := Ideas.for_piece(kind)
 	if not Ideas.has(idea):
 		return Ideas.price_text(idea)
+	var guests := CafeDeck.why_not(ship, kind)
+	if not guests.is_empty():
+		return guests
 	if rooms.size() >= plan.most:
 		return "The boat holds no more" if plan.grid else "%s is full of things" % ship.title
 	if kind in EDGES:
@@ -371,6 +381,8 @@ func why_keep(id: int) -> String:
 		return GiftThings.why_keep(room.kind, room.data)
 	if room.kind in HOLDS and not room.data.get("items", {}).is_empty():
 		return "Empty it first"
+	if CocoThings.lives_in(plan, room.kind) and not CocoThings.why_keep(ship, room).is_empty():
+		return CocoThings.why_keep(ship, room)
 	if room.kind in EDGES:
 		for cell: Vector3i in _beside(room.slot):
 			if slots.has(cell) and not _stands(cell, id):
@@ -487,6 +499,8 @@ func refresh() -> void:
 	_roofs = 0
 	roof_cells = 0
 	beds = 0
+	sign_id = 0
+	changes += 1
 	for room: Room in rooms.values():
 		if room.kind in TOPS:
 			_draw(room, top, top_glass)
@@ -496,6 +510,10 @@ func refresh() -> void:
 		_draw(room, solid, glass)
 		if room.kind == "bed":
 			beds += 1
+		elif room.kind == CafeData.SIGN:
+			sign_id = room.id
+	awning = AfloatLooks.shade(self) if sign_id > 0 else 0
+	roof_cells |= awning
 	_solid.mesh = solid.commit()
 	_glass.mesh = glass.commit()
 	var roof := top.commit()
@@ -505,8 +523,7 @@ func refresh() -> void:
 		_roof.set_surface_override_material(i, _solid.material_override)
 	if _roof.mesh != null and _roof.mesh.get_surface_count() > boards:
 		_roof.set_surface_override_material(boards, _glass_mat)
-	if plan.round:
-		ship.yard.things.refit(ship)
+	ship.yard.things.refit(ship)
 	GiftsAboard.show(self)
 
 
@@ -546,7 +563,7 @@ func _draw(room: Room, solid: Merge, glass: Merge) -> void:
 			solid.add(Pieces.roof(mask), xform)
 		return
 	var turn := Transform3D(Basis(Vector3.UP, room.yaw), room.pos)
-	var alive := plan.round and CocoThings.lives(kind)
+	var alive := CocoThings.lives_in(plan, kind)
 	if not GiftThings.own_look(kind):
 		solid.add(CocoThings.still(kind) if alive else Pieces.sample(kind), turn)
 	GiftThings.aboard(room, solid, glass, turn)       # what hangs on the winter tree, the record on its plate
@@ -623,14 +640,14 @@ func _blocked(p: Vector2) -> bool:
 
 
 func has_roof() -> bool:
-	return _roofs > 0 or plan.round
+	return _roofs > 0 or plan.round or awning > 0
 
 
 ## The roofs sit between the high chair and the bow, so whoever steers sees through them.
 ## Only on their own screen: everybody else sees the roofs as they are.
 func helm_view(delta: float) -> void:
 	var me := ship.yard.world.me
-	var steering := _roofs > 0 and me != null and not me.deck.up and ship.rider(Net.my_id()) == 0
+	var steering := (_roofs > 0 or awning > 0) and Net.active and me != null and not me.deck.up and ship.rider(Net.my_id()) == 0
 	var want := HELM_SEE if steering else 0.0
 	if _roof.transparency != want:
 		_roof.transparency = move_toward(_roof.transparency, want, delta * 1.8)
@@ -641,7 +658,7 @@ func see_through() -> float:
 
 
 func helm_lift() -> float:
-	return HELM_LIFT if _roofs > 0 else 0.0
+	return HELM_LIFT if _roofs > 0 or awning > 0 else 0.0
 
 
 ## Is this spot in the boat's space under a roof?
@@ -651,7 +668,7 @@ func roofed(at: Vector3) -> bool:
 	if at.y < WillowModel.DECK_Y - 0.6 or at.y > WillowModel.DECK_Y + TALL + 0.4:
 		return false
 	var cell := Vector3i(floori((at.x + CELL) / CELL), floori((at.z - FRONT) / CELL), 1)
-	return top_ok(cell) and slots.has(cell)
+	return top_ok(cell) and (slots.has(cell) or awning >> (cell.y * COLS + cell.x) & 1 == 1)
 
 
 ## The piece a ray in the boat's space meets first: [id, distance], id 0 for none.

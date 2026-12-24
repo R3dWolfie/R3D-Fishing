@@ -136,7 +136,7 @@ The map and the goal: `docs/MAP.md`, with the way down to all four lens pieces.
 Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. Under water it takes one thing near your rooms, a leaf in the sun, a cap on a warm spring or a pot of scraps, and the whole home lights up. [Electricity](docs/POWER.md) covers all of it, cables, the workshop, and power for mods.
 
 [Your own restaurant](docs/RESTAURANT.md) covers opening one with a sign, a table and something you cooked, the guests who row over, the regulars and their parties, and what every shell brings. [Stocking up](docs/RESTAURANT.md#stocking-up) is for when nobody has time to fish: a neighbour with a rod, the market boat in the morning, and a board where friends are paid for what they bring.
-Fish you caught yourself today is worth more there, plates float past in nutshells, and any few things from the pack make [a dish of your own](docs/COOKING.md#a-dish-of-your-own) with a name you give it.
+Fish you caught yourself today is worth more there, plates float past in nutshells, and any few things from the pack make [a dish of your own](docs/COOKING.md#a-dish-of-your-own) with a name you give it. On the Willow it all goes to sea: where she lies still, guests row over.
 
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
@@ -221,6 +221,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh deep             # the way to all four lens pieces, the Smoker Field and the Well; --coop with a friend
     tools/test.sh cafe             # a restaurant: building it, guests, the board, the pass, staff, under the sea, saves, and two players
     tools/test.sh stock            # how a restaurant gets its food: a hired fisher, the market boat, the wanted board, alone and with a guest
+    tools/test.sh afloat           # the restaurant on the Willow: in the bay, off an island, at sea, sailing with guests, the dock, saves; --coop with a guest
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building
     tools/test.sh coconut          # the Coconut: its dock, walking inside at any depth, the pool, the sand on top, furniture, parking; --coop with a guest
     tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest

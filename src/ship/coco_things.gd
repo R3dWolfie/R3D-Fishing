@@ -1,12 +1,15 @@
 class_name CocoThings
 extends Node
-## Things aboard the Coconut that live: beds that grow, pots with flowers, and lamps and a
-## music box that run on its sparks. Each is dressed as a piece of the base that isn't in the
-## base, so the garden's own rules, hands and looks work for it as they are. Such a piece
-## has a number below zero, made of the ship's and its own.
+## Things aboard that live. In the Coconut: beds that grow, pots with flowers, and lamps and a
+## music box that run on its sparks. On both ships the kitchen: stove, chopping board, oven, bowl and mill. And on the Willow
+## the restaurant. Each is dressed as a piece of the base that isn't in the base, so the
+## garden's, the kitchen's and the restaurant's own rules, hands and looks work for it as they
+## are. Such a piece has a number below zero, made of the ship's and its own.
 
 const BEDS := ["planter", GrowShelf.KIND]
 const POTS := ["pot", "vase"]
+const COOKS := ["stove", "chopping_board"] + Baking.HAND_PIECES
+const COALS := 0.9                             # a fire lit with E is for the cold paws, not for the pan
 const TICK := 0.5
 const TAP := Vector3(-1.93, -0.34, 2.86)       # coconut water, from the white wall
 const TAP_WATER := 12
@@ -33,6 +36,33 @@ static func lives(kind: String) -> bool:
 	return kind in BEDS or kind in POTS or kind in CocoSparks.WORKS
 
 
+## Which of them live in the room of this ship.
+static func lives_in(plan: ShipRoom, kind: String) -> bool:
+	if kind in COOKS:
+		return true
+	return lives(kind) if plan.round else kind in CafeData.KINDS
+
+
+## Why one of them can't be taken away yet, or "".
+static func why_keep(ship: Ship, room: Cabin.Room) -> String:
+	var p := Base.Piece.new()
+	p.kind = room.kind
+	p.data = room.data
+	if room.kind == CafeData.PASS and not CafePass.empty(p):
+		return "Clear the plates off the pass first"
+	return KitchenRules.guarded(p) if room.kind in COOKS else ""
+
+
+## Rows of everything aboard the way the kitchen's clock wants them, from saved ships.
+static func rows_of(cards: Array) -> Array:
+	var out: Array = []
+	for card: Variant in cards:
+		for row: Variant in card.get("rooms", []) if card is Dictionary else []:
+			if row is Array and row.size() >= 6 and row[1] in COOKS and row[5] is Dictionary:
+				out.append([row[0], row[1], null, 0, null, 0.0, row[5]])
+	return out
+
+
 static func number(ship: int, room: int) -> int:
 	return -((ship << 16) | (room & 0xffff))
 
@@ -40,11 +70,11 @@ static func number(ship: int, room: int) -> int:
 ## The piece behind such a number, standing where it stands now. null when it's gone.
 func piece(id: int) -> Base.Piece:
 	var ship: Ship = yard.ships.get(-id >> 16)
-	if id >= 0 or ship == null or not ship.has_room():
+	if id >= 0 or ship == null or ship.cabin == null:
 		return null
 	var n := -id & 0xffff
 	if n == TAP_PIECE:
-		return _tap(ship)
+		return _tap(ship) if ship.has_room() else null
 	var p: Base.Piece = _made.get(ship.id, {}).get(n)
 	if p != null:
 		_stand(ship, p, ship.cabin.rooms.get(n))
@@ -76,15 +106,19 @@ func _tap(ship: Ship) -> Base.Piece:
 ## Called by the cabin whenever what stands in it changed.
 func refit(ship: Ship) -> void:
 	var base := yard.world.base
-	var mine: Dictionary = _made.get_or_add(ship.id, {})
+	var mine: Dictionary = _made.get(ship.id, {})
+	if mine.is_empty() and not ship.cabin.rooms.values().any(func(room: Cabin.Room) -> bool: return lives_in(ship.cabin.plan, room.kind)):
+		return
+	_made[ship.id] = mine
 	for n: int in mine.keys():
 		var room: Cabin.Room = ship.cabin.rooms.get(n)
 		if room == null or room.kind != (mine[n] as Base.Piece).kind:
 			if is_instance_valid(mine[n].node):
 				mine[n].node.queue_free()
+			base.kitchen.forget_piece((mine[n] as Base.Piece).id)
 			mine.erase(n)
 	for room: Cabin.Room in ship.cabin.rooms.values():
-		if not lives(room.kind):
+		if not lives_in(ship.cabin.plan, room.kind):
 			continue
 		var p: Base.Piece = mine.get(room.id)
 		if p == null:
@@ -114,9 +148,32 @@ func _furnish(base: Base, p: Base.Piece) -> void:
 		GrowShelf.furnish(base, p, p.node, solid)
 	elif SeaPower.PIECES.has(p.kind):
 		SeaLooks.furnish(base, p, p.node, solid)
+	elif p.kind in COOKS:
+		KitchenLooks.furnish(base, p, p.node, solid)
+		# Only to look at: a ship may not bump into its own stove.
+		for spot: Node in p.node.find_children("*", "StaticBody3D", true, false):
+			(spot as StaticBody3D).collision_layer = Trees.PICK_LAYER
+			(spot as StaticBody3D).collision_mask = 0
+	elif p.kind in CafeData.KINDS:
+		CafeLooks.furnish(base, p, p.node, solid)
+		_shine(p)
+		# Its board, its till and its bell are looked at where they are.
+		solid.collision_layer = Trees.PICK_LAYER
+		solid.collision_mask = 0
+		solid.set_meta("piece", p.id)
+		solid.set_meta("deck_pick", true)
+		p.node.add_child(solid)
+		return
 	else:
 		PowerLooks.furnish(base, p, p.node)
 	solid.free()
+
+
+## The light a piece of the restaurant has ashore.
+func _shine(p: Base.Piece) -> void:
+	var bulb: Dictionary = Pieces.LIST[p.kind].get("light", {})
+	if not bulb.is_empty():
+		yard.world.base._glow(p.node, Vector3(0, bulb.height, 0), Color.from_string(bulb.color, Color("ffcf87")), bulb.reach, bulb.energy)
 
 
 func _dress(p: Base.Piece) -> void:
@@ -125,11 +182,20 @@ func _dress(p: Base.Piece) -> void:
 		GardenLooks.dress(yard.world.base, p)
 	elif p.kind in POTS:
 		yard.world.base._dress(p)
+	elif p.kind in COOKS:
+		KitchenLooks.dress(yard.world.base, p)
+		if p.kind == "stove" and p.data.get("on", false) and not KitchenRules.lit(p):
+			# Lit for the warmth of it: small flames that don't go out by themselves.
+			p.parts.flame.visible = true
+			p.parts.flame.set_instance_shader_parameter("cooking", Vector4(1, 0, 0, Clock.now + 1000000.0))
+			p.parts.flame.scale = Vector3.ONE * COALS
+		elif p.kind == "stove":
+			p.parts.flame.scale = Vector3.ONE
 
 
 ## The part of it the cabin draws together with the other furniture, or null.
 static func still(kind: String) -> Mesh:
-	return null if SeaPower.PIECES.has(kind) else Pieces.plain(kind)
+	return null if SeaPower.PIECES.has(kind) or kind in COOKS or kind in CafeData.KINDS else Pieces.plain(kind)
 
 
 # ------------------------------------------------------------------ light and music
@@ -233,7 +299,7 @@ func request(peer: int, id: int, who: Player, what: String, with: Dictionary) ->
 	var base := yard.world.base
 	var p := piece(id)
 	var ship: Ship = yard.ships.get(-id >> 16)
-	if ship == null or ship.rider(peer) < 0:
+	if ship == null or ship.rider(peer) < 0 or ship.cabin == null:
 		p = null
 	if what == "garden":
 		var serial: Variant = with.get("serial")
@@ -271,13 +337,13 @@ func nearer(who: Player, ship: Ship, hit: Array) -> Array:
 	var eye := who.eye()
 	var ray := PhysicsRayQueryParameters3D.create(eye, eye + who.look_basis() * Vector3.FORWARD * WillowHands.ARM, Trees.PICK_LAYER)
 	ray.collide_with_areas = true
-	ray.collide_with_bodies = false
 	var seen := yard.get_world_3d().direct_space_state.intersect_ray(ray)
-	if seen.is_empty() or not seen.collider.has_meta("garden_pick"):
+	if seen.is_empty() or not ["garden_pick", "kitchen_lane", "deck_pick"].any(func(key: String) -> bool: return seen.collider.has_meta(key)):
 		return hit
 	var id: int = seen.collider.get_meta("piece", 0)
 	var far: float = eye.distance_to(seen.position)
-	if id >= 0 or -id >> 16 != ship.id or hit[0] > 0 and far > float(hit[1]):
+	# A pan is inside the box of its stove, so the stove itself is never in front of it.
+	if id >= 0 or -id >> 16 != ship.id or hit[0] > 0 and hit[0] != (-id & 0xffff) and far > float(hit[1]):
 		return hit
 	return [-id & 0xffff, far, seen]
 
@@ -290,6 +356,14 @@ func use(h: Hands, ship: Ship, room: Cabin.Room, hit: Array) -> bool:
 	var who := h.player
 	var go := Controls.tapped("interact")
 	var info: String = Pieces.LIST[p.kind].name
+	if p.kind in COOKS:
+		return _cook(h, ship, room, p, hit)
+	if p.kind in CafeData.KINDS:
+		h._piece_hit = hit[2] if hit.size() > 2 else {"position": who.eye() + who.look_basis() * Vector3.FORWARD * float(hit[1])}
+		if p.kind == CafeData.ICEBOX:
+			_icebox(h, ship, room, go)
+			return true
+		return yard.world.cafe.hands.piece(h, p)
 	if p.kind in BEDS:
 		if hit.size() > 2:
 			h.garden.aim(p, hit[2])
@@ -314,6 +388,41 @@ func use(h: Hands, ship: Ship, room: Cabin.Room, hit: Array) -> bool:
 		yard.order(ship.id, "cabin", {"piece": room.id, "what": "toggle"})
 		Sfx.play("click", -9.0, 0.9)
 	return true
+
+
+## A stove aboard cooks like one ashore. E lights a small fire just to sit by.
+func _cook(h: Hands, ship: Ship, room: Cabin.Room, p: Base.Piece, hit: Array) -> bool:
+	h.cooking.lane = ""
+	if hit.size() > 2:
+		h.cooking.aim(hit[2])
+	elif p.kind == "chopping_board":
+		h.cooking.lane = "board"
+	var busy := h.cooking.use(p, yard.get_physics_process_delta_time())
+	if p.kind == "stove" and h.cooking.lane in ["fire", ""] and not Cookbook.FUEL.has(h.player.held_item) and not KitchenRules.lit(p):
+		var on: bool = room.data.get("on", false)
+		h.prompt = "E  Let the fire go out" if on else "E  Light the fire"
+		h.keys = "Hold wood or charcoal to cook"
+		if Controls.tapped("interact"):
+			yard.order(ship.id, "cabin", {"piece": room.id, "what": "toggle"})
+			Sfx.play("click", -9.0, 0.9)
+	return busy
+
+
+func _icebox(h: Hands, ship: Ship, room: Cabin.Room, go: bool) -> void:
+	h.prompt = "E  Icebox"
+	var fish := h.player.held_item if h.player.held_item.begins_with("catch:") else ""
+	if not fish.is_empty() and Items.LIST.has(Cookbook.chopped(fish)):
+		h.keys = "LMB  Put a %s on ice" % Cookbook.name_of(fish).to_lower()
+		if Controls.tapped("reel"):
+			var cut := {Cookbook.chopped(fish): 1}
+			if Base.store_put(room.data.get("items", {}), cut, Base.CHEST_SLOTS).is_empty():
+				h._say("The icebox is full")
+			elif yard._pending.size() < 4 and Save.take({Cookbook.pack_id(fish): 1}, []):
+				yard._pay_request(ship.id, "cabin", {"piece": room.id, "what": "put", "items": cut}, cut)
+				Sfx.play("plop", -8.0, 1.3)
+				h.player.swing()
+	if go:
+		h.wants_panel.emit("boat_chest", ship.id << 16 | room.id)
 
 
 ## The tap and the spark glass, when we look at them.

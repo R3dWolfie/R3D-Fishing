@@ -141,6 +141,8 @@ func _to_sea(peer: int) -> bool:
 	if float(_quiet.get(peer, 0.0)) < STILL:
 		return false
 	var ship := neighbours.world.shipyard.aboard(peer)
+	if neighbours.world.cafe.afloat.open_on(ship):
+		return false                       # there's a restaurant on it: they come as guests
 	for side: float in ([1.0, -1.0] if randf() < 0.5 else [-1.0, 1.0]):
 		var out := ship.global_basis.x * side
 		var to := ship.global_position + out * BESIDE

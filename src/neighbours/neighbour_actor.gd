@@ -15,6 +15,7 @@ var _gear := {}
 var _boat_case: MeshInstance3D
 var _stick: ToastStick
 var _last_job := ""
+var deck: Node3D                  # the deck of a ship: then the plan and we are in its space
 var luggage := true               # somebody on a visit leaves the suitcase at home
 var _shown := Vector3.INF         # where the body is drawn, a step behind any jump in the plan
 var _catching := Vector3.ZERO     # what's left of such a jump
@@ -97,10 +98,11 @@ func _process(delta: float) -> void:
 		var settle := smoothstep(0.0, 0.48, NeighbourPose.elapsed(plan) - times[-1])
 		at = at.lerp(NeighbourPose.rest_at(pose, world), settle)
 		turn = lerp_angle(turn, furniture.yaw + (PI if sleeping else 0.0), settle)
-		if plan.has("rest"):               # at a table: their own bit of the bench, turned to the plate
-			var table_way: Vector3 = plan.face
-			at = (pose.at as Vector3).lerp(plan.rest, settle)
-			turn = atan2(-table_way.x, -table_way.z)
+	if sitting and plan.has("rest"):       # at a table: their own bit of the bench, turned to the plate
+		var table_way: Vector3 = plan.face
+		var times: PackedFloat32Array = plan.times
+		at = (pose.at as Vector3).lerp(plan.rest, smoothstep(0.0, 0.48, NeighbourPose.elapsed(plan) - times[-1]))
+		turn = atan2(-table_way.x, -table_way.z)
 	if rowing or afloat:
 		at.y = Ocean.height(at.x, at.z) + RIDE
 		height = 0.32
@@ -146,7 +148,7 @@ func _process(delta: float) -> void:
 	var hurry := float(plan.get("pace", NeighbourWalk.SPEED)) > NeighbourLead.BRISK - 0.1
 	critter.pace = (5.6 if hurry else 3.4) if (pose.moving or _catching.length_squared() > 0.06) and not rowing else 0.0
 	critter.sitting = sitting or rowing or afloat
-	critter.lean_on(furniture.kind if sitting and furniture != null else "")
+	critter.lean_on(furniture.kind if sitting and furniture != null else (str(plan.get("chair", "")) if sitting else ""))
 	critter.asleep = sleeping
 	var small := sin(Clock.now * 2.8)
 	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)
@@ -194,17 +196,22 @@ func _look_around(job: String, moving: bool) -> void:
 		return
 	var best := 5.5 ** 2
 	for p: Player in world.players.values():
-		var head := world.isles.player_pos(p) + Vector3.UP * (Player.EYE - 0.1)
+		var head := _in_our_space(world.isles.player_pos(p) + Vector3.UP * (Player.EYE - 0.1))
 		var gap := head.distance_squared_to(position)
 		if gap < best and not p.asleep:
 			best = gap
 			_eye_on = head
 	var me := world.me
-	var near := me != null and me.global_position.distance_squared_to(position) < 4.8 ** 2
+	var my_feet := _in_our_space(me.global_position) if me != null else Vector3.INF
+	var near := me != null and my_feet.distance_squared_to(position) < 4.8 ** 2
 	if near and not _waved and not moving and job not in [NeighbourPose.SIT, NeighbourPose.FISH, NeighbourPose.AFLOAT]:
 		_wave_at = Clock.now
-	_waved = near or (_waved and me != null and me.global_position.distance_squared_to(position) < 9.0 ** 2)
+	_waved = near or (_waved and me != null and my_feet.distance_squared_to(position) < 9.0 ** 2)
 	_chat_with_neighbour(job, moving)
+
+
+func _in_our_space(at: Vector3) -> Vector3:
+	return deck.to_local(at) if is_instance_valid(deck) else at
 
 
 ## How far to turn the head toward whoever they're looking at.

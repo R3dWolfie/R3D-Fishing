@@ -49,10 +49,13 @@ static func aboard(hands: Hands) -> bool:
 	var space := ship._body.global_transform.affine_inverse()
 	var from := space * player.eye()
 	var look := (space.basis * (player.look_basis() * Vector3.FORWARD)).normalized()
-	var hit: Array = ship.cabin.aimed(from, look, ARM)
-	if ship.has_room():
-		hit = player.world.shipyard.things.nearer(player, ship, hit)
+	var hit: Array = player.world.shipyard.things.nearer(player, ship, ship.cabin.aimed(from, look, ARM))
 	var room: Cabin.Room = ship.cabin.rooms.get(hit[0])
+	if player.world.cafe.hands.aboard(hands, ship):       # guests, their tables and their orders come first
+		_hide()
+		return true
+	if room == null or not room.kind in CocoThings.COOKS:
+		hands.cooking.use(null, player.get_physics_process_delta_time())
 	var building := player.building() and hands.builder.kind != "power_cable"
 	if ship.has_room() and (CocoHands.spots(hands, ship, from, look, hit[1] if room != null else INF) or player.world.shipyard.things.spots(hands, ship, from, look, hit[1] if room != null else INF)):
 		_hide()
@@ -60,7 +63,7 @@ static func aboard(hands: Hands) -> bool:
 			hands.wants_panel.emit("build", 0)       # RMB is the hammer's, whatever we look at
 		return true
 	# As at home: with the hammer out, E still uses what we look at.
-	if room != null and (player.world.shipyard.things.use(hands, ship, room, hit) if ship.has_room() and CocoThings.lives(room.kind) else _use(hands, ship, room)) and (not building or Controls.tapped("interact")):
+	if room != null and (player.world.shipyard.things.use(hands, ship, room, hit) if CocoThings.lives_in(ship.cabin.plan, room.kind) else _use(hands, ship, room)) and (not building or Controls.tapped("interact")):
 		_hide()
 		return true
 	if building:
@@ -273,7 +276,9 @@ static func _use(hands: Hands, ship: Ship, room: Cabin.Room) -> bool:
 					Sfx.play("click", -9.0, 0.9)
 			elif info.has("seat"):
 				hands.prompt = "E  Sit"
-				if go and GiftsAboard.why_full(player, ship, room):
+				if go and player.world.cafe.taken(ship, room):
+					hands._say("Somebody is sitting there")
+				elif go and GiftsAboard.why_full(player, ship, room):
 					hands._say(GiftsAboard.why_full(player, ship, room))
 				elif go:
 					sit(player, ship, room)

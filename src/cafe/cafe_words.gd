@@ -74,6 +74,8 @@ static func chat(who: String, v: Dictionary, rec: Dictionary) -> String:
 			return pick(ON_THE_WAY, n)
 		"eating":
 			return pick(WHILE_EATING, n)
+		"riding":
+			return pick(CafeSeafolk.RIDING, n)
 		"enjoying", "going":
 			return "Thank you for having me."
 	if n % 4 == 0:

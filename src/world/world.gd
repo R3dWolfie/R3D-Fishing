@@ -237,7 +237,7 @@ func on_rules() -> void:
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	var before := Clock.now
 	Clock.now = part * Clock.DAY
-	base.kitchen.shift_times(base.save_state(), Clock.now - before)
+	base.kitchen.shift_times(base.save_state() + CocoThings.rows_of(shipyard.save_state()), Clock.now - before)
 	base.tidy.shift_times(Clock.now - before)
 	if hosting:
 		pets.retime(Clock.now - before)
@@ -428,7 +428,7 @@ func load_world() -> void:
 				Garden.shift_old_recipes(data.pieces)
 			isles.configure(data.get("isles", data))
 			base.animals.load_saved(data.get("animals", {}))
-			base.kitchen.shift_times(data.pieces, Clock.now - float(data.now))
+			base.kitchen.shift_times(data.pieces + CocoThings.rows_of(data.get("walnuts", [])), Clock.now - float(data.now))
 			contest.load_state(data.get("contest", {}))
 			festivals.load_state(data.get("festivals", {}))
 			racing.records = data.get("race_times", {})

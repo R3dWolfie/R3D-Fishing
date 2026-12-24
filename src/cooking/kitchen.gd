@@ -171,7 +171,7 @@ func _exchange(id: int, action: String, lane: String, item: String, spot: int, s
 		return
 	if seq != last_seq + 1:
 		return
-	var p: Base.Piece = base.pieces.get(id)
+	var p := base.piece_of(id, peer)
 	var reply := {"seq": seq, "ticket": ticket, "why": ""}
 	var now := _arrival()
 	if action.length() > 8 or lane.length() > 8 or item.length() > 64 or not _allowed(peer, "pack", now, 0.13):
@@ -397,7 +397,7 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 		return
 	record.pulse = pulse
 	var now := _arrival()
-	var p: Base.Piece = base.pieces.get(id)
+	var p := base.piece_of(id, peer)
 	if not _reach(peer, p, lane) or not _allowed(peer, "hands", now, 0.14):
 		return
 	if p.kind in Baking.PIECES:

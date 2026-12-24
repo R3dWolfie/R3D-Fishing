@@ -17,7 +17,7 @@ const BELL := "cafe_bell"
 
 const PIECES := {
 	"cafe_sign": {"name": "Restaurant sign", "tab": "Home", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.30, 2.02, 0.44), "dry": true,
-		"about": "Put it by a table. It tells you the rest"},
+		"about": "Put it by a table, ashore or on the Willow. It tells you the rest"},
 	"cafe_board": {"name": "Menu board", "tab": "Home", "slot": "free", "cost": {"plank": 3, "stone": 2}, "size": Vector3(1.22, 1.72, 0.66), "dry": true,
 		"about": "Your own menu, with prices and names. Hold a dish up to it"},
 	"cafe_pass": {"name": "The pass", "tab": "Home", "slot": "free", "cost": {"plank": 6, "copper": 3, "stone": 2}, "size": Vector3(2.24, 1.62, 0.92), "dry": true,

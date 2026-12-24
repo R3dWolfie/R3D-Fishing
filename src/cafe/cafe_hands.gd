@@ -29,7 +29,7 @@ func _look(p: Player, at: Vector3, reach: float) -> float:
 
 
 func _exchange(id: int, action: String, lane: String, item: String, spot: int) -> void:
-	var p: Base.Piece = cafe.world.base.pieces.get(id)
+	var p := cafe.world.base.piece_of(id)
 	if p != null:
 		cafe.world.base.kitchen.exchange(p, action, lane, item, spot)
 
@@ -84,6 +84,13 @@ func _plate_for(p: Player, dish: String) -> String:
 
 # ------------------------------------------------------------------ people, tables and order cards
 
+## On the Willow: the same, and the hand bell. The ship's own keys come after.
+func aboard(h: Hands, ship: Ship) -> bool:
+	if ship.cabin.sign_id == 0 and cafe.visits.is_empty():
+		return false
+	return people(h) or ring_held(h)
+
+
 ## True when what we look at used the keys.
 func people(h: Hands) -> bool:
 	tail = ""
@@ -108,7 +115,7 @@ func people(h: Hands) -> bool:
 	if best.get("phase", "") == "waiting" and not belt:
 		return _guest(h, best)
 	for row: Dictionary in cafe.left.values():
-		if _look(p, row.at + Vector3.UP * 0.05, 3.3) > 0.955:
+		if _look(p, cafe.out(row.place, row.at) + Vector3.UP * 0.05, 3.3) > 0.955:
 			return _table(h, row)
 	if belt:
 		return false
@@ -172,7 +179,7 @@ func _card(h: Hands, v: Dictionary) -> bool:
 	h.prompt = h.prompt[0].to_upper() + h.prompt.substr(1)
 	if Time.get_ticks_msec() > _short_at:
 		_short_at = Time.get_ticks_msec() + 600
-		_short = CafeMenu.short_of(v.dish, cafe.world.base.stock_near(h.player.global_position))
+		_short = CafeMenu.short_of(v.dish, stock(h.player))
 	if not _short.is_empty():
 		h.prompt += "\nYou still need %s" % _short
 	var cook: String = v.get("cook", "")
@@ -209,7 +216,8 @@ func _hiring(h: Hands) -> bool:
 			return false
 		var id := works if works > 0 else _nearest(actor.position)
 		if id == 0:
-			tail = "\n%s could work here if you had a restaurant" % CafePeople.name_of(who)
+			var at_sea: bool = cafe.places.keys().any(func(place: int) -> bool: return place < 0)
+			tail = "\n" + (CafeAfloat.SEASICK if at_sea else "%s could work here if you had a restaurant") % CafePeople.name_of(who)
 			return false
 		# E still talks, the click is the question.
 		var hello := n.talk.hands(p)
@@ -225,7 +233,7 @@ func _nearest(at: Vector3) -> int:
 	var best := CafeStaff.COMMUTE
 	var id := 0
 	for key: int in cafe.places:
-		var s: Base.Piece = cafe.world.base.pieces.get(key)
+		var s: Base.Piece = cafe.world.base.pieces.get(key)      # nobody walks to work on a ship
 		if s != null and s.pos.distance_to(at) < best:
 			best = s.pos.distance_to(at)
 			id = key
@@ -292,6 +300,8 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 	h.prompt = "E  Close for today" if rec.open else "E  Open"
 	if not String(rec.shut).is_empty():
 		h.prompt += "\n" + str(rec.shut)
+	elif p.id < 0 and at_sea(p.id, rec):
+		h.prompt += "\n" + at_sea(p.id, rec)
 	elif rec.open and not cafe.guests.open_now() and int(rec.served) > 0:
 		h.prompt += "\n" + CafeGuests.ASLEEP
 	elif int(rec.served) > 0:
@@ -303,6 +313,31 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 			h.wants_panel.emit("cafe_name", p.id)
 	if Controls.tapped("interact"):
 		cafe.ask(p.id, "close" if rec.open else "open")
+
+
+## What a sign on the Willow says about where she lies, "" when there's nothing new.
+func at_sea(id: int, rec: Dictionary) -> String:
+	var where := cafe.afloat.region(id)
+	if not rec.open:
+		if where.is_empty() or cafe.afloat.been(rec, where) > 0:
+			return ""
+		return "Nobody %s has tasted your cooking yet" % CafeSeafolk.place_words(where)
+	if not rec.get("staff", {}).is_empty() and int(rec.today.guests) == 0:
+		return "Your helpers get seasick. They have the day off"
+	return ""
+
+
+## What's in the chests near a cook: those of the ship when we're on one.
+func stock(p: Player) -> Dictionary:
+	var ship := cafe.world.shipyard.aboard(p.id)
+	if ship == null or ship.cabin == null:
+		return cafe.world.base.stock_near(p.global_position)
+	var out := {}
+	for room: Cabin.Room in ship.cabin.rooms.values():
+		if room.kind in Cabin.HOLDS:
+			for item: String in room.data.get("items", {}):
+				out[item] = int(out.get(item, 0)) + int(room.data.items[item])
+	return out
 
 
 ## What the next shell brings, and whether it's close.
@@ -524,8 +559,11 @@ func _icebox(h: Hands, p: Base.Piece) -> void:
 func ring_held(h: Hands) -> bool:
 	if h.player.held_item != CafeData.BELL:
 		return false
+	var ship := cafe.world.shipyard.aboard(h.player.id)
 	var id := _nearest(h.player.global_position)
-	if id == 0 or cafe.world.base.pieces[id].pos.distance_to(h.player.global_position) > CafeData.REACH + 3.0:
+	if ship != null:
+		id = CocoThings.number(ship.id, ship.cabin.sign_id) if ship.cabin != null and ship.cabin.sign_id > 0 else 0
+	if id == 0 or cafe.sign_at(id).distance_to(h.player.global_position) > CafeData.REACH + 3.0:
 		return false
 	h.keys = "LMB  Ring for a boat"
 	if Controls.tapped("reel"):

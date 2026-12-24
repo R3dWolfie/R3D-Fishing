@@ -20,6 +20,8 @@ At the dock, **E** sits you down at the wheel. **Space** stands you up there, ou
 
 Take the hammer to put your things in, as at home: beds, sofas, tables, lamps, chests, a clay stove, up to 60 of them. The hull is wall and roof, so none are needed. Everything costs what it costs at home, comes back when you take it away with **X**, and travels along. Sleep in your bed and you wake up aboard, also after a black out. It counts as a [cosy room](walls/README.md#cosy-rooms).
 
+The clay stove cooks here too, once there's wood or charcoal in it, and so do the oven, the bowl and the mill. A restaurant is something for the Willow: guests can't row down to you.
+
 The little winter tree, the cushion nest for two, the record player, the kettle, the hanging chair and the ship in a bottle fit under its round ceiling, and [presents](PRESENTS.md#on-board) can wait in there for somebody.
 
 ![A home inside](coconut/home.webp)

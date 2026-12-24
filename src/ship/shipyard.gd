@@ -341,6 +341,7 @@ func _dock_action(peer: int, player: Player, receipt: int, id: int, action: Stri
 		if not CocoCradle.fits_dock(home, ShipDock.held_at(dock), _yaw_of(dock)):
 			_result(peer, receipt, "Something is in the way at the dock")
 			return
+		world.cafe.afloat.cast_off(home)             # her guests are rowing home before she's gone
 		_empty_cradle(home)
 		CocoCradle.unhook(home)
 		_snap(home, ShipDock.held_at(dock), _yaw_of(dock))

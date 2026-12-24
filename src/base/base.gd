@@ -494,6 +494,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	if not world.isles.knows_plan(kind):
 		return world.isles.need_plan(kind)
 	var earns := world.cafe.need_shells(kind)
+	if earns.is_empty() and kind == CafeData.SIGN:
+		earns = world.cafe.elsewhere(kind)       # at sea, on the Willow
 	if not earns.is_empty():
 		return earns
 	var idea := Ideas.for_piece(kind)

@@ -33,6 +33,24 @@ func setup(b: Base, r: NeighbourRoom, w: NeighbourWalk, p: Base.Piece) -> void:
 	sign_piece = p
 
 
+## Its pieces by number. On a ship they stand in the ship's own space: src/cafe/cafe_deck.gd.
+func piece(id: int) -> Base.Piece:
+	return base.pieces.get(id)
+
+
+## A place of this restaurant in the world, and one in the world as the restaurant sees it.
+func out(at: Vector3) -> Vector3:
+	return at
+
+
+func into(at: Vector3) -> Vector3:
+	return at
+
+
+func route(from: Vector3, to: Vector3) -> Dictionary:
+	return walk.route(from, to)
+
+
 ## The sign a piece belongs to: the nearest one that reaches it.
 static func owner_of(at: Vector3, signs: Array) -> int:
 	var best := CafeData.REACH
@@ -212,7 +230,7 @@ func _surroundings(row: Dictionary) -> void:
 					near.fire = true
 	var alone := true
 	for table: Base.Piece in tables:
-		if table.id != row.table and table.pos.distance_squared_to(base.pieces[row.table].pos) < 3.2 ** 2:
+		if table.id != row.table and table.pos.distance_squared_to(piece(row.table).pos) < 3.2 ** 2:
 			alone = false
 	if alone:
 		near.quiet = true
