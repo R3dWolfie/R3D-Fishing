@@ -177,6 +177,9 @@ func order(id: int, action: String, data := {}) -> void:
 	if id == Crumpet.ID:                     # it looks after itself
 		world.crumpet.ask(action, data)
 		return
+	if id > Crumpet.ID:                      # and so do they
+		world.little.ride(id - LittleRide.FIRST, "off" if action == "leave" else action)
+		return
 	if not supported():
 		return
 	_request.rpc_id(1, id, action, data, 0)
@@ -470,7 +473,7 @@ func _new_helm(ship: Ship) -> void:
 
 
 func _clear_seat(ship: Ship, peer: int) -> void:
-	if ship is Crumpet:
+	if ship is Crumpet or ship is LittleRide:
 		return
 	var seat := ship.rider(peer)
 	if seat < 0:

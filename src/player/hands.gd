@@ -132,6 +132,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.world.stars.hands(self, delta):         # looking through a telescope
 		return
+	if player.world.little.riding(self):               # before friends: one of them is always right in front of us
+		return
 	# Friends first: whoever you look at, close enough to touch.
 	if player.world.together.hands(self, delta):
 		return
@@ -190,12 +192,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if CrumpetHands.hands(self):
 		return
+	if aboard and player.world.little.on_deck(self):
+		return
 	if WillowHands.aboard(self) or aboard and player.world.together.gifts.aboard(self, delta):
 		return
 	if _ship():
 		return
 	var piece := aimed
-	if pets.aimed(piece) or _sea_animals():
+	if player.world.little.hands(self, piece) or pets.aimed(piece) or _sea_animals():
 		return
 	if player.world.together.gifts.to_them(self):
 		return
@@ -279,6 +283,8 @@ func _physics_process(delta: float) -> void:
 	if piece == null and player.world.springs.hands(self):
 		return
 	if piece == null and player.world.nights.hands(self):
+		return
+	if player.world.great.hands(self):
 		return
 	if BeeWear.use_held(self) or cafe.ring_held(self) or player.world.together.gifts.held(self, delta):
 		return
@@ -466,6 +472,7 @@ func _ship() -> bool:
 			else:
 				prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
 		if helm:
+			prompt += player.world.little.tow.words(ship)
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
 			elif ship.berth in [Ship.Berth.HELD, Ship.Berth.HUNG] and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:

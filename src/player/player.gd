@@ -432,6 +432,7 @@ func _physics_process(delta: float) -> void:
 	if not frozen and Controls.tapped("call"):
 		world.pets.request(Vector3i.ZERO, "recall")
 		world.shipyard.company.whistle(self)
+		world.little.whistle(self)
 		if companion != null:
 			companion.call_over()
 	var ship := boat()
@@ -1055,7 +1056,7 @@ func _breathe(delta: float) -> void:
 			dive.give_air(delta * 14.0)
 		elif world.air.fills(self, delta):
 			pass                                             # in a stream of bubbles
-		elif world.lurker.gives_air(at) or world.shipyard.fittings.gives_air(at):
+		elif world.lurker.gives_air(at) or world.little.gives_air(self) or world.shipyard.fittings.gives_air(at):
 			oxygen = minf(full, oxygen + delta * 4.0)
 		else:
 			oxygen = maxf(0.0, oxygen - rate * delta / Rules.much("air"))
@@ -1354,14 +1355,16 @@ func _process(delta: float) -> void:
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if _critter.swimming else 0.0)
 		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
 		_critter.asleep = asleep
-		_name_tag.visible = Settings.now.names and not Controls.clean
+		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		var inside := ship != null and ship.in_cabin(ship.rider(id))
 		_critter.sitting = sitting or dive.ring > 0 or dive.resting or ship != null and not deck.up and ship.sits(ship.rider(id))
 		_critter.lean_on(_seat_kind())
 		_critter.scale = Vector3.ONE * (ship.size_of(ship.rider(id)) if ship != null else 1.0)
 		_critter.position.y = Ship.CUSHION if inside else (0.37 if in_hammock() else 0.0)
-		if ship != null and ship.snug():
+		if ship is LittleRide:
+			(ship as LittleRide).settle(_critter, ship.rider(id), yaw, pitch)
+		elif ship != null and ship.snug():
 			SubSnug.settle(_critter, ship, ship.rider(id), yaw, pitch)
 		else:
 			SubSnug.rise(_critter)
@@ -1428,7 +1431,7 @@ func _stand(delta: float, ship: Ship) -> void:
 	if afoot:
 		pace = deck.pace.length()
 	for c: Critter in [_critter, _shadow]:
-		if ship != null and ship.snug():
+		if ship != null and (ship.snug() or ship is LittleRide):
 			continue                     # settled below, once the rest is set
 		SubSnug.rise(c)
 		c.global_transform = Transform3D(turn, at)
@@ -1446,7 +1449,10 @@ func _stand(delta: float, ship: Ship) -> void:
 	_shadow.riding = mounted
 	_shadow.swimming = swimming and not mounted and not dive.weighted and dive.ring == 0 and dive.bell == 0
 	_shadow.asleep = asleep
-	if ship != null and ship.snug():
+	if ship is LittleRide:
+		for c: Critter in [_critter, _shadow]:
+			(ship as LittleRide).settle(c, ship.rider(id), yaw, pitch)
+	elif ship != null and ship.snug():
 		for c: Critter in [_critter, _shadow]:
 			SubSnug.settle(c, ship, ship.rider(id), yaw, pitch)
 
@@ -1509,7 +1515,7 @@ func _camera(delta: float) -> void:
 	var ship := boat()
 	if ship != null and not frozen:
 		_low = lerpf(_low, ship.eye_drop(deck.up, asleep), 1.0 - exp(-9.0 * delta))
-		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.snug() else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low) + Balloon.eyes_out(self)
+		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.snug() or ship is LittleRide else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low) + Balloon.eyes_out(self)
 	if dive.ring > 0 and ship == null:
 		base.y += 0.03 - 0.22 * smoothstep(0.0, 1.1, pitch)
 	var drift := _sway.view.value.limit_length(0.014) * float(Settings.now.sway)

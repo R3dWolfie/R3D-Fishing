@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+#include "lamps.gdshaderinc"
 // Small bulbs: asleep by day, warm and softly twinkling from dusk on. The alpha of each bulb's
 // colour says when its turn is, so a whole string is one mesh.
 
@@ -21,6 +22,6 @@ void fragment() {
 	float twinkle = 0.80 + 0.20 * sin(beat) * sin(beat * 0.37 + own * 9.0);
 	float edge = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = mix(col * 0.80, vec3(1.0, 0.95, 0.86), 0.25 * edge);
-	EMISSION = col * lamp.x * twinkle * mix(0.30, 1.75, dusk) * (0.65 + 0.35 * edge);
+	EMISSION = col * lamp.x * twinkle * mix(0.30, 1.75, dusk) * (0.65 + 0.35 * edge) * awake((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	ROUGHNESS = 0.55;
 }

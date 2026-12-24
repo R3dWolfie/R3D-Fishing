@@ -445,6 +445,7 @@ func _process(delta: float) -> void:
 	chat.visible = Settings.now.chat or chat.writing
 	if not _root.visible or world.me == null:
 		return
+	_root.modulate.a = 1.0 if panels.kind else Great.words
 	if _cast_tip and world.me.angler.state == Angler.State.FIGHT:
 		_note_left = 0.0
 		_cast_tip = false

@@ -193,7 +193,7 @@ func request(key: Vector3i, action: String, item := "", words := "", pane := Vec
 
 @rpc("any_peer", "reliable", "call_local")
 func _request(serial: int, key: Vector3i, action: String, words: String, pane: Vector3) -> void:
-	if not world.hosting or not Net.active or action not in ["pet", "name", "hunt", "take", "recall", "stay", "follow", "unhat"]:
+	if not world.hosting or not Net.active or action not in ["pet", "name", "hunt", "take", "recall", "stay", "follow", "unhat"] + Little.ASKS:
 		return
 	var peer := Net.sender()
 	if serial <= int(_sent.get(peer, 0)):
@@ -249,6 +249,10 @@ func _apply(who: Player, key: Vector3i, action: String, item: String, words: Str
 		return "This pet belongs to a friend"
 	if action not in ["dress", "feed"] and (not pay.is_empty() or not fish.is_empty()):
 		return "Check what you are holding"
+	if key.x == PetTarget.LITTLE:
+		var said: Variant = world.little.asked(who, key, action, item, pay, fish)
+		if said is String:
+			return said
 	var record: Dictionary = pet.record
 	match action:
 		"finger":
@@ -259,7 +263,7 @@ func _apply(who: Player, key: Vector3i, action: String, item: String, words: Str
 			if Clock.now - float(previous.get("at", -100.0)) < 0.72:
 				return ""
 			_react(who, key, pet, pane)
-			if owner and _bond(record, "pet_touch_at", 1, 18.0):
+			if key.x != PetTarget.LITTLE and owner and _bond(record, "pet_touch_at", 1, 18.0):
 				_publish(key, pet)
 			return ""
 		"feed":
@@ -367,6 +371,8 @@ func _publish(key: Vector3i, pet: Dictionary) -> void:
 		if not row.is_empty():
 			row.care = pet.record
 			share(key.y)
+	elif key.x == PetTarget.LITTLE:
+		world.little.share(key.y)
 	else:
 		world.base._tell(pet.piece)
 
@@ -554,6 +560,9 @@ func _seen(key: Vector3i, row: Dictionary) -> void:
 	if pet.is_empty():
 		return
 	_touched[key] = row
+	if key.x == PetTarget.LITTLE:
+		world.little.petted(key.y, int(row.reaction))
+		return
 	var kind: String = pet.kind
 	var at := PetTarget.origin(pet)
 	var reaction: int = row.reaction
@@ -580,21 +589,26 @@ func open(key: Vector3i) -> void:
 		return
 	choices = key
 	var hunt: bool = pet.kind in ["manta", "turtle", "stingray", "otter"]
-	var follow: bool = key.x == PetTarget.SEA or pet.kind == "duck"
+	var ours: LittleOne = pet.get("little")
+	var follow: bool = key.x == PetTarget.SEA or pet.kind == "duck" or ours != null and ours.small()
 	var menu: Array[Dictionary] = []
 	_menu.clear()
 	if hunt and pet.job.is_empty():
 		_menu.append("hunt")
 		menu.append({"text": "Go hunting", "cost": {}})
 	if follow and pet.job.is_empty():
-		var staying: bool = pet.animal.staying.is_finite() if key.x == PetTarget.SEA else pet.piece.data.get("duck_order", "") != "follow"
+		var staying: bool = world.little.friend_of(ours) != world.me if ours != null else (pet.animal.staying.is_finite() if key.x == PetTarget.SEA else pet.piece.data.get("duck_order", "") != "follow")
 		_menu.append("follow" if staying else "stay")
-		var words := "Come along" if staying else ("Go home" if pet.kind == "duck" else "Stay here")
+		var words := "Come along" if staying else ("Go home" if pet.kind == "duck" or ours != null and world.little.basket() != null else "Stay here")
 		menu.append({"text": words, "cost": {}})
+	if ours != null:
+		for row: Array in world.little.choices(ours):
+			_menu.append(row[0])
+			menu.append({"text": row[1], "cost": {}})
 	_menu.append_array(["hat", "name"])
 	menu.append({"text": "Hat", "cost": {}})
 	menu.append({"text": "Name and colours" if key.x == PetTarget.SEA else "Name", "cost": {}})
-	dialogue.emit({"title": pet.name, "line": "", "hearts": int(pet.record.get("bond", 0)) / 10, "picks": menu})
+	dialogue.emit({"title": pet.name if ours == null or pet.name else "No name yet", "line": "", "hearts": int(pet.record.get("bond", 0)) / 10 if ours == null else -1, "picks": menu})
 
 
 func close() -> void:

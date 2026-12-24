@@ -453,8 +453,9 @@ static func _kitchen(k: MeshKit) -> void:
 		_soft(k, Vector3(-0.51, 0.873, z), Vector3(1.13, 0.114, 0.167), 0.047, MILK)
 	_soft(k, Vector3(-1.014, 0.873, 0), Vector3(0.137, 0.114, 0.74), 0.046, MILK)
 	_soft(k, Vector3(0.54, 0.873, 0), Vector3(1.087, 0.114, 0.89), 0.052, MILK)
-	_soft(k, Vector3(-0.54, 0.838, 0.01), Vector3(0.83, 0.078, 0.568), 0.036, Color("8ab5b7"))
-	_soft(k, Vector3(-0.54, 0.882, 0.01), Vector3(0.687, 0.022, 0.445), 0.01, Color("579098"))
+	# The water goes right up to the stone on all sides, and a little into it.
+	_soft(k, Vector3(-0.475, 0.838, 0), Vector3(0.99, 0.078, 0.60), 0.01, Color("8ab5b7"))
+	_soft(k, Vector3(-0.475, 0.882, 0), Vector3(0.98, 0.022, 0.59), 0.004, Color("579098"))
 	_pin(k, Vector3(-0.56, 0.895, 0.04), 0.044, Color("345d65"))
 	_path(k, [Vector3(-0.54, 0.91, -0.328), Vector3(-0.54, 1.128, -0.328), Vector3(-0.54, 1.191, -0.25), Vector3(-0.54, 1.196, -0.126), Vector3(-0.54, 1.118, -0.08)], 0.031, BRASS)
 	for x: float in [-0.74, -0.34]:

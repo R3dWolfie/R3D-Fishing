@@ -2,12 +2,13 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
 global uniform float wave_time;
 uniform float span = 1.0;
+#include "sea_level.gdshaderinc"
 instance uniform float lift_at = -100.0;
 
 float wave(vec2 xz) {
-	return 0.16 * sin(xz.x * 0.23 + wave_time * 0.9)
+	return sea_level.w * (0.16 * sin(xz.x * 0.23 + wave_time * 0.9)
 		+ 0.12 * sin(xz.y * 0.31 - wave_time * 1.1 + xz.x * 0.1)
-		+ 0.06 * sin((xz.x + xz.y) * 0.6 + wave_time * 1.7);
+		+ 0.06 * sin((xz.x + xz.y) * 0.6 + wave_time * 1.7)) + sea_swell(xz);
 }
 
 void vertex() {

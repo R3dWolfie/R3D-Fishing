@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 		_held = 0.0
 		_count = 0
 	var before := position - _shift
-	var middle := target if pinned else before.lerp(target, 1.0 - exp(-9.0 * delta))
+	var middle := target if pinned else before.lerp(target + Great.scatter(target), 1.0 - exp(-9.0 * delta))
 	var moved := (middle - before) / maxf(delta, 0.0001)
 	var speed := moved.length()
 	var busy := _reach_for_bait(middle, delta)

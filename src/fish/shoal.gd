@@ -364,6 +364,8 @@ func wants(species: int, hook_depth: float, glow: bool, caved := false) -> bool:
 
 
 func _lure(p: Player) -> void:
+	if Great.scare > 0.0:
+		return                       # there are none just now
 	if p.line == Player.Line.NONE or p.hook.y > world.base.water_level(p.hook) - 0.5:
 		_waits.erase(p.id)
 		return
@@ -889,6 +891,7 @@ func request_land(id: int, tier := 0) -> void:
 	_tell_catch.rpc(landed_for, f.species, f.weight)
 	world.cafe.caught.landed(landed_for, f.species)          # catch of the day
 	world.bay.fish += 1
+	world.little.landed(f.species)
 	Net.ask_mods("on_catch", [landed_for, f.species, f.weight])
 
 

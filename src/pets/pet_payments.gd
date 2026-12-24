@@ -37,15 +37,16 @@ func pay(key: Vector3i, action: String, item: String, pane: Vector3) -> String:
 	if _next <= 0 or Save.pet_payment.has(world_id):
 		return "Wait for the last pet request"
 	var fish := {}
+	var ours := key.x == PetTarget.LITTLE
 	if action == "feed" and item.begins_with("catch:"):
 		var species := Cookbook.fish_index(item)
 		var index := Save.bag.find_custom(func(f: Dictionary) -> bool:
-			return int(f.species) == species and PetCatalogue.small_fish(species, f.weight))
+			return int(f.species) == species and (ours or PetCatalogue.small_fish(species, f.weight)))
 		if index < 0:
 			return "Hold a small fish or a pet treat"
 		fish = Save.bag.pop_at(index).duplicate()
 		fish["species"] = FishDB.get_species(species).id
-	elif item in PetCatalogue.HATS or item == PetCatalogue.TREAT or item in AnimalHome.FOOD:
+	elif item in PetCatalogue.HATS or item == PetCatalogue.TREAT or item in AnimalHome.FOOD or ours and LittleCare.food(item):
 		if not Save.take({item: 1}):
 			return "It is no longer in your pack"
 	else:
@@ -140,7 +141,7 @@ static func tidy(source: Variant) -> Dictionary:
 		if not (seq is int or seq is float) or not is_finite(seq) or seq < 1 or seq >= 2147483647 				or ticket is not String or ticket.length() != 24 or not ticket.is_valid_hex_number() 				or item is not String or item.length() > 64 or fish is not Dictionary:
 			continue
 		if fish.is_empty():
-			if item in PetCatalogue.HATS or item == PetCatalogue.TREAT or item in AnimalHome.FOOD:
+			if item in PetCatalogue.HATS or item == PetCatalogue.TREAT or item in AnimalHome.FOOD or LittleCare.food(item):
 				clean[key] = {"seq": int(seq), "ticket": ticket, "item": item, "fish": {}}
 		elif item.begins_with("catch:") and item == "catch:" + str(fish.get("species", "")):
 			var weight: Variant = fish.get("weight")

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "lamps.gdshaderinc"
 
 global uniform vec4 spark_sky;
 instance uniform vec4 spark_motion; // angle, speed, start time, shape
@@ -48,5 +49,5 @@ void fragment() {
 	ALBEDO = tint * mix(0.24, 1.0, max(COLOR.a, effect));
 	ROUGHNESS = mix(0.28, 0.7, COLOR.a);
 	METALLIC = (1.0 - COLOR.a) * 0.18;
-	EMISSION = tint * (1.0 - COLOR.a) * effect * (spark_motion.w == 2.0 ? 0.15 : 2.25);
+	EMISSION = tint * (1.0 - COLOR.a) * effect * (spark_motion.w == 2.0 ? 0.15 : 2.25) * awake((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }

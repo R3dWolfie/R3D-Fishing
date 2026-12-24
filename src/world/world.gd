@@ -58,6 +58,8 @@ var bay := Bay.new()                   # what stays at the pier because of what 
 var outings := Outings.new()           # snow, the barrel sauna and zip lines
 var aloft := Aloft.new()               # what comes down from a balloon, and who floats down
 var stars := StarSky.new()             # star pictures, and stars with a name
+var little := Little.new()             # three small orange fish
+var great := Great.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -167,6 +169,12 @@ func _ready() -> void:
 	add_child(aloft)
 	stars.world = self
 	add_child(stars)
+	little.world = self
+	add_child(little)
+	great.name = "Great"
+	great.world = self
+	add_child(great)
+	great.grown = little.grown
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -222,6 +230,8 @@ func _on_started() -> void:
 	outings.reset()
 	aloft.reset()
 	stars.reset()
+	little.reset()
+	great.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -265,6 +275,7 @@ func on_rules() -> void:
 	Clock.now = part * Clock.DAY
 	base.kitchen.shift_times(base.save_state() + CocoThings.rows_of(shipyard.save_state()), Clock.now - before)
 	base.tidy.shift_times(Clock.now - before)
+	great.shift(Clock.now - before)
 	if hosting:
 		pets.retime(Clock.now - before)
 	lurker.on_rules()
@@ -305,8 +316,10 @@ func _on_ended(_reason: String) -> void:
 	stars.reset()
 	crumpet.reset()
 	scoop.reset()
+	little.reset()
 	cafe.reset()
 	play.reset()
+	great.reset()
 	neighbours.reset()
 	hosting = false
 	finds.reset()
@@ -344,6 +357,7 @@ func _return_payments() -> void:
 		Save.touch()
 	base.return_pending_uses()
 	crumpet.return_pending()
+	little.return_pending()
 	shipyard.return_pending_payments()
 
 
@@ -434,6 +448,8 @@ func save_world() -> bool:
 	state["bay"] = bay.save_state()
 	state["outings"] = outings.save_state()
 	state["stars"] = stars.save_state()
+	state["little"] = little.save_state()
+	state["great"] = great.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -484,6 +500,8 @@ func load_world() -> void:
 			bay.load_state(data.get("bay"))
 			outings.load_state(data.get("outings"))
 			stars.load_state(data.get("stars"))
+			little.load_state(data.get("little", {}))
+			great.load_state(data.get("great", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -646,6 +664,7 @@ func _process(delta: float) -> void:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
 		Sfx.music("" if nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if Great.calm > 0.2 or nights.sings() or together.gifts.record_near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -710,6 +729,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 	CocoWalk.tie_down(p)
 	crumpet.tie_down(p)
+	little.tie_down(p)
 	if hosting and multiplayer.get_peers().size() > 1:
 		_other_player_state.rpc(peer, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 
@@ -789,6 +809,8 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		outings.send_to(peer)
 		aloft.send_to(peer)
 		stars.send_to(peer)
+		little.send_to(peer)
+		great.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

@@ -3,6 +3,7 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 // Everything small on decks and piers, drawn in batches. INSTANCE_CUSTOM: x both paints, y when it
 // was last opened (+) or shut (-) or rung, z its own number, w 1 sheltered + 2 covered + 4 put out.
 #include "wind.gdshaderinc"
+#include "lamps.gdshaderinc"
 #include "season.gdshaderinc"
 
 global uniform vec3 homely_sky;
@@ -192,5 +193,5 @@ void fragment() {
 	ALBEDO = c;
 	SPECULAR = 0.3 * rain * smoothstep(0.3, 0.9, up);
 	ROUGHNESS = mix(1.0, 0.4, rain);
-	EMISSION = c * light * 1.9;
+	EMISSION = c * light * 1.9 * awake((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }

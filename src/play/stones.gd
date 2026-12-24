@@ -226,6 +226,7 @@ func _ask_throw(eye: Vector3, yaw: float, pitch: float, timing: float) -> void:
 		var chance := randf()
 		end = End.FRIEND if chance < 0.045 else (End.FISH if chance < 0.24 else End.SINKS)
 	_thrown.rpc(peer, points, end, Clock.now)
+	play.world.little.skipped(points, peer)
 	if n > int(today().get("hops", 0)):
 		_best_is.rpc({"day": Clock.day(), "hops": n, "name": Net.name_of(peer).left(16)})
 

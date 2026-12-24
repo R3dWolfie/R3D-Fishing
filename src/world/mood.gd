@@ -15,6 +15,7 @@ var night_eyes := 0.0            # extra light in the dark, from lantern soup
 var season_arc := 62.0           # how high the noon sun climbs, set by SeasonSky
 var season_tint := Color.WHITE
 var fog_bank := 0.0              # morning fog over the sea, 0 to 1
+static var night_held := 0.0     # 1 keeps it night, whatever the clock says
 var _sky := ProceduralSkyMaterial.new()
 var star_mat: ShaderMaterial
 var star_glow := 0.0             # how bright the stars are, 0 by day
@@ -67,7 +68,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	env.fog_height_density = 0.0
 	if depth <= 0.0 or dry and not glass:
 		Undersea.leave()
-	var s := Clock.sun()
+	var s := lerpf(Clock.sun(), -0.75, night_held)
 	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
 	var day := smoothstep(-0.12 - Seasons.evening(SeasonSky.weights), 0.28, s)
 	var dusk := exp(-pow((s - 0.05) / (0.22 + Seasons.evening(SeasonSky.weights)), 2.0))

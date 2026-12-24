@@ -396,7 +396,7 @@ func depth_limit() -> float:
 
 
 func top_speed(rush := false) -> float:
-	return (float(spec.speed) + (1.6 if fast else 0.0) + PEDAL_BOOST * pedalling.size()) * (RUSH if rush else 1.0) + SubDrive.push(self, rush)
+	return (float(spec.speed) + (1.6 if fast else 0.0) + PEDAL_BOOST * pedalling.size()) * (RUSH if rush else 1.0) * LittleTow.help(self) + SubDrive.push(self, rush)
 
 
 ## The fastest anyone could honestly be going.

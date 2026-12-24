@@ -160,7 +160,7 @@ func why_not(p: Player) -> String:
 	if p.swimming or p.asleep or p.frozen or p.riding != null or p.companion != null and p.companion.mounted:
 		return "Not in here"
 	var ship := p.boat()
-	if ship != null and not ship.has_deck():
+	if ship != null and not ship.has_deck() and ship is not LittleRide:
 		return "It's too snug for music in here"
 	if ship != null and ship.crew[0] == p.id and not p.deck.up and ship.berth == Ship.Berth.FREE:
 		return "Both paws are at the helm"

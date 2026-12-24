@@ -121,6 +121,14 @@ season_snow={
 "type": "float",
 "value": 0.0
 }
+lamp_hush={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sea_level={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
 
 [audio]
 
