@@ -9,6 +9,7 @@ global uniform float daylight;
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 uniform sampler2D cut : filter_nearest, repeat_disable;     // 1 where a cave breaks through
+uniform float rock_far = 200.0;                             // from here on the rock behind isn't drawn
 uniform vec4 isle_marks[5];
 uniform vec3 isle_palettes[5];
 const float HALF = 500.0;
@@ -41,7 +42,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (gone > 0.0 || is_dug(world) || in_find_hole(world)) { discard; }
+	bool mouth = gone > 0.0;
+	if (mouth && length(VERTEX) < rock_far || is_dug(world) || in_find_hole(world)) { discard; }
 	vec3 vn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(vn, VIEW) < 0.0) { vn = -vn; }
 	NORMAL = vn;
@@ -73,6 +75,9 @@ void fragment() {
 		c = season_snow_on(c, up, drift * smoothstep(0.02, 0.2, season_snow));
 	}
 	ALBEDO = c * wash * wash;
+	if (mouth) {
+		ALBEDO = srgb(58.0, 50.0, 52.0);        // far off, a cave is a dark spot in the hill, not a hole in it
+	}
 	ROUGHNESS = 1.0;
 	float depth = -world.y;
 	float light = smoothstep(0.2, 1.5, depth) * (1.0 - smoothstep(6.0, 22.0, depth)) * daylight;

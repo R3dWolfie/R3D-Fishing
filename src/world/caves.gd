@@ -4,6 +4,7 @@ extends StaticBody3D
 ## where air is trapped below the sea. Shapes come from tools/cave_plan.py.
 
 const FAR := 5.0                 # "deep in rock" for places with no data
+const ROCK_FAR := 220.0          # how far off the rock is still drawn
 
 var terrain: Terrain
 var halls: Array = []            # {name, at, r, floor, water, land}
@@ -50,6 +51,14 @@ func _ready() -> void:
 	_rock(data.rock)
 	_pools()
 	_dress(data.decor)
+	_shut_far_mouths("distance")
+	Settings.changed.connect(_shut_far_mouths)
+
+
+## The ground closes the openings from where the rock behind them isn't drawn any more.
+func _shut_far_mouths(key: String) -> void:
+	if key == "distance" and terrain != null and terrain.mat != null:
+		terrain.mat.set_shader_parameter("rock_far", ROCK_FAR * Settings.now.distance - 20.0)     # a block of it is 20 m wide
 
 
 func _rock(blocks: Array) -> void:
@@ -66,7 +75,7 @@ func _rock(blocks: Array) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = mat
-		Settings.draw_until(mi, 220.0)
+		Settings.draw_until(mi, ROCK_FAR)
 		add_child(mi)
 		var shape := mesh.create_trimesh_shape()
 		shape.backface_collision = true
