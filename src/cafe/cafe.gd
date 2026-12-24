@@ -15,6 +15,7 @@ extends Node3D
 ## are in the ship's own space: `out` says where they are in the world. See CafeAfloat.
 
 signal spoke(visit: int, words: String)      # a guest says something, on every computer
+signal earned_pieces(kinds: Array)  # a shell brought these: the hammer's window opens on them
 signal told(text: String)           # news worth a little longer on the screen: the day's total, a new shell
 
 const STEP := 0.25
@@ -506,7 +507,8 @@ func add_up(id: int) -> void:
 	var t: Dictionary = rec.today
 	rec.last = t.duplicate()
 	party.added_up(rec)
-	var line := "%s today: %s, $%d in" % [title(rec), "%d guest%s" % [t.guests, "" if int(t.guests) == 1 else "s"], int(t["in"]) + int(t.tips)]
+	# Slept away: then it's told the next morning.
+	var line := "%s %s: %s, $%d in" % [title(rec), "today" if int(t.day) == Clock.day() else "yesterday", "%d guest%s" % [t.guests, "" if int(t.guests) == 1 else "s"], int(t["in"]) + int(t.tips)]
 	if int(t.wages) > 0:
 		line += ", and $%d went to your helpers" % t.wages
 	line += stock.board.day_words(t)

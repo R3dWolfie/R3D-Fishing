@@ -419,12 +419,17 @@ func _reachable(row: Dictionary, s: CafeSite) -> bool:
 
 ## A berth no other boat lies at.
 func _pick_way(s: CafeSite, seat: Dictionary) -> Dictionary:
-	var able := cafe.ways.of(s, cafe.world.base.pieces[seat.seat], s.layout).filter(func(w: Dictionary) -> bool: return w.kind == "foot" or _berth_free(w.dock))
+	var able := cafe.ways.of(s, cafe.world.base.pieces[seat.seat], s.layout).filter(func(w: Dictionary) -> bool: return w.kind == "foot" or _berth_free(w.dock) and not cafe.world.crumpet.blocks(w.dock, w.sea))
 	return able[_rng.randi() % mini(able.size(), 4)] if not able.is_empty() else {}
 
 
 func _berth_free(dock: Vector3, for_market := false) -> bool:
 	if cafe.stock.market.lies_at(dock, 3.4) or not for_market and cafe.world.bay.keeps_berth(dock):
+		return false
+	if cafe.world.scoop.pops_up_at(dock) or cafe.world.crumpet.blocks(dock, dock):
+		return false
+	# Whoever sits on the edge of the pier would be climbed over.
+	if absf(dock.x) < 3.0 and cafe.world.bay.folk.sits_at(Vector3(signf(dock.x) * Scenery.PIER_HALF, Scenery.DECK, dock.z), 1.5):
 		return false
 	for v: Dictionary in cafe.visits.values():
 		if v.way.has("dock") and not v.has("on") and dock.distance_squared_to(v.way.dock) < 3.6 ** 2:

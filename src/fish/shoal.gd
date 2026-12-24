@@ -804,6 +804,7 @@ func request_land(id: int, tier := 0) -> void:
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
 	_tell_catch.rpc(landed_for, f.species, f.weight)
 	world.cafe.caught.landed(landed_for, f.species)          # catch of the day
+	world.bay.fish += 1
 	Net.ask_mods("on_catch", [landed_for, f.species, f.weight])
 
 

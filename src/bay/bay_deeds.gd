@@ -1,6 +1,6 @@
 class_name BayDeeds
-## How far the bay has filled up. Read from what the world already keeps, so nothing new is stored
-## and anything you like doing counts: cooking, building, sailing, diving, fishing, animals, people.
+## How far the bay has filled up. Read from what the world already keeps, apart from the number of
+## fish, and anything you like doing counts: cooking, building, sailing, diving, fishing, animals, people.
 
 ## Points for each step from 0 to 6.
 const NEED := [0, 1, 5, 10, 15, 20, 25]
@@ -8,6 +8,7 @@ const LAST := 6
 const SERVED := [30, 120, 300, 700]         # guests, all in all, on top of the shells
 const PIECES := [25, 80, 200, 450, 900, 1500]   # how much somebody has built
 const KINDS := [5, 9, 13, 17, 20]           # kinds of fish landed in this world
+const FISH := [10, 25, 50, 90, 150, 250, 400]      # and how many: somebody who only fishes sees it fill up too
 const LAMP := 3                             # once it burns, on top of its four pieces
 const ISLES_MOST := 3
 const ANIMALS := [["duck_house"], ["bee_hive", "bee_house"], ["otter_den"]]
@@ -35,7 +36,7 @@ static func parts(world: World) -> Dictionary:
 		"ships": ships.size(),
 		"light": world.goal.count() + LAMP * int(world.goal.burning),
 		"animals": animals,
-		"fishing": _past(world.contest.records.size(), KINDS),
+		"fishing": _past(world.contest.records.size(), KINDS) + _past(world.bay.fish, FISH),
 		"islands": mini(world.isles.met().size(), ISLES_MOST),
 	}
 

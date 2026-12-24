@@ -20,7 +20,7 @@ const PIECES := {
 		"about": "Put it by a table, ashore or on the Willow. It says what to do next"},
 	"cafe_board": {"name": "Menu board", "tab": "Home", "slot": "free", "cost": {"plank": 3, "stone": 2}, "size": Vector3(1.22, 1.72, 0.66), "dry": true,
 		"about": "Your own menu, with prices and names. Hold a dish up to it"},
-	"cafe_pass": {"name": "The pass", "tab": "Home", "slot": "free", "cost": {"plank": 6, "copper": 3, "stone": 2}, "size": Vector3(2.24, 1.62, 0.92), "dry": true,
+	"cafe_pass": {"name": "Pass", "tab": "Home", "slot": "free", "cost": {"plank": 6, "copper": 3, "stone": 2}, "size": Vector3(2.24, 1.62, 0.92), "dry": true,
 		"about": "Finished plates stay warm on it, and it has a till"},
 	"long_stove": {"name": "Long stove", "tab": "Home", "slot": "free", "cost": {"stone": 18, "copper": 5, "glass": 1}, "size": Vector3(2.96, 1.40, 1.36), "dry": true,
 		"about": "Two pans and two pots over one fire, for a busy kitchen or two cooks"},

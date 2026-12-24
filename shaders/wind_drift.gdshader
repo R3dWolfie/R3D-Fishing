@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_dis
 #include "wind.gdshaderinc"
 
 uniform int kind = 0;
+global uniform float daylight;
 varying float fade;
 varying float tint;
 
@@ -52,7 +53,8 @@ void fragment() {
 	if (kind == 1) {
 		color = vec3(0.69, 0.49, 0.29);
 	} else if (kind == 2) {
-		color = vec3(0.37, 0.34, 0.31);
+		// Unlit, so it gets darker with the evening by itself. A pale puff looked like a second moon.
+		color = mix(vec3(0.055, 0.06, 0.085), vec3(0.37, 0.34, 0.31), smoothstep(0.16, 0.8, daylight));
 	}
 	ALBEDO = color;
 	ALPHA = edge * fade;

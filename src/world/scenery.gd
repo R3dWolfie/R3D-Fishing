@@ -276,6 +276,8 @@ func _spot(zone: Array, low: float, high: float, max_slope: float) -> Vector3:
 
 
 var sea_fields: Array = []
+var bushes: Array = []             # [drawing, where each belongs], see Bushes
+var _last_drawn: Array = []
 
 
 func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max_slope: float, size: Vector2, mat: Material, sink := 0.1, clump := 0.0, rough: Mesh = null, near := 0.0) -> PackedVector3Array:
@@ -303,8 +305,10 @@ func _scatter(mesh: Mesh, zone: String, count: int, low: float, high: float, max
 		if low < -3.0 and NightPlaces.close(t.origin, t.basis.x.length()):
 			continue                             # the free sand of a night place, only in the picture
 		squares.get_or_add(Vector2i(floori(t.origin.x / side), floori(t.origin.z / side)), []).append(t)
+	_last_drawn = []
 	for list: Array in squares.values():
 		var drawn := [_square(mesh, list, mat, 0.0, near if rough else 190.0)]
+		_last_drawn.append([drawn[0], list])
 		if rough:
 			drawn.append(_square(rough, list, mat, near, 190.0))
 		if low < -3.0 and not Net.dedicated:
@@ -627,7 +631,7 @@ func _wrecks() -> void:
 	boat(small, Color("d9584a"), Color("f3ead8"))
 	var beach := Vector3(15, 0, -29)
 	beach.y = terrain.height(beach.x, beach.z) - 0.1
-	_show(small, Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, 0.16), beach), true)
+	keep_dry(_show(small, Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, 0.16), beach), true), boat_rim())
 
 	var big := MeshKit.new()
 	boat(big, Color("4a5566"), Color("6f5a52"), 3.0)
@@ -678,6 +682,7 @@ func _shore_motion() -> void:
 	var shrub_mesh := shrubs.commit()
 	for island: String in ["Home Island", "Lighthouse Isle"]:
 		_scatter(shrub_mesh, island, 32, 1.7, 7.0, 0.5, Vector2(0.62, 1.0), plants, 0.05)
+		bushes.append_array(_last_drawn)
 		_shore_drift(island, false)
 		_shore_drift(island, true)
 
@@ -715,6 +720,8 @@ static func drift_material(kind: int) -> ShaderMaterial:
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://shaders/wind_drift.gdshader")
 		mat.set_shader_parameter("kind", kind)
+		if kind == 2:
+			mat.render_priority = 1          # smoke in front of the sea was cut off where the sea begins
 		_wind_materials[kind] = mat
 	return _wind_materials[kind]
 

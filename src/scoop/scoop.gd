@@ -70,11 +70,20 @@ func way(p: Base.Piece) -> ScoopWay:
 		w.world = world
 		_ways[p.id] = w
 	# A look round takes some milliseconds. With somebody building away nearby, twice a second will do.
-	if w.layout != world.neighbours._layout and (w.layout < 0 or Time.get_ticks_msec() > w.looked + 500):
+	if Time.get_ticks_msec() > w.looked + 500 and (w.layout != world.neighbours._layout or w.lies != w.what_lies_near(p.pos)) or w.layout < 0:
 		w.look(p)
 		w.layout = world.neighbours._layout
+		w.lies = w.what_lies_near(p.pos)
 		w.looked = Time.get_ticks_msec()
 	return w
+
+
+## Where swimmers pop up over the edge no boat ties up.
+func pops_up_at(dock: Vector3) -> bool:
+	for w: ScoopWay in _ways.values():
+		if w.hop.is_finite() and Vector2(dock.x - w.hop.x, dock.z - w.hop.z).length() < 3.2:
+			return true
+	return false
 
 
 func _bar(id: int) -> Dictionary:

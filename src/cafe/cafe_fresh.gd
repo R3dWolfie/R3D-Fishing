@@ -20,6 +20,7 @@ var cafe: Cafe
 var caught := {}
 var _keys := {}                     # name -> the player's key, on the host, to find them again
 var _stale := false
+var _asked := {}                    # name -> the last day somebody asked who caught theirs
 
 static var _spark: ShaderMaterial
 static var _spark_mesh: ArrayMesh
@@ -29,6 +30,7 @@ static var _hook: ArrayMesh
 func reset() -> void:
 	caught.clear()
 	_keys.clear()
+	_asked.clear()
 	_stale = false
 
 
@@ -82,8 +84,11 @@ func served(v: Dictionary, pay: int) -> int:
 		caught.erase(kind)
 	_stale = true
 	v["fresh"] = words(row)
-	cafe._says.rpc(v.id, v.home, CafeWords.pick(ASKS, v.id))
-	_answer.rpc(v.id, _peer_of(row[0]), row[0])
+	# Only the first guest of a day asks. The plate says it to whoever looks, and all day long was too much.
+	if int(_asked.get(row[0], 0)) != Clock.day():
+		_asked[row[0]] = Clock.day()
+		cafe._says.rpc(v.id, v.home, CafeWords.pick(ASKS, v.id))
+		_answer.rpc(v.id, _peer_of(row[0]), row[0])
 	return pay + maxi(1, roundi(pay * (MOST if of_the_day(kind) else MORE)))
 
 

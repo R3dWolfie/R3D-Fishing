@@ -12,6 +12,8 @@ const SEATS := {                                      # step, side, z along the 
 	"sit0": [4, 1.0, -44.2], "sit1": [4, 1.0, -45.2], "sit2": [4, -1.0, -38.6],
 	"sit3": [5, -1.0, -39.6], "sit4": [6, -1.0, -50.4], "sit5": [6, 1.0, -32.6],
 }
+## And where they sit when a deck, a dock or a boat is there: side, z. Clear of the lamp posts and the ladders.
+const ELSEWHERE := [[-1.0, -50.4], [1.0, -50.6], [-1.0, -32.6], [1.0, -51.6], [-1.0, -49.4], [1.0, -32.6], [-1.0, -45.4], [1.0, -49.6], [-1.0, -44.4], [-1.0, -57.6], [1.0, -33.6]]
 const EDGE := 0.17                                    # from the edge of the planks: feet over the water
 const FISHING := Vector3(-1.02, Scenery.DECK, Scenery.PIER_END + EDGE)
 const FISH_HOURS := Vector2(0.09, 0.60)
@@ -205,9 +207,18 @@ func _spot(slot: String) -> Dictionary:
 			var at := stall * BayLooks.STALL_BACK
 			at.y = bay.world.terrain.height(at.x, at.z)
 			return {"at": at, "face": stall.basis.z, "job": NeighbourPose.WAIT}
-	var row: Array = SEATS[slot]
-	var side: float = row[1]
-	return {"at": Vector3(side * (Scenery.PIER_HALF - EDGE), Scenery.DECK, row[2]), "face": Vector3(side, 0, 0), "job": NeighbourPose.SIT, "over": Vector3(side * 2.4, 0, row[2])}
+	var own := _on_edge(SEATS[slot][1], SEATS[slot][2])
+	if crew.has(slot) or _free(own):
+		return own
+	for row: Array in ELSEWHERE:
+		var other := _on_edge(row[0], row[1])
+		if _free(other):
+			return other
+	return own
+
+
+func _on_edge(side: float, z: float) -> Dictionary:
+	return {"at": Vector3(side * (Scenery.PIER_HALF - EDGE), Scenery.DECK, z), "face": Vector3(side, 0, 0), "job": NeighbourPose.SIT, "over": Vector3(side * 2.4, 0, z)}
 
 
 ## Bare planks with water in front, and nobody on them.
@@ -222,6 +233,13 @@ func _free(spot: Dictionary) -> bool:
 		return false
 	var beside := c + Vector3i(roundi(spot.face.x), 0, roundi(spot.face.z))
 	if world.base.slots.has(Base.key(beside, 0)) or world.base.slots.has(Base.key(beside, 1)) or world.neighbours.rooms.edge(c, Pieces.DIRS.find(beside - c)) != null:
+		return false
+	# Nor where people queue for ice cream and somebody works.
+	if bay._near_pier().any(func(p: Base.Piece) -> bool: return p.kind == ScoopData.BAR and p.pos.distance_to(at) < 2.4):
+		return false
+	# Not in front of a boat that guests are about to climb out of.
+	if (world.cafe.boats.values().map(func(b: Dictionary) -> Dictionary: return b.way) + world.cafe.visits.values().map(func(v: Dictionary) -> Dictionary: return v.way)).any(func(way: Dictionary) -> bool:
+			return way.get("kind", "") == "pier" and StockSpots._flat(way.dock, spot.over) < 1.9):
 		return false
 	var others: Array = world.cafe.staff.crew.values().filter(func(o: Dictionary) -> bool: return o.has("spot")).map(func(o: Dictionary) -> Dictionary: return o.spot)
 	return world.cafe.stock.fisher.spots.vacant({"at": at, "float": spot.over, "kind": "pier", "seat": 0}, others)

@@ -16,5 +16,5 @@ void vertex() {
 void fragment() {
 	if (fade < 0.01) { discard; }
 	ALBEDO = vec3(0.93, 0.95, 1.0);
-	ALPHA = fade * 0.42 * (0.6 + 0.4 * dot(NORMAL, VIEW));
+	ALPHA = fade * 0.40 * smoothstep(0.05, 0.95, dot(normalize(NORMAL), VIEW));      // no hard edge
 }

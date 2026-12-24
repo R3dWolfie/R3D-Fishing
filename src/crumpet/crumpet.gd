@@ -681,6 +681,20 @@ func lead(f: Shoal.Fish) -> void:
 		f.goal_left = 6.0
 
 
+## Does it lie on the water between two places? Boats and swimmers go another way then.
+func blocks(from: Vector3, to: Vector3, room := 1.4) -> bool:
+	if Geometry3D.get_closest_point_to_segment(global_position, from, to).distance_squared_to(global_position) > 16.0 * 16.0:
+		return false
+	var space := global_transform.affine_inverse()
+	var steps := maxi(1, ceili(from.distance_to(to) / 1.5))
+	for i in steps + 1:
+		var q := space * from.lerp(to, float(i) / steps)
+		q.y = 0.0
+		if CrumpetHull.push(q, room, true) != Vector3.ZERO:
+			return true
+	return false
+
+
 ## Why nothing can be built here just now, or "".
 func why_not_build(at: Vector3) -> String:
 	if at.y < -4.0 or at.y > 7.0 or global_position.distance_squared_to(at) > 17.0 * 17.0:

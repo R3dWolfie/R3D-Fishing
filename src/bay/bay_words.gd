@@ -24,6 +24,7 @@ const ANGLER := [
 	"Two in the bucket. You can have the small one.",
 	"Is that your float? Mine's worse.",
 	"Mind the bucket. It leaks on that side.",
+	"See the hill with the tree? It snores.",
 ]
 ## Whoever sits on the edge in the evening. Each of the travellers has their own.
 const SITS := {
@@ -51,6 +52,9 @@ const PAIRS := [
 	["I'm a bit cold.", "Have half the blanket. The dry half."],
 	["What's for supper over there?", "Soup, by the smell. Or socks."],
 	["Move up. I'm on a nail.", "I moved already. That was my nail."],
+	["Is that island closer than yesterday?", "It's a turtle. It had my carrot."],
+	["Mine only hopped twice.", "Flat stone. Throw it low."],
+	["What's the paper for?", "A kite. Have you got any string?"],
 ]
 const TEA := ["One each. There are eleven cups.", "It's lemon. The honey's at the bottom.", "Blow on it first. I didn't.", "That cup's a vase. It works."]
 const TEA_AGAIN := "You've had yours. The rest is for the others."

@@ -126,9 +126,11 @@ func part(h: Hands, p: Base.Piece) -> int:
 	return out
 
 
-## True when the counter used the keys. With the hammer, the brush or a bucket in the paw it doesn't.
+## True when the counter used the keys. With the brush, a bucket or a piece on the hammer it doesn't.
+## A hammer with nothing on it still reads what the counter says, and X is still the hammer's.
 func piece(h: Hands, p: Base.Piece) -> bool:
-	if h.player.building() and h.player.held == "hammer" and not Controls.tapped("interact") or h.player.held in ["brush", "bucket", "paper_roller"]:
+	var hammer := h.player.held == "hammer"
+	if hammer and h.builder.kind and not Controls.tapped("interact") or h.player.held in ["brush", "bucket", "paper_roller"]:
 		return false
 	var at := part(h, p)
 	scoop.view.point(p.id, at)
@@ -140,6 +142,9 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 	var news := why_nobody(p)
 	if not news.is_empty() and not h.prompt.contains("\n"):
 		h.prompt += "\n" + news
+	if hammer and not Controls.tapped("interact"):
+		h.keys = "RMB  Pieces    X  Take away"
+		return false
 	return true
 
 

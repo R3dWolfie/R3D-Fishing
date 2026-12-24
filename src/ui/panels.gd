@@ -31,6 +31,8 @@ var _rod_tab := "Rods"
 var _ideas_tab := "Ideas"
 var gear_group := "Tackle"
 var _pw: PackWindow              # dragging, tidying and quick moves for the pack and chests
+var _fresh: Array = []           # pieces an idea or a shell just brought: the hammer's window opens on them
+var _fresh_made: Array = []      # and what can be made since then stands first at the workbench, once
 
 
 func _ready() -> void:
@@ -100,12 +102,26 @@ func _open(what: String, piece: int) -> void:
 	kind = what
 	id = piece
 	_opened_at = Time.get_ticks_msec()
+	if what == "build" and not _fresh.is_empty():
+		tab = Pieces.LIST[_fresh[0]].tab
 	_show()
+
+
+## The next time the hammer's window opens, it opens on these, with a gold rim round them.
+func brings(pieces: Array) -> void:
+	var new := pieces.filter(func(p: String) -> bool: return Pieces.LIST.has(p) and Pieces.LIST[p].has("tab"))
+	if not new.is_empty():
+		_fresh = new
+	_fresh_made = pieces.filter(func(p: String) -> bool: return Items.LIST.has(p) or Items.is_gear(p))
 
 
 func close() -> void:
 	if kind.is_empty():
 		return
+	if kind == "build":
+		_fresh = []
+	elif kind == "workbench":
+		_fresh_made = []
 	kind = ""
 	visible = false
 	_scroll = null
@@ -274,6 +290,12 @@ func _fit_info() -> void:
 		_info.add_theme_font_size_override("font_size", size)
 		if font.get_string_size(_fitted, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= _info.custom_minimum_size.x - 2.0:
 			break
+
+
+## Something that would be written over the world, while a window is open: at its foot, for a while.
+func foot(text: String) -> void:
+	if kind and is_instance_valid(_info):
+		_info.text = text.replace("\n", ". ")
 
 
 func _tell(text: String) -> void:
@@ -492,17 +514,25 @@ func _take_tool(gear: String) -> void:
 
 func _recipes(col: VBoxContainer, station: String) -> void:
 	var list := _list(col)
+	# Planks first, that's what everybody comes here for. What an idea still has to open goes last.
+	var order: Array = range(Items.RECIPES.size()).filter(func(i: int) -> bool:
+		var r: Dictionary = Items.RECIPES[i]
+		return (r.at == station or station == "workbench" and r.at == "hand") and not (Items.is_gear(r.gives) and Save.tools.has(r.gives) or SubFittings.hidden(world, r.gives)))
+	var open := order.filter(func(i: int) -> bool: return Ideas.has(Ideas.for_recipe(Items.RECIPES[i].gives)))
+	var first := open.filter(func(i: int) -> bool: return Items.RECIPES[i].gives in _fresh_made) + open.filter(func(i: int) -> bool: return Items.RECIPES[i].gives == "plank")
+	for i: int in first + open.filter(func(i: int) -> bool: return not i in first):
+		_recipe(list, i)
 	if station == "workbench":
 		for rod: String in Rods.LIST:
 			if Rods.LIST[rod].has("cost") and not Save.rods.has(rod):
 				_rod_listing(list, rod)
-	for i in Items.RECIPES.size():
-		var r: Dictionary = Items.RECIPES[i]
-		if r.at != station and not (station == "workbench" and r.at == "hand"):
-			continue
-		if Items.is_gear(r.gives) and Save.tools.has(r.gives) or SubFittings.hidden(world, r.gives):
-			continue
-		_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times, id)), not Items.is_gear(r.gives) and SubFittings.of_item(r.gives).is_empty())
+	for i: int in order.filter(func(i: int) -> bool: return not i in open):
+		_recipe(list, i)
+
+
+func _recipe(list: VBoxContainer, i: int) -> void:
+	var r: Dictionary = Items.RECIPES[i]
+	_recipe_row(list, r, "Make", func(times: int) -> void: _try(world.base.craft(i, times, id)), not Items.is_gear(r.gives) and SubFittings.of_item(r.gives).is_empty())
 
 
 func _recipe_row(list: VBoxContainer, r: Dictionary, verb: String, act: Callable, many: bool, seconds := 0) -> void:
@@ -581,7 +611,6 @@ func _station(col: VBoxContainer) -> void:
 	var queue: Array = d.get("queue", [])
 	var boost: float = Power.KINDS.get(p.kind, {}).get("speed", 1.0)
 	if boost > 1.0 and Power.available():
-		_info.text = "With sparks, up to %s as fast" % PowerWords.times(boost)
 		col.add_child(PowerWords.Line.new(world.base.power, p))
 	if world.base.idle(p) and (not Power.available() or not Power.KINDS.get(p.kind, {}).has("speed")):
 		col.add_child(UiKit.label(world.base.idle(p), 21, UiKit.CORAL.darkened(0.15), false))
@@ -709,24 +738,26 @@ func _build() -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	_list(middle).add_child(grid)
-	for piece: String in Pieces.LIST:
+	var shown := Pieces.LIST.keys().filter(func(piece: String) -> bool:
+		return Pieces.LIST[piece].get("tab", "") == tab and (not ShipDock.is_dock(piece) or Shipyard.supported()) \
+			and world.neighbours.knows(piece) and world.cafe.need_shells(piece).is_empty())       # a restaurant brings its own one by one
+	# What you can build comes first, what still needs an idea or a plan after it.
+	var can := shown.filter(func(piece: String) -> bool: return Ideas.has(Ideas.for_piece(piece)) and world.isles.knows_plan(piece))
+	for piece: String in can + shown.filter(func(piece: String) -> bool: return not piece in can):
 		var info: Dictionary = Pieces.LIST[piece]
-		if info.get("tab", "") != tab or (ShipDock.is_dock(piece) and not Shipyard.supported()):
-			continue
-		if not world.neighbours.knows(piece):
-			continue
-		if not world.cafe.need_shells(piece).is_empty():
-			continue                    # a restaurant brings these one by one
 		var idea := Ideas.for_piece(piece)
 		var isle_lock := not world.isles.knows_plan(piece)
 		var locked := not Ideas.has(idea) or isle_lock
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(271, 104)
 		b.clip_contents = true
-		b.add_theme_stylebox_override("normal", UiKit.box(Color("ece0bd"), Color("c9b78c")))
+		b.add_theme_stylebox_override("normal", UiKit.box(Color("fff6dc"), UiKit.GOLD) if piece in _fresh else UiKit.box(Color("ece0bd"), Color("c9b78c")))
 		b.add_theme_stylebox_override("hover", UiKit.box(Color("fff6dc"), UiKit.GOLD))
 		b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		if not _fresh.is_empty() and piece == _fresh[0]:
+			_bring_up.call_deferred(b, _scroll)
+			_info.text = info.get("about", info.name)
 		var row := HBoxContainer.new()
 		row.set_anchors_preset(Control.PRESET_FULL_RECT)
 		row.offset_left = 8
@@ -767,6 +798,13 @@ func _build() -> void:
 			Sfx.play("click", -6.0)
 			close())
 	_hot_row(middle)
+
+
+## Scrolls to a card once the window has its size.
+func _bring_up(card: Control, scroll: ScrollContainer) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(card) and is_instance_valid(scroll):
+		scroll.ensure_control_visible(card)
 
 
 func _shop() -> void:
@@ -840,6 +878,10 @@ func _idea_lock(parent: Control, idea: String) -> void:
 	words.clip_text = true
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for size: int in [18, 17, 16, 15, 14]:       # a long name gets smaller letters, or its price is cut off
+		words.add_theme_font_size_override("font_size", size)
+		if UiKit.FONT.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= 166.0:
+			break
 	row.add_child(words)
 
 
@@ -885,8 +927,8 @@ func _ideas() -> void:
 			continue
 		var height := IDEA_STEP.y * lanes + 3.0
 		stripes[branch] = Rect2(0, y, IDEA_WIDTH, height)
-		y += height + 5.0
-	tree.custom_minimum_size = Vector2(IDEA_WIDTH, y - 5.0)
+		y += height + 3.0              # so all seven rows fit when none is open
+	tree.custom_minimum_size = Vector2(IDEA_WIDTH, y - 3.0)
 	tree.draw.connect(_draw_idea_tree.bind(tree, stripes, positions))
 	for key: String in positions:
 		_idea_card(tree, key, positions[key])
@@ -936,6 +978,9 @@ func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) 
 		var need := Ideas.needs(key)
 		if not positions.has(need) or Ideas.LIST[need].branch != Ideas.LIST[key].branch:
 			continue                    # a line into another row would run through the cards between them
+		# Nor behind the cards in between: the Willow looked as if it came after the submarine pool.
+		if positions.values().any(func(at: Vector2) -> bool: return is_equal_approx(at.y, positions[key].y) and at.x > positions[need].x + 1.0 and at.x < positions[key].x - 1.0):
+			continue
 		var start: Vector2 = positions[need] + Vector2(IDEA_SIZE.x, IDEA_SIZE.y * 0.5)
 		var end: Vector2 = positions[key] + Vector2(0, IDEA_SIZE.y * 0.5)
 		var bend := (start.x + end.x) * 0.5
@@ -1013,7 +1058,9 @@ func _idea_card(tree: Control, key: String, at: Vector2) -> void:
 			var why := world.buy_idea(key) if _ideas_shop else "Buy these at the shop"
 			if why:
 				_idea_notice = why
-				_try(why))
+				_try(why)
+			else:
+				brings(idea.get("pieces", []) + idea.get("recipes", [])))
 
 
 func _idea_hint(key: String) -> void:
@@ -1076,6 +1123,9 @@ func _map() -> void:
 	chart.custom_minimum_size = Vector2(450, 450)
 	chart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	chart.draw.connect(_draw_marks.bind(chart))
+	chart.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseMotion:
+			chart.queue_redraw())
 	row.add_child(chart)
 	var side := VBoxContainer.new()
 	row.add_child(side)
@@ -1094,6 +1144,8 @@ func _draw_marks(chart: TextureRect) -> void:
 			var at: Vector2 = spot.call(h.at)
 			chart.draw_circle(at, 7.0, UiKit.INK)
 			chart.draw_circle(at, 4.5, Color("ffe9b0"))
+			if at.distance_to(chart.get_local_mouse_position()) > 16.0:
+				continue                    # their names lay across those of the places. The list beside the map has them
 			chart.draw_string_outline(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
 			chart.draw_string(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
 	IsleLetters.chart(world.isles, chart)

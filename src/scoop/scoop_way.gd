@@ -27,6 +27,7 @@ var far := 0.0
 var hop := Vector3.INF              # with a pier or a deck: the bit of water beside its edge
 var side := 1.0                     # which side of the queue the lane back is on
 var layout := -1
+var lies := ""                      # what lay here then and wasn't built: the bay's boats, the tea stall, ships at rest
 var looked := 0
 var why := ""
 
@@ -106,10 +107,32 @@ func _open_sea(from: Vector3, dir: Vector3) -> float:
 	return gone - 1.0
 
 
+## In one word, so we look again when a boat comes to stay or a ship sails off.
+func what_lies_near(at: Vector3) -> String:
+	var out_ := world.bay.looks()
+	for ship: Ship in world.shipyard.ships.values():
+		if ship.motion.length() < 0.3 and Vector2(ship.global_position.x - at.x, ship.global_position.z - at.z).length() < WALK_MOST:
+			out_ += " %d:%d,%d" % [ship.id, roundi(ship.global_position.x / 2.0), roundi(ship.global_position.z / 2.0)]
+	var old := world.crumpet
+	if old.motion.length() < 0.3 and Vector2(old.global_position.x - at.x, old.global_position.z - at.z).length() < WALK_MOST + 8.0:
+		out_ += " turtle:%d,%d" % [roundi(old.global_position.x / 2.0), roundi(old.global_position.z / 2.0)]
+	return out_
+
+
+func _under_a_ship(at: Vector3) -> bool:
+	for ship: Ship in world.shipyard.ships.values():
+		var wide := 5.0 if ship.kind in [Ship.WILLOW, Ship.COCONUT] else (2.4 if ship.kind == Ship.HAZELNUT else 3.6)
+		if ship.motion.length() < 0.3 and Vector2(ship.global_position.x - at.x, ship.global_position.z - at.z).length() < wide:
+			return true
+	return false
+
+
 func _clear_water(at: Vector3) -> bool:
 	if Vector2(at.x, at.z).length() > SeaMap.EDGE - 4.0:
 		return false
-	if absf(at.x) < 2.7 and at.z < Scenery.PIER_START + 0.5 and at.z > Scenery.PIER_END - 1.5 or at.distance_squared_to(Scenery.BOAT_AT) < 12.0:
+	if absf(at.x) < 2.7 and at.z < Scenery.PIER_START + 0.5 and at.z > Scenery.PIER_END - 1.5:
+		return false
+	if world.bay.lies_at(at, 1.0) or _under_a_ship(at) or world.crumpet.blocks(at, at, 1.0):
 		return false
 	for x: float in [-0.9, 0.9]:
 		for z: float in [-0.9, 0.9]:
@@ -271,7 +294,7 @@ func _foot(at: Vector3) -> Vector3:
 
 ## Room for somebody with a ring: dry, nothing built there, no rock and no trunk.
 func _free(at: Vector3, wide: float) -> bool:
-	if not at.is_finite() or not world.neighbours.walk.clear_at(at) or world.harvest.covers(at, wide + 0.25):
+	if not at.is_finite() or not world.neighbours.walk.clear_at(at) or world.harvest.covers(at, wide + 0.25) or world.bay.lies_at(at, wide):
 		return false
 	for i in 6:
 		var rim := at + Vector3(cos(TAU * i / 6.0), 0, sin(TAU * i / 6.0)) * wide

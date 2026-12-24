@@ -34,6 +34,7 @@ var _lights: Array[OmniLight3D] = []
 var _stage := Node3D.new()                   # everything else a step brings, built again with it
 var _beach: Node3D
 var _bucket: Node3D
+var _paper: ShaderMaterial                   # what the paper lanterns are made of
 var _floats: MultiMeshInstance3D             # small lights on the water, at the last step
 var _steam: MeshInstance3D                   # out of the kettle while somebody pours
 var _gulls: Array[MeshInstance3D] = []
@@ -375,9 +376,16 @@ func _festive(up: Array[int], fest: int) -> void:
 			for spot: Vector3 in bay.world.festivals._tree_spots(Vector3(0, 0, -21), 24.0, 5):
 				paper[int(absf(spot.x) * 7.0) % 4].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.3), spot))
 		for i in 4:
-			_many(FestivalLooks.paper_lantern(i), paper[i], Scenery.moving(Scenery.Motion.HANG))
+			_many(FestivalLooks.paper_lantern(i), paper[i], _paper_skin())
 	if fest != Seasons.SUMMER and fest != Seasons.AUTUMN and bay.strung >= Bay.ROWS.size():
 		_floats = _many(FestivalLooks.float_lantern(true), _open.map(func(i: int) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(FLOATS[i].x, -5.0, FLOATS[i].y))), FestivalLooks.paint())
+
+
+## Paper by day, a soft light from dusk on. The festival's own burn all day long, once a year.
+func _paper_skin() -> ShaderMaterial:
+	if _paper == null:
+		_paper = Scenery.moving(Scenery.Motion.HANG).duplicate()
+	return _paper
 
 
 ## Many of the same thing in one go.
@@ -511,6 +519,8 @@ func _make_room(at: Vector3, room: float) -> Vector3:
 
 ## The lanterns shine back from the water, unless an open restaurant afloat is nearer.
 func _shine() -> void:
+	if _paper != null:
+		_paper.set_shader_parameter("glow_strength", lerpf(0.12, 0.85, 1.0 - smoothstep(-0.02, 0.16, Clock.sun())))
 	var world := bay.world
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or world.cafe.view.afloat._shining:

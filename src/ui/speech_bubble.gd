@@ -8,7 +8,10 @@ const FAR := 30.0
 const PAPER := Color("f6ebd3")
 const RIM := Color("5f4b56")
 
+const EDGE := 8.0
+
 static var _layer: CanvasLayer
+static var taken: Array[Rect2] = []       # the money and the day, the lines on the right: text over text is no use to anybody
 
 var above: Node3D                 # the speaker; the bubble sits `lift` metres over it
 var lift := 2.4
@@ -128,25 +131,69 @@ func _process(delta: float) -> void:
 	# Somebody right next to us: keep the bubble on the screen, under the top edge and the compass.
 	var top := (box.y + 18.0) * shrink + (56.0 if Settings.now.compass else 0.0)
 	spot.y = maxf(spot.y, top)
+	# And not over its sides, or over the money and the day. The tail still points at whoever talks.
+	var wide := get_viewport_rect().size.x
+	var half := box.x * 0.5 * shrink
+	var head := spot.x
+	if head < -80.0 or head > wide + 80.0:
+		modulate.a = 0.0
+		return
+	spot.x = clampf(spot.x, minf(half + EDGE, wide * 0.5), maxf(wide - half - EDGE, wide * 0.5))
+	spot.x += _off_the_hud(Rect2(spot + _panel.position * shrink, box * shrink), wide)
 	var up := minf(_make_room(Rect2(spot + _panel.position * shrink, box * shrink)), spot.y - top)
+	spot.x += _step_aside(Rect2(spot + _panel.position * shrink - Vector2(0, up), box * shrink), wide)
 	if absf(up - _up) > 0.5:
 		_up = lerpf(_up, up, 1.0 - exp(-14.0 * delta))
 		_tail.queue_redraw()
-	z_index = -1 if _up > 1.0 else 0          # its tail runs down behind the other one
-	_tail.position = Vector2(0, -12.0)
+	z_index = clampi(roundi((spot.y - _up) / 6.0) - 160, -160, 0)      # its tail runs down behind the ones below it
+	_tail.position = Vector2(clampf((head - spot.x) / shrink, 22.0 - box.x * 0.5, box.x * 0.5 - 22.0) if box.x > 44.0 else 0.0, -12.0)
 	position = (spot - Vector2(0, _up)).round()
+
+
+## Where the bubbles of those who spoke before are.
+func _before_us() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for other: Node in _layer.get_children():
+		if other == self or not other is SpeechBubble or not other.visible or other.text.is_empty() or other.modulate.a < 0.05 \
+				or other._began > _began or other._began == _began and other.get_index() > get_index():
+			continue
+		out.append(Rect2(other.position + other._panel.position * other.scale, other._panel.size * other.scale).grow(3.0))
+	return out
+
+
+## What stands in the corners stays readable: to its right on the left side, to its left on the right side.
+func _off_the_hud(mine: Rect2, wide: float) -> float:
+	var by := 0.0
+	for r: Rect2 in taken:
+		var here := Rect2(mine.position + Vector2(by, 0), mine.size)
+		if r.intersects(here):
+			by += r.end.x + EDGE - here.position.x if r.get_center().x < wide * 0.5 else r.position.x - EDGE - here.end.x
+	return by
+
+
+## Right under the top edge there's no way up: then to the side of whoever is there, the nearer side
+## first, as long as that isn't off the screen or over the corners.
+func _step_aside(mine: Rect2, wide: float) -> float:
+	var over := _before_us().filter(func(r: Rect2) -> bool: return r.intersects(mine))
+	if over.is_empty():
+		return 0.0
+	var all: Rect2 = over.reduce(func(sum: Rect2, r: Rect2) -> Rect2: return sum.merge(r), over[0])
+	var ways := [all.end.x - mine.position.x + 2.0, all.position.x - mine.end.x - 2.0]
+	ways.sort_custom(func(a: float, b: float) -> bool: return absf(a) < absf(b))
+	for by: float in ways:
+		var there := Rect2(mine.position + Vector2(by, 0), mine.size)
+		if there.position.x >= EDGE and there.end.x <= wide - EDGE and not taken.any(func(r: Rect2) -> bool: return r.intersects(there)):
+			return by
+	return 0.0
 
 
 ## How far up this bubble has to go so that it covers nobody who spoke before.
 func _make_room(mine: Rect2) -> float:
 	var up := 0.0
+	var others := _before_us()
 	for again in 3:
 		var moved := false
-		for other: Node in _layer.get_children():
-			if other == self or not other is SpeechBubble or not other.visible or other.text.is_empty() or other.modulate.a < 0.05 \
-					or other._began > _began or other._began == _began and other.get_index() > get_index():
-				continue
-			var theirs := Rect2(other.position + other._panel.position * other.scale, other._panel.size * other.scale).grow(3.0)
+		for theirs: Rect2 in others:
 			var here := Rect2(mine.position - Vector2(0, up), mine.size)
 			if here.intersects(theirs):
 				up += here.end.y - theirs.position.y + 2.0

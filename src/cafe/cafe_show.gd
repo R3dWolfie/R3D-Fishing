@@ -690,7 +690,7 @@ func _play_act() -> void:
 # ------------------------------------------------------------------ what it says when you look at it
 
 func look(h: Hands, p: Base.Piece) -> bool:
-	if h.player.building() and h.player.held == "hammer":
+	if h.player.held == "hammer" and not h.builder.kind.is_empty():
 		return false
 	var own: bool = PlayThings.SOUNDS.keys().any(func(id: String) -> bool: return Save.count(id) > 0)
 	h.prompt = HOW if own else FIRST_FLUTE

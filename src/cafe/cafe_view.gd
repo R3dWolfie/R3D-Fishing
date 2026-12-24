@@ -355,6 +355,7 @@ func step_up(id: int, shell: int) -> void:
 		return
 	Sfx.play("jingle", -5.0)
 	cafe.told.emit("%s\n%s" % ["Your first shell" if shell == 1 else "%s has %d shells" % [Cafe.title(rec), shell], CafeData.STEP_WORDS[shell]])
+	cafe.earned_pieces.emit(CafeData.EARNED.keys().filter(func(kind: String) -> bool: return CafeData.EARNED[kind] == shell))
 	_shells(p.pos + Vector3(0, 1.5, 0))
 
 

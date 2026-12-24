@@ -336,6 +336,13 @@ static func mesh_of(id: String) -> Mesh:
 	return _icons[id]
 
 
+## A round plate with a rim, for what comes off the campfire.
+static func _plate(k: MeshKit) -> void:
+	k.rod(Vector3(0, -0.235, 0), Vector3(0, -0.2, 0), 0.32, 0.47, 18, Color("e6d9c2"))
+	k.rod(Vector3(0, -0.2, 0), Vector3(0, -0.178, 0), 0.47, 0.47, 18, Color("fbf4e6"))
+	k.rod(Vector3(0, -0.178, 0), Vector3(0, -0.172, 0), 0.37, 0.37, 18, Color("f0e5d0"))
+
+
 static func _build(id: String) -> ArrayMesh:
 	if id == Present.BOX or Present.is_one(id):
 		return GiftThings.item(id)
@@ -519,17 +526,25 @@ static func _build(id: String) -> ArrayMesh:
 		"charcoal", "sea_salt":
 			WaterLooks.ingredient(k, id)
 		"grilled_fish", "salted_fish":
-			k.box(Vector3(0, -0.2, 0), Vector3(0.95, 0.05, 0.6), Color("f3ead8"))
-			k.blob(Vector3(-0.05, -0.08, 0), Vector3(0.34, 0.12, 0.18), Color("c98243"), 4, 7)
-			k.fin(Vector3(0.24, -0.08, 0), Vector3(0.45, -0.08, 0.16), Vector3(0.45, -0.08, -0.16), Color("9c5d2c"))
+			_plate(k)
+			var skin := Color("c98243")
+			k.blob(Vector3(-0.06, -0.09, 0.0), Vector3(0.31, 0.10, 0.17), skin, 5, 10)
+			k.blob(Vector3(-0.27, -0.09, 0.0), Vector3(0.13, 0.09, 0.13), skin.lightened(0.10), 5, 9)       # the head
+			for s: float in [-1.0, 1.0]:
+				k.blob(Vector3(0.28, -0.1, s * 0.045), Vector3(0.09, 0.03, 0.055), skin.darkened(0.18), 4, 8)
+				k.blob(Vector3(0.37, -0.1, s * 0.1), Vector3(0.075, 0.025, 0.07), skin.darkened(0.25), 4, 8)
+			k.blob(Vector3(-0.29, -0.015, 0.03), Vector3(0.035, 0.02, 0.035), Color("fff8ea"), 4, 7)
+			k.blob(Vector3(-0.29, 0.0, 0.03), Vector3(0.016, 0.012, 0.016), Color("2b1a12"), 3, 6)
 			for i in 3:
-				k.box(Vector3(-0.2 + i * 0.14, 0.03, 0), Vector3(0.04, 0.03, 0.26), Color("5e3518"))
+				k.blob(Vector3(-0.13 + i * 0.12, 0.0 - 0.012 * absi(i - 1), 0), Vector3(0.018, 0.012, 0.13 - 0.02 * absi(i - 1)), Color("5e3518"), 3, 6)
+			k.rod(Vector3(0.1, -0.165, 0.29), Vector3(0.1, -0.14, 0.29), 0.09, 0.09, 10, Color("ffe07a"))       # a slice of something sour
+			k.rod(Vector3(0.1, -0.142, 0.29), Vector3(0.1, -0.135, 0.29), 0.065, 0.065, 10, Color("fff3b8"))
 			if id == "salted_fish":
 				WaterLooks.season(k)
 		"baked_potato":
-			k.box(Vector3(0, -0.2, 0), Vector3(0.95, 0.05, 0.6), Color("f3ead8"))
-			k.blob(Vector3(0, -0.05, 0), Vector3(0.34, 0.2, 0.24), Color("b5803f"), 5, 7)
-			k.box(Vector3(0, 0.13, 0), Vector3(0.4, 0.06, 0.12), Color("fff0b8"))
+			_plate(k)
+			k.blob(Vector3(0, -0.05, 0), Vector3(0.34, 0.2, 0.24), Color("b5803f"), 5, 9)
+			k.blob(Vector3(0, 0.12, 0), Vector3(0.2, 0.05, 0.08), Color("fff0b8"), 4, 8)
 		"fish_stew", "eel_noodles", "grump_chili", "lantern_soup":
 			var c: Color = {"fish_stew": Color("e0b870"), "eel_noodles": Color("cfe39a"), "grump_chili": Color("c9402f"), "lantern_soup": MeshKit.glow(Color("7dffcf"), 0.35)}[id]
 			k.rod(Vector3(0, -0.28, 0), Vector3(0, 0.06, 0), 0.24, 0.45, 9, Color("4fa3a5"))

@@ -27,7 +27,7 @@ They come as long as somebody looks after the counter, from morning until evenin
 
 ![On a pier they pop up over the edge](scoop/pier.webp)
 
-It's for you too. A cone or a cold juice, and for three minutes you get thirsty half as fast. A warm juice keeps the cold out for four. Hold one and click a neighbour or an islander, once a day, and they like you a bit more. Friends get theirs held out, like anything else.
+It's for you too. After a cold juice or a cone with two scoops you get thirsty half as fast for three minutes, after one scoop for half of that. A warm juice keeps the cold out for four. Hold one and click a neighbour or an islander, once a day, and they like you a bit more. Friends get theirs held out, like anything else.
 
 Taking the counter down gives everything back, what was in it in glasses and on cones.
 

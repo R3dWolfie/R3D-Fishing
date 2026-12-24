@@ -102,6 +102,22 @@ static func use(h: Hands, dock: Base.Piece, go: bool) -> void:
 			h.wants_panel.emit("dock", dock.id)
 
 
+## An empty dock is mostly water, and looking into the middle of it hit nothing: only its frame
+## said what to do. So whoever stands at one and looks at where the ship will lie gets the same line.
+static func empty_before(h: Hands) -> void:
+	var p := h.player
+	var rooms := p.world.neighbours.rooms
+	rooms.index()
+	for kind: String in [HOUSE, SLIP, HAZEL, HOUSEBOAT, COCONUT]:
+		for dock: Base.Piece in rooms.kinds.get(kind, []):
+			if dock.at().distance_squared_to(p.global_position) > 4.4 ** 2 or p.world.shipyard.moored(dock.id) != null:
+				continue
+			var to := dock.at() + turn(dock) * Vector3(0, -0.4, 0.2) - p.eye()
+			if (p.look_basis() * Vector3.FORWARD).dot(to.normalized()) > 0.86:
+				use(h, dock, Controls.tapped("interact"))
+				return
+
+
 static func turn(dock: Base.Piece) -> Basis:
 	return Pieces.dir_basis(dock.dir)
 

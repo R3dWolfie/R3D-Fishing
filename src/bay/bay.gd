@@ -42,6 +42,7 @@ const DOCK_ROOM := 9.5             # a dock, the ship in it and its way out
 var world: World
 var step := 0
 var earned := 0                    # host: further than `step` until somebody comes to see it
+var fish := 0                      # host: landed here so far, by anybody with a rod
 var hung := 0                      # lanterns that are up, out of those this step has
 var boats := 0                     # boats that have come to stay
 var strung := 0                    # the last step: how far down the pier the lights are up, in posts
@@ -74,6 +75,7 @@ func _ready() -> void:
 func reset() -> void:
 	step = 0
 	earned = 0
+	fish = 0
 	hung = 0
 	boats = 0
 	strung = 0
@@ -92,7 +94,7 @@ func reset() -> void:
 
 
 func save_state() -> Dictionary:
-	return {"step": step, "earned": earned, "cups": _cups}
+	return {"step": step, "earned": earned, "fish": fish, "cups": _cups}
 
 
 ## A world from before starts where it has got to, all at once and without a word.
@@ -100,6 +102,7 @@ func load_state(data: Variant) -> void:
 	if data is Dictionary and data.has("step"):
 		step = clampi(int(data.step), 0, BayDeeds.LAST)
 		earned = clampi(int(data.get("earned", step)), step, BayDeeds.LAST)
+		fish = maxi(0, int(data.get("fish", 0)))
 		var cups: Variant = data.get("cups", {})
 		_cups = cups if cups is Dictionary else {}
 	else:
@@ -307,6 +310,23 @@ func _open_water(at: Vector3) -> bool:
 ## Where the first boat lies, for whoever rows past it. INF while there's none.
 func moored_at() -> Vector3:
 	return MOORINGS[moor][0] if boats > 0 and moor >= 0 else Vector3.INF
+
+
+## What stands or lies here now that nobody built, in one word: whoever plans a way looks again when it changes.
+func looks() -> String:
+	return "%d %d %d %d %d %s" % [boats, moor, beach, stall, step, stall_up]
+
+
+## Is one of the bay's own things here: a boat, the market boat's berth, the tea stall?
+func lies_at(at: Vector3, room: float) -> bool:
+	var moored := moored_at()
+	if moored.is_finite() and StockSpots._flat(at, moored) < 2.5 + room:
+		return true
+	if boats > 1 and beach >= 0 and StockSpots._flat(at, Vector3(BEACH[beach].x, 0, BEACH[beach].y)) < 1.7 + room:
+		return true
+	if step >= 3 and at.y < 0.7 and absf(at.x - MARKET.dock.x) < 1.0 + room and absf(at.z - MARKET.dock.z) < 2.4 + room and not market_berth().is_empty():
+		return true
+	return stall_up and stall_spot().origin.is_finite() and StockSpots._flat(at, stall_spot().origin) < 1.2 + room
 
 
 # ------------------------------------------------------------------ the host's slow look

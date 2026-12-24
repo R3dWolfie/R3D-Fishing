@@ -167,7 +167,9 @@ func _table(h: Hands, row: Dictionary) -> bool:
 	var due := int(row.pay) + int(row.tip)
 	var gift: String = row.gift
 	var whole := h.player.held_item == CafeData.CLOTH
-	h.prompt = "E  Clear the whole table" if whole else ("E  Take the plate%s" % (" and $%d" % due if due > 0 else ""))
+	var s := cafe.site(row.place)
+	var coins := (", $%d for the till" if s != null and s.counter != null else " and $%d") % due if due > 0 else ""
+	h.prompt = "E  Clear the whole table" if whole else "E  Take the plate%s" % coins
 	if not gift.is_empty():
 		h.prompt += "\n" + CafeRegulars.left_words(row)
 	if Controls.tapped("interact"):
@@ -255,7 +257,12 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 		return cafe.show.look(h, p)
 	if p == null or not p.kind in CafeData.KINDS:
 		return false
-	if h.player.building() and h.player.held == "hammer" and not Controls.tapped("interact"):
+	# A hammer with nothing on it lets the thing say what it's for. X and the right button stay the hammer's.
+	var bare := h.player.held == "hammer" and h.builder.kind.is_empty() and not Controls.tapped("interact")
+	if bare and p.kind in [CafeData.BOARD, StockData.BOARD]:
+		h.prompt = str(Pieces.LIST[p.kind].about)          # X takes a line off there, so only with the hammer away
+		return false
+	if h.player.building() and h.player.held == "hammer" and (not bare or p.kind == CafeData.SIGN) and not Controls.tapped("interact"):
 		# Whoever just put up the sign still has the hammer in their paws.
 		var s := cafe.site(p.id) if p.kind == CafeData.SIGN else null
 		if s != null and cafe.places.has(p.id):
@@ -280,6 +287,9 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 			cafe.stock.hands.board(h, p)
 		CafeData.LANTERN:
 			return false
+	if bare:
+		h.keys = "RMB  Pieces    X  Take away"
+		return false
 	return true
 
 

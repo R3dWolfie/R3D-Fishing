@@ -4,6 +4,9 @@ extends RefCounted
 ## building pieces. Save.hotbar holds "axe", "tomato", "piece:wall" or "", Save.hot which one is out.
 
 const SIZE := 9
+## Picked up by the armful and seldom used from the paw. It stays in the pack until you drag it here:
+## after a morning on the beach it had filled every place, and the next tool threw out your dinner.
+const STUFF := ["wood", "fibre", "weed", "kelp", "spoiled_fish", "sapling_palm", "sapling_pine"]
 
 static var _lent := []             # planks and the like, held up for a moment: [place, what was there, item]
 
@@ -69,10 +72,17 @@ static func add_tool(gear: String) -> void:
 	var tool: String = Items.TOOLS[gear].get("better", gear)
 	if not tool in Items.HOTBAR or add(tool) >= 0 or DiveGear.TOOLS.has(tool):
 		return
+	var last := -1
 	for i in range(SIZE - 1, -1, -1):
-		if not Save.hotbar[i] in Items.HOTBAR or DiveGear.TOOLS.has(Save.hotbar[i]):
-			Save.hotbar[i] = tool
-			return
+		var there: String = Save.hotbar[i]
+		if not there in Items.HOTBAR or DiveGear.TOOLS.has(there):
+			last = maxi(last, i)
+			# Seeds and such give way before food, and before what's in the paw.
+			if i != Save.hot and not Items.LIST.get(there, {}).has("food") and not there.begins_with("piece:"):
+				Save.hotbar[i] = tool
+				return
+	if last >= 0:
+		Save.hotbar[last] = tool
 
 
 ## Moves something into a place. What was there goes where it came from.

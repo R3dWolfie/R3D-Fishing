@@ -32,12 +32,13 @@ static func fill(panel: Panels) -> void:
 		var row: Array = KiteLooks.COLOURS[i]
 		var b := UiKit.button(row[0], row[1])
 		b.custom_minimum_size = Vector2(131, 52)
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(state, UiKit.INK)
 		if i == colour:
 			for state: String in ["normal", "hover", "pressed"]:
 				var box: StyleBox = b.get_theme_stylebox(state).duplicate()
 				if box is StyleBoxFlat:
-					box.border_color = UiKit.PAPER
-					box.set_border_width_all(6)
+					box.set_border_width_all(9)          # the one you have: a paper rim looked like no rim at all
 				b.add_theme_stylebox_override(state, box)
 		b.pressed.connect(func() -> void:
 			Save.play_book["colour"] = i

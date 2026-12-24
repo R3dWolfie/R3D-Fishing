@@ -2994,6 +2994,8 @@ func _smoke_emit(p: Piece, lit: bool) -> void:
 		return
 	var cell := Vector2i(floori(p.pos.x / SMOKE_TILE), floori(p.pos.z / SMOKE_TILE))
 	var list: Dictionary = _smoke_sources.get(cell, {})
+	if lit and p.kind == "fireplace" and world.wind_sheltered(p.pos + Vector3.UP * 0.65):
+		lit = false                    # indoors it draws up the chimney: a puff hung under the ceiling
 	if lit:
 		var at := p.pos + Vector3.UP * (0.47 if p.kind == "campfire" else 1.94)
 		if p.kind == "fireplace":

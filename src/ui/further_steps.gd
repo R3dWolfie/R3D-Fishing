@@ -7,24 +7,25 @@ class_name FurtherSteps
 
 const LANES := ["table", "light", "home"]
 const STEPS := [
-	{"id": "cafe", "lane": "table", "idea": "cafe", "pic": "piece:cafe_sign", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
-	{"id": "lens", "lane": "light", "pic": "lens", "name": "Find a lens piece", "tip": "The map ({map}) rings the first lens piece. A bigger air tank from Gear lasts long enough to fetch it"},
+	{"id": "cafe", "lane": "table", "idea": "cafe", "pic": "piece:cafe_sign", "name": "Open a restaurant", "buy": "Buy A restaurant in the Home row of Ideas", "tip": "Put the restaurant sign by a table. The sign tells you the rest"},
+	{"id": "lens", "lane": "light", "pic": "lens", "name": "Find a lens piece", "gear": "tank", "buy": "Buy a bigger air tank in Gear", "tip": "The map ({map}) rings the first lens piece, about 30 m down"},
 	{"id": "line", "lane": "home", "pic": "rod", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
-	{"id": "helper", "lane": "home", "idea": "little_helpers", "pic": "piece:windup_crab", "name": "Let a crab dig for you", "tip": "Buy Little helpers in the Workshop row of Ideas. Set a wind-up crab beside a rock and it digs by itself"},
-	{"id": "hazelnut", "lane": "home", "idea": "hazelnut", "pic": "ship:hazelnut", "name": "Dive in the Hazelnut", "tip": "Buy Hazelnut in the Sea row of Ideas and build a Hazel branch on the water beside the pier. It keeps you dry down to 40 m"},
+	{"id": "helper", "lane": "home", "idea": "little_helpers", "pic": "piece:windup_crab", "name": "Let a crab dig for you", "buy": "Buy Little helpers in the Workshop row of Ideas", "tip": "Set a wind-up crab beside a rock and it digs by itself"},
+	{"id": "hazelnut", "lane": "home", "idea": "hazelnut", "pic": "ship:hazelnut", "name": "Dive in the Hazelnut", "buy": "Buy Hazelnut in the Sea row of Ideas", "tip": "Build a Hazel branch on the water beside the pier. Its little submarine keeps you dry down to 40 m"},
 	{"id": "kinds", "lane": "table", "pic": "fish:2", "name": "Catch 8 kinds of fish", "tip": "Every kind of fish makes another dish. The fish log in your pack says where and when each one bites"},
-	{"id": "boat", "lane": "home", "idea": "acorn", "pic": "ship:acorn", "name": "Sail a boat", "tip": "Buy Acorn in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
+	{"id": "boat", "lane": "home", "idea": "acorn", "pic": "ship:acorn", "name": "Sail a boat", "buy": "Buy Acorn in the Sea row of Ideas", "tip": "Build a Boat dock on the water beside the pier. Then look at the dock and press {interact}"},
 	{"id": "shells", "lane": "table", "pic": "piece:cafe_pass", "name": "Get three shells for the restaurant", "tip": "Happy guests bring shells to your sign. Good dishes, a cosy room and a longer menu all help"},
-	{"id": "reef", "lane": "home", "idea": "pods", "pic": "piece:pod", "name": "Swim into a room of your own", "tip": "Buy Windows and then Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
-	{"id": "sparks", "lane": "home", "idea": "first_sparks", "pic": "piece:hand_crank", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
+	{"id": "reef", "lane": "home", "idea": "pods", "pic": "piece:pod", "name": "Swim into a room of your own", "buy": "Buy Windows and then Rooms under water in Ideas", "tip": "Aim your hammer at the water, place a pod and swim in"},
+	{"id": "sparks", "lane": "home", "idea": "first_sparks", "pic": "piece:hand_crank", "name": "Run a machine on sparks", "buy": "Buy First sparks in the Power row of Ideas", "tip": "Build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
 	{"id": "islander", "lane": "around", "pic": "charm_heart", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Say hello with {interact}, and one day they come to eat at your restaurant"},
+	{"id": "crumpet", "lane": "around", "pic": "honey_apple", "name": "Climb on the old turtle", "tip": "The green hill with a tree on it, out in the water, is a turtle. Go right up to it and press {interact}"},
 	{"id": "friend", "lane": "around", "pic": "charm_fish", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
 	{"id": "night", "lane": "around", "pic": "charm_moon", "name": "Watch a night under the sea", "tip": "West of the pier, a ring of pale pebbles lies on the sea floor. Swim over after sunset and turn your lamp off"},
 	{"id": "present", "lane": "around", "pic": "gift_box", "name": "Wrap a present", "tip": "Make a gift box by hand and put something in. Then look at a friend or an islander and give it with {interact}"},
 	{"id": "ribbon", "lane": "around", "pic": "piece:gold_ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
 	{"id": "lens2", "lane": "light", "pic": "lens", "name": "Bring back two lens pieces", "tip": "The map ({map}) rings the next lens piece. The Lighthouse window in your pack says how to get down there"},
-	{"id": "walnut", "lane": "light", "idea": "walnut", "pic": "ship:walnut", "name": "Build the Walnut", "tip": "Buy Walnut in the Sea row of Ideas and build its dock. It dives where your air runs out"},
-	{"id": "coconut", "lane": "home", "idea": "coconut", "pic": "ship:coconut", "name": "Move into the Coconut", "tip": "Buy Coconut in the Under water row of Ideas. It's a submarine with a room you furnish, and it takes your home along"},
+	{"id": "walnut", "lane": "light", "idea": "walnut", "pic": "ship:walnut", "name": "Build the Walnut", "buy": "Buy Walnut in the Sea row of Ideas", "tip": "Build its dock beside the pier. The Walnut dives where your air runs out"},
+	{"id": "coconut", "lane": "home", "idea": "coconut", "pic": "ship:coconut", "name": "Move into the Coconut", "buy": "Buy Coconut in the Under water row of Ideas", "tip": "Build its dock on the water. It's a submarine with a room you furnish, and it takes your home along"},
 	{"id": "lamp", "lane": "light", "pic": "piece:wall_lantern", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
 ]
 const KINDS := 8
@@ -38,6 +39,7 @@ static func done(world: World, id: String) -> bool:
 		"hazelnut": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return s.dives())
 		"boat": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return not s.dives())
 		"islander": return _met_islander(world)
+		"crumpet": return bool(Save.crumpet.get("met", false))
 		"sparks": return machine_on_sparks(world)
 		"reef": return world.base.pieces.values().any(func(p: Base.Piece) -> bool: return ReefHome.is_room(p.kind) and world.base.reef.can_get_in(p.cell))
 		"night": return not Save.nights.seen.is_empty()
@@ -126,7 +128,17 @@ static func tip(i: int) -> String:
 	var keys := {}
 	for action: String in ["interact", "bait", "log", "map"]:
 		keys[action] = Controls.key(action)
-	return String(STEPS[i].tip).format(keys)
+	# Once the idea is bought only the rest of it is left to say.
+	var has_it := Save.gear_level(STEPS[i].gear) > 0 if STEPS[i].has("gear") else Ideas.has(STEPS[i].get("idea", ""))
+	var buy: String = STEPS[i].get("buy", "") if not has_it else ""
+	return (buy + ". " if buy else "") + String(STEPS[i].tip).format(keys)
+
+
+static func tip_of(id: String) -> String:
+	for i in STEPS.size():
+		if STEPS[i].id == id:
+			return tip(i)
+	return ""
 
 
 ## What to do next, for the Lighthouse window, after the first steps are done.

@@ -65,9 +65,9 @@ func _ready() -> void:
 	add_child(_drift)
 	var puff_mat := ShaderMaterial.new()
 	puff_mat.shader = preload("res://shaders/season_breath.gdshader")
-	var kit := MeshKit.new()
-	kit.blob(Vector3.ZERO, Vector3(0.07, 0.06, 0.07), Color("f4f8ff"), 4, 6)
-	kit.blob(Vector3(0.05, 0.03, -0.03), Vector3(0.05, 0.045, 0.05), Color("f4f8ff"), 3, 5)
+	var kit := Soft.new()
+	kit.ball(Vector3.ZERO, Vector3(0.07, 0.06, 0.07), Color("f4f8ff"), Basis.IDENTITY, 8)
+	kit.ball(Vector3(0.05, 0.03, -0.03), Vector3(0.05, 0.045, 0.05), Color("f4f8ff"), Basis.IDENTITY, 7)
 	var mesh := kit.commit()
 	for i in PUFFS:
 		var mi := MeshInstance3D.new()
@@ -138,7 +138,7 @@ func _leaves(at: Vector3, dry: bool) -> void:
 	var amount := 1.0 if Seasons.festival_now() == Seasons.SPRING else weights.z * 0.45 + weights.x * 0.12
 	var petals := weights.x > 0.5
 	if _left == TICK:          # a new tick: is the camera out under the sky
-		_open_air = world.cover_at(at) < 0.4
+		_open_air = world.cover_at(at) < 0.4 and world.weather.exposed(at)       # no leaves under a roof or an awning
 	_drift.visible = dry and amount > 0.01 and Settings.now.wildlife and _open_air
 	if not _drift.visible:
 		return
@@ -171,6 +171,7 @@ func _breath(delta: float, at: Vector3) -> void:
 		var puff := _puffs[_next_puff]
 		_next_puff = (_next_puff + 1) % _puffs.size()
 		var forward := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
-		puff.position = p.eye() + forward * 0.32 - Vector3(0, 0.12, 0)
+		# Our own is a bit further off: right in front of our eyes it was a big glass ball.
+		puff.position = p.eye() + forward * (0.62 if p == world.me else 0.32) - Vector3(0, 0.26 if p == world.me else 0.12, 0)
 		puff.set_instance_shader_parameter("born", time)
 		puff.show()

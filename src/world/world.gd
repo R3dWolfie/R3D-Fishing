@@ -155,6 +155,9 @@ func _ready() -> void:
 	bay.name = "Bay"
 	bay.world = self
 	add_child(bay)
+	var bushes := Bushes.new()
+	bushes.world = self
+	add_child(bushes)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)

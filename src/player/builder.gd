@@ -122,6 +122,9 @@ func run(aimed: Base.Piece) -> void:
 		player.swing()
 		if why.is_empty():
 			why = base.build(kind, _cell, _dir, _pos, _yaw)
+			if why.is_empty() and kind in Pieces.ONCE and Hotbar.now() == "hammer":
+				choose("")
+				return
 		if why:
 			player.hands._say(why)
 			Sfx.play("tick", -4.0, 0.6)

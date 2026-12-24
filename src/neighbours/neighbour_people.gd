@@ -149,15 +149,30 @@ static func trim(article: String, tint: Color, fig: Figure, kits: Dictionary) ->
 	var accent := Color("f3d489").lerp(tint.lightened(0.52), 0.33)
 	if who in ["brisk", "nell", "wisp"]:
 		var badge := fig.on_head(-0.52, 0.21, 0.077)
+		badge.origin = _on_what_they_wear(kits.face, badge.origin)
 		var lens: Soft = kits.face
 		for i in 3:
 			lens.ball(badge * Vector3(0.028 * i, 0.009 * i, -0.006),
 				Vector3(0.012, 0.017, 0.011), accent, badge.basis, 6)
 		return
 	var t := fig.on_head(-0.60, 0.67, 0.14)
+	t.origin = _on_what_they_wear(kits.face, t.origin)
 	var head: Soft = kits.face
 	var size := Vector3(0.065, 0.04, 0.026)
 	head.ball(t.origin, size, tint.darkened(0.22), t.basis, 7)
 	for i in 3:
 		head.ball(t * Vector3(0.03 * (i - 1), sin(i * 1.6) * 0.019, -0.022),
 			Vector3(0.016, 0.018, 0.013), accent, t.basis, 6)
+
+
+## Straight in from outside until something is there: the hat, the band, or the fur. At one distance
+## for every hat the pin hung in the air beside a cap.
+static func _on_what_they_wear(k: Soft, at: Vector3) -> Vector3:
+	var out := (at - Figure.HEAD).normalized()
+	var from := Figure.HEAD + out * 1.2
+	var near := INF
+	for i in range(0, k.verts.size() - 2, 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, -out, k.verts[i], k.verts[i + 1], k.verts[i + 2])
+		if hit != null:
+			near = minf(near, from.distance_to(hit))
+	return from - out * (near - 0.008) if is_finite(near) else at

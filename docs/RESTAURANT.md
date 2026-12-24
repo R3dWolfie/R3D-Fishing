@@ -47,7 +47,7 @@ Hearts float up when they've eaten. Good cooking makes the most of them. Their k
 
 ![A plate of today's sprat, and a guest who wants to know who caught it](restaurant/fresh.webp)
 
-Fish somebody here caught today is worth a third more on a plate, and half again when it's [today's fish](BAY.md#todays-fish). A dish with that one has a star on the board by itself. The plate sparkles, and looking at it says "Caught by Hazel today". Guests ask who caught it, and the name floats up over whoever it was.
+Fish somebody here caught today is worth a third more on a plate, and half again when it's [today's fish](BAY.md#todays-fish). A dish with that one has a star on the board by itself. The plate sparkles, and looking at it says "Caught by Hazel today". The first guest of a day who gets one asks who caught it, and the name floats up over whoever it was.
 
 There's nothing to set. The board draws a small hook beside every dish it's in. As many plates count as fish were caught, then it's an ordinary dish again. Fish from traps, helpers and shops never count, only what came up on somebody's own line. What bites after the last boat is for tomorrow's guests.
 

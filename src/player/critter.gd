@@ -239,6 +239,7 @@ func _bare(kits: Dictionary, c: Dictionary, wear: Dictionary) -> void:
 		k.stamp(on, Vector2(a, y), Vector2(w, h), color, Figure.MIDDLE, shape, turn)
 
 	if woolly and not wear.has("top"):
+		paint.call(PI, 0.4, 1.9, 0.25, c.fur)
 		for i in 30:
 			var a := i * 2.4
 			var y := 0.2 + 0.4 * (i / 29.0)
@@ -700,6 +701,9 @@ func _ears_of(kits: Dictionary, kind: String, c: Dictionary, pattern: String) ->
 				root = Vector3(0.39 * s, 0.32, 0.0)
 				ear.call(1.25, 0.23, 0.06, false, 0.035)
 		_ears[i].position = root
+		# Small ears fit inside a diving helmet, long ones stick out of it on purpose.
+		var hat: Array = look.get("wear", {}).get("hat", ["", 0])
+		_ears[i].scale = Vector3.ONE * (0.62 if hat[0] == "diving_helmet" and kind in ["small", "fold", "round", "human"] else 1.0)
 
 
 # ------------------------------------------------------------------ hair and horns
@@ -757,6 +761,7 @@ func _hair_of(k: Soft, kind: String, c: Dictionary) -> void:
 			for s: float in [-1.0, 1.0]:
 				k.ball(Vector3(0.23 * s, 0.73, 0.04), Vector3(0.125, 0.115, 0.12), hair)
 		"curls", "wool":
+			shell.call(0.66, -0.36)           # under the balls, or bare skin shows between them from behind
 			var n := 34
 			for i in n:
 				var t := (i + 0.5) / n

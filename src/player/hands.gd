@@ -283,14 +283,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if piece == null:
 		_place_things()
+	if piece == null and prompt.is_empty() and not player.swimming and player.angler.state == Angler.State.IDLE:
+		ShipDock.empty_before(self)
 	if prompt.is_empty() and player.near_ladder() and not player.climbing:
 		prompt = "Space  Climb"
 	if prompt.is_empty() and player.world.together.snug.edge_hands(self):
 		return
-	# Only until you've looked, and again when there's a new one.
-	# Not before the first fish is sold: until then the rod is for casting.
-	if prompt.is_empty() and player.held == "rod" and Save.rods.size() > Save.tally.get("rods_seen", 0) and not player.swimming and player.angler.state == Angler.State.IDLE and float(Save.tally.get("sold", 0)) > 0.0:
-		prompt = "RMB  Look at your new rod"
 	if player.held in ["axe", "pick"] and Controls.held("reel") and _cooldown <= 0.0 and not player.swimming:
 		_cooldown = 0.5
 		player.swing()
@@ -330,7 +328,9 @@ func _held_keys() -> String:
 				return ""
 			match player.angler.state:
 				Angler.State.IDLE:
-					return ("RMB  Rods" if _no_water_here() else "LMB  Cast    RMB  Rods") + ("    B  Glow bait" if Save.glow_bait > 0 else "")
+					# Until you've looked, and again when there's a new one. Not before the first fish is sold: until then the rod is for casting.
+					var rods := "RMB  Look at your new rod" if Save.rods.size() > Save.tally.get("rods_seen", 0) and float(Save.tally.get("sold", 0)) > 0.0 else "RMB  Rods"
+					return (rods if _no_water_here() else "LMB  Cast    " + rods) + ("    B  Glow bait" if Save.glow_bait > 0 else "")
 				Angler.State.WAIT:
 					return "LMB  Reel in    Wheel  Hook up and down"
 				Angler.State.FIGHT:
@@ -677,7 +677,7 @@ func _use_harvest(id: int, kind: Dictionary, planted: bool) -> bool:
 		prompt = "%s: needs %s" % [kind.name, "an axe" if kind.tool == "axe" else "a pickaxe"]
 		return not planted or not player.building()
 	if player.held != kind.tool:
-		prompt = "E  %s" % Items.TOOLS[mine].name
+		prompt = "E  Take out the %s" % ("axe" if kind.tool == "axe" else "pickaxe")
 		if Controls.tapped("interact"):
 			player.hold(kind.tool)
 		return not planted or not player.building()

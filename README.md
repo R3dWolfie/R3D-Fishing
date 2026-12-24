@@ -64,7 +64,7 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 | F10 | Hide everything on screen |
 | F11 | Fullscreen |
 
-The hotbar has nine places for tools, food, seeds, things to put down and building pieces. Drag things onto it in the pack, or point at something there and press a number. The same works for pieces in the hammer's window. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
+The hotbar has nine places for tools, food, seeds, things to put down and building pieces. Drag things onto it in the pack, or point at something there and press a number. The same works for pieces in the hammer's window. What you pick up goes there by itself while there's room, except wood, grass, kelp and saplings. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
 
 The pack keeps the order you give it. Drag things to any place, onto the hotbar, back off it, into an open chest or out of one. **Tidy** above the pack or a chest, or the middle mouse button, sorts by kind: tools, bait, seeds, crops, food, materials, home things, finds. With a chest open a click moves one stack, shift+click all of that thing, ctrl+click everything of its kind. When the last seed packet or snack in your paws is used up, its hotbar place takes the nearest thing of the same sort from the pack.
 
@@ -184,7 +184,7 @@ The **Picture box** in the hammer's Home tab takes a picture of everyone in fron
 
 ## Ideas
 
-Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. A row shows its first card, and the rest once you've bought something in it. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
+Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. A row shows its first card, and the rest once you've bought something in it. The lines show which ideas come first. Click a locked piece or recipe to see its idea. After you buy one, the hammer's window opens on what it brought. What's still locked stands last there. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
@@ -230,6 +230,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh coconut          # the Coconut: its dock, walking inside at any depth, the pool, the sand on top, furniture, parking; --coop with a guest
     tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest
     tools/test.sh solo             # fishing, diving, the big one
+    tools/test.sh evening          # what a new player reads and finds on the first evening: windows, notes, the hammer, the hotbar
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh deck             # decks and piers, rods in holders, drying fish, rugs, paint sets; --coop with a friend
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking
@@ -248,7 +249,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
     tools/test.sh reefhome         # rooms under water: a new player, doors, chutes, towers, depth, the bell; --coop with a guest, --big measures a huge home
-    tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one, --cosy two players at the same tree, chair, night place and Coconut at once
+    tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one, --cosy two players at the same tree, chair, night place and Coconut at once, --evening two in a restaurant with its stage, the counter and the pier
     tools/test.sh from_012         # a world written by 0.12.0 opens, stands and saves the same
     tools/test.sh from_013         # the same for 0.13.0, with one of everything
     tools/test.sh join             # an old world and an old pack after 0.15.0: money back, pieces that left the menus, sparks beside a sprinkler

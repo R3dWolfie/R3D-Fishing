@@ -172,6 +172,14 @@ static func _static_init() -> void:
 ## be put down somewhere else (see Builder).
 const OLD := ["garden_pump", "sail_wheel", "string_lights", "music_box", "kettle_still", "tall_clock", "spark_bank"]
 
+## Of these you mostly want one. Once it stands the hammer lets go of it, so you see the thing itself
+## and what it says, not the outline of a second one in front of it.
+const ONCE := ["workbench", "campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing",
+	"fireplace", "stove", "long_stove", "kitchen", "chopping_board", "oven", "flour_mill", "spark_mill", "mixing_bowl", "record_player", "tea_corner",
+	"cafe_pass", "cafe_board", "cafe_icebox", "cafe_wanted", "cafe_tank", "cafe_stage", "nut_belt", "nut_belt_long", "scoop_bar",
+	"compost_bin", "sun_still", "water_filter", "hand_crank", "home_dial", "picture_box", "isle_mailbox", "keepsake_shelf", "winter_tree",
+	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool"]
+
 ## Furniture for rooms is shaded round. What stands outside keeps its edges, like the land.
 const PLUMP := ["bed", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
 	"bookshelf", "chest", "kitchen", "tall_clock", "trophy", "trophy_hung", "parts_shelf", "workbench", "solder_bench", "winder", "spool", "printer",

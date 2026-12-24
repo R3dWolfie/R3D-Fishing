@@ -5,6 +5,7 @@ extends CanvasLayer
 var world: World
 var _root := Control.new()
 var _money: Label
+var _corner: Control             # the money, the day and so on
 var _bag: Label
 var _feed := VBoxContainer.new()
 var _prompt: Label
@@ -12,6 +13,10 @@ var _note: Label
 const AIR_BAR_END := 312.0       # and room for the dark box behind words
 var _side: Label                 # what a spark piece says about its grid, out of the way
 var _note_left := 0.0
+var _after_day := ""             # what the restaurant says waits for "Day 3" to be read
+var _day_said := false
+var _places := {}                # name of a place -> when it was on the screen
+const PLACE_AGAIN := 500.0
 var _cast_tip := false
 var _gauges := Gauges.new()
 var _fade := ColorRect.new()
@@ -55,6 +60,7 @@ func _ready() -> void:
 	_root.add_child(hook_glass)
 
 	var left := VBoxContainer.new()
+	_corner = left
 	left.position = Vector2(24, 18)
 	_root.add_child(left)
 	_money = UiKit.label("$0", 38, UiKit.GOLD)
@@ -171,7 +177,12 @@ func _ready() -> void:
 		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
 	world.base.said.connect(func(t: String) -> void: note(t, _long_enough(t, 2.2)))
 	world.base.tidy.said_away.connect(func(t: String) -> void: feed(t))
-	world.cafe.told.connect(func(t: String) -> void: note(t, 6.5))
+	world.cafe.told.connect(func(t: String) -> void:
+		if _day_said and _note_left > 0.0:
+			_after_day = t
+		else:
+			note(t, 6.5))
+	world.cafe.earned_pieces.connect(panels.brings)
 	world.cafe.stock.side.connect(func(t: String) -> void: feed(t))
 	world.bay.told.connect(func(t: String) -> void: feed(t))
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
@@ -183,10 +194,13 @@ func _ready() -> void:
 		if needed > 1 and asleep > 0:
 			note(FriendView.asleep(world, asleep, needed), 4.0))
 	world.base.woke_up.connect(func() -> void:
-		note("Day %d%s" % [Clock.day(), "\n" + Cosy.morning if Cosy.morning else ""], 6.0 if Cosy.morning else 3.0))
+		note("Day %d%s" % [Clock.day(), "\n" + Cosy.morning if Cosy.morning else ""], 6.0 if Cosy.morning else 3.0)
+		_day_said = true)
 	world.zone_entered.connect(func(zone: String) -> void:
 		# A tip that's up matters more to someone new than the name of the place.
-		if zone != "Open sea" and Settings.now.places and not (_cast_tip and _note_left > 0.0):
+		# And not again each time somebody walks back from the end of the pier.
+		if zone != "Open sea" and Settings.now.places and not (_cast_tip and _note_left > 0.0) and Clock.now - float(_places.get(zone, -INF)) > PLACE_AGAIN:
+			_places[zone] = Clock.now
 			note(zone, 2.5))
 	world.goal.found.connect(func(_i: int, who: String) -> void:
 		Sfx.play("jingle", -2.0, 0.8)
@@ -230,6 +244,7 @@ func begin() -> void:
 	_hotbar_state = ""
 	_refresh()
 	steps.begin()
+	_places = {}
 	_gear_back.call_deferred()
 
 
@@ -260,8 +275,10 @@ static func _long_enough(text: String, least: float) -> float:
 
 func note(text: String, seconds := 2.0) -> void:
 	_cast_tip = false
+	_day_said = false
 	_note.text = text
 	_note_left = seconds
+	panels.foot(text)            # behind a window nobody could read it
 
 
 ## A first-steps tip: it waits for a quiet moment and gives way to a fish on the line.
@@ -419,14 +436,24 @@ func _process(delta: float) -> void:
 	if _cast_tip and world.me.angler.state == Angler.State.FIGHT:
 		_note_left = 0.0
 		_cast_tip = false
-	_note_left -= delta
+	# A window lies over the note, so it waits until that's closed.
+	_note.visible = panels.kind.is_empty() and not _menu_up()
+	if _note.visible:
+		_note_left -= delta
 	_note.modulate.a = clampf(_note_left * 2.0, 0.0, 1.0)
+	if _day_said and _note_left <= 0.0:
+		_day_said = false
+		if _after_day:
+			note(_after_day, 6.5)
+			_after_day = ""
 	if _card != null:
 		_card_left -= delta
 		_card.modulate.a = clampf(_card_left * 3.0, 0.0, 1.0)
 		if _card_left <= 0.0:
 			_card.queue_free()
 			_card = null
+	_feed.offset_top = 60.0 if Settings.now.compass else 18.0       # a long line ran over the marks of the compass
+	SpeechBubble.taken = _corners() if visible else ([] as Array[Rect2])
 	_prompts()
 	_tools(delta)
 	_fade_pickups(delta)
@@ -499,8 +526,12 @@ func _prompts() -> void:
 	# Not twice when the same words just came up as a note.
 	if me.building() and b.kind and b.why and _prompt.text.is_empty() and world.shipyard.aboard(me.id) == null and not (_note.text == b.why and _note_left > 0.0):
 		_prompt.text = b.why
-	if Settings.now.build_help and me.hands.keys:
-		lines.append(Controls.say(me.hands.keys))
+	var keys := me.hands.keys
+	if me.hands.prompt.begins_with("LMB") or me.hands.prompt.contains("\nLMB"):
+		# The click is spoken for, so not "Eat" as well.
+		keys = "    ".join(Array(keys.split("    ", false)).filter(func(k: String) -> bool: return not k.strip_edges().begins_with("LMB")))
+	if Settings.now.build_help and keys:
+		lines.append(Controls.say(keys))
 	_build_hint.text = "\n".join(lines)
 	# A second line ran over the hotbar: both go up by one instead.
 	var up := -27.0 * maxi(0, lines.size() - 1)
@@ -511,6 +542,17 @@ func _prompts() -> void:
 	# In a narrow window the upper line would then lie on the air bar, so it moves aside.
 	var free := (_root.size.x - _build_hint.get_minimum_size().x) * 0.5
 	_build_hint.offset_left = 2.0 * maxf(0.0, AIR_BAR_END - free) if up < 0.0 and (me.swimming or me.oxygen < Save.tank_seconds() - 0.5) else 0.0
+
+
+## Where words stand that speech bubbles keep off: the money and the day, and the lines on the right.
+func _corners() -> Array[Rect2]:
+	var out: Array[Rect2] = [_corner.get_global_rect().grow(8.0)]
+	for l: Node in _feed.get_children():
+		if l is Label and not l.is_queued_for_deletion():
+			var at: Rect2 = l.get_global_rect()
+			var long: float = l.get_minimum_size().x
+			out.append(Rect2(at.end.x - long, at.position.y, long, at.size.y).grow(6.0))
+	return out
 
 
 ## Pause and settings lie over the lower half of the hotbar in a big window.

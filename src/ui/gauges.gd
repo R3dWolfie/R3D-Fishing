@@ -55,7 +55,7 @@ func _draw() -> void:
 		foot -= 30.0              # the ship's keys are written right over the hotbar
 	var food := Save.food / 100.0
 	_bar(Rect2(28, foot - 30, long, 12), food, Color("f0a04a") if food > 0.2 else UiKit.alarm())
-	_text(Vector2(36 + long, foot - 18), "Food" if food > 0.0 else "Starving", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
+	_text(Vector2(36 + long, foot - 18), "Food" if food > 0.0 else "Hungry", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
 	var high := 0.0
 	if Rules.much("thirst") > 0.0:
 		# Water sits right above food, and the air bar moves up for it.

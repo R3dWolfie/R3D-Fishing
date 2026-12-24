@@ -189,7 +189,7 @@ func give(items: Dictionary) -> void:
 			glow_bait += int(items[id])
 		elif Present.known(id) and id != AnimalHome.BASKET:
 			pack[id] = int(pack.get(id, 0)) + int(items[id])
-			if pack[id] == int(items[id]):
+			if pack[id] == int(items[id]) and not id in Hotbar.STUFF:
 				Hotbar.add(id)
 		else:
 			strangers[id] = int(strangers.get(id, 0)) + int(items[id])

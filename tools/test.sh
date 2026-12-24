@@ -396,6 +396,7 @@ fi
 if [ "$name" = all_parts ]; then
 	# A home with all the new parts together: alone, then a host and a guest. --speed measures a big one.
 	# --cosy: the tree, the chair, records, tea, a night place and the Coconut, both at the same thing at once.
+	# --evening: a restaurant with its stage, the counter and the pier in the evening, the same way.
 	run_all() {
 		role=$1; scene=$2; shift 2
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
@@ -406,7 +407,8 @@ if [ "$name" = all_parts ]; then
 	pair=all_parts_pair
 	if [ "${1:-}" = --speed ]; then pair=all_parts_speed; fi
 	if [ "${1:-}" = --cosy ]; then pair=cosy_pair; fi
-	if [ "${1:-}" != --coop ] && [ "${1:-}" != --speed ] && [ "${1:-}" != --cosy ]; then
+	if [ "${1:-}" = --evening ]; then pair=evening_pair; fi
+	if [ "${1:-}" != --coop ] && [ "${1:-}" != --speed ] && [ "${1:-}" != --cosy ] && [ "${1:-}" != --evening ]; then
 		roles=solo
 		run_all solo all_parts --fixed-fps 60 || bad=1
 	fi

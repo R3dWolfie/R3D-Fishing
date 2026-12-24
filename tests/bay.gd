@@ -127,6 +127,15 @@ func _deeds() -> void:
 		cafe.away.append(rec)
 	check(BayDeeds.points(world) == 2, "three small restaurants count as one")
 	cafe.away = kept
+	# Only fishing counts too: a hundred fish of six kinds bring the first lanterns.
+	var records := world.contest.records.duplicate()
+	for kind: String in FishDB.ids().slice(0, 6):
+		world.contest.records[kind] = {"name": "Hazel", "kg": 1.0}
+	bay.fish = 100
+	check(BayDeeds.step_for(BayDeeds.points(world)) == 2, "somebody who only fishes gets lanterns: %s" % BayDeeds.parts(world))
+	check(int(bay.save_state().fish) == 100, "and the count is kept with the world")
+	bay.fish = 0
+	world.contest.records = records
 	# Where somebody gets to who mostly likes one thing, with the little that comes along by itself:
 	# shells and guests, people who moved in, pieces, ships, the lamp, animals, kinds of fish, islanders.
 	var ways := {

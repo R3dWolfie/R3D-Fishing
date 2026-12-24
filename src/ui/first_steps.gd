@@ -11,9 +11,16 @@ const STEPS := [
 	{"id": "bench", "name": "Build a workbench", "tip": "Hold the hammer and press {pick_piece} to choose a piece. A workbench turns wood into planks"},
 	{"id": "idea", "name": "Buy an idea", "tip": "Ideas at the shop open new pieces and recipes for everyone in the world"},
 ]
+## The first time a gauge runs low, once ever. The gauges only turned red, and nothing said what helps.
+const NEEDS := {
+	"food": ["hunger", "You're hungry. Grill a fish at a campfire, or have a coconut from a palm. Without food you can't run"],
+	"drink": ["thirst", "You're thirsty. A coconut helps, and a rain barrel gives fresh water"],
+}
+const LOW := 20.0
 const FIRST_WAIT := 3.0          # after arriving, so the name of the place goes first
 const NEXT_WAIT := 2.5           # after a step is done, so the card and the coins go first
-const AGAIN := 240.0             # a gentle reminder when a step takes a while
+const AGAIN := 240.0             # a gentle reminder when a step takes a while, twice as long each time
+const ASK_MOST := 5
 const FAR_AGAIN := 600.0         # the further steps take days, so they remind less
 const FAR_FIRST := 20.0          # after arriving, before the first further tip
 
@@ -21,6 +28,7 @@ var hud: Hud
 var _step := -1                  # the one shown last, -1 before anything
 var _wait := 0.0
 var _again := 0.0
+var _asked := 0                  # how often we've said this one
 var _look := 0.0                 # the next check, steps are only read now and then
 var _bench := false              # somebody built a workbench, looked for now and then
 var _bench_look := 0.0
@@ -39,6 +47,7 @@ func begin() -> void:
 	_look = 0.0
 	_wait = FIRST_WAIT
 	_again = AGAIN
+	_asked = 0
 	_far_told = []
 	_far_marks = []
 
@@ -80,6 +89,8 @@ func _process(delta: float) -> void:
 	if _look > 0.0:
 		return
 	_look = 1.0
+	if _wait <= 0.0 and hud.free_for_tip() and _needs():
+		return
 	_bench_look -= 1.0
 	if not _bench and _bench_look <= 0.0 and STEPS[clampi(_step, 0, STEPS.size() - 1)].id == "bench":
 		_bench_look = 3.0
@@ -98,12 +109,29 @@ func _process(delta: float) -> void:
 			hud.drop_tip(tip(_step))
 		_step = now
 		_again = 0.0
+		_asked = 0
 	if _again > 0.0 or _wait > 0.0 or not hud.free_for_tip():
 		return
 	if STEPS[now].id == "catch" and (hud.world.me.angler.state != Angler.State.IDLE or hud.world.me.swimming):
 		return
-	hud.tip(tip(now), 9.0)
-	_again = AGAIN
+	# Somebody who'd rather fish is asked a few times, further and further apart, and then left alone.
+	_asked += 1
+	_again = AGAIN * 2.0 ** _asked if _asked < ASK_MOST else INF
+	if STEPS[now].id in ["hammer", "bench"] and _asked % 2 == 0 and not FurtherSteps.done(hud.world, "line"):
+		hud.tip(FurtherSteps.tip_of("line"), 9.0)          # there's something in it for them, too
+	else:
+		hud.tip(tip(now), 9.0)
+
+
+func _needs() -> bool:
+	for gauge: String in NEEDS:
+		var row: Array = NEEDS[gauge]
+		if float(Save.get(gauge)) < LOW and Rules.much(row[0]) > 0.0 and float(Save.tally.get("told_" + gauge, 0)) <= 0.0:
+			Save.tally_most("told_" + gauge, 1)
+			hud.tip(row[1], 9.0)
+			_wait = 12.0
+			return true
+	return false
 
 
 ## Once the first steps are done: a word when a further step is done, and now and then a tip

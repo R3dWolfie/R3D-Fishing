@@ -25,7 +25,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 			"feet": _feet([kits.leg0, kits.leg1], id, c)
 			"hands": _hands([kits.arm0, kits.arm1], fig, id, c)
 			"neck": _neck(kits.torso, fig, id, c)
-			"back": _back(kits.back, fig, id, c)
+			"back": _back(kits.back, fig, id, c, 0.09 if wear.get("bottom", [""])[0] in ["pleated_skirt", "plaid_skirt", "long_skirt", "tutu"] else 0.0)
 			"face": _glasses(kits.face, fig, look, id, c)
 			"hat": _hat(kits.face, fig, look, id, c)
 		IsleClothes.trim(named, c, fig, kits)
@@ -408,7 +408,8 @@ static func _neck(k: Soft, fig: Figure, id: String, c: Color) -> void:
 
 # ------------------------------------------------------------------ backs
 
-static func _back(k: Soft, fig: Figure, id: String, c: Color) -> void:
+## `over`: how much further out a cape has to hang to fall over a skirt.
+static func _back(k: Soft, fig: Figure, id: String, c: Color, over := 0.0) -> void:
 	var dark := c.darkened(0.18)
 	var behind := fig.body_at(PI, 0.42)
 	match id:
@@ -419,9 +420,12 @@ static func _back(k: Soft, fig: Figure, id: String, c: Color) -> void:
 			k.ball(behind + Vector3(0, -0.05, 0.23), Vector3.ONE * 0.02, GOLD, Basis.IDENTITY, 5)
 			for s: float in [-1.0, 1.0]:
 				var strap: Array = []
-				for i in 7:
-					strap.append(fig.body_at((0.55 + 0.28 * absf(i - 3)) * s, 0.6 - 0.055 * i + 0.01 * i, 0.035))
-				k.chain(strap, [0.022, 0.022, 0.022, 0.022, 0.022, 0.022, 0.022], func(_i: int) -> Color: return dark)
+				var fat: Array = []
+				for i in 13:
+					var t := i / 12.0
+					strap.append(fig.body_at((0.62 + 0.84 * (2.0 * t - 1.0) ** 2) * s, 0.6 - 0.27 * t, 0.032))       # round the front of the shoulder
+					fat.append(0.024)
+				k.chain(strap, fat, func(_i: int) -> Color: return dark)
 		"cape":
 			var rows: Array = []
 			for i in 7:
@@ -429,7 +433,7 @@ static func _back(k: Soft, fig: Figure, id: String, c: Color) -> void:
 				var row: Array[Vector3] = []
 				for j in 15:
 					var a := PI + (j - 7) * (0.2 + 0.01 * t)
-					row.append(fig.body_at(a, lerpf(0.61, 0.07, t), 0.045 + 0.13 * t + 0.018 * t * cos(j * 1.8), 0.36))
+					row.append(fig.body_at(a, lerpf(0.61, 0.07, t), 0.045 + (0.13 + over) * t + 0.018 * t * cos(j * 1.8), 0.36))
 				rows.append(row)
 			k.sheet(rows, func(_i: int, _j: int) -> Color: return c, Figure.MIDDLE, false, true)
 			k.ring(Vector3(0, 0.605, 0), fig.girth(0.605) + Vector2.ONE * 0.025, 0.03, dark)

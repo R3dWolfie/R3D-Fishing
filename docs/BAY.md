@@ -45,7 +45,7 @@ Say hello to somebody on one of the [five islands](QUESTS.md) and they may come 
 
 ## For whoever changes this
 
-`src/bay/`: `bay.gd` keeps the step and decides when it moves on, `bay_deeds.gd` adds up what counts, `bay_folk.gd` is who's there and what they do, `bay_view.gd` draws it, `bay_looks.gd` has the models and `bay_words.gd` every line. The world saves one row, `bay`: the step, how far it has got while nobody was looking, and who has had tea today. A world without it starts at the step it has earned, at once and without a word.
+`src/bay/`: `bay.gd` keeps the step and decides when it moves on, `bay_deeds.gd` adds up what counts, `bay_folk.gd` is who's there and what they do, `bay_view.gd` draws it, `bay_looks.gd` has the models and `bay_words.gd` every line. The world saves one row, `bay`: the step, how far it has got while nobody was looking, how many fish were landed, and who has had tea today. A world without it starts at the step it has earned, at once and without a word.
 
 | What counts | Points |
 |---|---|
@@ -56,9 +56,10 @@ Say hello to somebody on one of the [five islands](QUESTS.md) and they may come 
 | Lens pieces | 1 each, and 3 for the lamp |
 | Ducks, bees, an otter | 1 each |
 | Kinds of fish landed | 1 each at 5, 9, 13, 17 and 20 |
+| Fish landed | 1 each at 10, 25, 50, 90, 150, 250 and 400 |
 | Islanders met | 1 each, up to 3 |
 
-The six steps come at 1, 5, 10, 15, 20 and 25 points. Somebody who mostly cooks, mostly builds or mostly dives gets to the last one too.
+The six steps come at 1, 5, 10, 15, 20 and 25 points. Somebody who mostly cooks, mostly builds or mostly dives gets to the last one too. Somebody who only fishes has the first lanterns after about ninety fish.
 
 What glows does it in a shader from the shared clock, lamp posts and lanterns are one mesh each, and only people move every frame.
 
