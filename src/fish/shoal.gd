@@ -686,7 +686,7 @@ func _where(p: Player) -> Vector3:
 
 
 func _can_net(p: Player, at: Vector3, reach: float) -> bool:
-	return p != null and not p.swimming and not p.asleep and not p.frozen and (_where(p) if CocoHull.afloat.is_empty() and world.shipyard.aboard(p.id) != world.crumpet else CocoHull.reach_from(p, at)).distance_to(at) <= reach
+	return p != null and not p.swimming and not p.asleep and not p.frozen and (_where(p) if CocoHull.afloat.is_empty() and world.shipyard.aboard(p.id) != world.crumpet and world.shipyard.aboard(p.id) is not Balloon else CocoHull.reach_from(p, at)).distance_to(at) <= reach
 
 
 func net_target(p: Player) -> int:

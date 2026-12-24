@@ -19,7 +19,8 @@ var season_arc := 62.0           # how high the noon sun climbs, set by SeasonSk
 var season_tint := Color.WHITE
 var fog_bank := 0.0              # morning fog over the sea, 0 to 1
 var _sky := ProceduralSkyMaterial.new()
-var _star_mat: ShaderMaterial
+var star_mat: ShaderMaterial
+var star_glow := 0.0             # how bright the stars are, 0 by day
 
 
 func _ready() -> void:
@@ -57,7 +58,7 @@ func _settle() -> void:
 	env.adjustment_contrast = o.contrast
 	env.adjustment_saturation = o.colour
 	sun.shadow_enabled = o.shadows > 0
-	sun.directional_shadow_max_distance = [40.0, 45.0, 90.0, 170.0][o.shadows]
+	sun.directional_shadow_max_distance = [40.0, 45.0, 90.0, 170.0][o.shadows] * (1.8 if Settings.farther > 1.0 and o.shadows == 2 else 1.0)       # the trees down there keep theirs
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if o.shadows == 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 
@@ -79,7 +80,9 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	_sky.ground_bottom_color = Color("0a1a2c").lerp(Color("3b8ba0"), day)
 	stars.visible = day < 0.6
 	stars.position = camera_at
-	_star_mat.set_shader_parameter("glow_strength", 2.2 * (1.0 - day))
+	star_glow = 2.2 * (1.0 - day) * (1.0 - 0.85 * smoothstep(0.1, 0.5, rain))
+	star_mat.set_shader_parameter("glow_strength", star_glow)
+	stars.basis = StarData.turn()
 	var p := Clock.part()
 	var swing := clampf(p / Clock.NIGHT_AT, 0.0, 1.0)
 	if day > 0.02 and s > -0.1:
@@ -107,6 +110,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.fog_light_color = env.fog_light_color.lerp(Color("dfe6ea").lerp(NIGHT_LOW, 1.0 - day), fog_bank * 0.7)
 		env.volumetric_fog_enabled = false
 		SeasonSky.dress(env, _sky, day, dusk, rain)
+		_far_sea(camera_at.y)
 		_go_under_rock(cover, true)
 		return
 	if dry and not glass:
@@ -134,6 +138,16 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.volumetric_fog_density *= 0.72
 	env.volumetric_fog_albedo = Color("8fb8d8")
 	_go_under_rock(cover, false)
+
+
+## From high up you look past the end of the sea. What shows there, under the horizon, has the
+## colour of the haze the sea ends in, so it goes on as far as you can see.
+func _far_sea(high: float) -> void:
+	var much := smoothstep(4.0, 16.0, high)
+	if much <= 0.0:
+		return
+	_sky.ground_horizon_color = _sky.ground_horizon_color.lerp(env.fog_light_color, much)
+	_sky.ground_bottom_color = _sky.ground_bottom_color.lerp(env.fog_light_color, much)
 
 
 ## Inside the Coconut the air is clear and warm, at any depth. The light is that of the water
@@ -171,15 +185,11 @@ func _go_under_rock(cover: float, air: bool) -> void:
 		env.volumetric_fog_enabled = false
 
 
+## All round, also under the horizon, as they turn. See StarData.
 func _make_stars() -> void:
-	var kit := MeshKit.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12
-	for i in 260:
-		var d := Vector3(rng.randfn(), absf(rng.randfn()) + 0.08, rng.randfn()).normalized()
-		kit.box(d * 800.0, Vector3.ONE * rng.randf_range(2.0, 5.0), MeshKit.glow(Color("dfeaff"), 1.0))
-	_star_mat = Scenery.material()
-	stars.mesh = kit.commit()
-	stars.material_override = _star_mat
+	star_mat = ShaderMaterial.new()
+	star_mat.shader = preload("res://shaders/star_glow.gdshader")
+	stars.mesh = StarData.field()
+	stars.material_override = star_mat
 	stars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(stars)

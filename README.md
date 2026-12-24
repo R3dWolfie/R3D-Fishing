@@ -97,7 +97,7 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 
 ## Boats and docks
 
-The **Docks** tab of the hammer has six. Five go on the water right beside a floor or the pier, with open water in front:
+The **Docks** tab of the hammer has seven. Five go on the water right beside a floor or the pier, with open water in front:
 
 - **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still). Space stands you up: walk about, fish from anywhere on board, hop over the side. Look at a bench and press E to sit, or at the stem to steer. While the captain is up, somebody else can take over.
 - **Hazel branch** for the Hazelnut, a quick little submarine for one, and a friend can hold on behind. The first one you can afford. It leaps out of the waves and comes when you press H. [Submarines and their fittings](docs/SUBMARINE_TOOLS.md)
@@ -105,6 +105,7 @@ The **Docks** tab of the hammer has six. Five go on the water right beside a flo
 - **Houseboat dock** for the Willow, a slow houseboat for six with rooms you build on its deck. [The houseboat](docs/HOUSEBOAT.md)
 - **Coconut dock** for the Coconut, a big slow submarine for six with a room inside to furnish and live in, and a palm on top. [A home that travels](docs/COCONUT.md)
 - **Submarine pool** replaces the floor of a pod or a dome that has water under it, so a submarine comes up inside your base.
+- **Balloon stage** for the Dandelion, a hot air balloon for four. It goes on a beach, a meadow or a deck with open sky over it. [Up in the air](docs/SKY.md)
 
 Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Its **Looks** tab dresses the ship: hull colours and patterns, sail leaves, figureheads, flags and more, see [Ship looks](docs/SHIP_LOOKS.md). Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
 
@@ -154,6 +155,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.
 [Nights at the bottom of the sea](docs/NIGHTS.md) covers six places that wake up after sunset, and the picture cards you get for watching.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
+[Up in the air](docs/SKY.md) covers a hot air balloon for four, and the star pictures you find with a telescope.
 [Crumpet](docs/CRUMPET.md) is an old turtle with a meadow on its back, who swims round the map and lets you live there for a bit.
 [Seasons and festivals](docs/SEASONS.md) covers the four seasons, fog, snow, northern lights and a festival in each season.
 [Submarine tools](docs/SUBMARINE_TOOLS.md) covers the Walnut's claw arm, drill and fish bowl.
@@ -228,6 +230,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh afloat           # the restaurant on the Willow: in the bay, off an island, at sea, sailing with guests, the dock, saves; --coop with a guest
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building
     tools/test.sh coconut          # the Coconut: its dock, walking inside at any depth, the pool, the sand on top, furniture, parking; --coop with a guest
+    tools/test.sh sky              # the hot air balloon: its stage, flying to every island and home, landing anywhere, hopping off, fishing from up there, rain, saves; the star pictures; --coop with a guest
     tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest
     tools/test.sh solo             # fishing, diving, the big one
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus

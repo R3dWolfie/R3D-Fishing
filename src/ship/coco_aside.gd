@@ -4,7 +4,7 @@ extends RefCounted
 ## swim round it in a wide bow. A ship with a rock behind it can't, so the Coconut stops against it.
 ## Only sums: nothing blocks anybody, so nobody gets stuck.
 
-const HALF := {Ship.HAZELNUT: 0.80, Ship.WALNUT: 1.05, Ship.ACORN: 1.35, Ship.WILLOW: 2.4, Ship.COCONUT: 2.9}
+const HALF := {Ship.HAZELNUT: 0.80, Ship.WALNUT: 1.05, Ship.ACORN: 1.35, Ship.WILLOW: 2.4, Ship.COCONUT: 2.9, Ship.BALLOON: 1.6}
 const PACE := 1.6                      # metres a second it pushes a ship that's too close
 const BOW := 10.0                      # how long before and after it an animal starts to turn
 

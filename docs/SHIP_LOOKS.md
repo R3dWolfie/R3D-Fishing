@@ -35,6 +35,11 @@ Every Acorn and Walnut can look like your own. Bring the ship into its dock, loo
 
 - **Husk**, **Pattern colour**, **Window rings**, **Leaves** and **Cushions** in any colour, and the same **Patterns**.
 
+**The Dandelion**
+
+- **Patches**: patchwork, stripes, rings, a swirl or checks, sewn from up to three colours. Without any it's all sorts of cloth.
+- **Basket** and **Rim** in any colour, and **Bunting** round the basket.
+
 ![A maple leaf sail seen from the helm, between the two bent twigs](shiplooks/leaf_maple_helm.webp)
 
 ![Six Walnuts with patterned shells, coloured fins and hats on their periscopes](shiplooks/walnuts.webp)
@@ -47,6 +52,7 @@ Colours are always free, and going back to how the ship was built is free too.
 |---|---|
 | A pattern | 1 pot of paint |
 | A sail leaf | 6 fibre |
+| Other patches on the Dandelion | 6 fibre |
 | A flag design | 2 fibre |
 | Flower boxes | 2 planks and 1 compost |
 | Bunting | 1 bunting (sewing table) |

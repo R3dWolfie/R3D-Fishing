@@ -24,6 +24,7 @@ const STEPS := [
 	{"id": "ribbon", "lane": "around", "pic": "piece:gold_ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
 	{"id": "lens2", "lane": "light", "pic": "lens", "name": "Bring back two lens pieces", "tip": "The map ({map}) rings the next lens piece. The Lighthouse window in your pack says how to get down there"},
 	{"id": "walnut", "lane": "light", "idea": "walnut", "pic": "ship:walnut", "name": "Build the Walnut", "tip": "Buy Walnut in the Sea row of Ideas and build its dock. It dives where your air runs out"},
+	{"id": "balloon", "lane": "home", "idea": "balloon", "pic": "ship:balloon", "name": "Float over the islands", "tip": "Buy Dandelion in the Sea row of Ideas and put a balloon stage on the beach. Every height has its own wind, the dial says which"},
 	{"id": "coconut", "lane": "home", "idea": "coconut", "pic": "ship:coconut", "name": "Move into the Coconut", "tip": "Buy Coconut in the Under water row of Ideas. It's a submarine with a room you furnish, and it takes your home along"},
 	{"id": "lamp", "lane": "light", "pic": "piece:wall_lantern", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
 ]
@@ -51,6 +52,7 @@ static func done(world: World, id: String) -> bool:
 		"walnut": return _has_ship(world, Ship.WALNUT)
 		"present": return float(Save.tally.get("wrapped", 0)) > 0.0
 		"coconut": return _has_ship(world, Ship.COCONUT)
+		"balloon": return _has_ship(world, Ship.BALLOON)
 		"lamp": return world.goal.burning
 	return false
 

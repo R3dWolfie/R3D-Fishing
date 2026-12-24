@@ -102,6 +102,7 @@ var nights: Dictionary = {"seen": {}, "owed": [], "globe": false}       # the ni
 var gift_book: Dictionary = {}       # presents we let go of until the host has them (Gifts)
 var play_book: Dictionary = {}       # the song and the kite chosen last (PlayThings)
 var crumpet: Dictionary = {"met": false, "fed": 0}       # the old turtle and us (CrumpetData)
+var stars: Dictionary = {"found": [], "owed": false}     # the star pictures we have found (StarSky)
 var guest := false               # playing with a pack the server keeps
 var _home := {}
 var _dirty := false
@@ -601,7 +602,7 @@ func change_bait(amount: int) -> void:
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
 ## What each part of the game keeps for a player, listed next to its own code.
-const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS + Tidy.FIELDS + SeaPower.FIELDS + CafeData.FIELDS + Nights.FIELDS + Present.FIELDS + PlayThings.FIELDS + CrumpetData.FIELDS + GearSteps.FIELDS
+const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS + Tidy.FIELDS + SeaPower.FIELDS + CafeData.FIELDS + Nights.FIELDS + Present.FIELDS + PlayThings.FIELDS + CrumpetData.FIELDS + GearSteps.FIELDS + StarSky.FIELDS
 const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS + Pairs.FIELDS
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
@@ -757,6 +758,7 @@ func _take_in(data: Dictionary) -> void:
 	pocket_jars = PocketJars.tidy(data.get("pocket_jars"))
 	nights = Nights.tidy(data.get("nights"))
 	crumpet = CrumpetData.tidy(data.get("crumpet"))
+	stars = StarSky.tidy(data.get("stars"))
 	cafe_paid = CafeData.tidy_paid(data.get("cafe_paid"))
 	cafe_served = maxi(0, cafe_served)
 	fish_gifts = clampi(fish_gifts, 0, 2)

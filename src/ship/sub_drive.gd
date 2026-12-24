@@ -28,6 +28,8 @@ static func slack(ship: Ship) -> float:
 
 
 static func climb_limit(ship: Ship) -> float:
+	if ship is Balloon:
+		return (ship as Balloon).climb_limit()
 	return 6.4 if ship.spec.get("leaps", false) else 4.0
 
 

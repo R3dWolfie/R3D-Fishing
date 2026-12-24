@@ -19,12 +19,12 @@ static var _meshes := {}
 
 
 static func ours(kind: String) -> bool:
-	return kind.begins_with(KIND) and NightPlaces.index_of(kind.trim_prefix(KIND)) >= 0 or kind == NightGlobe.KIND or CafeTokens.has(kind)
+	return kind.begins_with(KIND) and NightPlaces.index_of(kind.trim_prefix(KIND)) >= 0 or kind == NightGlobe.KIND or kind == StarCard.KIND or CafeTokens.has(kind)
 
 
 ## Cards, and what regulars of a restaurant bring for the wall: both hang the same way.
 static func hangs(kind: String) -> bool:
-	return is_card(kind) or CafeTokens.hangs(kind)
+	return is_card(kind) or kind == StarCard.KIND or CafeTokens.hangs(kind)
 
 
 static func is_card(kind: String) -> bool:
@@ -40,6 +40,7 @@ static func install(list: Dictionary) -> void:
 	for place: Dictionary in NightPlaces.LIST:
 		list[KIND + place.id] = {"name": "%s, a card" % place.name, "place": KIND + place.id, "about": place.line}
 	list[NightGlobe.KIND] = NightGlobe.ITEM.duplicate()
+	list[StarCard.KIND] = StarCard.ITEM.duplicate()
 	CafeTokens.install(list)
 
 
@@ -48,6 +49,7 @@ static func pieces() -> Dictionary:
 	for place: Dictionary in NightPlaces.LIST:
 		out[KIND + place.id] = {"name": "%s, a card" % place.name, "slot": "free", "cost": {KIND + place.id: 1}, "size": SIZE, "small": true, "wall_prop": true, "about": place.line}
 	out[NightGlobe.KIND] = NightGlobe.PIECE.duplicate()
+	out[StarCard.KIND] = StarCard.PIECE.duplicate()
 	out.merge(CafeTokens.pieces())
 	return out
 
@@ -160,11 +162,15 @@ static func why_not(on: Base, kind: String, pos: Vector3, yaw: float) -> Variant
 ## The one we belong with watched this one too: goes along with the build, so the host can
 ## write their name on it.
 static func with_code(kind: String) -> int:
+	if kind == StarCard.KIND:
+		return StarSky.bits()
 	return 1 if is_card(kind) and Save.nights.seen.get(kind.trim_prefix(KIND), {}).get("with", false) else 0
 
 
 ## Host: what a card or the globe starts with.
 static func fresh(world: World, peer: int, kind: String, code: int) -> Dictionary:
+	if kind == StarCard.KIND:
+		return StarCard.fresh(code)
 	if not is_card(kind) or code != 1:
 		return {}
 	var token := Pets.owner_token(peer)
@@ -176,6 +182,8 @@ static func fresh(world: World, peer: int, kind: String, code: int) -> Dictionar
 static func hands(h: Hands, p: Base.Piece, go: bool) -> bool:
 	if CafeTokens.has(p.kind):
 		return CafeTokens.hands(h, p, go)
+	if p.kind == StarCard.KIND:
+		return StarCard.hands(h, p, go)
 	if not is_card(p.kind):
 		h.prompt = Pieces.LIST[p.kind].name
 		return not h.player.building()
@@ -195,6 +203,9 @@ static func build(k: MeshKit, kind: String) -> bool:
 		NightGlobe.build(k)
 		return true
 	if CafeTokens.build(k, kind):
+		return true
+	if kind == StarCard.KIND:
+		StarCard.build(k)
 		return true
 	if not is_card(kind):
 		return false
@@ -307,6 +318,9 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 		return
 	if CafeTokens.has(p.kind):
 		CafeTokens.furnish(base, p, root, body)
+		return
+	if p.kind == StarCard.KIND:
+		StarCard.furnish(base, p, root, body)
 		return
 	base._block(body, Vector3(0, SIZE.y * 0.5, 0), Vector3(SIZE.x * 0.98, SIZE.y * 0.98, 0.09))
 	if Net.dedicated:

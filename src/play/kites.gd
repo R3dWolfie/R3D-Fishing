@@ -200,6 +200,8 @@ func why_not(p: Player) -> String:
 	var ship := p.boat()
 	if ship != null and (not ship.has_deck() or ship.crew[0] == p.id and not p.deck.up and ship.berth == Ship.Berth.FREE):
 		return "Not from in here" if not ship.has_deck() else "Both paws are at the helm"
+	if ship is Balloon:
+		return "The balloon is in the way of the string"
 	if p.eye().y < 0.0 or play.world.base.is_wet(p.eye()):
 		return "Kites need the sky"
 	return "" if _open_sky(p.eye(), p) else "Kites need the sky. There's a roof here"

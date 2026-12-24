@@ -26,7 +26,7 @@ static func fill(panel: Panels) -> void:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(title)
-	var note := UiKit.label("Colours are free. Patterns take a pot of paint from the workbench, figureheads come from the lathe and the CNC router.", 18, UiKit.INK.lightened(0.15), false)
+	var note := UiKit.label("Colours are free, without any it's sewn from all sorts of cloth. Other patches take 6 fibre, bunting comes from the sewing table." if ship.kind == Ship.BALLOON else "Colours are free. Patterns take a pot of paint from the workbench, figureheads come from the lathe and the CNC router.", 18, UiKit.INK.lightened(0.15), false)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x = PREVIEW.x
 	left.add_child(note)
@@ -110,6 +110,8 @@ static func _built_colour(kind: String, part: String) -> Color:
 		return {"hull": HazelnutModel.NUT, "trim": HazelnutModel.CAP, "fins": HazelnutModel.LEAF}[part]
 	if kind == Ship.COCONUT and part in ["hull", "trim", "fins", "porthole", "cushions"]:
 		return {"hull": CocoModel.HUSK, "trim": CocoModel.PALE, "fins": CocoModel.LEAF, "porthole": CocoModel.COPPER, "cushions": CocoModel.CUSHION}[part]
+	if kind == Ship.BALLOON:
+		return {"hull": Color("f6ddb0"), "trim": Color("ed8a6d"), "third": Color("f6cb6f"), "basket": BalloonModel.STRAW}.get(part, BalloonModel.CUSHION)
 	match part:
 		"hull":
 			return AcornModel.NUT if kind == Ship.ACORN else WalnutModel.WALNUT
@@ -176,6 +178,14 @@ static func preview(kind: String, looks: Dictionary, title: String, paint: int, 
 		CocoLooks.still(model)
 		turn.scale = Vector3.ONE * 0.40              # it's four times as long as a Hazelnut
 		turn.position.y = 0.42
+	elif kind == Ship.BALLOON:
+		model = BalloonModel.dress(turn)
+		turn.scale = Vector3.ONE * 0.226             # the whole of it, up to the crown
+		turn.position.y = -0.56
+		(model.cloth as MeshInstance3D).set_instance_shader_parameter("heat", 0.0)
+		(model.far as MeshInstance3D).hide()
+		(model.fixed as MeshInstance3D).visibility_range_end = 0.0
+		water.hide()
 	else:
 		model = AcornModel.dress(turn) if acorn else (HazelnutModel.dress(turn) if kind == Ship.HAZELNUT else WalnutModel.dress(turn))
 	var dye := Color(1, 1, 1, 0)

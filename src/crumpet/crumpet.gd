@@ -591,7 +591,7 @@ func outside(who: Player) -> void:
 ## Ships slide off it, each pushed by whoever moves it. Nothing blocks anybody, so nobody gets stuck.
 func _make_room(delta: float) -> void:
 	for ship: Ship in yard.ships.values():
-		if ship.berth != Berth.FREE or ship.global_position.distance_squared_to(global_position) > 20.0 * 20.0:
+		if ship.berth != Berth.FREE or ship.global_position.distance_squared_to(global_position) > 20.0 * 20.0 or ship is Balloon:
 			continue
 		var i_drive := ship.crew[0] == Net.my_id()
 		if not i_drive and not (multiplayer.is_server() and ship.crew[0] == 0):

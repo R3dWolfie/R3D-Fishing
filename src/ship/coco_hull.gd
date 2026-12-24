@@ -131,6 +131,8 @@ static func reach_from(who: Player, at: Vector3) -> Vector3:
 	var ship := who.world.shipyard.aboard(who.id)
 	if ship is Crumpet:
 		return (ship as Crumpet).edge_near(at)
+	if ship is Balloon:                      # the net is on a long rope, see Aloft
+		return Vector3(ship.global_position.x, at.y, ship.global_position.z)
 	if ship != null and ship.has_room() and who.deck.up and CocoWalk.on_top(who.deck.at):
 		return near_side(ship, at)
 	return who.global_position if who.local else who.net_position

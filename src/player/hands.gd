@@ -128,6 +128,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
+	if player.world.stars.hands(self, delta):         # looking through a telescope
+		return
 	# Friends first: whoever you look at, close enough to touch.
 	if player.world.together.hands(self, delta):
 		return
@@ -431,6 +433,8 @@ func _ship() -> bool:
 	if ship != null:
 		if ship.has_room():
 			return CocoHands.ride(self, ship)
+		if ship is Balloon:
+			return BalloonHands.ride(self, ship)
 		var caller := player.world.neighbours.visits.hands(player) if prompt.is_empty() else ""
 		if caller:
 			prompt = caller
@@ -480,6 +484,8 @@ func _ship() -> bool:
 	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "%s is full" % ship.title
 	if ship.has_room() and ship.crew.has(0):
 		prompt = CocoHands.way_in(player, ship)
+	elif ship is Balloon:
+		prompt = BalloonHands.way_in(ship)
 	if ship.berth == Ship.Berth.HELD:
 		prompt += "    RMB  Dock"
 		if yard.fittings.hands(self, ship):
@@ -718,6 +724,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return SeaHands.use(self, p, go)
 	if NightCards.ours(p.kind):
 		return NightCards.hands(self, p, go)
+	if p.kind == StarScope.KIND:
+		return StarScope.use(self, p, go)
 	if Waterworks.CAPACITY.has(p.kind):
 		return WaterHands.on_piece(self, p, go)
 	if TidyHands.use(self, p, go) or (Base.is_store(p.kind) or Base.is_machine(p.kind)) and TidyHands.sign(self, p):
@@ -779,7 +787,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				Sfx.play("brush", -8.0, 0.8)
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post", DeepData.KETTLE:
 			prompt = base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock", "balloon_stage":
 			ShipDock.use(self, p, go)
 		"door", "gate":
 			prompt = "E  Close" if d.get("open", false) else "E  Open"
