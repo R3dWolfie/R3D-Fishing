@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
+#include "lamps.gdshaderinc"
 // A glass float on a line. It sways with the swell, and its light swells as the wave of
 // light passes that runs along a row of them towards home.
 global uniform float wave_time;
@@ -20,5 +21,5 @@ void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	EMISSION = c * (1.0 - COLOR.a) * (1.5 + 4.5 * beat);
+	EMISSION = c * (1.0 - COLOR.a) * (1.5 + 4.5 * beat) * awake((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }

@@ -271,6 +271,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if piece == null and player.world.nights.hands(self):
 		return
+	if player.world.great.hands(self):
+		return
 	if BeeWear.use_held(self) or cafe.ring_held(self) or player.world.together.gifts.held(self, delta):
 		return
 	if player.held == "item" and player.world.base.kitchen.own.held(self):

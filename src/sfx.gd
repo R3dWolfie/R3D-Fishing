@@ -86,7 +86,7 @@ func play_at(sound: String, at: Vector3, db := 0.0, pitch := 1.0, reach := 40.0)
 ## Called every frame: how deep the listener is, and how scared they should be.
 func ambience(depth: float, fear: float, delta: float) -> void:
 	var k := 1.0 - exp(-4.0 * delta)
-	_waves.volume_db = lerpf(_waves.volume_db, -60.0 if depth > 0.0 else -19.0, k)
+	_waves.volume_db = lerpf(_waves.volume_db, -60.0 if depth > 0.0 else -19.0 - 17.0 * Great.calm, k)
 	_deep.volume_db = lerpf(_deep.volume_db, lerpf(-20.0, -9.0, clampf(depth / 45.0, 0.0, 1.0)) if depth > 0.0 else -60.0, k)
 	_heart.volume_db = lerpf(_heart.volume_db, lerpf(-40.0, -5.0, fear) if fear > 0.02 else -60.0, k)
 

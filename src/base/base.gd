@@ -2032,7 +2032,7 @@ func _check_sleep() -> void:
 	_nodded.rpc(sleepers.size(), world.players.size())
 	if sleepers.is_empty() or sleepers.size() < world.players.size():
 		return
-	if not Clock.is_night():
+	if not Clock.is_night() or world.great.showing():
 		wake_sleepers()
 		return
 	sleepers.clear()   # The clock's day signal must leave this skip to finish.

@@ -641,6 +641,7 @@ func _clouds() -> void:
 		var mi := _show(kit, Transform3D(Basis(Vector3.UP, -a + PI / 2), Vector3(cos(a) * 620, _rng.randf_range(90, 230), sin(a) * 620)))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.material_override = moving(Motion.CLOUD)
+		mi.add_to_group("clouds")
 		mi.extra_cull_margin = 1800.0
 
 

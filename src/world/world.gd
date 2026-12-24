@@ -54,6 +54,7 @@ var cafe := Cafe.new()
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var little := Little.new()             # three small orange fish
+var great := Great.new()
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -151,6 +152,9 @@ func _ready() -> void:
 	add_child(play)
 	little.world = self
 	add_child(little)
+	great.name = "Great"
+	great.world = self
+	add_child(great)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -202,6 +206,7 @@ func _on_started() -> void:
 	play.reset()
 	crumpet.reset()
 	little.reset()
+	great.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -243,6 +248,7 @@ func on_rules() -> void:
 	Clock.now = part * Clock.DAY
 	base.kitchen.shift_times(base.save_state() + CocoThings.rows_of(shipyard.save_state()), Clock.now - before)
 	base.tidy.shift_times(Clock.now - before)
+	great.shift(Clock.now - before)
 	if hosting:
 		pets.retime(Clock.now - before)
 	lurker.on_rules()
@@ -281,6 +287,7 @@ func _on_ended(_reason: String) -> void:
 	little.reset()
 	cafe.reset()
 	play.reset()
+	great.reset()
 	neighbours.reset()
 	hosting = false
 	finds.reset()
@@ -407,6 +414,7 @@ func save_world() -> bool:
 	state["play"] = play.save_state()
 	state["crumpet"] = crumpet.save_state()
 	state["little"] = little.save_state()
+	state["great"] = great.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -455,6 +463,7 @@ func load_world() -> void:
 			play.load_state(data.get("play", {}))
 			crumpet.load_state(data.get("crumpet", {}))
 			little.load_state(data.get("little", {}))
+			great.load_state(data.get("great", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -616,6 +625,7 @@ func _process(delta: float) -> void:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
 		Sfx.music("" if nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if Great.calm > 0.2 or nights.sings() or together.gifts.record_near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -755,6 +765,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		play.send_to(peer)
 		crumpet.send_to(peer)
 		little.send_to(peer)
+		great.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

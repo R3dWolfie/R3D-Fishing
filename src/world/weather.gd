@@ -183,7 +183,7 @@ func _ready() -> void:
 
 
 func advance(delta: float, at: Vector3, dry: bool) -> void:
-	var current := intensity(Clock.now) if Net.active else 0.0
+	var current := intensity(Clock.now) * (1.0 - Great.calm) if Net.active else 0.0
 	var flakes := 1.0 if Seasons.snowing() else 0.0
 	if current != amount or flakes != snow:
 		amount = current

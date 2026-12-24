@@ -17,6 +17,7 @@ uniform int deform = 0;
 uniform float wind_anchor = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 #include "answer.gdshaderinc"
+#include "lamps.gdshaderinc"
 #include "wind.gdshaderinc"
 #include "season.gdshaderinc"
 instance uniform bool wind_shelter = false;
@@ -125,5 +126,5 @@ void fragment() {
 	}
 	ALBEDO = c * tint.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = c * (1.0 - COLOR.a) * glow_strength * (1.0 + 3.0 * lit) + answer_light(where, c);
+	EMISSION = c * (1.0 - COLOR.a) * glow_strength * (1.0 + 3.0 * lit) * awake(where) + answer_light(where, c);
 }

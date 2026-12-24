@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert;
 #include "wind.gdshaderinc"
+#include "lamps.gdshaderinc"
 
 global uniform vec3 homely_sky;
 instance uniform vec4 homely_motion; // mode, piece id, offset, pivot height
@@ -92,7 +93,7 @@ void fragment() {
 	} else {
 		ROUGHNESS = 0.86;
 	}
-	EMISSION = tint * ((1.0 - COLOR.a) * strength * 2.7 + (homely_motion.x == 9.0 ? 0.09 * strength : 0.0));
+	EMISSION = tint * ((1.0 - COLOR.a) * strength * 2.7 + (homely_motion.x == 9.0 ? 0.09 * strength : 0.0)) * awake((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	if (homely_motion.x == 11.0) {
 		ALBEDO *= mix(0.7, 1.0, strength);
 	}

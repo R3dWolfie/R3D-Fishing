@@ -70,7 +70,7 @@ static func clouds(time: float) -> Vector2:
 func advance(delta: float, center: Vector3, players: Dictionary) -> void:
 	_menu_time = 0.0 if Net.active else _menu_time + delta
 	now = Clock.now + _menu_time
-	air = weather(now, Clock.DAY)
+	air = Great.stir(weather(now, Clock.DAY))
 	RenderingServer.global_shader_parameter_set("wind", air)
 	RenderingServer.global_shader_parameter_set("wind_clouds", clouds(now).posmod(1940.0))
 	RenderingServer.global_shader_parameter_set("wind_rotor", rotor(now, Clock.DAY))

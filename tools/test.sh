@@ -1090,6 +1090,30 @@ if [ "$name" = seapower ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = great ]; then
+	# The bell at the pier's end, alone, or a host and a guest (use the co-op lock): tools/test.sh great [--coop]
+	run_great() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/great.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	if [ "${1:-}" = --coop ]; then
+		roles="host guest"
+		run_great host & host=$!
+		run_great guest || bad=1
+		wait "$host" || bad=1
+	else
+		roles=solo
+		run_great solo --fixed-fps 30 || bad=1
+	fi
+	for role in $roles; do
+		echo "== great, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = nights ]; then
 	# Alone, then a host and a guest (use the co-op lock): tools/test.sh nights [--solo]
 	run_nights() {

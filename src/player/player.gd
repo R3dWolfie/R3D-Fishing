@@ -1348,7 +1348,7 @@ func _process(delta: float) -> void:
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if _critter.swimming else 0.0)
 		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
 		_critter.asleep = asleep
-		_name_tag.visible = Settings.now.names and not Controls.clean
+		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		var inside := ship != null and ship.in_cabin(ship.rider(id))
 		_critter.sitting = sitting or dive.ring > 0 or dive.resting or ship != null and not deck.up and ship.sits(ship.rider(id))

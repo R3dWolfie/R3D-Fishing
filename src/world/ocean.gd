@@ -3,15 +3,24 @@ extends Node3D
 ## The water surface. The shader and height() use the same waves and the same clock.
 
 static var clock := 0.0
+static var level := Vector4(0, 0, 0, 1)       # how far it has sunk, one long wave, how rough it is: shaders/sea_level.gdshaderinc
 
 var mat: ShaderMaterial
 
 
 ## Surface height at a spot. Keep in step with shaders/water.gdshader.
 static func height(x: float, z: float) -> float:
-	return (0.16 * sin(x * 0.23 + clock * 0.9)
+	return level.w * (0.16 * sin(x * 0.23 + clock * 0.9)
 		+ 0.12 * sin(z * 0.31 - clock * 1.1 + x * 0.1)
-		+ 0.06 * sin((x + z) * 0.6 + clock * 1.7))
+		+ 0.06 * sin((x + z) * 0.6 + clock * 1.7)) + swell(z)
+
+
+## The same as sea_swell() in shaders/sea_level.gdshaderinc.
+static func swell(z: float) -> float:
+	if level.x == 0.0 and level.z == 0.0:
+		return 0.0
+	var off := (z - level.y) / 21.0
+	return level.x + level.z * exp(-off * off)
 
 
 func _ready() -> void:
