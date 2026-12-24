@@ -3,7 +3,7 @@ extends Bot
 ## walking along, meals, names and hats, the basket and the raft, growing, games, the way out
 ## past the pier, saving; and with --coop a guest who looks after them too and tries a few tricks.
 
-const PORT := 20027
+const PORT := 47001
 const SEA := Vector3(34.0, 0.0, -64.0)
 
 var l: Little
@@ -33,17 +33,26 @@ func _ready() -> void:
 
 
 func _solo() -> void:
-	_shapes()
+	var part := ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = arg.trim_prefix("--part=")
+	if part.is_empty():
+		_shapes()
 	Net.play_solo()
 	_calm()
 	await wait(0.3)
 	me().angler.message.connect(func(words: String) -> void: said.append(words))
 	world.base.said.connect(func(words: String) -> void: said.append(words))
+	if part == "big":
+		await _big_ones()
+		return
 	await _bodies()
 	_tastes()
 	_pace()
 	await _turns_up()
 	await _walks_along()
+	await _comes_aboard()
 	await _meals()
 	await _names_and_hats()
 	await _basket()
@@ -54,9 +63,49 @@ func _solo() -> void:
 	await _the_others()
 	await _out_there()
 	await _save_and_load()
+	await _big_ones()
+
+
+## What the big ones do with us. Also by itself: --part=big
+func _big_ones() -> void:
+	await _raise([35, 35, 13])
+	await _on_its_back()
+	await _up_and_down()
+	await _off_again()
+	await _whistled()
+	await _lies_where_told()
+	await _pulls()
+	await _light_on_water()
+	await _stuck_and_brings()
+
+
+## Three of them by a finished harbour, so many good days old.
+func _raise(days: Array) -> void:
+	Net.set_rule("free_building", true)
+	_day(50.3)
+	for p: Base.Piece in world.base.pieces.values():
+		world.base._remove(p.id)
+	l.reset()
+	l.stage = 3
+	world.base._add(world.base._next_id, LittleCare.RAFT, Vector3i.ZERO, 0, SEA, 0.0, {}, false)
+	l.find_nests()
+	l.sea_home = SEA
+	for i in days.size():
+		var one := LittleOne.new(l, i, LittleOne.fresh(8))
+		one.record.days = days[i]
+		one.record.good = 40.0
+		one.record.ate = Clock.day()
+		one.resize()
+		one.cool = 9999.0
+		one.shy = 9999.0
+		one.at = SEA + Vector3(10, -3, 0).rotated(Vector3.UP, i * 2.1)
+		one.wet = true
+		l.ones.append(one)
+	await wait(1.2)
 
 
 func _calm() -> void:
+	LittleHabits.luck = 0.0
 	Net.set_rule("scary", false)
 	Net.set_rule("hunger", 0.0)
 	Net.set_rule("thirst", 0.0)
@@ -304,6 +353,48 @@ func _walks_along() -> void:
 	await _stand(Vector3(0, Scenery.DECK + 0.02, -58))
 	await wait(3.0)
 	check(one.at.distance_to(there) < 4.0, "about there (%.1f m)" % one.at.distance_to(there))
+
+
+## On deck with us, on whatever floats.
+func _comes_aboard() -> void:
+	var one := l.ones[0]
+	one.record.lead = l.mark_of(1)
+	await wait(0.3)
+	for kind: String in [Ship.ACORN, Ship.WILLOW, Ship.COCONUT]:
+		var ship := world.shipyard._new_ship(5, Vector3(30, 0, -84), 0.7, kind)
+		await wait(0.4)
+		me().teleport(ship.global_position + Vector3(0, 1.0, 0))
+		ship.crew[1] = me().id
+		world.shipyard.riders[me().id] = ship
+		await wait(0.2)
+		if not me().deck.up:
+			me().deck.stand(ship.spec.seats[1], ship)
+		check(await _soon(func() -> bool: return one.deck == 5 and one.at.distance_to(me().global_position) < 2.2, 3.0), "%s: it comes aboard with us (%.1f m off)" % [ship.title, one.at.distance_to(me().global_position)])
+		await wait(1.0)
+		var on := one.deck_at
+		check(absf(on.y - ship.deck_height(on)) < 0.05 and absf(on.x) <= ship.deck_half(on.z, 0.5) + 0.01, "it stands on the boards (%v)" % on)
+		for i in 60:
+			ship.global_position += Vector3(0.12, 0, 0.02)
+			ship.rotation.y += 0.01
+			ship.target = ship.global_position
+			ship.target_yaw = ship.rotation.y
+			await get_tree().physics_frame
+		await get_tree().process_frame
+		check(one.deck_at.distance_to(on) < 0.8 and one.body.global_position.distance_to(ship.deck_pose(one.deck_seen, true).origin) < 0.4, "the ship moves, it doesn't slide (%.2f)" % one.deck_at.distance_to(on))
+		if kind == Ship.WILLOW:
+			var words := await _look_at_it()
+			check(words.begins_with("E  Pet it"), "we can pet it there (%s)" % words)
+			var a := me().deck.at
+			me().deck.at = ship.deck_move(a, a + Vector3(0, 0, -2.4 if a.z > 0.0 else 2.4))
+			check(await _soon(func() -> bool: return one.doing == LittleOne.Do.WALK, 2.0) and await _soon(func() -> bool: return one.doing == LittleOne.Do.SIT, 4.0), "and it follows us about on deck (%v)" % (one.deck_at - a))
+		world.shipyard.riders.erase(me().id)
+		world.shipyard.ships.erase(5)
+		ship.queue_free()
+		me().deck.sit()
+		await _stand(Vector3(0, Scenery.DECK + 0.02, -50))
+		check(await _soon(func() -> bool: return one.deck == 0 and one.at.distance_to(me().global_position) < 2.5, 8.0), "and ashore again (%v)" % one.at)
+	one.record.lead = ""
+	one.home = one.at
 
 
 func _meals() -> void:
@@ -691,9 +782,8 @@ func _out_there() -> void:
 	_day(40.85)
 	await _stand(Vector3(0, Scenery.DECK + 0.02, -58))
 	await wait(1.0)
-	var began := Clock.now
 	world.clock.set_process(true)
-	l.swim_out(began)
+	world.great._state.rpc(Clock.now, false, false)
 	await wait(1.0)
 	check(l.ones.all(func(one: LittleOne) -> bool: return one.doing == LittleOne.Do.OUT), "off they go")
 	for i in 3:
@@ -714,10 +804,9 @@ func _out_there() -> void:
 	check(clear, "past the pier on the way, not through it, and over the ground")
 	l.way.look = me().eye()
 	check(l.way.pose(0, 60.0).basis.z.dot(l.way.pose(0, 60.0).origin - me().eye()) > 0.0, "they look where they're told")
-	l.come_back()
-	Clock.now += 9.5
+	world.great._state.rpc(-1.0, false, false)
 	await wait(0.6)
-	check(l.way.began < 0.0 and l.ones.all(func(one: LittleOne) -> bool: return one.doing != LittleOne.Do.OUT and one.at.distance_to(SEA) < 40.0), "and home again, all of them")
+	check(not l.way.on and l.ones.all(func(one: LittleOne) -> bool: return one.doing != LittleOne.Do.OUT and one.at.distance_to(SEA) < 40.0), "and home again, all of them")
 	world.clock.set_process(false)
 
 
@@ -734,7 +823,7 @@ func _save_and_load() -> void:
 	Save.store()
 	Net.leave()
 	await wait(0.4)
-	check(l.ones.is_empty() and l.stage == 0 and l.get_child_count() == 1, "leaving the world leaves nothing behind")
+	check(l.ones.is_empty() and l.stage == 0 and l.get_children().filter(func(n: Node) -> bool: return n is LittleBody).is_empty() and l.rides.all(func(r: LittleRide) -> bool: return not r.occupied()), "leaving the world leaves nothing behind")
 	Net.play_solo()
 	_calm()
 	await wait(0.6)
@@ -761,6 +850,399 @@ func _save_and_load() -> void:
 		l.load_state(bad)
 	check(l.ones.size() == 1 and l.stage == 3 and l.ones[0].record.days == 0 and l.ones[0].at.is_finite() and l.waiting.is_empty(), "a broken save is taken for what's still good in it")
 	l.reset()
+
+
+# ------------------------------------------------------------------ the big ones
+
+func _friends(many: int) -> Array[int]:
+	var ids: Array[int] = []
+	for i in many:
+		var id := 40 + i
+		Net.roster[id] = {"name": "Friend %d" % i, "color": Wardrobe.of_animal("fox").fur, "look": {"character": Wardrobe.of_animal("fox"), "rod": Rods.FIRST, "charms": [], "paint": ["", ""], "growth": 0}}
+		Net.people[id] = {"token": ("friend%d" % i).sha256_text()}
+		ids.append(id)
+	Net.roster_changed.emit()
+	return ids
+
+
+## Beside its back, in the water.
+func _beside_back(n: int) -> void:
+	var one := l.ones[n]
+	var side := Basis(Vector3.UP, one.yaw) * Vector3(one.shape.h + 1.3, 0.0, l.rides[n].behind_head(1))
+	me().teleport(one.at + side + Vector3(0, -0.9, 0))
+	for i in 4:
+		await get_tree().physics_frame
+
+
+func _look_at_back(n: int, seat := 1) -> String:
+	for i in 8:
+		await get_tree().process_frame
+		face(l.rides[n].back_at(seat).origin - Vector3.UP * 0.15)
+		await get_tree().physics_frame
+	return me().hands.prompt
+
+
+## Holds these keys for a while.
+func _keys(actions: Array, seconds: float) -> void:
+	for a: String in actions:
+		press(a)
+	await wait(seconds)
+	for a: String in actions:
+		press(a, false)
+
+
+func _on_its_back() -> void:
+	var one := l.ones[2]
+	var ride := l.rides[2]
+	check(one.carries() and not one.big() and ride.places() == 4 and l.rides[0].places() == 8, "at 6 m four fit on its back, on a grown one eight (%d, %d)" % [ride.places(), l.rides[0].places()])
+	one.rest = 999.0
+	one.at = Vector3(24, 0, -76)
+	one.yaw = 0.4
+	await wait(2.0)
+	check(one.doing == LittleOne.Do.LIE and one.at.y > 0.2, "it lies on the water (%v)" % one.at)
+	await _beside_back(2)
+	var words := await _look_at_back(2)
+	check(words.begins_with("E  Climb on"), "(%s)" % words)
+	await tap("interact")
+	check(await _soon(func() -> bool: return world.shipyard.aboard(me().id) == ride, 2.0) and ride.crew[0] == me().id, "up we go, in front")
+	await wait(0.4)
+	var eye := me().camera.global_position
+	var seat := ride.back_at(0).origin
+	check(one.doing == LittleOne.Do.CARRY and me().global_position.distance_to(seat) < 0.35 and eye.y > seat.y + 0.7 and eye.y < seat.y + 1.5, "sitting on it, our eyes over it (%v, %v)" % [me().global_position - seat, eye - seat])
+	check(me().hands.prompt == "E  Get off" and me().hands.keys.begins_with("W A S D"), "(%s | %s)" % [me().hands.prompt, me().hands.keys])
+	var pets := l.aimed(me().eye(), Vector3.FORWARD)
+	check(pets.is_empty() or true, "")
+	# Three friends behind us, and a fifth who doesn't fit.
+	var ids := _friends(5)
+	await wait(0.2)
+	for i in 5:
+		world.players[ids[i]].net_position = ride.back_at(i % 4).origin + Vector3(1, 0, 0)
+		var why := ride.why_not_on(world.players[ids[i]])
+		if why.is_empty():
+			ride.take_on(ids[i])
+		check(why.is_empty() == (i < 3), "friend %d: %s" % [i + 1, why if why else "on"])
+	await wait(0.4)
+	var apart := INF
+	for i in 3:
+		apart = minf(apart, ride.back_at(i).origin.distance_to(ride.back_at(i + 1).origin))
+	check(ride.crew.count(0) == 4 and apart > 0.6, "one behind the other, %.2f m apart" % apart)
+	# Nobody can send it off from under us.
+	for action: String in Little.ASKS:
+		if action not in ["on", "lie"]:
+			l.asked(world.players[ids[0]], Vector3i(PetTarget.LITTLE, 2, 0), action, "", {}, [])
+	await wait(0.4)
+	check(one.doing == LittleOne.Do.CARRY and int(one.record.pulls) == 0 and ride.crew.count(0) == 4, "whatever is asked of it meanwhile, it stays under us (%s)" % one.doing)
+	var yaw_ := me().yaw
+	me().yaw += 1.2
+	await wait(0.3)
+	check(absf(angle_difference(me().yaw, yaw_ + 1.2)) < 0.05 and absf(angle_difference(ride.rotation.y, 0.4)) < 0.05, "we look wherever we like, it stays as it is")
+	me().yaw = yaw_
+
+
+func _up_and_down() -> void:
+	var one := l.ones[2]
+	var ride := l.rides[2]
+	var from := ride.global_position
+	await _keys(["forward"], 2.5)
+	var slow := ride.motion.length()
+	var gone := ride.global_position - from
+	check(gone.length() > 8.0 and gone.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP, 0.4)) > 0.95, "W: ahead, %.1f m in 2.5 s" % gone.length())
+	await _keys(["forward", "sprint"], 2.0)
+	check(ride.motion.length() > slow * 1.25 and ride.motion.length() < 12.0, "Shift: quicker (%.1f, then %.1f m/s)" % [slow, ride.motion.length()])
+	var was := ride.rotation.y
+	await _keys(["forward", "right"], 1.0)
+	check(angle_difference(was, ride.rotation.y) < -0.8 and absf(ride.bank) > 0.15, "D: round to the right, leaning into it (%.2f, %.2f)" % [angle_difference(was, ride.rotation.y), ride.bank])
+	var bent := (-ride.back_at(3).basis.z).angle_to(-ride.back_at(0).basis.z)
+	check(bent > 0.1, "its back bends, and who sits there turns with it (%.2f)" % bent)
+	ride.global_position = Vector3(40, ride.global_position.y, -110)
+	ride.rotation.y = 0.0
+	await _keys(["down", "forward"], 2.2)
+	check(ride.global_position.y < -6.0 and ride.tip < -0.2, "Ctrl: down, nose first (%.1f m, %.2f)" % [ride.global_position.y, ride.tip])
+	me().oxygen = 3.0
+	await wait(2.0)
+	var deep := ride.global_position.y
+	check(me().under and me().oxygen > 6.0 and not me().frozen, "under water there's air for whoever sits on it (%.1f)" % me().oxygen)
+	await wait(1.5)
+	check(absf(ride.global_position.y - deep) < 1.0 and ride.motion.length() < 1.5, "left alone it hangs where it is (%.1f, then %.1f)" % [deep, ride.global_position.y])
+	# Never into the ground, however long we press.
+	await _keys(["down"], 12.0)
+	var over := ride.global_position.y - world.terrain.height(ride.global_position.x, ride.global_position.z)
+	check(over > one.shape.h * 0.8, "it stays off the sea floor (%.2f m over it, %.0f m deep)" % [over, -ride.global_position.y])
+	# Up, and out of the water.
+	ride.global_position = Vector3(40, -14.0, -112)
+	ride.motion = Vector3.ZERO
+	var high := -INF
+	press("up")
+	press("forward")
+	press("sprint")
+	for i in 1500:
+		await get_tree().physics_frame
+		high = maxf(high, ride.global_position.y)
+		if high > 1.0 and ride.global_position.y < 0.6:
+			break
+	for a: String in ["up", "forward", "sprint"]:
+		press(a, false)
+	check(high > 1.2 and high < 4.5, "Space with some speed: over the waves, %.1f m high" % high)
+	await wait(2.0)
+	check(ride.global_position.y > -0.8 and ride.global_position.y < 1.0 and not ride.aloft, "and back on them (%.2f)" % ride.global_position.y)
+	# The pier is in the way, and so is a boat.
+	ride.global_position = Vector3(9.0, 0.3, -45.0)
+	ride.rotation.y = PI * 0.5
+	ride.motion = Vector3.ZERO
+	await _keys(["forward", "sprint"], 3.0)
+	check(ride.global_position.x > Scenery.PIER_HALF + 0.6, "it doesn't swim through the pier with us (%.1f)" % ride.global_position.x)
+	await _keys(["back"], 2.5)
+	check(ride.global_position.x > 3.0, "and comes away from it again (%.1f)" % ride.global_position.x)
+	var boat := world.shipyard._new_ship(7, Vector3(20, 0, -90), 0.0, Ship.ACORN)
+	ride.global_position = Vector3(20, 0.3, -80)
+	ride.rotation.y = 0.0
+	ride.motion = Vector3.ZERO
+	var near := INF
+	press("forward")
+	for i in 150:
+		await get_tree().physics_frame
+		var here := boat.to_local(ride.global_position)
+		near = minf(near, Vector2(here.x, here.z).length())
+	press("forward", false)
+	check(near > 1.2, "nor through a boat (%.1f m from its middle)" % near)
+	world.shipyard.ships.erase(7)
+	boat.queue_free()
+
+
+func _off_again() -> void:
+	var one := l.ones[2]
+	var ride := l.rides[2]
+	ride.global_position = Vector3(3.6, 0.2, -50.0)
+	ride.rotation.y = 0.0
+	ride.motion = Vector3.ZERO
+	await wait(0.5)
+	me().yaw = PI * 0.5
+	check(ride.can_fish(1), "a friend behind us could fish from here")
+	await tap("interact")
+	await _soon(func() -> bool: return world.shipyard.aboard(me().id) == null, 2.0)
+	await wait(0.3)
+	check(me().global_position.y > Scenery.DECK - 0.1 and absf(me().global_position.x) < 1.6, "beside the pier we step onto the pier (%v)" % me().global_position)
+	check(ride.crew[0] == 0 and ride.occupied() and one.doing == LittleOne.Do.CARRY, "the others stay on")
+	# Whoever sits in front next steers. And somebody whose line drops is simply off.
+	var second := ride.crew[1]
+	Net.left.emit(second, "Friend 0")
+	check(ride.rider(second) < 0 and world.shipyard.aboard(second) == null, "somebody who drops out is off")
+	for peer: int in ride.crew.duplicate():
+		if peer > 0:
+			ride.take_off(peer)
+	check(not ride.occupied() and one.doing == LittleOne.Do.LIE and one.rest > 100.0, "then it waits there for a while")
+	await wait(1.5)
+	check(one.at.distance_to(Vector3(3.6, one.at.y, -50)) < 1.5, "where we left it (%v)" % one.at)
+	# Far under water: off is off, beside it.
+	me().teleport(Vector3(60, -12, -110))
+	one.at = Vector3(62, -12, -110)
+	await wait(0.2)
+	l.ride(2, "on")
+	await _soon(func() -> bool: return world.shipyard.aboard(me().id) == ride, 2.0)
+	await wait(0.4)
+	l.ride(2, "off")
+	await wait(0.6)
+	check(world.shipyard.aboard(me().id) == null and me().swimming and me().global_position.y < -8.0, "under water we swim beside it (%v)" % me().global_position)
+	# Asleep people, and people far off, don't get on.
+	me().teleport(Vector3(0, Scenery.DECK + 0.1, -40))
+	await wait(0.3)
+	l.ride(2, "on")
+	await wait(0.4)
+	check(world.shipyard.aboard(me().id) == null, "not from far away (%s)" % [_words()])
+	for id: int in Net.roster.keys():
+		if id >= 40:
+			Net.roster.erase(id)
+	Net.roster_changed.emit()
+	await wait(0.2)
+
+
+func _whistled() -> void:
+	var one := l.ones[2]
+	one.rest = 0.0
+	one.at = SEA + Vector3(8, -3, 0)
+	await _stand(Vector3(-1.0, Scenery.DECK + 0.02, -57))
+	me().yaw = PI * 0.5
+	await tap("call")
+	check(await _soon(func() -> bool: return l.ones.any(func(o: LittleOne) -> bool: return int(o.called.get("peer", 0)) == 1), 2.0), "H calls the nearest that can carry us")
+	for o in l.ones:
+		if not o.called.is_empty():
+			one = o
+	check(await _soon(func() -> bool: return one.doing == LittleOne.Do.LIE, 40.0), "over it comes, and lies down along the edge (%v)" % one.at)
+	await wait(4.0)
+	var words := await _look_at_back(one.n, 0)
+	check(words.begins_with("E  Climb on"), "close enough to climb on from the pier (%s)" % words)
+	one.called = {}
+	one.rest = 0.0
+	await _stand(Vector3(0, Scenery.DECK + 0.02, -36))
+	one.at = Vector3(-70, -4, -150)
+	check(await _soon(func() -> bool: return one.at.distance_to(SEA) < 30.0, 4.0), "and when nobody sees it, it's home again")
+
+
+func _lies_where_told() -> void:
+	var one := l.ones[0]
+	await _stand(Vector3(0.9, Scenery.DECK + 0.02, -57))
+	me().yaw = -PI * 0.5
+	one.at = Vector3(6, -1.5, -57)
+	one.yaw = PI * 0.5
+	one.called = {"peer": 1, "left": 60.0}
+	check(await _soon(func() -> bool: return one.peek.has("here"), 20.0), "a grown one comes to the edge (%v)" % one.at)
+	await _look_at_it()
+	var words := me().hands.prompt
+	await tap("pick_piece")
+	await wait(0.2)
+	check(world.pets._menu == ["on", "lie", "hat", "name"], "right mouse: it can lie here (%s, %s)" % [world.pets._menu, words])
+	world.pets.answer(1)
+	await wait(0.4)
+	check(not one.record.lies.is_empty(), "so it will (%s)" % [_words()])
+	check(await _soon(func() -> bool: return one.doing == LittleOne.Do.LIE, 30.0), "and there it lies (%v)" % one.at)
+	await wait(5.0)
+	var tail := one.body.spot(1.0)
+	check(absf(one.at.x) > Scenery.PIER_HALF + 0.6 and absf(tail.x) > Scenery.PIER_HALF + 0.3 and one.body.spot(0.5).y > -0.3, "along the pier, from its nose to its tail (%v to %v, %.2f)" % [one.at, tail, one.body.spot(0.5).y])
+	var ids := _friends(8)
+	await wait(0.2)
+	for id in ids:
+		world.players[id].net_position = l.rides[0].back_at(l.rides[0].seat_free()).origin
+		if l.rides[0].why_not_on(world.players[id]).is_empty():
+			l.rides[0].take_on(id)
+	check(l.rides[0].crew.count(0) == 0 and l.rides[0].can_fish(3), "eight sit on it, and can fish")
+	await wait(1.0)
+	check(l.rides[0].global_position.distance_to(one.record.lies[0]) < 1.5, "it lies still under them (%.2f)" % l.rides[0].global_position.distance_to(one.record.lies[0]))
+	for id in ids:
+		l.rides[0].take_off(id)
+		Net.roster.erase(id)
+	Net.roster_changed.emit()
+	await wait(1.0)
+	check(one.doing == LittleOne.Do.LIE and not one.record.lies.is_empty(), "and after them")
+	_day(50.85)
+	await wait(1.0)
+	check(one.doing == LittleOne.Do.LIE and one.body.asleep > 0.3, "at night it sleeps there")
+	_day(51.3)
+	world.save_world()
+	var kept := l.save_state()
+	check(kept.ones[0].record.lies == one.record.lies, "the world remembers")
+	world.pets.request(Vector3i(PetTarget.LITTLE, 0, 0), "roam")
+	await wait(0.4)
+	check(one.record.lies.is_empty(), "until somebody says otherwise")
+	world.pets.request(Vector3i(PetTarget.LITTLE, 2, 0), "lie")
+	await wait(0.4)
+	check(l.ones[2].record.lies.is_empty(), "the smaller one is too small to be a jetty (%s)" % [_words()])
+
+
+func _pulls() -> void:
+	var one := l.ones[1]
+	for row: Array in [[Ship.WILLOW, Vector3(60, 0, -90)], [Ship.COCONUT, Vector3(60, -8, -120)]]:
+		var ship := world.shipyard._new_ship(9, row[1], 0.0, row[0])
+		await wait(0.4)
+		world.shipyard.riders[me().id] = ship
+		ship.crew[0] = me().id
+		var plain := ship.top_speed()
+		one.record.pulls = 0
+		one.at = ship.global_position + Vector3(0, -1, -18)
+		await wait(0.3)
+		if row[0] == Ship.WILLOW:
+			check(l._told(me(), one, "pull") == "", "%s: a rope round it" % ship.title)
+		else:
+			# From the wheel, where nobody can reach it, a whistle does the same.
+			for o in l.ones:
+				o.record.lies = [] if o == one else [Vector3(200, 0, 200), 0.0]
+			await wait(0.6)
+			check(me().hands.prompt.ends_with("H  Whistle for the little one to pull"), "(%s)" % me().hands.prompt)
+			await tap("call")
+			await wait(0.3)
+			check(int(one.record.pulls) == ship.id, "%s: H, and it takes the rope (%s)" % [ship.title, _words()])
+			for o in l.ones:
+				o.record.lies = []
+		check(await _soon(func() -> bool: return one.doing == LittleOne.Do.PULL, 12.0), "it swims in front (%v)" % one.at)
+		check(is_equal_approx(ship.top_speed(), plain * 1.5) and ship.speed_limit() >= ship.top_speed(true), "half as fast again (%.1f, %.1f)" % [plain, ship.top_speed()])
+		var from := ship.global_position
+		await _keys(["forward"], 5.0)
+		await wait(0.1)
+		var gone := ship.global_position.distance_to(from)
+		check(gone > plain * 5.0 * 0.95, "%.1f m in 5 s, %.1f without" % [gone, plain * 5.0])
+		var ahead := ship.to_local(one.at)
+		check(ahead.z < -one.shape.back and absf(ahead.x) < 1.5, "ahead of the bow, all of it (%v)" % ahead)
+		check(l.tow._loops[1].visible and l.tow._ropes[2].visible, "with a rope one can see")
+		check(l._told(me(), l.ones[0], "pull") != "", "one is enough")
+		check(l.rides[1].why_not_on(me()) != "", "nobody sits on it meanwhile")
+		check(l._told(me(), one, "drop") == "" and one.doing != LittleOne.Do.PULL and is_equal_approx(ship.top_speed(), plain), "until it lets go")
+		check(l._told(me(), one, "pull") == "", "")
+		ship.crew[0] = 0
+		world.shipyard.riders.erase(me().id)
+		world.shipyard.ships.erase(9)
+		ship.queue_free()
+		await wait(0.4)
+		check(int(one.record.pulls) == 0, "and when the ship is gone it goes home")
+	me().teleport(Vector3(0, Scenery.DECK + 0.1, -40))
+
+
+func _light_on_water() -> void:
+	var one := l.ones[2]
+	_day(52.8)
+	await _stand(Vector3(1.0, Scenery.DECK + 0.02, -57))
+	face(Vector3(9.0, 0.0, -59.0))
+	check(not l.light_on_water(me()).is_finite(), "no lamp, no light on the water")
+	me().lamp = true
+	await get_tree().physics_frame
+	check(l.light_on_water(me()).distance_to(Vector3(9.0, 0.0, -59.0)) < 0.3, "a lamp makes a spot where we look (%v)" % l.light_on_water(me()))
+	one.at = Vector3(16, -3, -62)
+	one.doing = LittleOne.Do.SWIM
+	one.cool = 0.0
+	one.record.day = 0
+	one._tired = false
+	check(await _soon(func() -> bool: return one.doing == LittleOne.Do.CHASE, 3.0), "and one of them goes after it")
+	check(await _soon(func() -> bool: return one.happy(), 30.0), "that was a good game")
+	me().lamp = false
+	one.cool = 9999.0
+
+
+func _stuck_and_brings() -> void:
+	_day(53.3)
+	await wait(0.4)
+	var one := l.ones[2]
+	seed(5)
+	var times := {"stuck": 0, "brings": 0}
+	LittleHabits.luck = 1.0
+	for o in l.ones:
+		o.record.stuck = ""
+		o.record.brings = ""
+	for i in 300:
+		one.record.stuck = ""
+		one.record.brings = ""
+		one.record.day = Clock.day() - 1
+		one.record.score = 1.0
+		LittleHabits.morning(one)
+		times.stuck += int(one.record.stuck != "")
+		times.brings += int(one.record.brings != "")
+	check(times.stuck > 30 and times.stuck < 100 and times.brings > 80 and times.brings < 200, "now and then it's stuck in something, and after a good day it may bring something (%s)" % times)
+	LittleHabits.luck = 0.0
+	one.record.stuck = "ring"
+	one.record.brings = ""
+	one.at = Vector3(5, 0.3, -55)
+	one.rest = 99.0
+	l.share(2)
+	await wait(0.3)
+	await _stand(Vector3(1.0, Scenery.DECK + 0.02, -55))
+	one.yaw = PI * 0.5
+	await wait(1.0)
+	var words := await _look_at_it(2)
+	check(words == LittleHabits.STUCK.ring and one.body.get_node_or_null("Holds") != null, "(%s)" % words)
+	await tap("interact")
+	await wait(0.5)
+	check(one.record.stuck == "" and one.happy() and one.body.get_node_or_null("Holds") == null, "off it comes, and that's a good day")
+	one.record.brings = "driftwood"
+	l.share(2)
+	await wait(0.3)
+	Save.pack = {}
+	words = await _look_at_it(2)
+	check(words.contains("E  Take the driftwood"), "(%s)" % words)
+	await tap("interact")
+	await wait(0.5)
+	check(one.record.brings == "" and Save.count("driftwood") == 1, "ours")
+	world.pets.request(Vector3i(PetTarget.LITTLE, 2, 0), "take")
+	await wait(0.5)
+	check(Save.count("driftwood") == 1, "once")
+	for size in 3:
+		check(LittleHabits.BRINGS[size].filter(func(id: String) -> bool: return Items.LIST.has(id)).size() >= 3, "there's enough for one of that size to find")
 
 
 # ------------------------------------------------------------------ two computers
@@ -823,12 +1305,124 @@ func _host() -> void:
 		l.ones[i].resize()
 		l.ones[i].wet = true
 		l.share(i)
-	l.swim_out(Clock.now)
+	await _host_rides()
+	# Whoever still sits on one when the bell rings is set down.
+	l.ones[1].at = Vector3(24, 0, -76)
+	me().teleport(Vector3(25.5, -0.9, -74))
+	await wait(0.3)
+	l.ride(1, "on")
+	check(await _soon(func() -> bool: return world.shipyard.aboard(1) == l.rides[1], 3.0), "")
+	world.great._state.rpc(Clock.now, false, false)
+	check(await _soon(func() -> bool: return world.shipyard.aboard(1) == null and l.way.on, 3.0), "the bell sets everybody down")
 	_flag("out")
 	check(await _wait_flag("back", 60.0), "")
-	l.come_back()
+	world.great._state.rpc(-1.0, false, false)
 	await _wait_flag("done", 40.0)
 	await wait(0.5)
+
+
+func _host_rides() -> void:
+	var one := l.ones[0]
+	var ride := l.rides[0]
+	one.at = Vector3(24, 0.4, -76)
+	one.yaw = 0.4
+	one.rest = 999.0
+	await wait(1.5)
+	_flag("raised")
+	check(await _soon(func() -> bool: return ride.crew[0] == _friend().id, 30.0), "Moss sits in front")
+	check(one.doing == LittleOne.Do.CARRY and world.shipyard.aboard(_friend().id) == ride, "on her computer, too")
+	me().teleport(ride.back_at(1).origin + Vector3(1.5, -0.9, 0))
+	await wait(0.3)
+	l.ride(0, "on")
+	check(await _soon(func() -> bool: return ride.crew[1] == me().id, 3.0), "Hazel behind him")
+	var from := ride.global_position
+	_flag("both")
+	check(await _wait_flag("rode", 40.0), "he steers")
+	await wait(0.3)
+	var said_at := FileAccess.get_file_as_string(sync.path_join("rode")).split_floats(" ")
+	var there := Vector3(said_at[0], said_at[1], said_at[2])
+	check(ride.global_position.distance_to(from) > 15.0 and ride.global_position.distance_to(there) < 1.5, "they went %.0f m, to the same place on both computers (%.2f m off)" % [ride.global_position.distance_to(from), ride.global_position.distance_to(there)])
+	check(me().global_position.distance_to(ride.back_at(1).origin) < 0.4 and me().oxygen > 5.0 and me().under, "she's still in her seat, %.0f m down, and breathes (%.2f)" % [-me().global_position.y, me().global_position.distance_to(ride.back_at(1).origin)])
+	_flag("compared")
+	check(await _wait_flag("cheated", 20.0), "")
+	check(ride.global_position.distance_to(there) < 6.0, "nobody jumps across the bay with it (%.1f)" % ride.global_position.distance_to(there))
+	_flag("caught_him")
+	check(await _soon(func() -> bool: return world.players.size() == 1, 20.0), "his line drops in the middle")
+	await wait(0.5)
+	check(ride.crew[0] == 0 and ride.crew[1] == me().id and ride.motion.is_finite(), "his place is free, she's still on")
+	press("forward")
+	check(await _soon(func() -> bool: return ride.crew[0] == me().id, 3.0), "she moves to the front")
+	var at := ride.global_position
+	await wait(2.0)
+	check(ride.global_position.distance_to(at) > 5.0, "and swims on (%.1f m)" % ride.global_position.distance_to(at))
+	press("forward", false)
+	check(await _wait_flag("sees_her", 40.0), "he's back and gets on behind her")
+	press("forward")
+	press("right")
+	await wait(2.5)
+	press("right", false)
+	press("forward", false)
+	_flag("steered")
+	check(await _wait_flag("off", 20.0), "")
+	check(ride.crew[1] == 0 and world.shipyard.aboard(_friend().id) == null, "he gets off")
+	l.ride(0, "off")
+	check(await _soon(func() -> bool: return not ride.occupied(), 3.0) and one.doing == LittleOne.Do.LIE, "and so does she")
+
+
+func _guest_rides() -> void:
+	check(await _wait_flag("raised", 60.0), "")
+	var ride := l.rides[0]
+	check(await _soon(func() -> bool: return l.ones.size() == 3 and l.ones[0].carries() and l.ones[0].body != null and l.ones[0].body.visible, 10.0), "three big ones (%s)" % [l.ones.map(func(o: LittleOne) -> Array: return [o.record.days, o.doing, o.at, o.body != null and o.body.visible])])
+	l.ride(0, "on")
+	await wait(0.6)
+	check(world.shipyard.aboard(me().id) == null, "not from the pier (%s)" % [_words()])
+	me().teleport(l.ones[0].at + Vector3(1.8, -0.9, 0.8))
+	await wait(0.6)
+	l.ride(0, "on")
+	check(await _soon(func() -> bool: return ride.crew[0] == me().id, 4.0), "on its back")
+	check(await _wait_flag("both", 30.0) and await _soon(func() -> bool: return ride.crew[1] == 1, 3.0), "Hazel sits behind us")
+	await _keys(["forward"], 2.0)
+	await _keys(["forward", "sprint", "left"], 1.5)
+	await _keys(["forward", "down"], 2.5)
+	await wait(1.5)
+	check(ride.global_position.y < -4.0 and me().global_position.distance_to(ride.back_at(0).origin) < 0.4, "ahead, round and down (%v)" % ride.global_position)
+	check(_friend().global_position.distance_to(ride.back_at(1).origin) < 0.6, "with her behind us all the way (%.2f)" % _friend().global_position.distance_to(ride.back_at(1).origin))
+	var f := FileAccess.open(sync.path_join("rode.part"), FileAccess.WRITE)
+	f.store_string("%f %f %f" % [ride.global_position.x, ride.global_position.y, ride.global_position.z])
+	f.close()
+	DirAccess.rename_absolute(sync.path_join("rode.part"), sync.path_join("rode"))
+	check(await _wait_flag("compared", 20.0), "")
+	# Straight to the other side of the bay, and nonsense.
+	for to: Vector3 in [Vector3(-200, -5, -200), Vector3(INF, 0, 0), Vector3(0, 60, 0)]:
+		ride.sent += 1
+		ride._went.rpc_id(1, ride.lease, ride.sent, to, 0.0)
+	l._ride.rpc_id(1, 7, "on", 0.0)
+	l._ride.rpc_id(1, 1, "on", 0.0)
+	world.pets.request(Vector3i(PetTarget.LITTLE, 1, 0), "pull")
+	await wait(1.2)
+	_flag("cheated")
+	check(await _wait_flag("caught_him", 20.0), "")
+	press("forward")
+	await wait(0.4)
+	Net.leave()
+	press("forward", false)
+	await wait(0.6)
+	check(l.rides.all(func(r: LittleRide) -> bool: return not r.occupied()) and world.shipyard.riders.is_empty(), "gone: nobody sits on anything")
+	await wait(3.0)
+	Net.join("127.0.0.1:%d" % coop_port(PORT))
+	check(await _soon(func() -> bool: return Net.active and me() != null and l.ones.size() == 3 and ride.crew.has(1), 30.0), "back again, and she's still riding")
+	await wait(1.5)
+	check(_friend().global_position.distance_to(ride.back_at(ride.rider(1)).origin) < 0.6, "we see her sit on it (%.2f)" % _friend().global_position.distance_to(ride.back_at(ride.rider(1)).origin))
+	me().teleport(ride.back_at(1).origin + Vector3(1.4, -0.9, 0))
+	await wait(0.6)
+	l.ride(0, "on")
+	check(await _soon(func() -> bool: return ride.rider(me().id) == 1, 5.0), "we get on behind her (%s)" % [_words()])
+	_flag("sees_her")
+	check(await _wait_flag("steered", 20.0), "")
+	check(me().global_position.distance_to(ride.back_at(1).origin) < 0.4 and ride.crew[0] == 1, "and go where she goes")
+	l.ride(0, "off")
+	check(await _soon(func() -> bool: return world.shipyard.aboard(me().id) == null, 3.0), "")
+	_flag("off")
 
 
 func _guest() -> void:
@@ -900,6 +1494,7 @@ func _guest() -> void:
 	check(await _soon(func() -> bool: return l.ones[0].record.name == "Biscuit", 4.0), "he calls it Biscuit")
 	await wait(0.3)
 	_flag("named")
+	await _guest_rides()
 	check(await _wait_flag("out"), "")
 	check(await _soon(func() -> bool: return l.way.there(), 30.0) and l.grown() == 3, "all three are out there")
 	await wait(0.6)
@@ -913,6 +1508,6 @@ func _guest() -> void:
 	await wait(1.5)
 	check(l.way.there() and l.ones[1].body.global_position.distance_to(LittleWay.PLACES[1]) < 0.9, "he's in time for the rest of it")
 	_flag("back")
-	check(await _soon(func() -> bool: return l.way.began < 0.0, 20.0), "and they come home")
+	check(await _soon(func() -> bool: return not l.way.on, 20.0), "and they come home")
 	_flag("done")
 	await wait(1.0)

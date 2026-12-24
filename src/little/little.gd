@@ -8,6 +8,7 @@ const TICK := 0.1
 const TELL := 0.13
 const NEAR := 150.0
 const REACH := 3.4
+const ASKS := ["on", "unstick", "pull", "drop", "lie", "roam"]        # what Pets passes on besides its own
 const HULLS := {Ship.ACORN: 1.9, Ship.WILLOW: 4.1}      # half as long as the ship, where that isn't half as wide
 
 var world: World
@@ -18,6 +19,8 @@ var waiting := {}                    # one that turned up and wasn't found yet: 
 var sea_home := Vector3.INF          # where the raft is, or was
 var way := LittleWay.new()
 var turnup := LittleTurnup.new()
+var tow := LittleTow.new()
+var rides: Array[LittleRide] = []    # their backs, for whoever sits on them
 var now_unix := func() -> float: return Time.get_unix_time_from_system()        # tests have their own
 
 var _tick := 0.0
@@ -39,7 +42,15 @@ func _ready() -> void:
 	way.little = self
 	turnup.little = self
 	add_child(turnup)
+	tow.little = self
+	add_child(tow)
+	for i in LittleCare.ORDER.size():
+		rides.append(LittleRide.new(self, i))
+		add_child(rides[i])
 	Net.left.connect(func(peer: int, _who: String) -> void:
+		if Net.active and multiplayer.is_server():
+			for ride in rides:
+				ride.take_off(peer)
 		_marks.erase(peer)
 		_asked.erase(peer))
 
@@ -48,6 +59,9 @@ func reset() -> void:
 	for one in ones:
 		one.drop_body()
 	ones.clear()
+	for ride in rides:
+		ride.empty()
+	tow.hide_all()
 	stage = 0
 	kinds = {}
 	waiting = {}
@@ -74,7 +88,7 @@ func return_pending() -> void:
 func save_state() -> Dictionary:
 	var rows := []
 	for one in ones:
-		rows.append({"record": one.record.duplicate(true), "at": one.at, "yaw": one.yaw, "home": one.home})
+		rows.append({"record": one.record.duplicate(true), "at": one.home_spot() if one.doing == LittleOne.Do.OUT else one.at, "yaw": one.yaw, "home": one.home})
 	return {"ones": rows, "stage": stage, "kinds": kinds.keys(), "waiting": waiting, "sea": sea_home}
 
 
@@ -93,6 +107,7 @@ func load_state(data: Variant) -> void:
 			var turn: Variant = row.get("yaw")
 			one.yaw = turn if turn is float and is_finite(turn) else 0.0
 			one.wet = not one.small()
+			one.record.pulls = 0                     # nobody holds the other end any more
 			ones.append(one)
 	var far: Variant = data.get("stage")
 	stage = clampi(far, 0, LittleCare.STAGES.size() - 1) if far is int else 0
@@ -115,7 +130,9 @@ func send_to(peer: int) -> void:
 	var rows := []
 	for one in ones:
 		rows.append(_public(one))
-	_all.rpc_id(peer, {"ones": rows, "at": _where_all(), "stage": stage, "waiting": waiting, "sea": sea_home, "out": way.began, "back": way.back})
+	_all.rpc_id(peer, {"ones": rows, "at": _where_all(), "stage": stage, "waiting": waiting, "sea": sea_home})
+	for ride in rides:
+		ride.send_to(peer)
 
 
 static func _public(one: LittleOne) -> Dictionary:
@@ -134,7 +151,6 @@ func _all(data: Dictionary) -> void:
 	sea_home = data.sea
 	waiting = LittleTurnup.tidy(data.waiting, ones.size())
 	turnup.show_it(waiting)
-	way.go(data.out, data.back)
 	dress_nests()
 
 
@@ -183,8 +199,8 @@ func _where(where: PackedFloat32Array) -> void:
 
 
 func _hear(where: PackedFloat32Array) -> void:
-	for i in mini(ones.size(), where.size() / 6):
-		ones[i].hear(where, i * 6)
+	for i in mini(ones.size(), where.size() / LittleOne.WORDS):
+		ones[i].hear(where, i * LittleOne.WORDS)
 
 
 # ------------------------------------------------------------------ the host
@@ -263,6 +279,7 @@ func landed(species: int) -> void:
 ## Overnight they grow, as far as their good days and their bed allow.
 func _morning() -> void:
 	for one in ones:
+		LittleHabits.morning(one)
 		var before := one.small()
 		var steps := 0
 		while steps < LittleCare.STEPS and may_grow(one):
@@ -270,8 +287,13 @@ func _morning() -> void:
 			one.record.stamps.append(now_unix.call())
 			steps += 1
 		if steps == 0:
+			share(one.n)
 			continue
 		one.resize()
+		if one.carries() and int(one.record.days) - steps < LittleCare.CARRIES:
+			_news.rpc("%s is long enough for four on its back now. H calls it" % LittleHands._called(one))
+		elif one.big() and int(one.record.days) - steps < LittleCare.GROWN:
+			_news.rpc("%s is as long as a jetty now. Ask it to lie down somewhere" % LittleHands._called(one))
 		if before and not one.small():
 			one.record.lead = ""
 			_news.rpc("%s is too big for the land now. Look by the raft" % (one.title() if one.title() else "The small one"))
@@ -410,7 +432,23 @@ func lure_for(one: LittleOne) -> Dictionary:
 	for p: Player in world.players.values():
 		if _floats(p) and p.bobber.distance_to(one.at) < reach and _deep_enough(p.bobber, one):
 			return {"peer": p.id, "at": p.bobber}
+		var light := light_on_water(p)
+		if light.is_finite() and light.distance_to(one.at) < reach and _deep_enough(light, one):
+			return {"peer": p.id, "at": light, "light": true}
 	return {}
+
+
+## Where the light of somebody's lamp falls on the water, while it's dark enough to see it there.
+func light_on_water(p: Player) -> Vector3:
+	if not p.lamp or p.swimming or p.asleep or not (Clock.is_night() or Clock.part() > 0.62) or not world.shipyard.aboard(p.id) == null and rides.has(world.shipyard.aboard(p.id)):
+		return Vector3.INF
+	var eye := PetTarget.eye(p)
+	var way := p.look_basis() * Vector3.FORWARD
+	if way.y > -0.10 or eye.y < 0.3:
+		return Vector3.INF
+	var far := eye.y / -way.y
+	var at := eye + way * far
+	return Vector3(at.x, 0.0, at.z) if far < 17.0 and world.base.is_wet(Vector3(at.x, -0.4, at.z)) else Vector3.INF
 
 
 func _deep_enough(there: Vector3, one: LittleOne) -> bool:
@@ -421,6 +459,8 @@ func lure_now(chase: Dictionary) -> Vector3:
 	if chase.stone:
 		return chase.at
 	var p: Player = world.players.get(chase.peer)
+	if p != null and chase.light:
+		return light_on_water(p)
 	return p.bobber if p != null and _floats(p) else Vector3.INF
 
 
@@ -437,12 +477,15 @@ func tempts(p: Player, one: LittleOne) -> bool:
 ## Whom it swims over to: somebody with something nice first, else whoever's there now and then.
 func somebody_for(one: LittleOne) -> Player:
 	var best: Player = null
+	var caller: Player = world.players.get(int(one.called.get("peer", 0)))
+	if caller != null and not caller.frozen and not caller.asleep and at_an_edge(caller):
+		return caller
 	var least := 24.0
 	for p: Player in world.players.values():
 		if p.frozen or p.asleep or not at_an_edge(p) or Together.where(p).distance_to(sea_home) > 34.0 + 4.0 * one.shape.grown:
 			continue
 		var nice := tempts(p, one)
-		if not nice and one.shy > 0.0:
+		if not nice and one.shy > 0.0 and one.record.brings == "":
 			continue
 		var far := Together.where(p).distance_to(one.at) - (12.0 if nice else 0.0)
 		if far < least:
@@ -454,7 +497,9 @@ func somebody_for(one: LittleOne) -> Player:
 ## On something it can come up beside: not behind glass, and not on a ship that's going somewhere.
 func at_an_edge(p: Player) -> bool:
 	var ship := world.shipyard.aboard(p.id)
-	return ship == null or not ship.dives() and ship.motion.length() < 0.4
+	if ship != null and ship.has_room():
+		return p.deck.up and CocoWalk.on_top(p.deck.at) and ship.at_surface() and ship.motion.length() < 0.4
+	return ship == null or not ship.dives() and ship is not LittleRide and ship.motion.length() < 0.4
 
 
 ## Is there a ship lying where a head that big would come up?
@@ -632,25 +677,39 @@ func reachable(who: Player, pet: Dictionary) -> bool:
 	var one: LittleOne = pet.little
 	if one.doing == LittleOne.Do.OUT:
 		return false
+	if world.shipyard.aboard(who.id) == rides[one.n]:
+		return not pet.bowl
 	var eye := PetTarget.eye(who)
+	if not one.small() and not pet.bowl and _along(one, eye) < Hands.ARM + one.shape.h + 0.6:
+		return true                        # beside its back is as good as in front of its nose
 	var at := origin(pet)
 	var spare := 1.6 if pet.bowl else one.shape.h + 0.6 + (0.0 if one.small() else 0.8)
 	return eye.distance_to(at) < Hands.ARM + spare and (pet.bowl or LittleOne._sees(self, eye, at + (eye - at).normalized() * one.shape.h * 0.8))
 
 
-## The one we look at: [which, where, how far], or [].
+## How far somebody's eyes are from the line down its middle.
+func _along(one: LittleOne, eye: Vector3) -> float:
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, one.yaw)
+	return eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, one.at, one.at - ahead * one.shape.back))
+
+
+## The one we look at: [which, where, how far, how many metres behind its head], or [].
 func aimed(eye: Vector3, look: Vector3) -> Array:
 	var best := []
 	for one in ones:
 		if one.body == null or not one.body.visible or one.doing == LittleOne.Do.OUT or eye.distance_to(one.seen) > Hands.ARM + one.shape.long:
 			continue
-		var balls := [[one.body.global_position, maxf(one.shape.h * 1.12, 0.23)]]
-		for i in 4:
-			balls.append([one.body.spot(i * 0.22), maxf(one.shape.h * (0.95 - 0.13 * i), 0.13)])
+		var h := one.shape.h
+		var balls := [[one.body.global_position, maxf(h * 1.12, 0.23), 0.0]]
+		var long := 4 if one.small() else 11
+		for i in long:
+			var t := i * (0.22 if one.small() else 0.082)
+			var behind := lerpf(one.body._from(), one.body._to(), t)
+			balls.append([one.body.spot(t), maxf(one.shape.thick(clampf(behind / one.shape.back, 0.0, 1.0)) * h * 1.05, 0.13), behind])
 		for ball: Array in balls:
 			var hit := PetTarget._ellipsoid(eye, look, ball[0], Vector3.ONE * float(ball[1]))
 			if hit < Hands.ARM and (best.is_empty() or hit < float(best[2])):
-				best = [one.n, eye + look * hit, hit]
+				best = [one.n, eye + look * hit, hit, ball[2]]
 	return best
 
 
@@ -668,9 +727,70 @@ func asked(who: Player, key: Vector3i, action: String, item: String, pay: Dictio
 			one.doing = LittleOne.Do.SIT if not one.wet else LittleOne.Do.SWIM
 			share(one.n)
 			return ""
-		"finger", "hunt", "take", "recall":
+		"unstick", "take":
+			return LittleHabits.help(who, one, action)
+		"pull", "drop", "lie", "roam":
+			return _told(who, one, action)
+		"on":
+			return _get_on(who.id, who, rides[one.n])
+		"finger", "hunt", "recall":
 			return "That choice is gone"
 	return "Pet it, not its bowl" if key.z == 1 else null
+
+
+## Host: a big one is asked to pull, to lie down somewhere or to go its own way.
+func _told(who: Player, one: LittleOne, action: String) -> String:
+	if one.small() or action == "lie" and not one.big():
+		return "It's too small for that"
+	if action == "drop":
+		if int(one.record.pulls) == 0:
+			return "It has no rope"
+		one.drop_rope()
+		return ""
+	if action == "roam":
+		one.record.lies = []
+		one.rest = 0.0
+		share(one.n)
+		return ""
+	if rides[one.n].occupied() and action == "pull":
+		return "Not with somebody on its back"
+	if action == "pull":
+		var ship := tow.ship_for(who)
+		if ship == null:
+			return "There's no Willow or Coconut on the water here"
+		if ones.any(func(other: LittleOne) -> bool: return int(other.record.pulls) == ship.id):
+			return "%s has a rope already" % ship.title
+		one.record.pulls = ship.id
+		one.record.lies = []
+		one.left_alone = 0.0
+		one.peek = {}
+		share(one.n)
+		return ""
+	var place := [Vector3(one.at.x, one.shape.h * LittleOne.LYING, one.at.z), one.yaw] if rides[one.n].occupied() else LittleSpots.beside(self, one, who)
+	if place.is_empty():
+		return "There isn't room for all of it here"
+	one.record.lies = place
+	one.peek = {}
+	one.called = {}
+	share(one.n)
+	return ""
+
+
+## What the right mouse button offers for one of them, before its hat and its name: [what, words].
+func choices(one: LittleOne) -> Array:
+	var out := []
+	if one.small():
+		return out
+	if int(one.record.pulls) > 0:
+		return [["drop", "Let go of the rope"]]
+	if one.carries() and rides[one.n].seat_free() >= 0 and world.shipyard.aboard(world.me.id) != rides[one.n]:
+		out.append(["on", "Climb on"])
+	var ship := tow.ship_for(world.me)
+	if ship != null and world.shipyard.aboard(world.me.id) != rides[one.n]:
+		out.append(["pull", "Pull the %s" % ship.title])
+	if one.big():
+		out.append(["roam", "Swim about"] if not one.record.lies.is_empty() else ["lie", "Lie here"])
+	return out
 
 
 func _feed(who: Player, one: LittleOne, bowl: bool, item: String, pay: Dictionary, fish: Array) -> String:
@@ -869,10 +989,157 @@ func _found(n: int, peer: int, how: String, at: Vector3, yaw: float) -> void:
 		_news(LittleTurnup.HEARD[how] % Net.name_of(peer))
 
 
+# ------------------------------------------------------------------ on its back
+
+## Get on ("on"), off ("off"), let go wherever we are ("detach"), or move up to the front ("front").
+func ride(n: int, action: String) -> void:
+	if Net.active:
+		_ride.rpc_id(1, n, action, world.me.yaw if world.me != null else 0.0)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _ride(n: int, action: String, look: float) -> void:
+	if not multiplayer.is_server() or not Net.active or n < 0 or n >= ones.size() or not is_finite(look):
+		return
+	var peer := Net.sender()
+	var who: Player = world.players.get(peer)
+	var back := rides[n]
+	if who == null:
+		return
+	var seat := back.rider(peer)
+	if action == "detach":
+		back.take_off(peer)
+		return
+	var now := world.shipyard._time
+	if now < float(_asked.get(peer, -1.0)):
+		return
+	_asked[peer] = now + 0.15
+	if action == "on" and seat < 0:
+		var why := _get_on(peer, who, back)
+		if not why.is_empty():
+			_say_to.rpc_id(peer, why)
+	elif action == "off" and seat >= 0:
+		var at := back.way_off(seat, look)
+		who.net_position = at
+		back.take_off(peer)
+		world.shipyard._step_off.rpc_id(peer, at)
+	elif action == "front" and seat > 0 and back.crew[0] == 0:
+		back.crew[seat] = 0
+		back.crew[0] = peer
+		back.new_helm()
+		back.share()
+
+
+func _get_on(peer: int, who: Player, back: LittleRide) -> String:
+	var why := back.why_not_on(who) if not who.frozen and not who.asleep else "Get up first"
+	var other := world.shipyard.aboard(peer)
+	if not why.is_empty() or other == back:
+		return why
+	if other is LittleRide:
+		(other as LittleRide).take_off(peer)
+	elif other == world.crumpet:
+		world.crumpet.clear_rider(peer)
+	elif other != null:
+		world.shipyard._clear_seat(other, peer)
+	back.take_on(peer)
+	return ""
+
+
+@rpc("authority", "reliable", "call_local")
+func _say_to(words: String) -> void:
+	if world.me != null and words:
+		world.me.angler.message.emit(words)
+
+
+## Host: whoever sits on one of them is where it is, whatever their message says.
+func tie_down(who: Player) -> void:
+	var on := world.shipyard.aboard(who.id)
+	if on is LittleRide:
+		who.net_position = on.seat_pose(on.rider(who.id)).origin
+
+
+## With one of the big ones close by you can breathe: whoever sits on it, and divers beside it.
+func gives_air(who: Player) -> bool:
+	if world.shipyard.aboard(who.id) is LittleRide:
+		return true
+	return ones.any(func(one: LittleOne) -> bool: return one.carries() and _along(one, who.eye()) < LittleRide.AIR)
+
+
+## H: the nearest of the big ones comes over to where we stand or swim.
+func whistle(who: Player) -> void:
+	if ones.any(func(one: LittleOne) -> bool: return not one.small()) and world.shipyard.aboard(who.id) is not LittleRide:
+		Sfx.play("squeak", -13.0, 1.25)
+		_come.rpc_id(1)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _come() -> void:
+	if not multiplayer.is_server() or not Net.active:
+		return
+	var peer := Net.sender()
+	var who: Player = world.players.get(peer)
+	if who == null or world.shipyard._time < float(_asked.get(peer, -1.0)):
+		return
+	_asked[peer] = world.shipyard._time + 0.4
+	var on := world.shipyard.aboard(peer)
+	if on != null and on.kind in LittleTow.KINDS and on.crew[0] == peer and not who.deck.up and on.berth == Ship.Berth.FREE:
+		_say_to.rpc_id(peer, tow.whistled(who, on))
+		return
+	if who.frozen or who.asleep or who.companion != null and who.companion.mounted or Together.where(who).y > 3.2:
+		return
+	var best: LittleOne = null
+	var least := 420.0
+	for one in ones:
+		if one.small() or rides[one.n].occupied() or int(one.record.pulls) > 0 or not one.record.lies.is_empty() or one.doing in [LittleOne.Do.OUT, LittleOne.Do.EAT]:
+			continue
+		# One that can carry us comes before one that's nearer.
+		var far := one.at.distance_to(Together.where(who)) - (150.0 if one.carries() else 0.0)
+		if far < least:
+			least = far
+			best = one
+	var place := LittleSpots.beside(self, best, who) if best != null and best.carries() and not who.swimming else []
+	if best != null and place.is_empty() and not who.swimming and not edge_by(who, best.shape).is_finite():
+		_say_to.rpc_id(peer, "The water is too shallow for it here")
+	elif best != null:
+		best.called = {"peer": peer, "left": 75.0}
+		if not place.is_empty():
+			best.called["place"] = place
+		best.peek = {}
+		best.chase = {}
+		best.shy = 0.0
+		if best.doing == LittleOne.Do.SLEEP:
+			best.doing = LittleOne.Do.SWIM
+
+
+## Out of sight under water it takes the short way, and comes up from there.
+func come_near(one: LittleOne, who: Player) -> void:
+	if who == null:
+		return
+	var at := LittleSpots.near(self, one, who)
+	if at.is_finite():
+		one.at = at
+		one.speed = 0.0
+
+
 # ------------------------------------------------------------------ our own hands
 
 func hands(h: Hands, piece: Base.Piece) -> bool:
 	return LittleHands.found(h, self) or LittleHands.nest(h, self, piece)
+
+
+## Aboard a ship the keys are the ship's, but not while we look at one that came along.
+func on_deck(h: Hands) -> bool:
+	if not ones.any(func(one: LittleOne) -> bool: return one.deck > 0):
+		return false
+	var eye := h.player.eye()
+	var hit := aimed(eye, h.player.look_basis() * Vector3.FORWARD)
+	return not hit.is_empty() and ones[hit[0]].deck > 0 and LittleHands.one(h.pets, hit[0], hit[1])
+
+
+## Everything there is to do for somebody who sits on one of them.
+func riding(h: Hands) -> bool:
+	var on := world.shipyard.aboard(h.player.id)
+	return on is LittleRide and LittleHands.riding(h, on)
 
 
 # ------------------------------------------------------------------ all of them grown
@@ -880,23 +1147,6 @@ func hands(h: Hands, piece: Base.Piece) -> bool:
 ## How many of the three are as big as they get.
 func grown() -> int:
 	return ones.filter(func(one: LittleOne) -> bool: return int(one.record.days) >= LittleCare.GROWN).size()
-
-
-## Host: from this moment of world time on they swim out past the end of the pier, and stay
-## there side by side until come_back(). Everybody works out the rest from the two times.
-func swim_out(began: float) -> void:
-	if multiplayer.is_server():
-		_out.rpc(began, -1.0)
-
-
-func come_back() -> void:
-	if multiplayer.is_server() and way.began >= 0.0:
-		_out.rpc(way.began, Clock.now)
-
-
-@rpc("authority", "reliable", "call_local")
-func _out(began: float, back: float) -> void:
-	way.go(began, back)
 
 
 # ------------------------------------------------------------------ on screen
@@ -909,6 +1159,7 @@ func _process(delta: float) -> void:
 	if cam == null:
 		return
 	turnup.step(delta)
+	tow.hide_all()
 	_dress_left -= delta
 	for one in ones:
 		if one.body == null or _dress_left <= 0.0:

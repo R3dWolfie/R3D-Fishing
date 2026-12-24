@@ -124,7 +124,23 @@ func _village() -> void:
 		n += 1
 	rows.append([n, "flag_post", Vector3i.ZERO, 0, Vector3(1.25, Scenery.DECK, -52.0), 0.0, {}])
 	rows.append([n + 1, "flag_post", Vector3i.ZERO, 0, Vector3(1.25, Scenery.DECK, -44.0), 0.0, {}])
+	rows.append([n + 2, LittleCare.RAFT, Vector3i.ZERO, 0, Vector3(60, 0, -20), 0.0, {}])
 	world.base.load_state(rows)
+	var l := world.little
+	l.stage = 3
+	l.find_nests()
+	l.sea_home = Vector3(60, 0, -20)
+	for i in 3:
+		var one := LittleOne.new(l, i, LittleOne.fresh(8))
+		one.record.days = 35
+		one.resize()
+		one.at = l.sea_home + Vector3(9, -3, 0).rotated(Vector3.UP, i * 2.1)
+		one.wet = true
+		l.ones.append(one)
+
+
+func _unsewn() -> bool:
+	return world.little.ones.any(func(one: LittleOne) -> bool: return one.body == null or one.body._skin.mesh == null)
 
 
 func _acorn(at: Vector3, yaw: float, crew := [0, HAZEL, MOSS, 0]) -> void:
@@ -145,7 +161,7 @@ func _go(t: float) -> void:
 	for i in 24:
 		Clock.now += 0.05
 		await get_tree().process_frame
-	while not great.show_node.big.made or not great.show_node.small.all(func(b: GreatBody) -> bool: return b.made):
+	while not great.show_node.big.made or _unsewn():
 		great.show_node.big.ready_to_show()
 		await get_tree().process_frame
 	great.show_node.step(0.05)
@@ -216,7 +232,7 @@ func _view(view: String) -> void:
 		"three":
 			_beside(PIER + Vector3(0.2, 2.2, -1.0), PIER + Vector3(1.2, -0.4, -16.0), 74.0)
 		"small":
-			_beside(GreatShow.PLACES[0] + Vector3(-2.6, 1.2, -3.4), GreatShow.PLACES[0] + Vector3(0, 0.4, 0.6), 50.0)
+			_beside(LittleWay.PLACES[0] + Vector3(-2.6, 1.2, -3.4), LittleWay.PLACES[0] + Vector3(0, 0.4, 0.6), 50.0)
 		"map":
 			_beside(Vector3(-60, 900, 260), Vector3(-60, 0, -200), 66.0)
 	for i in 4:
@@ -279,7 +295,7 @@ func _film() -> void:
 		Clock.now = begins
 		great._state(begins, false, true)
 		great._rung()
-		while great.show_node == null or not great.show_node.big.ready_to_show() or not great.show_node.small.all(func(b: GreatBody) -> bool: return b.ready_to_show()):
+		while great.show_node == null or not great.show_node.big.ready_to_show() or _unsewn():
 			await get_tree().process_frame
 			Clock.now = begins
 			great.t = 0.0

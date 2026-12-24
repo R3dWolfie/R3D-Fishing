@@ -50,7 +50,7 @@ func aimed(piece: Base.Piece) -> bool:
 			distance = got.distance
 	var small := world.little.aimed(eye, direction)
 	if not small.is_empty() and float(small[2]) < distance and LittleOne._sees(world.little, eye, small[1]):
-		return LittleHands.one(self, small[0], small[1])
+		return LittleHands.one(self, small[0], small[1], small[3])
 	# The glass is the surface you can actually touch.
 	var glass := piece
 	if PetFish.is_display(glass):

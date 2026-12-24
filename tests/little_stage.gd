@@ -2,7 +2,8 @@ extends "res://tests/gifts_stage.gd"
 ## tools/shots.sh /folder little[:name,name]: three odd orange fish, small and big.
 
 const LOOKS := ["close", "bold", "sleepy", "curious", "sizes", "afloat", "grown", "bed", "pier", "night", "stripes", "trench", "trench_scary",
-	"bucket", "net", "pot", "sink", "boat", "basket", "bowls", "line", "own_bed", "float", "hats", "raft", "cushion", "warm", "harbour", "asleep", "peek", "own_peek", "own_nest", "window", "out"]
+	"bucket", "net", "pot", "sink", "boat", "basket", "bowls", "line", "own_bed", "float", "hats", "raft", "cushion", "warm", "harbour", "asleep", "peek", "own_peek", "own_nest", "window",
+	"ride", "ride_eyes", "ride_under", "ride_leap", "jetty", "tow", "tow_deep", "stuck", "brings", "light", "on_deck"]
 const SEA := Vector3(34.0, 0.0, -64.0)
 var made: Array[LittleBody] = []
 
@@ -681,21 +682,298 @@ func _window() -> void:
 	main.hud.panels.close()
 
 
-func _out() -> void:
+# ------------------------------------------------------------------ on their backs, and what they do
+
+## So many of us on one of them, me in front or behind.
+func _seated(n: int, crew: Array) -> LittleRide:
+	var l := world.little
+	var ride := l.rides[n]
+	if not Net.roster.has(4):
+		_friend(4, "Clover", _look("cat", {"neck": ["scarf", 9]}))
+		_friend(5, "Clover", _look("sheep", {"top": ["tshirt", 3]}))
+		await get_tree().process_frame
+	ride.set_physics_process(false)
+	for i in crew.size():
+		ride.crew[i] = crew[i]
+		world.shipyard.riders[crew[i]] = ride
+		world.players[crew[i]].held = "hand"
+		world.players[crew[i]].pitch = 0.0
+	l.ones[n].doing = LittleOne.Do.CARRY
+	ride.global_position = l.ones[n].at
+	ride.rotation.y = l.ones[n].yaw
+	return ride
+
+
+## Swims with them for a while, as somebody's keys would do it.
+func _go(ride: LittleRide, seconds: float, speed: float, turn := 0.0, climb := 0.0) -> void:
+	for i in int(seconds * Engine.physics_ticks_per_second):
+		var delta := 1.0 / Engine.physics_ticks_per_second
+		ride.spin = lerpf(ride.spin, turn, 0.08)
+		ride.rotation.y -= ride.spin * delta
+		ride.motion = ride.motion.lerp(-ride.basis.z * speed + Vector3.UP * climb, 0.06)
+		ride.global_position += ride.motion * delta
+		ride.little.ones[ride.n].at = ride.global_position
+		for peer: int in ride.crew:
+			if peer > 0 and world.players[peer] != me():
+				world.players[peer].yaw = ride.rotation.y + [0.0, 0.35, -0.5, 0.2, -0.15, 0.4, -0.4, 0.0][ride.rider(peer)]
+		await get_tree().physics_frame
+
+
+func _follow(ride: LittleRide, from: Vector3, to: Vector3, fov: float) -> void:
+	var at := Transform3D(Basis(Vector3.UP, ride.rotation.y), ride.global_position)
+	_beside(at * from, at * to, fov)
+
+
+func _ride() -> void:
 	_away()
-	Clock.now = Clock.DAY * 60.9
-	for i in 3:
-		_have(35, SEA + Vector3(i * 9.0, -4, 0))
-	_put(HAZEL, Vector3(-1.0, Scenery.DECK, -57.5), 0.1)
-	_put(MOSS, Vector3(0.2, Scenery.DECK, -57.5), -0.1)
-	_beside(Vector3(-0.4, 5.4, -52.0), Vector3(1.0, 0.4, -74.0), 60.0)
+	Clock.now = Clock.DAY * 30.30
+	_have(13, Vector3(18, 0.25, -72), 0.7, LittleOne.Do.LIE)
+	var ride := await _seated(0, [HAZEL, MOSS, 4, 5])
+	await _show_all(0.6)
+	await _go(ride, 2.4, 6.0, 0.15)
+	_follow(ride, Vector3(5.6, 1.9, -2.4), Vector3(0, 0.75, 1.0), 42.0)
+	await _go(ride, 0.05, 6.0, 0.15)
+	await _snap("ride")
+	_follow(ride, Vector3(0.8, 3.1, 8.6), Vector3(0, 0.6, -0.8), 46.0)
+	await _go(ride, 0.05, 6.0, 0.5)
+	await _snap("ride_behind")
+	_clear_crew(ride)
+
+
+func _clear_crew(ride: LittleRide) -> void:
+	ride.empty()
+	ride.set_physics_process(true)
+
+
+func _ride_eyes() -> void:
+	_away()
+	Clock.now = Clock.DAY * 30.35
+	_have(13, Vector3(24, 0.25, -78), 0.35, LittleOne.Do.LIE, "Pip")
+	var ride := await _seated(0, [me().id, HAZEL, MOSS])
+	_own_eyes()
+	me().yaw = ride.rotation.y
+	me().pitch = -0.16
 	await _show_all(0.4)
-	world.little.way.go(Clock.now, -1.0)
-	for t: Array in [[8.5, "out_coming"], [16.0, "out"]]:
-		Clock.now = world.little.way.began + float(t[0]) - 1.0
-		await wait(1.0)
-		await _snap(t[1])
-	_beside(Vector3(3.0, 2.2, -92.0), Vector3(0.5, 1.0, -64.0), 50.0)
-	await wait(0.3)
-	await _snap("out_faces")
-	world.little.way.reset()
+	await _go(ride, 2.0, 6.5, 0.0)
+	await _snap("ride_front_eyes")
+	await _go(ride, 0.8, 6.5, 0.9)
+	await _snap("ride_turn_eyes")
+	me().yaw = ride.rotation.y + PI - 0.25
+	me().pitch = -0.10
+	await _go(ride, 0.3, 6.5, 0.0)
+	await _snap("ride_back_eyes")
+	_clear_crew(ride)
+	ride = await _seated(0, [HAZEL, MOSS, me().id])
+	me().yaw = ride.rotation.y - 0.3
+	me().pitch = -0.12
+	await _go(ride, 1.2, 6.5, 0.0)
+	await _snap("ride_third_eyes")
+	_clear_crew(ride)
+
+
+func _ride_under() -> void:
+	_away()
+	Clock.now = Clock.DAY * 30.35
+	_have(13, Vector3(46, -7.0, -96), 0.9, LittleOne.Do.LIE)
+	var ride := await _seated(0, [HAZEL, MOSS, 4, 5])
+	await _show_all(0.6)
+	await _go(ride, 2.2, 6.0, 0.35, -0.6)
+	_follow(ride, Vector3(-5.2, 1.6, -4.6), Vector3(0, 0.6, 0.7), 48.0)
+	await _go(ride, 0.05, 6.0, 0.35, -0.6)
+	await _snap("ride_under")
+	_clear_crew(ride)
+	ride = await _seated(0, [me().id, HAZEL, MOSS])
+	_own_eyes()
+	me().yaw = ride.rotation.y
+	me().pitch = -0.14
+	await _go(ride, 1.0, 6.0, 0.0, -0.8)
+	await _snap("ride_under_eyes")
+	_clear_crew(ride)
+
+
+func _ride_leap() -> void:
+	_away()
+	Clock.now = Clock.DAY * 30.62
+	_have(35, Vector3(40, 0.3, -90), 0.9, LittleOne.Do.LIE)
+	var ride := await _seated(0, [HAZEL, MOSS, 4, 5])
+	await _show_all(0.6)
+	await _go(ride, 1.6, 8.5, 0.0, 0.0)
+	var up := 6.2
+	for i in 38:
+		up -= 9.0 / 60.0
+		ride.motion = -ride.basis.z * 8.5 + Vector3.UP * up
+		ride.global_position += ride.motion / 60.0
+		await get_tree().physics_frame
+	_follow(ride, Vector3(11.5, 0.4, -3.0), Vector3(0, 0.9, 2.6), 50.0)
+	await get_tree().physics_frame
+	await _snap("ride_leap")
+	_clear_crew(ride)
+
+
+func _jetty() -> void:
+	_away()
+	Clock.now = Clock.DAY * 60.36
+	var one := _have(35, Vector3(3.3, 0.46, -60.0), 0.0, LittleOne.Do.LIE)
+	one.seen = one.at
+	var ride := await _seated(0, [HAZEL, 4, MOSS, 5])
+	for id: int in [HAZEL, MOSS]:
+		world.players[id].held = "rod"
+		world.players[id].yaw = -1.1
+	world.players[4].yaw = 0.9
+	world.players[5].yaw = -0.4
+	ride.motion = Vector3.ZERO
+	await _show_all(1.6)
+	_beside(Vector3(12.2, 3.7, -61.5), Vector3(2.8, 0.7, -56.2), 46.0)
+	await wait(0.4)
+	await _snap("jetty")
+	_clear_crew(ride)
+	me().teleport(Vector3(0.9, Scenery.DECK + 0.02, -56.6))
+	_own_eyes()
+	await wait(0.6)
+	for i in 5:
+		face(ride.back_at(2).origin)
+		await get_tree().physics_frame
+	await _snap("jetty_eyes")
+
+
+func _tow() -> void:
+	_away()
+	Clock.now = Clock.DAY * 30.33
+	var one := _have(6, SEA)
+	var ship := _new_ship(9, Vector3(30, 0, -92), 0.9, Ship.WILLOW)
+	await wait(0.4)
+	ship.crew[0] = HAZEL
+	world.shipyard.riders[HAZEL] = ship
+	one.record.pulls = 9
+	one.doing = LittleOne.Do.PULL
+	one.at = ship.to_global(Vector3(0, 0, -9))
+	for i in 160:
+		ship.motion = -ship.basis.z * 5.0
+		ship.global_position += ship.motion / 60.0
+		ship.target = ship.global_position
+		await get_tree().physics_frame
+	_beside(ship.to_global(Vector3(-8.5, 3.4, -11.5)), ship.to_global(Vector3(0, 0.7, -3.2)), 52.0)
+	await _snap("tow")
+	_beside(ship.to_global(Vector3(3.0, 2.6, -9.2)), ship.to_global(Vector3(0, 0.2, -5.6)), 46.0)
+	await _snap("tow_close")
+	world.shipyard.riders.erase(HAZEL)
+	_take(ship)
+
+
+func _tow_deep() -> void:
+	_away()
+	Clock.now = Clock.DAY * 30.33
+	var one := _have(13, SEA)
+	var ship := _new_ship(9, Vector3(40, -7, -104), 0.9, Ship.COCONUT)
+	await wait(0.4)
+	ship.crew[0] = HAZEL
+	world.shipyard.riders[HAZEL] = ship
+	one.record.pulls = 9
+	one.doing = LittleOne.Do.PULL
+	one.at = ship.to_global(Vector3(0, 0, -9))
+	for i in 160:
+		ship.motion = -ship.basis.z * 4.0
+		ship.global_position += ship.motion / 60.0
+		ship.target = ship.global_position
+		await get_tree().physics_frame
+	_beside(ship.to_global(Vector3(-9.0, 2.0, -13.5)), ship.to_global(Vector3(0, 0.2, -4.2)), 56.0)
+	await _snap("tow_deep")
+	world.shipyard.riders.erase(HAZEL)
+	_take(ship)
+
+
+func _new_ship(id: int, at: Vector3, yaw: float, kind: String) -> Ship:
+	return world.shipyard._new_ship(id, at, yaw, kind)
+
+
+func _stuck() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.3
+	var small := _have(0, PIER + Vector3(-0.1, 0, 0.1), PI + 0.35)
+	small.record.stuck = "bucket"
+	_put(HAZEL, PIER + Vector3(-0.95, 0, 0.45), -1.2)
+	world.players[HAZEL].pitch = -0.7
+	_beside(PIER + Vector3(1.15, 0.75, 1.75), PIER + Vector3(-0.2, 0.35, 0.1), 40.0)
+	await _show_all(1.0)
+	await _snap("stuck_bucket")
+	_clear()
+	for row: Array in [["pot", 5, 2.0], ["ring", 13, 3.0]]:
+		var one := _have(row[1], Vector3(26, 0.3, -74.0), 1.9, LittleOne.Do.LIE)
+		one.record.stuck = row[0]
+		one.seen = one.at
+		var way := Vector3.FORWARD.rotated(Vector3.UP, 1.9)
+		_beside(one.at + way * float(row[2]) + way.rotated(Vector3.UP, -0.9) * float(row[2]) * 0.9 + Vector3.UP * 0.9, one.at + Vector3(0, 0.1, 0), 44.0)
+		await _show_all(1.4)
+		await _snap("stuck_" + row[0])
+		_clear()
+
+
+func _brings() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.3
+	var small := _have(1, PIER + Vector3(0.1, 0, 0.0), PI + 0.15, LittleOne.Do.SIT, "Pip")
+	small.record.brings = "driftwood"
+	_own_eyes()
+	me().teleport(PIER + Vector3(0.0, 0.02, 1.7))
+	await _show_all(0.8)
+	for i in 5:
+		face(small.body.global_position)
+		await get_tree().physics_frame
+	await _snap("brings_eyes")
+	_away()
+	_beside(PIER + Vector3(0.45, 0.42, 1.15), PIER + Vector3(0.08, 0.14, 0), 38.0)
+	await wait(0.4)
+	await _snap("brings")
+	_clear()
+	var one := _have(13, Vector3(3.4, 0.33, -55.0), PI * 0.5, LittleOne.Do.PEEK)
+	one.record.brings = "crystal"
+	one.pitch = 0.4
+	one.seen = one.at
+	_put(HAZEL, Vector3(1.0, Scenery.DECK, -55.0), -PI * 0.5)
+	_beside(Vector3(2.0, 2.0, -51.6), Vector3(2.4, 0.8, -55.0), 44.0)
+	await _show_all(1.2)
+	await _snap("brings_big")
+
+
+func _light() -> void:
+	_away()
+	Clock.now = Clock.DAY * 30.86
+	var p := _put(HAZEL, Vector3(-1.0, Scenery.DECK, -56.0), 1.45)
+	p.lamp = true
+	p.pitch = -0.30
+	var spot := world.little.light_on_water(p)
+	var one := _have(3, spot + Vector3(-1.2, 0.08, 0.5), -1.1, LittleOne.Do.CHASE)
+	one.wet = true
+	one.seen = one.at
+	_beside(Vector3(-1.0, 3.2, -49.6), spot + Vector3(2.0, 0.2, 0.4), 50.0)
+	await _show_all(1.4)
+	await _snap("light")
+	p.lamp = false
+
+
+## Three small ones on the Willow's deck, with whoever they came with.
+func _on_deck() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.32
+	var ship := _new_ship(9, Vector3(30, 0, -92), 0.9, Ship.WILLOW)
+	await wait(0.4)
+	ship.crew[1] = HAZEL
+	world.shipyard.riders[HAZEL] = ship
+	var p: Player = world.players[HAZEL]
+	p.deck.stand(Vector3(0, 0, -0.6), ship)
+	p.yaw = ship.rotation.y + 0.4
+	var i := 0
+	for spot: Vector3 in [Vector3(0.95, 0, -0.9), Vector3(-0.9, 0, -0.2), Vector3(0.5, 0, 0.6)]:
+		var one := _have([2, 0, 1][i], ship.global_position)
+		one.wet = false
+		one.deck = 9
+		one.deck_at = Vector3(spot.x, ship.deck_height(spot), spot.z)
+		one.deck_yaw = atan2(spot.x, spot.z + 0.6)
+		LittleAboard.place(one, ship)
+		i += 1
+	_beside(ship.to_global(Vector3(2.6, 2.5, -5.2)), ship.to_global(Vector3(0, 0.75, -0.3)), 42.0)
+	await _show_all(1.4)
+	await _snap("on_deck")
+	p.deck.sit()
+	world.shipyard.riders.erase(HAZEL)
+	_take(ship)

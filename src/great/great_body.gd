@@ -1,12 +1,11 @@
 class_name GreatBody
 extends Node3D
-## One of them, big or small: its parts, and where they go. Somebody else says where the head
+## Her parts, and where they go. Somebody else says where the head
 ## is and which way the body lies (lay), how far the mane is folded, what the eyes do.
 
 const BONES := 44                  # points the body is bent along, the same in the shader
 const NECK := 2.69                 # the body starts this far behind the middle of the head
 const BIG := {"unit": 10.5, "long": 143.0, "thick": [2.4, 3.7, 4.7, 5.0, 5.0, 4.9, 4.7, 4.4, 3.9, 3.2, 2.1, 0.9]}
-const SMALL := {"unit": 0.2, "long": 46.0, "thick": [2.4, 2.9, 3.1, 2.9, 2.4, 1.9, 1.4, 0.8]}
 
 var kind: Dictionary = BIG
 var coarse := false

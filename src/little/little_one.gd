@@ -5,13 +5,16 @@ extends RefCounted
 ##
 ## On land `at` is the ground under its belly, in the water it's the middle of its head.
 
-enum Do { SIT, WALK, SWIM, SLEEP, EAT, CHASE, PEEK, BED, OUT }
+enum Do { SIT, WALK, SWIM, SLEEP, EAT, CHASE, PEEK, BED, OUT, PULL, LIE, CARRY }
 
 const FLOATS := 0.115                # the small ones lie on the water like a duck
 const FAR := 24.0                    # left behind this far, it's simply there again
 const GAME := 3                      # so often it gets hold of a float, and that was a good game
 const BUSY := 28.0
 const HANDS_OFF := 50.0              # seconds until it wants to play again
+const WORDS := 7                     # numbers in one message about where it is
+const STAYS := 240.0                 # and so long it waits where somebody got off its back
+const LYING := 0.42                  # how high it lies on the water, in half heads
 
 var little: Little
 var n := 0
@@ -36,6 +39,13 @@ var peek := {}
 var cool := 6.0
 var shy := 4.0                       # until it comes up to somebody again
 var home := Vector3.INF              # where it stays when it has no nest
+var called := {}                     # somebody whistled: {peer, left}
+var rest := 0.0                      # it stays where it is for a while: somebody just got off
+var deck := 0                        # the ship it stands on, and where on it (LittleAboard)
+var deck_at := Vector3.ZERO
+var deck_yaw := 0.0
+var deck_seen := Vector3.INF
+var left_alone := 0.0                # how long a ship it pulls has had nobody on it
 var _stuck := 0.0
 var _tired := false                  # it's night, and it's on its way to bed
 var _turn := 0.0
@@ -52,7 +62,7 @@ var _asked := Vector2(-1.0, 0.0)     # how grown and with which hat it's built
 
 
 static func fresh(day: int) -> Dictionary:
-	return {"name": "", "hat": "", "found": day, "good": 0.0, "day": 0, "score": 0.0, "days": 0, "ate": 0, "meals": [], "lead": "", "stamps": []}
+	return {"name": "", "hat": "", "found": day, "good": 0.0, "day": 0, "score": 0.0, "days": 0, "ate": 0, "meals": [], "lead": "", "stamps": [], "lies": [], "pulls": 0, "stuck": "", "brings": ""}
 
 
 ## What somebody wrote or an older game kept, made safe.
@@ -76,6 +86,12 @@ static func tidy(raw: Variant) -> Dictionary:
 		for row: Variant in meals.slice(0, LittleCare.BOWL):
 			if row is Array and row.size() == 2 and row[0] is String and row[0].length() < 80 and (row[1] is float or row[1] is int):
 				out.meals.append([row[0], clampf(float(row[1]), 0.0, 1.0)])
+	var spot: Variant = raw.get("lies")
+	if spot is Array and spot.size() == 2 and spot[0] is Vector3 and spot[0].is_finite() and spot[0].length() < 900.0 and spot[1] is float and is_finite(spot[1]):
+		out.lies = [spot[0], wrapf(spot[1], -PI, PI)]
+	out.pulls = maxi(int(raw.get("pulls")), 0) if raw.get("pulls") is int else 0
+	out.stuck = raw.get("stuck") if raw.get("stuck") in LittleHabits.THINGS else ""
+	out.brings = raw.get("brings") if raw.get("brings") is String and LittleHabits.may_bring(raw.get("brings")) else ""
 	var stamps: Variant = raw.get("stamps")
 	if stamps is Array:
 		for s: Variant in stamps.slice(-LittleCare.A_DAY):
@@ -100,6 +116,16 @@ func resize() -> void:
 
 func small() -> bool:
 	return int(record.days) < LittleCare.ASHORE
+
+
+## Long and strong enough for four on its back.
+func carries() -> bool:
+	return int(record.days) >= LittleCare.CARRIES
+
+
+## Lies wherever somebody asks it to, like a jetty.
+func big() -> bool:
+	return int(record.days) >= LittleCare.GROWN
 
 
 ## A good day already, thanks to a meal or a game?
@@ -132,6 +158,11 @@ func think(delta: float) -> void:
 	shy -= delta
 	if doing == Do.OUT:
 		return
+	if little.rides[n].occupied():
+		doing = Do.CARRY                 # whatever anybody asks of it meanwhile
+		return
+	if doing == Do.CARRY:
+		let_down()
 	if small():
 		_ashore(delta)
 	else:
@@ -141,6 +172,7 @@ func think(delta: float) -> void:
 ## Somewhere else at once: it was left behind, or its home has moved.
 func appear(to: Vector3) -> void:
 	at = to
+	deck = 0
 	crumbs.clear()
 	chase = {}
 	peek = {}
@@ -149,6 +181,24 @@ func appear(to: Vector3) -> void:
 	doing = Do.SIT
 	left = 2.0
 	_settle_here()
+
+
+## Where it is when it has been away: under water beside the raft. The same on every computer.
+func home_spot() -> Vector3:
+	var to := little.sea_home if little.sea_home.is_finite() else Vector3(LittleWay.WAYS[n][0].x, 0.0, LittleWay.WAYS[n][0].z)
+	return to + Vector3(little.nest_wide() + 2.5, -3.0, 0).rotated(Vector3.UP, n * 2.1)
+
+
+func come_home() -> void:
+	at = home_spot()
+	seen = Vector3.INF
+	wet = true
+	chase = {}
+	peek = {}
+	speed = 0.0
+	left = 0.0
+	shy = 12.0
+	doing = Do.SWIM
 
 
 ## Is that ground or water?
@@ -315,6 +365,12 @@ func _along(friend: Player, delta: float) -> void:
 	if friend.asleep and ship == null:
 		_to_bed(friend, there, delta)
 		return
+	if LittleAboard.fits(ship):
+		LittleAboard.along(self, friend, ship, delta)
+		return
+	if deck > 0:
+		deck = 0
+		crumbs.clear()
 	if doing == Do.BED or doing == Do.SLEEP:
 		doing = Do.SIT
 	if ship != null:
@@ -485,8 +541,9 @@ func _playing(delta: float) -> bool:
 		var lure := little.lure_for(self)
 		if lure.is_empty():
 			return false
-		chase = {"peer": lure.peer, "at": lure.at, "got": 0, "wait": 0.8, "for": 0.0, "stone": lure.get("stone", false)}
+		chase = {"peer": lure.peer, "at": lure.at, "got": 0, "wait": 0.8, "for": 0.0, "stone": lure.get("stone", false), "light": lure.get("light", false)}
 		peek = {}
+		deck = 0
 		little.chirp(n)
 	doing = Do.CHASE
 	chase.for += delta
@@ -531,17 +588,40 @@ func _at_sea(delta: float) -> void:
 	var middle := little.sea_home
 	if not middle.is_finite():
 		middle = at
-	if not wet or at.distance_to(middle) > 70.0:
-		at = middle + Vector3(shape.h + 5.0, backs_under() - 0.4, 2.0).rotated(Vector3.UP, n * 2.1)
-		wet = true
-		doing = Do.SWIM
-		left = 0.0
+	if not wet:
+		come_home()
+	if int(record.pulls) > 0:
+		if _pulling(delta):
+			return
 	if _playing(delta):
 		return
-	var nest := little.raft()
-	if nest != null and _mealtime(little.sea_bowl(self), delta):
+	if not record.lies.is_empty():
+		_lie_there(record.lies[0], record.lies[1], delta)
 		return
-	if Clock.is_night():
+	if not called.is_empty():
+		called.left -= delta
+		if float(called.left) <= 0.0:
+			called = {}
+		elif called.has("place"):
+			# It lies down along the edge, so one step takes us onto its back.
+			if at.distance_to(called.place[0]) > 42.0:
+				little.come_near(self, little.world.players.get(int(called.peer)))
+			_lie_there(called.place[0], called.place[1], delta)
+			return
+	rest = 0.0 if not called.is_empty() else rest - delta
+	if rest > 0.0:
+		_lie_there(Vector3(at.x, 0.0, at.z), yaw, delta)
+		return
+	if doing == Do.LIE:
+		doing = Do.SWIM
+		left = 0.0
+	if called.is_empty() and Vector2(at.x - middle.x, at.z - middle.z).length() > little.nest_wide() + 30.0 + 5.0 * shape.grown:
+		_homeward(middle, delta)
+		return
+	var nest := little.raft()
+	if nest != null and called.is_empty() and _mealtime(little.sea_bowl(self), delta):
+		return
+	if Clock.is_night() and called.is_empty():
 		_nap(middle, delta)
 		return
 	_tired = false
@@ -555,6 +635,101 @@ func _at_sea(delta: float) -> void:
 		goal = _roam(middle)
 		left = randf_range(9.0, 18.0)
 	_round_the_raft(middle)
+
+
+## Down and away towards its raft. Once nobody sees it any more it's simply there.
+func _homeward(middle: Vector3, delta: float) -> void:
+	left -= delta
+	if doing != Do.SWIM or left < -40.0:
+		doing = Do.SWIM
+		left = 0.0
+	if little.nearest(at, 48.0) == null or left < -30.0:
+		come_home()
+		return
+	var way := Vector3(middle.x - at.x, 0, middle.z - at.z).normalized()
+	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6]:
+		var on := way.rotated(Vector3.UP, turn) * (7.0 + 2.0 * shape.grown)
+		if little.world.terrain.height(at.x + on.x, at.z + on.z) < backs_under() - shape.h * 1.6:
+			way = on
+			break
+	_swim(Vector3(at.x + way.x, minf(at.y, backs_under() - 2.0), at.z + way.z), 5.5 + 0.5 * shape.grown, delta)
+
+
+## On the water, its back dry, for as long as it's asked to.
+func _lie_there(spot: Vector3, toward: float, delta: float) -> void:
+	var to := Vector3(spot.x, shape.h * LYING, spot.z)
+	var far := at.distance_to(to)
+	if far > 60.0 and little.nearest(at, 48.0) == null:
+		at = to
+		yaw = toward
+		far = 0.0
+	if far > 1.0:
+		doing = Do.SWIM
+		_swim(to, 3.0 + shape.grown, delta, far < 5.0 + shape.h)
+		return
+	at = at.lerp(to, 1.0 - exp(-2.0 * delta))
+	yaw = rotate_toward(yaw, toward, 0.7 * delta)
+	heading = Vector3.FORWARD.rotated(Vector3.UP, yaw)
+	pitch = move_toward(pitch, 0.0, delta)
+	speed = 0.0
+	doing = Do.LIE
+
+
+## In front of a ship with a rope round it. False once there's nothing left to pull.
+func _pulling(delta: float) -> bool:
+	var ship: Ship = little.world.shipyard.ships.get(int(record.pulls))
+	left_alone = 0.0 if ship != null and ship.occupied() else left_alone + delta
+	if ship == null or ship.berth != Ship.Berth.FREE or left_alone > 60.0 or not record.lies.is_empty():
+		drop_rope()
+		return false
+	chase = {}
+	var to := LittleTow.spot(self, ship, ship.global_transform)
+	var far := at.distance_to(to.origin)
+	if doing != Do.PULL and far > 3.0:
+		if far > 45.0:
+			at = to.origin + Vector3(0, -4.0, 0)
+		_swim(to.origin, 7.0 + ship.motion.length(), delta, far < 9.0)
+		doing = Do.SWIM
+		return true
+	at = to.origin
+	yaw = atan2(to.basis.z.x, to.basis.z.z)
+	heading = -to.basis.z
+	speed = ship.motion.length()
+	pitch = 0.0
+	doing = Do.PULL
+	return true
+
+
+func drop_rope() -> void:
+	record.pulls = 0
+	left_alone = 0.0
+	doing = Do.SWIM
+	left = 0.0
+	rest = 0.0
+	little.share(n)
+
+
+## Somebody gets on: whatever it was doing can wait.
+func wake_for_ride() -> void:
+	chase = {}
+	peek = {}
+	called = {}
+	rest = 0.0
+	_tired = false
+	doing = Do.CARRY
+
+
+## And the last one got off. It stays there for a while, so whoever went to look at something finds it again.
+func let_down() -> void:
+	heading = Vector3.FORWARD.rotated(Vector3.UP, yaw)
+	speed = 0.0
+	pitch = 0.0
+	left = 0.0
+	rest = STAYS
+	doing = Do.LIE
+	if not record.lies.is_empty() and Vector2(at.x - record.lies[0].x, at.z - record.lies[0].z).length() > 5.0:
+		record.lies = []
+		little.share(n)
 
 
 ## Over to its place in the ring round the raft, and to sleep.
@@ -614,6 +789,10 @@ func _peeking(delta: float) -> bool:
 				shy = 4.0
 				return false
 			peek = {"peer": near.id, "at": spot, "for": 16.0, "swims": false}
+		if near.id == int(called.get("peer", 0)):
+			peek.for = 45.0
+			if at.distance_to(Together.where(near)) > 42.0:
+				little.come_near(self, near)
 	var them: Player = little.world.players.get(peek.peer)
 	# It stays a while from when it's there, and longer when somebody strokes it.
 	peek.for -= delta * (1.0 if peek.has("here") else 0.35)
@@ -629,7 +808,7 @@ func _peeking(delta: float) -> bool:
 	var eyes := PetTarget.eye(them)
 	if peek.swims:
 		var side := Basis(Vector3.UP, them.yaw) * Vector3((1.5 + shape.h * 1.5) * (1.0 if n % 2 else -1.0), 0.2, -0.6)
-		_swim(eyes + side, 2.0 + 0.5 * shape.grown, delta)
+		_swim(eyes + side, 2.0 + 0.5 * shape.grown + 0.2 * at.distance_to(eyes), delta)
 		if speed < 0.7:
 			_face(eyes, delta, 1.6)
 		return true
@@ -639,7 +818,8 @@ func _peeking(delta: float) -> bool:
 			peek.for = -1.0
 			peek.at = at
 			return true
-	var far := _swim(peek.at, 3.0, delta, at.distance_to(peek.at) < 1.5 + shape.h)
+	var gap := at.distance_to(peek.at)
+	var far := _swim(peek.at, 3.0 if gap < 8.0 else 7.0, delta, gap < 1.5 + shape.h)
 	if far < 0.5 + shape.h * 0.5:
 		peek.here = true
 		at = at.lerp(peek.at, 1.0 - exp(-3.0 * delta))
@@ -654,7 +834,8 @@ func _peeking(delta: float) -> bool:
 # ------------------------------------------------------------------ told to the others
 
 func pack(into: PackedFloat32Array) -> void:
-	into.append_array([at.x, at.y, at.z, yaw, pitch, float(int(doing) | int(wet) << 4)])
+	var where := deck_at if deck > 0 else at
+	into.append_array([where.x, where.y, where.z, deck_yaw if deck > 0 else yaw, pitch, float(int(doing) | int(wet) << 4), float(deck)])
 
 
 func hear(from: PackedFloat32Array, i: int) -> void:
@@ -662,8 +843,15 @@ func hear(from: PackedFloat32Array, i: int) -> void:
 	yaw = from[i + 3]
 	pitch = from[i + 4]
 	var bits := int(from[i + 5])
-	doing = clampi(bits & 15, 0, Do.OUT) as Do
+	doing = clampi(bits & 15, 0, Do.CARRY) as Do
 	wet = bits & 16 != 0
+	deck = int(from[i + 6])
+	if deck > 0:
+		deck_at = at
+		deck_yaw = yaw
+		var ship := LittleAboard.ship_of(self)
+		if ship != null:
+			LittleAboard.place(self, ship)
 
 
 # ------------------------------------------------------------------ on screen
@@ -702,6 +890,9 @@ func show(delta: float, cam: Vector3) -> void:
 	if doing == Do.OUT:
 		little.way.show(self, delta)
 		return
+	LittleHabits.dress(self)
+	if doing == Do.CARRY:
+		return                       # LittleRide moves it, before anybody's eyes do
 	var far := cam.distance_to(at)
 	body.visible = far < 170.0
 	if not body.visible:
@@ -714,29 +905,26 @@ func show(delta: float, cam: Vector3) -> void:
 		before = at
 		_place(0.0)
 		body.straighten()
-	var quick := 1.0 - exp(-9.0 * delta)
-	seen = seen.lerp(at, quick)
-	seen_yaw = lerp_angle(seen_yaw, yaw, 1.0 - exp(-8.0 * delta))
+	if doing == Do.PULL and little.tow.draw(self, delta):
+		return
 	seen_pitch = lerpf(seen_pitch, pitch, 1.0 - exp(-6.0 * delta))
-	_pace = lerpf(_pace, (seen - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
-	var asleep := doing in [Do.SLEEP, Do.BED]
-	body.asleep = move_toward(body.asleep, float(asleep), delta * 0.7)
-	var glad := maxf(0.0, 1.0 - (Clock.now - touched) / 2.6) if Clock.now >= touched else 0.0
-	body.purring = move_toward(body.purring, 1.0 if glad > 0.0 or doing == Do.PEEK and _pace < 0.3 and not asleep and little.nearest(at, 4.5 + shape.h) != null else 0.0, delta * 1.5)
-	body.eager = move_toward(body.eager, 0.85 if doing in [Do.PEEK, Do.CHASE] else 0.0, delta * 2.0)
-	body.gape = 0.55 + 0.45 * sin(Clock.now * 11.0) if doing == Do.EAT else move_toward(body.gape, 0.0, delta * 3.0)
-	var dark := Clock.is_night() or seen.y < -12.0
-	body.awake = move_toward(body.awake, (0.5 if asleep else 0.95) * smoothstep(1.7, 2.0, shape.grown) if dark else 0.0, delta * 0.3)
-	body.flare = lerpf(body.flare, (0.2 if wet else 0.35) if asleep else (1.0 if doing == Do.CHASE or glad > 0.0 else LittleModel.COATS[who].flare), 1.0 - exp(-3.0 * delta))
-	_look_about(delta)
+	if not LittleAboard.see(self, delta):
+		seen = seen.lerp(at, 1.0 - exp(-9.0 * delta))
+		seen_yaw = lerp_angle(seen_yaw, yaw, 1.0 - exp(-8.0 * delta))
+		_pace = lerpf(_pace, (seen - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
+	var asleep := doing in [Do.SLEEP, Do.BED] or doing == Do.LIE and Clock.is_night() and touched < Clock.now - 8.0
+	_mood(delta, asleep)
+	var glad := _glad()
 	_place(delta, glad)
 	if wet:
-		if asleep:
+		if doing == Do.SLEEP:
 			_lie_round()
 		else:
 			body.fins = LittleBody.Fins.SWIM
-			body.pace = clampf(_pace / (1.6 + 1.1 * shape.grown), 0.12, 1.0)
+			body.pace = clampf(_pace / (1.6 + 1.1 * shape.grown), 0.12 if doing != Do.LIE else 0.05, 1.0)
 			body.follow(delta)
+			if doing == Do.LIE:
+				body.stretch(delta)
 	elif asleep:
 		body.fins = LittleBody.Fins.TUCK
 		body.rest(-3.1, 0.0, 1.0)
@@ -744,6 +932,42 @@ func show(delta: float, cam: Vector3) -> void:
 		body.fins = LittleBody.Fins.STAND
 		body.pace = 0.35 + 0.5 * minf(_pace, 1.0)
 		body.rest(clampf(angle_difference(seen_yaw, yaw) * 1.4, -1.2, 1.2) + 0.30 * sin(Clock.now * 0.7 + n * 2.0) + 0.25 * sin(_hop), 0.75)
+
+
+func _glad() -> float:
+	return maxf(0.0, 1.0 - (Clock.now - touched) / 2.6) if Clock.now >= touched else 0.0
+
+
+## Its face, its fins and its glow, whatever it's doing.
+func _mood(delta: float, asleep: bool) -> void:
+	body.asleep = move_toward(body.asleep, float(asleep), delta * 0.7)
+	var glad := _glad()
+	body.purring = move_toward(body.purring, 1.0 if glad > 0.0 or doing in [Do.PEEK, Do.LIE] and _pace < 0.3 and not asleep and little.nearest(at, 4.5 + shape.h) != null else 0.0, delta * 1.5)
+	body.eager = move_toward(body.eager, 0.85 if doing in [Do.PEEK, Do.CHASE] else 0.0, delta * 2.0)
+	body.gape = 0.55 + 0.45 * sin(Clock.now * 11.0) if doing == Do.EAT else move_toward(body.gape, 0.0, delta * 3.0)
+	var dark := Clock.is_night() or seen.y < -12.0
+	body.awake = move_toward(body.awake, (0.5 if asleep else 0.95) * smoothstep(1.7, 2.0, shape.grown) if dark else 0.0, delta * 0.3)
+	body.flare = lerpf(body.flare, (0.2 if wet else 0.35) if asleep else (1.0 if doing == Do.CHASE or glad > 0.0 else LittleModel.COATS[who].flare), 1.0 - exp(-3.0 * delta))
+	_look_about(delta)
+
+
+## With somebody on its back, from LittleRide: where its head is and which way it looks.
+func show_carrying(to: Vector3, turn: Basis, going: float, delta: float) -> void:
+	var before := seen
+	seen = to
+	seen_yaw = yaw
+	body.visible = true
+	body.global_transform = Transform3D(turn, to)
+	if not before.is_finite() or before.distance_to(to) > 7.0:
+		body.straighten()
+	_pace = going
+	_mood(delta, false)
+	body.flare = lerpf(0.30, 0.12, smoothstep(2.0, 7.0, going))
+	body.fins = LittleBody.Fins.SWIM if going < 5.5 else LittleBody.Fins.TUCK
+	body.pace = lerpf(0.15, 0.85, clampf(going / 9.0, 0.0, 1.0))
+	if going > 1.5:
+		body.gaze = Vector2.ZERO
+	body.follow(delta, 1.0 if going > 1.0 else 2.5)
 
 
 func _place(delta: float, glad := 0.0) -> void:

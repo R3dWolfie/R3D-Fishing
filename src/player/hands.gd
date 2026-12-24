@@ -128,6 +128,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
+	if player.world.little.riding(self):               # before friends: one of them is always right in front of us
+		return
 	# Friends first: whoever you look at, close enough to touch.
 	if player.world.together.hands(self, delta):
 		return
@@ -183,6 +185,8 @@ func _physics_process(delta: float) -> void:
 	if finds.run():
 		return
 	if CrumpetHands.hands(self):
+		return
+	if aboard and player.world.little.on_deck(self):
 		return
 	if WillowHands.aboard(self) or aboard and player.world.together.gifts.aboard(self, delta):
 		return
@@ -450,6 +454,7 @@ func _ship() -> bool:
 			else:
 				prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
 		if helm:
+			prompt += player.world.little.tow.words(ship)
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
 			elif ship.berth in [Ship.Berth.HELD, Ship.Berth.HUNG] and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:

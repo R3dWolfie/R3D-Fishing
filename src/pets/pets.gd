@@ -193,7 +193,7 @@ func request(key: Vector3i, action: String, item := "", words := "", pane := Vec
 
 @rpc("any_peer", "reliable", "call_local")
 func _request(serial: int, key: Vector3i, action: String, words: String, pane: Vector3) -> void:
-	if not world.hosting or not Net.active or action not in ["pet", "name", "hunt", "take", "recall", "stay", "follow", "unhat"]:
+	if not world.hosting or not Net.active or action not in ["pet", "name", "hunt", "take", "recall", "stay", "follow", "unhat"] + Little.ASKS:
 		return
 	var peer := Net.sender()
 	if serial <= int(_sent.get(peer, 0)):
@@ -601,6 +601,10 @@ func open(key: Vector3i) -> void:
 		_menu.append("follow" if staying else "stay")
 		var words := "Come along" if staying else ("Go home" if pet.kind == "duck" or ours != null and world.little.basket() != null else "Stay here")
 		menu.append({"text": words, "cost": {}})
+	if ours != null:
+		for row: Array in world.little.choices(ours):
+			_menu.append(row[0])
+			menu.append({"text": row[1], "cost": {}})
 	_menu.append_array(["hat", "name"])
 	menu.append({"text": "Hat", "cost": {}})
 	menu.append({"text": "Name and colours" if key.x == PetTarget.SEA else "Name", "cost": {}})

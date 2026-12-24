@@ -3,6 +3,7 @@ extends Bot
 
 const T := preload("res://src/great/great_times.gd")
 const PORT := 24767
+const RAFT := Vector3(34, 0, -64)
 
 var role := ""
 var great: Great
@@ -45,6 +46,36 @@ func _hop(t: float) -> void:
 	await wait(0.3)
 
 
+## Three of them by their raft, so many good days old.
+func _raise(days := [35, 35, 35]) -> void:
+	var l := world.little
+	l.reset()
+	l.stage = 3
+	if l.raft() == null:
+		world.base._add(world.base._next_id, LittleCare.RAFT, Vector3i.ZERO, 0, RAFT, 0.0, {}, false)
+	l.find_nests()
+	l.sea_home = RAFT
+	for i in 3:
+		var one := LittleOne.new(l, i, LittleOne.fresh(8))
+		one.record.days = days[i]
+		one.record.good = 36.0
+		one.record.name = ["Bean", "Pip", ""][i]
+		one.record.hat = ["", "pet_party", ""][i]
+		one.resize()
+		one.at = RAFT + Vector3(9, -3, 0).rotated(Vector3.UP, i * 2.1)
+		one.wet = true
+		l.ones.append(one)
+
+
+## The bodies of the three there are to see, and never one more.
+func _seen() -> Array:
+	return world.little.get_children().filter(func(n: Node) -> bool: return n is LittleBody and n.visible)
+
+
+func _by_the_raft() -> bool:
+	return world.little.ones.size() == 3 and world.little.ones.all(func(one: LittleOne) -> bool: return one.doing != LittleOne.Do.OUT and Vector2(one.at.x - RAFT.x, one.at.z - RAFT.z).length() < 45.0)
+
+
 func _alone() -> void:
 	Net.play_solo()
 	await wait(0.4)
@@ -53,6 +84,7 @@ func _alone() -> void:
 		Net.set_rule(rule[0], rule[1])
 	await _bell()
 	await _the_night()
+	_home_again()
 	await _again()
 	await _in_the_middle()
 	_old_saves()
@@ -63,10 +95,33 @@ func _bell() -> void:
 	await wait(1.2)
 	await _at_bell()
 	check(not great._hangs and great._bell == null and not great.ready(), "a new world has no bell")
-	great.grown = func() -> int: return 3
-	check(not great.ready(), "three grown ones alone aren't enough")
+	# The whole of it out of a saved world: two grown and one nearly, and the lighthouse dark.
+	_raise([35, 35, 34])
+	world.save_world()
+	Net.leave()
+	await wait(0.4)
+	Net.play_solo()
+	await wait(0.6)
+	world.lurker.set_physics_process(false)
+	Net.set_rule("rain", 0.0)
+	check(world.little.ones.size() == 3 and world.little.grown() == 2 and int(great.grown.call()) == 2, "two of three are grown in this world")
 	world.goal.burning = true
-	check(great.ready(), "three and the lighthouse are")
+	await wait(1.3)
+	check(not great.ready() and not great._hangs, "with the lighthouse burning two aren't enough")
+	world.goal.burning = false
+	world.little._morning()
+	await wait(1.3)
+	check(world.little.grown() == 3 and not great.ready() and not great._hangs, "the third one grows overnight, and three alone aren't enough")
+	world.goal.burning = true
+	world.save_world()
+	Net.leave()
+	await wait(0.4)
+	Net.play_solo()
+	await wait(0.6)
+	world.lurker.set_physics_process(false)
+	Net.set_rule("rain", 0.0)
+	check(world.goal.burning and world.little.grown() == 3 and great.ready(), "three and the lighthouse are")
+	await _at_bell()
 	Clock.now = Clock.DAY * (float(Clock.day()) - 1.0 + 0.3)
 	await wait(1.3)
 	check(great._hangs and great._bell != null, "then a bell hangs at the end of the pier")
@@ -118,7 +173,7 @@ func _the_night() -> void:
 	var lamps := {}
 	for lamp: OmniLight3D in world.find_children("*", "OmniLight3D", true, false):
 		lamps[lamp] = lamp.light_cull_mask
-	check(await until(func() -> bool: return great.show_node != null and great.show_node.big.made and great.show_node.small.all(func(b: GreatBody) -> bool: return b.made), 60.0), "everything is made in the background")
+	check(await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 60.0), "everything is made in the background")
 	var rock := ""
 	var lowest := INF
 	var highest := -INF
@@ -129,11 +184,17 @@ func _the_night() -> void:
 	var low_at := ""
 	var next := 0.0
 	var marks := {}
+	var most := 0
+	var apart := 0.0
 	while great.showing() and great.t < T.OVER - 0.5:
 		await get_tree().process_frame
 		if great.t < next or great.show_node == null:
 			continue
 		next += 0.5
+		most = maxi(most, _seen().size())
+		if great.t > T.SMALL_PURR + 3.0 and great.t < T.LAMPS:
+			for one in world.little.ones:
+				apart = maxf(apart, one.body.global_position.distance_to(LittleWay.PLACES[one.n]) if one.body.visible else INF)
 		var found := _in_rock()
 		if found and rock.is_empty():
 			rock = "%.1f s: %s" % [great.t, found]
@@ -157,6 +218,8 @@ func _the_night() -> void:
 			if great.t > row[1] and not marks.has(row[0]):
 				marks[row[0]] = {"scare": Great.scare, "words": Great.words, "calm": Great.calm, "dark": great._dark.size(), "beam": world.scenery.beam.visible, "far": get_viewport().get_camera_3d().far,
 					"fold": great.show_node.big.fold, "sleep": world.base._check_sleep, "hud": main.hud._root.modulate.a}
+	check(most == 3 and apart < 1.2, "the three from the raft lie out there all the while, and nobody twice (%d, %.2f m off)" % [most, apart])
+	check(world.little.ones[1].body.get_node_or_null("PetHat") != null and world.little.ones[0].title() == "Bean", "with their hats and names")
 	check(rock.is_empty(), "no part of it is ever in rock  %s" % rock)
 	check(nearest > 10.0, "over the bay nothing of the head comes lower than %.0f m (%s)" % [nearest, low_at])
 	check(close > 20.0, "no whisker comes nearer than %.0f m to somebody at the end of the pier" % close)
@@ -174,6 +237,10 @@ func _the_night() -> void:
 	check(same and great._dark.is_empty() and world.scenery.beam.visible, "every lamp is as it was")
 	_as_usual()
 	check(great.done, "it's done, once and for all")
+
+
+func _home_again() -> void:
+	check(not world.little.way.on and _by_the_raft() and _seen().size() == 3, "and all three are back at the raft")
 
 
 func _as_usual() -> void:
@@ -224,6 +291,7 @@ func _in_the_middle() -> void:
 	world.save_world()
 	var data: Dictionary = FileAccess.open(World.world_path(Save.world_slot), FileAccess.READ).get_var()
 	check(data.great.done == false, "saved in the middle it can be rung again")
+	check(world.little.way.on and data.little.ones.all(func(row: Dictionary) -> bool: return row.at.distance_to(RAFT) < 20.0), "and the three are kept by their raft")
 	Settings.now.shake = 0.0
 	Settings.now.captions = true
 	Net.leave()
@@ -232,6 +300,7 @@ func _in_the_middle() -> void:
 	Net.play_solo()
 	await wait(0.6)
 	check(not great.showing() and not great.done and me().camera.far == 900.0, "and the world opens as usual")
+	check(not world.little.way.on and _by_the_raft(), "with the three at home")
 
 
 func _old_saves() -> void:
@@ -244,7 +313,7 @@ func _old_saves() -> void:
 func _cheap() -> void:
 	great.reset()
 	great.start()
-	await until(func() -> bool: return great.show_node != null and great.show_node.big.made and great.show_node.small.all(func(b: GreatBody) -> bool: return b.made), 30.0)
+	await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 30.0)
 	for t: float in [T.FAR + 10.0, T.FAN + 8.0]:
 		await _hop(t)
 		great.set_process(false)
@@ -279,11 +348,21 @@ func _cheap() -> void:
 # ------------------------------------------------------------------ two of them
 
 func _host() -> void:
+	# A world where it's time, saved and opened again for others.
+	Net.play_solo()
+	await wait(0.4)
+	_raise()
+	world.goal.burning = true
+	_night()
+	world.save_world()
+	Net.leave()
+	await wait(0.4)
 	Net.settings.port = coop_port(PORT)
 	check(Net.host({"port": coop_port(PORT)}) == "", "host opens")
 	world.lurker.set_physics_process(false)
 	Net.set_rule("rain", 0.0)
-	great.open_for_tests = true
+	await wait(1.5)
+	check(great.ready() and great._hangs and _by_the_raft(), "the saved world has three grown ones, a lighthouse that burns, and a bell")
 	_night()
 	me().teleport(Vector3(0, 6, 8))
 	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "guest is in")
@@ -291,12 +370,14 @@ func _host() -> void:
 	check(await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 60.0), "and is made")
 	great._state.rpc(Clock.now - T.LEAN, false, true)
 	check(await until(func() -> bool: return world.players.size() == 1, 40.0), "the guest goes away in the middle")
-	check(great.showing(), "it goes on for the host")
+	check(great.showing() and world.little.way.on and _seen().size() == 3, "it goes on for the host, with all three")
 	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "and comes back")
 	await wait(4.0)
 	great._state.rpc(Clock.now - T.OVER + 1.5, false, true)
 	check(await until(func() -> bool: return not great.showing(), 10.0), "it ends")
 	check(great.done and Great.calm == 0.0, "and is done")
+	await wait(1.0)
+	check(_by_the_raft() and _seen().size() == 3, "the three are back at the raft")
 	await until(func() -> bool: return world.players.size() == 1, 40.0)
 	check(great._known.values().any(func(row: Array) -> bool: return row[0] == "Hazel"), "the world knows who was here")
 	check(great.missing(1).contains("Hazel isn't here tonight"), "and would say so: %s" % great.missing(1))
@@ -323,14 +404,17 @@ func _guest() -> void:
 	await tap("interact")
 	check(await until(func() -> bool: return great.showing(), 5.0), "asked, then rung")
 	check(await until(func() -> bool: return great.show_node != null and great.t > T.LEAN, 60.0), "it runs here")
+	check(world.little.way.there() and _seen().size() == 3 and world.little.ones.all(func(one: LittleOne) -> bool: return one.body.global_position.distance_to(LittleWay.PLACES[one.n]) < 1.2), "the three from the raft are out there")
 	check(absf(great.t - (Clock.now - great.began)) < 0.5, "at the same second as the host (%.2f off)" % (great.t - (Clock.now - great.began)))
 	Net.leave()
 	await wait(1.0)
-	check(great.show_node == null and Great.calm == 0.0, "left: nothing stays")
+	check(great.show_node == null and Great.calm == 0.0 and _seen().is_empty(), "left: nothing stays")
 	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "back again")
 	check(await until(func() -> bool: return Net.active and great.showing() and great.t > T.LEAN, 20.0), "and right in the middle of it (%.0f s)" % great.t)
+	check(await until(func() -> bool: return world.little.way.there() and _seen().size() == 3, 5.0), "and so are the three")
 	check(await until(func() -> bool: return not great.showing(), 30.0), "it ends here too")
-	await wait(0.3)
+	await wait(1.0)
+	check(_by_the_raft() and _seen().size() == 3, "they're at the raft again")
 	check(great.done and great.show_node == null and Great.words == 1.0 and Mood.night_held == 0.0, "and all is as usual")
 	Net.leave()
 	await wait(0.5)

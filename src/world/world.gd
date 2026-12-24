@@ -155,6 +155,7 @@ func _ready() -> void:
 	great.name = "Great"
 	great.world = self
 	add_child(great)
+	great.grown = little.grown
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -690,6 +691,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 	CocoWalk.tie_down(p)
 	crumpet.tie_down(p)
+	little.tie_down(p)
 	if hosting and multiplayer.get_peers().size() > 1:
 		_other_player_state.rpc(peer, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 

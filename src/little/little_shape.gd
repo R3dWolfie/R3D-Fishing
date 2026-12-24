@@ -126,3 +126,8 @@ func eyes() -> Array:
 ## Where the lowest point is under the middle line, for lying down. `s` below 0 is the head.
 func under(s: float) -> float:
 	return -at(PI * 0.5 + maxf(s, 0.0) * back / h, -PI * 0.5).y
+
+
+## And the highest over it.
+func top(s: float) -> float:
+	return at(PI * 0.5 + maxf(s, 0.0) / h, PI * 0.5).y

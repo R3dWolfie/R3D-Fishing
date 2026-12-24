@@ -282,7 +282,9 @@ if [ "${2%%:*}" = little ]; then
 		run_little night,stripes,trench,trench_scary
 		run_little bucket,net,pot,sink,boat,basket,line,own_bed
 		run_little float,hats,raft,cushion,warm,harbour,asleep
-		run_little own_peek,own_nest,window,out
+		run_little own_peek,own_nest,window
+		run_little ride,ride_eyes,ride_under,ride_leap,jetty
+		run_little tow,tow_deep,stuck,brings,light,on_deck
 	else
 		run_little "${2#little:}"
 	fi

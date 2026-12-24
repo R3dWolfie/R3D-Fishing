@@ -7,7 +7,7 @@ How to look after the three of them, once they live with you. They belong to the
 Look at one and press **E** to pet it. **Right mouse** has the choices.
 
 - **Name** writes its name. Nobody has named it before you.
-- **Come along**, and **Stay here** or **Go home**. A small one goes where you go: up the stairs and into the water, and it swims beside your ship. At night it climbs on your bed.
+- **Come along**, and **Stay here** or **Go home**. A small one goes where you go: up the stairs, into the water, onto a ship. At night it climbs on your bed.
 - **Hat** says how to put one on. **X** takes it off again. They wear the same hats as other pets.
 
 ![Three on a bed](little/bed.webp)
@@ -59,12 +59,37 @@ The big ones swim round their raft by day and sleep round it at night. Stand at 
 
 ![One comes up to have a look](little/peek.webp)
 
+## Big enough to help
+
+**H** whistles for them. The nearest one that can carry you comes over and lies down along the edge where you stand. In the water it swims up beside you.
+
+| Good days | What it does with you |
+|---|---|
+| 3 | Pulls the Willow and the Coconut, half as fast again |
+| 13 | Carries four on its back, up to eight as it grows. There's air under water for all of them, and for a diver beside it |
+| 35 | Lies where you ask it to, like a jetty |
+
+**Riding.** Look at its back and press **E** to climb on, and **E** to get off. Whoever sits in front steers with the keys of a ship: **W A S D**, **Space** up, **Ctrl** down, **Shift** faster. Space with some speed goes over the waves. Everybody looks round as they like. When the one in front gets off, somebody behind presses **W** and moves up. At 6 m it goes 60 m deep, grown it goes 110 m. Where you get off it waits for a while, so you find it again.
+
+![Four on its back](little/ride.webp)
+
+**Pulling.** At the helm of the Willow or the wheel of the Coconut, **H** whistles for one with a rope. It swims in front and you steer as always. **H** again, and it lets go. It also does when you dock.
+
+**Lying.** Right mouse on a grown one, **Lie here**, and it lies along the pier until you send it off with **Swim about**. You can sit on it, fish from it and play music on it.
+
+**Other things they do**
+
+- A lamp on the water at night is something to chase, too.
+- After a good day one of them may turn up with something in its mouth. **E** takes it.
+- Now and then one has its head stuck in a bucket, a crab pot or a swim ring. **E** pulls it off, and that's a good day.
+
 ## How it works
 
 - `Little` (`src/little/little.gd`) keeps them: who lives here, the basket, the raft and what became of it. The host decides everything and saves it with the world (`state["little"]`).
 - `LittleCare` has the numbers and the words: what each one likes, good days, sizes, prices. `todays_fish` is the only place that says which fish count as today's.
 - `LittleOne` is one of them. On the host it has a mind of its own, everybody else hears where it is.
 - `LittleNest` builds the basket, the bowls and the raft. `LittleHands` is what **E** and the mouse do. Petting, feeding, names and hats go the same way as for all pets (`Pets`, `PetTarget`, `PetPayments`).
+- `LittleRide` is the back of a big one. It's a `Ship` that isn't in the shipyard's list, so whatever works for people aboard works on it. Whoever sits in front moves it on their own computer, the host checks every step. `LittleTow` is the rope, `LittleSpots` looks for room in the water, `LittleHabits` is what they get stuck in and what they bring.
 - `LittleShape` and `LittleModel` make the body from a few rows of numbers for any size in between, `LittleBody` bends it. The shaders are `shaders/little_*`.
 
-Tests: `tools/test.sh little`, and `--coop` with a guest. Pictures: `tools/shots.sh /folder little`, or some of them: `little:basket,warm,peek`. Its sounds: `tools/make_little_sounds.py`.
+Tests: `tools/test.sh little`, and `--coop` with a guest. Pictures: `tools/shots.sh /folder little`, or some of them: `little:basket,ride,tow`. Its sounds: `tools/make_little_sounds.py`.

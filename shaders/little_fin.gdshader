@@ -7,12 +7,13 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 uniform bool loose = false;                  // a fin on its own node doesn't bend with the body
 uniform float fierce = 0.0;
 uniform float ember = 0.0;
+uniform float combed = 0.0;                  // the comb down its back lies flat, 0 to 1, where somebody sits
 varying vec3 where;
 varying flat float kind;
 
 void vertex() {
 	kind = UV2.x;
-	VERTEX += CUSTOM1.xyz * (1.0 - flare);
+	VERTEX += CUSTOM1.xyz * (kind > 1.5 && kind < 2.5 ? max(1.0 - flare, 1.72 * combed) : 1.0 - flare);
 	VERTEX += CUSTOM0.xyz * sin(drift - CUSTOM0.w) * flutter;
 	if (kind > 4.5) {
 		VERTEX += hang * UV.y * UV.y;

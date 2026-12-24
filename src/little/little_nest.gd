@@ -12,6 +12,7 @@ const LINEN := Color("fbf0dc")
 const LOG := Color("b98a5c")
 const ROPE := Color("e6d6ae")
 const STONE := Color("7a5a5e")
+const FLOAT := Color("e98b6d")
 const EMBER := Color("ffb066")
 const CUSHION := Color("5fa3a0")
 const PILLOWS := [[Color("fbf0dc"), Color("e98b6d")], [Color("e98b6d"), Color("fbf0dc")], [Color("f2c46f"), Color("fbf0dc")]]
@@ -172,7 +173,18 @@ static func _stage(k: MeshKit, stage: int) -> void:
 		for i in 5:
 			var a := s - 1.02 + i * 0.51
 			var foot := Vector3(sin(a), 0, cos(a)) * 3.78
-			k.rod(foot + Vector3.DOWN * 1.3, foot + Vector3.UP * 0.74, 0.115, 0.10, 9, LOG.darkened(0.18))
+			# Each post stands in a fat cork float, and a round stone on a rope keeps it upright.
+			k.rod(foot + Vector3.DOWN * 0.05, foot + Vector3.UP * 0.74, 0.115, 0.10, 9, LOG.darkened(0.18))
+			k.blob(foot + Vector3.UP * 0.12, Vector3(0.36, 0.23, 0.36), FLOAT, 8, 16)
+			k.hoop(foot + Vector3.UP * 0.15, 0.352, 0.034, LINEN, Basis.IDENTITY, 20, 6)
+			var hang := foot + Vector3.DOWN * 0.08
+			for j in 6:
+				var sway := Vector3(0.05 * sin(i * 2.1 + j), 0, 0.05 * cos(i * 1.3 + j))
+				var to_ := foot + Vector3.DOWN * (0.45 + 0.36 * j) + sway
+				k.rod(hang, to_, 0.022, 0.022, 6, ROPE.darkened(0.15))
+				hang = to_
+			k.blob(hang + Vector3.DOWN * 0.15, Vector3(0.23, 0.18, 0.21), STONE.darkened(0.1), 7, 12)
+			k.hoop(hang + Vector3.DOWN * 0.13, 0.215, 0.026, ROPE.darkened(0.2), Basis(Vector3.UP, i) * Basis(Vector3.RIGHT, PI * 0.5), 14, 5)
 			k.blob(foot + Vector3.UP * 0.76, Vector3(0.125, 0.075, 0.125), ROPE, 5, 9)
 			if i < 4:
 				var b := s - 1.02 + (i + 1) * 0.51

@@ -23,6 +23,7 @@ var fins := Fins.SWIM
 var pace := 0.3                     # 0 to 1, how hard the tail works
 var fierce := 0.0                   # wide awake and in no mood to play
 var ember := 0.0                    # its coat keeps its colour in the dark
+var carrying := 0.0              # 1: somebody sits on it, so its comb lies flat and its tail is steadier
 var hold := false                   # for pictures: nothing moves by itself
 var open_eyes := -1.0               # for one kind of look, below 0 it decides itself
 
@@ -34,6 +35,7 @@ var _eyes := MeshInstance3D.new()
 var _sides: Array[MeshInstance3D] = []
 var _mats: Array[ShaderMaterial] = []
 var _beat := 0.0
+var _wag := 0.0
 var _drift := 0.0
 var _blink := 2.0
 var _shut := 0.0
@@ -151,7 +153,7 @@ func straighten() -> void:
 
 
 ## The body comes after the head, each piece where the one before it was.
-func follow(delta: float) -> void:
+func follow(delta: float, straighter := 1.0) -> void:
 	var at := global_transform
 	_points[0] = at * Vector3(0, 0, _from())
 	var way := at.basis.z.normalized()
@@ -160,14 +162,22 @@ func follow(delta: float) -> void:
 		var off := _points[i] - _points[i - 1]
 		off = off.normalized() if off.length_squared() > 1e-8 else way
 		# Never round a corner sharper than its own belly allows.
-		var most := 0.34 if i > 2 else 0.22
+		var most := (0.34 if i > 2 else 0.22) * lerpf(1.0, 0.55, carrying)
 		var turn := way.angle_to(off)
 		if turn > most:
 			var round_ := way.cross(off)
 			off = way.rotated(round_.normalized(), most) if round_.length_squared() > 1e-6 else way
-		off = off.lerp(way, stiff * 0.35).normalized()
+		off = off.lerp(way, minf(stiff * 0.35 * straighter, 1.0)).normalized()
 		_points[i] = _points[i - 1] + off * _step
 		way = off
+	_send()
+
+
+## Slowly out into one line behind its head, for lying along something.
+func stretch(delta: float) -> void:
+	var at := global_transform
+	for i in BONES:
+		_points[i] = _points[i].lerp(at * Vector3(0, 0, _from() + _step * i), 1.0 - exp(-1.1 * delta))
 	_send()
 
 
@@ -230,6 +240,23 @@ func spot(t: float) -> Vector3:
 	return _points[i].lerp(_points[i + 1], f - i)
 
 
+## On its back, `s` metres behind the middle of its head: where the skin is, up away from it, and
+## -Z towards the head. The same sums as in shaders/little_bend.gdshaderinc.
+func on_back(s: float) -> Transform3D:
+	var along := clampf((s - _from()) / (_to() - _from()), 0.0, 1.0)
+	var f := along * (BONES - 1)
+	var last := mini(int(f), BONES - 2)
+	var right := global_basis.x.normalized()
+	var back := global_basis.z.normalized()
+	for i in last + 1:
+		back = (_points[i + 1] - _points[i]).normalized()
+		right = (right - back * right.dot(back)).normalized()
+	var up := back.cross(right)
+	var at := _points[last].lerp(_points[last + 1], f - last)
+	at += right * sin(_beat - along * 4.4) * _wag * along * along
+	return Transform3D(Basis(right, up, back), at + up * shape.top(s))
+
+
 func _process(delta: float) -> void:
 	if _sewing >= 0 and WorkerThreadPool.is_task_completed(_sewing):
 		_unpick()
@@ -246,19 +273,20 @@ func _process(delta: float) -> void:
 	_mats[0].set_shader_parameter("breath", breath)
 	_mats[0].set_shader_parameter("gape", gape)
 	_mats[0].set_shader_parameter("purr", purring)
-	var wag := shape.long * lerpf(0.035, 0.105, pace) * (1.0 - asleep)
+	_wag = shape.long * lerpf(0.035, 0.105, pace) * (1.0 - asleep) * lerpf(1.0, 0.42, carrying)
 	# Water takes the red out of everything. A little of their own keeps them orange down there.
 	var own := maxf(ember, 0.13 * smoothstep(0.5, 4.0, -global_position.y))
 	for i in 4:
 		var mat := _mats[i]
 		mat.set_shader_parameter("alight", awake)
 		mat.set_shader_parameter("beat", _beat)
-		mat.set_shader_parameter("wag", wag)
+		mat.set_shader_parameter("wag", _wag)
 		mat.set_shader_parameter("drift", _drift)
 		mat.set_shader_parameter("flare", clampf(flare + 0.06 * sin(_drift * 0.7), 0.0, 1.1))
 		mat.set_shader_parameter("flutter", lerpf(1.0, 0.35, asleep))
 		mat.set_shader_parameter("fierce", fierce)
 		mat.set_shader_parameter("ember", own)
+	_mats[1].set_shader_parameter("combed", carrying)
 	for i in 2:
 		var s := i * 2.0 - 1.0
 		var row := sin(_beat * 0.5 + 0.6 * s * (1.0 - pace))

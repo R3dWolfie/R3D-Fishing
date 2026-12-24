@@ -12,6 +12,7 @@ const SIZES := [0, 3, 13, 35]            # good days until each size
 const SMALL := [0.0, 0.12, 0.42]         # the first days, while it still fits on a bed
 const ASHORE := 3                        # from here on it lives in the water
 const GROWN := 35
+const CARRIES := 13                       # good days until four can sit on its back
 const STEPS := 2                         # a morning can catch up on one day
 const A_DAY := 4                         # and in a real day it grows at most this often
 const REAL_DAY := 86400.0

@@ -77,11 +77,15 @@ static func nest(h: Hands, little: Little, p: Base.Piece) -> bool:
 # ------------------------------------------------------------------ one of them
 
 ## From PetHands, when one of them is what we look at.
-static func one(ph: PetHands, n: int, surface: Vector3) -> bool:
+static func one(ph: PetHands, n: int, surface: Vector3, behind := 0.0) -> bool:
 	var h := ph.hands
 	var who := h.player
 	var little := who.world.little
 	var it := little.ones[n]
+	if _helps(h, it):
+		return true
+	if it.carries() and behind > it.shape.h * 0.9:
+		return _climb(h, little.rides[n], it)
 	var key := Vector3i(PetTarget.LITTLE, n, 0)
 	var pet := little.target(key)
 	var item := who.held_item if who.held == "item" else ""
@@ -124,4 +128,73 @@ static func one(ph: PetHands, n: int, surface: Vector3) -> bool:
 		h._say(who.world.pets.request(key, "feed" if feed else "dress", item, "", surface))
 	elif Controls.tapped("take_down") and hat:
 		h._say(who.world.pets.request(key, "unhat") if Save.room_for({hat: 1}) else "Your pack is full")
+	return true
+
+
+## It's stuck in something, or it holds something out to us.
+static func _helps(h: Hands, it: LittleOne) -> bool:
+	var action := "unstick" if it.record.stuck != "" else ("take" if it.record.brings != "" else "")
+	if action == "":
+		return false
+	h.prompt = LittleHabits.STUCK[it.record.stuck] if action == "unstick" else "%s holds something out\nE  Take the %s" % [_called(it), Items.name_of(it.record.brings).to_lower()]
+	h.keys = ""
+	if Controls.tapped("interact"):
+		if action == "take" and not Save.room_for({it.record.brings: 1}):
+			h._say("Your pack is full")
+			return true
+		h.player.swing()
+		h._say(LittleHabits.FREED[it.record.stuck] if action == "unstick" else "")
+		h.player.world.pets.request(Vector3i(PetTarget.LITTLE, it.n, 0), action)
+	return true
+
+
+## Its back, behind the fins round its neck.
+static func _climb(h: Hands, ride: LittleRide, it: LittleOne) -> bool:
+	var who := h.player
+	if int(it.record.pulls) > 0:
+		h.prompt = "%s has a rope round it" % _called(it)
+	elif ride.seat_free() < 0:
+		h.prompt = "%s has no more room on its back" % _called(it)
+	else:
+		h.prompt = "E  Climb on"
+		if Controls.tapped("interact"):
+			ride.little.ride(it.n, "on")
+	if who.held in ["hand", "rod"]:
+		h.prompt += "    RMB  Choices"
+		h.keys = h.keys.replace("    RMB  Rods", "")
+		if Controls.tapped("pick_piece"):
+			who.world.pets.open(Vector3i(PetTarget.LITTLE, it.n, 0))
+	return true
+
+
+## We sit on one: off with E, and in front the keys every ship has.
+static func riding(h: Hands, ride: LittleRide) -> bool:
+	var who := h.player
+	var seat := ride.rider(who.id)
+	var it := ride.one()
+	var fishing := who.angler.state != Angler.State.IDLE
+	if h.prompt.is_empty() and not fishing:
+		h.prompt = "E  Get off"
+	if seat > 0 and who.world.play.hands(h, h.get_physics_process_delta_time()):
+		return true
+	if fishing and ride.can_fish(seat):
+		h.keys = h._held_keys()
+	elif seat == 0:
+		h.keys = "W A S D  Swim    Space  Up    Ctrl  Down    Shift  Faster"
+	elif ride.crew[0] == 0:
+		h.keys = "W  Sit in front"
+		if Controls.held("forward") and h._cooldown <= 0.0:
+			h._cooldown = 0.5
+			ride.little.ride(it.n, "front")
+	else:
+		h.keys = h._held_keys() if ride.can_fish(seat) and who.held == "rod" else ""
+	if Controls.tapped("lamp") and seat == 0:
+		who.lamp = not who.lamp
+		Sfx.play("click", -6.0)
+	if who.held == "item" and Controls.tapped("reel"):
+		who.eat_held()
+	if Controls.tapped("interact") and not fishing:
+		ride.little.ride(it.n, "off")
+	elif Controls.tapped("pick_piece") and not fishing:
+		who.world.pets.open(Vector3i(PetTarget.LITTLE, it.n, 0))
 	return true

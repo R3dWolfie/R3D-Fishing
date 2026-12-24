@@ -19,7 +19,7 @@ static var breath := 0.0           # a warm wind from the north
 
 var world: World
 var open_for_tests := false        # hangs the bell up without waiting for anything
-var grown := func() -> int: return 0         # how many of the three little ones are grown: to be connected
+var grown := func() -> int: return 0         # how many of the three little ones are grown, World connects it
 var began := -1.0                  # world time when the bell was rung
 var done := false
 var t := -1.0
@@ -113,7 +113,7 @@ func showing() -> bool:
 	return began >= 0.0
 
 
-## Is this world ready for it? Connected to the little ones and the lighthouse later on.
+## Is this world ready for it? All three are grown and the lighthouse burns.
 func ready() -> bool:
 	return open_for_tests or int(grown.call()) >= 3 and world.goal.burning
 

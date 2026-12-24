@@ -6,23 +6,13 @@ extends Node3D
 const T := preload("res://src/great/great_times.gd")
 const PIER := Vector3(0.0, Scenery.DECK, Scenery.PIER_END)
 const NEAR := 130.0                # she looks at whoever is this close to the pier's end
-const PLACES := [Vector3(-6.4, 0.55, -76.0), Vector3(2.4, 0.60, -82.0), Vector3(9.4, 0.50, -77.0)]
-## From both sides of the pier and out past its end, with their backs out of the water. They dip
-## once and come up where they stay.
-const WAYS := [
-	[Vector3(-36, -4.4, -61), Vector3(-25, -2.7, -57), Vector3(-15, -0.5, -55), Vector3(-7.5, 0.22, -57.5), Vector3(-5.2, 0.30, -63.5), Vector3(-5.8, -2.6, -68.6), Vector3(-6.3, -2.5, -73.4), Vector3(-6.4, 0.55, -76)],
-	[Vector3(-24, -13, -73), Vector3(-15, -8, -71), Vector3(-7, -2.6, -69), Vector3(-1.5, 0.15, -70), Vector3(2.0, 0.34, -73), Vector3(2.7, -2.6, -75.4), Vector3(2.5, -2.5, -79.6), Vector3(2.4, 0.60, -82)],
-	[Vector3(42, -4.6, -59), Vector3(30, -2.7, -56), Vector3(19, -0.5, -55), Vector3(10, 0.22, -57.5), Vector3(7.8, 0.30, -64), Vector3(8.6, -2.6, -69.6), Vector3(9.2, -2.5, -74.6), Vector3(9.4, 0.50, -77)],
-]
 const ORDER := [3, 9, 2, 8, 1, 10, 4, 7, 0, 11, 5, 6]        # which eye opens when
 
 var world: World
 var big := GreatBody.new(GreatBody.BIG)
-var small: Array[GreatBody] = []
 var t := 0.0
 var _far: GreatPath                # along the horizon
 var _near: GreatPath               # up, over and down to the pier
-var _small_paths: Array[GreatPath] = []
 var _gaze := Vector3(0, 0, -70)
 var _head := Transform3D.IDENTITY
 var _sound: GreatSound
@@ -35,14 +25,6 @@ func _ready() -> void:
 	big.mirror = not low
 	add_child(big)
 	big.hide()
-	for i in 3:
-		var one := GreatBody.new(GreatBody.SMALL)
-		one.coarse = true
-		one.name = "Small%d" % i
-		one.hide()
-		add_child(one)
-		small.append(one)
-		_small_paths.append(GreatPath.new(WAYS[i], 0.35))
 	_far = GreatPath.new(_horizon())
 	_near = GreatPath.new([Vector3(-900, -140, 420), Vector3(-880, -140, 180), Vector3(-790, -140, -80), Vector3(-660, -140, -290), Vector3(-500, -120, -440), Vector3(-372, -50, -535), Vector3(-270, 100, -560), Vector3(-160, -50, -590),
 		Vector3(20, -135, -610), Vector3(190, -140, -585), Vector3(290, -90, -505), Vector3(268, 130, -500), Vector3(160, 250, -430), Vector3(50, 130, -294), Vector3(-4, 62, -147)])
@@ -60,7 +42,7 @@ static func _horizon() -> Array:
 
 
 func _process(delta: float) -> void:
-	if big.ready_to_show() and small.all(func(b: GreatBody) -> bool: return b.ready_to_show()):
+	if big.ready_to_show():
 		step(delta)
 
 
@@ -78,50 +60,21 @@ func _air() -> void:
 	var wet := world.mood.depth > 0.0
 	var low := env.fog_light_color.srgb_to_linear()
 	var high := low if wet else (env.sky.sky_material as ProceduralSkyMaterial).sky_top_color.srgb_to_linear()
-	for body: GreatBody in [big] + small:
-		body.tell("haze", env.fog_density if wet else lerpf(0.00115, 0.00065, T.between(t, T.FAR_OUT, T.RISE, T.LEAN, T.FAN)))
-		body.tell("haze_low", Vector3(low.r, low.g, low.b))
-		body.tell("haze_high", Vector3(high.r, high.g, high.b))
+	big.tell("haze", env.fog_density if wet else lerpf(0.00115, 0.00065, T.between(t, T.FAR_OUT, T.RISE, T.LEAN, T.FAN)))
+	big.tell("haze_low", Vector3(low.r, low.g, low.b))
+	big.tell("haze_high", Vector3(high.r, high.g, high.b))
 
 
 # ------------------------------------------------------------------ the three
 
+## They're the ones from the raft, and LittleWay moves them. Here is only what they do tonight.
 func _three() -> void:
-	for i in 3:
-		var body := small[i]
-		var path := _small_paths[i]
-		var go := T.ease(t, T.SMALL_OUT + i * 1.1 - 3.0, T.SMALL_PURR + 0.5 + i * 0.8)
-		var sunk := T.ease(t, T.LAMPS + 1.0 + i * 0.7, T.OVER - 1.0 + i * 0.4)
-		go *= 1.0 - 0.17 * sunk
-		body.visible = go > 0.001 and sunk < 0.999
-		if not body.visible:
-			continue
-		var far := lerpf(8.0, path.length(), go)
-		var at := path.at(far)
-		var here := Ocean.height(at.x, at.z)
-		var lift := Vector3(0, here - 5.0 * sunk * sunk, 0)
-		var way := path.way(minf(far, path.length() - 0.5))
-		var up := path.up(far)
-		# At rest they look up at her, and before that at the horizon.
-		var spot := Vector3(-30, 6, -500).lerp(_head.origin, T.ease(t, T.RISE + 2.0, T.EYES)) if big.visible else Vector3(-30, 4, -400)
-		var aim := (spot - at).normalized()
-		var most := 0.55 * smoothstep(0.96, 1.0, go)
-		way = way.slerp(aim, most).normalized()
-		way = way.rotated(Vector3.UP, 0.05 * sin(t * 0.5 + i * 2.0))
-		var head := Transform3D(Basis.looking_at(way, up if absf(way.dot(up)) < 0.98 else Vector3.UP), at + lift + Vector3(0, 0.05 * sin(t * 0.9 + i), 0))
-		var calm := smoothstep(0.9, 1.0, go)
-		body.lay(head, func(s: float) -> Array:
-			var p := path.at(far - s)
-			p += Vector3(0.20 * sin(s * 0.9 - t * 1.6 + i), 0.10 * sin(s * 1.1 - t * 1.3), 0) * smoothstep(0.0, 4.0, s) * (1.0 - 0.4 * calm)
-			return [p + lift, path.up(far - s)])
-		var purring := T.between(t, T.SMALL_PURR, T.SMALL_PURR + 2.5, T.HUSH - 1.5, T.HUSH) + 0.9 * T.between(t, T.SMALL_LOOK, T.SMALL_LOOK + 3.0, T.LEAVE, T.LEAVE + 6.0)
-		body.lit = 0.45 + 0.55 * purring
-		body.fold = 0.95 - 0.95 * T.ease(t, T.SMALL_PURR - 1.0 + i * 0.6, T.SMALL_PURR + 2.0 + i * 0.6) + 0.5 * T.between(t, T.HUSH, T.HUSH + 2.0, T.FAN, T.FAN + 4.0)
-		for k in 12:
-			body.lids[k] = 0.22 + 0.78 * _blink(t * 1.3 + i * 1.7 + (k % 6) * 0.05, 5.3)
-		body.tell("purr", purring)
-		body.look_at_spot(spot)
-		body.show_state(t)
+	var way := world.little.way
+	# At rest they look up at her, and before that at the horizon.
+	way.look = Vector3(-30, 6, -500).lerp(_head.origin, T.ease(t, T.RISE + 2.0, T.EYES)) if big.visible else Vector3(-30, 4, -400)
+	way.purr = T.between(t, T.SMALL_PURR, T.SMALL_PURR + 2.5, T.HUSH - 1.5, T.HUSH) + 0.9 * T.between(t, T.SMALL_LOOK, T.SMALL_LOOK + 3.0, T.LEAVE, T.LEAVE + 6.0)
+	way.glow = 0.70 + 0.30 * way.purr            # once the lamps are out, their stripes are the only light in the bay
+	way.open = 0.05 + 0.95 * T.ease(t, T.SMALL_PURR - 1.0, T.SMALL_PURR + 2.5) - 0.5 * T.between(t, T.HUSH, T.HUSH + 2.0, T.FAN, T.FAN + 4.0)
 
 
 ## 0 open, 1 shut, once in every `every` seconds.
@@ -242,7 +195,7 @@ func _come(delta: float) -> void:
 func _what_she_sees(delta: float) -> Vector3:
 	var want := PIER + Vector3(0, 1, -6)
 	if t > T.SMALL_LOOK and t < T.BREATH:
-		want = PLACES[mini(int((t - T.SMALL_LOOK) / 2.0), 2)]
+		want = LittleWay.PLACES[mini(int((t - T.SMALL_LOOK) / 2.0), 2)]
 	elif t > T.EACH and t < T.BLINK:
 		var close := near_ones()
 		if not close.is_empty():
