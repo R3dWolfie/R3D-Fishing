@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -113,6 +113,28 @@ if [ "${2%%:*}" = cafe ]; then
 		run_cafe first,pieces,ideas,serving,play_guest,play_board,play_pass,play_sign,play_till,play_hire
 	else
 		run_cafe "${2#cafe:}"
+	fi
+	exit 0
+fi
+if [ "${2%%:*}" = stock ]; then
+	# How a restaurant gets its food: fishers, the market boat, the wanted board: tools/shots.sh /folder stock[:pier,rain]
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	run_stock() {
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/stock_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$1" >"$tmp/log" 2>&1 || { cat "$tmp/log"; return 1; }
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then return 1; fi
+	}
+	if [ "$2" = stock ]; then
+		run_stock pier,nap,rain,proud,bucket,walk,two,dusk,chair,jetty,pool
+		run_stock boat,goods,seller,coming,beach,board,friend,busy
+		run_stock things,spice,play_buy,play_spice,play_board,play_bring,play_hire,play_look,play_sign,ideas,log
+	else
+		run_stock "${2#stock:}"
 	fi
 	exit 0
 fi

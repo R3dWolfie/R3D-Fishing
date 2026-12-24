@@ -211,6 +211,7 @@ static func _static_init() -> void:
 	SubFittings.install(LIST)
 	SeaPower.install(LIST)
 	LIST.merge(CafeData.ITEMS)
+	StockData.install(LIST)                 # rods for helpers, and spice from the market boat
 	NightCards.install(LIST)                # picture cards of the night places, and their globe
 	Present.install(LIST)
 	for id: String in Baits.LIST:

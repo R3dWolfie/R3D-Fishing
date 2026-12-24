@@ -373,6 +373,8 @@ func _pick_way(s: CafeSite, seat: Dictionary) -> Dictionary:
 
 
 func _berth_free(dock: Vector3) -> bool:
+	if cafe.stock.market.lies_at(dock, 3.4):
+		return false
 	for v: Dictionary in cafe.visits.values():
 		if v.way.has("dock") and dock.distance_squared_to(v.way.dock) < 3.6 ** 2:
 			return false
@@ -694,7 +696,7 @@ func _hearts(v: Dictionary, s: CafeSite) -> int:
 		n += 1.6
 	elif taste.tags.any(func(tag: String) -> bool: return tag in CafeMenu.tags(v.dish)):
 		n += 0.8
-	n += 0.6 * float(not String(v.trim).is_empty())
+	n += 0.6 * float(not String(v.trim).is_empty()) + (StockData.SPICE_HEARTS if v.trim == StockData.SPICE else 0.0)
 	n += 0.4 * float(v.hello) + 0.4 * float(v.greeted)
 	n += clampf((s.comforts.size() if s != null else 0) / 8.0, 0.0, 1.0) * 0.9
 	n += [0.3, 0.0, -0.4][Cafe.price_level(rec, v.dish)]

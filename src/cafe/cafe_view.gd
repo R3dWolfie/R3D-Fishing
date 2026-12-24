@@ -210,6 +210,9 @@ func _set_plate(root: Node3D, item: String, trim: String) -> Node3D:
 func _garnish(root: Node3D, trim: String) -> void:
 	if trim.is_empty():
 		return
+	if trim == StockData.SPICE:
+		_drawn(root, StockLooks.pinch())
+		return
 	var m := _drawn(root, KitchenLooks.ingredient_mesh(trim) if Cookbook.fresh(trim) else Items.mesh_of(trim))
 	_fit_mesh(m, 0.13)
 	m.position += Vector3(0.085, 0.075, 0.055)
@@ -514,7 +517,7 @@ func _at_work(actor: NeighbourActor, crew: Dictionary, _delta: float) -> void:
 		_gear[crew.home] = row
 	if not _aprons.has(crew.home):
 		_aprons[crew.home] = true
-		c.dress(CafePeople.apron(crew.who))
+		c.dress(CafePeople.apron(crew.who, crew.job))
 	var state := "%s %s %s" % [crew.job, crew.act, crew.carry]
 	if row.state != state:
 		row.state = state

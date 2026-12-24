@@ -6,7 +6,7 @@ extends RefCounted
 const GUEST_REACH := 4.6
 const TIGHT := 0.945                # how straight you look at somebody
 const STARS := "★"
-const ASKS := {"serve": "serve", "cook": "cook", "clear": "clear tables", "greet": "greet guests"}
+const ASKS := {"serve": "serve", "cook": "cook", "clear": "clear tables", "greet": "greet guests", "fish": "fish"}
 
 var cafe: Cafe
 var page := 0                       # of the guest book
@@ -88,6 +88,8 @@ func _plate_for(p: Player, dish: String) -> String:
 func people(h: Hands) -> bool:
 	tail = ""
 	var p := h.player
+	if cafe.stock.hands.market(h):
+		return true
 	if p.swimming or cafe.places.is_empty():
 		return false
 	if _hiring(h):
@@ -195,8 +197,8 @@ func _hiring(h: Hands) -> bool:
 		var row := cafe.staff.row_of(home)
 		var works := cafe.staff.place_of(home)
 		if not row.is_empty():
-			tail = "\n%s here, %s, $%d a day" % [CafeWords.JOB_NAMES[row.job], CafeStaff.LEVEL_WORDS[CafeStaff.level(row)], CafeStaff.wage(row)]
-		if job.is_empty() or row.get("job", "") == job:
+			tail = "\n%s here, %s, $%d a day" % [CafeWords.JOB_NAMES[row.job], CafeStaff.LEVEL_WORDS[CafeStaff.level(row)], CafeStaff.wage(row)] + cafe.stock.hands.about(home)
+		if job.is_empty() or row.get("tool", "") == p.held_item:
 			return false
 		var id := works if works > 0 else _nearest(actor.position)
 		if id == 0:
@@ -247,6 +249,8 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 			_icebox(h, p)
 		CafeData.TANK:
 			h.prompt = "They work here. Nobody in it is on the menu"
+		StockData.BOARD:
+			cafe.stock.hands.board(h, p)
 		CafeData.LANTERN:
 			return false
 	return true
@@ -280,7 +284,7 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 	elif rec.open and not cafe.guests.open_now() and int(rec.served) > 0:
 		h.prompt += "\n" + CafeGuests.ASLEEP
 	elif int(rec.served) > 0:
-		h.prompt += "\n" + standing(rec)
+		h.prompt += "\n" + standing(rec) + cafe.stock.hands.sign_line(p.id, rec, s)
 	if int(rec.served) > 0:
 		h.keys = "RMB  Give it a name"
 		if Controls.tapped("pick_piece"):

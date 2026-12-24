@@ -87,12 +87,46 @@ Five plates are at home in a restaurant:
 | a prep pan | cook what's ordered, from your chests |
 | a dish cloth | clear the tables |
 | a hand bell | greet guests and call boats in |
+| a little rod or a long rod | fish for the kitchen, see [Stocking up](#stocking-up) |
 
 They put on an apron and come when the sign says open. They get better with practice. At night they're paid from the till, $12 to $24 a day, and go home. **About work** in a talk thanks them or lets them go, and you get the tray back.
 
 With somebody who cooks and somebody who serves, the place looks after itself while you fish. It's always better when you're there: more guests come, and they tip twice as much when you serve.
 
 The same idea brings a **long stove** for two cooks and an **icebox** that takes fish straight from your box. The tray, the cloth and the bell work in your own paws too: two plates at once, a whole table in one go, and the next boat a bit sooner.
+
+### Stocking up
+
+![Two neighbours fishing off the end of the pier](restaurant/fishers.webp)
+
+Catch it yourself, and it's the best there is. When you have no time for that, three things fill the icebox. They come with **Helping paws**, apart from the market boat, which finds you by itself.
+
+**Somebody with a rod.** Make a **little rod** (2 wood, 1 rope) at the workbench, hold it out to a neighbour who lives with you, and click. They look for a place by the water, sit down with a bucket, cast, nod off, and pull something out now and then. When the bucket is full they carry it to the icebox, where the fish lie cleaned. A **long rod** (2 planks, 3 copper, 2 rope) reaches grumpfish and beadles. Hand it over and you get the little one back.
+
+![A leaf keeps the rain off](restaurant/leaf.webp)
+
+- They like a chair behind a **rod holder** best, so put one where you'd like them to sit. After that the end of the pier, the edge of a deck, and a beach. Under the sea it's a pool in the floor.
+- They bring what lives there: six to eight fish a day, more as they get better. When the kitchen is out of something they have, they don't wait for a full bucket. Rare fish and the shop's wish of the day stay yours to catch.
+- When they can't find a place, or the icebox is full, they say so, and the sign says it too.
+- Pike, Reed and Brine have a talent for it.
+
+**The market boat.**
+
+![Basil's market boat at the pier](restaurant/market.webp)
+
+Once a few guests have eaten at your place, Basil rows over most mornings, ties up where guests do, rings a bell and stays until noon. What lies on the boat is for sale: some of what today's menu lacks, something of the season, a jar of **sunset spice** that nobody else has, and always lemons. Look at a thing and press **E**, or hold it for more. It costs more than growing or catching it, but a dish made from market goods still earns a little. The fish come cleaned, for the pan.
+
+A pinch of the spice over plates on the pass, and guests love them a heart more.
+
+**The wanted board.**
+
+![Notes with pictures, how many, and what the till pays](restaurant/wanted.webp)
+
+Put it up near the sign. It writes down by itself what the menu needs and the icebox and chests round the stove are short of. Whoever brings something presses **E** at the board, straight from the pack or the tackle box: it goes in the icebox, and the till pays about half more than the shop, for dear fish $12 more. So one of you can fish while the other cooks. If the till is empty, the coins come with the next guest.
+
+Click it with a thing in your paws to pin up a note of your own, and **X** takes one off. Now and then, whoever is away reads a line at the side of the screen: "The kitchen needs 3 mussels".
+
+They know about each other. A fisher looks at the board before casting, the market boat brings some of what's on it, and the sign has a line for the kitchen: "Enough for today", or "Short of mussels and lemon".
 
 ![The same place in glass rooms under the sea](restaurant/under.webp)
 
@@ -112,8 +146,11 @@ Measured with the tests' bot over one day of 14 minutes, every dish three stars,
 | With two shells | about $69 | 20 guests |
 | With five shells | about $100 | 25 to 28 guests, too many to cook for alone |
 | Two shells, you're away | about $26 | 13 guests, one cook and one to serve, after wages |
+| The same with a fisher, two of three dishes fish | about $21 | 11 guests, three wages, and all the fish were brought for you |
 
 An island story pays $20 to $25 once, a fish wish somewhat more than the shop.
+
+A fisher brings six to eight fish a day, worth $50 to $85 on plates, for $12 to $24. You catch that in two or three minutes. The fish come cleaned, so they can't be sold. A dish made only from market goods earns $4 to $24 more than they cost. What the wanted board pays comes out of the till, so no coin is made by it.
 
 
 ## How it works
@@ -122,5 +159,8 @@ Code is in `src/cafe/`. The host runs every restaurant four times a second: `caf
 
 Plates, coins, parcels and tools change hands through the kitchen's own receipts, so a refused or repeated request never costs anything. The till adds up what each player has had from it in this world, and the player's pack keeps the same number. Only the difference is paid. Without a till, each part is paid out at once.
 
+Where the food comes from is in files that start with `stock`, and the restaurant only knows `stock.gd`. A fisher (`stock_fisher.gd`) is one message for each cast, with the times of the bite and the pull in it, so everybody sees the same fish at the same moment and a late joiner lands in the middle of it. `stock_spots.gd` finds the places to sit, once after something was built. The market boat (`stock_market.gd`) has one stock for everybody, and what it costs leaves the purse in the same step as the thing goes in the pack. The wanted board (`stock_board.gd`) never makes money: what it pays is taken from the shares in the till. It remembers what left the kitchen's chests without being cooked, so carrying a tomato from the icebox to the board and back earns nothing, and it doesn't take cleaned fish at all.
+
+- `flock /tmp/r3d-fishing-coop.lock tools/test.sh stock` tests the fisher, the board and the market boat, alone and with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant stock:two,boat` takes the pictures.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cafe` plays somebody new from the shop to the first paid guest and counts presses, windows and words, then runs every part alone, and then a host and a guest. `--solo` leaves out the pair.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant cafe` takes the pictures. `cafe:evening,board` takes some of them.

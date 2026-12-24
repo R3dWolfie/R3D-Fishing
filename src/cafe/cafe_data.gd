@@ -9,7 +9,7 @@ const PASS := "cafe_pass"
 const ICEBOX := "cafe_icebox"
 const LANTERN := "cafe_lantern"
 const TANK := "cafe_tank"
-const KINDS := [SIGN, BOARD, PASS, ICEBOX, LANTERN, TANK]
+const KINDS := [SIGN, BOARD, PASS, ICEBOX, LANTERN, TANK, StockData.BOARD]
 
 const TRAY := "cafe_tray"
 const CLOTH := "cafe_cloth"
@@ -39,7 +39,7 @@ const EARNED := {"cafe_pass": 1, "cafe_board": 2, "cafe_lantern": 3, "cafe_tank"
 const IDEAS := {
 	"cafe": {"name": "A restaurant", "price": 60, "branch": "Home", "card": Vector2i(2, 3), "pieces": ["cafe_sign"],
 		"about": "Guests come by boat to eat what you cook", "tip": "Put the restaurant sign by a table. It tells you the rest"},
-	"cafe_help": {"name": "Helping paws", "price": 240, "needs": "cafe", "branch": "Home", "card": Vector2i(3, 3), "pieces": ["cafe_icebox", "long_stove"], "recipes": ["cafe_tray", "cafe_cloth", "cafe_bell"],
+	"cafe_help": {"name": "Helping paws", "price": 240, "needs": "cafe", "branch": "Home", "card": Vector2i(3, 3), "pieces": ["cafe_icebox", "long_stove", "cafe_wanted"], "recipes": ["cafe_tray", "cafe_cloth", "cafe_bell", "helper_rod", "helper_rod_long"],
 		"about": "Neighbours can work in your restaurant", "tip": "Make a serving tray and hold it out to a neighbour who lives with you"},
 }
 
@@ -62,7 +62,7 @@ const REACH := 16.0                 # how far from its sign a restaurant goes
 const HIGH := 6.0                   # and up or down
 const NAME_MOST := 26
 const DISH_MOST := 28
-const LANES := ["pass", "guest", "gift", "trim", "hire", "slab"]
+const LANES := ["pass", "guest", "gift", "trim", "hire", "slab"] + StockData.LANES
 
 ## Hearts it takes for each shell. The first guest always brings the first one.
 const SHELLS := [0, 1, 20, 90, 240, 460]
@@ -93,7 +93,7 @@ const LIGHTS_OUT := 0.80            # and everybody has gone home by now
 
 ## A sprig, slice or flower that goes on a plate before it's served.
 const TRIMS := ["lemon", "kale", "cherry", "radish", "sea_salt", "daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender",
-	"peachbloom", "plum_bell", "honey_spire", "glowcap", "kettle_mint", "sea_grape", "sea_berry"]
+	"peachbloom", "plum_bell", "honey_spire", "glowcap", "kettle_mint", "sea_grape", "sea_berry", StockData.SPICE]
 
 
 ## Only whole numbers for worlds with a name.

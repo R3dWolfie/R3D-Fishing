@@ -1183,6 +1183,7 @@ func _pull(want: Dictionary, at: Vector3) -> bool:
 			var n := mini(have, left)
 			if n > 0:
 				p.data.items[id] = have - n
+				world.cafe.stock.board.used(p.id, id, n)
 				if have == n:
 					p.data.items.erase(id)
 				left -= n

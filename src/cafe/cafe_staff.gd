@@ -4,7 +4,7 @@ extends RefCounted
 ## job: they put on an apron, walk, carry, cook on the real stove and wipe real tables. The host
 ## gives each one the next thing to do; the walking is the neighbours' own.
 
-const JOBS := {CafeData.TRAY: "serve", Cookbook.PREP_PAN: "cook", CafeData.CLOTH: "clear", CafeData.BELL: "greet"}
+const JOBS := {CafeData.TRAY: "serve", Cookbook.PREP_PAN: "cook", CafeData.CLOTH: "clear", CafeData.BELL: "greet", StockData.ROD: StockData.JOB, StockData.LONG_ROD: StockData.JOB}
 const MOST := 5
 const LEVELS := [0, 8, 26, 70]
 const LEVEL_WORDS := ["learning", "handy", "good at it", "a natural"]
@@ -55,7 +55,7 @@ static func level(row: Dictionary) -> int:
 	for i in LEVELS.size():
 		if xp >= int(LEVELS[i]):
 			n = i
-	if CafePeople.TALENTS.get(row.get("who", ""), "") == row.get("job", ""):
+	if CafePeople.TALENTS.get(row.get("who", ""), "") == row.get("job", "") or row.get("job", "") == StockData.JOB and StockFisher.talent(row.get("who", "")):
 		n += 1
 	return mini(n, LEVELS.size() - 1)
 
@@ -103,19 +103,23 @@ func hire(peer: int, id: int, home: int, item: String, reply: Dictionary) -> Str
 		return "%s is off to bed. Ask in the morning" % name_
 	if record.at.distance_to(cafe.world.base.pieces[id].pos) > COMMUTE:
 		return "That's too far for %s to walk every day" % name_
+	if job == StockData.JOB and CafeStock.aboard(id):
+		return CafeStock.NOT_ABOARD
 	var s := cafe.site(id)
 	if s == null or s.counter == null:
-		return "Build a pass first. That's where helpers bring and fetch plates"
+		return "Build a pass first. That's where helpers bring and fetch plates" if job != StockData.JOB else "Build a pass first. Helpers are paid from its till"
 	var works := place_of(home)
 	if works > 0 and works != id:
 		return "%s works at %s" % [name_, Cafe.called(cafe.places[works])]
 	var row: Dictionary = rec.staff.get(home, {})
 	if row.is_empty() and rec.staff.size() >= MOST:
 		return "The kitchen's full of paws already"
-	if row.get("job", "") == job:
+	if row.get("tool", "") == item:          # a better rod is still the same job
 		return "%s has one of those already" % name_
 	if not row.is_empty():
 		reply.give = row.tool                 # the old thing comes back
+		if job != StockData.JOB:
+			cafe.stock.fisher.leaves(id, row)
 	else:
 		row = {"who": who, "xp": {}, "owed": 0, "thanked": 0, "since": Clock.day(), "worked": 0}
 	row.job = job
@@ -126,8 +130,8 @@ func hire(peer: int, id: int, home: int, item: String, reply: Dictionary) -> Str
 		rec.owner_name = Net.name_of(peer).left(16)
 	crew.erase(home)
 	_rested.erase(home)
-	var gifted: bool = CafePeople.TALENTS.get(who, "") == job
-	cafe._says.rpc(0, home, CafeWords.TALENT[job] if gifted else CafeWords.YES[job])
+	var gifted: bool = CafePeople.TALENTS.get(who, "") == job or job == StockData.JOB and StockFisher.talent(who)
+	cafe._says.rpc(0, home, StockData.YES_LONG if item == StockData.LONG_ROD else (CafeWords.TALENT[job] if gifted else CafeWords.YES[job]))
 	cafe.tell(id)
 	return ""
 
@@ -139,6 +143,7 @@ func let_go(peer: int, home: int) -> void:
 	var rec: Dictionary = cafe.places[id]
 	var row: Dictionary = rec.staff[home]
 	_pay_one(rec, row, true)
+	cafe.stock.fisher.leaves(id, row)
 	rec.staff.erase(home)
 	_end_shift(home)
 	cafe.world.base._give.rpc_id(peer, {row.tool: 1})
@@ -193,6 +198,7 @@ func talk_about(talk: NeighbourTalk, peer: int, home: int, action: String, sessi
 func _gone(id: int, home: int) -> void:
 	var rec: Dictionary = cafe.places[id]
 	var tool: String = rec.staff[home].tool
+	cafe.stock.fisher.leaves(id, rec.staff[home])
 	rec.returns[tool] = int(rec.returns.get(tool, 0)) + 1
 	rec.staff.erase(home)
 	crew.erase(home)
@@ -292,7 +298,7 @@ func send_to(peer: int) -> void:
 
 func view_of(c: Dictionary) -> Dictionary:
 	var row: Dictionary = cafe.places[c.place].staff.get(c.home, {}) if cafe.places.has(c.place) else {}
-	return {"home": c.home, "place": c.place, "who": c.who, "job": c.job, "carry": c.carry, "act": c.act, "level": level(row), "wage": wage(row)}
+	return {"home": c.home, "place": c.place, "who": c.who, "job": c.job, "carry": c.carry, "act": c.act, "level": level(row), "wage": wage(row), "line": c.get("line", {})}
 
 
 func _tell(c: Dictionary) -> void:
@@ -387,7 +393,7 @@ func _drop_task(c: Dictionary) -> void:
 ## Somebody talks to them: stop and turn round, then go on with what they were doing.
 func pause(home: int, to: Vector3) -> void:
 	var c: Dictionary = crew.get(home, {})
-	if c.is_empty():
+	if c.is_empty() or cafe.stock.fisher.stays(c):
 		return
 	var plan: Dictionary = cafe.world.neighbours.homes[home].plan
 	if not c.has("resume"):
@@ -420,6 +426,7 @@ func _work(c: Dictionary, delta: float) -> void:
 		"clear": _clear(c, s)
 		"greet": _greet(c, s)
 		"cook": _cook(c, s)
+		StockData.JOB: cafe.stock.fisher.work(c, s, delta)
 
 
 ## Waiting for something to do: at their post, looking at the room.

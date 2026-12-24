@@ -36,7 +36,7 @@ The world keeps its neighbours, their houses and the plans you've learned. Heart
 
 ## Working with you
 
-If you have [a restaurant](RESTAURANT.md#neighbours-who-work-with-you), hold out a serving tray, a prep pan, a dish cloth or a hand bell to a neighbour and they work there: serve, cook, clear or greet. Each is good at something. They're paid from the till, go home at night, and still have time to talk. Neighbours who don't work there come to eat now and then.
+If you have [a restaurant](RESTAURANT.md#neighbours-who-work-with-you), hold out a serving tray, a prep pan, a dish cloth, a hand bell or a little rod to a neighbour and they work there: serve, cook, clear, greet or fish. Each is good at something. They're paid from the till, go home at night, and still have time to talk. Neighbours who don't work there come to eat now and then.
 
 | Good at | Who |
 |---|---|
@@ -44,6 +44,7 @@ If you have [a restaurant](RESTAURANT.md#neighbours-who-work-with-you), hold out
 | Serving | Brisk, Stamp, Sol, Vesper |
 | Clearing | Reed, Tansy, Dew, Dune, Briar |
 | Greeting | Kip, Nell, Wisp |
+| Fishing | Pike, Reed, Brine |
 
 ## Visits by boat
 

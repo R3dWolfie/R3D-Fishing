@@ -154,6 +154,7 @@ static func _static_init() -> void:
 	LIST.merge(GrowShelf.PIECES)
 	LIST.merge(SeaAnimals.PIECES)
 	LIST.merge(CafeData.PIECES)
+	LIST.merge(StockData.PIECES)
 	LIST.merge(CoupleThings.pieces())
 	LIST.merge(ReefHome.PIECES)
 	LIST.merge(NightCards.pieces())
@@ -165,7 +166,7 @@ static func _static_init() -> void:
 const PLUMP := ["bed", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
 	"bookshelf", "chest", "kitchen", "tall_clock", "trophy", "trophy_hung", "parts_shelf", "workbench", "solder_bench", "winder", "spool", "printer",
 	"printer_head", "lathe", "lathe_work", "sewing", "fence", "petal_lamp", "shell_lamp", "spark_jar", "stove", "long_stove", "oven",
-	"cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "heart_jar",
+	"cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar",
 	"music_box", "hand_crank", "spark_bank", "garden_pump", "purl_chime", "marm_kettle", "wick_globe", "moth_seat", "tuck_bench", "walnut_pool"]
 const TABS := ["Structure", "Docks", "Deck", "Reef", "Work", "Garden", "Home", "Power"]
 

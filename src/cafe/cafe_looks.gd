@@ -58,7 +58,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"cafe_lantern_fish":
 			_lantern_fish(k)
 		_:
-			return false
+			return StockLooks.build(k, kind)
 	return true
 
 
@@ -72,7 +72,7 @@ static func item(k: MeshKit, id: String) -> bool:
 		CafeData.BELL:
 			_hand_bell(k, Vector3(0, -0.12, 0), 1.0)
 		_:
-			return false
+			return StockLooks.item(k, id)
 	return true
 
 
@@ -547,6 +547,8 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			base._mesh(root, Pieces.plain("cafe_lantern_post"))
 			base._wind_mesh(p, base._mesh(root, Pieces.plain("cafe_lantern_fish"), Scenery.moving(Scenery.Motion.HANG, 1.93)))
 			base._block(body, Vector3(0, 1.0, 0), Vector3(0.18, 2.0, 0.18))
+		StockData.BOARD:
+			StockLooks.furnish(base, p, root, body)
 		CafeData.TANK:
 			base._mesh(root, Pieces.plain(p.kind))
 			var glass := base._mesh(root, tank_glass(), base._tank_glass)

@@ -177,6 +177,7 @@ func _exchange(id: int, action: String, lane: String, item: String, spot: int, s
 	journal[actor] = reply
 	if reply.why.is_empty():
 		base._tell(p)
+		base.world.cafe.stock.board.cooked(p, action, lane, item, reply)
 	_receipt.rpc_id(peer, base.world.isles.world_id, reply)
 
 
@@ -312,6 +313,8 @@ func _complete(world_key: String, reply: Dictionary) -> void:
 		Sfx.play("eat", -4.0)
 		if reply.get("company", false):
 			_shared_meal()
+	if why.is_empty():
+		base.world.cafe.stock.answered(reply)      # coins for the market boat leave with the same save
 	_save_pack()
 
 

@@ -130,6 +130,35 @@ if [ "$name" = cafe ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = stock ]; then
+	# How a restaurant gets its food: a hired fisher, the market boat, the wanted board. Part by part, then two players: tools/test.sh stock [--solo|--coop]
+	run_stock() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/stock.tscn -- --save="$tmp/$log.json" --role="$role" --sync="$tmp" $part >"$tmp/$log.log" 2>&1 </dev/null
+	}
+	bad=0
+	logs=
+	if [ "${1:-}" != --coop ]; then
+		for part in things words spots fisher trouble two pool keeps board circle till market market_day beach market_trade together; do
+			log=$part; part=--part=$part; logs="$logs $log"
+			run_stock solo --fixed-fps 60 || bad=1
+		done
+	fi
+	part=
+	if [ "${1:-}" != --solo ]; then
+		log=host; run_stock host & host=$!
+		log=guest; run_stock guest || bad=1
+		wait "$host" || bad=1
+		logs="$logs host guest"
+	fi
+	for log in $logs; do
+		echo "== stock, $log"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$log.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = together ]; then
 	# Alone, then a host, a guest, and a third who joins halfway.
 	run_together() {

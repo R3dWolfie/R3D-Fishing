@@ -23,6 +23,7 @@ var guests := CafeGuests.new()
 var staff := CafeStaff.new()
 var hands := CafeHands.new()
 var view := CafeView.new()
+var stock := CafeStock.new()        # the fisher, the market boat, the wanted board: src/cafe/stock*.gd
 
 var places := {}
 var visits := {}
@@ -48,6 +49,9 @@ func _ready() -> void:
 	view.cafe = self
 	view.name = "View"
 	add_child(view)
+	stock.cafe = self
+	stock.name = "Stock"
+	add_child(stock)
 	Net.left.connect(func(peer: int, _who: String) -> void: _asked.erase(peer))
 
 
@@ -67,6 +71,7 @@ func reset() -> void:
 	staff.reset()
 	hands.reset()
 	view.reset()
+	stock.reset()
 	CafeMenu.forget()
 
 
@@ -130,7 +135,7 @@ static func called(rec: Dictionary) -> String:
 
 static func fresh() -> Dictionary:
 	return {"name": "", "open": false, "owner": "", "owner_name": "", "menu": [], "hearts": 0.0, "served": 0,
-		"share": {}, "book": {}, "staff": {}, "today": day_sheet(), "last": {}, "recent": [], "returns": {}, "shut": "", "wait": 4.0}
+		"share": {}, "book": {}, "staff": {}, "today": day_sheet(), "last": {}, "recent": [], "returns": {}, "shut": "", "wait": 4.0, "wanted": [], "debt": {}}
 
 
 static func day_sheet() -> Dictionary:
@@ -198,7 +203,7 @@ func save_state() -> Dictionary:
 	var kept := {}
 	for id: int in places:
 		kept[id] = _kept(id)
-	return {"places": kept, "away": away, "earned": earned}
+	return {"places": kept, "away": away, "earned": earned, "stock": stock.save_state()}
 
 
 ## Guests on their way aren't saved, but what they owe is.
@@ -222,6 +227,7 @@ func load_state(data: Dictionary) -> void:
 		rec.merge(kept[id], true)
 		rec.menu = rec.menu.filter(func(line: Dictionary) -> bool: return CafeMenu.exists(line.get("dish", "")))
 		places[id] = rec
+	stock.load_state(data.get("stock", {}))
 	staff.woke()
 
 
@@ -236,13 +242,14 @@ func send_to(peer: int) -> void:
 		_boat.rpc_id(peer, id, boats[id])
 	staff.send_to(peer)
 	view.send_trays(peer)
+	stock.send_to(peer)
 	pay_out(peer)
 
 
 func public(id: int) -> Dictionary:
 	var rec: Dictionary = places[id]
 	var out := {}
-	for key: String in ["name", "open", "owner", "owner_name", "menu", "hearts", "served", "share", "book", "today", "last", "shut", "returns", "staff"]:
+	for key: String in ["name", "open", "owner", "owner_name", "menu", "hearts", "served", "share", "book", "today", "last", "shut", "returns", "staff", "wanted", "debt"]:
 		out[key] = rec[key]
 	return out
 
@@ -312,6 +319,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick = STEP
 	_mind_signs()
+	stock.tick(STEP)                  # before a till without a pass is emptied: it pays for what people brought
 	for id: int in places:
 		_mind_day(id)
 		_pocket(id)
@@ -408,6 +416,7 @@ func add_up(id: int) -> void:
 	var line := "%s today: %s, $%d in" % [title(rec), "%d guest%s" % [t.guests, "" if int(t.guests) == 1 else "s"], int(t["in"]) + int(t.tips)]
 	if int(t.wages) > 0:
 		line += ", and $%d went to your helpers" % t.wages
+	line += stock.board.day_words(t)
 	var at: Vector3 = world.base.pieces[id].pos if world.base.pieces.has(id) else Vector3.INF
 	for peer: int in world.players:
 		var p: Player = world.players[peer]
@@ -472,14 +481,14 @@ func take_till(peer: int, id: int) -> String:
 	return ""
 
 
-func pay_out(peer: int) -> void:
+func pay_out(peer: int, from := "from your guests") -> void:
 	var total := int(earned.get(key_of(peer), 0))
 	if total > 0:
-		_pay.rpc_id(peer, world.isles.world_id, total)
+		_pay.rpc_id(peer, world.isles.world_id, total, from)
 
 
 @rpc("authority", "reliable", "call_local")
-func _pay(world_key: String, total: int) -> void:
+func _pay(world_key: String, total: int, from := "from your guests") -> void:
 	var had := int(Save.cafe_paid.get(world_key, 0))
 	if had > total:
 		# This world was put back to an earlier day. Say so once, so new money counts from here.
@@ -492,7 +501,7 @@ func _pay(world_key: String, total: int) -> void:
 	Save.touch()
 	base_store()
 	Sfx.play("coin", -4.0)
-	world.base.said.emit("$%d from your guests" % (total - had))
+	world.base.said.emit("$%d %s" % [total - had, from])
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -552,6 +561,8 @@ func _line(rec: Dictionary, data: Dictionary) -> int:
 
 
 func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> String:
+	if what in ["pin", "unpin", "greet"]:
+		return stock.act(peer, who, id, what, data)
 	var rec: Dictionary = places.get(id, {})
 	var s := site(id)
 	if rec.is_empty() or s == null:
@@ -762,6 +773,8 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 	var who: Player = world.players.get(peer)
 	if who == null or p == null or who.sitting or who.frozen or who.asleep:
 		return false
+	if lane in StockData.LANES:
+		return stock.near(who, p, lane, spot)
 	match lane:
 		"pass", "trim", "slab":
 			return p.kind == CafeData.PASS and _by(who, p.pos + Vector3.UP)
@@ -776,6 +789,8 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 
 ## And here the exchange happens. Returns why not, or "".
 func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary, fish: Dictionary) -> String:
+	if lane in StockData.LANES:
+		return stock.apply(peer, p, action, lane, item, spot, reply, fish)
 	var who: Player = world.players[peer]
 	var trayed := who.held_item == CafeData.TRAY
 	if action == "serve" and who.held_item != item and not trayed:

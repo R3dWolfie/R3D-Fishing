@@ -172,6 +172,7 @@ func _ready() -> void:
 	world.base.said.connect(func(t: String) -> void: note(t, _long_enough(t, 2.2)))
 	world.base.tidy.said_away.connect(func(t: String) -> void: feed(t))
 	world.cafe.told.connect(func(t: String) -> void: note(t, 6.5))
+	world.cafe.stock.side.connect(func(t: String) -> void: feed(t))
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))

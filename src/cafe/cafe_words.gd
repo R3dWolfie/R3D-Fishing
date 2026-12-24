@@ -100,18 +100,20 @@ static func gift(who: String, rng: RandomNumberGenerator) -> String:
 
 # ------------------------------------------------------------------ people who work with you
 
-const JOB_NAMES := {"serve": "Serves", "cook": "Cooks", "clear": "Clears tables", "greet": "Greets guests"}
+const JOB_NAMES := {"serve": "Serves", "cook": "Cooks", "clear": "Clears tables", "greet": "Greets guests", "fish": "Fishes"}
 const YES := {
 	"serve": "A tray. I'll carry the plates.",
 	"cook": "A pan of my own. All right.",
 	"clear": "I'll keep the tables shiny.",
 	"greet": "A bell. I'll be loud and kind.",
+	"fish": StockData.YES,
 }
 const TALENT := {
 	"serve": "I never spill. You'll see.",
 	"cook": "Cooking. Now you're talking.",
 	"clear": "I do love a clean table.",
 	"greet": "Hello is my best word.",
+	"fish": StockData.TALENT,
 }
 const DONE := ["Good day's work. Sleep well.", "Same again tomorrow.", "Good crowd. My ears are tired."]
 const UNPAID := "The till was a bit short. Your helpers don't mind waiting"
