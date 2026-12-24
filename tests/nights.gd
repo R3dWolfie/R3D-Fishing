@@ -633,7 +633,7 @@ const SEEN := "nights_seen"
 
 func _host() -> void:
 	Save.player_name = "Hazel"
-	check(Net.host({"port": PORT, "rules": {"free_ideas": true, "rain": 0.0, "hunger": 0.0, "thirst": 0.0}}).is_empty(), "opened a world for two")
+	check(Net.host({"port": coop_port(PORT), "rules": {"free_ideas": true, "rain": 0.0, "hunger": 0.0, "thirst": 0.0}}).is_empty(), "opened a world for two")
 	world.lurker.set_physics_process(false)
 	Clock.now = NightPlaces.high_at(3, 1, 0.22)
 	var list: Array = []
@@ -682,7 +682,7 @@ func _host() -> void:
 func _guest() -> void:
 	Save.player_name = "Moss"
 	await wait(3.0)
-	check(Net.join("127.0.0.1:%d" % PORT).is_empty(), "joined")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)).is_empty(), "joined")
 	check(await until(func() -> bool: return b.pieces.size() == 4 and Clock.is_night(), 20.0), "it's night there")
 	_by(0, Vector3(-2.0, 2.0, 2.5))
 	await wait(1.0)

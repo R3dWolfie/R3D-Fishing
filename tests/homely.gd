@@ -245,7 +245,7 @@ func _remove_piece(p: Base.Piece) -> void:
 
 
 func _host() -> void:
-	var opened := Net.host({"port": PORT})
+	var opened := Net.host({"port": coop_port(PORT)})
 	check(opened.is_empty(), "opened the co-op world")
 	if not opened.is_empty():
 		return
@@ -277,7 +277,7 @@ func _host() -> void:
 
 func _guest() -> void:
 	await wait(1.0)
-	var joined := Net.join("127.0.0.1:%d" % PORT)
+	var joined := Net.join("127.0.0.1:%d" % coop_port(PORT))
 	check(joined.is_empty(), "connected to the co-op world")
 	var ready := await until(func() -> bool: return Net.active and me() != null and b.pieces.size() == 3, 15.0)
 	check(ready, "the guest sees all three pieces")

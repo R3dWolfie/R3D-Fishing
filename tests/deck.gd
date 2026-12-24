@@ -806,7 +806,7 @@ const SHARED := Vector3i(3, 0, -17)
 
 
 func _host() -> void:
-	var opened := Net.host({"port": PORT})
+	var opened := Net.host({"port": coop_port(PORT)})
 	check(opened.is_empty(), "opened the co-op world")
 	open_test_ideas()
 	world.lurker.set_physics_process(false)
@@ -850,7 +850,7 @@ func _guest() -> void:
 	await wait(1.0)
 	Save.tools = ["rod", "hammer", "big_pack"]
 	Save.player_name = "Moss"
-	check(Net.join("127.0.0.1:%d" % PORT).is_empty(), "connected")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)).is_empty(), "connected")
 	var ready := await until(func() -> bool: return Net.active and me() != null and not b.deck.all_of("deck_bed").is_empty(), 20.0)
 	check(ready, "the guest sees the deck")
 	if not ready:

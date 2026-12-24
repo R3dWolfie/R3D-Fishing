@@ -257,7 +257,7 @@ func _host() -> void:
 	Save.tools = ["rod"]
 	Save.money = 100
 	_write_old_world()
-	check(Net.host({"port": PORT}) == "", "host opens the ideas test")
+	check(Net.host({"port": coop_port(PORT)}) == "", "host opens the ideas test")
 	_shop_pose()
 	check(await until(func() -> bool: return world.players.size() == 2 and Ideas.has("rebreather"), 15.0), "host opens ideas from gear in the guest's old pack")
 	if world.players.size() != 2:
@@ -275,7 +275,7 @@ func _guest() -> void:
 	Save.tools = ["rod", "rebreather"]
 	Save.money = 100
 	await wait(1.0)
-	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "guest connects")
 	check(await until(func() -> bool: return Net.active and me() != null and Ideas.has("rebreather"), 15.0), "guest gets the world's ideas on joining")
 	if not Net.active:
 		return

@@ -816,7 +816,7 @@ func _speed() -> void:
 
 func _host() -> void:
 	Save.player_name = "Hazel"
-	check(Net.host({"port": PORT, "rules": {"free_ideas": true, "rain": 0.0}}).is_empty(), "opened a world for two")
+	check(Net.host({"port": coop_port(PORT), "rules": {"free_ideas": true, "rain": 0.0}}).is_empty(), "opened a world for two")
 	world.lurker.set_physics_process(false)
 	var c := HOME
 	_load([_pod(1, c), _pod(2, c + Vector3i(1, 0, 0)), _row(3, "scrap_pot", _in(c, 0.3, -0.5)), _row(4, "granny_jar", _in(c, 3.2, -0.3), {"sparks": 300.0}), _row(5, "shell_lamp", _in(c, 1.6, 1.0)), _row(6, "home_dial", _in(c, 0, -1.28))])
@@ -834,7 +834,7 @@ func _host() -> void:
 func _guest() -> void:
 	Save.player_name = "Moss"
 	await wait(3.0)
-	check(Net.join("127.0.0.1:%d" % PORT).is_empty(), "joined")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)).is_empty(), "joined")
 	check(await until(func() -> bool: return b.pieces.size() == 6, 20.0), "sees the home")
 	var c := HOME
 	stock({"weed": 2, "plank": 1, "pocket_jar": 1})
