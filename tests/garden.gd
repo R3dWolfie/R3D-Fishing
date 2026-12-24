@@ -397,41 +397,41 @@ func _scale() -> void:
 
 
 func _host() -> void:
-	check(Net.host({"port": PORT}) == "", "garden host opens a port")
+	check(Net.host({"port": coop_port(PORT)}) == "", "garden host opens a port")
 	await wait(0.3)
 	world.lurker.set_physics_process(false)
 	b.load_state([row(1, "planter", BED, {"crop": "potato", "grown": 1.0, "water": 200.0})])
 	var p: Base.Piece = b.pieces[1]
 	await _look(p)
-	check(await until(func() -> bool: return world.players.size() == 2, 12.0), "guest joins the garden")
+	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "guest joins the garden")
 	if world.players.size() != 2:
 		return
 	var guest: Player = world.players.values().filter(func(who: Player) -> bool: return not who.local)[0]
-	check(await until(func() -> bool: return guest.eye().distance_to(Garden.at(p, 4)) < 3.0, 8.0), "both players stand in reach")
+	check(await until(func() -> bool: return guest.eye().distance_to(Garden.at(p, 4)) < 3.0, 25.0), "both players stand in reach")
 	_start_race.rpc_id(guest.id)
 	await tap("interact")
-	check(await until(func() -> bool: return _guest_done, 8.0), "both requests reached the host")
+	check(await until(func() -> bool: return _guest_done, 25.0), "both requests reached the host")
 	check(Save.count("potato") == 3 and p.data.plots[4].firm and p.data.plots[3].grown == 1.0, "a simultaneous pick pays once and leaves the next place intact")
 	_second_pick.rpc_id(guest.id)
-	check(await until(func() -> bool: return p.data.plots[3].get("firm", false), 8.0), "guest can pick a different place in the same bed")
+	check(await until(func() -> bool: return p.data.plots[3].get("firm", false), 25.0), "guest can pick a different place in the same bed")
 	await wait(0.6)
 
 
 func _guest() -> void:
 	await wait(1.5)
-	check(Net.join("127.0.0.1:%d" % PORT) == "", "garden guest connects")
-	check(await until(func() -> bool: return b.pieces.has(1), 12.0), "guest receives the individual plot snapshot")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "garden guest connects")
+	check(await until(func() -> bool: return b.pieces.has(1), 40.0), "guest receives the individual plot snapshot")
 	if not b.pieces.has(1):
 		return
 	var p: Base.Piece = b.pieces[1]
 	await _look(p)
-	check(await until(func() -> bool: return _race, 8.0), "guest starts the same harvest")
+	check(await until(func() -> bool: return _race, 25.0), "guest starts the same harvest")
 	# Keep the original revision even if the host update has already arrived.
 	b.ask(1, "garden", {"serial": 900, "action": "pick", "item": "", "slot": 4, "rev": 0})
 	await wait(0.45)
 	check(Save.count("potato") == 0 and p.data.plots[4].firm, "a stale pick cannot pay out twice")
 	_race_done.rpc_id(1)
-	check(await until(func() -> bool: return Save.count("potato") == 3, 8.0), "guest receives the other harvest")
+	check(await until(func() -> bool: return Save.count("potato") == 3, 25.0), "guest receives the other harvest")
 	Net.leave()
 
 

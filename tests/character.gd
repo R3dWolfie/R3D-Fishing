@@ -346,7 +346,7 @@ func _other() -> Player:
 
 func _host() -> void:
 	_set_animal("fox", "neck", "scarf")
-	check(Net.host({"port": PORT, "keep_packs": "server"}) == "", "host starts a world with server packs")
+	check(Net.host({"port": coop_port(PORT), "keep_packs": "server"}) == "", "host starts a world with server packs")
 	Net.profile_folder = Save.path.get_base_dir()
 	check(await until(func() -> bool: return _sees(_other(), "rabbit", "top", "tshirt"), 20.0), "host sees the guest's animal and shirt at spawn")
 	var guest := _other()
@@ -378,7 +378,7 @@ func _guest() -> void:
 	_set_animal("rabbit", "top", "tshirt")
 	Save.money = 90
 	await wait(1.0)
-	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "guest connects")
 	check(await until(func() -> bool: return Net.active and _sees(_other(), "fox", "neck", "scarf"), 15.0), "guest sees the host's animal and scarf on joining")
 	if not Net.active:
 		return
@@ -398,7 +398,7 @@ func _guest() -> void:
 	Net.leave()
 	check(Save.money == 90 and Save.owned.has("boots") and Save.tally.get("castle", 0) == 1, "guest brings purchased clothes and progress home")
 	await wait(0.8)
-	Net.join("127.0.0.1:%d" % PORT)
+	Net.join("127.0.0.1:%d" % coop_port(PORT))
 	check(await until(func() -> bool: return Net.active and _sees(_other(), "dragon", "hat", "cap"), 15.0), "a later join receives the host's current outfit")
 	check(Save.guest and Save.money > 0 and Save.money < 90 and Save.owned.has("boots"), "rejoining restores server cash and keeps personal clothes")
 	Net.leave()

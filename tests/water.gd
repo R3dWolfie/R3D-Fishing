@@ -311,7 +311,7 @@ func _idea_layout() -> void:
 
 
 func _host() -> void:
-	check(Net.host({"port": PORT}) == "", "host opens a water test")
+	check(Net.host({"port": coop_port(PORT)}) == "", "host opens a water test")
 	world.clock.set_process(false)
 	world.lurker.set_physics_process(false)
 	Clock.now = _wet_time()
@@ -330,7 +330,7 @@ func _host() -> void:
 
 func _guest() -> void:
 	await wait(2.0)
-	check(Net.join("127.0.0.1:%d" % PORT) == "", "guest connects")
+	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "guest connects")
 	check(await until(func() -> bool: return Net.active and me() != null and b.pieces.has(11), 20.0), "guest sees the still and its six fills")
 	if me() == null or not b.pieces.has(11):
 		return
