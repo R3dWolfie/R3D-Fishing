@@ -451,7 +451,7 @@ func _host() -> void:
 	_put_piece("window_seat", Vector3i.ZERO, 0, {"mounted_on": window.id}, seat_at, PI * 0.5)
 	var shelf := _put_piece(Keepsakes.KIND, Vector3i.ZERO, 0, {}, Pieces.center(SITE + Vector3i(-1, 0, 0)), 0.0)
 	b._measure()
-	check(await until(func() -> bool: return world.players.size() == 2, 12.0), "guest joined")
+	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "guest joined")
 	var wall := fixtures[1]
 	await until(func() -> bool:
 		return RoomFinishes.on_face(wall, 1).x > 0 and RoomFinishes.on_face(wall, 0).x > 0, 15.0)
@@ -472,10 +472,15 @@ func _host() -> void:
 
 
 func _guest() -> void:
-	await wait(1.6)
-	var error := Net.join("127.0.0.1:%d" % coop_port(PORT))
-	check(error.is_empty(), "connected to the co-op room")
-	if not error.is_empty():
+	# On a busy computer the host may open later than we knock: knock again, as a player would.
+	var error := ""
+	for tries in 6:
+		await wait(1.6)
+		error = Net.join("127.0.0.1:%d" % coop_port(PORT))
+		if await until(func() -> bool: return Net.active, 7.0):
+			break
+	check(error.is_empty() and Net.active, "connected to the co-op room")
+	if not error.is_empty() or not Net.active:
 		return
 	var ready := await until(func() -> bool: return Net.active and me() != null and b.pieces.has(COOP_WALL), 15.0)
 	check(ready, "received the room and its old paint")

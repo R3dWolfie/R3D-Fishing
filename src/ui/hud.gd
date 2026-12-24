@@ -15,6 +15,7 @@ var _side: Label                 # what a spark piece says about its grid, out o
 var _note_left := 0.0
 var _after_day := ""             # what the restaurant says waits for "Day 3" to be read
 var _day_said := false
+var _followed_day := -1
 var _places := {}                # name of a place -> when it was on the screen
 const PLACE_AGAIN := 500.0
 var _cast_tip := false
@@ -162,7 +163,15 @@ func _ready() -> void:
 		Sfx.play("jingle", -10.0, 1.3)
 		note("Landed in two halves, so now you have two of them", 4.0))
 	world.shoal.stolen_from_me.connect(func() -> void: note(Lurker.name_first() + (" took it" if Rules.on("scary") else " took the fish and left you a present"), 4.5))
-	world.shoal.followed.connect(func() -> void: note(Lurker.name_first() + (" is coming up after your fish" if Rules.on("scary") else " wants the fish too"), 3.5))
+	world.shoal.followed.connect(func() -> void:
+		if Rules.on("scary"):
+			note(Lurker.name_first() + " is coming up after your fish", 3.5)
+			return
+		# Whoever fishes out there all day knows it by then: three times, and then once a day.
+		Save.tally_up("followed")
+		if float(Save.tally.get("followed", 0)) <= 3.0 or _followed_day != Clock.day():
+			note(Lurker.name_first() + " wants the fish too", 3.5)
+		_followed_day = Clock.day())
 	world.shoal.someone_caught.connect(func(who: String, s: int, w: float) -> void:
 		feed("%s caught a %s, %s" % [who, FishDB.get_species(s).name, kilos(w)]))
 	world.shoal.someone_robbed.connect(func(who: String) -> void: feed("%s took %s's fish" % [Lurker.name_first(), who]))
