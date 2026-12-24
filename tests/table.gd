@@ -755,7 +755,13 @@ func _breath(lines: Array, who: Array) -> void:
 
 
 ## One evening for one of them: sits, orders, is served by hand, eats, pays, leaves.
+## A new day sends home whoever still sits there from the last one, so the next guest waits for it.
+func _new_day() -> void:
+	await until(func() -> bool: return int(_rec().today.day) == Clock.day(), 4.0)
+
+
 func _evening(who: String, item := "", seat := -1) -> Dictionary:
+	await _new_day()
 	var s := cafe.site(at.sign)
 	var free := cafe.guests._free_places(at.sign, s)
 	var row := cafe.regulars.seat(who, free, s) if seat < 0 else s.places[seat]
@@ -848,6 +854,7 @@ func _regulars() -> void:
 		cafe.settle(left_id)
 	# Somebody else is on his chair.
 	Clock.now = Clock.DAY * 33.5
+	await _new_day()
 	var other := _sit("tilly", 1, "moon_chowder")
 	spoken.clear()
 	var moved := await _evening("oskar")
@@ -866,6 +873,7 @@ func _regulars() -> void:
 		cafe.settle(left_id)
 	for id: int in cafe.visits.keys():
 		cafe.guests._drop(cafe.visits[id])
+	await _new_day()
 	gus = _sit("gus", 0, "crab_cakes")
 	await _before(gus)
 	spoken.clear()
@@ -880,6 +888,7 @@ func _regulars() -> void:
 	cafe.guests._drop(gus)
 	# Not served today: he tries tomorrow.
 	Clock.now = Clock.DAY * 40.5
+	await _new_day()
 	gus = _sit("gus", 0, "crab_cakes")
 	await wait(0.5)
 	cafe.guests._leave(gus, gus.plan.rest)

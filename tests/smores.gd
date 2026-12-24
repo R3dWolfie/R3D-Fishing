@@ -276,6 +276,8 @@ func _island() -> void:
 	check(await until(func() -> bool: return Save.count(Smores.TOASTED) == toasted + 1, 2.0) and me().sitting, "toasting while sitting by an islander's fire")
 	# The islander toasts too, in the evening by the fire.
 	var day := floorf(Clock.now / Clock.DAY) + 1.0
+	while posmod(int(day) + 1 + site.index * 2, 5) in [1, 4]:
+		day += 1.0                               # those evenings are for the flute, see Pastimes
 	var start := (day + 0.6) * Clock.DAY
 	var phase := fposmod(start + site.index * 7.3, Toasting.FIRESIDE_EVERY)
 	Clock.now = start + 6.0 - phase

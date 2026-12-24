@@ -765,7 +765,7 @@ func _fish_wishes() -> void:
 	await _answer(1)
 	check(not _quest.local_book().wishes.has(purl.id), "\"Another time\" lets a hard fish wish go")
 	await _answer(1)
-	check(_quest.panel.get("line", "").begins_with("That was all I needed today"), "and no other wish comes the same day")
+	check(_quest.panel.get("line", "").begins_with("That's all I needed today"), "and no other wish comes the same day")
 	_quest.close()
 	# Old and odd saves.
 	var raw := {"wishes": {"purl": big, "marm": {"fish": "brickback", "count": 1, "kg": 9.0}, "tuck": {"item": "wood", "count": 2}, "moth": {"fish": "echo"}}}

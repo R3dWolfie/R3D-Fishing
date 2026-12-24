@@ -245,6 +245,8 @@ static func out(g: CafeGuests, v: Dictionary, at: Vector3) -> Dictionary:
 	var walk := g.cafe.world.neighbours.walk
 	var s := g.cafe.site(v.place)
 	var way: Dictionary = v.way
+	if way.kind == "foot" and at.distance_to(way.land) < 0.6:
+		return {"points": PackedVector3Array([at, way.land]), "doors": {}}      # there already
 	var open: bool = way.kind != "swim" or passes(g.cafe.world.base, way.swim)
 	var trail := walk.route(at, way.land)
 	var seat := s.place(v.key) if s != null and trail.is_empty() else {}

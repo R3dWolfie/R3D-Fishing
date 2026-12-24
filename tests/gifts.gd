@@ -488,7 +488,7 @@ func _neighbour() -> void:
 	var row: Dictionary = NeighbourPeople.PEOPLE.fig
 	var likes: String = row.likes[0]
 	var said := _quiet_unwrap(likes)
-	check(said[0] == "" and int(talk._peers[1].hearts.fig) == 3 and said[1].begins_with("All wrapped up"), "a neighbour likes it better wrapped: %s" % [said])
+	check(said[0] == "" and int(talk._peers[1].hearts.fig) == 3 and said[1].begins_with("You wrapped it, and I like these."), "a neighbour likes it better wrapped: %s" % [said])
 	check(_quiet_unwrap(likes)[0].contains("today") and int(talk._peers[1].hearts.fig) == 3, "once a day")
 	talk._peers[1].days = {}
 	check(_quiet_unwrap(row.dislike)[1].contains("bow") and int(talk._peers[1].hearts.fig) == 4, "and is kind about the rest")
