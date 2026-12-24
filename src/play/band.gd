@@ -426,7 +426,7 @@ func _listen(ear: Vector3, delta: float) -> void:
 	for v: Array in _voices:
 		var it: Player_ = on.get(v[1]) if v[1] != 0 else null
 		var stays: bool = it != null and it in want and file_of.call(it) == v[2] and v[0].get_meta("since", -1.0) == it.since
-		v[3] = move_toward(v[3], 1.0 if stays else 0.0, delta * (7.0 if stays else 9.0))
+		v[3] = move_toward(v[3], 1.0 if stays and not play.world.great.showing() else 0.0, delta * (7.0 if stays else 9.0))
 		if stays:
 			want.erase(it)
 			_set_voice(v, it, ear, same[it.item])
@@ -528,7 +528,7 @@ func _pick_notes(ear: Vector3) -> void:
 		v.stream = Tunes.stream(what[0])
 		v.pitch_scale = what[1]
 		v.global_position = where(it) + Vector3.UP * 0.8
-		v.volume_db = LOUD - 1.0
+		v.volume_db = LOUD - (1.0 if not play.world.great.showing() else 90.0)
 		v.play()
 		it.set_meta("picked", _now)
 

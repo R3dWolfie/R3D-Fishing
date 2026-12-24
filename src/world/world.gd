@@ -658,13 +658,12 @@ func _process(delta: float) -> void:
 		if dry and not CocoHull.afloat.is_empty() and CocoHull.dry(at):
 			mood.aboard(at, _cover, weather.amount)       # in the Coconut: clear air in here, water behind the windows
 		else:
-			mood.apply(at, dry, _cover, base.reef.behind_glass(at), weather.amount)
+			mood.apply(at, dry, _cover, base.reef.behind_glass(at), weather.amount if Great.wet <= 0.0 and not GreatSea.on else 0.0)
 		cafe.show.hush(mood)                      # a little darker while somebody plays on a stage
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
-		Sfx.music("" if nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
-		Sfx.music("" if Great.calm > 0.2 or nights.sings() or together.gifts.record_near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if great.showing() or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -729,6 +728,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 	CocoWalk.tie_down(p)
 	crumpet.tie_down(p)
+	great.ride.tie_down(p)
 	little.tie_down(p)
 	if hosting and multiplayer.get_peers().size() > 1:
 		_other_player_state.rpc(peer, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)

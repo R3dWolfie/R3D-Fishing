@@ -3,7 +3,8 @@
 smooth skin once and for all, as that takes too long to do while playing. Needs numpy.
 
 The file, gzipped: how many points, how many numbers in the fine and in the coarse list of
-triangles, then the points, their normals and the two lists. Forward is -Z, one unit is half a head."""
+triangles, then the points, their normals, how much of the sky each one sees (and a 0), and the two
+lists. Forward is -Z, one unit is half a head."""
 import gzip
 import pathlib
 
@@ -67,15 +68,21 @@ def shape(q):
     d = both(d, egg(q, (0, -1.02, 2.40), (1.14, .60, 2.72)), .5)
     d = both(d, egg(q, (0, -.95, -1.4), (2.0, 1.15, 2.6)), 1.2)
     d = both(d, np.linalg.norm(q - np.array((0, .2, -4.6)), axis=-1) - 2.5, 2.6)
-    for a, b, c, r, k in (((.62, 1.02, 2.9), (1.65, 1.95, 1.9), (2.55, 1.45, -.5), .30, .55), ((.45, 1.05, 4.), (1.2, 1.75, 2.4), (2.2, 2.35, -.4), .22, .35),
+    for a, b, c, r, k in (((.62, 1.02, 2.9), (1.65, 1.98, 1.9), (2.58, 1.52, -.5), .36, .40), ((.45, 1.05, 4.), (1.2, 1.75, 2.4), (2.2, 2.35, -.4), .22, .35),
                           ((1.05, 1.42, 2.95), (2.35, 1.62, 1.2), (2.85, 1.72, -1.5), .17, .30), ((1.25, .72, 2.7), (2.45, .40, 1.1), (2.95, .78, -1.2), .15, .32)):
         d = both(d, bow(q, a, b, c) - r, k)
-    # A soft round nose with two small nostrils.
-    d = both(d, egg(q, (0, .34, 4.92), (.60, .40, .42)), .34)
-    d = without(d, egg(q, (.30, .34, 5.30), (.085, .060, .17)), .09)
+    # Folds round the corner of the mouth, and under the cheek.
+    d = both(d, bow(q, (2.05, .72, .35), (2.95, .18, -.25), (2.15, -.72, -.15)) - .17, .22)
+    d = without(d, bow(q, (2.35, .62, -.35), (3.15, .10, -.75), (2.30, -.90, -.70)) - .05, .20)
+    d = without(d, bow(q, (2.20, .40, -1.0), (3.05, -.20, -1.35), (2.05, -1.15, -1.25)) - .04, .18)
+    # A soft nose: a pad, a wing over each nostril, a groove down the middle to the lip.
+    d = both(d, egg(q, (0, .36, 4.92), (.56, .38, .44)), .26)
+    d = both(d, egg(q, (.34, .40, 4.98), (.26, .24, .30)), .12)
+    d = without(d, egg(q, (.31, .33, 5.30), (.105, .070, .20)), .07)
+    d = without(d, bow(q, (0, .30, 5.42), (0, -.05, 5.42), (0, -.52, 5.10)) - .035, .10)
     d = d + .11 * np.exp(-((y - lips(z)) / .095) ** 2) * step(-.6, .5, z) * step(5.6, 5.1, z)
     for ex, ey, ez, w in EYES:
-        d = without(d, np.linalg.norm(q - np.array((ex + w * .35, ey, ez + w * .1)), axis=-1) - w * 1.12, w * .6)
+        d = without(d, np.linalg.norm(q - np.array((ex + w * .35, ey, ez + w * .1)), axis=-1) - w * 1.05, w * .5)
     for i in range(3):
         zz = -2.9 - i * .55
         d = without(d, bow(q, (2.5, 1.2, zz + .4), (4.1, -.1, zz - .4), (2.3, -1.4, zz + .2)) - .07, .16)
@@ -107,6 +114,12 @@ def main():
     q = from_ + way * r[..., None]
     e = .045
     n = np.stack([shape(q + np.eye(3)[i] * e) - shape(q - np.eye(3)[i] * e) for i in range(3)], -1)
+    # How much of the sky it sees: less in folds, under the brow, along the lips.
+    m = n / (np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9)
+    dark = np.zeros(q.shape[:-1])
+    for far, much in ((.10, .9), (.25, .8), (.55, .6), (1.1, .35)):
+        dark += much * np.clip(1 - shape(q + m * far) / far, 0, 1)
+    sky = np.round(np.clip(1 - .75 * dark, .06, 1) * 255) / 255
     ahead = q[..., 2:] > 0
     points = q * np.concatenate([np.ones_like(q[..., :2]), np.where(ahead, -AHEAD, -BEHIND)], -1)
     n = n * np.concatenate([np.ones_like(q[..., :2]), np.where(ahead, -1 / AHEAD, -1 / BEHIND)], -1)
@@ -129,7 +142,7 @@ def main():
     fine, coarse = triangles(1), triangles(2)
     points = np.round(points * 2048) / 2048
     n = np.round(n * 512) / 512
-    raw = np.array([points.shape[0] * around, fine.size, coarse.size], "<i4").tobytes() + points.astype("<f4").tobytes() + n.astype("<f4").tobytes() + fine.tobytes() + coarse.tobytes()
+    raw = np.array([points.shape[0] * around, fine.size, coarse.size], "<i4").tobytes() + points.astype("<f4").tobytes() + n.astype("<f4").tobytes() + np.stack([sky, 0 * sky], -1).astype("<f4").tobytes() + fine.tobytes() + coarse.tobytes()
     OUT.write_bytes(gzip.compress(raw, 9, mtime=0))
     print(OUT.name, "%d points, %d and %d triangles, %d KB" % (high * around, len(fine), len(coarse), OUT.stat().st_size // 1024))
 

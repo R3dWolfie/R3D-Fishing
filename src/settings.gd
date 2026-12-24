@@ -29,6 +29,7 @@ const ROWS := [
 	{"key": "glow", "page": "Picture", "name": "Glow", "kind": "toggle", "base": true, "about": "Soft light around lamps, crystals and glowing fish"},
 	{"key": "haze", "page": "Picture", "name": "Deep water haze", "kind": "toggle", "base": true, "about": "Lamp beams and glowing things light up the water around them"},
 	{"key": "wildlife", "page": "Picture", "name": "Company", "kind": "toggle", "base": true, "about": "Butterflies, gulls, manta rays, turtles, jellyfish and clouds of tiny fish"},
+	{"key": "ripples", "page": "Picture", "name": "Rings on the water", "kind": "toggle", "base": true, "about": "Wakes and rings that spread, meet and come back from posts and hulls"},
 	{"key": "show_fps", "page": "Picture", "name": "Show frame rate", "kind": "toggle", "base": false, "about": "A small number in the corner"},
 	# Sound
 	{"key": "volume", "page": "Sound", "name": "Everything", "kind": "slider", "base": 0.8, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "All sound in the game"},
@@ -59,6 +60,7 @@ const ROWS := [
 	{"key": "ui_size", "page": "Comfort", "name": "Size of menus and text", "kind": "slider", "base": 1.0, "low": 0.7, "high": 1.15, "step": 0.05, "show": "%d%%", "times": 100.0, "risky": true, "about": "Everything that isn't the world itself"},
 	{"key": "shake", "page": "Comfort", "name": "Camera shake", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.1, "show": "%d%%", "times": 100.0, "about": "Shaking and jerking when fish pull or tools hit"},
 	{"key": "sway", "page": "Comfort", "name": "Sway", "kind": "slider", "base": 1.0, "low": 0.0, "high": 1.0, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "Movement of your held tools and camera"},
+	{"key": "waves", "page": "Comfort", "name": "Waves", "kind": "choice", "base": 1, "options": [["Calm", 0], ["Normal", 1], ["Lively", 2]], "about": "How far boats lean and swing for you. The sea is the same for everybody"},
 	{"key": "flashes", "page": "Comfort", "name": "Blinking", "kind": "toggle", "base": true, "about": "Off keeps warnings steady instead of blinking and trembling"},
 	{"key": "clear_colours", "page": "Comfort", "name": "Colour-blind friendly", "kind": "toggle", "base": false, "about": "Warnings use blue and orange instead of green and red"},
 	{"key": "plates", "page": "Comfort", "name": "Dark boxes behind text", "kind": "toggle", "base": false, "about": "Makes prompts and messages easier to read over bright places"},
@@ -80,9 +82,9 @@ const ROWS := [
 
 ## One click for a whole set of picture options.
 const LOOKS := {
-	"Light": {"pixels": 220, "shadows": 0, "edges": 0, "distance": 0.5, "plants": 0.3, "glow": false, "haze": false, "wildlife": false},
-	"Normal": {"pixels": 300, "shadows": 2, "edges": 0, "distance": 1.0, "plants": 1.0, "glow": true, "haze": true, "wildlife": true},
-	"Pretty": {"pixels": 420, "shadows": 3, "edges": 1, "distance": 1.8, "plants": 1.0, "glow": true, "haze": true, "wildlife": true},
+	"Light": {"pixels": 220, "shadows": 0, "edges": 0, "distance": 0.5, "plants": 0.3, "glow": false, "haze": false, "wildlife": false, "ripples": false},
+	"Normal": {"pixels": 300, "shadows": 2, "edges": 0, "distance": 1.0, "plants": 1.0, "glow": true, "haze": true, "wildlife": true, "ripples": true},
+	"Pretty": {"pixels": 420, "shadows": 3, "edges": 1, "distance": 1.8, "plants": 1.0, "glow": true, "haze": true, "wildlife": true, "ripples": true},
 }
 
 var now := {}

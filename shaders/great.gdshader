@@ -1,3 +1,3 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, specular_disabled;
+render_mode cull_disabled, unshaded;
 #include "great.gdshaderinc"

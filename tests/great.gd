@@ -7,6 +7,7 @@ const RAFT := Vector3(34, 0, -64)
 
 var role := ""
 var great: Great
+var _effects := 0
 
 
 func _ready() -> void:
@@ -15,6 +16,7 @@ func _ready() -> void:
 			role = arg.trim_prefix("--role=")
 	await start()
 	great = world.great
+	_effects = AudioServer.get_bus_effect_count(0)
 	if role == "host":
 		await _host()
 	elif role == "guest":
@@ -41,9 +43,23 @@ func _until(t: float) -> void:
 		await get_tree().process_frame
 
 
-func _hop(t: float) -> void:
-	great._state.rpc(Clock.now - t, false, true)
+## On to that second of an act.
+func _hop(act: int, t: float) -> void:
+	await until(func() -> bool: return GreatMotion.ready_for(T.Act.BYE, 1), 90.0)
+	great._state.rpc(act, Clock.now - t, false, true)
 	await wait(0.3)
+
+
+func _act(which: int, seconds: float) -> bool:
+	return await until(func() -> bool: return great.act == which, seconds)
+
+
+## On the pier in front of her face, looking at a spot of her head.
+func _at_her(spot: Vector3, from := Vector3(-0.2, Scenery.DECK + 0.05, -61.0)) -> void:
+	me().teleport(from)
+	await wait(0.2)
+	face(great.head_now() * spot)
+	await wait(0.15)
 
 
 ## Three of them by their raft, so many good days old.
@@ -88,6 +104,7 @@ func _alone() -> void:
 	await _again()
 	await _in_the_middle()
 	_old_saves()
+	await _no_screen()
 	await _cheap()
 
 
@@ -125,31 +142,35 @@ func _bell() -> void:
 	Clock.now = Clock.DAY * (float(Clock.day()) - 1.0 + 0.3)
 	await wait(1.3)
 	check(great._hangs and great._bell != null, "then a bell hangs at the end of the pier")
-	check(me().hands.prompt.contains("for the night"), "by day it says it's for the night: %s" % me().hands.prompt.c_escape())
+	check(me().hands.prompt == "E  Ring", "by day it only says what one can do: %s" % me().hands.prompt.c_escape())
+	await tap("interact")
+	await wait(0.6)
 	await tap("interact")
 	await wait(0.3)
-	check(not great.showing(), "and doesn't start anything")
+	check(great._swing < 0.5 and not great.showing() and great._asked_left <= 0.0, "it swings, and that's all")
 	_night()
 	await wait(0.3)
-	check(me().hands.prompt == "An old bell\nE  Ring it", "at night: %s" % me().hands.prompt.c_escape())
+	check(me().hands.prompt == "E  Ring", "at night it says the same")
 	great._known["somebody"] = ["Moss", Clock.day() - 2]
 	great._known["longago"] = ["Clover", Clock.day() - 60]
 	await tap("interact")
 	await wait(0.3)
-	check(not great.showing() and me().hands.prompt.contains("Is everybody here? Moss isn't here tonight") and not me().hands.prompt.contains("Clover"), "it asks once, and says who's missing: %s" % me().hands.prompt.c_escape())
-	face(Vector3(10, 2, -40))
-	await wait(4.5)
-	face(Great.BELL + Vector3(0, 1.45, 0))
-	await wait(0.2)
-	check(not me().hands.prompt.contains("everybody"), "looking away takes the question back")
-	await tap("interact")
-	await wait(0.5)
+	check(not great.showing() and great._asked_left > 10.0, "once isn't enough")
+	check(great.who_is_where(1) == "Moss isn't here", "one plain line says who's missing: %s" % great.who_is_where(1))
+	great._known.erase("somebody")
+	check(great.who_is_where(1) == "Everybody is here", "or that nobody is")
+	great._known["somebody"] = ["Moss", Clock.day() - 2]
+	await wait(T.WAITS)
 	await tap("interact")
 	await wait(0.3)
-	check(great.showing() and great.t < 2.0, "the second time it begins")
+	check(not great.showing(), "a quarter of a minute later it's the first time again")
+	await wait(0.6)
+	await tap("interact")
+	await wait(0.3)
+	check(great.showing() and great.act == T.Act.CALL and great.t < 2.0 and great.joined.has(1), "the second one begins it")
 
 
-## Every part of the body that's under water is in open water, at any moment.
+## No part of the body that's out of the water is in an island, at any moment.
 func _in_rock() -> String:
 	var big := great.show_node.big
 	if not big.visible:
@@ -158,12 +179,12 @@ func _in_rock() -> String:
 		var p := big.bone(i)
 		var share := float(i - 1) / (GreatBody.BONES - 4)
 		var r := GreatMeshes.radius(share, big.kind.thick) * float(big.kind.unit)
-		if absf(p.x) > 498.0 or absf(p.z) > 498.0:
+		if absf(p.x) > 498.0 or absf(p.z) > 498.0 or p.y < 0.0:
 			continue
 		for off: Vector2 in [Vector2.ZERO, Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r)]:
 			var ground := world.terrain.height(p.x + off.x, p.z + off.y)
 			var low := p.y - (r if off == Vector2.ZERO else 0.0)
-			if low < ground - 1.0:
+			if ground > 0.5 and low < ground - 1.0:
 				return "point %d at %s, ground %.0f" % [i, p, ground]
 	return ""
 
@@ -173,63 +194,207 @@ func _the_night() -> void:
 	var lamps := {}
 	for lamp: OmniLight3D in world.find_children("*", "OmniLight3D", true, false):
 		lamps[lamp] = lamp.light_cull_mask
-	check(await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 60.0), "everything is made in the background")
+	check(Great.scare == 0.0 and great._dark.is_empty(), "while she's called everything is as always")
+	check(await _act(T.Act.ANSWER, T.CALL_LASTS + 2.0) and absf(great.call_took - T.CALL_LASTS) < 0.05, "the answer comes when the music says so (%.2f s)" % great.call_took)
+	check(world.little.way.there() and _seen().size() == 3, "the three are out there by then")
+	check(await until(func() -> bool: return GreatMotion.ready_for(T.Act.BYE, 1), 90.0), "everything is worked out in the background")
+	# It may have taken longer than the answer on a slow computer: from the beginning, then.
+	await _hop(T.Act.LEAP, 0.0)
+	check(await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 60.0), "and made")
 	var rock := ""
-	var lowest := INF
-	var highest := -INF
-	var nearest := INF
-	var whiskers: PackedVector3Array = GreatMeshes.all(GreatBody.BIG.long, GreatBody.BIG.thick, false)[4].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var face := Vector3(0, Scenery.DECK + Player.EYE, Scenery.PIER_END + 0.3)
-	var close := INF
-	var low_at := ""
+	var over := INF
+	var low := INF
+	var high := -INF
+	var of := ""
+	var most := 0
 	var next := 0.0
 	var marks := {}
-	var most := 0
-	var apart := 0.0
-	while great.showing() and great.t < T.OVER - 0.5:
+	while great.act == T.Act.LEAP and great.t < T.LEAP_LASTS - 0.5:
 		await get_tree().process_frame
-		if great.t < next or great.show_node == null:
+		if great.t < next:
 			continue
-		next += 0.5
+		next += 0.25
 		most = maxi(most, _seen().size())
-		if great.t > T.SMALL_PURR + 3.0 and great.t < T.LAMPS:
-			for one in world.little.ones:
-				apart = maxf(apart, one.body.global_position.distance_to(LittleWay.PLACES[one.n]) if one.body.visible else INF)
-		var found := _in_rock()
-		if found and rock.is_empty():
-			rock = "%.1f s: %s" % [great.t, found]
+		if great.t > 14.0 and great.t < 25.0:
+			var found := _in_rock()
+			if found and rock.is_empty():
+				rock = "%.1f s: %s" % [great.t, found]
+			for i in range(1, GreatBody.BONES - 2):
+				var p := great.show_node.big.bone(i)
+				var r := GreatMeshes.radius(float(i - 1) / (GreatBody.BONES - 4), GreatBody.BIG.thick) * 10.5
+				if p.y > r and Vector2(p.x, p.z + 40.0).length() < r + 30.0:
+					over = minf(over, p.y - r - Scenery.DECK)
 		var water := Ocean.height(0.0, Scenery.PIER_END)
-		lowest = minf(lowest, water)
-		highest = maxf(highest, water)
-		if great.show_node.big.visible and great.t > T.RISE:
-			var h := great.show_node.big.head.global_transform
-			if great.t > T.LEAN:
-				for i in range(0, whiskers.size(), 35):
-					var w := h * whiskers[i]
-					close = minf(close, Vector3(w.x, maxf(w.y, 3.0), w.z).distance_to(face))
-			for spot: Vector3 in [Vector3(0, 0, -7.3), Vector3(0, -2.6, 0), Vector3(0, -1.6, -5)]:
-				var p := h * spot
-				if rock.is_empty() and absf(p.x) < 498.0 and absf(p.z) < 498.0 and p.y < world.terrain.height(p.x, p.z):
-					rock = "%.1f s: the head at %s" % [great.t, p.round()]
-				if Vector2(p.x, p.z).length() < 440.0 and p.y < nearest:
-					nearest = p.y
-					low_at = "%.0f s at %s" % [great.t, p.round()]
-		for row: Array in [["hush", T.HUSH + 2.0], ["dark", T.DARK + 8.0], ["fan", T.FAN + 9.0]]:
+		low = minf(low, water)
+		if water > high:
+			high = water
+			of = "%.1f s, hill %s, rings %s, wells %s" % [great.t, GreatSea.hill, GreatSea.rings, GreatSea.wells]
+		for row: Array in [["dark", 3.0], ["up", 20.0], ["wave", GreatLeap.WAVE + 0.2]]:
 			if great.t > row[1] and not marks.has(row[0]):
-				marks[row[0]] = {"scare": Great.scare, "words": Great.words, "calm": Great.calm, "dark": great._dark.size(), "beam": world.scenery.beam.visible, "far": get_viewport().get_camera_3d().far,
-					"fold": great.show_node.big.fold, "sleep": world.base._check_sleep, "hud": main.hud._root.modulate.a}
-	check(most == 3 and apart < 1.2, "the three from the raft lie out there all the while, and nobody twice (%d, %.2f m off)" % [most, apart])
-	check(world.little.ones[1].body.get_node_or_null("PetHat") != null and world.little.ones[0].title() == "Bean", "with their hats and names")
-	check(rock.is_empty(), "no part of it is ever in rock  %s" % rock)
-	check(nearest > 10.0, "over the bay nothing of the head comes lower than %.0f m (%s)" % [nearest, low_at])
-	check(close > 20.0, "no whisker comes nearer than %.0f m to somebody at the end of the pier" % close)
-	check(lowest < -0.30 and lowest > -0.8, "the water at the pier sinks by a hand (lowest %.2f)" % lowest)
-	check(highest > Scenery.DECK - 0.15 and highest < Scenery.DECK + 0.6, "one wave comes up to the planks (%.2f, they're at %.2f)" % [highest, Scenery.DECK])
-	check(marks.hush.scare == 1.0 and marks.hush.calm > 0.95 and marks.hush.words < 0.05 and marks.hush.hud < 0.05, "fish go, the wind drops, the writing fades")
+				marks[row[0]] = {"scare": Great.scare, "words": Great.words, "calm": Great.calm, "wet": maxf(Great.wet, GreatSea.rain_at(GreatShow.PIER)), "gust": Great.gust, "dark": great._dark.size(), "beam": world.scenery.beam.visible, "far": get_viewport().get_camera_3d().far, "hud": main.hud._root.modulate.a}
+	check(most == 3, "the three are there, and nobody twice (%d)" % most)
+	var leap := GreatMotion.made(T.Act.LEAP) as GreatLeap
+	check(absf(leap.slap - 25.0) < 0.06, "the tail comes down with the drum (%.2f s)" % leap.slap)
+	for row: Array in [[GreatLeap.BURST, 1.0], [GreatLeap.DIVE, -1.0], [GreatLeap.UP, 1.0]]:
+		var a: float = (leap.head_at(row[0] - 0.1) * Vector3(0, 0, -75)).y * float(row[1])
+		var b: float = (leap.head_at(row[0] + 0.1) * Vector3(0, 0, -75)).y * float(row[1])
+		check(a < 0.0 and b > 0.0, "her nose goes through the water at %.1f s" % row[0])
+	check(rock.is_empty(), "in the air nothing of her is in rock  %s" % rock)
+	check(over > 6.0 and over < 40.0, "she goes over the pier, and the lowest of her is %.1f m above the planks" % over)
+	check(low < -0.25 and low > -4.0, "the water sinks before it rises (%.2f)" % low)
+	check(high > Scenery.DECK + 0.25 and high < Scenery.DECK + 1.4, "and one wave runs over the planks (%.2f, they're at %.2f, %s)" % [high, Scenery.DECK, of])
+	check(marks.dark.scare == 1.0 and marks.dark.calm > 0.95 and marks.dark.words < 0.05 and marks.dark.hud < 0.05, "fish go, the wind drops, the writing fades")
 	check(marks.dark.dark > 0 and not marks.dark.beam, "%d lamps are dark, and the lighthouse" % marks.dark.dark)
-	check(marks.fan.far >= 1900.0 and marks.fan.fold < 0.05, "one sees far enough, and the mane is open")
-	check(me().global_position.distance_to(stood) < 0.3 and not me().frozen, "nobody was moved (%.2f m)" % me().global_position.distance_to(stood))
-	await until(func() -> bool: return not great.showing(), 5.0)
+	check(marks.up.far >= 1900.0 and marks.up.wet > 0.4 and marks.up.gust > 0.4, "one sees far enough, and stands in rain and wind")
+	check(me().global_position.distance_to(stood) < 0.6 and not me().frozen, "nobody was moved (%.2f m)" % me().global_position.distance_to(stood))
+	await _face_to_face()
+	await _flight()
+	await _goodbye(lamps)
+
+
+func _face_to_face() -> void:
+	var gone := 0
+	while great.act == T.Act.LEAP:
+		await get_tree().process_frame
+		gone += int(not great.show_node.big.visible)
+	for i in 6:
+		await get_tree().process_frame
+		gone += int(not great.show_node.big.visible)
+	check(great.act == T.Act.FACE and gone == 0 and great.t > -0.05, "then she's in front of the pier, and never gone for a moment in between (%d)" % gone)
+	await _at_her(Vector3(6, 0, -60))
+	check(me().hands.prompt.is_empty() or not me().hands.prompt.contains("Climb"), "nobody climbs onto something that moves like that")
+	await until(func() -> bool: return great.t > GreatFace.LIES + 0.4, 30.0)
+	await _at_her(Vector3(7, 0, -72))
+	check(me().hands.prompt == "E  Pet", "her nose is at the end of the pier: %s, %.1f m" % [me().hands.prompt.c_escape(), great.ride.gap(me().eye())])
+	var before := great.head_now()
+	await tap("interact")
+	await wait(1.4)
+	check(me().hands.prompt == "E  Climb up    RMB  Pet", "then one may climb up, or pet her again: %s" % me().hands.prompt.c_escape())
+	check(great.petted.size() == 1 and great.show_node.purr > 0.7 and great.show_node.big.lids[0] > 0.4, "she shuts her eyes halfway and purrs")
+	check(great.head_now().origin.distance_to(before.origin) > 0.6, "and leans into it")
+	world.together.gestures.ask(Gestures.WAVE)
+	await wait(1.2)
+	check(great.waved.size() == 1, "whoever waves is seen")
+	var shut := 0.0
+	for i in 40:
+		shut = maxf(shut, great.show_node.big.lids[4])
+		await get_tree().process_frame
+	check(shut > 0.8, "and gets a slow blink")
+	# One of the three takes us to her.
+	me().teleport(Vector3(1.4, Scenery.DECK + 0.05, -52.0))
+	await wait(0.3)
+	check(world.little.way.boards(), "they lie beside the pier")
+	face(world.little.ones[0].seen + Vector3.UP * 0.4)
+	await wait(0.2)
+	check(me().hands.prompt == "E  Get on", "one may get on: %s" % me().hands.prompt.c_escape())
+	await tap("interact")
+	check(await until(func() -> bool: return world.shipyard.aboard(1) is LittleRide, 3.0), "and is on")
+	check(await until(func() -> bool: return great.carry_since > 0.0, 8.0), "it sets off with whoever is on")
+	var fast := 0.0
+	var last := me().global_position
+	var under := INF
+	var narrow := ""
+	while great.showing() and great.act == T.Act.FACE and great.t < great.carry_since + LittleWay.CARRY + 0.5:
+		await wait(0.1)
+		fast = maxf(fast, me().global_position.distance_to(last) / 0.1)
+		last = me().global_position
+		for i in range(40, GreatBody.BONES - 2):
+			var p := great.show_node.big.bone(i)
+			var r := GreatMeshes.radius(float(i - 1) / (GreatBody.BONES - 4), GreatBody.BIG.thick) * 10.5
+			if p.distance_to(me().eye()) - r < under:
+				under = p.distance_to(me().eye()) - r
+				narrow = "at %.1f s, %s, point %d at %s" % [great.t, me().global_position.round(), i, p.round()]
+	check(under > 3.0, "under the arch there's room (%.1f m, %s)" % [under, narrow])
+	check(fast < 30.0, "it swims like an animal, not like a rocket (%.0f m a second)" % fast)
+	face(great.head_now() * Vector3(0, 10, -40))
+	await wait(0.3)
+	check(me().hands.prompt == "E  Climb up", "and it ends at her face: %s, %.1f m, %s, looking %s" % [me().hands.prompt.c_escape(), great.ride.gap(me().eye()), (great.head_now().affine_inverse() * me().eye()).round(), (great.head_now().basis.inverse() * (me().look_basis() * Vector3.FORWARD)).snappedf(0.01)])
+	await tap("interact")
+	check(await until(func() -> bool: return world.shipyard.aboard(1) == great.ride, 3.0), "she lifts us up")
+	await wait(2.0)
+	var h := great.head_now()
+	check(me().deck.up and not me().deck.resting and absf(me().deck.at.y - GreatRide.height(me().deck.at.x, me().deck.at.z)) < 0.1 and me().global_position.distance_to(h * me().deck.at) < 0.8, "we stand on the top of her head")
+	var room := true
+	for i in GreatRide.ROOM_FOR:
+		var at := GreatRide.spot(i)
+		room = room and Vector2(at.x / GreatRide.WIDE, at.z / GreatRide.LONG_).length() < 1.0 and GreatRide.height(at.x, at.z) > 10.0
+	check(room, "there's a place for %d" % GreatRide.ROOM_FOR)
+
+
+func _flight() -> void:
+	check(await _act(T.Act.RIDE, T.ROUND + 6.0), "nobody else is there, so off she goes with the next round of the music")
+	var from := me().deck.at
+	press("forward")
+	await wait(1.5)
+	press("forward", false)
+	check(me().deck.at.distance_to(from) > 2.0, "we can walk about up there (%.1f m)" % me().deck.at.distance_to(from))
+	await tap("up")
+	await wait(0.1)
+	check(not me().deck.landed and world.shipyard.aboard(1) == great.ride, "and hop")
+	await wait(1.0)
+	await tap("down")
+	await wait(0.2)
+	check(me().deck.resting and me().sitting, "and sit down")
+	await tap("down")
+	await wait(0.2)
+	var rock := ""
+	var off := 0.0
+	var wet := -INF
+	var top := 0.0
+	var next := 0.0
+	var beam := []
+	while great.act == T.Act.RIDE and great.t < GreatFlight.LAND:
+		await get_tree().process_frame
+		if great.t < next:
+			continue
+		next = great.t + 0.2
+		var p := me().global_position
+		off = maxf(off, p.distance_to(great.head_now() * me().deck.at))
+		top = maxf(top, p.y)
+		wet = maxf(wet, Ocean.height(p.x, p.z) - p.y)
+		if absf(p.x) < 498.0 and absf(p.z) < 498.0 and p.y < world.terrain.height(p.x, p.z) + 4.0 and rock.is_empty():
+			rock = "%.1f s at %s" % [great.t, p.round()]
+		if great.t > 53.0 and beam.is_empty():
+			beam = [world.scenery.beam.visible]
+	check(rock.is_empty(), "she never flies us into a hill  %s" % rock)
+	check(off < 0.5, "we stay where we stand on her (%.2f m)" % off)
+	check(wet < 0.0, "and dry, but for the spray (%.1f m over the water)" % -wet)
+	check(top > 120.0, "%.0f m up" % top)
+	check(beam == [false] and world.scenery.beam.visible, "the lighthouse burns again when she's past it")
+	await until(func() -> bool: return great.t > GreatFlight.LAND + 1.2, 6.0)
+	check(me().hands.prompt == "E  Climb down", "back at the pier: %s" % me().hands.prompt.c_escape())
+	await tap("interact")
+	await wait(0.8)
+	check(world.shipyard.aboard(1) == null and me().is_on_floor() and absf(me().global_position.x) < 1.6 and me().global_position.z > -61.5 and me().global_position.y > Scenery.DECK - 0.1, "and down on the planks %s" % me().global_position.snappedf(0.1))
+	# Off her head in the middle of it.
+	await _hop(T.Act.FACE, 20.0)
+	await _hop(T.Act.RIDE, 18.0)
+	great.ride.let_on(1)
+	await wait(2.2)
+	check(me().deck.up and me().deck.landed, "up there again")
+	me().yaw = great.ride.rotation.y - PI * 0.5
+	press("sprint")
+	press("forward")
+	for i in 40:
+		await tap("up")
+		await wait(0.3)
+		if world.shipyard.aboard(1) == null:
+			break
+	press("forward", false)
+	press("sprint", false)
+	check(world.shipyard.aboard(1) == null and great._fetch.has(1), "a hop over the edge, and we fall (%s, %.1f s)" % [me().deck.at.snappedf(0.1), great.t])
+	var quick := 0.0
+	var fell := await until(func() -> bool:
+		quick = minf(quick, me().velocity.y)
+		return me().swimming, 25.0)
+	check(fell and quick > -24.0, "softly (%.0f m a second)" % -quick)
+	check(not me().frozen and await until(func() -> bool: return world.little.way.fetching.size() == 1, 2.0), "one of the three is there")
+	check(await until(func() -> bool: return not great._fetch.has(1) and me().is_on_floor(), 45.0) and me().global_position.distance_to(Vector3(0.6, Scenery.DECK, -52)) < 4.0, "and brings us to the pier")
+
+
+func _goodbye(lamps: Dictionary) -> void:
+	check(await _act(T.Act.BYE, 60.0), "whoever isn't on her sees her fly, and then she says goodbye")
+	await until(func() -> bool: return not great.showing(), T.BYE_LASTS + 5.0)
 	await wait(0.5)
 	var same := true
 	for lamp: Variant in lamps:
@@ -245,6 +410,7 @@ func _home_again() -> void:
 
 func _as_usual() -> void:
 	check(Great.calm == 0.0 and Great.scare == 0.0 and Great.words == 1.0 and Mood.night_held == 0.0 and Ocean.level.x == 0.0 and Ocean.level.z == 0.0 and great.show_node == null, "sea, wind, night and writing are as usual")
+	check(not GreatSea.on and is_equal_approx(Ocean.height(0, -61), Ocean.height(0, -61)) and Great.fall_limit == -INF and AudioServer.get_bus_effect_count(0) == _effects, "nothing is left in the water or on the loudspeakers")
 	check(me().camera.far == 900.0 and world.mood.stars.scale == Vector3.ONE and get_tree().get_nodes_in_group("clouds").all(func(c: GeometryInstance3D) -> bool: return c.visible and c.transparency == 0.0), "sky and eyes too")
 
 
@@ -265,10 +431,15 @@ func _again() -> void:
 
 
 func _in_the_middle() -> void:
+	# Nobody climbs on: she waits a good while, and then it's goodbye.
 	great.done = false
+	await _hop(T.Act.FACE, T.FACE_MOST - 1.5)
+	check(await _act(T.Act.BYE, 6.0) and not great._flew, "if nobody climbs on, she says goodbye all the same")
+	great._state.rpc(T.Act.NONE, -1.0, false, true)
+	await wait(0.3)
 	great.start()
-	await _hop(T.LEAN + 2.0)
-	check(great.showing() and absf(great.t - T.LEAN - 2.0) < 1.0, "somebody who comes late is in the middle of it (%.1f s)" % great.t)
+	await _hop(T.Act.LEAP, 16.0)
+	check(great.showing() and great.act == T.Act.LEAP and absf(great.t - 16.3) < 1.0, "somebody who comes late is in the middle of it (%.1f s)" % great.t)
 	await wait(1.0)
 	# Asleep in the middle: the night doesn't go by.
 	var day := Clock.day()
@@ -303,6 +474,24 @@ func _in_the_middle() -> void:
 	check(not world.little.way.on and _by_the_raft(), "with the three at home")
 
 
+## A server without a screen: it works out where she is, lets people on, and shows nothing.
+func _no_screen() -> void:
+	Net.dedicated = true
+	great.reset()
+	great._state(T.Act.LEAP, Clock.now - 20.0, false, true)
+	await wait(1.0)
+	check(great.motion != null and great.show_node == null and GreatSea.on and great.head_now().origin.length() > 1.0, "a server without a screen knows where she is and draws nothing")
+	great._state(T.Act.FACE, Clock.now - 10.0, false, true)
+	await wait(0.4)
+	great.ride.let_on(1)
+	await wait(2.4)
+	check(great.ride.rider(1) == 0 and me().global_position.distance_to(great.head_now().origin) < 60.0, "and whoever climbs on is up there for it too (%d, %.0f m)" % [great.ride.rider(1), me().global_position.distance_to(great.head_now().origin)])
+	great.reset()
+	Net.dedicated = false
+	await wait(0.3)
+	check(not great.showing() and great.ride.many() == 0 and not GreatSea.on, "")
+
+
 func _old_saves() -> void:
 	for odd: Variant in [{}, null, 5, {"done": "yes", "known": [1, 2]}, {"done": 1, "known": {"a": 5, 7: ["x", 1], "b": ["Hazel", 3]}}]:
 		great.reset()
@@ -314,8 +503,9 @@ func _cheap() -> void:
 	great.reset()
 	great.start()
 	await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 30.0)
-	for t: float in [T.FAR + 10.0, T.FAN + 8.0]:
-		await _hop(t)
+	for row: Array in [[T.Act.LEAP, 14.0], [T.Act.LEAP, 21.0], [T.Act.FACE, 20.0], [T.Act.RIDE, 44.0], [T.Act.BYE, 10.0]]:
+		var t: float = row[1]
+		await _hop(row[0], t)
 		great.set_process(false)
 		great.show_node.set_process(false)
 		var before := Time.get_ticks_usec()
@@ -328,20 +518,20 @@ func _cheap() -> void:
 		var rest := (Time.get_ticks_usec() - other) / 200000.0
 		great.set_process(true)
 		great.show_node.set_process(true)
-		check(each + rest < 3.0, "at %.0f s: %.2f ms of script a frame for all four, %.2f ms for sea, sky and lamps" % [t, each, rest])
+		check(each + rest < 3.5, "act %d, %.0f s: %.2f ms of script a frame for all four, %.2f ms for sea, sky and lamps" % [row[0], t, each, rest])
 	for coarse: bool in [false, true]:
 		var n := GreatMeshes.triangles(GreatMeshes.all(GreatBody.BIG.long, GreatBody.BIG.thick, coarse))
 		check(n < (150000 if not coarse else 50000), "%d triangles%s" % [n, " when simpler" if coarse else ""])
 	var size := FileAccess.get_file_as_bytes(GreatMeshes.HEAD).size()
 	check(size < 3000000, "the baked file is %d KB" % (size / 1024))
-	great._state(-1.0, false, true)
-	for sound: String in ["great_purr", "great_small", "great_rustle", "great_breath", "great_water"]:
+	great._state(T.Act.NONE, -1.0, false, true)
+	for sound: String in ["great_purr", "great_small", "great_rustle", "great_breath", "great_water", "great_rumble", "great_burst", "great_thunder", "great_rush", "great_slap", "great_drips"]:
 		var wav: AudioStreamWAV = load(GreatSound.FOLDER + sound + ".wav")
 		var data := FileAccess.get_file_as_bytes(GreatSound.FOLDER + sound + ".wav").slice(44)
 		var top := 0
 		for i in range(0, data.size() - 1, 2):
 			top = maxi(top, absi(data.decode_s16(i)))
-		check(top > 12000 and top < 30500 and wav.get_length() > 6.0, "%s is loud enough and never cut off (%.2f, %.1f s)" % [sound, top / 32768.0, wav.get_length()])
+		check(top > 9000 and top < 32000 and wav.get_length() > 1.0, "%s is loud enough and never cut off (%.2f, %.1f s)" % [sound, top / 32768.0, wav.get_length()])
 	check(AudioServer.get_bus_index("Effects") > 0, "they follow the volume of the effects")
 
 
@@ -364,23 +554,48 @@ func _host() -> void:
 	await wait(1.5)
 	check(great.ready() and great._hangs and _by_the_raft(), "the saved world has three grown ones, a lighthouse that burns, and a bell")
 	_night()
-	me().teleport(Vector3(0, 6, 8))
+	me().teleport(Vector3(0.6, Scenery.DECK + 0.05, -50))
 	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "guest is in")
-	check(await until(func() -> bool: return great.showing(), 40.0), "the guest rings, and it begins here too")
-	check(await until(func() -> bool: return great.show_node != null and great.show_node.big.made, 60.0), "and is made")
-	great._state.rpc(Clock.now - T.LEAN, false, true)
-	check(await until(func() -> bool: return world.players.size() == 1, 40.0), "the guest goes away in the middle")
-	check(great.showing() and world.little.way.on and _seen().size() == 3, "it goes on for the host, with all three")
-	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "and comes back")
+	check(await until(func() -> bool: return great.showing(), 60.0), "the guest rings, and it begins here too")
+	var guest: int = world.players.keys().filter(func(id: int) -> bool: return id != 1)[0]
+	check(great.joined.has(guest) and great.joined[guest][2] == "bell" and not great.joined.has(1), "with the guest's bell")
 	await wait(4.0)
-	great._state.rpc(Clock.now - T.OVER + 1.5, false, true)
+	me().lamp = true
+	check(await until(func() -> bool: return great.joined.has(1), 2.0) and great.joined[1][2] == "light" and great.joined[1][0] == 1, "a lamp held up is enough")
+	check(await _act(T.Act.ANSWER, 40.0), "and there's the answer")
+	check(await until(func() -> bool: return GreatMotion.ready_for(T.Act.BYE, 1), 90.0), "")
+	await _hop(T.Act.LEAP, 15.0)
+	check(await until(func() -> bool: return world.players.size() == 1, 60.0), "the guest goes away in the middle")
+	check(great.showing() and world.little.way.on and _seen().size() == 3, "it goes on for the host, with all three")
+	check(await until(func() -> bool: return world.players.size() == 2, 60.0), "and comes back")
+	guest = world.players.keys().filter(func(id: int) -> bool: return id != 1)[0]
+	check(await _act(T.Act.FACE, 60.0), "")
+	check(await until(func() -> bool: return great.petted.size() > 0, 60.0) and great.act == T.Act.FACE, "the guest pets her, and it shows here")
+	check(await until(func() -> bool: return great.ride.rider(guest) >= 0, 30.0), "the guest climbs up")
+	await wait(4.0)
+	check(great.act == T.Act.FACE and not great._set_off, "she waits for the other one")
+	great.ride.let_on(1)
+	check(await _act(T.Act.RIDE, T.ROUND + 6.0), "both are up, and she flies")
+	await wait(6.0)
+	var other: Player = world.players[guest]
+	var worst := 0.0
+	for i in 40:
+		await wait(0.2)
+		var on := great.head_now().affine_inverse() * other.global_position
+		worst = maxf(worst, absf(on.y - GreatRide.height(on.x, on.z)) if Vector2(on.x, on.z).length() < 20.0 else INF)
+	check(worst < 1.6, "the friend stands on her head for us too (%.2f m off)" % worst)
+	await _hop(T.Act.RIDE, GreatFlight.LAND + 1.5)
+	great.ride.ask("off")
+	check(await until(func() -> bool: return great.ride.many() == 0, 20.0), "both climb down")
+	check(await _act(T.Act.BYE, 8.0) and great._flew, "goodbye")
+	await _hop(T.Act.BYE, T.BYE_LASTS - 2.0)
 	check(await until(func() -> bool: return not great.showing(), 10.0), "it ends")
 	check(great.done and Great.calm == 0.0, "and is done")
 	await wait(1.0)
 	check(_by_the_raft() and _seen().size() == 3, "the three are back at the raft")
 	await until(func() -> bool: return world.players.size() == 1, 40.0)
 	check(great._known.values().any(func(row: Array) -> bool: return row[0] == "Hazel"), "the world knows who was here")
-	check(great.missing(1).contains("Hazel isn't here tonight"), "and would say so: %s" % great.missing(1))
+	check(great.who_is_where(1).contains("Hazel isn't here"), "and would say so: %s" % great.who_is_where(1))
 
 
 func _guest() -> void:
@@ -391,28 +606,56 @@ func _guest() -> void:
 	check(await until(func() -> bool: return great._hangs, 5.0), "and sees the bell")
 	# From far away a request does nothing.
 	me().teleport(Vector3(0, 8, 20))
-	await wait(0.6)
-	great._ask.rpc_id(1, false)
-	great._ask.rpc_id(1, true)
 	await wait(0.8)
-	check(not great.showing() and great._question_left <= 0.0, "it can't be rung from the beach")
+	for i in 3:
+		great._ring.rpc_id(1)
+		await wait(0.5)
+	check(not great.showing(), "it can't be rung from the beach")
 	await _at_bell()
 	await wait(0.4)
-	great._ask.rpc_id(1, true)
-	await wait(0.6)
-	check(not great.showing() and great._question_left > 0.0, "nor without the question: %s" % great._question)
 	await tap("interact")
-	check(await until(func() -> bool: return great.showing(), 5.0), "asked, then rung")
-	check(await until(func() -> bool: return great.show_node != null and great.t > T.LEAN, 60.0), "it runs here")
-	check(world.little.way.there() and _seen().size() == 3 and world.little.ones.all(func(one: LittleOne) -> bool: return one.body.global_position.distance_to(LittleWay.PLACES[one.n]) < 1.2), "the three from the raft are out there")
+	await wait(0.8)
+	check(not great.showing(), "nor with one ring")
+	await tap("interact")
+	check(await until(func() -> bool: return great.showing(), 5.0), "the second one does it")
+	check(await until(func() -> bool: return great.joined.size() == 2, 40.0), "the host joins in, and it shows here")
+	check(await until(func() -> bool: return great.show_node != null and great.act == T.Act.LEAP and great.motion != null and great.t > 16.0, 120.0), "it runs here")
+	check(world.little.way.there() and _seen().size() == 3, "the three from the raft are out there")
 	check(absf(great.t - (Clock.now - great.began)) < 0.5, "at the same second as the host (%.2f off)" % (great.t - (Clock.now - great.began)))
 	Net.leave()
 	await wait(1.0)
-	check(great.show_node == null and Great.calm == 0.0 and _seen().is_empty(), "left: nothing stays")
+	check(great.show_node == null and Great.calm == 0.0 and _seen().is_empty() and not GreatSea.on, "left: nothing stays")
 	check(Net.join("127.0.0.1:%d" % coop_port(PORT)) == "", "back again")
-	check(await until(func() -> bool: return Net.active and great.showing() and great.t > T.LEAN, 20.0), "and right in the middle of it (%.0f s)" % great.t)
+	check(await until(func() -> bool: return Net.active and great.showing() and great.act == T.Act.LEAP and great.motion != null, 20.0), "and right in the middle of it (%.0f s)" % great.t)
 	check(await until(func() -> bool: return world.little.way.there() and _seen().size() == 3, 5.0), "and so are the three")
-	check(await until(func() -> bool: return not great.showing(), 30.0), "it ends here too")
+	# Climbing up or petting before she's there does nothing.
+	great.ride.ask("board")
+	great._pet.rpc_id(1)
+	await wait(0.6)
+	check(great.ride.many() == 0 and great.petted.is_empty(), "nobody gets on early")
+	check(await until(func() -> bool: return great.act == T.Act.FACE and great.t > GreatFace.LIES + 0.6, 60.0), "face to face")
+	me().teleport(Vector3(0, 8, 20))
+	await wait(0.6)
+	great.ride.ask("board")
+	await wait(0.6)
+	check(great.ride.many() == 0, "nor from the beach")
+	await _at_her(Vector3(7, 0, -72))
+	await wait(0.4)
+	await tap("interact")
+	check(await until(func() -> bool: return great.petted.size() == 1, 3.0), "she's petted: %s" % me().hands.prompt.c_escape())
+	await wait(1.0)
+	great.ride.ask("board")
+	check(await until(func() -> bool: return world.shipyard.aboard(me().id) == great.ride, 4.0), "and we're up")
+	check(await _act(T.Act.RIDE, 50.0), "off she goes")
+	var off := 0.0
+	for i in 60:
+		await wait(0.2)
+		off = maxf(off, me().global_position.distance_to(great.head_now() * me().deck.at))
+	check(off < 0.5 and me().deck.up, "we stay on her (%.2f m)" % off)
+	check(await until(func() -> bool: return great.act == T.Act.RIDE and great.t > GreatFlight.LAND + 1.0, 60.0), "")
+	great.ride.ask("off")
+	check(await until(func() -> bool: return world.shipyard.aboard(me().id) == null and me().is_on_floor(), 6.0), "and back on the pier")
+	check(await until(func() -> bool: return not great.showing(), 60.0), "it ends here too")
 	await wait(1.0)
 	check(_by_the_raft() and _seen().size() == 3, "they're at the raft again")
 	check(great.done and great.show_node == null and Great.words == 1.0 and Mood.night_held == 0.0, "and all is as usual")

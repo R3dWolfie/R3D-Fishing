@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 
 global uniform float wave_time;
+#include "sea_level.gdshaderinc"
 instance uniform float churn = 0.3;
 instance uniform float landing = 0.0;
 instance uniform float open_sea = 1.0;
@@ -9,9 +10,7 @@ instance uniform float turn = 0.0;
 
 void vertex() {
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float wave = 0.16 * sin(at.x * 0.23 + wave_time * 0.9)
-		+ 0.12 * sin(at.z * 0.31 - wave_time * 1.1 + at.x * 0.1)
-		+ 0.06 * sin((at.x + at.z) * 0.6 + wave_time * 1.7);
+	float wave = sea_high(at.xz);
 	VERTEX.y = mix(VERTEX.y, wave + 0.037, open_sea);
 }
 

@@ -477,7 +477,7 @@ func _physics_process(delta: float) -> void:
 	var surface := world.base.water_level(global_position)
 	var sunk := surface - global_position.y
 	var was := swimming
-	swimming = sunk > (0.9 if swimming else 1.1) or dive.ring > 0 and sunk > 0.38
+	swimming = sunk > (0.9 - Ocean.leeway(global_position) if swimming else 1.1) or dive.ring > 0 and sunk > 0.38
 	if not swimming:
 		dive.ring = 0
 	if swimming and not was:
@@ -504,6 +504,8 @@ func _physics_process(delta: float) -> void:
 			velocity.y += world.deep.lift(self) * delta      # warm water over the smokers
 			velocity.y += world.springs.lift(self) * delta
 		velocity += world.base.reef.ways.shove(self, delta)      # out of a splash chute, over the sill of a sea door
+		Great.carry(self)
+		Ocean.carry(self)
 	else:
 		_walk(move, delta)
 	var out := Vector2(global_position.x, global_position.z)
@@ -576,6 +578,8 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 			(ship as Crumpet).arrive(self)
 		elif ship is Balloon:
 			BalloonHands.arrive(self, ship)
+		elif ship is GreatRide:
+			(ship as GreatRide).arrive(self)
 	yaw = wrapf(yaw + angle_difference(_ship_heading, ship.rotation.y), -PI, PI)
 	_ship_heading = ship.rotation.y
 	if ship.has_deck():
@@ -1007,7 +1011,7 @@ func _walk(move: Vector2, delta: float) -> void:
 	velocity.x = flat.x
 	velocity.z = flat.z
 	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+		velocity.y = maxf(velocity.y - GRAVITY * delta, Great.fall_limit)
 		if ReefRooms.on_ladder(world.base, global_position):
 			velocity.y = maxf(velocity.y, -4.2)          # down a tower with a paw on the rail
 		world.aloft.float_down(self, delta)
@@ -1339,6 +1343,7 @@ func _process(delta: float) -> void:
 				deck.follow(delta)
 			global_position = _boat_pose(ship, true).origin
 		else:
+			Ocean.bring(self)
 			global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
 			if global_position.distance_to(net_position) > 12.0:
 				global_position = net_position
@@ -1368,6 +1373,8 @@ func _process(delta: float) -> void:
 			SubSnug.settle(_critter, ship, ship.rider(id), yaw, pitch)
 		else:
 			SubSnug.rise(_critter)
+			if ship is GreatRide:
+				(ship as GreatRide).settle(_critter)
 		Balloon.lean(self, _critter)
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05

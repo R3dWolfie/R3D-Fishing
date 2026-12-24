@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabl
 // The copy's own place is the bud it sat in. Custom data: four numbers of its own.
 // The Snail Tree lets go of a few gold ones too, when all its lamps are lit.
 #include "night.gdshaderinc"
+#include "sea_level.gdshaderinc"
 uniform float high = 6.0;            // from the sand to the waves
 uniform float early = 0.36;          // how many don't wait for the high point
 uniform vec2 rush = vec2(0.545, 0.115);     // when the rest go, and over how long
@@ -18,8 +19,7 @@ varying float strong;
 
 float waves(vec2 at) {
 	// The same sum as Ocean.height.
-	return 0.16 * sin(at.x * 0.23 + wave_time * 0.9) + 0.12 * sin(at.y * 0.31 - wave_time * 1.1 + at.x * 0.1)
-		+ 0.06 * sin((at.x + at.y) * 0.6 + wave_time * 1.7);
+	return sea_high(at);
 }
 
 void vertex() {

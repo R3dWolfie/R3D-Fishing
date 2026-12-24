@@ -285,6 +285,15 @@ func _physics_process(delta: float) -> void:
 	var send := _send_left <= 0.0
 	if send:
 		_send_left = SEND
+	if little.way.on:
+		# On that one night it knows its own way.
+		var at := little.way.pose(n)
+		motion = motion.lerp((at.origin - global_position).limit_length(2.0) / maxf(delta, 0.001), 1.0 - exp(-6.0 * delta)) if occupied() else Vector3.ZERO
+		global_position = at.origin
+		rotation.y = at.basis.get_euler().y
+		target = global_position
+		target_yaw = rotation.y
+		return
 	if not occupied():
 		motion = motion.lerp(Vector3.ZERO, 1.0 - exp(-3.0 * delta))
 		spin = 0.0
@@ -518,7 +527,7 @@ func new_helm() -> void:
 ## Host: why somebody can't get on, or "".
 func why_not_on(who: Player) -> String:
 	var it := one()
-	if it == null or not it.carries() or it.doing == LittleOne.Do.OUT:
+	if it == null or not it.carries() or it.doing == LittleOne.Do.OUT and not little.way.boards():
 		return "It's too small for that"
 	if it.doing == LittleOne.Do.PULL:
 		return "It has a rope round it"

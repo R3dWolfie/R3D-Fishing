@@ -2,7 +2,7 @@
 
 // Two numbers from 0 to 1 for a square of the grid. In whole numbers, because every graphics
 // card rounds a sine its own way, and then a stone would look different at each friend's.
-vec2 sea_hash(vec2 square) {
+vec2 under_hash(vec2 square) {
 	uvec2 v = uvec2(ivec2(round(square))) * 1664525u + 1013904223u;
 	v.x += v.y * 1664525u;
 	v.y += v.x * 1664525u;
@@ -26,7 +26,7 @@ float sea_net(vec2 p, float time) {
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
-			vec2 c = o + 0.5 + 0.42 * sin(time * 0.9 + 6.283 * sea_hash(i + o)) - f;
+			vec2 c = o + 0.5 + 0.42 * sin(time * 0.9 + 6.283 * under_hash(i + o)) - f;
 			float d = dot(c, c);
 			if (d < near) {
 				next = near;

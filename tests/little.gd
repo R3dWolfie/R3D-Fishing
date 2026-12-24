@@ -783,28 +783,34 @@ func _out_there() -> void:
 	await _stand(Vector3(0, Scenery.DECK + 0.02, -58))
 	await wait(1.0)
 	world.clock.set_process(true)
-	world.great._state.rpc(Clock.now, false, false)
+	var night := world.great
+	night._state.rpc(GreatTimes.Act.CALL, Clock.now, false, false)
 	await wait(1.0)
 	check(l.ones.all(func(one: LittleOne) -> bool: return one.doing == LittleOne.Do.OUT), "off they go")
 	for i in 3:
-		for t: float in [2.0, 8.0, 16.0, 60.0]:
-			var p := l.way.pose(i, t)
-			check(p.is_finite() and p == l.way.pose(i, t), "where the %d. is after %d s follows from the time alone (%v)" % [i + 1, t, p.origin])
-	check(await _soon(func() -> bool: return l.way.there(), 20.0), "a quarter of a minute later they're there")
+		for row: Array in [[GreatTimes.Act.CALL, 5.0], [GreatTimes.Act.CALL, 20.0], [GreatTimes.Act.LEAP, 3.0], [GreatTimes.Act.LEAP, 31.0], [GreatTimes.Act.FACE, 9.0]]:
+			var p: Transform3D = l.way.where(i, row[0], row[1]).at
+			check(p.is_finite() and p == l.way.where(i, row[0], row[1]).at, "where the %d. is in act %d after %d s follows from the time alone (%v)" % [i + 1, row[0], row[1], p.origin])
+	check(await _soon(func() -> bool: return l.way.there(), 20.0), "a few seconds later they're there")
 	await wait(0.5)
 	for i in 3:
 		check(l.way.heads()[i].distance_to(LittleWay.PLACES[i]) < 0.8 and l.ones[i].body.visible and l.ones[i].body.global_position.distance_to(LittleWay.PLACES[i]) < 0.8, "side by side past the end of the pier (%v)" % l.way.heads()[i])
 		var tail := l.ones[i].body.spot(1.0)
 		check(tail.is_finite() and tail.distance_to(l.ones[i].body.global_position) < 13.0 and tail.y < 0.4, "its tail behind it, under water (%v)" % tail)
-	var clear := true
+	var clear := ""
 	for i in 3:
 		for k in 60:
-			var p := l.way.pose(i, k * 0.3).origin
-			clear = clear and (Reef.pier_distance(Vector2(p.x, p.z)) > 1.3 or p.y < -3.0) and p.y > world.terrain.height(p.x, p.z)
-	check(clear, "past the pier on the way, not through it, and over the ground")
+			for row: Array in [[GreatTimes.Act.CALL, 1.0 + k * 0.16], [GreatTimes.Act.LEAP, 28.0 + k * 0.11]]:
+				var at: Variant = l.way.where(i, row[0], row[1]).get("at")
+				if at == null:
+					continue
+				var p: Vector3 = at.origin
+				if Reef.pier_distance(Vector2(p.x, p.z)) < 1.3 and p.y > -3.0 or p.y < world.terrain.height(p.x, p.z):
+					clear = "the %d. in act %d at %.1f s, %s" % [i + 1, row[0], row[1], p]
+	check(clear.is_empty(), "past the pier on the way, not through it, and over the ground  %s" % clear)
 	l.way.look = me().eye()
-	check(l.way.pose(0, 60.0).basis.z.dot(l.way.pose(0, 60.0).origin - me().eye()) > 0.0, "they look where they're told")
-	world.great._state.rpc(-1.0, false, false)
+	check(l.way.pose(0).basis.z.dot(l.way.pose(0).origin - me().eye()) > 0.0, "they look where they're told")
+	night._state.rpc(GreatTimes.Act.NONE, -1.0, false, false)
 	await wait(0.6)
 	check(not l.way.on and l.ones.all(func(one: LittleOne) -> bool: return one.doing != LittleOne.Do.OUT and one.at.distance_to(SEA) < 40.0), "and home again, all of them")
 	world.clock.set_process(false)
@@ -1312,11 +1318,11 @@ func _host() -> void:
 	await wait(0.3)
 	l.ride(1, "on")
 	check(await _soon(func() -> bool: return world.shipyard.aboard(1) == l.rides[1], 3.0), "")
-	world.great._state.rpc(Clock.now, false, false)
+	world.great._state.rpc(GreatTimes.Act.CALL, Clock.now, false, false)
 	check(await _soon(func() -> bool: return world.shipyard.aboard(1) == null and l.way.on, 3.0), "the bell sets everybody down")
 	_flag("out")
 	check(await _wait_flag("back", 60.0), "")
-	world.great._state.rpc(-1.0, false, false)
+	world.great._state.rpc(GreatTimes.Act.NONE, -1.0, false, false)
 	await _wait_flag("done", 40.0)
 	await wait(0.5)
 

@@ -128,6 +128,8 @@ var coming_left := 0.0
 var coming_stuck := 0.0
 var _model: Dictionary
 var _body: Node3D
+var afloat := SeaFloat.new()         # how it lies on the waves, for the eye
+var _rolled := NAN
 var _spot: SpotLight3D
 var _glass: GeometryInstance3D
 var _grip: Area3D
@@ -330,24 +332,19 @@ func _foam() -> GPUParticles3D:
 	flow.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	flow.emission_box_extents = Vector3(0.62, 0.01, 0.16)
 	foam.process_material = flow
-	var patch := CylinderMesh.new()
-	patch.top_radius = 0.15
-	patch.bottom_radius = 0.17
-	patch.height = 0.02
-	patch.radial_segments = 7
-	patch.rings = 1
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.93, 0.99, 1.0, 0.62)
-	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	skin.roughness = 0.9
+	# Flat scraps of foam. The water lifts them, wherever it is just then (shaders/ship_foam.gdshader).
+	var patch := PlaneMesh.new()
+	patch.size = Vector2(1.1, 1.1)
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/ship_foam.gdshader")
+	skin.render_priority = 2             # after the sea, or it lies under it
 	patch.material = skin
 	foam.draw_pass_1 = patch
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	foam.position = Vector3(0, float_set() + 0.02, 1.55 if kind == ACORN else (4.5 if kind in [WILLOW, COCONUT] else 0.9))
 	if has_room():
 		flow.emission_box_extents = Vector3(1.7, 0.01, 0.4)
-		patch.top_radius = 0.24
-		patch.bottom_radius = 0.27
+		patch.size = Vector2(1.7, 1.7)
 	add_child(foam)
 	return foam
 
@@ -584,7 +581,9 @@ func pilot(delta: float, steer: Vector2, rise: float, rush := false) -> bool:
 	if not dives():
 		return _sail_on(delta, wanted) or stuck
 	if spec.get("leaps", false) and SubDrive.leap(self, delta, rise, wanted):
+		_rolled = NAN
 		return false
+	_go_with_the_sea()
 	var at := global_position
 	var low := Ocean.height(at.x, at.z) - depth_limit()
 	var dive_speed: float = spec.get("rise", DIVE_SPEED)
@@ -653,11 +652,30 @@ func float_idle(delta: float) -> void:
 	if not dives():
 		_sail_on(delta, motion)
 		return
+	_go_with_the_sea()
 	var at := global_position
 	var surface := waterline(at) - FLOAT_SET
 	var up := (surface - at.y) * 4.5 if at.y > surface - 0.54 else 0.0
 	up = maxf(up, clampf(Ocean.height(at.x, at.z) - depth_limit() - at.y, 0.0, 1.0))
 	global_position = sweep(at, limits(at + (motion + Vector3.UP * up) * delta) - at)
+
+
+## Out where it rolls the long waves lift a nut and set it down, less and less further down.
+func _go_with_the_sea() -> void:
+	var high := Ocean.roll(global_position.x, global_position.z)
+	if not is_nan(_rolled) and high != _rolled and absf(high - _rolled) < 1.0:
+		global_position.y += (high - _rolled) * exp(-maxf(waterline(global_position) - global_position.y, 0.0) * 0.18)
+	_rolled = high
+
+
+## Somebody else steers: what comes over the line is a moment old, but the sea is the same here.
+func ride_along() -> void:
+	if berth != Berth.FREE:
+		_rolled = NAN
+		return
+	var was := global_position.y
+	_go_with_the_sea()
+	target.y += global_position.y - was
 
 
 func sweep(from: Vector3, step: Vector3) -> Vector3:
@@ -743,7 +761,7 @@ func _process(delta: float) -> void:
 	var near := distance < 80.0 * 80.0
 	var water := waterline(global_position)
 	var going := minf(1.0, motion.length() / 3.4 + absf(spin) * 0.25)
-	_wake.emitting = near and berth == Berth.FREE and absf(water - global_position.y) < 0.35 and motion.length() > 1.6
+	_wake.emitting = near and berth == Berth.FREE and not SeaRipples.covers(global_position) and absf(water - global_position.y) < 0.35 and motion.length() > 1.6
 	_wake.amount_ratio = clampf(motion.length() / 8.0, 0.15, 1.0)
 	if kind == WILLOW:
 		WillowModel.looks(self, _model, _body, delta, near, going)
@@ -775,8 +793,9 @@ func _process(delta: float) -> void:
 		return
 	_paddle += delta * (2.7 + 5.0 * going)
 	if near:
-		_body.rotation.x = sin(Ocean.clock * 1.65 + id) * 0.048 * float(bob)
-		_body.rotation.z = sin(Ocean.clock * 1.49 + id) * 0.058 * float(bob) + spin * 0.08
+		var tilt := _on_waves(delta, bob, 0.75, 0.62, 5.2, 0.34)
+		_body.rotation.x = sin(Ocean.clock * 1.65 + id) * 0.048 * float(bob) + tilt.x
+		_body.rotation.z = sin(Ocean.clock * 1.49 + id) * 0.058 * float(bob) + spin * 0.08 + tilt.y
 		for i in 4:
 			var fin: MeshInstance3D = _model.fins[i]
 			var side := -1.0 if i % 2 == 0 else 1.0
@@ -786,6 +805,15 @@ func _process(delta: float) -> void:
 			fin.rotation.z = side * lerpf(cos(phase) * (0.09 + going * 0.24), 0.36, _fold)
 	_dive_looks(near, water)
 	_finish_looks(delta, distance, going)
+
+
+## How a floating nut leans with the sea: nothing in the harbour or below, more out where it rolls.
+func _on_waves(delta: float, floats: bool, long: float, wide: float, stiff: float, calm: float) -> Vector2:
+	if not floats:
+		afloat.lean = afloat.lean.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * delta))
+		return afloat.lean
+	afloat.step(global_position, basis, long, wide, stiff, calm, delta)
+	return afloat.lean * 0.8 * SeaFloat.much()
 
 
 func _dive_looks(near: bool, water: float) -> void:
@@ -798,18 +826,28 @@ func _sail_looks(delta: float, near: bool, going: float) -> void:
 	if not near or berth == Berth.BUILDING:
 		return
 	var at := global_position
-	var bow := basis * Vector3.FORWARD * 1.3
-	var side := basis * Vector3.RIGHT * 0.8
-	var pitch := atan2(Ocean.height(at.x + bow.x, at.z + bow.z) - Ocean.height(at.x - bow.x, at.z - bow.z), 2.6)
-	var roll := atan2(Ocean.height(at.x + side.x, at.z + side.z) - Ocean.height(at.x - side.x, at.z - side.z), 1.6)
 	var ease_in := 1.0 - exp(-5.0 * delta)
-	_body.rotation.x = lerpf(_body.rotation.x, pitch * 0.9 + 0.045 * going, ease_in)
-	_body.rotation.z = lerpf(_body.rotation.z, roll * 0.8 + sin(Ocean.clock * 1.5 + id) * 0.018 + spin * 0.10, ease_in)
+	var slap := afloat.step(at, basis, 1.3, 0.8, 4.6, 0.36, delta)
+	var much := SeaFloat.much()
+	_body.rotation.x = afloat.lean.x * 0.95 * much + lerpf(0.0, 0.045, going)
+	_body.rotation.z = (afloat.lean.y * 0.85 + sin(Ocean.clock * 1.5 + id) * 0.018) * much + spin * 0.10
+	_body.position.y = afloat.rise(at) * minf(much, 1.0)
+	if slap > 0.25:
+		_slap(at, slap)
 	var air := yard.world.wind_at(at + Vector3.UP * 2.5)
 	var sail: MeshInstance3D = _model.sail
 	var want := clampf(angle_difference(rotation.y, atan2(-air.x, -air.y)), -0.30, 0.30) if air.length_squared() > 0.001 else 0.0
 	sail.rotation.y = lerp_angle(sail.rotation.y, want, 1.0 - exp(-1.2 * delta))
 	sail.rotation.x = lerpf(sail.rotation.x, 0.09 * going, ease_in)
+
+
+## The bow comes down after a crest.
+func _slap(at: Vector3, hard: float) -> void:
+	var bow := at + basis * Vector3.FORWARD * 1.1
+	bow.y = Ocean.height(bow.x, bow.z)
+	SeaRipples.touch(bow, 0.55, -20.0 * hard, 16.0 * hard)
+	WaterLooks.splash(yard, bow + Vector3.UP * 0.05, 1.0 + 1.2 * hard)
+	Sfx.play_at("splash", bow, -21.0 + 8.0 * hard, randf_range(0.8, 0.95), 18.0)
 
 
 func _finish_looks(delta: float, distance: float, going: float) -> void:

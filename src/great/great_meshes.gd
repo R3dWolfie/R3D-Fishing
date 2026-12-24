@@ -55,6 +55,7 @@ static func _mesh(verts: PackedVector3Array, norms: PackedVector3Array, uv: Pack
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	if not uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = uv
+	if not uv2.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	arrays[Mesh.ARRAY_INDEX] = index
 	var mesh := ArrayMesh.new()
@@ -67,9 +68,10 @@ static func _head(coarse: bool) -> ArrayMesh:
 	var raw := packed.decompress_dynamic(4000000, FileAccess.COMPRESSION_GZIP)
 	var points := raw.decode_s32(0) * 12
 	var fine := raw.decode_s32(4) * 4
-	var from := 12 + points * 2
+	var skies := points / 3 * 2
+	var from := 12 + points * 2 + skies
 	var index := raw.slice(from + fine) if coarse else raw.slice(from, from + fine)
-	return _mesh(raw.slice(12, 12 + points).to_vector3_array(), raw.slice(12 + points, from).to_vector3_array(), PackedVector2Array(), PackedVector2Array(), index.to_int32_array())
+	return _mesh(raw.slice(12, 12 + points).to_vector3_array(), raw.slice(12 + points, 12 + points * 2).to_vector3_array(), raw.slice(12 + points * 2, from).to_vector2_array(), PackedVector2Array(), index.to_int32_array())
 
 
 ## Two triangles for each field of `rows` by `wide` points.
@@ -168,45 +170,27 @@ static func _mane(across: int, out: int) -> ArrayMesh:
 	return _mesh(verts, norms, uv, uv2, index)
 
 
-## Three long ones on each side, thin from the start and thinner to the end. They hang down
-## close to the chin: longer ones would run across the eyes, or right into somebody's face.
+## Three long ones on each side, thin from the start and thinner to the end. The shader lays
+## them along the points that GreatMotion gives them.
 static func _whiskers() -> ArrayMesh:
-	const LINES := [
-		[Vector3(1.22, -0.45, 4.3), Vector3(3.1, -0.7, 5.6), Vector3(4.9, -3.2, 4.2), Vector3(5.6, -7.4, 1.2), 0.0100],
-		[Vector3(1.15, -0.62, 4.0), Vector3(2.6, -1.6, 5.0), Vector3(3.9, -4.8, 3.6), Vector3(4.3, -8.6, 1.4), 0.0088],
-		[Vector3(0.55, -1.45, 3.6), Vector3(1.2, -3.0, 4.4), Vector3(2.1, -5.8, 3.4), Vector3(2.4, -9.4, 1.8), 0.0078],
-	]
+	const THICK := [0.0110, 0.0098, 0.0086]
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var index := PackedInt32Array()
-	for n in LINES.size():
-		for s: float in [1.0, -1.0]:
-			var line: Array = LINES[n]
-			var points := PackedVector3Array()
-			for i in 45:
-				var t := i / 44.0
-				var p := Vector3(line[0]).bezier_interpolate(line[1], line[2], line[3], t)
-				p *= Vector3(s, 1.0 - 0.12 * float(s < 0.0), 1.0 + 0.15 * float(s < 0.0))
-				p.z *= -1.38 if p.z > 0.0 else -1.12
-				points.append(p)
-			var start := verts.size()
-			for i in 45:
-				var t := i / 44.0
-				var way := (points[mini(i + 1, 44)] - points[maxi(i - 1, 0)]).normalized()
-				var side := way.cross(Vector3.UP).normalized()
-				var up := side.cross(way)
-				# A little cushion where it grows, a small bead at the tip.
-				var r := float(line[4]) * pow(1.0 - t, 0.7) + 0.0022 + 0.020 * exp(-pow(t * 42.0, 2.0)) + 0.016 * exp(-pow((t - 0.98) * 70.0, 2.0))
-				for j in 7:
-					var a := TAU * j / 6.0
-					var out := side * cos(a) + up * sin(a)
-					verts.append(points[i] + out * r)
-					norms.append(out)
-					uv.append(Vector2(t, j / 6.0))
-					uv2.append(Vector2(n * 2.1 + s, r))
-			_fields(index, start, 45, 7)
+	for n in 6:
+		var start := verts.size()
+		for i in 45:
+			var t := i / 44.0
+			# A little cushion where it grows, a small bead at the tip.
+			var r := float(THICK[n % 3]) * pow(1.0 - t, 0.7) + 0.0022 + 0.024 * exp(-pow(t * 42.0, 2.0)) + 0.016 * exp(-pow((t - 0.98) * 70.0, 2.0))
+			for j in 7:
+				verts.append(Vector3(n, t, j))
+				norms.append(Vector3.UP)
+				uv.append(Vector2(t, j / 6.0))
+				uv2.append(Vector2(n, r))
+		_fields(index, start, 45, 7)
 	return _mesh(verts, norms, uv, uv2, index)
 
 

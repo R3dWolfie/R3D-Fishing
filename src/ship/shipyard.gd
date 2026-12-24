@@ -177,6 +177,9 @@ func order(id: int, action: String, data := {}) -> void:
 	if id == Crumpet.ID:                     # it looks after itself
 		world.crumpet.ask(action, data)
 		return
+	if id == GreatRide.ID:
+		world.great.ride.ask(action)
+		return
 	if id > Crumpet.ID:                      # and so do they
 		world.little.ride(id - LittleRide.FIRST, "off" if action == "leave" else action)
 		return
@@ -473,7 +476,7 @@ func _new_helm(ship: Ship) -> void:
 
 
 func _clear_seat(ship: Ship, peer: int) -> void:
-	if ship is Crumpet or ship is LittleRide:
+	if ship is Crumpet or ship is LittleRide or ship is GreatRide:
 		return
 	var seat := ship.rider(peer)
 	if seat < 0:
@@ -969,6 +972,7 @@ func _physics_process(delta: float) -> void:
 				ship.sent += 1
 				_sail.rpc_id(1, ship.id, ship.lease, ship.sent, ship.global_position, ship.rotation.y, bump)
 		elif not host:
+			ship.ride_along()                # the waves are ours, only the way is sent
 			var from := ship.global_position
 			ship.global_position = from.lerp(ship.target, 1.0 - exp(-13.0 * delta))
 			ship.rotation.y = lerp_angle(ship.rotation.y, ship.target_yaw, 1.0 - exp(-13.0 * delta))

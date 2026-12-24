@@ -38,7 +38,7 @@ static func animate(ship: Ship, model: Dictionary, body: Node3D, delta: float, n
 	var ahead := -(ship.basis.inverse() * ship.motion).z
 	var afloat := float(ship.berth == Ship.Berth.FREE and deep < 0.8 or ship.berth == Ship.Berth.HELD)
 	var climb := atan2(ship.motion.y, maxf(absf(ahead), 2.4)) * 0.16 * signf(ahead + 0.8)
-	var slope := _slope(ship) if model.get("down", false) else Vector2.ZERO
+	var slope := _slope(ship) if model.get("down", false) else ship._on_waves(delta, ship.berth == Ship.Berth.FREE and deep < 0.8, 2.6, 2.2, 1.7, 0.6) * 0.8
 	body.rotation.x = lerpf(body.rotation.x, slope.x + climb + sin(Ocean.clock * 0.9 + ship.id) * 0.012 * afloat, soft)
 	body.rotation.z = lerpf(body.rotation.z, slope.y + ship.spin * 0.09 + sin(Ocean.clock * 0.75 + ship.id * 2.0) * 0.016 * afloat, soft)
 	_tail(ship, model, delta, going)

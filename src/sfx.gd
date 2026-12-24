@@ -58,6 +58,7 @@ func _caption(sound: String) -> void:
 
 
 func play(sound: String, db := 0.0, pitch := 1.0) -> void:
+	SeaRipples.heard(sound, Vector3.INF, db)
 	var p := _flat[_next]
 	_next = (_next + 1) % _flat.size()
 	p.stream = _streams[sound]
@@ -68,6 +69,7 @@ func play(sound: String, db := 0.0, pitch := 1.0) -> void:
 
 
 func play_at(sound: String, at: Vector3, db := 0.0, pitch := 1.0, reach := 40.0) -> void:
+	SeaRipples.heard(sound, at, db)
 	var ear := get_viewport().get_camera_3d()
 	if ear != null and ear.global_position.distance_to(at) < reach * 0.8:
 		_caption(sound)

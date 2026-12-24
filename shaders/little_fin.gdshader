@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_disabled, diffuse_lambert_wrap;
 // Fins and whiskers. UV is along the edge, one for each ray, and out to the tip. UV2.x is which kind.
 #include "answer.gdshaderinc"
 #include "little_bend.gdshaderinc"
@@ -7,6 +7,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 uniform bool loose = false;                  // a fin on its own node doesn't bend with the body
 uniform float fierce = 0.0;
 uniform float ember = 0.0;
+uniform float wet = 0.0;
 uniform float combed = 0.0;                  // the comb down its back lies flat, 0 to 1, where somebody sits
 varying vec3 where;
 varying flat float kind;
@@ -54,6 +55,7 @@ void fragment() {
 	}
 	c = mix(c, c * vec3(0.46, 0.38, 0.46), fierce);
 	ALBEDO = c;
-	ROUGHNESS = 0.9;
+	ROUGHNESS = mix(0.9, 0.42, wet);
+	SPECULAR = 0.4 * wet;
 	EMISSION = c * (alight * 0.10 * v + ember) + mix(GOLD, vec3(1.0, 0.24, 0.07), fierce) * glow * alight * 1.4 + answer_light(where, c);
 }

@@ -6,8 +6,8 @@ float floor_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	float a = mix(sea_hash(i).x, sea_hash(i + vec2(1.0, 0.0)).x, f.x);
-	float b = mix(sea_hash(i + vec2(0.0, 1.0)).x, sea_hash(i + vec2(1.0, 1.0)).x, f.x);
+	float a = mix(under_hash(i).x, under_hash(i + vec2(1.0, 0.0)).x, f.x);
+	float b = mix(under_hash(i + vec2(0.0, 1.0)).x, under_hash(i + vec2(1.0, 1.0)).x, f.x);
 	return mix(a, b, f.y);
 }
 
@@ -30,7 +30,7 @@ void sea_floor(inout vec3 paint, inout vec3 normal, vec3 at, float far, float un
 		normal = normalize(normal - vec3(0.87, 0.0, 0.49) * slope * 0.30 * fade);
 		paint *= 1.0 + 0.09 * wave * fade * (1.0 - grown);
 		vec2 grit = at.xz * 17.0;
-		vec2 h = sea_hash(floor(grit));
+		vec2 h = under_hash(floor(grit));
 		float dot_ = step(0.955, h.x) * (1.0 - smoothstep(0.10, 0.34, length((fract(grit) - 0.3 - 0.4 * h.yx) * vec2(1.0, 1.5))));
 		paint = mix(paint, mix(paint * 0.45, vec3(0.86, 0.80, 0.74), step(0.45, h.y)), dot_ * 0.5 * (1.0 - smoothstep(2.5, 6.0, far)) * close);
 	}

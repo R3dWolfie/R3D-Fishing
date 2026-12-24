@@ -62,7 +62,7 @@ void fragment() {
 		for (int y = -1; y <= 1; y++) {
 			for (int x = -1; x <= 1; x++) {
 				vec2 o = vec2(float(x), float(y));
-				vec2 to = o + 0.5 + 0.40 * sin(6.283 * sea_hash(i + o)) - f;
+				vec2 to = o + 0.5 + 0.40 * sin(6.283 * under_hash(i + o)) - f;
 				float d = dot(to, to);
 				if (d < near) { next = near; near = d; } else if (d < next) { next = d; }
 			}

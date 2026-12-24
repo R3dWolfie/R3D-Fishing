@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode diffuse_lambert;
 
 global uniform vec3 homely_sky;
+global uniform float wave_time;
+#include "sea_level.gdshaderinc"
 instance uniform vec3 home_motion; // floats, flame, pool
 varying vec3 local_at;
 
@@ -16,9 +18,7 @@ void vertex() {
 	}
 	if (home_motion.x > 0.5) {
 		vec3 at = MODEL_MATRIX[3].xyz;
-		float water = 0.16 * sin(at.x * 0.23 + t * 0.9)
-			+ 0.12 * sin(at.z * 0.31 - t * 1.1 + at.x * 0.1)
-			+ 0.06 * sin((at.x + at.z) * 0.6 + t * 1.7);
+		float water = sea_high(at.xz);
 		VERTEX.y += water + 0.032 * sin(t * 4.0 + at.x) * VERTEX.x * 3.0;
 	}
 	if (home_motion.z > 0.5) {

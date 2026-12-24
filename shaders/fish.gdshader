@@ -52,7 +52,7 @@ vec3 scale_at(vec2 p, out float edge, out float shade) {
 		edge = end1 - f;
 		shade = 1.0 - smoothstep(0.0, 0.34, f - end0);
 	}
-	vec2 h = sea_hash(id + 3.7);
+	vec2 h = under_hash(id + 3.7);
 	return vec3(h, fract(h.x * 7.3 + h.y * 3.1));
 }
 

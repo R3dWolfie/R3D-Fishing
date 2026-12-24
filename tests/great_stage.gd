@@ -1,21 +1,22 @@
 extends Bot
-## Pictures and films of one night: tools/shots.sh /folder great[:pier@131,close@126,boat@120,bell]
-## The number is seconds after the bell. pier is from behind two friends at the end of the pier,
-## eyes what a player there sees, boat from a boat in the bay, far from beside another island.
+## Pictures and films of one night: tools/shots.sh /folder great[:pier@16,north@15.5,boat@14,bell]
+## The number is seconds after the lamps went out (GreatLeap). pier is what a player at the end
+## of the pier sees, behind the same with friends in front, boat from a boat in the bay; north,
+## side, high and top show all of it from outside, head and close are near her head.
 ## More: --low and --winter, --captions, --sharp. --film=pier or boat with --from=, --to= and
 ## Godot's --write-movie is for a film, with --blind only its sound.
 
 const PIER := Vector3(0.0, Scenery.DECK, Scenery.PIER_END + 1.2)
 const HAZEL := 2
 const MOSS := 3
-const VIEWS := ["bell", "pier@14", "pier@52", "pier@64", "pier@86", "pier@97", "pier@108", "pier@123", "pier@127", "eyes@133", "pier@141", "pier@152", "pier@168", "boat@123", "far@123", "light@34", "under@100"]
+const CLOVER := 4
+const VIEWS := ["pier@5", "pier@8", "pier@10", "pier@13.5", "pier@14.5", "pier@15.5", "pier@16.5", "pier@18", "pier@20", "pier@23", "pier@26.5", "pier@28.4", "pier@30.5", "boat@15", "north@15.5"]
 ## Where a player on the pier looks, second by second: [t, yaw, pitch].
-const LOOKS := [[0.0, 0.74, -0.06], [2.6, 0.72, -0.04], [5.0, 1.10, -0.10], [7.0, 1.05, -0.18], [8.6, 0.78, -0.22], [10.4, 0.36, -0.16], [12.5, 0.06, -0.10], [16.0, 0.02, -0.08], [22.0, 0.04, 0.0], [28.0, 0.06, 0.02], [31.0, -3.02, 0.03], [35.5, -3.10, 0.04], [38.5, -0.1, -0.30], [41.5, -0.05, 0.02], [46.0, 0.0, 0.04],
-	[53.0, 0.42, 0.05], [59.0, 0.80, 0.05], [64.0, 0.10, 0.05], [70.0, -0.20, 0.06], [77.0, -0.42, 0.12], [84.0, -0.40, 0.28], [98.0, -0.36, 0.38], [103.0, -0.30, 0.42], [108.0, -0.06, 0.48], [116.0, 0.30, 0.50], [124.0, 0.26, 0.54], [128.0, 0.22, 0.22],
-	[131.5, 0.30, 0.46], [142.0, 0.26, 0.56], [156.0, 0.26, 0.50], [162.0, -0.10, 0.44], [166.0, -0.29, 0.25], [172.0, -0.46, 0.10], [178.0, 0.0, -0.02], [185.0, 0.0, -0.22], [189.0, 0.0, -0.08], [196.0, -0.5, 0.0]]
-const BOAT_LOOKS := [[0.0, 0.5, -0.05], [10.0, 0.9, -0.05], [22.0, 0.2, 0.0], [38.0, 0.05, 0.03], [52.0, 0.45, 0.05], [60.0, 0.75, 0.06], [66.0, 0.0, 0.08], [77.0, -0.45, 0.15], [84.0, -0.38, 0.34], [98.0, -0.28, 0.43], [108.0, 0.25, 0.56], [116.0, 0.70, 0.58],
-	[124.0, 0.72, 0.62], [128.5, 0.86, 0.40], [133.0, 0.78, 0.56], [142.0, 0.74, 0.60], [156.0, 0.70, 0.56], [162.0, 0.33, 0.48], [168.0, -0.14, 0.20], [174.0, -0.40, 0.06], [183.0, -0.10, -0.05], [196.0, 0.3, 0.0]]
-const BOAT := Vector3(70, 0, -70)
+const LOOKS := [[-3.0, -2.98, 0.04], [0.2, -2.98, 0.04], [1.9, -3.10, 0.03], [4.0, -5.86, 0.0], [5.0, -6.18, 0.0], [5.8, -6.55, 0.0], [6.6, -6.78, 0.0], [7.6, -6.75, 0.0], [8.6, -6.45, -0.06], [9.5, -6.02, -0.15], [10.6, -5.62, -0.13], [11.7, -5.32, -0.06], [12.7, -5.06, 0.08],
+	[13.9, -5.08, 0.36], [15.0, -5.53, 0.92], [16.1, -6.73, 1.02], [17.2, -7.63, 0.62], [18.0, -7.83, 0.24], [19.2, -7.48, 0.62], [20.4, -6.03, 0.92], [21.2, -5.50, 0.62], [21.9, -5.95, 0.98], [22.7, -6.90, 1.08], [23.5, -7.50, 0.95], [24.2, -7.48, 0.90], [24.65, -7.00, 0.72], [25.05, -6.55, 0.30], [25.6, -6.45, 0.12],
+	[26.3, -6.38, 0.10], [27.6, -6.33, -0.02], [28.6, -6.35, -0.16], [29.6, -6.20, -0.06], [30.3, -6.15, 0.02], [31.0, -6.15, 0.28], [32.0, -6.15, 0.55], [32.8, -6.15, 0.56], [33.6, -6.16, 0.42], [36.0, -6.16, 0.40], [37.5, -6.10, 0.36], [39.2, -6.05, 0.28], [41.0, -5.92, 0.16], [60.0, -5.85, 0.14]]
+const BOAT_LOOKS := [[-3.0, -1.2, 0.0], [2.0, -0.9, 0.0], [4.0, 0.05, 0.03], [7.0, -0.45, 0.0], [9.5, -0.55, -0.02], [11.0, 0.20, -0.04], [12.6, 0.95, 0.04], [14.0, 0.95, 0.40], [15.3, 0.45, 0.82], [16.8, -0.70, 0.72], [18.2, -1.35, 0.32], [20.0, -1.0, 0.52], [22.0, 0.35, 0.72], [23.6, 0.95, 0.35], [25.0, 0.35, 0.72], [26.0, -0.95, 0.62], [27.3, -0.85, 0.20], [29.0, -0.60, 0.06], [33.0, -0.4, 0.0], [44.0, 0.2, 0.0]]
+const BOAT := Vector3(-66, 0, -44)
 
 var folder := ""
 var only := ""
@@ -73,9 +74,13 @@ func _ready() -> void:
 	cam.far = 1900.0
 	_friend(HAZEL, "Hazel", _look("fox", {"neck": ["scarf", 4]}))
 	_friend(MOSS, "Moss", _look("rabbit", {"neck": ["scarf", 12], "top": ["tshirt", 14]}))
+	_friend(CLOVER, "Clover", _look("cat", {"neck": ["scarf", 9]}))
 	_village()
 	world.goal.burning = true
 	world.scenery.beam.visible = true
+	# The boards of the races would stand right in front of her.
+	for thing in world.racing.find_children("*", "VisualInstance3D", true, false):
+		thing.hide()
 	await wait(0.4)
 	if film:
 		await _film()
@@ -122,8 +127,8 @@ func _village() -> void:
 	for spot: Vector2 in [Vector2(-5, -21), Vector2(4.5, -20), Vector2(9, -16), Vector2(-9, -15), Vector2(1, -12)]:
 		rows.append([n, "lamp", Vector3i.ZERO, 0, Vector3(spot.x, world.terrain.height(spot.x, spot.y), spot.y), 0.0, {}])
 		n += 1
-	rows.append([n, "flag_post", Vector3i.ZERO, 0, Vector3(1.25, Scenery.DECK, -52.0), 0.0, {}])
-	rows.append([n + 1, "flag_post", Vector3i.ZERO, 0, Vector3(1.25, Scenery.DECK, -44.0), 0.0, {}])
+	rows.append([n, "flag_post", Vector3i.ZERO, 0, Vector3(-1.25, Scenery.DECK, -40.0), 0.0, {}])
+	rows.append([n + 1, "flag_post", Vector3i.ZERO, 0, Vector3(1.25, Scenery.DECK, -40.0), 0.0, {}])
 	rows.append([n + 2, LittleCare.RAFT, Vector3i.ZERO, 0, Vector3(60, 0, -20), 0.0, {}])
 	world.base.load_state(rows)
 	var l := world.little
@@ -151,20 +156,24 @@ func _acorn(at: Vector3, yaw: float, crew := [0, HAZEL, MOSS, 0]) -> void:
 			_put(id, at, yaw)
 
 
-## Goes to that second of the night and lets it run for a moment, so that eyes and lamps are where they should be.
-func _go(t: float) -> void:
-	if not great.showing():
-		great._state(Clock.now - t, false, true)
-	great.began = Clock.now - t + 1.2
-	great.t = t - 1.2
-	great.set_process(true)
-	for i in 24:
+## Goes to that second of an act and lets it run for a moment, so that eyes and lamps are where they should be.
+func _go(t: float, act := GreatTimes.Act.LEAP) -> void:
+	var need := act if act > GreatTimes.Act.ANSWER else GreatTimes.Act.LEAP
+	GreatMotion.made(need)
+	if act == GreatTimes.Act.BYE and great._flew:
+		GreatMotion.made(act, 1)
+	var early := minf(1.2, t + 0.0) if act == GreatTimes.Act.CALL else 1.2
+	great._state(act, Clock.now - t + early, false, true)
+	while great.show_node == null or not great.show_node.big.made or _unsewn():
+		great._state(act, Clock.now - t + early, false, true)
+		if great.show_node != null:
+			great.show_node.big.ready_to_show()
+		await get_tree().process_frame
+	great.began = Clock.now - t + early
+	great.t = t - early
+	for i in roundi(early / 0.05):
 		Clock.now += 0.05
 		await get_tree().process_frame
-	while not great.show_node.big.made or _unsewn():
-		great.show_node.big.ready_to_show()
-		await get_tree().process_frame
-	great.show_node.step(0.05)
 
 
 func _beside(at: Vector3, spot: Vector3, fov: float) -> void:
@@ -175,82 +184,110 @@ func _beside(at: Vector3, spot: Vector3, fov: float) -> void:
 	cam.make_current()
 
 
+## Three friends at the end of the pier, where they stand at that moment.
+func _friends(t: float) -> void:
+	var look := _turn(LOOKS, t)
+	var row := 0
+	for spot: Array in [[HAZEL, Vector3(1.12, 0, 2.5)], [MOSS, Vector3(-1.10, 0, 2.9)], [CLOVER, Vector3(-1.2, 0, 9.0)]]:
+		var p: Player = world.players[spot[0]]
+		var late := _turn(LOOKS, t - 0.25 - 0.18 * row)
+		p.held = "hand"
+		p.swimming = false
+		p.net_position = PIER + spot[1]
+		p.global_position = PIER + spot[1]
+		p.yaw = late.x
+		p.pitch = clampf(late.y, -0.3, 0.75)
+		row += 1
+	if look.x > INF:
+		return
+
+
 func _view(view: String) -> void:
+	# act.view@second, or only view@second in the leap.
+	var act := GreatTimes.Act.LEAP
 	var part := view.split("@")
+	if part[0].contains("."):
+		var name_ := part[0].get_slice(".", 0)
+		part[0] = part[0].get_slice(".", 1)
+		act = {"call": GreatTimes.Act.CALL, "answer": GreatTimes.Act.ANSWER, "leap": GreatTimes.Act.LEAP, "face": GreatTimes.Act.FACE, "ride": GreatTimes.Act.RIDE, "bye": GreatTimes.Act.BYE}.get(name_, act)
 	var t := part[1].to_float() if part.size() > 1 else -1.0
-	var ship: Ship = world.shipyard.ships.get(7)
-	if ship == null and part[0] != "boat":
-		_put(HAZEL, PIER + Vector3(-0.65, 0, 0.9), 0.1)
-		_put(MOSS, PIER + Vector3(0.45, 0, 0.8), 0.0)
-	me().teleport(PIER + Vector3(0.5, 0.05, 14.0))
+	me().teleport(PIER + Vector3(0.0, 0.05, 7.6))
+	me().held = "hand"
+	Save.hot = 8
 	if t >= 0.0:
-		await _go(t)
+		await _go(t, act)
+	_friends(t if act == GreatTimes.Act.LEAP else -3.0)
 	match part[0]:
 		"bell":
-			_put(HAZEL, PIER + Vector3(0.3, 0, 6.0), 0.1)
-			_put(MOSS, PIER + Vector3(-0.7, 0, 7.0), 0.0)
 			_beside(PIER + Vector3(0.9, 1.75, 1.7), PIER + Vector3(-1.15, 1.2, -0.75), 50.0)
-		"pier":
-			_beside(PIER + Vector3(0.1, 1.95, 6.2), PIER + Vector3(-3.0, 13.0, -34.0), 66.0)
-		"line":
-			_beside(PIER + Vector3(0.1, 1.95, 6.2), PIER + Vector3(-3.0, 5.0, -34.0), 66.0)
-		"eyes":
-			me().teleport(PIER + Vector3(0.0, 0.05, 1.9))
-			me().yaw = 0.05
-			me().pitch = 0.40
+		"pier", "behind":
+			var look := _turn(LOOKS, t)
+			if part[0] == "behind":
+				me().teleport(PIER + Vector3(-0.1, 0.05, 4.4))
+			me().yaw = look.x
+			me().pitch = look.y
 			Controls.clean = false
 			main.hud._root.show()
 			me().camera.make_current()
 		"boat":
-			_acorn(BOAT, 0.6)
-			await wait(0.6)
-			_beside(BOAT + Vector3(5.5, 3.0, 5.0), BOAT + Vector3(-60, 38, -56), 74.0)
+			_acorn(BOAT, -1.0, [0, 0, 0, 0])
+			await wait(0.3)
+			await _go(t)
+			var look := _turn(BOAT_LOOKS, t)
+			_beside(BOAT + Vector3(0, 2.0, 0), BOAT + Vector3(0, 2.0, 0) + Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y) * Vector3.FORWARD, 75.0)
+		"north":
+			_beside(Vector3(-40, 60, -480), Vector3(-30, 45, -80), 55.0)
+		"side":
+			_beside(Vector3(-30, 60, 420), Vector3(-30, 50, -80), 50.0)
+		"high":
+			_beside(Vector3(-330, 260, 330), Vector3(-20, 20, -110), 50.0)
+		"top":
+			_beside(Vector3(-30, 700, -199), Vector3(-30, 0, -200), 60.0)
 		"far":
-			_beside(Vector3(-128, 5.0, 22), Vector3(-60, 28, -190), 60.0)
+			_beside(Vector3(-520, 300, 420), Vector3(-20, 130, -80), 60.0)
+		"face":
+			_beside(PIER + Vector3(0.0, 1.45, 5.0), great.head_now() * Vector3(12, 8, -10), 75.0)
+		"nosed":
+			_beside(PIER + Vector3(0.3, 1.45, 0.6), great.head_now() * Vector3(4, 0, -74), 75.0)
+		"coil":
+			_beside(PIER + Vector3(0.0, 1.45, 5.0), Vector3(65, 26, -114), 75.0)
+		"rider":
+			var h := great.head_now()
+			_beside(h * Vector3(1.0, GreatRide.height(1.0, -8.0) + 1.35, -8.0), h * Vector3(0, 24.0, -90.0), 78.0)
+		"riderdown":
+			var h := great.head_now()
+			_beside(h * Vector3(-11.0, GreatRide.height(-11.0, -10.0) + 1.35, -10.0), h * Vector3(-60, -10.0, -60.0), 78.0)
+		"riderback":
+			var h := great.head_now()
+			_beside(h * Vector3(0.5, GreatRide.height(0.5, -14.0) + 1.45, -14.0), h * Vector3(0, 40.0, 30.0), 78.0)
 		"light":
 			_beside(Vector3(30, 14, -82), Vector3(-4, 1, -36), 60.0)
 		"under":
-			_beside(Vector3(14, -9, -92), Vector3(0, 2, -72), 72.0)
+			_beside(Vector3(14, -9, -72), Vector3(0, -8, -112), 72.0)
 		"close":
-			var h := great.show_node.big.head.global_transform.orthonormalized()
-			_beside(_dry(h.origin + Vector3(-60, -30, 118)), h * Vector3(0, -2, -22), 62.0)
-		"front":
-			var h := great.show_node.big.head.global_transform.orthonormalized()
-			_beside(_dry(h.origin + Vector3(-92, -30, 168)), h.origin + Vector3(0, 6, 0), 70.0)
-		"side":
-			var h := great.show_node.big.head.global_transform.orthonormalized()
-			_beside(h * Vector3(-250, 30, 30), h * Vector3(0, 0, 40), 66.0)
-		"eye":
-			var h := great.show_node.big.head.global_transform.orthonormalized()
-			_beside(h * Vector3(-52, 14, -34), h * Vector3(-20, 10, -12), 44.0)
+			var h := great.head_now()
+			_beside(h * Vector3(-95, 18, -120), h * Vector3(0, 0, -20), 55.0)
 		"nose":
-			var h := great.show_node.big.head.global_transform.orthonormalized()
-			_beside(_dry(h * Vector3(-34, 8, -118)), h * Vector3(0, -2, -58), 50.0)
-		"neck":
-			var h := great.show_node.big.head.global_transform.orthonormalized()
-			_beside(h * Vector3(-150, 110, 230), h * Vector3(0, 0, 90), 60.0)
-		"three":
-			_beside(PIER + Vector3(0.2, 2.2, -1.0), PIER + Vector3(1.2, -0.4, -16.0), 74.0)
-		"small":
-			_beside(LittleWay.PLACES[0] + Vector3(-2.6, 1.2, -3.4), LittleWay.PLACES[0] + Vector3(0, 0.4, 0.6), 50.0)
-		"map":
-			_beside(Vector3(-60, 900, 260), Vector3(-60, 0, -200), 66.0)
+			var h := great.head_now()
+			_beside(h * Vector3(-34, 30, -112), h * Vector3(0, 2, -50), 50.0)
+		"eye":
+			var h := great.head_now()
+			_beside(h * Vector3(-52, 14, -34), h * Vector3(-20, 10, -12), 44.0)
+		"skin":
+			var h := great.head_now()
+			_beside(h * Vector3(-150, 60, 130), h * Vector3(0, 0, 90), 60.0)
 	for i in 4:
 		await get_tree().process_frame
-	if t >= 0.0:
-		great.show_node.step(0.05)
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(folder.path_join(view.replace("@", "_") + ".png"))
 	print("PICTURE  ", view)
 
 
-static func _dry(at: Vector3) -> Vector3:
-	return Vector3(at.x, maxf(at.y, 5.0), at.z)
-
-
 ## In `row` of [second, yaw, pitch], softly from one to the next.
 static func _turn(row: Array, t: float) -> Vector2:
+	if t <= row[0][0]:
+		return Vector2(row[0][1], row[0][2])
 	for i in row.size() - 1:
 		if t < row[i + 1][0]:
 			var x := smoothstep(0.0, 1.0, clampf((t - row[i][0]) / (row[i + 1][0] - row[i][0]), 0.0, 1.0))
@@ -258,48 +295,25 @@ static func _turn(row: Array, t: float) -> Vector2:
 	return Vector2(row[-1][1], row[-1][2])
 
 
-## The two stand behind us at first, so that we see their faces when we turn round, and come
-## up to the end of the pier when there's something to look up to.
-static func _beside_us(id: int, t: float) -> Vector3:
-	var go := smoothstep(100.0, 104.5, t) if id == HAZEL else smoothstep(101.5, 106.0, t)
-	var a := Vector3(0.42, 0, 2.3) if id == HAZEL else Vector3(1.12, 0, 1.75)
-	var b := Vector3(0.66, 0, -0.60) if id == HAZEL else Vector3(0.95, 0, 0.75)
-	return PIER + a.lerp(b, go)
-
-
 ## One stretch of the film, from the eyes of a player who stands there and looks round.
 func _film() -> void:
 	Controls.clean = false
 	main.hud._root.show()
 	UiKit.clear(main.hud._feed)
-	me().camera.make_current()
-	if film == "boat":
-		# The sail to one side, so that it doesn't hang where there's something to see.
-		_acorn(BOAT, -1.0, [0, HAZEL, 0, 0])
-		_put(MOSS, PIER + Vector3(0.3, 0, -0.6), 0.0)
-	else:
-		_put(HAZEL, _beside_us(HAZEL, from), 0.0)
-		_put(MOSS, _beside_us(MOSS, from), 0.0)
-	me().teleport(PIER + Vector3(-0.60, 0.05, 0.12))
+	me().teleport(PIER + Vector3(0.0, 0.05, 7.6))
 	me().held = "hand"
 	Save.hot = 8
 	Settings.now.places = false
 	Settings.now.chat = false
 	main.hud._note_left = 0.0
+	if film == "boat":
+		_acorn(BOAT, -1.0, [0, HAZEL, 0, 0])
+	_friends(from)
+	me().camera.make_current()
 	# Every stretch has the same waves and the same wind as the one before it.
 	var begins := Clock.DAY * 3.70
-	if from > 0.5:
-		Clock.now = begins + from - 1.2
-		await _go(from)
-	else:
-		Clock.now = begins
-		great._state(begins, false, true)
-		great._rung()
-		while great.show_node == null or not great.show_node.big.ready_to_show() or _unsewn():
-			await get_tree().process_frame
-			Clock.now = begins
-			great.t = 0.0
-		great._swing = 0.0
+	Clock.now = begins + from - 1.2
+	await _go(from)
 	UiKit.clear(main.hud._feed)
 	if OS.get_cmdline_user_args().has("--blind"):
 		get_viewport().disable_3d = true   # only the sound of it
@@ -312,22 +326,11 @@ func _film() -> void:
 		var look := _turn(BOAT_LOOKS if film == "boat" else LOOKS, great.t)
 		me().yaw = look.x + 0.012 * sin(great.t * 0.9)
 		me().pitch = look.y + 0.008 * sin(great.t * 1.3)
+		_friends(great.t)
 		if film == "boat":
 			me().set_physics_process(false)
 			var ship: Ship = world.shipyard.ships[7]
 			me().global_position = ship.drawn() * Vector3(0.0, 1.95, 1.9) - Vector3.UP * Player.EYE
-		else:
-			# Three steps to the very end of the pier when she comes down to us.
-			var walk := smoothstep(102.5, 106.5, great.t)
-			if walk > 0.0:
-				me().set_physics_process(false)
-				var feet := PIER + Vector3(-0.60, 0, 0.12).lerp(Vector3(0.05, 0, -0.93), walk)
-				me().global_position = feet
-				me().camera.global_position = feet + Vector3.UP * (Player.EYE + 0.03 * absf(sin(walk * PI * 3.0)) * sin(walk * PI))
-				me().camera.global_basis = Basis(Vector3.UP, me().yaw) * Basis(Vector3.RIGHT, me().pitch)
-			for id: int in [HAZEL, MOSS]:
-				world.players[id].net_position = _beside_us(id, great.t)
-				world.players[id].pitch = clampf(look.y + 0.05, -0.1, 0.5) if absf(look.x) < 1.5 else 0.08
-				world.players[id].yaw = clampf(look.x, -0.6, 0.8) * 0.6 if absf(look.x) < 1.5 else 0.1
+			_put(HAZEL, ship.global_position, -1.0)
 		await get_tree().process_frame
 	print("FILM TO ", Engine.get_frames_drawn(), " frames ", many, " next ", snappedf(great.t, 0.001))

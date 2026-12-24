@@ -16,6 +16,7 @@ var asleep := 0.0                   # 0 to 1: eyes shut, slow breath
 var awake := 0.0                    # how much the lines in its stripes shine
 var eager := 0.0                 # wide pupils: somebody has something nice, or there's something to chase
 var purring := 0.0
+var gloss := 0.0                    # how wet it is: it comes out shining and dries slowly
 var gape := 0.0
 var flare := 0.85                   # the fins round its neck: 0 folded, 1 open
 var gaze := Vector2.ZERO            # where the eyes look, to the side and up
@@ -268,6 +269,7 @@ func _process(delta: float) -> void:
 	var slow := lerpf(1.0, 0.45, clampf(grown / 3.0, 0.0, 1.0))            # big ones take their time
 	_beat += delta * lerpf(2.2, 11.0, pace) * slow
 	_drift += delta * lerpf(2.4, 1.2, asleep) * lerpf(1.0, 0.6, clampf(grown / 3.0, 0.0, 1.0))
+	gloss = move_toward(gloss, 1.0 if fins == Fins.SWIM else 0.0, delta * (2.0 if fins == Fins.SWIM else 0.08))
 	_mind_eyes(delta)
 	var breath := sin(_drift * (1.0 if asleep > 0.5 else 1.4)) * lerpf(0.012, 0.030, asleep) + sin(_drift * 26.0) * 0.004 * purring
 	_mats[0].set_shader_parameter("breath", breath)
@@ -285,6 +287,7 @@ func _process(delta: float) -> void:
 		mat.set_shader_parameter("flare", clampf(flare + 0.06 * sin(_drift * 0.7), 0.0, 1.1))
 		mat.set_shader_parameter("flutter", lerpf(1.0, 0.35, asleep))
 		mat.set_shader_parameter("fierce", fierce)
+		mat.set_shader_parameter("wet", gloss)
 		mat.set_shader_parameter("ember", own)
 	_mats[1].set_shader_parameter("combed", carrying)
 	for i in 2:

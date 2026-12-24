@@ -8,6 +8,7 @@ global uniform float daylight;
 #include "season.gdshaderinc"
 #include "undersea.gdshaderinc"
 #include "sea_floor.gdshaderinc"
+#include "sea_level.gdshaderinc"
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 uniform sampler2D cut : filter_nearest, repeat_disable;     // 1 where a cave breaks through
@@ -83,6 +84,15 @@ void fragment() {
 		float line = mix(9.5, 1.4, smoothstep(0.35, 0.9, season_snow));
 		float drift = smoothstep(line - 1.5, line + 1.5, world.y + (k - 0.5) * 2.4);
 		c = season_snow_on(c, up, drift * smoothstep(0.02, 0.2, season_snow));
+	}
+	if (world.y > -0.4 && world.y < 1.1) {
+		// Where the last waves ran up, the sand is still dark, and dries from above.
+		float ran = -1.0;
+		for (int i = 0; i < 5; i++) {
+			ran = max(ran, sea_small_at(world.xz, float(i) * 1.1) - 0.045 * float(i));
+		}
+		float line = ran + sea_swell(world.xz) + 0.13 + 0.07 * (cell_hash(floor(world.xz * 0.8)).x - 0.5);
+		c *= mix(1.0, 0.70, smoothstep(line + 0.05, line - 0.06, world.y));
 	}
 	ALBEDO = c * wash * wash;
 	if (mouth) {

@@ -20,7 +20,7 @@ float lumps(vec3 p) {
 void vertex() {
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	out_ = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	own = sea_hash(floor(MODEL_MATRIX[3].xz * 3.1)).x;
+	own = under_hash(floor(MODEL_MATRIX[3].xz * 3.1)).x;
 	if (in_garden && INSTANCE_CUSTOM.a > 0.5) {
 		VERTEX = vec3(0.0);
 	}

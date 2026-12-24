@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 // Rings on the water where a stone touched it. INSTANCE_CUSTOM.x is when, y how hard.
 global uniform vec4 wind;
 global uniform float wave_time;
+#include "sea_level.gdshaderinc"
 varying float age;
 varying float hard;
 
@@ -13,8 +14,7 @@ void vertex() {
 	VERTEX.xz *= age < 0.0 || age > 2.6 ? 0.0 : wide;
 	// It rides on the same waves as the water: Ocean.height().
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	VERTEX.y += 0.16 * sin(at.x * 0.23 + wave_time * 0.9) + 0.12 * sin(at.z * 0.31 - wave_time * 1.1 + at.x * 0.1)
-		+ 0.06 * sin((at.x + at.z) * 0.6 + wave_time * 1.7) + 0.035;
+	VERTEX.y += sea_high(at.xz) + 0.035;
 }
 
 void fragment() {
