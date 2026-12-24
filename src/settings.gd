@@ -73,6 +73,7 @@ const ROWS := [
 	{"key": "chat", "page": "Online", "name": "Chat", "kind": "toggle", "base": true, "about": "What people write, in the corner"},
 	{"key": "bubbles", "page": "Online", "name": "Words over heads", "kind": "toggle", "base": true, "about": "What people write also shows above them"},
 	{"key": "close", "page": "Online", "name": "Sweet gestures", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may ask you to hold paws, dance, lean on you or kiss your cheek. Nothing happens until you say yes"},
+	{"key": "snowballs", "page": "Online", "name": "Snowballs", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may throw snow at you in winter. The rest comes apart before it gets to you"},
 	{"key": "names", "page": "Online", "name": "Names over heads", "kind": "toggle", "base": true, "about": "Who is who"},
 	{"key": "hide_addresses", "page": "Online", "name": "Hide addresses", "kind": "toggle", "base": false, "about": "For streaming and recording: never shows your address or a server's"},
 ]

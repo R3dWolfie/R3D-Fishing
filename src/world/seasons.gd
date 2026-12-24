@@ -244,16 +244,19 @@ static func aurora(at: float) -> float:
 	return dark * (1.0 - smoothstep(0.02, 0.2, Weather.intensity(at)))
 
 
-## Snow lying on the ground: a little on the hills all winter, more after a fall.
+## Snow lying on the ground: down to the foot of the hills all winter, on the beach too after a fall.
+const LIES := 0.78
+const STAYS := 768.0                   # seconds until what fell on top is gone again
+
 static func snow_cover(at: float) -> float:
 	var w := blend(at).w
 	if w <= 0.0:
 		return 0.0
 	var fallen := 0.0
 	for back in 16:
-		var then := at - back * 24.0
+		var then := at - back * STAYS / 16.0
 		fallen = maxf(fallen, Weather.intensity(then) * (1.0 - back / 16.0))
-	return clampf(0.32 * w + fallen * w, 0.0, 1.0)
+	return clampf(LIES * w + fallen * 0.6 * w, 0.0, 1.0)
 
 
 ## Fireflies: many on summer evenings, a few in spring and autumn, none in winter.

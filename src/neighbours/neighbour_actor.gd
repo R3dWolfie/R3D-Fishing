@@ -180,7 +180,7 @@ func _process(delta: float) -> void:
 ## Plans can jump when the host changes its mind. Walk the gap instead of popping,
 ## unless it is too far to be a step.
 func _catch_up(at: Vector3, delta: float) -> Vector3:
-	if not _shown.is_finite() or _shown.distance_squared_to(at) > 7.0 ** 2:
+	if ZipLines.flies(plan) or not _shown.is_finite() or _shown.distance_squared_to(at) > 7.0 ** 2:
 		_shown = at
 		_catching = Vector3.ZERO
 		return at

@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // Grass and flowers. They sway, and they don't grow up through floors.
 uniform sampler2D floors : filter_nearest, repeat_disable;
+uniform vec4 clearings[8];                      // round things that stand on the ground: x, y, z, how wide
+uniform int clearings_many = 0;
 #include "wind.gdshaderinc"
 #include "grass_steps.gdshaderinc"
 #include "season.gdshaderinc"
@@ -17,7 +19,11 @@ void vertex() {
 	season_low = 1.0 - smoothstep(1.4, 3.0, root.y);
 	ivec2 cell = ivec2(floor(root.xz / 3.0 + 0.5)) + 168;
 	float f = texelFetch(floors, clamp(cell, ivec2(0), ivec2(335)), 0).r;
-	if (abs(f - 0.05 - root.y) < 1.35) {
+	bool under = abs(f - 0.05 - root.y) < 1.35;
+	for (int i = 0; i < clearings_many; i++) {
+		under = under || distance(root.xz, clearings[i].xz) < clearings[i].w && abs(root.y - clearings[i].y) < 1.4;
+	}
+	if (under) {
 		VERTEX = vec3(0.0);
 	} else if (!wind_shelter) {
 		float phase = wind.w * 2.35 - dot(root.xz, vec2(0.133, -0.09));

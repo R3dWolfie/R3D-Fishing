@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "answer.gdshaderinc"
 #include "rock.gdshaderinc"
 #include "find_holes.gdshaderinc"
+#include "season.gdshaderinc"
 uniform sampler2D heights : filter_linear, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 const float HALF = 500.0;
@@ -27,7 +28,14 @@ void fragment() {
 	float k = cell_hash(floor(face.xz * 4.0) + floor(face.y * 3.0) * 0.13).x;
 	float over = texture(heights, ((world.xz + HALF) / CELL + 0.5) / 401.0).r - world.y;
 	vec3 wash = texture(tint, (world.xz + HALF) / (2.0 * HALF)).rgb * 1.275;
-	vec3 outside = ground_paint(face.y, up, k) * wash * wash;
+	vec3 outside = ground_paint(face.y, up, k);
+	// The seasons, as on the ground round it: terrain.gdshader.
+	if (world.y > 0.6) {
+		outside = season_leaf(outside, 0.7 + 0.3 * k, 0.45, 0.0);
+		float line = mix(9.5, 1.4, smoothstep(0.35, 0.9, season_snow));
+		outside = season_snow_on(outside, up, smoothstep(line - 1.5, line + 1.5, world.y + (k - 0.5) * 2.4) * smoothstep(0.02, 0.2, season_snow));
+	}
+	outside *= wash * wash;
 	float deep = smoothstep(0.0, 90.0, -world.y);
 	vec3 rock = mix(srgb(140.0, 116.0, 98.0), srgb(78.0, 84.0, 116.0), deep);
 	rock = mix(rock, rock * 0.62, k * 0.8);

@@ -31,6 +31,8 @@ func _draw(id: String) -> SubViewport:
 			turn = Vector3(1.0, 0.35, 0)                  # from above: what's in it is the point
 		elif NightCards.hangs(id):
 			turn = Vector3(0.12, 0.18, 0)                 # a picture faces you
+		elif id == SnowThings.TRAY:
+			turn = Vector3(1.05, 0.55, 0)                 # from above, or it's only a rim
 		elif id == PlayThings.KITE or id.begins_with("kite:"):
 			turn = Vector3(0.10, 0.12, 0)
 	var vp := SubViewport.new()

@@ -55,6 +55,7 @@ var scoop := Scoop.new()          # the ice cream and juice counter
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var bay := Bay.new()                   # what stays at the pier because of what everybody does
+var outings := Outings.new()           # snow, the barrel sauna and zip lines
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -158,6 +159,8 @@ func _ready() -> void:
 	var bushes := Bushes.new()
 	bushes.world = self
 	add_child(bushes)
+	outings.world = self
+	add_child(outings)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -210,6 +213,7 @@ func _on_started() -> void:
 	play.reset()
 	crumpet.reset()
 	bay.reset()
+	outings.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -285,6 +289,7 @@ func _on_ended(_reason: String) -> void:
 	Save.store(false)
 	if hosting:
 		save_world()
+	outings.reset()
 	bay.reset()
 	crumpet.reset()
 	scoop.reset()
@@ -415,6 +420,7 @@ func save_world() -> bool:
 	state["play"] = play.save_state()
 	state["crumpet"] = crumpet.save_state()
 	state["bay"] = bay.save_state()
+	state["outings"] = outings.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -463,6 +469,7 @@ func load_world() -> void:
 			play.load_state(data.get("play", {}))
 			crumpet.load_state(data.get("crumpet", {}))
 			bay.load_state(data.get("bay"))
+			outings.load_state(data.get("outings"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -765,6 +772,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		play.send_to(peer)
 		crumpet.send_to(peer)
 		bay.send_to(peer)
+		outings.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

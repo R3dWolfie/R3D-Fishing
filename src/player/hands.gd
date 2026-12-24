@@ -128,6 +128,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
+	if player.world.outings.first(self, delta):       # both paws on a snowball, a tray or a rope
+		return
 	# Friends first: whoever you look at, close enough to touch.
 	if player.world.together.hands(self, delta):
 		return
@@ -140,6 +142,8 @@ func _physics_process(delta: float) -> void:
 	if player.world.toasting.hands(self, delta):
 		return
 	if player.world.play.hands(self, delta):          # an instrument, a kite, a stone for the water
+		return
+	if player.world.outings.hands(self, delta):       # snow in the paw, somebody made of snow
 		return
 	if player.sitting:
 		prompt = "E  Stand up"
@@ -264,7 +268,8 @@ func _physics_process(delta: float) -> void:
 			player.eat_held()              # what you just made there, without turning away from the fire
 		return
 	if player.building():
-		builder.run(piece)
+		if builder.kind != ZipLines.KIND or not player.world.outings.zips.build(self, piece):
+			builder.run(piece)
 		if builder.kind or tree:
 			if piece == null:
 				_beside_building()
@@ -287,6 +292,8 @@ func _physics_process(delta: float) -> void:
 		ShipDock.empty_before(self)
 	if prompt.is_empty() and player.near_ladder() and not player.climbing:
 		prompt = "Space  Climb"
+	if prompt.is_empty() and player.world.outings.ground(self):      # snow at your feet
+		return
 	if prompt.is_empty() and player.world.together.snug.edge_hands(self):
 		return
 	if player.held in ["axe", "pick"] and Controls.held("reel") and _cooldown <= 0.0 and not player.swimming:
@@ -320,6 +327,9 @@ func _held_keys() -> String:
 	if ours:
 		return ours
 	ours = player.world.play.keys(player)
+	if ours:
+		return ours
+	ours = player.world.outings.keys(player)
 	if ours:
 		return ours
 	match player.held:

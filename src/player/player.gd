@@ -457,6 +457,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if world.base.reef.riding(self, delta):
 		return
+	if world.outings.riding(self, delta):          # on a tray, on a rope
+		return
 	if asleep or sitting:
 		if sitting and _homely_seat != null:
 			if world.base.pieces.get(_homely_seat.id) != _homely_seat:
@@ -485,6 +487,7 @@ func _physics_process(delta: float) -> void:
 			angler.cancel()
 	var keys := Vector2.ZERO if frozen else Controls.move_vector()
 	var move := world.together.sweet.steer(self, keys, delta) if not frozen else keys       # taken along by the paw
+	move = world.outings.steer(self, move, delta)  # behind a big snowball
 	if _pull > 0.0 or swimming and not frozen and not dive.weighted and dive.bell == 0 and _grab_edge(move, surface):
 		_pull_up(delta)
 		_breathe(delta)
@@ -1490,6 +1493,8 @@ func _show_tool(delta: float) -> void:
 		mi.visible = false
 	if world.play.draw(self):
 		mi.visible = false
+	if world.outings.draw(self):
+		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false
 	NightCards.hold(self, mi, delta)
@@ -1516,6 +1521,7 @@ func _camera(delta: float) -> void:
 	camera.fov = Settings.now.fov + (ship.view_push(delta) * much if ship != null else 0.0)
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
 	camera.global_basis = lean * look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
+	world.outings.view(self, delta)
 
 
 func _draw_line() -> void:

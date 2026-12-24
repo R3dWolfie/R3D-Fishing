@@ -441,7 +441,7 @@ func _step(id: int) -> void:
 			homes.erase(id)
 			publish(id)
 		return
-	if company.busy(id):
+	if company.busy(id) or world.outings.keeps(id):
 		return
 	if record.phase == "rowing" and done:
 		_finish_row(id, room, at)
@@ -555,6 +555,8 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 	var fun := world.play.pastimes.errand(id, stage)          # a kite or stones on a fine afternoon
 	if not fun.is_empty() and _travel(id, at, fun.at, fun.job, 0, fun.face):
 		return
+	if world.outings.invite(id, stage, at):                   # a warm sauna with room in it
+		return
 	# At the door they look out of it, not at whatever wall is north. Mornings are on the porch by the mat.
 	var door := walk.stand(room.entry_cell) if room.has("entry_cell") else Vector3.INF
 	var out: Vector3 = (room.entry - door).slide(Vector3.UP) if door.is_finite() and room.has("entry") else Vector3.ZERO
@@ -628,6 +630,10 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 
 
 func _travel(id: int, from: Vector3, to: Vector3, job: String, target: int, face: Vector3) -> bool:
+	var rope := world.outings.shortcut(from, to, job, target, face)      # a zip line on their way
+	if not rope.is_empty():
+		_set_plan(id, rope)
+		return true
 	var trail := walk.route(from, to)
 	if trail.is_empty():
 		return false
