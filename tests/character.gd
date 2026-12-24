@@ -109,6 +109,7 @@ func _solo() -> void:
 	check(Save.sell_all() == earned and Save.sell_all() == 0 and Save.tally.sold == earned
 		and Save.tally.money == cash + earned, "selling counts money earned and peak cash once")
 
+	await _glad_faces()
 	await _build_progress()
 	await _explore_progress()
 	await _from_inside()
@@ -144,6 +145,57 @@ func _solo() -> void:
 	menu.close()
 	Net.leave()
 	_pack_and_reload()
+
+
+## Everybody can beam, in anything they wear, and looks like before afterwards.
+func _glad_faces() -> void:
+	var glasses := Wardrobe.CLOTHES.keys().filter(func(c: String) -> bool: return Wardrobe.CLOTHES[c].slot == "face")
+	var hats := Wardrobe.CLOTHES.keys().filter(func(c: String) -> bool: return Wardrobe.CLOTHES[c].slot == "hat")
+	var bad: Array[String] = []
+	var c := Critter.new()
+	world.add_child(c)
+	c.set_process(false)
+	var n := 0
+	for animal: String in Wardrobe.ANIMALS:
+		for style: String in Wardrobe.SHAPES.eye_style:
+			var look := Wardrobe.of_animal(animal)
+			look.eye_style = style
+			look.mouth = Wardrobe.SHAPES.mouth.keys()[n % Wardrobe.SHAPES.mouth.size()]
+			look.wear = {"face": [glasses[n % glasses.size()], n % 12], "hat": [hats[n % hats.size()], n % 9]}
+			n += 1
+			c.dress(look)
+			c._process(0.02)
+			c._blink = 3.0
+			var arms := [c._arms[0].scale, c._arms[1].rotation.z]
+			var moods := CritterMoods.of(c)
+			moods.laugh(0.5)
+			moods.fall = 1.0
+			for i in 20:
+				c._blink = 3.0
+				c._process(0.02)
+			var beams: bool = moods.joy() == 1.0 and not c._eyes.visible and moods._face.visible and moods._smile.visible and moods._smile.scale.y > 0.7 and moods.paws_up() > 0.9
+			moods.fall = 0.0
+			for i in 90:
+				c._blink = 3.0
+				c._process(0.02)
+			var plain: bool = c._eyes.visible and not moods._face.visible and is_equal_approx(c._eyes.scale.y, 1.0) and c._arms[0].scale.is_equal_approx(arms[0]) and is_equal_approx(c._arms[1].rotation.z, arms[1]) and c._body.scale.distance_to(Vector3.ONE * Critter.SCALE) < 0.06 \
+				and c.head.rotation.length() < 0.001
+			if not beams or not plain:
+				bad.append("%s %s %s" % [animal, style, "after" if beams else "beaming"])
+	check(bad.is_empty(), "%d faces beam and go back to what they were %s" % [n, bad.slice(0, 6)])
+	var inks: Array[Color] = []
+	for fur: int in [7, 6]:                    # white and charcoal
+		var look := Wardrobe.of_animal("cat")
+		look.fur = fur
+		c.dress(look)
+		inks.append(CritterMoods._ink(c, c.fig.on_head(0.42, -0.04, 0.004).origin))
+	# Dark glasses on a light face are not dark fur.
+	var fox := Wardrobe.of_animal("fox")
+	fox.wear = {"face": ["round_glasses", 6]}
+	c.dress(fox)
+	inks.append(CritterMoods._ink(c, c.fig.on_head(0.42, -0.04, 0.004).origin))
+	check(inks[2].get_luminance() < 0.2 and inks[0].get_luminance() < 0.2 and inks[1].get_luminance() > 0.7, "shut eyes are dark on light fur, whatever the glasses, and light on dark fur %s" % [inks])
+	c.queue_free()
 
 
 func _build_progress() -> void:

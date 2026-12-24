@@ -283,7 +283,7 @@ func _scoop_seen(delta: float) -> void:
 		var rise := sin(_scoop_left / 0.67 * PI)
 		_tackle_net.position = Vector3(-0.08, 0.27 * rise, -0.14 - 0.18 * rise)
 		_tackle_net.rotation_degrees = Vector3(-62 - 85 * rise, -35, -35 + 35 * rise)
-		_tackle_net.scale = Vector3.ONE * 0.88
+		_tackle_net.scale = Vector3.ONE * 0.88 * FishFlight.net(id)
 
 
 func _tackle_motion(delta: float) -> void:
@@ -1211,8 +1211,9 @@ func eat_held() -> void:
 		Sfx.play("sip" if info.has("treat") and info.food < 5 else "eat", -4.0)       # a glass of juice
 
 
-func speak(text: String) -> void:
-	if not Talk.chat_on() or not Talk.nearby(world, self):
+## `quiet` is only the voice, with no words over the head.
+func speak(text: String, quiet := false) -> void:
+	if not Talk.chat_on() or not Talk.nearby(world, self) or quiet and _speech != null and _speech.is_processing():
 		return
 	if _speech == null:
 		_speech = Speech.new()
@@ -1221,6 +1222,7 @@ func speak(text: String) -> void:
 		_speech.head = self if local else _critter.head
 		add_child(_speech)
 	var look := Save.look_of_me if local else _critter.look
+	_speech.wordless = quiet
 	_speech.say(text, look, -24.0 if local else -17.0)
 
 

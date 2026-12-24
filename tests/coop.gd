@@ -43,6 +43,8 @@ func _host() -> void:
 	check(await until(func() -> bool: return guest.line == Player.Line.OUT and guest.hook.y < -2.0, 20.0), "host sees the guest's line in the water")
 	me().teleport(Scenery.SPAWN)
 	check(await until(func() -> bool: return heard.size() > 0, 90.0), "host hears about the catch: %s" % [heard])
+	var shown: Array = world.together.gestures.fish.get(guest.id, [])
+	check(shown.size() == 5 and (shown[4] as Vector3).is_finite() and (shown[4] as Vector3).distance_to(guest.net_position) < 12.0, "and sees it fly from the water to the guest")
 	check(await until(func() -> bool: return guest.swimming and guest.global_position.y < -8.0, 40.0), "host sees the guest dive")
 	check(await until(func() -> bool: return world.beds._left.max() > 0.0, 60.0), "guest's bait is gone on the host too")
 	var sting := world.sealife.beasts[Sealife.STING_START].sting

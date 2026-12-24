@@ -147,6 +147,19 @@ static func dress(parent: Node3D) -> Dictionary:
 	bulb.distance_fade_begin = 55.0
 	bulb.distance_fade_length = 15.0
 	parent.add_child(bulb)
+	# What comes out of the big window, on the husk round it, on the feet and on whoever looks out.
+	var porch := OmniLight3D.new()
+	porch.position = CocoHull.WINDOWS[CocoHull.MOUTH][0] + Vector3(0.0, 0.35, -1.75)
+	porch.light_color = Color("ffcf98")
+	porch.omni_range = 6.5
+	porch.omni_attenuation = 0.8
+	porch.light_specular = 0.0
+	porch.light_energy = 0.0
+	porch.visible = false
+	porch.distance_fade_enabled = true
+	porch.distance_fade_begin = 45.0
+	porch.distance_fade_length = 15.0
+	parent.add_child(porch)
 	var label := Label3D.new()
 	label.transform = _board() * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.058))
 	label.font_size = 72
@@ -159,7 +172,7 @@ static func dress(parent: Node3D) -> Dictionary:
 	var drop := CocoSparks.dress(parent).merged(CocoCradle.dress(parent))
 	return drop.merged({"fixed": fixed, "shell": shell, "glass": glass, "fins": fins, "wick": flame, "label": label, "scuffs": scratches,
 		"hulls": [shell], "paint": [shell], "flesh": flesh, "boards": boards, "inner": inner, "top": top, "rings": rings, "cushions": cushions,
-		"pool": pool, "glints": glints, "lids": lids, "feet": feet, "crown": crown, "hatch": hatch, "bulb": bulb})
+		"pool": pool, "glints": glints, "lids": lids, "feet": feet, "crown": crown, "hatch": hatch, "bulb": bulb, "porch": porch})
 
 
 ## Its own paints: window rings, leaves and cushions. The hull colours go on by themselves.

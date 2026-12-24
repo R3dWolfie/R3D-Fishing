@@ -99,8 +99,23 @@ func _miss_then_land() -> void:
 		var fight := me().angler.fight
 		return fight != null and fight.passes >= 2 and me().angler.can_scoop(), 9.0)
 	press("reel", false)
+	var left := me().hook
 	await tap("interact")
 	check(first and second and not world.shoal.fish.has(f.id), "a missed scoop brings the fish back for another pass")
+	# Out of the water in an arc, and into the paws.
+	var from := FishFlight.start(me().id)
+	var held: Array = world.together.gestures.fish.get(me().id, [])
+	check(from.is_finite() and from.distance_to(left) < 1.2 and held.size() == 5 and held[4] == from and float(held[2]) - Clock.now > float(Gestures.TIMES[Gestures.CHEER]),
+		"it flies out from where it was scooped before it's held up (%v)" % from)
+	var to := me().global_position + Vector3.UP * 1.6
+	var top := -9.0
+	for i in 21:
+		top = maxf(top, FishFlight.way(from, to, i / 20.0).y)
+	check(FishFlight.way(from, to, 0.0).is_equal_approx(from) and FishFlight.way(from, to, 1.0).is_equal_approx(to) and top > to.y + 0.2, "over the head and down into the paws (%.1f m high)" % top)
+	var turned := Basis(Vector3.UP, 1.2)
+	check(FishFlight.turn(from, to, 1.0, turned).is_equal_approx(turned), "and it lands the way it will be held")
+	Clock.now += FishFlight.FRESH + 1.0
+	check(not FishFlight.start(me().id).is_finite(), "the next fish doesn't start from there")
 
 
 func _bite_for(kind: int, weight: float, depth: float) -> Shoal.Fish:

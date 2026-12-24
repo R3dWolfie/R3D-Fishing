@@ -4,8 +4,6 @@ extends MeshInstance3D
 
 static var _skin: ShaderMaterial
 static var _sheet: PlaneMesh
-static var _spray_mesh: ArrayMesh
-var _spray: MeshInstance3D
 var _last := Vector3.ZERO
 var _last_jump := false
 var _burst := -99.0
@@ -20,27 +18,11 @@ func _ready() -> void:
 		_sheet.size = Vector2(2.4, 2.4)
 		_sheet.subdivide_width = 4
 		_sheet.subdivide_depth = 4
-		_spray_mesh = _droplets()
 	mesh = _sheet
 	material_override = _skin
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	top_level = true
 	visible = false
-	_spray = MeshInstance3D.new()
-	_spray.mesh = _spray_mesh
-	_spray.material_override = Scenery.material()
-	_spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_spray)
-
-
-static func _droplets() -> ArrayMesh:
-	var k := MeshKit.new()
-	for i in 11:
-		var a := i * TAU / 11.0
-		var r := 0.18 + 0.069 * (i % 5)
-		var p := Vector3(cos(a) * r, 0.09 + 0.081 * (i % 4), sin(a) * r)
-		k.blob(p, Vector3(0.026, 0.065, 0.025) * (1.0 + 0.34 * (i % 3)), Color("ddfbec"), 3, 5)
-	return k.commit()
 
 
 func follow(p: Player, tip: Vector3, fish: Vector3, net_ready: bool) -> void:
@@ -65,6 +47,7 @@ func follow(p: Player, tip: Vector3, fish: Vector3, net_ready: bool) -> void:
 	if jumping != _last_jump:
 		_last_jump = jumping
 		_burst = Clock.now
+		_drops(p.world, Vector3(entry.x, level, entry.z), jumping)
 	var splash := clampf(1.0 - (Clock.now - _burst) * 1.65, 0.0, 1.0)
 	var close := 1.0 - smoothstep(0.3, 4.5, depth)
 	var much := clampf(0.28 + p.tension * 0.51 + close * 0.23 + splash * 0.35, 0.18, 1.0)
@@ -75,8 +58,10 @@ func follow(p: Player, tip: Vector3, fish: Vector3, net_ready: bool) -> void:
 	set_instance_shader_parameter("open_sea", float(sea))
 	if move.length_squared() > 0.0002:
 		set_instance_shader_parameter("turn", move.angle())
-	_spray.visible = splash > 0.06
-	if _spray.visible:
-		_spray.position.y = (level if sea else 0.0) + sin((1.0 - splash) * PI) * 0.24
-		_spray.rotation.y = (1.0 - splash) * 0.72
-		_spray.scale = Vector3(lerpf(2.1, 0.53, splash), splash + 0.22, lerpf(2.1, 0.53, splash))
+
+
+## Out it goes and in again, with the drops everything else in this sea throws up.
+static func _drops(world: World, at: Vector3, out: bool) -> void:
+	for i in 5:
+		var a := TAU * i / 5.0
+		WaterLooks.splash(world, at + Vector3(cos(a), 0.0, sin(a)) * 0.20, 1.5 if out else 1.9)

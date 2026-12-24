@@ -60,6 +60,7 @@ var _back := Node3D.new()       # backpacks, capes and wings, so they can fold i
 var snug := {}                  # how they fit under the glass of a small ship, see SubSnug
 var snug_for: Array = []        # for which ship, seat and look that was worked out
 var backrest := INF             # what we lean against while sitting, see BACKRESTS
+var moods: CritterMoods          # glad, laughing, falling, shaking the water off
 var hooded := false             # in the hanging chair, with a shell round our head
 var _slid := 0.0                # how far we moved up for it
 var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
@@ -149,6 +150,8 @@ func _build() -> void:
 	for mi in _made:
 		mi.queue_free()
 	_made.clear()
+	if moods != null:
+		moods.forget()
 	fig = Figure.new(look.body, HEADS.get(look.animal, Vector3.ONE))
 	for i in 2:
 		_arms[i].position = fig.shoulders[i]
@@ -761,7 +764,13 @@ func _hair_of(k: Soft, kind: String, c: Dictionary) -> void:
 			for s: float in [-1.0, 1.0]:
 				k.ball(Vector3(0.23 * s, 0.73, 0.04), Vector3(0.125, 0.115, 0.12), hair)
 		"curls", "wool":
-			shell.call(0.66, -0.36)           # under the balls, or bare skin shows between them from behind
+			# Under the balls, or bare skin shows between them from behind. Its edge at the side runs
+			# down where the row of balls below hides it.
+			cap(k, fig, func(yaw: float) -> float: return lerpf(-0.36, 0.72, smoothstep(0.17, 0.42, cos(yaw))), 0.03, hair, 7, 42, true)
+			for s: float in [-1.0, 1.0]:
+				for i in 6:
+					var down := i / 5.0
+					k.ball(fig.head_at(lerpf(0.98, 1.34, sqrt(down)) * s, lerpf(0.62, -0.36, down), 0.012), Vector3.ONE * (0.094 - 0.010 * (i % 2)), hair.darkened(0.03 * (i % 2)), Basis.IDENTITY, 5)
 			var n := 34
 			for i in n:
 				var t := (i + 0.5) / n
@@ -911,3 +920,5 @@ func _process(delta: float) -> void:
 	_mouth.visible = talking > 0.05
 	if _mouth.visible:
 		_mouth.scale = Vector3(0.85 + 0.15 * talking, talking, 1.0)
+	if moods != null:
+		moods.play(self, delta)

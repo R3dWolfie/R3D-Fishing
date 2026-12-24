@@ -6,6 +6,7 @@ var head: Node3D
 var critter: Critter
 var speaker: Player
 var compact := false
+var wordless := false              # a laugh has a voice, but nothing to read
 var bubble: SpeechBubble
 var _page_of := {}                # words said so far: the whole page they grow into
 var _line: Talk.Phrase
@@ -31,7 +32,7 @@ func say(text: String, look: Dictionary, db: float) -> void:
 	_db = db
 	_time = 0.0
 	_next = 0
-	if head != null and Settings.now.bubbles:
+	if head != null and Settings.now.bubbles and not wordless:
 		_make_bubble()
 		_pages(line)
 	set_process(true)
@@ -111,7 +112,7 @@ func _process(delta: float) -> void:
 	while _next < _line.beats.size() and _line.beats[_next].at <= _time + 0.0001:
 		beat = _line.beats[_next]
 		_next += 1
-		if bubble != null and not beat.words.is_empty():
+		if bubble != null and not wordless and not beat.words.is_empty():
 			bubble.whole = _page_of.get(beat.words, beat.words)
 			bubble.text = beat.words
 	if beat != null and _playback != null:

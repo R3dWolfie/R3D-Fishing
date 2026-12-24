@@ -660,6 +660,7 @@ func _listen(shows: Array, delta: float) -> void:
 			_turned.erase(v.id)
 		if clap:
 			_clap_paws(c, float(_clapping[v.id]) - Clock.now, int(v.id))
+			CritterMoods.of(c).be_glad(0.12)
 
 
 ## Both paws up in front, and together again and again.

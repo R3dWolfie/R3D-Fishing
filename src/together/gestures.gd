@@ -471,6 +471,8 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 	# Of ourselves only the shadow has arms and a head.
 	var body: Critter = p._shadow if p.local else critter
 	apply(body, now)
+	if fish.has(p.id) or kind_of(p.id) in [WAVE, CLAP, HUG]:
+		CritterMoods.of(body).be_glad(0.12)
 	if not p.local:
 		body.position.z = -float(now[3])
 	if fish.has(p.id):
@@ -513,7 +515,8 @@ func show_fish(peer: int, species: int, weight: float) -> void:
 		return
 	if fish.has(peer) and is_instance_valid(fish[peer][3]):
 		fish[peer][3].queue_free()
-	fish[peer] = [species, weight, Clock.now + float(TIMES[CHEER]), null]
+	var from := FishFlight.start(peer)            # it comes flying first
+	fish[peer] = [species, weight, Clock.now + float(TIMES[CHEER]) + (FishFlight.TIME if from.is_finite() else 0.0), null, from]
 
 
 ## Over their head in both paws, as big as it really is, up to what two paws can lift.
@@ -538,3 +541,5 @@ func _hold_fish(p: Player, critter: Critter) -> void:
 	show.set_instance_shader_parameter("swim_phase", Clock.now * 15.0)
 	show.rotation = Vector3(0.0, PI * 0.5 + 0.12 * sin(Clock.now * 9.0), 0.10 * sin(Clock.now * 7.0))
 	show.position = Vector3(0, 1.60 - box.position.y * size * 0.6 + 0.03 * sin(Clock.now * 6.0), -0.08)
+	if (it[4] as Vector3).is_finite():
+		FishFlight.fly(show, critter, it[4], float(TIMES[CHEER]) + FishFlight.TIME - left, left, size)

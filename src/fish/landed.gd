@@ -20,8 +20,11 @@ var _look := ShaderMaterial.new()
 var _size := 0.3
 var _long := 0.4
 var _tall := 0.15
+var _real := 1.0
 var _t := 0.0
 var _phase := 0.0
+var _from := Vector3.INF         # where it left the water, when it came flying
+var _flying := 0.0               # seconds until it is in our paws
 
 
 static func hold_up(p: Player, kind: int, weight: float, special_: bool) -> void:
@@ -34,6 +37,7 @@ static func hold_up(p: Player, kind: int, weight: float, special_: bool) -> void
 	_up.species = kind
 	_up._make(kind, weight)
 	p.camera.add_child(_up)
+	_up._come_from(FishFlight.start(p.id), weight)
 
 
 static func shown() -> bool:
@@ -53,7 +57,7 @@ static func both_paws() -> bool:
 static func paws(who: Player, want: Array[Vector3], sure: Array) -> void:
 	if not shown() or not who.local:
 		return
-	var at := _up.position
+	var at := _up._place() if _up._flying > 0.0 else _up.position
 	if not both_paws():
 		want[0] = at + Vector3(0.0, -_up._tall * 0.34 - 0.025, 0.03)
 		sure[0] = _up._t > 0.25
@@ -111,13 +115,35 @@ func _place() -> Vector3:
 	return PLACE + Vector3(0.10 * smoothstep(0.35, 0.66, _long), -0.02 * smoothstep(0.35, 0.66, _long), 0)
 
 
+## Out of the water in an arc: src/fish/fish_flight.gd.
+func _come_from(at: Vector3, weight: float) -> void:
+	_from = at
+	if not at.is_finite():
+		return
+	_flying = FishFlight.TIME
+	_real = float(FishDB.get_species(species).length) * FishDB.scale_of(species, weight)
+	_bits.hide()
+	FishFlight.near(self, fish, _from, _place(), 0.0, _real, _size)
+
+
 func _process(delta: float) -> void:
+	if _flying > 0.0:
+		_flying -= delta
+		visible = not Controls.clean
+		_phase += delta * 30.0
+		fish.set_instance_shader_parameter("swim_phase", _phase)
+		if _flying > 0.0:
+			FishFlight.near(self, fish, _from, _place(), 1.0 - _flying / FishFlight.TIME, _real, _size)
+			return
+		_bits.show()
 	_t += delta
 	if _t > STAYS:
 		queue_free()
 		return
 	# Up with a little too much swing, down again into the box.
 	var up := 1.0 - pow(1.0 - clampf(_t / 0.38, 0.0, 1.0), 3.0) * cos(_t * 9.0)
+	if _from.is_finite():
+		up = 1.0 - 0.20 * exp(-_t * 7.0) * sin(_t * 16.0)          # caught out of the air: it gives a little
 	var down := smoothstep(STAYS - 0.38, STAYS, _t)
 	position = _place() + Vector3(0.0, -0.6 * (1.0 - up) - 0.55 * down + 0.006 * sin(_t * 2.3), 0.10 * down)
 	visible = not Controls.clean

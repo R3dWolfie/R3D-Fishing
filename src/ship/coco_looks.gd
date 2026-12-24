@@ -22,6 +22,7 @@ static func animate(ship: Ship, model: Dictionary, body: Node3D, delta: float, n
 		for node: Node3D in each:
 			node.visible = shown
 	if not near or not shown:
+		model.porch.visible = false
 		model.glints.visible = false
 		for lid: MeshInstance3D in model.lids:
 			lid.visible = false
@@ -47,6 +48,8 @@ static func animate(ship: Ship, model: Dictionary, body: Node3D, delta: float, n
 	_feet(ship, model, delta)
 	_lid(ship, model)
 	var bright := exp(-maxf(deep, 0.0) * 0.06) * clampf(Clock.sun() * 2.5 + 0.2, 0.0, 1.0)
+	model.porch.light_energy = 0.0 if inside else 1.5 * (1.0 - bright)
+	model.porch.visible = model.porch.light_energy > 0.02
 	CocoSparks.show(ship, model, delta)
 	if inside:
 		var show := NightPlaces.phase() > 0.0 and not ship.lamp and ship.yard.world.nights.near(ship.global_position, NightPlaces.WATCH) >= 0
