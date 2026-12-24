@@ -20,6 +20,8 @@ static func shape(k: MeshKit, spec: Dictionary) -> void:
 		_: _acorn_skate(k, top, belly, fin)
 	k.part = 0.0
 	k.away = Vector3.ZERO
+	if k is FishKit:
+		(k as FishKit).gloss(0)
 
 
 # ------------------------------------------------------------------ the five
@@ -186,6 +188,9 @@ static func _skin(k: MeshKit, rings: Array, sides: int, ex: float, ey: float, pa
 	if ex == 1.0 and ey == 1.0:
 		FishMesh.skin(k, rings, sides, paint)
 		return
+	if k is FishKit:
+		(k as FishKit).skin(rings, sides, paint, 22.0, Vector2(ex, ey))
+		return
 	var loops: Array = []
 	for r: Array in rings:
 		var loop: Array[Vector3] = []
@@ -268,6 +273,9 @@ static func _eyes(k: MeshKit, r: Array, z: float, a: float, size: float, iris: C
 
 ## FishMesh.eye for eyes that look up out of the head, with the glint lying on the eye.
 static func _eye_up(k: MeshKit, at: Vector3, out: Vector3, r: float, iris: Color) -> void:
+	if k is FishKit:
+		(k as FishKit).eyes(at, out, r * 1.1, iris)
+		return
 	for s: float in [-1.0, 1.0]:
 		var p := Vector3(at.x * s, at.y, at.z)
 		var o := Vector3(out.x * s, out.y, out.z).normalized()
@@ -302,6 +310,9 @@ static func _smile(k: MeshKit, r: Array, y: float, wide: float, col: Color, ex :
 ## along it. `notch` bites into the middle, for a tail with two lobes.
 static func _fan(k: MeshKit, root: Vector3, back: Vector3, across: Vector3, radius: float, spread: float,
 		col: Color, edge: Color, notch := 0.0, steps := 9) -> void:
+	if k is FishKit:
+		(k as FishKit).fan(root, back, across, radius * 1.25, spread, col, edge, notch, steps, radius * 0.16, 0.0, absf(back.x) > 0.3)
+		return
 	var b := back.normalized()
 	var c := across.normalized()
 	var rim: Array[Vector3] = []

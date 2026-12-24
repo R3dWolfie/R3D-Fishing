@@ -9,6 +9,8 @@ static func shape(k: MeshKit, s: Dictionary) -> void:
 		_wishpenny(k, s.top, s.belly, s.fin)
 	else:
 		_kettlefin(k, s.top, s.belly, s.fin)
+	if k is FishKit:
+		(k as FishKit).gloss(0)
 
 
 ## Round as a teapot, with a spout for a mouth and its tail curled into a handle.

@@ -3,9 +3,6 @@ extends Node3D
 ## Sky, sun and fog. Everything shifts with how deep this player's camera is.
 
 const SURFACE_FOG := Color("bfe3ee")
-const SHALLOW_FOG := Color("2f9aa6")
-const MID_FOG := Color("0d4a6b")
-const DEEP_FOG := Color("06182f")
 const NIGHT_TOP := Color("0b1636")
 const NIGHT_LOW := Color("26365e")
 
@@ -68,6 +65,8 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	depth = Ocean.height(camera_at.x, camera_at.z) - camera_at.y
 	_settle()
 	env.fog_height_density = 0.0
+	if depth <= 0.0 or dry and not glass:
+		Undersea.leave()
 	var s := Clock.sun()
 	# day is 1 in full light, 0 at night; dusk peaks while the sun crosses the horizon.
 	var day := smoothstep(-0.12 - Seasons.evening(SeasonSky.weights), 0.28, s)
@@ -120,20 +119,22 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		return
 	var light := exp(-depth * 0.06) * lerpf(0.22, 1.0, day)
 	RenderingServer.global_shader_parameter_set("daylight", light)
-	sun.light_energy = 0.9 * light
-	env.ambient_light_color = Color("7fc6d8").lerp(Color("3a5c9a"), smoothstep(0.0, 35.0, depth))
-	env.ambient_light_energy = 0.13 + 0.85 * light + night_eyes
-	var fog := SHALLOW_FOG.lerp(MID_FOG, smoothstep(0.0, 16.0, depth)).lerp(DEEP_FOG, smoothstep(14.0, 42.0, depth))
-	env.fog_light_color = DEEP_FOG.lerp(fog, lerpf(0.3, 1.0, day))
-	env.fog_density = lerpf(0.024, 0.042, smoothstep(0.0, 45.0, depth)) * (1.0 - 0.45 * minf(night_eyes * 2.0, 1.0))
+	# More from the sun and less from all sides, so things have a light and a dark side.
+	sun.light_energy = 1.15 * light
+	sun.light_color = sun.light_color.lerp(Color("c4e8d8"), 0.38 * smoothstep(0.0, 14.0, depth) * day)        # the red goes first
+	env.ambient_light_color = Color("bcdcd8").lerp(Color("3f63a6"), smoothstep(2.0, 38.0, depth)).lerp(Color("3a5aa8"), 1.0 - day)
+	env.ambient_light_energy = 0.15 + 0.48 * light + night_eyes
+	Undersea.dress(env, depth, day, dusk)
+	env.fog_density *= 1.0 - 0.45 * minf(night_eyes * 2.0, 1.0)
 	if mask_clarity and not dry:
 		env.fog_density *= 0.59
 		env.ambient_light_energy += 0.09
 		env.fog_light_color = env.fog_light_color.lerp(Color("5285a7"), 0.13)
-	env.fog_sky_affect = 1.0
-	# Thin haze deep down, so lamps and glowing things get a halo.
-	env.volumetric_fog_enabled = depth > 8.0 and Settings.now.haze
-	env.volumetric_fog_density = 0.02 * smoothstep(8.0, 25.0, depth)
+	# Thin haze deep down, and at night right up to the top, so lamps get a cone and glowing
+	# things a halo.
+	var gloom := maxf(smoothstep(8.0, 25.0, depth), (1.0 - smoothstep(0.08, 0.45, day)) * smoothstep(0.0, 1.5, depth) * 0.85)
+	env.volumetric_fog_enabled = gloom > 0.001 and Settings.now.haze
+	env.volumetric_fog_density = 0.02 * gloom
 	if mask_clarity and not dry:
 		env.volumetric_fog_density *= 0.72
 	env.volumetric_fog_albedo = Color("8fb8d8")
@@ -160,7 +161,7 @@ func aboard(camera_at: Vector3, cover: float, rain: float) -> void:
 	apply(Vector3(camera_at.x, level + 1.0, camera_at.z), true, cover, false, rain)
 	var above := [sun.light_energy, env.ambient_light_color, env.ambient_light_energy, env.fog_light_color, env.fog_density, env.fog_sky_affect]
 	apply(Vector3(camera_at.x, level - maxf(deep, 0.5), camera_at.z), true, cover, true, rain)
-	CocoModel.water_is(env.fog_light_color, env.fog_density)
+	CocoModel.water_is(Undersea.ahead, Undersea.thickness * 0.45)
 	var w := smoothstep(-0.4, 2.2, deep)
 	sun.light_energy = lerpf(above[0], sun.light_energy, w)
 	env.ambient_light_color = (above[1] as Color).lerp(env.ambient_light_color, w).lerp(Color("ffe6c4"), 0.60 - 0.34 * CocoLooks.hush)
@@ -168,6 +169,7 @@ func aboard(camera_at: Vector3, cover: float, rain: float) -> void:
 	env.fog_light_color = above[3]
 	env.fog_density = float(above[4]) * (1.0 - w)
 	env.fog_sky_affect = float(above[5]) * (1.0 - w)
+	Undersea.leave()
 	env.volumetric_fog_enabled = false
 	depth = deep
 
@@ -183,6 +185,8 @@ func _go_under_rock(cover: float, air: bool) -> void:
 	if air:
 		env.fog_density = lerpf(env.fog_density, 0.012, cover)
 		env.volumetric_fog_enabled = false
+	else:
+		env.fog_density = lerpf(env.fog_density, 0.034, cover)          # in a flooded cave there's no veil
 
 
 ## All round, also under the horizon, as they turn. See StarData.

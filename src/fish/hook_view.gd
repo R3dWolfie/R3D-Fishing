@@ -274,8 +274,7 @@ func shoot(top: float) -> void:
 	_lantern.light_energy = 1.25 * dark
 	_lantern.light_color = Color("fff0cf")
 	_lantern.visible = dark > 0.01
-	var fog := Mood.SHALLOW_FOG.lerp(Mood.MID_FOG, smoothstep(0.0, 18.0, deep)).lerp(Mood.DEEP_FOG, smoothstep(16.0, 46.0, deep))
-	fog = Mood.DEEP_FOG.lerp(fog, lerpf(0.34, 1.0, day)).lerp(Color("142338"), cover)
+	var fog := Undersea.colours(deep, day, 0.0)[1].lerp(Color("142338"), cover)
 	fog = fog.lerp(Color("12406a"), 0.34 * dark)       # not quite black, so shapes stand out in front of it
 	env.background_color = fog
 	env.fog_light_color = fog

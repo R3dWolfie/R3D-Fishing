@@ -45,8 +45,32 @@ func _placement() -> void:
 	check(same, "same seed gives the same transforms and rock triangles")
 	check(clear, "arches leave the origin, pier, ferry, cave mouths, lens, lighthouse and bait clear")
 	check(sunk, "both feet of every arch are buried")
+	var off := 0.0
+	var cracks := 0
+	for arch in reef.arches:
+		var soft := ReefModels.rounded(arch.rock)
+		var hard := arch.rock.commit().get_aabb()
+		var now := soft.commit().get_aabb()
+		for axis in 3:
+			off = maxf(off, absf(now.end[axis] - hard.end[axis]))
+			if axis != 1:                  # its feet are deep in the ground
+				off = maxf(off, absf(now.position[axis] - hard.position[axis]))
+		cracks += _open_edges(soft) - _open_edges(arch.rock)
+	check(off < 0.25 and cracks <= 0, "drawn round, an arch stays within %.2f m of the solid one, %d new cracks" % [off, maxi(cracks, 0)])
 	if DisplayServer.get_name() == "headless":
 		check(plants_on_server == 0, "headless skips reef drawing")
+
+
+## Edges that belong to one triangle only: a hole, or a crack between two.
+func _open_edges(kit: MeshKit) -> int:
+	var seen := {}
+	for i in range(0, kit.verts.size(), 3):
+		for j in 3:
+			var a := Vector3i((kit.verts[i + j] * 500.0).round())
+			var b := Vector3i((kit.verts[i + (j + 1) % 3] * 500.0).round())
+			var key := [a, b] if a < b else [b, a]
+			seen[key] = seen.get(key, 0) + 1
+	return seen.values().filter(func(n: int) -> bool: return n % 2 == 1).size()
 
 
 func _foot_edges_buried(arch: Reef.Arch) -> bool:
@@ -148,9 +172,9 @@ func _building() -> void:
 	var before := target.tints[sample].a
 	# A single batch can receive the same cover updates without a display node.
 	reef._pending = {Reef._tile(at): {ReefModels.Kind.GRASS: target}}
-	target.mesh = MultiMesh.new()
-	target.mesh.use_custom_data = true
-	target.mesh.instance_count = target.turns.size()
+	target.meshes = [MultiMesh.new()]
+	target.meshes[0].use_custom_data = true
+	target.meshes[0].instance_count = target.turns.size()
 	base.child_entered_tree.connect(reef._base_changed)
 	base.child_exiting_tree.connect(reef._base_changed)
 	# An underwater floor loaded from a fixture. Current builds use pods here.

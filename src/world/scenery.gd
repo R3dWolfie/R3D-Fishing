@@ -356,19 +356,18 @@ func _rocks() -> void:
 	for kind in 3:
 		var kit := MeshKit.new()
 		kit.blob(Vector3.ZERO, Vector3(1.2, 0.8 + kind * 0.35, 1.0), Color("7d7a80").darkened(kind * 0.1), 4, 6, 0.2, _rng)
-		var mesh := kit.commit()
-		var dark := material()
-		dark.set_shader_parameter("tint", Color("8288a8"))
-		_scatter(mesh, "Home Island", 26, -14.0, -1.5, 1.2, Vector2(0.4, 1.3), _paint)
-		_scatter(mesh, "Kelp Shelf", 60, -20.0, -2.0, 1.2, Vector2(0.4, 1.6), _paint)
-		_scatter(mesh, "Coral Steps", 60, -40.0, -4.0, 3.0, Vector2(0.5, 1.8), _paint)
-		_scatter(mesh, "Lantern Trench", 50, -64.0, -14.0, 3.0, Vector2(0.8, 3.0), dark, 0.25)
-		_scatter(mesh, "Ferry Flats", 45, -70.0, -40.0, 2.0, Vector2(0.6, 2.2), dark, 0.25)
-		_scatter(mesh, "Smoker Field", 60, -120.0, -60.0, 3.0, Vector2(0.8, 3.5), dark, 0.25)
+		# That one only keeps the dice where they were: every spot after it depends on them.
+		var mesh := ReefModels.stone(kind)
+		_scatter(mesh, "Home Island", 26, -14.0, -1.5, 1.2, Vector2(0.4, 1.3), Reef.stone_look())
+		_scatter(mesh, "Kelp Shelf", 60, -20.0, -2.0, 1.2, Vector2(0.4, 1.6), Reef.stone_look())
+		_scatter(mesh, "Coral Steps", 60, -40.0, -4.0, 3.0, Vector2(0.5, 1.8), Reef.stone_look())
+		_scatter(mesh, "Lantern Trench", 50, -64.0, -14.0, 3.0, Vector2(0.8, 3.0), Reef.stone_look(), 0.25)
+		_scatter(mesh, "Ferry Flats", 45, -70.0, -40.0, 2.0, Vector2(0.6, 2.2), Reef.stone_look(), 0.25)
+		_scatter(mesh, "Smoker Field", 60, -120.0, -60.0, 3.0, Vector2(0.8, 3.5), Reef.stone_look(), 0.25)
 		deep_rocks.append_array(_last_turns)
-		_scatter(mesh, "The Well", 50, -200.0, -70.0, 4.0, Vector2(1.0, 4.0), dark, 0.25)
+		_scatter(mesh, "The Well", 50, -200.0, -70.0, 4.0, Vector2(1.0, 4.0), Reef.stone_look(), 0.25)
 		deep_rocks.append_array(_last_turns)
-		_scatter(mesh, "", 170, -90.0, -18.0, 2.0, Vector2(0.8, 3.0), dark, 0.25)
+		_scatter(mesh, "", 170, -90.0, -18.0, 2.0, Vector2(0.8, 3.0), Reef.stone_look(), 0.25)
 
 
 func _sea_plants() -> void:

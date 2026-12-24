@@ -4,11 +4,13 @@ class_name CrumpetFish
 
 
 static func shape(k: MeshKit, s: Dictionary) -> void:
-	k.parts = true
-	if s.id == "parasole":
+	k.parts = s.id == "parasole"
+	if k.parts:
 		_parasole(k, s.top, s.belly, s.fin)
 	else:
 		_dozeling(k, s.top, s.belly, s.fin)
+	if k is FishKit:
+		(k as FishKit).gloss(0)
 
 
 ## Round and heavy-eyed, with a nightcap of a fin that hangs over to one side.

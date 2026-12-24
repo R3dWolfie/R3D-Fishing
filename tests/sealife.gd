@@ -11,6 +11,10 @@ func _ready() -> void:
 	world.lurker.set_physics_process(false)
 	Net.set_rule("air", 20.0)
 	Net.set_rule("hunger", 0.0)
+	_fish_shapes()
+	_water()
+	await _shoal_turns()
+	_silver()
 	await _routes()
 	await _wild_rides()
 	await _stingrays()
@@ -18,6 +22,111 @@ func _ready() -> void:
 	Net.leave()
 	await wait(0.2)
 	finish()
+
+
+## Every kind is one light mesh that says what is skin, fin and eye, and no two look alike.
+func _fish_shapes() -> void:
+	var heavy := ""
+	var bare := ""
+	var most := 0
+	var outlines := {}
+	for i in FishDB.LIST.size():
+		var s := FishDB.get_species(i)
+		var mesh := FishMesh.get_mesh(i)
+		var tris := mesh.get_faces().size() / 3
+		most = maxi(most, tris)
+		var light := FishMesh.get_rough(i)
+		if light.get_aabb().size.distance_to(mesh.get_aabb().size) > 0.12 or i < 13 and light.get_faces().size() / 3 > 2600:
+			heavy += " %s from afar %d, %s" % [s.id, light.get_faces().size() / 3, light.get_aabb().size]
+		if mesh.get_surface_count() != 1 or tris > 9000:
+			heavy += " %s %d" % [s.id, tris]
+		var seen := {}
+		var paint: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		for what: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
+			seen[int(what.x)] = true
+		if not seen.has(FishKit.Is.SKIN) or not s.id in ["dozeling", "nightbloom", "blind_loach"] and not seen.has(FishKit.Is.EYE):
+			bare += " " + s.id
+		var box := mesh.get_aabb()
+		if s.get("body", -1) != 0:                  # the star minnow is a sprat in its best clothes
+			outlines[(box.size * 40.0).round()] = s.id
+		# Seen in a kitchen, where nobody paints the eyes afterwards.
+		if seen.has(FishKit.Is.EYE) and not Array(paint).any(func(c: Color) -> bool: return c.get_luminance() < 0.1):
+			bare += " %s (no pupils)" % s.id
+	check(heavy.is_empty(), "each fish is one mesh, the biggest %d triangles%s" % [most, heavy])
+	check(bare.is_empty(), "each has a skin, and eyes unless they're shut%s" % bare)
+	check(outlines.size() == FishDB.LIST.size() - 1, "no two kinds have the same outline")
+	check(LandedFish.is_special(0, true, false) and LandedFish.is_special(0, false, true) and not LandedFish.is_special(0, false, false)
+		and LandedFish.is_special(FishDB.ids().find("moonjaw"), false, false), "a first one, a best one and a dear one are held up with stars")
+
+
+## Up is always lighter than ahead, down always darker, deeper is darker and night is not grey.
+func _water() -> void:
+	var good := true
+	var jump := 0.0
+	for day: float in [0.0, 0.5, 1.0]:
+		var last := Color.WHITE
+		for i in 44:
+			var c := Undersea.colours(i * 2.0, day, 0.0)
+			good = good and c[0].get_luminance() > c[1].get_luminance() and c[1].get_luminance() > c[2].get_luminance()
+			good = good and c[1].b > c[1].r * 1.6
+			if i > 0:
+				good = good and c[1].get_luminance() <= last.get_luminance() + 0.0001
+				jump = maxf(jump, absf(c[1].b - last.b))
+			last = c[1]
+	check(good and jump < 0.1, "the water is lightest overhead, darkest below, and gets darker as you go down")
+	var env := Environment.new()
+	Undersea.dress(env, 8.0, 1.0, 0.0)
+	check(env.fog_density > 0.0 and env.fog_light_color.is_equal_approx(Undersea.ahead), "without a screen the haze is simply the water ahead")
+	Undersea.leave()
+
+
+## One of them is startled, and a moment later the whole school swims the same new way.
+func _shoal_turns() -> void:
+	var shoal := world.shoal
+	var school: Dictionary = shoal._schools[0]
+	var mates: Array = shoal.fish.values().filter(func(f: Shoal.Fish) -> bool: return f.school == 0)
+	await wait(1.0)
+	var from: Vector3 = (school.at as Vector3) + (school.vel as Vector3).normalized() * 2.0 + Vector3(0.3, 0, 0)
+	shoal._turn_school(school, from)
+	var away := ((school.goal as Vector3) - (school.at as Vector3)).normalized()
+	await wait(0.9)
+	var together := 0
+	for f: Shoal.Fish in mates:
+		together += int(f.vel.normalized().dot(away) > 0.7 and f.vel.length() > 1.0)
+	check(mates.size() >= 6 and together >= mates.size() - 1, "%d of %d turned with the school" % [together, mates.size()])
+	var wide := 0.0
+	for f: Shoal.Fish in mates:
+		wide = maxf(wide, f.pos.distance_to(school.at))
+	check(wide < 6.0, "and none is left behind, the last %.1f m from the middle" % wide)
+
+
+## The big shoals of small fish: the same for everyone, in the water and over the ground, and
+## never torn apart.
+func _silver() -> void:
+	var one := Silver.new()
+	var two := Silver.new()
+	for s: Silver in [one, two]:
+		s.life = world.sealife
+		s.set_process(false)
+		world.add_child(s)
+	var same := true
+	var low := INF
+	var high := -INF
+	var torn := 0.0
+	for i in one.bodies.size():
+		for step in 60:
+			var now := step * 37.0
+			var line := one.spine_at(one.bodies[i], now)
+			same = same and line == two.spine_at(two.bodies[i], now)
+			for j in line.size():
+				low = minf(low, line[j].y - world.terrain.height(line[j].x, line[j].z))
+				high = maxf(high, line[j].y)
+				if j > 0:
+					torn = maxf(torn, line[j].distance_to(line[j - 1]))
+	check(same and one.bodies.size() >= 4, "%d big shoals swim the same rounds for everyone" % one.bodies.size())
+	check(low > 1.0 and high < -1.2 and torn < 4.5, "%.1f m over the ground at least, %.1f m under the waves, %.1f m from one part to the next" % [low, -high, torn])
+	one.queue_free()
+	two.queue_free()
 
 
 func _routes() -> void:

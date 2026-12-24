@@ -51,6 +51,7 @@ static func breath() -> ShaderMaterial:
 	if _breath == null:
 		_breath = ShaderMaterial.new()
 		_breath.shader = preload("res://shaders/sea_breath.gdshader")
+		_breath.render_priority = Undersea.AFTER
 	return _breath
 
 

@@ -6,9 +6,12 @@ global uniform float daylight;
 #include "rock.gdshaderinc"
 #include "find_holes.gdshaderinc"
 #include "season.gdshaderinc"
+#include "undersea.gdshaderinc"
+#include "sea_floor.gdshaderinc"
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D tint : filter_linear, repeat_disable;
 uniform sampler2D cut : filter_nearest, repeat_disable;     // 1 where a cave breaks through
+uniform bool simple = false;                                // for slow computers: no ripples, no tongues
 uniform float rock_far = 200.0;                             // from here on the rock behind isn't drawn
 uniform vec4 isle_marks[5];
 uniform vec3 isle_palettes[5];
@@ -17,20 +20,7 @@ const float CELL = 2.5;
 varying vec3 world;
 varying flat float face_y;
 varying float gone;
-
-float caustic(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	float d = 1.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 o = vec2(float(x), float(y));
-			vec2 c = 0.5 + 0.5 * sin(wave_time * 0.8 + 6.283 * cell_hash(i + o));
-			d = min(d, length(o + c - f));
-		}
-	}
-	return pow(d, 3.0);
-}
+varying vec3 slope;         // the ground's own round shape, for the sea floor
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -39,6 +29,10 @@ void vertex() {
 	gone = texelFetch(cut, ivec2(round((world.xz + HALF) / CELL)), 0).r;
 	face_y = world.y;
 	NORMAL = vec3(0.0, 1.0, 0.0);
+	ivec2 at = ivec2(round((world.xz + HALF) / CELL));
+	ivec2 last = ivec2(textureSize(heights, 0)) - 1;
+	slope = vec3(texelFetch(heights, clamp(at - ivec2(1, 0), ivec2(0), last), 0).r - texelFetch(heights, clamp(at + ivec2(1, 0), ivec2(0), last), 0).r, 2.0 * CELL,
+		texelFetch(heights, clamp(at - ivec2(0, 1), ivec2(0), last), 0).r - texelFetch(heights, clamp(at + ivec2(0, 1), ivec2(0), last), 0).r);
 }
 
 void fragment() {
@@ -50,7 +44,23 @@ void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(vn, 0.0)).y;
 	vec2 g = (world.xz + HALF) / CELL;
 	float k = cell_hash(floor(g) + (fract(g.x) + fract(g.y) > 1.0 ? 0.37 : 0.0)).x;
-	vec3 c = ground_paint(face_y, up, k);
+	// Under water the ground is soft: no edges between its triangles.
+	float under = smoothstep(0.7, 2.6, -world.y);
+	vec3 round_ = normalize(slope);
+	float soft_up = mix(up, round_.y, under);
+	vec3 c = ground_paint(mix(face_y, world.y, under), up, mix(k, 0.5, under));
+	if (under > 0.0) {
+		// Sand runs out into rock in tongues, not along the edge of a triangle.
+		float tongue = simple ? 0.0 : 0.16 * (floor_noise(world.xz * 0.55) + 0.5 * floor_noise(world.xz * 1.9) - 0.75);
+		c = mix(c, mix(ground_paint(world.y, 0.4, 0.5), ground_paint(world.y, 1.0, 0.5), smoothstep(0.58, 0.82, soft_up + tongue)), under);
+		vec3 n = normalize(mix((INV_VIEW_MATRIX * vec4(vn, 0.0)).xyz, round_, under * 0.85));
+		if (simple) {
+			c *= mix(1.0, 0.80, under);
+		} else {
+			sea_floor(c, n, world, length(VERTEX), under, smoothstep(0.68, 0.85, soft_up));
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
 	vec3 wash = texture(tint, (world.xz + HALF) / (2.0 * HALF)).rgb * 1.275;
 	if (world.y > -5.5) {
 		for (int i = 0; i < 5; i++) {
@@ -79,10 +89,5 @@ void fragment() {
 		ALBEDO = srgb(58.0, 50.0, 52.0);        // far off, a cave is a dark spot in the hill, not a hole in it
 	}
 	ROUGHNESS = 1.0;
-	float depth = -world.y;
-	float light = smoothstep(0.2, 1.5, depth) * (1.0 - smoothstep(6.0, 22.0, depth)) * daylight;
-	if (light > 0.01) {
-		EMISSION = vec3(0.55, 0.85, 0.8) * caustic(world.xz * 0.55) * light * 0.55 * (ALBEDO + 0.15);
-	}
-	EMISSION += answer_light(world, ALBEDO);
+	EMISSION = floor_light(world, ALBEDO, soft_up, daylight, length(VERTEX) * (simple ? 1.7 : 1.0)) + answer_light(world, ALBEDO);
 }

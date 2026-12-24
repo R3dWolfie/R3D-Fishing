@@ -205,8 +205,7 @@ func _build_bowl() -> void:
 	_scoop.add_child(_net)
 	SubToolModels.part(_net, "scoop", SubToolModels.scoop).position = Vector3(0, 0, 0.46)
 	if _fish_skin == null:
-		_fish_skin = ShaderMaterial.new()
-		_fish_skin.shader = preload("res://shaders/fish.gdshader")
+		_fish_skin = FishLook.skin()
 	for i in SubTools.BOWL_ROOM:
 		var swimmer := MeshInstance3D.new()
 		swimmer.material_override = _fish_skin

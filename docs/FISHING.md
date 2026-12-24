@@ -6,6 +6,8 @@ While a fish is on, the wheel gives seven drag settings. A loose drag lets line 
 
 The ring beside the bar empties as the fish tires. After a last run it passes close to you. Press **E** or click to scoop it. A nearby friend can look at it and press **E** for you. Miss and the fish makes another pass. A clean first scoop adds a little to the sale price, or counts twice towards Bloomwood’s growth.
 
+What you land you hold up for a moment before it goes in the box. It wriggles and drips and has a look at you. The first of its kind, your heaviest so far and the dear ones get a few stars.
+
 **Settings → Game → Fishing** has Relaxed, Normal and Tricky. In Relaxed, left mouse can reel and scoop on its own. **Tap to reel** under Comfort lets a click start winding and a second click stop it.
 
 ## The hook glass
