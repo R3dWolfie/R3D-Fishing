@@ -51,6 +51,7 @@ var festivals := Festivals.new()
 var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
+var play := Play.new()                 # music, kites and skipping stones
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -141,6 +142,8 @@ func _ready() -> void:
 	cafe.name = "Cafe"
 	cafe.world = self
 	add_child(cafe)
+	play.world = self
+	add_child(play)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -189,6 +192,7 @@ func _on_started() -> void:
 	air.reset()
 	nights.reset()
 	cafe.reset()
+	play.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -264,6 +268,7 @@ func _on_ended(_reason: String) -> void:
 	if hosting:
 		save_world()
 	cafe.reset()
+	play.reset()
 	neighbours.reset()
 	hosting = false
 	finds.reset()
@@ -384,6 +389,7 @@ func save_world() -> bool:
 	state["race_times"] = racing.records
 	state["together"] = together.save_state()
 	state["cafe"] = cafe.save_state()
+	state["play"] = play.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -428,6 +434,7 @@ func load_world() -> void:
 			goal.load_state(data.goal)
 			together.load_state(data.get("together", {}))
 			cafe.load_state(data.get("cafe", {}))
+			play.load_state(data.get("play", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			_old_ideas = data.get("old_ideas", false) or not data.has("ideas")
@@ -587,7 +594,7 @@ func _process(delta: float) -> void:
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
-		Sfx.music("" if nights.sings() or together.gifts.record_near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -723,6 +730,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		pets.send_to(peer)
 		together.send_to(peer)
 		cafe.send_to(peer)
+		play.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

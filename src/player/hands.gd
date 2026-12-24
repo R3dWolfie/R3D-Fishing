@@ -119,6 +119,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.world.toasting.hands(self, delta):
 		return
+	if player.world.play.hands(self, delta):          # an instrument, a kite, a stone for the water
+		return
 	if player.sitting:
 		prompt = "E  Stand up"
 		if DeckHands.seated(self):
@@ -291,6 +293,9 @@ func _no_water_here() -> bool:
 ## The line above the hotbar. Left mouse uses what you hold, right mouse has choices for it.
 func _held_keys() -> String:
 	var ours := player.world.together.keys(player)
+	if ours:
+		return ours
+	ours = player.world.play.keys(player)
 	if ours:
 		return ours
 	match player.held:

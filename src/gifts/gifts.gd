@@ -1105,7 +1105,7 @@ func _listen(ear: Vector3) -> void:
 	var best := {}
 	var near := CosyCorner.HEARD
 	var hull := CocoHull.ship_of(ear)
-	for row: Dictionary in _records():
+	for row: Dictionary in (_records() if not together.world.play.band.near else []):      # live music comes first
 		# From the other side of a husk it's faint, and only right beside it.
 		var room: Ship = row.ship if row.ship != null and row.ship.has_room() else null
 		row["through"] = room != hull

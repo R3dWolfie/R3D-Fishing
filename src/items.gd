@@ -214,6 +214,7 @@ static func _static_init() -> void:
 	StockData.install(LIST)                 # rods for helpers, and spice from the market boat
 	NightCards.install(LIST)                # picture cards of the night places, and their globe
 	Present.install(LIST)
+	PlayThings.install(LIST)                # instruments and a kite: src/play
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -331,6 +332,8 @@ static func mesh_of(id: String) -> Mesh:
 static func _build(id: String) -> ArrayMesh:
 	if id == Present.BOX or Present.is_one(id):
 		return GiftThings.item(id)
+	if PlayThings.ITEMS.has(id) or id.begins_with("kite:"):
+		return PlayThings.item_mesh(id)
 	var given := MeshKit.new()
 	if CoupleLooks.item(given, id):
 		return given.commit()

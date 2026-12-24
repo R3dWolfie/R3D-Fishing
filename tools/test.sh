@@ -215,6 +215,30 @@ if [ "$name" = couple ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = play ]; then
+	# Music, kites and skipping stones: alone, or with --coop a host and a guest who leaves and comes back (use the coop lock).
+	run_play() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/play.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	roles=solo
+	if [ "${1:-}" = --coop ]; then
+		roles="host guest"
+		run_play host & host=$!
+		run_play guest || bad=1
+		wait "$host" || bad=1
+	else
+		run_play solo --fixed-fps 60 || bad=1
+	fi
+	for role in $roles; do
+		echo "== play, $role"
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = gifts ]; then
 	# Alone, or with --coop a host and a guest who leaves and comes back (use the coop lock).
 	run_gifts() {

@@ -17,7 +17,7 @@ const LINES := {
 		"stove": ["I can smell somebody giving the carrots a decent ending.", "A stove is a good use for a garden."],
 		"otter_den": ["I left the otter a path through the pots.", "Even the otter knows not to tug the seedlings. Mostly."],
 		"work": ["The smallest seed always gets the deepest pocket.", "I only weed what I can name."],
-		"idle": ["I once grew a straight carrot. We didn't have much to say.", "A quiet morning is a fine place to put a seed."],
+		"idle": ["I once grew a straight carrot. We didn't have much to say.", "A quiet morning is a fine place to put a seed.", "A flat stone, a low look over the water, and it hops. I plant the rest."],
 		"thanks": ["I'll set it somewhere it gets the right sort of light.", "That was thoughtful. I'll remember it at planting time."],
 	},
 	"fig": {
@@ -53,7 +53,7 @@ const LINES := {
 		"stove": ["Warm twine is easier on the paws. So is a hot bowl.", "I can smell the stove. I'll finish this row."],
 		"otter_den": ["The otter freed a pebble from my line. Kept it as payment.", "My neighbour at the den keeps bringing me smooth rocks. Solid company."],
 		"work": ["Leave it loose till the last loop.", "The strongest knot's usually the one you can untie."],
-		"idle": ["I can sit here without counting waves. Took years.", "Nothing pulled on the line today. I pulled on it sometimes."],
+		"idle": ["I can sit here without counting waves. Took years.", "Nothing pulled on the line today. I pulled on it sometimes.", "Three bits of reed make a flute. Hold it, play, and whoever sits near falls in."],
 		"thanks": ["You caught me at just the right time.", "I'll keep this in a dry pocket."],
 	},
 	"vesper": {
@@ -71,7 +71,7 @@ const LINES := {
 		"stove": ["When the stove glows, I can see my notes without losing the stars.", "I smelled something before I saw it. Astronomically unusual."],
 		"otter_den": ["An otter left my star marker neatly upside down.", "The den sometimes goes quiet at dusk. Good for hearing the tide turn."],
 		"work": ["There are no spare stars. There are several spare pencils.", "Most discoveries begin by getting comfortable."],
-		"idle": ["A chair is a passable observatory.", "I prefer the late stars. They don't ask why I'm still up."],
+		"idle": ["A chair is a passable observatory.", "I prefer the late stars. They don't ask why I'm still up.", "Note paper, a stick and string. That's a kite. It gets closer to the stars than I do."],
 		"thanks": ["I'll mark the date in the margin of my chart.", "It'll have a place beside the little telescope."],
 	},
 	"stamp": {

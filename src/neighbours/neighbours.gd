@@ -552,6 +552,9 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 	var face := Vector3.FORWARD
 	var near: Vector3 = record.at
 	record.erase("visit_to")
+	var fun := world.play.pastimes.errand(id, stage)          # a kite or stones on a fine afternoon
+	if not fun.is_empty() and _travel(id, at, fun.at, fun.job, 0, fun.face):
+		return
 	# At the door they look out of it, not at whatever wall is north. Mornings are on the porch by the mat.
 	var door := walk.stand(room.entry_cell) if room.has("entry_cell") else Vector3.INF
 	var out: Vector3 = (room.entry - door).slide(Vector3.UP) if door.is_finite() and room.has("entry") else Vector3.ZERO

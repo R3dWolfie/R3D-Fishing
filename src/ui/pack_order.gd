@@ -29,7 +29,7 @@ static func _work_out(item: String) -> int:
 	var info: Dictionary = Items.LIST.get(item, {})
 	if Items.TOOLS.has(item) or info.has("charm") or item in TOOL_IDS or item == AnimalHome.BASKET:
 		return TOOLS
-	if AnimalHome.ITEMS.has(item) or DiveGear.ITEMS.has(item) or RoomFinishes.ITEMS.has(item) or item in PetCatalogue.HATS or item.begins_with(SubFittings.ITEM):
+	if AnimalHome.ITEMS.has(item) or DiveGear.ITEMS.has(item) or RoomFinishes.ITEMS.has(item) or item in PetCatalogue.HATS or item.begins_with(SubFittings.ITEM) or PlayThings.ITEMS.has(item):
 		return TOOLS
 	if item in BAIT_IDS:
 		return BAIT

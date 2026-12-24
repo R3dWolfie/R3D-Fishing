@@ -114,7 +114,7 @@ func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
-	var picker := kind in ["build", "rod", "paint", "paper"] and event.is_action_pressed("pick_piece")
+	var picker := kind in ["build", "rod", "paint", "paper", "kite"] and event.is_action_pressed("pick_piece")
 	if _hover and not typing:
 		for i in Hotbar.SIZE:
 			if event.is_action_pressed("slot%d" % (i + 1)):
@@ -191,6 +191,7 @@ func _show() -> void:
 		"map": _map()
 		"give": GivePage.fill(self)
 		"wrap": WrapPage.fill(self)
+		"kite": KitePage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)

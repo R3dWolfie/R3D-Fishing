@@ -142,6 +142,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [Decks and piers](docs/DECKS.md) covers walkways, rails, rod holders and the other things for fishing, umbrellas, rugs you drag to size, and painting a whole set at once.
 [Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms that leave you well rested, and the keepsake shelf.
 [Presents and cosy corners](docs/PRESENTS.md) covers wrapping and giving, the winter tree, records, tea, lights on a string and soft places to sit.
+[Music, kites and skipping stones](docs/PLAY.md) covers four instruments that play together, paper kites, and the best stone of the day.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
@@ -234,6 +235,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh settings         # every setting, keys, menu sizes, world rules
     tools/test.sh together         # handing things over, gestures, landing a fish together, pictures: alone, then three players
     tools/test.sh gifts            # presents, the winter tree, records, tea, lights on a string; --coop with a guest who leaves and comes back
+    tools/test.sh play             # music together, kites, skipping stones; --coop with a guest who tries tricks, leaves and comes back
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor
@@ -250,4 +252,4 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/gpu.sh /tmp/gpu looks    # frame rates and window modes on the real graphics card, on a hidden screen
     tools/check.sh                 # script errors only
 
-All models are built in code. `tools/make_sounds.py` makes the game sounds and `tools/make_talk.py` makes the animal voices. The font is Jersey 15 (OFL).
+All models are built in code. `tools/make_sounds.py` makes the game sounds, `tools/make_talk.py` the animal voices and `tools/make_play_sounds.py` the songs. The font is Jersey 15 (OFL).

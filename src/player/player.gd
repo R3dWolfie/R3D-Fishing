@@ -1062,7 +1062,7 @@ func _choose_tool() -> void:
 		pick(last_hot)
 	# With a line in the water the wheel moves the hook instead.
 	var turn := Controls.scrolled()
-	if turn != 0 and (angler.state == Angler.State.IDLE or angler.parked != 0):
+	if turn != 0 and (angler.state == Angler.State.IDLE or angler.parked != 0) and not world.play.holds_wheel(self):
 		pick(posmod(Save.hot + turn, Hotbar.SIZE))
 	if not Hotbar.have(Hotbar.now()):
 		HotbarRefill.ran_out()          # the next seed packet or snack takes the place, then the rest is tidied
@@ -1480,6 +1480,8 @@ func _show_tool(delta: float) -> void:
 
 	DiveView.tool_pose(self, mi)
 	if world.toasting.draw(self, _critter, delta):
+		mi.visible = false
+	if world.play.draw(self):
 		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false

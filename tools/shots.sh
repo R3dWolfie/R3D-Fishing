@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]|play[:name,name]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -228,6 +228,37 @@ if [ "${2%%:*}" = gifts ]; then
 		run_gifts coco_open,coco_eyes,coco_chair
 	else
 		run_gifts "${2#gifts:}"
+	fi
+	exit 0
+fi
+if [ "${2%%:*}" = play ]; then
+	# Instruments, kites and skipping stones: tools/shots.sh /folder play[:name,name]
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	run_play() {
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+			xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 280 nice -n 19 taskset -c 12-19 godot \
+			--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
+			res://tests/play_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$1" >"$tmp/log" 2>&1 || { cat "$tmp/log"; return 1; }
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
+		if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then return 1; fi
+	}
+	if [ "$2" = play ]; then
+		run_play guitar,flute
+		run_play drum,rattle,seated
+		run_play own_guitar,own_flute,own_drum,own_rattle
+		run_play band,fish
+		run_play kites,six
+		run_play curl,acorn
+		run_play roof,own_kite
+		run_play kite_page,holder
+		run_play skip,own_skip,stone
+		run_play sea_friend
+		run_play isle_kite,isle_skip
+		run_play isle_flute
+	else
+		run_play "${2#play:}"
 	fi
 	exit 0
 fi

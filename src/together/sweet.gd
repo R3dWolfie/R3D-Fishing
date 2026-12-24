@@ -1232,7 +1232,7 @@ func music_near(at: Vector3) -> bool:
 	for p: Base.Piece in together.world.base.power._sounds.values():
 		if p.kind == "music_box" and p.pos.distance_to(at) < 12.0 and p.data.get("power_on", false):
 			return true
-	return together.gifts.record_at(at, 12.0)
+	return together.gifts.record_at(at, 12.0) or together.world.play.band.slow_near(at, 12.0)       # somebody plays the slow song
 
 
 # ------------------------------------------------------------------ asking with the body

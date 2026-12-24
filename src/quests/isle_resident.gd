@@ -93,7 +93,7 @@ func schedule(at: float) -> Dictionary:
 		var pose := NeighbourPose.read(walk_plan)
 		var face: Vector3 = pose.face
 		return {"at": pose.at, "move": face if pose.moving else Vector3.ZERO, "job": WALKING, "face": face}
-	return day_pose(at)
+	return site.world.play.listeners.come_closer(site, day_pose(at))      # over to whoever plays
 
 
 ## Where their own day has them, walking with nobody.
@@ -177,8 +177,9 @@ func _process(delta: float) -> void:
 	var pace := 4.6 if brisk else (3.6 if not _catching.is_zero_approx() else 2.0)
 	critter.pace = pace if not walking.is_zero_approx() else 0.0
 	critter.asleep = job == 4
-	critter.sitting = job in [2, 3] and walking.is_zero_approx()
-	rod.visible = job == 2 and walking.is_zero_approx() and not close
+	var fun := site.world.play.pastimes.of_islander(site.index) if walking.is_zero_approx() else ""      # a kite, stones or a flute today
+	critter.sitting = job in [2, 3] and walking.is_zero_approx() and fun not in [Pastimes.KITES, Pastimes.STONES]
+	rod.visible = job == 2 and walking.is_zero_approx() and not close and fun.is_empty()
 	tool.visible = job == 1 and walking.is_zero_approx() and not close
 	critter.working = 0.0
 	if tool.visible:
@@ -186,7 +187,7 @@ func _process(delta: float) -> void:
 	if rod.visible:
 		critter.working = 0.46 + sin(Clock.now * 1.38) * 0.12
 		rod.rotation.z = sin(Clock.now * 1.38) * 0.13
-	if job == 3 and walking.is_zero_approx() and (not close or fireside):
+	if job == 3 and walking.is_zero_approx() and (not close or fireside) and fun.is_empty():
 		Toasting.fireside(stick, critter, Toasting.isle_spot(site), Clock.now + site.index * 7.3, TOAST_PACE[site.index], delta)
 	elif stick.visible:
 		stick.hide()

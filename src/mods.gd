@@ -247,6 +247,7 @@ func use(list: Array) -> void:
 	Items.RECIPES.append_array(CoupleThings.RECIPES)
 	Items.RECIPES.append_array(Present.RECIPES)
 	Items.RECIPES.append_array(StockData.RECIPES)
+	Items.RECIPES.append_array(PlayThings.RECIPES)
 	StationJobs.index()
 	# Drop anything that points at things that aren't there.
 	for id: String in Items.LIST.keys():
