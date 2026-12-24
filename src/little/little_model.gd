@@ -21,6 +21,28 @@ enum { MANE_FRONT, MANE_BACK, TOP, TAIL, SIDE, WHISKER_ }
 
 
 static func skin(shape: LittleShape) -> ArrayMesh:
+	return _skin(shape).commit()
+
+
+static func fins(shape: LittleShape, coat: Dictionary, hat := false) -> ArrayMesh:
+	return _fins(shape, coat, hat).commit()
+
+
+static func side_fin(shape: LittleShape, s: float) -> ArrayMesh:
+	return _side_fin(shape, s).commit()
+
+
+static func eyes(shape: LittleShape) -> ArrayMesh:
+	return _eyes(shape).commit()
+
+
+## All of one body, not yet meshes: skin, fins, eyes and the two at its sides. It takes a tenth
+## of a second for a big one, so LittleBody has it done beside the game.
+static func sew(shape: LittleShape, coat: Dictionary, hat: bool) -> Array[LittleKit]:
+	return [_skin(shape), _fins(shape, coat, hat), _eyes(shape), _side_fin(shape, -1.0), _side_fin(shape, 1.0)]
+
+
+static func _skin(shape: LittleShape) -> LittleKit:
 	var kit := LittleKit.new()
 	var rows: Array[PackedVector3Array] = []
 	var far: Array[float] = []
@@ -41,16 +63,16 @@ static func skin(shape: LittleShape) -> ArrayMesh:
 		rows.append(row)
 	kit.grid(rows, true, func(i: int, j: int) -> Array:
 		return [Vector2.from_angle(TAU * j / sides) * far[i], Vector2(far[i], maxf(rows[i][j].z, 0.0) / shape.back)])
-	return kit.commit()
+	return kit
 
 
 ## Everything thin. `torn` leaves a bite out of the fin on top.
-static func fins(shape: LittleShape, coat: Dictionary) -> ArrayMesh:
+static func _fins(shape: LittleShape, coat: Dictionary, hat := false) -> LittleKit:
 	var kit := LittleKit.new()
 	_mane(kit, shape, MANE_FRONT, 1.0, 0.30)
 	if shape.grown > 0.6:
 		_mane(kit, shape, MANE_BACK, lerpf(0.9, 1.42, clampf((shape.grown - 0.6) / 1.4, 0.0, 1.0)), 0.62)
-	_top(kit, shape, coat.torn)
+	_top(kit, shape, coat.torn, hat)
 	_tail(kit, shape)
 	# Two little ones further back, to stand on.
 	for s: float in [-1.0, 1.0]:
@@ -58,19 +80,24 @@ static func fins(shape: LittleShape, coat: Dictionary) -> ArrayMesh:
 		var size: float = shape.of(PADDLE) * 0.62 * shape.h
 		paddle(kit, Transform3D(Basis(Vector3.UP, -0.6 * s) * Basis(Vector3.BACK, -0.55 * s) * Basis.from_scale(Vector3(s, 1, 1)), root * Vector3(0.86, 0.86, 1.0)), size, size * 0.42)
 	_whiskers(kit, shape, coat.whiskers)
-	return kit.commit()
+	return kit
 
 
 ## The fin at one side of the neck, on its own node so that it can row, wave and be stood on.
-static func side_fin(shape: LittleShape, s: float) -> ArrayMesh:
+static func _side_fin(shape: LittleShape, s: float) -> LittleKit:
 	var kit := LittleKit.new()
 	var size: float = shape.of(PADDLE) * shape.h
 	paddle(kit, Transform3D(Basis.from_scale(Vector3(s, 1, 1)), Vector3.ZERO), size, size * 0.46)
-	return kit.commit()
+	return kit
 
 
 static func side_root(shape: LittleShape, s: float) -> Vector3:
 	return shape.skin(Vector2(1.96 * s, -1.24)) * Vector3(0.90, 0.90, 1.0)
+
+
+## Where a hat sits: on the crown, a little in front of the middle.
+static func hat_at(shape: LittleShape) -> Vector3:
+	return shape.skin(Vector2(0.0, 1.38)) - Vector3(0, 0.05, 0) * shape.h
 
 
 ## Between round and pointed: small ones have scallops, big ones the tips of their rays.
@@ -126,7 +153,7 @@ static func _mane(kit: LittleKit, shape: LittleShape, layer: int, more: float, b
 
 
 ## From the forehead to the tail: a tuft on small ones, a long low comb on big ones.
-static func _top(kit: LittleKit, shape: LittleShape, torn: float) -> void:
+static func _top(kit: LittleKit, shape: LittleShape, torn: float, hat := false) -> void:
 	var h := shape.h
 	var from := 0.62
 	var to := PI * 0.5 + shape.back / h * 0.93
@@ -144,6 +171,8 @@ static func _top(kit: LittleKit, shape: LittleShape, torn: float) -> void:
 		var ends := smoothstep(1.0, 0.80, t)
 		var head := exp(-pow((far - 1.45) / 0.62, 2.0))
 		var size: float = shape.of(CREST) * (lerpf(0.46, 0.62, clampf(shape.grown / 3.0, 0.0, 1.0)) + tuft * 0.95 * head) * rise * ends
+		if hat:
+			size *= smoothstep(1.75, 2.30, far)
 		if torn > 0.0:
 			# Something took a bite once, two teeth wide.
 			var at := (far - 1.72) / 0.21
@@ -245,7 +274,7 @@ static func _whiskers(kit: LittleKit, shape: LittleShape, more: float) -> void:
 
 ## All eyes in one mesh. uv is the place on the ball seen from where it looks, uv2 how much it
 ## faces that way and which eye it is. The sway holds how big it is, so lids can lie on top.
-static func eyes(shape: LittleShape) -> ArrayMesh:
+static func _eyes(shape: LittleShape) -> LittleKit:
 	var kit := LittleKit.new()
 	var n := 0
 	for s: float in [-1.0, 1.0]:
@@ -283,4 +312,4 @@ static func eyes(shape: LittleShape) -> ArrayMesh:
 			for v in range(first, kit.verts.size()):
 				kit.norms[v] = (turn * (balls[(v - first) / (fine * 2)][(v - first) % (fine * 2)] / Vector3(1.0, 1.08, 0.86))).normalized()
 				kit.set_sway(v, Vector3(r, 0, 0), list[i][2])
-	return kit.commit()
+	return kit

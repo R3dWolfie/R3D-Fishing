@@ -1,10 +1,12 @@
 class_name PetTarget
 ## A key names a specific animal even if its home redraws or the flock grows.
 
-enum { NONE, SEA, HOME, GLASS }
+enum { NONE, SEA, HOME, GLASS, LITTLE }
 
 
 static func read(world: World, key: Vector3i) -> Dictionary:
+	if key.x == LITTLE:
+		return world.little.target(key)
 	if key.x == SEA:
 		var player: Player = world.players.get(key.y)
 		if player != null and player.companion != null and key.z == 0:
@@ -36,13 +38,15 @@ static func read(world: World, key: Vector3i) -> Dictionary:
 static func owns(pet: Dictionary, peer: int, token: String) -> bool:
 	if pet.has("animal"):
 		return pet.owner == peer
+	if pet.has("little"):
+		return true                        # they're everybody's
 	var p: Base.Piece = pet.piece
 	var owner: String = pet.record.get("pet_owner", p.data.get("pet_owner", ""))
 	return not token.is_empty() and (owner.is_empty() or _mark(token) == owner)
 
 
 static func claim(pet: Dictionary, token: String) -> void:
-	if not pet.has("animal") and not token.is_empty():
+	if not pet.has("animal") and not pet.has("little") and not token.is_empty():
 		pet.record["pet_owner"] = _mark(token)
 
 
@@ -61,6 +65,8 @@ static func eye(who: Player) -> Vector3:
 
 
 static func origin(pet: Dictionary, host := false) -> Vector3:
+	if pet.has("little"):
+		return pet.little.little.origin(pet)
 	if pet.has("animal"):
 		var animal: Companion = pet.animal
 		var world := animal.player.world
@@ -174,6 +180,8 @@ static func clear(world: World, eye_: Vector3, at: Vector3, piece := 0) -> bool:
 static func reachable(world: World, who: Player, pet: Dictionary) -> bool:
 	if not available(pet) or who.asleep or who.frozen:
 		return false
+	if pet.has("little"):
+		return world.little.reachable(who, pet)
 	var eye_ := eye(who)
 	var at := origin(pet, true)
 	if pet.has("animal"):

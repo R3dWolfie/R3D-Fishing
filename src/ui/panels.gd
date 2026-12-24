@@ -717,6 +717,8 @@ func _build() -> void:
 			continue
 		if not world.cafe.need_shells(piece).is_empty():
 			continue                    # a restaurant brings these one by one
+		if not world.little.knows(piece):
+			continue
 		var idea := Ideas.for_piece(piece)
 		var isle_lock := not world.isles.knows_plan(piece)
 		var locked := not Ideas.has(idea) or isle_lock
@@ -1218,7 +1220,7 @@ func _sign() -> void:
 
 func _name_animal() -> void:
 	var key := world.pets.naming
-	if key.y != id or key.x not in [PetTarget.HOME, PetTarget.GLASS]:
+	if key.y != id or key.x not in [PetTarget.HOME, PetTarget.GLASS, PetTarget.LITTLE]:
 		var p: Base.Piece = world.base.pieces.get(id)
 		var slot := world.base.animals.naming_slot
 		if p == null or slot < 0 or slot >= p.data.get("pets", []).size():
@@ -1229,7 +1231,7 @@ func _name_animal() -> void:
 	if pet.is_empty():
 		close()
 		return
-	var col := _window("Name your %s" % pet.kind)
+	var col := _window("Name your %s" % pet.kind if key.x != PetTarget.LITTLE else "Its name")
 	var write := func(words: String) -> void:
 		world.me.hands._say(world.pets.request(key, "name", "", words))
 		close()

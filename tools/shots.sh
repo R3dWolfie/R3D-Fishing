@@ -280,6 +280,9 @@ if [ "${2%%:*}" = little ]; then
 		run_little close,bold,sleepy,curious
 		run_little sizes,grown,bed,pier
 		run_little night,stripes,trench,trench_scary
+		run_little bucket,net,pot,sink,boat,basket,line,own_bed
+		run_little float,hats,raft,cushion,warm,harbour,asleep
+		run_little own_peek,own_nest,window,out
 	else
 		run_little "${2#little:}"
 	fi

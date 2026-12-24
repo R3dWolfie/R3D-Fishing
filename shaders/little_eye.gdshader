@@ -15,12 +15,16 @@ uniform float cosy = 0.0;                    // the lower lid pushed up by a smi
 uniform float droop = 0.0;                   // the lid hangs to the outside: sleepy. Below 0: up to something
 varying float wide;
 varying flat float outside;
+varying flat float side;
+varying flat float aside;                    // 1 when somebody looks at it right from the side
 varying vec3 where;
 
 // Where the edge of the upper lid is: up is open, in the end it hangs in a content little curve.
 float upper(float x, float o) {
 	float round_ = 1.0 - x * x;
-	return mix(-0.12 - 0.26 * round_, 0.55 + 0.75 * round_, o) + (0.42 * round_ - 0.28) * (1.0 - o) * o;
+	// Seen from the side the outer corner stays up, or half shut looks cross.
+	float corner = smoothstep(0.15, 0.95, x * side) * 0.62 * aside * cosy * smoothstep(0.0, 0.3, o);
+	return corner + mix(-0.12 - 0.26 * round_, 0.55 + 0.75 * round_, o) + (0.42 * round_ - 0.28) * (1.0 - o) * o;
 }
 
 float lower(float x, float o) {
@@ -30,7 +34,11 @@ float lower(float x, float o) {
 
 void vertex() {
 	wide = open[int(UV2.y + 0.5)] * smoothstep(0.35, 1.0, CUSTOM0.w);
-	outside = (UV2.y < 4.5 ? -1.0 : 1.0) * droop * wide;
+	side = UV2.y < 4.5 ? -1.0 : 1.0;
+	vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+	// Looked down at, straight lids look cross, so they hang at the outer corner then.
+	outside = side * (droop + 0.26 * smoothstep(0.30, 0.75, eye.y / max(length(eye), 0.001))) * wide;
+	aside = smoothstep(0.62, 0.94, abs(eye.x) / max(length(eye.xz), 0.001));
 	float lid = max(smoothstep(-0.02, 0.06, UV.y + outside * UV.x - upper(UV.x, wide)), smoothstep(-0.02, 0.06, lower(UV.x, wide) - UV.y));
 	VERTEX += NORMAL * CUSTOM0.x * 0.045 * lid;
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

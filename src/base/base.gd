@@ -507,6 +507,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var asleep := world.nights.in_the_way(kind, c, pos)
 	if not asleep.is_empty():
 		return asleep
+	if kind in LittleCare.KINDS:
+		return world.little.why_not(kind, pos, yaw)
 	var info: Dictionary = Pieces.LIST[kind]
 	if ShipDock.is_dock(kind) and not Shipyard.supported():
 		return "Ships need a newer host"
@@ -2610,7 +2612,7 @@ func _model(p: Piece) -> void:
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
 			if TidyData.GATHERERS.has(p.kind):
 				TidyLooks.settle(self, p, root)
-			elif p.kind != "wax_lily" and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
+			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2633,6 +2635,11 @@ func _model(p: Piece) -> void:
 		GiftThings.furnish(self, p, root, body)
 		add_child(root)
 		_dress(p)
+		return
+	if p.kind in LittleCare.KINDS:
+		LittleNest.furnish(self, p, root, body)
+		add_child(root)
+		world.little.dress_nests()
 		return
 	if AnimalHome.managed(p.kind):
 		AnimalView.furnish(self, p, root, body)
@@ -3164,6 +3171,9 @@ func _furnish(p: Piece, root: Node3D) -> void:
 
 ## Brings the changing parts in line with the data.
 func _dress(p: Piece) -> void:
+	if p.kind in LittleCare.KINDS:
+		world.little.dress_nests()
+		return
 	if DiveGear.PIECES.has(p.kind):
 		if p.parts.has("air_light"):
 			p.parts.air_light.light_energy = 0.32 + DiveWorld.air_left(p) / DiveGear.BELL_AIR

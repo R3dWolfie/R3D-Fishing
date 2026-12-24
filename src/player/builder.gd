@@ -258,7 +258,7 @@ func _aim_free() -> void:
 		_yaw = _turns * PI / 4.0
 		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 		return
-	if kind in RacePieces.FLOATS:
+	if kind in RacePieces.FLOATS or kind == LittleCare.RAFT:
 		RacePieces.aim(self, eye, look, hit)
 		return
 	if kind in RacePieces.RIBBONS and not hit.is_empty() and absf(hit.normal.y) < 0.18 and hit.collider.has_meta("piece"):

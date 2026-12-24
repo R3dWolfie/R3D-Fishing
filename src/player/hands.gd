@@ -189,7 +189,7 @@ func _physics_process(delta: float) -> void:
 	if _ship():
 		return
 	var piece := aimed
-	if pets.aimed(piece) or _sea_animals():
+	if player.world.little.hands(self, piece) or pets.aimed(piece) or _sea_animals():
 		return
 	if player.world.together.gifts.to_them(self):
 		return

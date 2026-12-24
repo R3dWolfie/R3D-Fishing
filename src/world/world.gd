@@ -53,6 +53,7 @@ var together := Together.new()
 var cafe := Cafe.new()
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
+var little := Little.new()             # three small orange fish
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -148,6 +149,8 @@ func _ready() -> void:
 	add_child(cafe)
 	play.world = self
 	add_child(play)
+	little.world = self
+	add_child(little)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -198,6 +201,7 @@ func _on_started() -> void:
 	cafe.reset()
 	play.reset()
 	crumpet.reset()
+	little.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -274,6 +278,7 @@ func _on_ended(_reason: String) -> void:
 	if hosting:
 		save_world()
 	crumpet.reset()
+	little.reset()
 	cafe.reset()
 	play.reset()
 	neighbours.reset()
@@ -313,6 +318,7 @@ func _return_payments() -> void:
 		Save.touch()
 	base.return_pending_uses()
 	crumpet.return_pending()
+	little.return_pending()
 	shipyard.return_pending_payments()
 
 
@@ -400,6 +406,7 @@ func save_world() -> bool:
 	state["cafe"] = cafe.save_state()
 	state["play"] = play.save_state()
 	state["crumpet"] = crumpet.save_state()
+	state["little"] = little.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -447,6 +454,7 @@ func load_world() -> void:
 			cafe.load_state(data.get("cafe", {}))
 			play.load_state(data.get("play", {}))
 			crumpet.load_state(data.get("crumpet", {}))
+			little.load_state(data.get("little", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -746,6 +754,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		cafe.send_to(peer)
 		play.send_to(peer)
 		crumpet.send_to(peer)
+		little.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

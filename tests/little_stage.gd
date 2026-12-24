@@ -1,7 +1,9 @@
 extends "res://tests/gifts_stage.gd"
 ## tools/shots.sh /folder little[:name,name]: three odd orange fish, small and big.
 
-const LOOKS := ["close", "bold", "sleepy", "curious", "sizes", "afloat", "grown", "bed", "pier", "night", "stripes", "trench", "trench_scary"]
+const LOOKS := ["close", "bold", "sleepy", "curious", "sizes", "afloat", "grown", "bed", "pier", "night", "stripes", "trench", "trench_scary",
+	"bucket", "net", "pot", "sink", "boat", "basket", "bowls", "line", "own_bed", "float", "hats", "raft", "cushion", "warm", "harbour", "asleep", "peek", "own_peek", "own_nest", "window", "out"]
+const SEA := Vector3(34.0, 0.0, -64.0)
 var made: Array[LittleBody] = []
 
 
@@ -60,6 +62,9 @@ func _clear() -> void:
 	for one in made:
 		one.queue_free()
 	made.clear()
+	world.little.reset()
+	world.little.set_physics_process(false)
+	world.base.load_state([])
 
 
 func _take(ship: Ship) -> void:
@@ -323,3 +328,374 @@ func _trench() -> void:
 
 func _trench_scary() -> void:
 	await _trench_at(true)
+
+
+
+# ------------------------------------------------------------------ living with them
+
+## Puts one of them into the world, that many good days old.
+func _have(days: int, at: Vector3, yaw := 0.0, doing := LittleOne.Do.SIT, title := "") -> LittleOne:
+	var l := world.little
+	var one := LittleOne.new(l, l.ones.size(), LittleOne.fresh(8))
+	one.record.days = days
+	one.record.name = title
+	one.at = at
+	one.yaw = yaw
+	one.doing = doing
+	one.resize()
+	one.wet = not one.small()
+	l.ones.append(one)
+	return one
+
+
+func _show_all(seconds := 1.0) -> void:
+	world.little._dress_left = 0.0
+	for i in 4:
+		world.little._dress_left = 0.0
+		await get_tree().process_frame
+	await wait(seconds)
+
+
+func _turned_up(n: int, row: Dictionary) -> void:
+	_away()
+	for i in n:
+		_have(0, Vector3(0, -40, -300))
+	world.little.waiting = row
+	world.little.turnup.show_it(row)
+
+
+func _bucket() -> void:
+	Clock.now = Clock.DAY * 7.12
+	_turned_up(0, LittleTurnup._row(0, "bucket", LittleTurnup.BUCKETS[0], 0.4))
+	Clock.now += 4.2 - fposmod(Clock.now, 5.5) + 1.9
+	var at := LittleTurnup.BUCKETS[0]
+	_put(HAZEL, at + Vector3(-1.45, 0, -0.35), -1.75)
+	world.players[HAZEL].pitch = -0.6
+	_beside(at + Vector3(-0.55, 1.0, 2.6), at + Vector3(-0.6, 0.5, 0.0), 42.0)
+	await _show_all(0.8)
+	await _snap("bucket")
+	_put(HAZEL, PIER + Vector3(0, 0, 20), 0.0)
+	me().teleport(at + Vector3(-0.35, 0.02, 1.7))
+	_own_eyes()
+	await wait(0.5)
+	for i in 4:
+		face(at + Vector3.UP * 0.3)
+		await get_tree().physics_frame
+	await _snap("bucket_eyes")
+
+
+func _net() -> void:
+	Clock.now = Clock.DAY * 20.2
+	_away()
+	var row := {}
+	for i in 40:
+		row = world.little.turnup.choose(1)
+		if not row.is_empty():
+			break
+	_turned_up(1, row)
+	_beside(row.at + Vector3(0.9, 0.85, 1.3), row.at + Vector3(0, 0.12, 0), 40.0)
+	await _show_all(1.0)
+	await _snap("net")
+
+
+func _pot() -> void:
+	Clock.now = Clock.DAY * 20.2
+	_turned_up(1, LittleTurnup._row(1, "pot", Vector3(4.2, 0, -56), 0.8, 1))
+	_beside(Vector3(3.0, 1.5, -54.6), Vector3(4.2, 0.1, -56), 40.0)
+	await _show_all(1.0)
+	await _snap("pot")
+
+
+func _sink() -> void:
+	Clock.now = Clock.DAY * 32.2
+	world.base.load_state([_piece(1, "kitchen", PIER, 0.0)])
+	_turned_up(2, LittleTurnup._row(2, "sink", PIER + LittleTurnup.SINK, 0.5, 1))
+	_beside(PIER + Vector3(-0.25, 1.75, 1.45), PIER + Vector3(-0.47, 0.98, 0), 36.0)
+	await _show_all(1.4)
+	await _snap("sink")
+
+
+func _boat() -> void:
+	Clock.now = Clock.DAY * 32.2
+	var at := world.little.turnup.boat_seat()
+	_turned_up(2, LittleTurnup._row(2, "boat", at, 2.2))
+	var out := world.little.turnup._aboard().basis
+	_beside(at + out * Vector3(1.35, 1.25, 0.95), at + out * Vector3(-0.1, 0.05, 0), 44.0)
+	await _show_all(1.4)
+	await _snap("boat")
+
+
+## Somewhere on the home island a basket fits.
+func _garden() -> Vector3:
+	for z in range(-22, -8, 2):
+		for x in range(2, 14, 2):
+			var p := Vector3(x, world.terrain.height(x, z), z)
+			if world.base._why_not_free("workbench", p, 0.0).is_empty():
+				return p
+	return Vector3(6, world.terrain.height(6, -18), -18)
+
+
+func _basket() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.3
+	var at := _garden()
+	world.base.load_state([_piece(1, LittleCare.BASKET, at, 0.0)])
+	world.little.find_nests()
+	var nest := world.little.basket()
+	var a := _have(1, at + Vector3(-0.85, 0, 0.75), 2.7)
+	a.record.meals = [["catch:" + str(FishDB.get_species(0).id), 1.0], ["catch:" + str(FishDB.get_species(1).id), 1.0]]
+	var b := _have(0, at + Vector3(0.95, 0, 0.55), -2.5)
+	b.record.meals = [["grilled_fish", 1.0]]
+	var c := _have(0, LittleNest.nap_at(nest, 2), 2.4, LittleOne.Do.SLEEP)
+	c.record.meals = [["honey", 1.0], ["chocolate", 1.0], ["smore", 1.0]]
+	for one: LittleOne in [a, b]:
+		one.at.y = world.base._surface_under(one.at)
+	world.little.dress_nests()
+	_put(HAZEL, at + Vector3(-1.9, 0, -0.6), -1.75)
+	world.players[HAZEL].pitch = -0.4
+	_beside(at + Vector3(0.6, 1.25, 2.7), at + Vector3(-0.15, 0.25, 0.1), 44.0)
+	await _show_all(1.6)
+	await _snap("basket")
+	_beside(at + Vector3(0.1, 0.95, 1.65), at + Vector3(0.0, 0.15, 0.35), 42.0)
+	await wait(0.2)
+	await _snap("bowls")
+
+
+func _bowls() -> void:
+	pass
+
+
+func _line() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.3
+	for i in 3:
+		var one := _have([2, 1, 0][i], PIER + Vector3([-0.12, 0.10, -0.05][i], 0, 1.3 + i * 0.95), 0.0, LittleOne.Do.WALK)
+		one._hop = i * 1.1
+	var p := _put(HAZEL, PIER + Vector3(0, 0, 0), 0.0)
+	await _show_all(0.4)
+	for i in 14:
+		for one: LittleOne in world.little.ones:
+			one.at.z -= 0.09
+		p.net_position.z -= 0.09
+		p.global_position.z -= 0.09
+		await get_tree().process_frame
+	_beside(PIER + Vector3(2.9, 1.25, -2.9), PIER + Vector3(-0.1, 0.45, -0.1), 46.0)
+	for i in 5:
+		for one: LittleOne in world.little.ones:
+			one.at.z -= 0.09
+		p.net_position.z -= 0.09
+		p.global_position.z -= 0.09
+		await get_tree().process_frame
+	await _snap("line")
+
+
+func _own_bed() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.85
+	world.base.load_state([_piece(1, "big_bed", PIER, 0.0), _piece(2, "lamp", PIER + Vector3(1.6, 0, -0.9), 0.0)])
+	world.together.snug.rows = {1: [HAZEL, MOSS]}
+	for id: int in [HAZEL, MOSS]:
+		_put(id, PIER + Vector3(0, 0.5, 0), 0.0).asleep = true
+	var bed: Base.Piece = world.base.pieces[1]
+	for i in 3:
+		var one := _have([2, 1, 0][i], LittleNest.on_bed(bed, i), PI + 1.05, LittleOne.Do.BED)
+		one.wet = false
+	_beside(PIER + Vector3(-0.9, 2.2, 3.2), PIER + Vector3(0.0, 0.6, 0.35), 42.0)
+	await _show_all(2.0)
+	await _snap("own_bed")
+	for id: int in [HAZEL, MOSS]:
+		world.players[id].asleep = false
+
+
+func _float() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.4
+	var to := Vector3(5.2, 0.0, -54.0)
+	var p := _put(HAZEL, Vector3(1.0, Scenery.DECK, -54.0), -PI * 0.5)
+	p.held = "rod"
+	p.line = Player.Line.OUT
+	p.bobber = to
+	p.hook = to + Vector3.DOWN * 2.0
+	var one := _have(0, to + Vector3(0.75, LittleOne.FLOATS, 0.35), 1.1, LittleOne.Do.CHASE)
+	one.wet = true
+	var two := _have(3, to + Vector3(-0.2, 0.10, 1.9), 0.15, LittleOne.Do.CHASE)
+	two.pitch = 0.2
+	_beside(Vector3(2.6, 1.9, -50.4), Vector3(4.6, 0.2, -53.6), 48.0)
+	await _show_all(1.2)
+	world.little._boop(1, to)
+	await wait(0.3)
+	await _snap("float")
+	p.line = Player.Line.NONE
+
+
+func _hats() -> void:
+	_away()
+	Clock.now = Clock.DAY * 9.3
+	for i in 3:
+		var one := _have([0, 1, 0][i], PIER + Vector3(-0.55 + 0.55 * i, 0, 0.1 * (i % 2)), PI + [0.3, -0.1, -0.4][i])
+		one.record.hat = ["pet_party", "pet_wizard", "pet_sleep"][i]
+	_beside(PIER + Vector3(0.05, 0.55, 1.75), PIER + Vector3(0, 0.2, 0), 38.0)
+	await _show_all(1.0)
+	await _snap("hats")
+
+
+func _with_raft(stage: int, days: Array, title: String, from: Vector3, look: Vector3, fov := 46.0, off := 0.0) -> void:
+	_away()
+	Clock.now = Clock.DAY * 15.35
+	var l := world.little
+	l.stage = stage
+	l.sea_home = SEA
+	world.base.load_state([_piece(1, LittleCare.RAFT, SEA, 0.4)])
+	l.find_nests()
+	for i in days.size():
+		var one := _have(days[i], SEA)
+		var a := 0.5 + i * 2.1
+		one.at = SEA + Vector3(sin(a), 0, cos(a)) * (l.nest_wide() + one.shape.h * 1.5 + 1.0 + off) + Vector3.UP * one.shape.h * 0.45
+		one.yaw = a + PI * 0.5 + 0.9
+		one.doing = LittleOne.Do.SWIM
+		one.record.meals = [[["catch:" + str(FishDB.get_species(1).id), "grilled_fish", "honey"][i], 1.0]]
+	l.dress_nests()
+	_diver(HAZEL, SEA + Vector3(-4.6, -0.95, 3.4), -0.9)
+	_beside(SEA + from, SEA + look, fov)
+	await _show_all(1.4)
+	await _snap(title)
+
+
+func _raft() -> void:
+	await _with_raft(0, [], "raft", Vector3(-3.4, 2.7, 4.6), Vector3(0, 0.1, 0))
+
+
+func _cushion() -> void:
+	await _with_raft(1, [6, 3], "cushion", Vector3(-4.2, 3.4, 6.2), Vector3(0.2, 0.0, 0))
+
+
+func _warm() -> void:
+	await _with_raft(2, [18, 14, 5], "warm", Vector3(-5.5, 4.8, 8.8), Vector3(0.3, 0.0, 0), 52.0)
+
+
+func _harbour() -> void:
+	await _with_raft(3, [35, 24, 15], "harbour", Vector3(-9.0, 7.0, 12.5), Vector3(0.5, 0.0, 0), 56.0, 2.2)
+	_beside(SEA + Vector3(-3.4, 2.9, 5.4), SEA + Vector3(0.2, 0.3, 0), 58.0)
+	await wait(0.2)
+	await _snap("harbour_close")
+
+
+func _asleep() -> void:
+	_away()
+	var l := world.little
+	l.stage = 3
+	l.sea_home = SEA
+	world.base.load_state([_piece(1, LittleCare.RAFT, SEA, 0.4)])
+	l.find_nests()
+	Clock.now = Clock.DAY * 60.84
+	for i in 3:
+		_have(35, SEA)
+	for one: LittleOne in l.ones:
+		one.at = l.ring_spot(one)
+		var way := (SEA - one.at).cross(Vector3.UP).normalized()
+		one.yaw = atan2(-way.x, -way.z)
+		one.doing = LittleOne.Do.SLEEP
+	l.dress_nests()
+	_beside(SEA + Vector3(-6.0, 12.0, 12.0), SEA + Vector3(0, 0, 0.5), 60.0)
+	await _show_all(3.5)
+	await _snap("asleep")
+	Clock.now = Clock.DAY * 60.06
+	await wait(0.6)
+	await _snap("asleep_dawn")
+
+
+func _peek() -> void:
+	_away()
+	var l := world.little
+	l.sea_home = SEA
+	l.stage = 2
+	Clock.now = Clock.DAY * 30.4
+	var edge := Vector3(1.05, Scenery.DECK + 0.02, -55.0)
+	_put(HAZEL, edge, -PI * 0.5)
+	world.players[HAZEL].pitch = -0.5
+	for i in 2:
+		var one := _have([20, 5][i], SEA)
+		var spot := Vector3([3.3, 2.7][i], one.shape.h * 0.42, [-54.6, -57.2][i])
+		one.at = spot
+		one.doing = LittleOne.Do.PEEK
+		var to := edge + Vector3.UP * Player.EYE - spot
+		one.yaw = atan2(-to.x, -to.z)
+		one.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()) * 0.75, 0.1, 0.72)
+	_beside(Vector3(-0.6, 2.9, -52.0), Vector3(2.6, 0.5, -55.4), 50.0)
+	await _show_all(1.2)
+	await _snap("peek")
+
+
+func _own_peek() -> void:
+	await _peek()
+	_put(HAZEL, PIER + Vector3(0, 0, 20), 0.0)
+	Save.bag = []
+	Save.receive_fish(ShopDay.wanted(world), FishDB.get_species(ShopDay.wanted(world)).weight.x + 0.1)
+	world.little.ones[0].record.name = "Pip"
+	me().teleport(Vector3(1.05, Scenery.DECK + 0.02, -55.0))
+	me().hold_item("catch:" + str(FishDB.get_species(ShopDay.wanted(world)).id))
+	_own_eyes()
+	await wait(0.6)
+	for i in 4:
+		face(world.little.ones[0].body.global_position)
+		await get_tree().physics_frame
+	await _snap("own_peek")
+
+
+func _own_nest() -> void:
+	await _basket()
+	_put(HAZEL, PIER + Vector3(0, 0, 20), 0.0)
+	var nest := world.little.basket()
+	world.little.ones[2].record.name = "Moonbean"
+	Save.give({"honey": 3})
+	me().teleport(nest.pos + Vector3(0.2, 0.1, 2.0))
+	me().hold("rod")
+	_own_eyes()
+	await wait(0.6)
+	for i in 4:
+		face(nest.pos + Vector3(-0.35, 0.1, 0.5))
+		await get_tree().physics_frame
+	await _snap("own_nest")
+
+
+func _window() -> void:
+	_have(0, PIER + Vector3(0.4, 0, -1.4), PI)
+	_own_eyes()
+	me().teleport(PIER + Vector3(0, 0.02, 0.6))
+	me().hold("hammer")
+	await _show_all(0.4)
+	main.hud.panels.tab = "Garden"
+	me().hands.wants_panel.emit("build", 0)
+	await wait(0.4)
+	main.hud.panels._scroll.scroll_vertical = 100000
+	await wait(0.3)
+	await _snap("window_build")
+	main.hud.panels.close()
+	me().hold("hand")
+	world.pets.open(Vector3i(PetTarget.LITTLE, 0, 0))
+	await wait(0.4)
+	await _snap("window_choices")
+	world.pets.answer(2)
+	await wait(0.4)
+	await _snap("window_name")
+	main.hud.panels.close()
+
+
+func _out() -> void:
+	_away()
+	Clock.now = Clock.DAY * 60.9
+	for i in 3:
+		_have(35, SEA + Vector3(i * 9.0, -4, 0))
+	_put(HAZEL, Vector3(-1.0, Scenery.DECK, -57.5), 0.1)
+	_put(MOSS, Vector3(0.2, Scenery.DECK, -57.5), -0.1)
+	_beside(Vector3(-0.4, 5.4, -52.0), Vector3(1.0, 0.4, -74.0), 60.0)
+	await _show_all(0.4)
+	world.little.way.go(Clock.now, -1.0)
+	for t: Array in [[8.5, "out_coming"], [16.0, "out"]]:
+		Clock.now = world.little.way.began + float(t[0]) - 1.0
+		await wait(1.0)
+		await _snap(t[1])
+	_beside(Vector3(3.0, 2.2, -92.0), Vector3(0.5, 1.0, -64.0), 50.0)
+	await wait(0.3)
+	await _snap("out_faces")
+	world.little.way.reset()

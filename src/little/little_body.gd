@@ -14,6 +14,7 @@ var grown := 0.0
 var shape: LittleShape
 var asleep := 0.0                   # 0 to 1: eyes shut, slow breath
 var awake := 0.0                    # how much the lines in its stripes shine
+var eager := 0.0                 # wide pupils: somebody has something nice, or there's something to chase
 var purring := 0.0
 var gape := 0.0
 var flare := 0.85                   # the fins round its neck: 0 folded, 1 open
@@ -40,6 +41,9 @@ var _look := Vector2.ZERO
 var _glance := Vector2.ZERO
 var _glance_in := 1.0
 var _own := 0.0
+var _hat := false
+var _sewing := -1                             # the task that makes its meshes, or -1
+var _sewn: Array[LittleKit] = []
 
 
 func _init() -> void:
@@ -63,21 +67,21 @@ func _init() -> void:
 	_drift = _own
 
 
-func setup(name_: String, how_grown: float) -> void:
-	if shape != null and who == name_ and is_equal_approx(grown, how_grown):
+## With a hat on, the tuft on its head is folded away.
+## `later` sews it beside the game, and it puts it on a few frames from now.
+func setup(name_: String, how_grown: float, hat := false, later := false) -> void:
+	if shape != null and who == name_ and is_equal_approx(grown, how_grown) and hat == _hat:
 		return
+	_hat = hat
 	who = name_
 	grown = how_grown
 	shape = LittleShape.new(grown)
 	var coat: Dictionary = LittleModel.COATS[who]
-	_skin.mesh = LittleModel.skin(shape)
-	_fins.mesh = LittleModel.fins(shape, coat)
-	_eyes.mesh = LittleModel.eyes(shape)
+	_sew(coat, hat, later)
 	var reach := AABB(Vector3.ONE * -shape.long * 1.3, Vector3.ONE * shape.long * 2.6)
 	for mi: MeshInstance3D in [_skin, _fins, _eyes]:
 		mi.custom_aabb = reach                    # it bends, the engine can't know how far
 	for i in 2:
-		_sides[i].mesh = LittleModel.side_fin(shape, i * 2.0 - 1.0)
 		_sides[i].position = LittleModel.side_root(shape, i * 2.0 - 1.0)
 	var eyes := PackedVector3Array()
 	for e: Array in shape.eyes():
@@ -98,6 +102,35 @@ func setup(name_: String, how_grown: float) -> void:
 	flare = coat.flare
 	_step = (_to() - _from()) / (BONES - 1)
 	straighten()
+
+
+func _sew(coat: Dictionary, hat: bool, later: bool) -> void:
+	_unpick()
+	if not later:
+		_wear(LittleModel.sew(shape, coat, hat))
+		return
+	var out: Array[LittleKit] = []
+	var of := shape
+	_sewn = out
+	_sewing = WorkerThreadPool.add_task(func() -> void: out.append_array(LittleModel.sew(of, coat, hat)))
+
+
+func _wear(kits: Array[LittleKit]) -> void:
+	var all: Array[MeshInstance3D] = [_skin, _fins, _eyes, _sides[0], _sides[1]]
+	for i in all.size():
+		all[i].mesh = kits[i].commit()
+
+
+## Waits for whoever is sewing, so that nobody sews for a body that's gone.
+func _unpick() -> void:
+	if _sewing >= 0:
+		WorkerThreadPool.wait_for_task_completion(_sewing)
+		_sewing = -1
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_unpick()
 
 
 func _from() -> float:
@@ -130,8 +163,9 @@ func follow(delta: float) -> void:
 		var most := 0.34 if i > 2 else 0.22
 		var turn := way.angle_to(off)
 		if turn > most:
-			off = way.slerp(off, most / turn).normalized() if turn < 3.1 else way
-		off = off.slerp(way, stiff * 0.35).normalized()
+			var round_ := way.cross(off)
+			off = way.rotated(round_.normalized(), most) if round_.length_squared() > 1e-6 else way
+		off = off.lerp(way, stiff * 0.35).normalized()
 		_points[i] = _points[i - 1] + off * _step
 		way = off
 	_send()
@@ -157,6 +191,14 @@ func rest(curl := 0.0, lift := 0.0, flat := 0.0) -> void:
 	for q in local:
 		_points.append(at * q)
 	_send(flat)
+
+
+## Along any line: `line` says where it is so many metres behind the middle of its head.
+func lay(line: Callable) -> void:
+	_points.clear()
+	for i in BONES:
+		_points.append(line.call(_from() + _step * i))
+	_send()
 
 
 ## How high the head is over what it lies on.
@@ -189,6 +231,9 @@ func spot(t: float) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if _sewing >= 0 and WorkerThreadPool.is_task_completed(_sewing):
+		_unpick()
+		_wear(_sewn)
 	if shape == null or not is_visible_in_tree():
 		return
 	if hold:
@@ -246,6 +291,6 @@ func _mind_eyes(delta: float) -> void:
 		open.append(clampf(lids * (1.0 - asleep) * (1.0 - sin(late * PI)), 0.0, 1.15))
 	_mats[2].set_shader_parameter("open", open)
 	_mats[2].set_shader_parameter("gaze", _look)
-	_mats[2].set_shader_parameter("pupil", lerpf(lerpf(1.0, 0.42, clampf(grown / 3.5, 0.0, 1.0)), 0.0, fierce))
+	_mats[2].set_shader_parameter("pupil", lerpf(lerpf(lerpf(1.0, 0.42, clampf(grown / 3.5, 0.0, 1.0)), 1.0, eager), 0.0, fierce))
 	_mats[2].set_shader_parameter("shine", awake * lerpf(0.22, 1.5, fierce))
 	_mats[2].set_shader_parameter("hard", fierce)

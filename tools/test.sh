@@ -855,6 +855,30 @@ if [ "$name" = crumpet ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = little ]; then
+	run_little() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/little.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	# Alone, with --coop a host and a guest (use the co-op lock).
+	bad=0
+	roles=solo
+	if [ "${1:-}" != --coop ]; then
+		run_little solo --fixed-fps 60 || bad=1
+	else
+		roles="host guest"
+		run_little host & host=$!
+		run_little guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== little, $role"
+		grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = bees ]; then
 	# The bee suit, the bee house, bees in the garden and honey kinds, alone, then a host and a guest.
 	wait_memory() {

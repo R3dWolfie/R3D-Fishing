@@ -48,6 +48,9 @@ func aimed(piece: Base.Piece) -> bool:
 			surface = got.at
 			mount = got.mount and guest == who and who.swimming and animal.can_ride()
 			distance = got.distance
+	var small := world.little.aimed(eye, direction)
+	if not small.is_empty() and float(small[2]) < distance and LittleOne._sees(world.little, eye, small[1]):
+		return LittleHands.one(self, small[0], small[1])
 	# The glass is the surface you can actually touch.
 	var glass := piece
 	if PetFish.is_display(glass):
