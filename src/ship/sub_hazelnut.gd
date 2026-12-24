@@ -352,8 +352,9 @@ static func looks(ship: Ship, model: Dictionary, body: Node3D, delta: float, nea
 	var ahead := -(ship.basis.inverse() * ship.motion).z
 	var climb := atan2(ship.motion.y, maxf(absf(ahead), 2.2)) * 0.62 * signf(ahead + 0.8)
 	var soft := 1.0 - exp(-7.0 * delta)
-	body.rotation.x = lerpf(body.rotation.x, climb + sin(Ocean.clock * 1.9 + ship.id) * 0.05 * float(afloat) + 0.05 * going, soft)
-	body.rotation.z = lerpf(body.rotation.z, ship.spin * 0.20 + sin(Ocean.clock * 1.6 + ship.id * 2.0) * 0.06 * float(afloat), soft)
+	var tilt := ship._on_waves(delta, afloat, 0.6, 0.5, 5.6, 0.34)
+	body.rotation.x = lerpf(body.rotation.x, climb + sin(Ocean.clock * 1.9 + ship.id) * 0.05 * float(afloat) + 0.05 * going + tilt.x, soft)
+	body.rotation.z = lerpf(body.rotation.z, ship.spin * 0.20 + sin(Ocean.clock * 1.6 + ship.id * 2.0) * 0.06 * float(afloat) + tilt.y, soft)
 	# On its branch it swings a little, from the ring it hangs by.
 	var hung := float(ship.berth == Ship.Berth.HELD and ship.hangs)
 	if hung > 0.0:

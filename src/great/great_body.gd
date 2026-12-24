@@ -3,7 +3,8 @@ extends Node3D
 ## Her parts, and where they go. Somebody else says where the head
 ## is and which way the body lies (lay), how far the mane is folded, what the eyes do.
 
-const BONES := 44                  # points the body is bent along, the same in the shader
+const BONES := 64                  # points the body is bent along, the same in the shader
+const LAYER := 1 << 9              # her own light isn't for herself
 const NECK := 2.69                 # the body starts this far behind the middle of the head
 const BIG := {"unit": 10.5, "long": 143.0, "thick": [2.4, 3.7, 4.7, 5.0, 5.0, 4.9, 4.7, 4.4, 3.9, 3.2, 2.1, 0.9]}
 
@@ -14,9 +15,9 @@ var mirror := false                # its light in the water too
 var head := Node3D.new()
 var mats: Array[ShaderMaterial] = []
 var lids := PackedFloat32Array()
-var fold := 0.0
+var rays := PackedFloat32Array()   # the mane, see GreatMotion.folds
+var hair := PackedVector3Array()   # points along the whiskers, in the world
 var lit := 0.0
-var dim := 1.0
 var gap := 40.0
 var _at := PackedVector4Array()
 var _up := PackedVector4Array()
@@ -26,6 +27,9 @@ var _task := -1
 func _init(what := BIG) -> void:
 	kind = what
 	lids.resize(12)
+	rays.resize(32)
+	rays.fill(1.0)
+	hair.resize(48)
 	_at.resize(BONES)
 	_up.resize(BONES)
 	gap = length() / (BONES - 4)
@@ -72,6 +76,7 @@ func _dress() -> void:
 			m.set_shader_parameter("part", part)
 			m.set_shader_parameter("unit", float(kind.unit))
 			m.set_shader_parameter("gap", gap)
+			m.set_shader_parameter("plain", coarse)
 			if way == 1:
 				m.render_priority = 5              # after the sea
 			mats.append(m)
@@ -79,10 +84,12 @@ func _dress() -> void:
 			mi.mesh = parts[part]
 			mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.layers = LAYER
 			mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			var far := 4000.0 if part in [1, 2, 3] or way == 1 else 40.0
+			var free: bool = part in [1, 2, 3, 4]          # laid out in the world, the rest hangs on the head
+			var far := 4000.0 if free or way == 1 else 40.0
 			mi.custom_aabb = AABB(-Vector3.ONE * far, Vector3.ONE * far * 2.0)       # the shader puts it elsewhere
-			(self if part in [1, 2, 3] else head).add_child(mi)
+			(self if free else head).add_child(mi)
 
 
 func tell(key: String, value: Variant) -> void:
@@ -90,9 +97,9 @@ func tell(key: String, value: Variant) -> void:
 		m.set_shader_parameter(key, value)
 
 
-## Where the head is (its -Z looks ahead), and a function that says where the body is so many
-## metres behind it: [place, up]. Close to the head the body goes straight on from it.
-func lay(at: Transform3D, body: Callable, size := 1.0) -> void:
+## Where the head is (its -Z looks ahead) and where the points of the body are, with the way her
+## back looks at each. Close to the head the body goes straight on from it.
+func pose(at: Transform3D, places: PackedVector4Array, backs: PackedVector4Array) -> void:
 	head.transform = Transform3D(at.basis.scaled(Vector3.ONE * float(kind.unit)), at.origin)
 	var back := at.basis.z
 	var up := at.basis.y
@@ -100,14 +107,10 @@ func lay(at: Transform3D, body: Callable, size := 1.0) -> void:
 	for i in BONES:
 		var s := (i - 1) * gap
 		var stiff := at.origin + back * (NECK * unit + s) + up * 0.12 * unit
-		var free := smoothstep(4.5 * unit, 19.0 * unit, s)
-		var here := stiff
-		var over := up
-		if free > 0.0:
-			var there: Array = body.call(NECK * unit + s)
-			here = stiff.lerp(there[0], free)
-			over = up.lerp(there[1], free)
-		_at[i] = Vector4(here.x, here.y, here.z, size)
+		var free := smoothstep(3.0 * unit, 15.0 * unit, s)
+		var here := stiff.lerp(Vector3(places[i].x, places[i].y, places[i].z), free)
+		var over := up.lerp(Vector3(backs[i].x, backs[i].y, backs[i].z), free)
+		_at[i] = Vector4(here.x, here.y, here.z, 1.0)
 		_up[i] = Vector4(over.x, over.y, over.z, 0.0)
 	for m in mats:
 		m.set_shader_parameter("bone_at", _at)
@@ -118,9 +121,9 @@ func lay(at: Transform3D, body: Callable, size := 1.0) -> void:
 func show_state(now: float) -> void:
 	for m in mats:
 		m.set_shader_parameter("now", now)
-		m.set_shader_parameter("fold", fold)
+		m.set_shader_parameter("rays", rays)
+		m.set_shader_parameter("hair", hair)
 		m.set_shader_parameter("lit", lit)
-		m.set_shader_parameter("dim", dim)
 		m.set_shader_parameter("lids", lids)
 
 
@@ -132,3 +135,11 @@ func look_at_spot(spot: Vector3) -> void:
 ## Where point number `i` of the body is, for tests.
 func bone(i: int) -> Vector3:
 	return Vector3(_at[i].x, _at[i].y, _at[i].z)
+
+
+func places() -> PackedVector4Array:
+	return _at
+
+
+func backs() -> PackedVector4Array:
+	return _up

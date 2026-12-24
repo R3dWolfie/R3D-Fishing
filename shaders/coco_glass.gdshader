@@ -5,6 +5,7 @@ render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, unshad
 // water: as thick as the way through it, and only where the sea stands against the window.
 // Half a window under the waves shows the sea below the line and clear air above it.
 global uniform float wave_time;
+#include "sea_level.gdshaderinc"
 global uniform float daylight;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 haze : source_color = vec4(0.1, 0.4, 0.5, 1.0);
@@ -16,9 +17,7 @@ varying vec3 at;
 varying vec3 up;
 
 float wave(vec2 p) {
-	return (0.16 * sin(p.x * 0.23 + wave_time * 0.9)
-		+ 0.12 * sin(p.y * 0.31 - wave_time * 1.1 + p.x * 0.1)
-		+ 0.06 * sin((p.x + p.y) * 0.6 + wave_time * 1.7));
+	return sea_high(p);
 }
 
 void vertex() {

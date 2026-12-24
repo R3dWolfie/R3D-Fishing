@@ -13,6 +13,7 @@ var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var stars := MeshInstance3D.new()
 var depth := 0.0
+var veiled := 1.0                 # how much of the sun gets through the clouds of a storm
 var mask_clarity := false
 var night_eyes := 0.0            # extra light in the dark, from lantern soup
 var season_arc := 62.0           # how high the noon sun climbs, set by SeasonSky
@@ -108,6 +109,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.fog_light_color = env.fog_light_color.lerp(Color("dfe6ea").lerp(NIGHT_LOW, 1.0 - day), fog_bank * 0.7)
 		env.volumetric_fog_enabled = false
 		SeasonSky.dress(env, _sky, day, dusk, rain)
+		_storm(rain, day)
 		_go_under_rock(cover, true)
 		return
 	if dry and not glass:
@@ -135,6 +137,26 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.volumetric_fog_density *= 0.72
 	env.volumetric_fog_albedo = Color("8fb8d8")
 	_go_under_rock(cover, false)
+
+
+## A light shower leaves the sky as it is. In a heavy one it hangs dark and low, and only along the
+## horizon, behind the rain, there's light left (shaders/storm_sky.gdshader draws the clouds).
+func _storm(rain: float, day: float) -> void:
+	var heavy := smoothstep(0.55, 0.92, rain)
+	veiled = 1.0 - 0.66 * heavy
+	if heavy <= 0.0:
+		return
+	var light := lerpf(0.16, 1.0, day)
+	_sky.sky_top_color = _sky.sky_top_color.lerp(Color(0.27, 0.33, 0.40) * light, heavy)
+	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color(0.64, 0.70, 0.72) * light, heavy * 0.92)
+	_sky.ground_horizon_color = _sky.sky_horizon_color
+	_sky.ground_bottom_color = _sky.ground_bottom_color.lerp(Color(0.20, 0.27, 0.32) * light, heavy)
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.54, 0.61, 0.65) * light, heavy * 0.9)
+	env.fog_density += heavy * 0.0010
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.52, 0.60, 0.70), heavy * 0.8)
+	env.ambient_light_energy *= 1.0 - 0.18 * heavy
+	sun.light_energy *= veiled
+	RenderingServer.global_shader_parameter_set("daylight", light * (1.0 - 0.22 * heavy))
 
 
 ## Inside the Coconut the air is clear and warm, at any depth. The light is that of the water

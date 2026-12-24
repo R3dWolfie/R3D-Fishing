@@ -9,7 +9,7 @@ var _up := PackedVector3Array()
 
 
 ## A soft line near these places, first the start. Where it bends in the air the belly is on the inside.
-func _init(places: Array, every := 8.0) -> void:
+func _init(places: Array, every := 8.0, backs := true) -> void:
 	step = every
 	var rough := PackedVector3Array()
 	var p := PackedVector3Array(places)
@@ -30,7 +30,8 @@ func _init(places: Array, every := 8.0) -> void:
 			far = rough[i].distance_to(rough[i + 1])
 			left = 0.0
 		left += far
-	_turn_over()
+	if backs:
+		_turn_over()
 
 
 func length() -> float:

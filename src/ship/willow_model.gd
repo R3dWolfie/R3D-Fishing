@@ -501,14 +501,12 @@ static func looks(ship: Ship, model: Dictionary, body: Node3D, delta: float, nea
 	if not near or ship.berth == Ship.Berth.BUILDING:
 		return
 	var at := ship.global_position
-	var bow := ship.basis * Vector3.FORWARD * 3.0
-	var side := ship.basis * Vector3.RIGHT * 1.8
 	# A wide, heavy hull: it only follows the long swell, and slowly.
-	var pitch := atan2(Ocean.height(at.x + bow.x, at.z + bow.z) - Ocean.height(at.x - bow.x, at.z - bow.z), 6.0)
-	var roll := atan2(Ocean.height(at.x + side.x, at.z + side.z) - Ocean.height(at.x - side.x, at.z - side.z), 3.6)
-	var ease_in := 1.0 - exp(-2.5 * delta)
-	body.rotation.x = lerpf(body.rotation.x, pitch * 0.55 + 0.02 * going, ease_in)
-	body.rotation.z = lerpf(body.rotation.z, roll * 0.5 + sin(Ocean.clock * 0.9 + ship.id) * 0.012 + ship.spin * 0.06, ease_in)
+	ship.afloat.step(at, ship.basis, 3.0, 1.8, 1.9, 0.62, delta)
+	var much := SeaFloat.much()
+	body.rotation.x = ship.afloat.lean.x * 0.62 * much + 0.02 * going
+	body.rotation.z = (ship.afloat.lean.y * 0.55 + sin(Ocean.clock * 0.9 + ship.id) * 0.012) * much + ship.spin * 0.06
+	body.position.y = ship.afloat.rise(at) * 0.6 * minf(much, 1.0)
 	var wheel: MeshInstance3D = model.wheel
 	wheel.rotation.z = lerpf(wheel.rotation.z, -ship.spin * 2.2, 1.0 - exp(-4.0 * delta))
 	var paddle: MeshInstance3D = model.paddle

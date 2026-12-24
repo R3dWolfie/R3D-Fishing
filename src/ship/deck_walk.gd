@@ -54,6 +54,8 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float, ship: Ship = null)
 	var to := Vector2(move.x, move.z).limit_length(1.0) * (RUN if rush else SPEED)
 	if ship is Crumpet:
 		to *= CrumpetWalk.BRISK
+	elif ship is GreatRide:
+		to *= GreatRide.BRISK
 	pace = pace.lerp(to, 1.0 - exp(-(12.0 if landed else 3.0) * delta))
 	if hop and landed:
 		_rise = HOP
@@ -110,6 +112,8 @@ func pack() -> int:
 		return 0
 	if boat is Crumpet:
 		return CrumpetWalk.pack(self)
+	if boat is GreatRide:
+		return GreatRide.pack(self)
 	var high := CocoWalk.code(at.y) if _roomy() else _bits(at.y / span.y, 31)
 	return 1 << 44 | _bits(at.x / span.x + 0.5, 63) << 45 | _bits(at.z / span.z + 0.5, 127) << 51 | high << 58
 
@@ -137,6 +141,8 @@ func read(flags: int) -> void:
 func _unpack() -> Vector3:
 	if is_instance_valid(boat) and boat is Crumpet:
 		return CrumpetWalk.unpack(_flags)
+	if is_instance_valid(boat) and boat is GreatRide:
+		return GreatRide.unpack(_flags)
 	if _roomy():
 		return CocoWalk.honest(Vector3((_heard.x - 0.5) * span.x, CocoWalk.y_of(roundi(_heard.y * 31.0)), (_heard.z - 0.5) * span.z))
 	return Vector3((_heard.x - 0.5) * span.x, _heard.y * span.y, (_heard.z - 0.5) * span.z)

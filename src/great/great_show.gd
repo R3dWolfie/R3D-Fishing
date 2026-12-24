@@ -1,21 +1,28 @@
 class_name GreatShow
 extends Node3D
-## What there is to see and hear on that one night, second by second (GreatTimes). Only made on
-## computers with a screen, and gone again afterwards. Nothing in here decides anything.
+## What there is to see and hear on that one night, second by second. Only made on computers with
+## a screen, and gone again afterwards. How she moves is in GreatMotion, what the sea does in
+## GreatSea; nothing in here decides anything.
 
 const T := preload("res://src/great/great_times.gd")
 const PIER := Vector3(0.0, Scenery.DECK, Scenery.PIER_END)
 const NEAR := 130.0                # she looks at whoever is this close to the pier's end
-const ORDER := [3, 9, 2, 8, 1, 10, 4, 7, 0, 11, 5, 6]        # which eye opens when
+const MOON := Vector3(0.557, 0.766, -0.321)
 
+var great: Great
 var world: World
 var big := GreatBody.new(GreatBody.BIG)
-var t := 0.0
-var _far: GreatPath                # along the horizon
-var _near: GreatPath               # up, over and down to the pier
-var _gaze := Vector3(0, 0, -70)
-var _head := Transform3D.IDENTITY
+var splash := GreatSplash.new()
+var glow := GreatGlow.new()
+var t := 0.0                       # seconds in the act
+var lit := 0.0
+var purr := 0.0                    # how loud she purrs: planks and stripes tremble with it
+var _at := PackedVector4Array()
+var _up := PackedVector4Array()
+var _gaze := PIER
 var _sound: GreatSound
+var _lights: Array[OmniLight3D] = []
+var _calls: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
@@ -23,186 +30,379 @@ func _ready() -> void:
 	var low := float(Settings.now.distance) < 0.9
 	big.coarse = low
 	big.mirror = not low
+	splash.coarse = low
+	glow.coarse = low
+	_at.resize(GreatBody.BONES)
+	_up.resize(GreatBody.BONES)
 	add_child(big)
+	add_child(splash)
+	add_child(glow)
 	big.hide()
-	_far = GreatPath.new(_horizon())
-	_near = GreatPath.new([Vector3(-900, -140, 420), Vector3(-880, -140, 180), Vector3(-790, -140, -80), Vector3(-660, -140, -290), Vector3(-500, -120, -440), Vector3(-372, -50, -535), Vector3(-270, 100, -560), Vector3(-160, -50, -590),
-		Vector3(20, -135, -610), Vector3(190, -140, -585), Vector3(290, -90, -505), Vector3(268, 130, -500), Vector3(160, 250, -430), Vector3(50, 130, -294), Vector3(-4, 62, -147)])
+	for i in 2:
+		var light := OmniLight3D.new()
+		light.light_color = Color("ffa85a")
+		light.omni_attenuation = 0.0
+		light.light_specular = 0.12
+		light.omni_range = 190.0
+		light.light_cull_mask = 0xFFFFFFFF & ~GreatBody.LAYER
+		light.hide()
+		add_child(light)
+		_lights.append(light)
 	_sound = GreatSound.new()
 	_sound.show = self
 	add_child(_sound)
 
 
-static func _horizon() -> Array:
-	var out := []
-	for i in 34:
-		var x := -2300.0 + i * 110.0
-		out.append(Vector3(x, 0.0, -640.0 + 60.0 * pow(x / 900.0, 2.0)))
-	return out
-
-
 func _process(delta: float) -> void:
-	if big.ready_to_show():
-		step(delta)
+	big.ready_to_show()
+	step(delta)
 
 
 ## Everything for this moment. Also called by hand, for pictures.
 func step(delta: float) -> void:
+	t = great.t
+	var m := great.motion
+	_three(m)
+	_calling()
+	big.visible = big.made and m != null and t > m.begin - 0.02 and t < m.finish
+	if not big.visible:
+		splash.hide()
+		glow.hide()
+		for light in _lights:
+			light.hide()
+		great.gust = 0.0
+		great.wet = 0.0
+		purr = 0.0
+		return
+	world.ocean.widen(true, 14 if big.coarse else 30)
+	m.lay(t, _at, _up)
+	m.fold(t, big.rays)
+	m.whiskers(t, big.hair)
+	_glow()
+	big.pose(great.head_now(), _at, _up)
+	_eyes(m, delta)
 	_air()
-	_three()
-	_her(delta)
+	big.tell("travel", _run_off(m))
+	var fan := 0.12
+	if great.act == T.Act.LEAP:
+		fan = lerpf(1.0, 0.12, smoothstep(GreatLeap.SLAP + 1.2, GreatLeap.SLAP + 2.6, t))
+	elif great.act == T.Act.RIDE:
+		fan = lerpf(0.12, 1.0, smoothstep(10.0, 14.0, t))
+	big.tell("fan", fan)
+	big.tell("lit_from", _lit_from())
+	big.tell("foam_high", lerpf(1.6, 11.0, clampf(absf(m.fast(t)) / 45.0, 0.0, 1.0)))
+	big.show_state(t)
+	splash.show_state(t, m, big, lit, _pulse())
+	glow.show_state(t, great.act, big, lit, _pulse(), _lit_from(), splash.eye_wet)
+	_round_us(m)
 
 
-# ------------------------------------------------------------------ the haze between here and there
+## How far she has come out of the water, for the wet on her skin. It dries while she's with us.
+func _run_off(m: GreatMotion) -> float:
+	match great.act:
+		T.Act.LEAP:
+			if t > GreatLeap.SLAP + 2.0:
+				# Under water again, and from here on it runs off for good.
+				return 40.0 + 60.0 * maxf(t - GreatLeap.UP, 0.0)
+			return m.come(t)
+		T.Act.FACE: return 316.0 + 40.0 * t
+		T.Act.RIDE: return 900.0 - 700.0 * T.between(t, 57.0, 57.6, 60.0, 66.0)
+	return 700.0
 
-func _air() -> void:
-	var env := world.mood.env
-	var wet := world.mood.depth > 0.0
-	var low := env.fog_light_color.srgb_to_linear()
-	var high := low if wet else (env.sky.sky_material as ProceduralSkyMaterial).sky_top_color.srgb_to_linear()
-	big.tell("haze", env.fog_density if wet else lerpf(0.00115, 0.00065, T.between(t, T.FAR_OUT, T.RISE, T.LEAN, T.FAN)))
-	big.tell("haze_low", Vector3(low.r, low.g, low.b))
-	big.tell("haze_high", Vector3(high.r, high.g, high.b))
+
+# ------------------------------------------------------------------ calling
+
+## A band of light over the water for everybody who joins, from the pier out to the horizon.
+func _calling() -> void:
+	var on := great.act in [T.Act.CALL, T.Act.ANSWER]
+	if not on:
+		for mi in _calls:
+			mi.queue_free()
+		_calls.clear()
+		return
+	var since := t if great.act == T.Act.CALL else t + great.call_took
+	for who: int in great.joined:
+		var row: Array = great.joined[who]
+		while _calls.size() <= row[0]:
+			var mi := MeshInstance3D.new()
+			var plane := PlaneMesh.new()
+			plane.size = Vector2(1, 1)
+			plane.subdivide_width = 24
+			plane.subdivide_depth = 60
+			mi.mesh = plane
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://shaders/great_call.gdshader")
+			mat.render_priority = 2
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.custom_aabb = AABB(Vector3(-700, -20, -900), Vector3(1400, 60, 1000))
+			add_child(mi)
+			_calls.append(mi)
+		var mat: ShaderMaterial = _calls[row[0]].material_override
+		mat.set_shader_parameter("since", since - float(row[1]))
+		mat.set_shader_parameter("way", deg_to_rad([0.0, 24.0, -22.0, 41.0, -39.0, 11.0, -10.0, 32.0][int(row[0]) % 8] + int(row[0]) / 8 * 3.0))
+		mat.set_shader_parameter("meet", smoothstep(0.6, 5.4, t) if great.act == T.Act.ANSWER else 0.0)
+		mat.set_shader_parameter("tune", float(row[0]))
+	purr = 0.0
 
 
 # ------------------------------------------------------------------ the three
 
 ## They're the ones from the raft, and LittleWay moves them. Here is only what they do tonight.
-func _three() -> void:
+func _three(m: GreatMotion) -> void:
 	var way := world.little.way
-	# At rest they look up at her, and before that at the horizon.
-	way.look = Vector3(-30, 6, -500).lerp(_head.origin, T.ease(t, T.RISE + 2.0, T.EYES)) if big.visible else Vector3(-30, 4, -400)
-	way.purr = T.between(t, T.SMALL_PURR, T.SMALL_PURR + 2.5, T.HUSH - 1.5, T.HUSH) + 0.9 * T.between(t, T.SMALL_LOOK, T.SMALL_LOOK + 3.0, T.LEAVE, T.LEAVE + 6.0)
-	way.glow = 0.70 + 0.30 * way.purr            # once the lamps are out, their stripes are the only light in the bay
-	way.open = 0.05 + 0.95 * T.ease(t, T.SMALL_PURR - 1.0, T.SMALL_PURR + 2.5) - 0.5 * T.between(t, T.HUSH, T.HUSH + 2.0, T.FAN, T.FAN + 4.0)
-
-
-## 0 open, 1 shut, once in every `every` seconds.
-static func _blink(at: float, every: float) -> float:
-	var x := fposmod(at, every)
-	return smoothstep(0.0, 0.16, x) * (1.0 - smoothstep(0.22, 0.52, x))
+	way.open = 0.6
+	way.glow = 0.85
+	way.purr = 0.0
+	way.look = Vector3(-30, 4, -400)
+	match great.act:
+		T.Act.CALL:
+			var many := clampf(great.joined.size() / 4.0, 0.25, 1.0)
+			way.purr = smoothstep(7.0, 9.0, t) * (0.45 + 0.55 * many)
+			way.open = 0.05 + 0.95 * T.ease(t, 7.0, 9.5)
+			way.look = great.near_pier()[int(t / 3.0) % great.near_pier().size()].eye() if not great.near_pier().is_empty() else way.look
+		T.Act.ANSWER:
+			# They stop, and turn to where they came from.
+			way.purr = 1.0 - smoothstep(0.0, 1.4, t)
+			way.open = 1.0 - 0.6 * smoothstep(0.5, 2.0, t)
+		T.Act.LEAP:
+			way.open = 0.4 + 0.6 * maxf(T.between(t, 13.2, 14.0, 24.0, 28.0), smoothstep(GreatLeap.UP, GreatLeap.UP + 0.6, t))
+			if m != null and t > GreatLeap.BURST:
+				way.look = m.head_at(minf(t, 18.0) if t < GreatLeap.SLAP + 1.0 else t).origin
+		_:
+			way.open = 0.85
+			way.purr = 0.7
+			way.look = big.head.global_position if big.visible else way.look
 
 
 # ------------------------------------------------------------------ her
 
-func _her(delta: float) -> void:
-	var there := t > T.EBB and t < T.FAR_OUT + 4.0 or t > T.RISE - 1.0 and t < T.GONE + 2.0
-	big.visible = there
-	if not there:
-		return
-	if t < T.RISE - 1.0:
-		_pass_by()
-	else:
-		_come(delta)
-	big.show_state(t)
+func _glow() -> void:
+	var flashes: bool = Settings.now.flashes
+	match great.act:
+		T.Act.LEAP:
+			# Her stripes light up all at once, far out. Just before she comes they go dark for a breath.
+			var quick := 0.35 if flashes else 1.4
+			lit = smoothstep(T.LIGHT, T.LIGHT + quick, t)
+			lit *= 1.0 - 0.90 * T.between(t, T.HOLD, T.HOLD + quick, GreatLeap.BURST - 0.15, GreatLeap.BURST + quick)
+			if flashes:
+				lit += 0.5 * T.between(t, GreatLeap.BURST, GreatLeap.BURST + 0.25, GreatLeap.BURST + 0.8, GreatLeap.BURST + 2.4)
+			if t > GreatLeap.SLAP:
+				# Below, on the way back to us, they glow low, and brighter as she comes up.
+				lit = lerpf(lit, 0.45 + 0.75 * T.between(t, 28.6, GreatLeap.UP - 0.2, GreatLeap.UP + 0.4, GreatLeap.UP + 2.0) + 0.45 * smoothstep(GreatLeap.UP + 0.4, GreatLeap.LOOK, t), smoothstep(GreatLeap.SLAP + 0.4, GreatLeap.SLAP + 2.0, t))
+			purr = 0.35 * smoothstep(GreatLeap.LOOK, GreatLeap.ENDS, t)
+		T.Act.FACE:
+			lit = 0.9
+			purr = maxf(0.35, _petted())
+			# Somebody plays: she hums along, and her stripes go with it.
+			if world.play.band.near:
+				purr = maxf(purr, 0.6)
+				lit += 0.30 * sin(t * TAU / 0.6) * float(flashes) + 0.1
+			lit *= 1.0 + 0.28 * purr * sin(t * 3.4)
+		T.Act.RIDE:
+			lit = 0.95 + 0.25 * sin(t * 1.7) * float(flashes)
+			purr = 0.3 * (1.0 - smoothstep(1.0, 4.0, t)) + 0.4 * smoothstep(64.0, 66.0, t)
+		T.Act.BYE:
+			lit = 0.9 * (1.0 - smoothstep(GreatBye.SINK + 1.0, GreatBye.GONE - 1.0, t))
+			purr = 0.75 * T.between(t, 0.0, 1.5, 5.6, 7.6)
+	big.lit = lit
+	big.tell("pulse", _pulse())
 
 
-## Far out, from the left to the right. First one stripe, then the next, and it doesn't end.
-func _pass_by() -> void:
-	var far := 2300.0 + 60.0 + (t - T.FAR) * 21.0
-	var sunk := -120.0 * (1.0 - T.ease(t, T.EBB, T.FAR)) - 130.0 * T.ease(t, T.FAR_OUT - 1.5, T.FAR_OUT + 4.0)
-	var at := _far.at(far)
-	_head = Transform3D(Basis.looking_at(_far.way(far), Vector3.UP), at + Vector3(0, sunk - 45.0, 0))
-	# About half of it is out of the water, from one end to the other, in slow waves.
-	big.lay(_head, func(s: float) -> Array:
-		var r := GreatMeshes.radius(s / big.length(), big.kind.thick) * float(big.kind.unit)
-		var p := _far.at(far - s)
-		return [p + Vector3(0, sunk + r * (-0.52 + 0.36 * sin(p.x / 88.0 + 0.6)), 0), Vector3.UP])
-	big.fold = 1.0
-	big.dim = 0.0
-	big.lids.fill(1.0)
-	big.lit = 0.95 * (1.0 - smoothstep(T.FAR_OUT - 1.0, T.FAR_OUT + 1.0, t))
-	big.tell("purr", 0.35)
-	big.tell("fins", 0.10)
-	# One, wait, another one, wait, and then faster and faster.
-	var since := maxf(t - T.FAR, 0.0)
-	var n := since * 0.62 + pow(maxf(since - 2.5, 0.0), 2.0) * 0.105
-	# For whoever has blinking turned off they come up evenly instead of one by one.
-	var lights := 0.0
-	if since > 0.0:
-		lights = 1.0 + (floorf(n) + smoothstep(0.0, 0.45, fposmod(n, 1.0)) if Settings.now.flashes else n)
-	big.tell("window", Vector2(9.0, 9.0 + 6.2 * lights) if since > 0.0 else Vector2(-300, -290))
+func _petted() -> float:
+	var much := 0.0
+	for row: Array in great.petted:
+		much = maxf(much, T.between(t, row[0], row[0] + 0.7, row[0] + 2.6, row[0] + 5.0))
+	return much
 
 
-func _come(delta: float) -> void:
-	var end := _near.length()
-	var up_there := end - 372.0
-	var far := lerpf(end - 830.0, up_there, T.ease(t, T.RISE - 2.0, T.EYES + 1.0))
-	far = lerpf(far, end, T.ease(t, T.LEAN - 3.0, T.FAN + 1.0))
-	var leaving := T.ease(t, T.LEAVE - 1.0, T.GONE + 11.0)
-	far = lerpf(far, end - 830.0, leaving)
-	var arch := 1.0 - T.ease(t, T.LEAVE, T.LEAVE + 11.0)
-	var hump := T.ease(t, T.RISE + 6.0, T.EYES + 4.0) * (1.0 - T.ease(t, T.LEAVE + 2.0, T.LEAVE + 14.0))
-	var there := T.ease(t, T.LEAN, T.FAN)           # how near she is
-	var place := func(f: float) -> Vector3:
-		var p := _near.at(f)
-		# Low is just over the shelf inside, and deep outside of it: never through the rock.
-		var r := Vector2(p.x, p.z).length()
-		var low := minf(p.y, lerpf(64.0, -110.0, smoothstep(462.0, 562.0, r)))
-		return Vector3(p.x, lerpf(low, p.y, arch if f > end - 900.0 else hump), p.z)
-	var at: Vector3 = place.call(far)
-	var way: Vector3 = (place.call(far + 9.0) - place.call(far - 9.0)).normalized()
-	var up := _near.up(far)
-	# What she looks at, and the head goes along with it a little.
-	var spot := _what_she_sees(delta)
-	# She keeps her face to us while she draws back, until the water has her.
-	var keen := T.ease(t, T.EYES - 2.0, T.EYES + 5.0) * (1.0 - T.ease(t, T.LEAVE + 13.0, T.GONE))
-	var close := there * there * (1.0 - T.ease(t, T.LEAVE, T.LEAVE + 7.0))
-	# Not straight at it: the eyes are at the side, so she turns a cheek to what she looks at.
-	var aim := (spot - at).normalized().rotated(Vector3.UP, -lerpf(0.95, 0.42, T.ease(t, T.LEAN, T.FAN)))
-	# From high up she bends her whole head down to us. Close by that's for the eyes, or she would bump into the water.
-	aim.y = lerpf(way.y, aim.y, lerpf(1.0, 0.35, close))
-	aim = aim.normalized()
-	var angle := way.angle_to(aim)
-	if angle > 0.01:
-		way = way.slerp(aim, minf(1.0, lerpf(1.15, 0.42, close) / angle) * keen * lerpf(0.94, 0.75, close)).normalized()
-	at += Vector3(1.4 * sin(t * 0.31), 1.6 * sin(t * 0.43), 1.0 * sin(t * 0.27)) * there
-	at.y -= 3.0 * T.between(t, T.SMALL_LOOK, T.SMALL_LOOK + 3.0, T.BREATH - 1.0, T.BREATH + 2.0)
-	var roll := 0.09 * there + 0.05 * sin(t * 0.23) + 0.10 * T.between(t, T.SMALL_LOOK, T.SMALL_LOOK + 2.5, T.EACH, T.EACH + 3.0)
-	up = up.lerp(Vector3.UP, 0.9 * keen).normalized()              # chin down, whichever way the neck is turned
-	var basis := Basis.looking_at(way, up if absf(way.dot(up)) < 0.98 else Vector3.UP)
-	_head = Transform3D(basis * Basis(Vector3.BACK, roll), at)
-	big.lay(_head, func(s: float) -> Array:
-		var p: Vector3 = place.call(far - s)
-		p += Vector3(3.0 * sin(s * 0.012 - t * 0.35), 2.2 * sin(s * 0.016 - t * 0.41), 0) * smoothstep(60.0, 260.0, s) * smoothstep(-40.0, 30.0, p.y)
-		return [p, _near.up(far - s)])
-	# Black until the last eye is open.
-	big.dim = T.ease(t, T.LEAN - 1.0, T.LEAN + 10.0) * (1.0 - 0.75 * T.ease(t, T.LEAVE + 4.0, T.GONE))
-	big.tell("gleam", 1.5 * (1.0 - T.ease(t, T.LEAN + 1.0, T.LEAN + 13.0)) if t < T.FAN else 0.0)
-	var warm := 0.18 * T.ease(t, T.LEAN - 2.0, T.LEAN + 6.0) + 0.30 * there + 0.47 * T.ease(t, T.FAN, T.FAN + 6.0)
-	big.lit = warm * (1.0 - T.ease(t, T.LEAVE + 7.0, T.GONE - 1.0))
-	big.tell("window", Vector2(-300.0, 1000.0))
-	big.tell("fins", 1.0)
-	big.tell("purr", T.ease(t, T.SMALL_LOOK, T.SMALL_LOOK + 4.0))
-	big.fold = 1.0 - T.ease(t, T.FAN, T.FAN + 8.5) + T.ease(t, T.LEAVE - 2.0, T.LEAVE + 7.0)
-	big.tell("push", Vector3(0, 1.2, -4.5) * T.between(t, T.BREATH, T.BREATH + 1.2, T.BREATH + 4.0, T.BREATH + 6.5))
-	big.tell("pupil", lerpf(0.10, 0.24, T.ease(t, T.SMALL_LOOK, T.SMALL_LOOK + 3.0)))
-	var last := smoothstep(T.BLINK, T.BLINK + 1.5, t) * (1.0 - smoothstep(T.BLINK + 2.8, T.BLINK + 4.8, t))
-	for i in 12:
-		var k: int = ORDER[i]
-		var open := T.ease(t, T.EYES + i * 0.62, T.EYES + i * 0.62 + 1.1)
-		# Wide open at first, then as usual.
-		var shut := 1.0 - open * lerpf(1.25, 0.90, T.ease(t, T.LEAN + 4.0, T.FAN))
-		var row := k % 6
-		if t > T.LEAN:
-			shut = maxf(shut, _blink((t - row * 0.16) * 0.55, 6.1))
-		shut = maxf(shut, maxf(last, T.ease(t, T.LEAVE + 3.0 + row * 0.5, T.LEAVE + 6.0 + row * 0.5)))
-		big.lids[k] = shut
-	big.look_at_spot(spot)
+## Where on her a wave of light is that runs from the head to the tail: in the leap it sets off
+## with each beat of the heart, and then with each bar.
+func _pulse() -> float:
+	if great.act != T.Act.LEAP:
+		return fposmod(t - 1.0, 4.2) / 4.2 * 1900.0 - 150.0
+	var since := fposmod(t - GreatLeap.BURST, 1.5)
+	if t < GreatLeap.BURST:
+		since = 9.0
+		for beat: float in GreatLeap.BEATS:
+			if t >= beat:
+				since = t - beat
+	return since / 1.5 * 1900.0 - 60.0
 
 
-## The pier, the three, then everybody who's near for a moment each. The eyes take a while from one to the next.
-func _what_she_sees(delta: float) -> Vector3:
+## The first lights: one stretch of her after the other, from the far end up to the head, with the
+## three notes. So many metres behind the head it's still dark in front of.
+func _lit_from() -> float:
+	if great.act != T.Act.LEAP or t > 7.0:
+		return -1000.0
+	var from := 1700.0
+	for row: Array in [[4.0, 700.0], [4.55, 520.0], [5.10, 300.0], [5.70, -200.0]]:
+		from = lerpf(from, row[1], smoothstep(0.0, 0.40, t - float(row[0])))
+	return from
+
+
+func _eyes(m: GreatMotion, delta: float) -> void:
+	# At those who stand there, one after the other.
 	var want := PIER + Vector3(0, 1, -6)
-	if t > T.SMALL_LOOK and t < T.BREATH:
-		want = LittleWay.PLACES[mini(int((t - T.SMALL_LOOK) / 2.0), 2)]
-	elif t > T.EACH and t < T.BLINK:
-		var close := near_ones()
-		if not close.is_empty():
-			var each := (T.BLINK - T.EACH) / clampi(close.size(), 1, 6)
-			want = close[int((t - T.EACH) / each) % close.size()]
-	_gaze = want if _gaze.distance_to(want) > 200.0 else _gaze.lerp(want, 1.0 - exp(-3.2 * delta))
-	return _gaze
+	var close := near_ones()
+	var each := 3.4 if great.act == T.Act.LEAP else 4.6
+	if not close.is_empty():
+		var n := int((t - 14.6) / 3.4 * mini(close.size(), 4)) if great.act == T.Act.LEAP else posmod(int(t / each), close.size())
+		want = close[clampi(n, 0, close.size() - 1)]
+	if great.act == T.Act.LEAP and t > GreatLeap.UP and not close.is_empty():
+		want = close[posmod(int((t - GreatLeap.UP) / 2.6), close.size())]
+	if great.act == T.Act.RIDE and t > 2.0 and t < 62.0:
+		want = big.head.global_position - big.head.global_basis.z.normalized() * 400.0
+	if great.act == T.Act.FACE and t > GreatFace.LIES:
+		# When one of the three speaks up in the music, she looks at that one.
+		var heads := world.little.way.heads()
+		for i in heads.size():
+			for note: float in LittleWay.NOTES:
+				var since := fposmod(t, T.ROUND) - note - i * 0.4
+				if since > 0.05 and since < (0.45 if i < 2 else 1.2):
+					want = heads[i]
+	_gaze = want if _gaze.distance_to(want) > 200.0 else _gaze.lerp(want, 1.0 - exp(-7.0 * delta))
+	var gleam := 0.0
+	for i in 12:
+		var row := i % 6
+		var late := row * 0.05
+		var shut := 0.0
+		match great.act:
+			T.Act.LEAP:
+				shut = lerpf(0.9, 0.0, smoothstep(13.15 + late, 13.5 + late, t))
+				# From the burst until she's nearly in again she has us in view, all eyes open.
+				shut = maxf(shut, 0.8 * T.between(t, 17.0, 17.4, 26.0, 26.6))
+				# Shut while the water runs off, then one after the other.
+				shut = maxf(shut, T.between(t, 28.0, 28.6, 32.4 + row * 0.11, 32.7 + row * 0.11))
+				shut = maxf(shut, 0.7 * T.between(t, 33.28, 33.4, 34.3, 34.6))
+				gleam = 0.45 * T.between(t, 13.2, 13.8, 17.0, 17.6) + 0.30 * smoothstep(32.4, 33.2, t)
+			T.Act.FACE:
+				gleam = 0.30 * (1.0 - smoothstep(3.0, 6.0, t))
+			T.Act.BYE:
+				shut = T.between(t, GreatBye.BLINK + late * 2.0, GreatBye.BLINK + 0.8 + late * 2.0, GreatBye.BLINK + 1.7 + late * 2.0, GreatBye.BLINK + 2.7 + late * 2.0)
+				shut = maxf(shut, smoothstep(GreatBye.SINK + 1.6, GreatBye.SINK + 3.0, t))
+		if great.act != T.Act.LEAP:
+			# Never as an act begins, nor as she lays her chin down: 3 seconds in, and every 11 from there.
+			var x := fposmod((t - 3.0) * 0.55 - row * 0.11, 6.1)
+			shut = maxf(shut, smoothstep(0.0, 0.16, x) * (1.0 - smoothstep(0.22, 0.52, x)))
+			# Half shut when she's petted, and a slow blink back at whoever waves.
+			shut = maxf(shut, 0.55 * minf(_petted(), 1.0))
+			for at: float in great.waved:
+				shut = maxf(shut, T.between(t, at + 0.35 + late, at + 0.95 + late, at + 1.25 + late, at + 2.1 + late))
+		big.lids[i] = shut
+	big.look_at_spot(_gaze)
+	big.tell("gleam", gleam)
+	big.tell("pupil", 0.17 + 0.10 * minf(purr, 1.0))
+
+
+## The haze between here and there.
+func _air() -> void:
+	var env := world.mood.env
+	var under := world.mood.depth > 0.0
+	# From high up one looks past the end of the water: what lies behind it has its colour.
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.global_position.y > 12.0:
+		var sky: ProceduralSkyMaterial = env.sky.sky_material
+		var much := smoothstep(12.0, 60.0, cam.global_position.y)
+		sky.ground_bottom_color = sky.ground_bottom_color.lerp(env.fog_light_color, much)
+		sky.ground_horizon_color = sky.ground_horizon_color.lerp(env.fog_light_color, much)
+	var low := env.fog_light_color.srgb_to_linear()
+	var high := low if under else (env.sky.sky_material as ProceduralSkyMaterial).sky_top_color.srgb_to_linear()
+	big.tell("haze", env.fog_density if under else 0.00075)
+	big.tell("haze_low", Vector3(low.r, low.g, low.b))
+	big.tell("haze_high", Vector3(high.r, high.g, high.b))
+	big.tell("eye_wet", float(under))
+	splash.eye_wet = float(under)
+
+
+# ------------------------------------------------------------------ what it's like to be there
+
+func _round_us(m: GreatMotion) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var at := cam.global_position
+	var up := world.me != null and world.shipyard.aboard(world.me.id) == great.ride
+	var from := Vector2(at.x, at.z).distance_to(Vector2(PIER.x, PIER.z))
+	var near := 1.0 - smoothstep(120.0, 420.0, from)
+	var here := at if up else PIER
+	# Her light, from the two places on her that are nearest.
+	var best := [INF, INF]
+	var spots := [Vector3.ZERO, Vector3.ZERO]
+	var shade := 0.0
+	for i in GreatBody.BONES:
+		var p := big.bone(i)
+		if p.y < 6.0:
+			continue
+		var share := clampf((i - 1.0) / (GreatBody.BONES - 4), 0.0, 1.0)
+		var thick := GreatMeshes.radius(share, big.kind.thick) * 10.5
+		var far := Vector2(p.x - here.x, p.z - here.z).length()
+		var which := 0 if i % 2 == 0 else 1
+		if far < best[which]:
+			best[which] = far
+			spots[which] = p + Vector3.DOWN * thick * 0.9
+		# Between us and the moon?
+		if i < 3 and up:
+			continue
+		var to := p - at
+		var along := to.dot(MOON)
+		if along > 0.0:
+			shade = maxf(shade, 1.0 - smoothstep(thick * 0.75, thick * 1.15, (to - MOON * along).length()))
+	for k in 2:
+		var light := _lights[k]
+		var energy: float = 0.17 * lit * (1.0 - smoothstep(90.0, 170.0, best[k]))
+		if up:
+			# On her head the light comes from the stripe behind us and from the mane.
+			energy = 0.11 * lit
+			spots[k] = great.head_now() * Vector3(-14.0 + 28.0 * k, 38.0, 26.0)
+		elif great.act != T.Act.LEAP and k == 1:
+			# Her face beside the pier: the warm light of her eyes.
+			energy = maxf(energy, 0.16 * smoothstep(0.0, 4.0, t) * lit)
+			spots[k] = great.head_now() * Vector3(30.0, 14.0, -28.0)
+		light.visible = energy > 0.003
+		if light.visible:
+			light.global_position = spots[k]
+			var beat := 1.0 + (0.30 * sin(m.come(t) * TAU / 66.0) if Settings.now.flashes and great.act == T.Act.LEAP else 0.0)
+			light.light_energy = energy * beat
+	world.mood.sun.light_energy *= 1.0 - 0.85 * shade * float(at.y > 0.0)
+	var hard := 0.03 * purr
+	great.gust = 0.0
+	great.wet = 0.0
+	match great.act:
+		T.Act.LEAP:
+			var leap := m as GreatLeap
+			# The air she drags along. What falls out of the sky is in GreatSea.
+			great.gust = maxf(0.5 * T.between(t, 8.6, 9.6, 11.4, 12.2), T.between(t, 13.7, 14.4, 22.5, 24.0)) * near
+			great.gust = maxf(great.gust, 0.8 * T.between(t, leap.slap, leap.slap + 0.4, leap.slap + 1.0, leap.slap + 3.5) * near)
+			great.gust = maxf(great.gust, 0.5 * T.between(t, GreatLeap.UP + 0.2, GreatLeap.UP + 0.8, GreatLeap.UP + 1.5, GreatLeap.UP + 3.5) * near)
+			hard = 0.26 * smoothstep(6.0, 9.0, t) * (1.0 - smoothstep(12.0, 12.4, t)) + 0.24 * T.between(t, 13.5, 14.3, 22.0, 24.0)
+			hard = _blows(hard, [[GreatLeap.BURST, 0.66], [GreatLeap.DIVE, 0.50], [leap.slap, 0.72], [GreatLeap.UP, 0.34]])
+		T.Act.FACE:
+			great.gust = 0.6 * T.between(t, 0.0, 0.2, 0.6, 2.2) * near
+			great.wet = 0.14 * T.between(t, 0.0, 1.5, 3.0, 9.0)
+			hard = _blows(hard, [[0.0, 0.16], [GreatFace.LIES - 0.5, 0.22]])
+		T.Act.RIDE:
+			var fast := m.fast(t)
+			great.gust = smoothstep(15.0, 90.0, fast) if up else 0.8 * T.between(t, 1.5, 3.0, 9.0, 13.0) * near
+			if up:
+				hard = maxf(hard, 0.17 * smoothstep(60.0, 120.0, fast))
+				hard = _blows(hard, [[GreatFlight.DOWN, 0.25], [GreatFlight.SKIM, 0.34], [GreatFlight.SPLASH, 0.50]])
+			else:
+				hard = _blows(hard, [[1.0, 0.30], [GreatFlight.SPLASH + 0.6, 0.25]])
+		T.Act.BYE:
+			hard = _blows(hard, [[GreatBye.SINK + 1.5, 0.25]])
+	great.gust = clampf(great.gust, 0.0, 1.0)
+	great.wet = clampf(great.wet, 0.0, 1.0) * (1.0 if up else 1.0 - smoothstep(110.0, 230.0, from))
+	if world.me != null:
+		world.me.shake = maxf(world.me.shake, hard * (1.0 if up else near))
+
+
+func _blows(hard: float, list: Array) -> float:
+	for hit: Array in list:
+		var since: float = t - float(hit[0]) - 0.15
+		if since > 0.0:
+			hard = maxf(hard, float(hit[1]) * exp(-since * 0.9))
+	return hard
 
 
 ## Where everybody stands who's close to the pier's end, always in the same order.

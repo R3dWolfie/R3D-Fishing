@@ -128,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
-	if player.world.little.riding(self):               # before friends: one of them is always right in front of us
+	if player.world.great.from_a_back(self) or player.world.little.riding(self):               # before friends: one of them is always right in front of us
 		return
 	# Friends first: whoever you look at, close enough to touch.
 	if player.world.together.hands(self, delta):
@@ -142,6 +142,8 @@ func _physics_process(delta: float) -> void:
 	if player.world.toasting.hands(self, delta):
 		return
 	if player.world.play.hands(self, delta):          # an instrument, a kite, a stone for the water
+		return
+	if player.sitting and player.world.great.on_her(player) and player.world.great.hands(self):
 		return
 	if player.sitting:
 		prompt = "E  Stand up"
@@ -183,6 +185,8 @@ func _physics_process(delta: float) -> void:
 	if DiveHands.use(self, aimed, _piece_hit, aboard):
 		return
 	if finds.run():
+		return
+	if player.world.great.showing() and player.world.great.hands(self):
 		return
 	if CrumpetHands.hands(self):
 		return

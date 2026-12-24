@@ -18,7 +18,7 @@ void vertex() {
 	float off = length(to);
 	to /= off;
 	vec3 out_ = normalize(mat3(MODEL_MATRIX) * vec3(side * 0.92, 0.10, -0.38));
-	shine = gleam * smoothstep(0.75, 0.15, lids[k]) * smoothstep(-0.05, 0.35, dot(out_, to));
+	shine = gleam * mix(0.15, 1.0, smoothstep(90.0, 320.0, off)) * smoothstep(0.75, 0.15, lids[k]) * smoothstep(-0.05, 0.35, dot(out_, to));
 	// A bit in front of the eye, or half of it would be in her head.
 	at += (to + out_) * e.w * unit * 1.3;
 	float wide = e.w * unit * 1.9 + off * 0.0085;

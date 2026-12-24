@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]|play[:name,name]|crumpet[:name,name]|table[:name,name]|afloat[:name,name]|join[:name,name]|little[:name,name]|great[:name@second]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]|play[:name,name]|crumpet[:name,name]|table[:name,name]|afloat[:name,name]|join[:name,name]|little[:name,name]|great[:name@second]|waves[:d.name@part,w.wake@seconds]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -303,6 +303,23 @@ if [ "${2%%:*}" = great ]; then
 		res://tests/great_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$only" ${3:-} ${4:-} >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
 	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
+	exit 0
+fi
+if [ "${2%%:*}" = waves ]; then
+	# The sea alone, quick to start: tools/shots.sh /folder waves:d.open@0.4,d.open@0.4s,w.wake@6 [--low]
+	# shaders draws every shader that shares the sea's code once. heights compares what the graphics card draws with Ocean.height().
+	# d. is a day: which part of it, with an s in a storm. w.wake is after so many seconds.
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	only=${2#waves:}; if [ "$only" = waves ]; then only=d.pier@0.3,d.beach@0.35,d.open@0.05,d.open@0.4,d.open@0.4s,d.sun@0.62,d.isle@0.45,w.wake@6,heights,shaders; fi
+	size=${WAVES_SIZE:-1280x720}
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 ${size}x24 -extension GLX" timeout 240 nice -n 19 taskset -c 12-19 godot \
+		--path . --display-driver x11 --audio-driver Dummy --resolution "$size" --windowed --fixed-fps 20 \
+		res://tests/waves_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$only" ${3:-} >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine' "$tmp/log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|Failed parse|^FAIL' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
 if [ "${2%%:*}" = gifts ]; then

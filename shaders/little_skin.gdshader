@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_back, diffuse_lambert_wrap;
 // A soft striped coat, worked out per pixel, so a stripe is as sharp from a pillow's distance as
 // from the pier. UV is the place in two angles seen from the nose, UV2 how far from it and
 // how far down the body.
@@ -13,6 +13,7 @@ uniform vec3 eye_at[5];                      // x, y and how big, 0 for none
 uniform float gape = 0.0;                    // how far the mouth is open
 uniform float blush = 1.0;
 uniform float fierce = 0.0;
+uniform float wet = 0.0;                     // it shines when it comes out of the water
 uniform float ember = 0.0;                   // a coat that shows its own colour in the deep
 varying vec3 where;
 
@@ -22,6 +23,26 @@ void vertex() {
 	VERTEX.xy *= 1.0 + breath * chest;
 	bend(VERTEX, NORMAL);
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// How the height of one scale runs: domed across, rising to its free edge.
+vec2 slope_of(vec2 s) {
+	s.x += 0.5 * mod(floor(s.y), 2.0);
+	vec2 f = fract(s);
+	f.x -= 0.5;
+	vec2 o = vec2(f.x * 1.02, max(f.y - 0.42, 0.0) * 1.05);
+	float d = length(o);
+	return vec2(-f.x * 1.7, 0.42) - o / max(d, 0.001) * smoothstep(0.32, 0.52, d) * 1.5;
+}
+
+// Tilts `n` by a slope that's given along the two ways of `uv`.
+vec3 tilted(vec3 n, vec3 px, vec3 py, vec2 ux, vec2 uy, vec2 slope) {
+	vec3 a = cross(py, n);
+	vec3 b = cross(n, px);
+	vec3 t = a * ux.x + b * uy.x;
+	vec3 r = a * ux.y + b * uy.y;
+	float turn = dot(cross(px, py), n) < 0.0 ? 1.0 : -1.0;
+	return normalize(n - turn * (t * slope.x + r * slope.y) * inversesqrt(max(max(dot(t, t), dot(r, r)), 1e-12)));
 }
 
 // Overlapping rows: light in the middle, dark where the next one begins.
@@ -123,9 +144,15 @@ void fragment() {
 
 	// Scales come with size, and never on the soft face.
 	float many = floor(mix(9.0, 17.0, big)) * 2.0;
-	float sc = scales(vec2(a / 6.28319 * many, -far * many * 0.115));
+	vec2 uv = vec2(a / 6.28319 * many, -far * many * 0.115);
+	float sc = scales(uv);
 	float scaly = mix(0.10, 0.34, big) * smoothstep(1.0, 1.7, far) * (1.0 - 0.45 * under);
 	c *= 1.0 - scaly + scaly * 1.35 * sc;
+	// They have a height, so the light catches them. Not where they're smaller than a pixel.
+	vec2 ux = dFdx(uv);
+	vec2 uy = dFdy(uv);
+	float seen = 1.0 - smoothstep(0.20, 0.60, max(length(ux), length(uy)));
+	NORMAL = tilted(NORMAL, dFdx(VERTEX), dFdy(VERTEX), ux, uy, slope_of(uv) * scaly * 1.5 * seen);
 	c *= 1.0 - 0.10 * smoothstep(0.2, -1.0, high) * body;
 
 	// Wide awake it's darker, and what glows is red.
@@ -133,7 +160,8 @@ void fragment() {
 	vec3 hot = mix(GOLD, vec3(1.0, 0.24, 0.07), fierce);
 	float shine = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
 	ALBEDO = mix(c, sqrt(max(c, vec3(0.0))), shine * 0.32);
-	ROUGHNESS = 0.9;
+	ROUGHNESS = mix(0.9, 0.30 + 0.25 * (1.0 - sc), wet * (1.0 - 0.6 * under));
+	SPECULAR = 0.55 * wet;
 	float wave = 0.72 + 0.28 * sin(drift * 1.6 - far * 1.1) + purr * 0.6 * max(sin(drift * 5.0 - far * 1.6), 0.0);
 	EMISSION = c * (alight * 0.05 + ember) + hot * glow * alight * 2.3 * wave + mix(vec3(1.0, 0.85, 0.55), hot, fierce) * glow * alight * 0.5 * wave + answer_light(where, c);
 }

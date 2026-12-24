@@ -27,6 +27,9 @@ var _rng := RandomNumberGenerator.new()
 var _paint: ShaderMaterial
 var _moored: MeshInstance3D
 var _mooring: MeshInstance3D
+var _afloat := SeaFloat.new()
+var _tug := Vector2.ZERO             # how far the water has drawn the moored boat along
+var _tug_v := Vector2.ZERO
 var _pier_light: OmniLight3D
 var _drift := Node3D.new()
 const MOORING := Vector3(-1.4, 1.38, -55.2)
@@ -445,7 +448,7 @@ func _process(delta: float) -> void:
 	if beam.visible:
 		beam.rotate_y(delta * 0.5)
 	if wind != null and not Net.dedicated:
-		_move_mooring()
+		_move_mooring(minf(delta, 0.05))
 		_drift.visible = Settings.now.plants > 0.3
 
 
@@ -462,16 +465,17 @@ func _moored_boat() -> void:
 	_mooring.material_override = moving(Motion.ROPE)
 
 
-func _move_mooring() -> void:
+func _move_mooring(delta: float) -> void:
 	var push := Wind.sample(BOAT_AT, wind.air)
-	var swell := Ocean.height(BOAT_AT.x, BOAT_AT.z)
-	var turn := Basis(Vector3.UP, -0.56 + push.x * 0.07)
-	var side := turn.x
-	var front := turn.z
-	var roll := Ocean.height(BOAT_AT.x + side.x, BOAT_AT.z + side.z) - swell
-	var pitch := Ocean.height(BOAT_AT.x + front.x, BOAT_AT.z + front.z) - swell
-	_moored.basis = turn * Basis.from_euler(Vector3(-pitch * 0.85, 0, roll * 1.3 + push.y * 0.045))
-	_moored.position = BOAT_AT + Vector3(push.x * 0.23, swell * 0.88, push.y * 0.23)
+	var turn := Basis(Vector3.UP, -0.56 + push.x * 0.07 + _tug.x * 0.10)
+	_afloat.step(BOAT_AT, turn, 1.9, 0.9, 3.4, 0.30, delta)
+	var swell := Ocean.height(BOAT_AT.x, BOAT_AT.z) + _afloat.rise(BOAT_AT)
+	_moored.basis = turn * Basis.from_euler(Vector3(_afloat.lean.x * 0.95, 0, _afloat.lean.y * 1.1 + push.y * 0.045))
+	# The water takes it along as far as the rope lets it, and the rope brings it back.
+	var pull := -Ocean.slope(BOAT_AT.x, BOAT_AT.z, 1.4) * 9.0
+	_tug_v += ((pull - _tug) * 2.6 - _tug_v * 1.3) * delta
+	_tug = (_tug + _tug_v * delta).limit_length(0.85)
+	_moored.position = BOAT_AT + Vector3(push.x * 0.23 + _tug.x, swell * 0.95, push.y * 0.23 + _tug.y)
 	var bow := _moored.transform * (BOAT_BOW * 0.83)
 	var reach := bow - MOORING
 	_mooring.transform = Transform3D(Basis.looking_at(reach).scaled_local(Vector3(1, 1, reach.length())), MOORING)

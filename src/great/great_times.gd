@@ -1,28 +1,33 @@
 class_name GreatTimes
-## When what happens, in seconds from the bell. Everything anybody sees or hears is worked out
-## from the one number `t`, so it's the same for all, and somebody who comes late is in time.
+## The night has acts. The host says which one it is and since when, and everything anybody sees
+## or hears is worked out from those two, so it's the same for all, and somebody who comes late
+## is in the right place. Only short things have a clock; between them it's the players' pace.
 
-const SMALL_OUT := 4.0             # the three swim out past the end of the pier
-const SMALL_PURR := 12.0
-const HUSH := 24.0                 # they stop. Fish go, the wind drops
-const DARK := 29.0                 # lamps go out, from the pier inland
-const EBB := 36.0                  # the water sinks
-const FAR := 42.0                  # one stripe, far out
-const FAR_ALL := 60.0
-const FAR_OUT := 66.0              # and dark again
-const RISE := 69.0                 # something in front of the stars
-const EYES := 88.0                 # one after the other
-const LEAN := 99.0
-const FAN := 115.0                 # the mane opens
-const SMALL_LOOK := 124.0          # at the three
-const BREATH := 130.0              # a warm wind
-const EACH := 136.0                # at everybody who's near, one by one
-const BLINK := 150.0
-const LEAVE := 156.0
-const GONE := 176.0
-const WAVE := 178.0                # the sea comes back
-const LAMPS := 183.0
-const OVER := 192.0
+enum Act { NONE, CALL, ANSWER, LEAP, FACE, RIDE, BYE }
+
+## Calling: everybody near the pier may join in. The times are the music's, which is one piece
+## from the first ring to the last lamp: calling, the leap, face to face, the ride, goodbye.
+const CALL_LASTS := 27.0             # then all let go
+const ANSWER_LASTS := 4.2            # and the lamps go out
+
+## The leap, in seconds from the lamps going out. How she moves in it is in GreatLeap.
+const DARK := 2.0                    # so long the lamps take, from the pier inland
+const HUSH := 1.0                    # small fish go, the wind drops
+const LIGHT := 4.0                   # far out her stripes light up
+const HOLD := 12.2                   # and go dark for a breath, just before she comes
+const LEAP_LASTS := 35.0
+
+## Face to face. It goes on in rounds until everybody who's near is up on her head, or nobody wants to.
+const ROUND := 19.2
+const FACE_MOST := 96.0
+const WAITS := 15.0                  # for the others, once the first one is up
+
+const RIDE_LASTS := 66.6
+const OFF_BY := 78.0                 # whoever is still on her then is put down
+
+## Goodbye, and everything as it was.
+const LAMPS := 11.6
+const BYE_LASTS := 26.0
 
 
 static func ease(t: float, from: float, to: float) -> float:

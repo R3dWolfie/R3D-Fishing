@@ -13,6 +13,7 @@ const int EMBER = 6;
 const int MINNOW = 7;
 global uniform vec4 spark_sky;            // this computer's clock, the sun
 #include "hull_dry.gdshaderinc"
+#include "sea_level.gdshaderinc"
 uniform int mode = 0;
 uniform float glow_strength = 2.3;
 // How much it works 0 to 1; LEAF: 1 when it floats, POT: when it last burped; LEAF: how
@@ -24,9 +25,7 @@ varying float lit;
 
 // Keep in step with Ocean.height.
 float wave(vec2 p) {
-	return 0.16 * sin(p.x * 0.23 + wave_time * 0.9)
-		+ 0.12 * sin(p.y * 0.31 - wave_time * 1.1 + p.x * 0.1)
-		+ 0.06 * sin((p.x + p.y) * 0.6 + wave_time * 1.7);
+	return sea_high(p);
 }
 
 vec2 turn(vec2 v, float a) {
