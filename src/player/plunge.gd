@@ -43,6 +43,7 @@ class Trip:
 	var drops := 0
 
 static var _water: ArrayMesh
+static var _pearl: SphereMesh
 
 var together: Together
 var _trips := {}                    # peer -> Trip
@@ -210,6 +211,7 @@ func _in(p: Player, critter: Critter, t: Trip) -> void:
 	t.up = -1.0
 	t.drops = 0
 	splash(at, hard, not p.local)
+	_bubbles(p, hard)
 	fell_in.emit(p.id, hard, oops)
 	if oops and hard > 0.6 or over:
 		_everybody_laughs(p)
@@ -272,6 +274,54 @@ func _crown(at: Vector3, size: float) -> void:
 	t.tween_property(m, "scale", Vector3(0.95, 1.0, 0.95) * size, 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	t.tween_property(m, "scale", Vector3(1.35, 0.03, 1.35) * size, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.tween_callback(m.queue_free)
+
+
+## What they take down with them: a white cloud that comes off their back and goes up again. Only
+## whoever is under water can see it.
+func _bubbles(p: Player, hard: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if DisplayServer.get_name() == "headless" or cam == null or cam.global_position.y > Ocean.height(cam.global_position.x, cam.global_position.z) + 1.0 \
+			or cam.global_position.distance_squared_to(p.global_position) > 900.0:
+		return
+	if _pearl == null:
+		_pearl = SphereMesh.new()
+		_pearl.radius = 0.05
+		_pearl.height = 0.10
+		_pearl.radial_segments = 10
+		_pearl.rings = 5
+		var look := StandardMaterial3D.new()
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_color = Color(0.90, 1.0, 1.0, 0.62)
+		look.render_priority = 2             # after the sea and its haze
+		_pearl.material = look
+	var cloud := CPUParticles3D.new()
+	cloud.mesh = _pearl
+	cloud.amount = int(70.0 + 70.0 * minf(hard, 1.5))
+	cloud.lifetime = 1.5
+	cloud.explosiveness = 0.55
+	cloud.one_shot = true
+	cloud.local_coords = false
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	cloud.emission_sphere_radius = 0.42
+	cloud.direction = Vector3.UP
+	cloud.spread = 70.0
+	cloud.gravity = Vector3(0, 2.6, 0)
+	cloud.initial_velocity_min = 0.2
+	cloud.initial_velocity_max = 1.5
+	cloud.damping_min = 0.8
+	cloud.damping_max = 1.6
+	cloud.scale_amount_min = 0.35
+	cloud.scale_amount_max = 1.7
+	var shrinks := Curve.new()
+	shrinks.add_point(Vector2(0.0, 0.7))
+	shrinks.add_point(Vector2(0.25, 1.0))
+	shrinks.add_point(Vector2(1.0, 0.0))
+	cloud.scale_amount_curve = shrinks
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.position = Vector3.UP * 0.55
+	p.add_child(cloud)                       # it comes off them while they sink
+	cloud.finished.connect(cloud.queue_free)
 
 
 ## Head up: it's wet, and off with it.

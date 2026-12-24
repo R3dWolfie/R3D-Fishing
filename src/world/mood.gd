@@ -9,6 +9,7 @@ const NIGHT_LOW := Color("26365e")
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var stars := MeshInstance3D.new()
+var disc := SunDisc.new()
 var depth := 0.0
 var veiled := 1.0                 # how much of the sun gets through the clouds of a storm
 var mask_clarity := false
@@ -45,6 +46,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
+	add_child(disc)
 	apply(Vector3(0, 5, 0))
 
 
@@ -92,6 +94,10 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 	else:
 		sun.rotation_degrees = Vector3(-50, 120, 0)      # the moon
 		sun.light_color = Color("9db8ff")
+	# The engine's sky only draws the moon; the sun is ours.
+	var daytime := day > 0.02 and s > -0.1
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY if daytime else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	disc.follow(sun, s, season_tint, float(daytime and depth <= 0.0) * (1.0 - 0.9 * rain) * (1.0 - 0.75 * fog_bank))
 	var bright := lerpf(0.16, 1.0, day)
 	if depth <= 0.0:
 		RenderingServer.global_shader_parameter_set("daylight", bright)

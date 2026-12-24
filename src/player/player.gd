@@ -86,6 +86,7 @@ var net_position := Vector3.ZERO
 var last_heard := 0
 var net_race_ray := 0
 var _critter: Critter
+var _neck := 0.0            # how far the head of somebody else is up while they swim
 var _rod: RodModel
 var _lamp := SpotLight3D.new()
 var _lamp_was := false
@@ -1366,7 +1367,9 @@ func _process(delta: float) -> void:
 		_critter.pace = lerpf(_critter.pace, (global_position - before).length() / maxf(delta, 0.001), 1.0 - exp(-8.0 * delta))
 		if ship != null and deck.up:
 			_critter.pace = deck.pace.length()
-		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + (1.15 if _critter.swimming else 0.0)
+		# Lying down to swim takes the body a moment, and the head comes up just as fast.
+		_neck = lerpf(_neck, 1.15 if _critter.swimming else 0.0, 1.0 - exp(-8.0 * delta))
+		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + _neck
 		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
 		_critter.asleep = asleep
 		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5

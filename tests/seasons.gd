@@ -260,6 +260,7 @@ func _looks() -> void:
 	check(SeasonSky.weights == Vector4(0, 1, 0, 0) and SeasonSky.snow == 0.0 and world.mood.season_arc > 65.0, "summer is high and green, no snow")
 	var sea: Color = world.ocean.mat.get_shader_parameter("shallow")
 	check(sea.is_equal_approx(Seasons.sea(Vector4(0, 1, 0, 0))[0]), "the sea takes the summer colour")
+	_sun_goes_down()
 	# The same morning in spring and in summer, looking out over the sea.
 	var looks := []
 	for day: int in [2, 9]:
@@ -274,6 +275,33 @@ func _looks() -> void:
 	check(looks[0][0] > looks[1][0] * 2.0 and gaps.min() > 0.04,
 		"a spring morning is soft and hazy, a summer one clear and golden (fog %.4f and %.4f; haze, sun and shade %.2f %.2f %.2f apart)"
 		% [looks[0][0], looks[1][0], gaps[0], gaps[1], gaps[2]])
+
+
+## The sun one sees goes down into the sea, though the light for the shadows never gets that low.
+func _sun_goes_down() -> void:
+	var arc := world.mood.season_arc
+	var last := INF
+	var falls := true
+	for i in 41:
+		var s := 1.0 - 1.1 * i / 40.0                      # from noon until just after it's gone
+		var up := SunDisc.high(s, lerpf(12.0, arc, maxf(s, 0.0)))
+		falls = falls and up < last
+		last = up
+	check(falls and is_equal_approx(SunDisc.high(1.0, arc), arc), "the sun stands where the light comes from at noon and only sinks from there")
+	check(SunDisc.high(0.0, 12.0) < -1.0, "and at the end of the day it's under the horizon (%.1f degrees)" % SunDisc.high(0.0, 12.0))
+	var was := Clock.now
+	Clock.now = at_day(11, 0.3)
+	world.mood.apply(Vector3(0, 4, -60))
+	var noon := world.mood.disc.visible
+	Clock.now = at_day(11, 0.85)
+	world.mood.apply(Vector3(0, 4, -60))
+	check(noon and not world.mood.disc.visible, "there's a sun by day and none at night")
+	check(world.mood.sun.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY, "the moon is still the sky's own")
+	Clock.now = at_day(11, 0.3)
+	world.mood.apply(Vector3(0, -6, -60))
+	check(not world.mood.disc.visible, "under water there's no disc")
+	Clock.now = was
+	world.mood.apply(Vector3(0, 4, -60))
 
 
 func _festival_days() -> void:

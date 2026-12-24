@@ -738,6 +738,7 @@ func puff(at: Vector3) -> void:
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.albedo_color = Color(0.82, 0.97, 0.98, 0.42)
+	look.render_priority = 2             # after the sea and its haze, or they are drawn over it
 	drops.material_override = look
 	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drops)
