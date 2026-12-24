@@ -157,7 +157,7 @@ func use(p: Base.Piece, go: bool) -> void:
 	var more := _left(p, sweep, item) if not sweep.is_empty() else 0
 	if more >= 2 or more >= 1 and action != sweep:
 		holds.append("Hold LMB  %s" % ("Plant the free places" if sweep == "plant" else "Loosen the bed"))
-	if Controls.tapped("reel"):
+	if Controls.tapped("hit" if action == "chop" else "reel"):
 		if not action.is_empty():
 			order(p, i, action, paid)
 		elif Items.LIST.get(item, {}).has("food"):
@@ -384,6 +384,8 @@ func reply(ticket: int, why: String) -> void:
 	_pending.clear()
 	var who := hands.player
 	_gap = STEP_GAP
+	if why.is_empty() and action == "pick":
+		Save.tally_up("harvested")
 	if not why.is_empty():
 		if not fish.is_empty():
 			Save.bag.append(fish)

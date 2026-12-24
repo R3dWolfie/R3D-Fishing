@@ -29,7 +29,9 @@ static func fill(col: VBoxContainer, isles: Isles, mailbox: int) -> void:
 		if not book.hearts.has(person.id):
 			continue
 		any = true
-		var row := UiKit.row(col, 12)
+		var row: BoxContainer = UiKit.row(col, 12)
+		row.add_child(BookPage.Face.of(i))
+		row = _names(row)
 		row.add_child(UiKit.label("%s, %s" % [person.name, person.isle], 25, UiKit.INK, false))
 		row.add_child(UiKit.label("%d / 10 hearts" % int(book.hearts[person.id]), 20, Color("8f5063"), false))
 		for j in TITLES.size():
@@ -57,6 +59,15 @@ static func fill(col: VBoxContainer, isles: Isles, mailbox: int) -> void:
 		col.add_child(UiKit.label("Letters from people you meet at sea will be here.", 25, UiKit.INK, false))
 	elif mailbox == 0:
 		col.add_child(UiKit.label("The post gull can bring letters while you're above water.", 19, UiKit.INK, false))
+
+
+## The name over the hearts, so both fit on half a page.
+static func _names(row: BoxContainer) -> VBoxContainer:
+	var out := VBoxContainer.new()
+	out.alignment = BoxContainer.ALIGNMENT_CENTER
+	out.add_theme_constant_override("separation", 0)
+	row.add_child(out)
+	return out
 
 
 static func chart(isles: Isles, chart_node: TextureRect) -> void:

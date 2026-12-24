@@ -8,9 +8,9 @@ Put something in a box, tie a bow, and give it to somebody.
 
 Make a **Gift box** by hand from 3 fibre and a piece of wood, and hold it.
 
-- **Left mouse** asks what goes in. Click something from your pack or tackle box and it's wrapped, a whole stack of it. Right click puts in just one. A fish keeps its weight.
+- **Right click** asks what goes in. Click something from your pack or tackle box and it's wrapped, a whole stack of it. Right click puts in just one. A fish keeps its weight.
 - **R** changes the pattern: dots, stripes, little fish or stars.
-- **Right mouse** picks the paper. It's plain, or the colour of a flower you have with you, and one of that flower goes into it.
+- **R** picks the paper. It's plain, or the colour of a flower you have with you, and one of that flower goes into it.
 
 ![Ten papers, one for each flower and a plain one](presents/papers.webp)
 
@@ -18,8 +18,8 @@ A present takes one place in the pack or in a chest, and two of them never stack
 
 ## Giving
 
-- Hold it, look at a friend and press **E**, like with anything else.
-- Or set it down with a click: on a floor, a table, a deck or under a tree, also on board the Willow and in the Coconut. The tag says who it's for and from whom. **R** changes the name before you set it down and afterwards. Your other half comes first, then the friend you looked at last, then everybody who has been in this world, and "anyone".
+- Hold it, look at a friend and right click, like with anything else.
+- Or set it down with a right click: on a floor, a table, a deck or under a tree, also on board the Willow and in the Coconut. The tag says who it's for and from whom. **R** changes the name before you set it down and afterwards. Your other half comes first, then the friend you looked at last, then everybody who has been in this world, and "anyone".
 
 Only the one on the tag can open it, and only you can take it back. It waits there as long as it has to, also when they aren't playing or the world is closed.
 
@@ -29,19 +29,19 @@ Look at one and press **R** to shake it. It says a little, but not much.
 
 ## Opening
 
-Hold **E** on a present that stands there, or the left mouse button with it in your paw. Everyone near sees it. What was in it goes to your paws and you get some of the paper back. With a full pack it stays wrapped until there's room.
+Hold the **right mouse button** on a present that stands there, or the right mouse button with it in your paw. Everyone near sees it. What was in it goes to your paws and you get some of the paper back. With a full pack it stays wrapped until there's room.
 
 ![Opening a present, from the first shake to the biscuits](presents/unwrap.webp)
 
-Neighbours and islanders like presents too. Hold one, look at them and press **E**. They open it right there. Something they like is worth a heart more with a bow on it than without. One a day each, wrapped or not.
+Neighbours and islanders like presents too. Hold one, look at them and right click. They open it right there. Something they like is worth a heart more with a bow on it than without. One a day each, wrapped or not.
 
 ![An islander opens a present with kettle mint in it](presents/islander.webp)
 
 ## The little winter tree
 
-A round pine in a pot from the hammer's **Home** tab, for 3 wood, 6 fibre and 2 stones. It stands anywhere dry: in a room, on a deck, in a room under water and on the Willow.
+A round pine in a pot from **Home** in your pack, for 3 wood, 6 fibre and 2 stones. It stands anywhere dry: in a room, on a deck, in a room under water and on the Willow.
 
-Hold a flower, a shell, a biscuit or another small thing and click to hang it up. It has room for twelve. **E** takes off the one you look at. Its lights wake up in the evening by themselves.
+Hold a flower, a shell, a biscuit or another small thing and right click to hang it up. It has room for twelve. A right click takes off the one you look at. Its lights wake up in the evening by themselves.
 
 ![The tree with twelve things on it and presents round its foot](presents/tree.webp)
 ![The same tree at night](presents/tree_night.webp)
@@ -50,7 +50,7 @@ On the morning of [Star fishing](SEASONS.md#star-fishing-winter) everybody finds
 
 ## On board
 
-On the Willow and in the Coconut it all works as it does ashore: **left mouse** sets a present down, **E** takes your own back, hold **E** to open one for you, **R** shakes it or writes another name on it. It stays where you put it when the ship sails, dives, is called to its dock or loses it. The hammer leaves presents alone, and so does everybody who isn't on the tag. Presents go inside the Coconut, not up on the sand, and the open boats have no floor for them.
+On the Willow and in the Coconut it all works as it does ashore: the **right mouse button** sets a present down, a right click takes your own back, hold the **right mouse button** to open one for you, **R** shakes it or writes another name on it. It stays where you put it when the ship sails, dives, is called to its dock or loses it. The hammer leaves presents alone, and so does everybody who isn't on the tag. Presents go inside the Coconut, not up on the sand, and the open boats have no floor for them.
 
 ![A tree in the Coconut at night, presents round it and two friends in the cushions](presents/coconut.webp)
 ![Opening a present on board](presents/aboard_open.webp)
@@ -61,13 +61,13 @@ The idea **Cosy corners** in Home costs $90 and opens eight things for rooms. No
 
 | Piece | What it does |
 |---|---|
-| Record player | Four quiet records. **E** for the next one, and off after the last. Everyone near hears the same bar, and two of you can have a slow dance to it |
-| Tea corner | Click to put kettle mint, lavender, a lemon or daisies in the kettle, and **E** pours a cup. It helps against thirst and keeps you warm inside for 4 minutes, so cold water doesn't slow you |
-| Fairy lights | Click one end, then the other, up to 9 m apart: a wall, a post, a ceiling, a tree. **R** picks round bulbs, stars or little fish |
+| Record player | Four quiet records. A right click for the next one, and off after the last. Everyone near hears the same bar, and two of you can have a slow dance to it |
+| Tea corner | Right click to put kettle mint, lavender, a lemon or daisies in the kettle, and a right click pours a cup. It helps against thirst and keeps you warm inside for 4 minutes, so cold water doesn't slow you |
+| Fairy lights | Right click one end, then the other, up to 9 m apart: a wall, a post, a ceiling, a tree. **R** picks round bulbs, stars or little fish |
 | Hanging chair | Half a nutshell on a rope. Sit and sway |
 | Cushion nest | A soft heap for two |
 | Fish clock | The fish points at the hour. Look at it for the time in words |
-| Ship in a bottle | Your own ship in small, painted as it is now. **E** for another one |
+| Ship in a bottle | Your own ship in small, painted as it is now. A right click for another one |
 | Season wreath | Blossom in spring, shells in summer, red leaves in autumn, berries in winter |
 
 ![A room in the evening with all of them](presents/room_evening.webp)

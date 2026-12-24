@@ -184,7 +184,7 @@ static func hint(plot: Dictionary, moisture: float, season := "") -> String:
 	if crop.is_empty():
 		return "Sleeping seed. Its mod is away"
 	if plot.has("giant"):
-		return "Giant pumpkin    LMB  Chop with an axe"
+		return "Giant pumpkin    HIT  Chop with an axe"
 	if plot.grown >= 1.0:
 		var cuts := int(crop.get("cuts", 0)) - int(plot.get("picked", 0)) - 1
 		return "%s, ripe, %s    E  %s" % [crop.name, STARS[stars(plot)], "Pick" if cuts <= 0 else "Cut, it grows back"]

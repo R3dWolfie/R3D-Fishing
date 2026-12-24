@@ -132,7 +132,7 @@ func _clear_water(at: Vector3) -> bool:
 		return false
 	if absf(at.x) < 2.7 and at.z < Scenery.PIER_START + 0.5 and at.z > Scenery.PIER_END - 1.5:
 		return false
-	if world.bay.lies_at(at, 1.0) or _under_a_ship(at) or world.crumpet.blocks(at, at, 1.0):
+	if world.bay.lies_at(at, 1.4) or _under_a_ship(at) or world.crumpet.blocks(at, at, 1.0):
 		return false
 	for x: float in [-0.9, 0.9]:
 		for z: float in [-0.9, 0.9]:

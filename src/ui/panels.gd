@@ -39,7 +39,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish"]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", "write_letter", "read_letter", "drawing"]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -122,6 +122,7 @@ func close() -> void:
 		_fresh = []
 	elif kind == "workbench":
 		_fresh_made = []
+	MakePage.left()
 	kind = ""
 	visible = false
 	_scroll = null
@@ -132,8 +133,8 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if kind.is_empty() or Time.get_ticks_msec() - _opened_at < 120:
 		return
-	var typing := get_viewport().gui_get_focus_owner() is LineEdit
-	var picker := kind in ["build", "rod", "paint", "paper", "kite"] and event.is_action_pressed("pick_piece")
+	var typing := get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit
+	var picker := kind in ["build", "rod", "paint", "paper", "kite"] and event.is_action_pressed("choose" if Controls.block() else "pick_piece")
 	if _hover and not typing:
 		for i in Hotbar.SIZE:
 			if event.is_action_pressed("slot%d" % (i + 1)):
@@ -142,7 +143,7 @@ func _input(event: InputEvent) -> void:
 				return
 	if event is InputEventMouseButton and not picker:
 		return                      # someone can put "use" on a mouse button, but here clicks are clicks
-	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("map") or picker):
+	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("friends") or event.is_action_pressed("map") or picker):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -175,7 +176,7 @@ func _show() -> void:
 	visible = true
 	Controls.set_menu_open(true)
 	match kind:
-		"pack": _pack_and("Make by hand", func(col: VBoxContainer) -> void: _recipes(col, "hand"))
+		"pack": _pack_and("Pack" if Controls.block() else "Make by hand", func(col: VBoxContainer) -> void: _recipes(col, "hand"))
 		"workbench": _pack_and("Workbench", func(col: VBoxContainer) -> void: _recipes(col, "workbench"))
 		"station": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name, _station)
 		"chest": _pack_and("Chest", _chest)
@@ -198,6 +199,10 @@ func _show() -> void:
 		"ideas": _ideas()
 		"log": _log()
 		"goal": _goal()
+		"tree": BookPage.fill(self)
+		"drawing": DrawingPage.fill(self)
+		"write_letter": LetterPage.write(self)
+		"read_letter": LetterPage.read(self)
 		"paint": _colors()
 		"paper": RoomPicker.paper(self)
 		"vase": _vase()
@@ -216,9 +221,7 @@ func _show() -> void:
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)
 		"letters":
-			var letters := _list(_window("Letters"))
-			IsleLetters.fill(letters, world.isles, id)
-			FindData.fill_letters(letters)
+			BookPage.fill(self, "letters")
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
 	if kind:
@@ -295,12 +298,12 @@ func _fit_info() -> void:
 ## Something that would be written over the world, while a window is open: at its foot, for a while.
 func foot(text: String) -> void:
 	if kind and is_instance_valid(_info):
-		_info.text = text.replace("\n", ". ")
+		_info.text = Controls.plain(text.replace("\n", ". "))
 
 
 func _tell(text: String) -> void:
 	if text and is_instance_valid(_info):
-		_info.text = text
+		_info.text = Controls.plain(text)
 
 
 func _try(result: String) -> void:
@@ -343,7 +346,7 @@ static func describe(item: String) -> String:
 		text += ". Click to eat"
 		if _holdable(item):
 			text += ". Right click to hold"
-	if info.has("place"):
+	if info.has("place") and not info.has("piece"):
 		text += ". Click to take it in hand and place it"
 	if info.has("charm"):
 		text += ". Hang it on your rod, under Your rod"
@@ -470,7 +473,9 @@ func _pack_and(title: String, fill: Callable) -> void:
 		worn.add_theme_constant_override("h_separation", 5)
 		left.add_child(worn)
 		for t: String in Save.tools:
-			worn.add_child(_slot(t, 1, _take_tool.bind(t), 42.0))
+			var place := _slot(t, 1, _take_tool.bind(t), 42.0)
+			_tool_choices(place, Items.TOOLS[t].get("better", t))
+			worn.add_child(place)
 		var baskets := Save.count(AnimalHome.BASKET)
 		if baskets > 0:
 			worn.add_child(_slot(AnimalHome.BASKET, baskets, _on_pack_click.bind(AnimalHome.BASKET, baskets), 42.0))
@@ -482,7 +487,7 @@ func _pack_and(title: String, fill: Callable) -> void:
 	_hot_row(middle)
 	if kind == "pack":
 		var foot := UiKit.row(right)
-		for more: Array in [["Fish", "log"], ["Map", "map"], ["Rod", "rod"], ["Lighthouse", "goal"], ["Letters", "letters"]]:
+		for more: Array in [["Fish", "log"], ["Map", "map"], ["Rod", "rod"], ["What's next", "tree"], ["Letters", "letters"]]:
 			var b := UiKit.button(more[0])
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_size_override("font_size", 23)
@@ -505,6 +510,20 @@ func _on_pack_click(item: String, n: int) -> void:
 		close()
 
 
+## Right click on a tool in the pack: its colours, shapes or rods, without the key for it.
+func _tool_choices(place: Button, tool: String) -> void:
+	var page: String = {"rod": "rod", "brush": "paint", "paper_roller": "paper", "bucket": "sand", "hammer": "build"}.get(tool, "")
+	if page.is_empty():
+		return
+	place.mouse_entered.connect(func() -> void: _tell("%s. Click to take it in hand, right click for %s" % [Items.name_of(tool), {"rod": "your rods", "paint": "its colours", "paper": "its patterns", "sand": "its shapes", "build": "what to build"}[page]]))
+	place.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			get_viewport().set_input_as_handled()
+			if page != "rod":
+				world.me.hold(tool)
+			_open.call_deferred(page, 0))
+
+
 func _take_tool(gear: String) -> void:
 	if world.me.hold(Items.TOOLS[gear].get("better", gear)):
 		close()
@@ -513,11 +532,14 @@ func _take_tool(gear: String) -> void:
 # Windows
 
 func _recipes(col: VBoxContainer, station: String) -> void:
+	if Controls.block():
+		MakePage.fill(self, col, station)          # everything you can make, pieces of a house too
+		return
 	var list := _list(col)
 	# Planks first, that's what everybody comes here for. What an idea still has to open goes last.
 	var order: Array = range(Items.RECIPES.size()).filter(func(i: int) -> bool:
 		var r: Dictionary = Items.RECIPES[i]
-		return (r.at == station or station == "workbench" and r.at == "hand") and not (Items.is_gear(r.gives) and Save.tools.has(r.gives) or SubFittings.hidden(world, r.gives)))
+		return (r.at == station or station == "workbench" and r.at == "hand") and not (Items.is_gear(r.gives) and Save.tools.has(r.gives) or SubFittings.hidden(world, r.gives)) and Topics.recipe(world, r.gives))
 	var open := order.filter(func(i: int) -> bool: return Ideas.has(Ideas.for_recipe(Items.RECIPES[i].gives)))
 	var first := open.filter(func(i: int) -> bool: return Items.RECIPES[i].gives in _fresh_made) + open.filter(func(i: int) -> bool: return Items.RECIPES[i].gives == "plank")
 	for i: int in first + open.filter(func(i: int) -> bool: return not i in first):
@@ -603,11 +625,16 @@ func _station(col: VBoxContainer) -> void:
 	var p: Base.Piece = world.base.pieces[id]
 	var d := p.data
 	var list := _list(col)
+	var later := 0
 	for i in Items.RECIPES.size():
 		var recipe: Dictionary = Items.RECIPES[i]
-		if recipe.at == p.kind:
+		if recipe.at == p.kind and not Topics.dish(world, recipe):
+			later += 1
+		elif recipe.at == p.kind:
 			_recipe_row(list, recipe, "Start", func(times: int) -> void: _try(world.base.queue_up(id, i, times)), not DiveGear.TOOLS.has(recipe.gives), PowerWords.seconds(world.base.power, p, recipe))
 			TidyHands.keep_button(self, list, p, recipe)          # lets it go on by itself
+	if later > 0:
+		list.add_child(UiKit.label("More to cook once you have other things in your pack", 20, UiKit.INK.lightened(0.2), false))
 	var queue: Array = d.get("queue", [])
 	var boost: float = Power.KINDS.get(p.kind, {}).get("speed", 1.0)
 	if boost > 1.0 and Power.available():
@@ -722,7 +749,7 @@ func _planter() -> void:
 			close())
 		row.add_child(b)
 	if any:
-		_tell("Hold a seed, then look at loose earth and click to plant")
+		_tell("Take a seed in hand and look at loose earth to plant it")
 	else:
 		_tell("The shop has sea grapes and noodle kelp. Pearl barley grows wild where it's dark" if Ideas.has("sea_beds") and world.base.is_wet(p.pos + Garden.WET_OFFSET) else "Dive for glow bait first" if world.base.is_wet(p.pos + Garden.WET_OFFSET) else "Find seeds at the shop or pick flowers in the grass")
 
@@ -740,7 +767,7 @@ func _build() -> void:
 	_list(middle).add_child(grid)
 	var shown := Pieces.LIST.keys().filter(func(piece: String) -> bool:
 		return Pieces.LIST[piece].get("tab", "") == tab and (not ShipDock.is_dock(piece) or Shipyard.supported()) \
-			and world.neighbours.knows(piece) and world.cafe.need_shells(piece).is_empty())       # a restaurant brings its own one by one
+			and Topics.piece(world, piece) and world.neighbours.knows(piece) and world.cafe.need_shells(piece).is_empty())       # a restaurant brings its own one by one
 	# What you can build comes first, what still needs an idea or a plan after it.
 	var can := shown.filter(func(piece: String) -> bool: return Ideas.has(Ideas.for_piece(piece)) and world.isles.knows_plan(piece))
 	for piece: String in can + shown.filter(func(piece: String) -> bool: return not piece in can):
@@ -757,7 +784,7 @@ func _build() -> void:
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		if not _fresh.is_empty() and piece == _fresh[0]:
 			_bring_up.call_deferred(b, _scroll)
-			_info.text = info.get("about", info.name)
+			_info.text = Controls.plain(info.get("about", info.name))
 		var row := HBoxContainer.new()
 		row.set_anchors_preset(Control.PRESET_FULL_RECT)
 		row.offset_left = 8
@@ -791,7 +818,7 @@ func _build() -> void:
 		costs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(costs)
 		_costs(costs, info.cost, 24.0)
-		b.mouse_entered.connect(func() -> void: _info.text = info.get("about", info.name))
+		b.mouse_entered.connect(func() -> void: _info.text = Controls.plain(info.get("about", info.name)))
 		_draggable(b, "piece:" + piece)
 		b.pressed.connect(func() -> void:
 			world.me.hands.builder.choose(piece)
@@ -830,6 +857,8 @@ func _shop() -> void:
 	for item: String in Items.SEED_PRICES:
 		if not Ideas.has(Items.LIST.get(item, {}).get("idea", "")):
 			continue                    # saplings wait for their idea
+		if not Topics.seed(world, item):
+			continue
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(row)
@@ -902,26 +931,31 @@ func _ideas() -> void:
 	var positions := {}
 	var stripes := {}
 	var y := 0.0
+	world.deeds.look()                   # the first sale was a moment ago
 	# In a row nobody has bought anything in only its first card shows, and what the next
 	# steps talk about. A grey piece or recipe that leads here opens its whole row.
-	var asked := FurtherSteps.ideas(world)
+	var asked := ["cafe"] + world.deeds.ideas()
 	for branch: String in Ideas.BRANCHES:
 		if branch == "Power" and not Power.available():
+			continue
+		if branch != _idea_row and not Topics.branch(world, branch):
 			continue
 		var lanes := 0
 		if branch == _idea_row or Ideas.row_open(branch):
 			for key: String in Ideas.LIST:
 				var idea: Dictionary = Ideas.LIST[key]
-				if idea.branch != branch:
+				if idea.branch != branch or branch != _idea_row and not Topics.idea(world, key):
 					continue
 				var card: Vector2i = idea.card
 				positions[key] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(card) * IDEA_STEP
 				lanes = maxi(lanes, card.y + 1)
 		else:
-			var cards := Ideas.first_cards(branch, asked)
+			var cards := Ideas.first_cards(branch, asked) if Topics.everything() else Topics.cards(world, branch)
 			for i in cards.size():
 				positions[cards[i]] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(i, 0) * IDEA_STEP
 			lanes = mini(cards.size(), 1)
+			if cards.is_empty():
+				continue
 			_idea_more(tree, Vector2(IDEA_LEFT + IDEA_STEP.x * cards.size(), y + 4.0), branch, cards.size())
 		if lanes == 0:
 			continue
@@ -949,7 +983,7 @@ func _idea_more(tree: Control, at: Vector2, branch: String, shown: int) -> void:
 	var more := Ideas.LIST.values().filter(func(i: Dictionary) -> bool: return i.branch == branch).size() - shown
 	if more <= 0:
 		return
-	var words := UiKit.label("%d more once you have %s" % [more, "one of these" if shown > 1 else "this one"], 18, Color(UiKit.INK, 0.6), false)
+	var words := UiKit.label("%s once you have %s" % ["%d more" % more if Topics.everything() else "More", "one of these" if shown > 1 else "this one"], 18, Color(UiKit.INK, 0.6), false)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.position = at + Vector2(8, 0)
 	words.size = Vector2(IDEA_WIDTH - at.x - 16.0, IDEA_SIZE.y)
@@ -1076,7 +1110,7 @@ func _idea_hint(key: String) -> void:
 		var need := Ideas.needs(key)
 		var after: String = "  |  Needs " + Ideas.LIST[need].name if not Ideas.has(need) and not Ideas.has(key) else ""
 		hint = _as_many_as_fit(idea.get("about", ""), names, after)
-	_info.text = hint
+	_info.text = Controls.plain(hint)
 
 
 ## What it's for, what it opens and what comes first, on one line. A long list ends in "and 4 more",
@@ -1179,7 +1213,9 @@ func _draw_marks(chart: TextureRect) -> void:
 
 func _goal() -> void:
 	var g := world.goal
-	var col := _window("Lighthouse", "%d/4" % g.count())
+	var page := _window("Lighthouse", "%d/4" % g.count())
+	var col := _list(page)
+	col.add_theme_constant_override("separation", 10)
 	if g.burning:
 		col.add_child(UiKit.label("The light is burning. Ships can find the bay again.", 22, UiKit.INK, false))
 		col.add_child(UiKit.label("With more buyers, every fish sells for a tenth more.", 20, UiKit.SEA.darkened(0.4), false))
@@ -1212,7 +1248,7 @@ func _goal() -> void:
 			g.request_light.rpc_id(1)
 			close())
 		col.add_child(b)
-	FirstSteps.fill(col, world, icons)
+	TabPage.fill(self, page)
 
 
 ## Flowers to paint with, or to put in a pot.
@@ -1392,7 +1428,7 @@ func _ship_state(col: Control, ship: Ship) -> void:
 	inside.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inside.custom_minimum_size.x = 820
 	col.add_child(inside)
-	col.add_child(UiKit.label("Make fittings at a workbench. Look at the ship and click to put one in", 19, UiKit.INK.lightened(0.15), false))
+	col.add_child(UiKit.label("Make fittings at a workbench. Take one in hand and look at the ship to put it in", 19, UiKit.INK.lightened(0.15), false))
 
 
 func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionary, target: int, action: String, more := {}) -> void:

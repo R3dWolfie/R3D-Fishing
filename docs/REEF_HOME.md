@@ -1,12 +1,12 @@
 # A home on the sea floor
 
-Buy **Rooms under water** in **Ideas** for $60. The hammer's **Under water** tab has everything here.
+Buy **Rooms under water** in **Ideas** for $60. In your pack, **Under water** has everything here.
 
 ![A home of a dome, corridors and a tower on the Kelp Shelf](reef_home/home.webp)
 
 ## The first room
 
-Take the hammer, pick **Pod** and click on the water. That's all: it comes with a round door that faces you. Swim at the door and you're standing inside. Walk at it and you're swimming.
+Make a **Pod** in your pack, take it in your paws and right click on the water. That's all: it comes with a round door that faces you. Swim at the door and you're standing inside. Walk at it and you're swimming.
 
 ![The first pod, just off the pier](reef_home/first_pod.webp)
 ![Inside a pod with a bed and a window seat](reef_home/pod_in.webp)
@@ -27,13 +27,13 @@ There's always air in a room. While you hold one, a line in the middle says why 
 | Splash chute | Slides you out into the sea, and draws you back in | Rooms under water |
 | Big dome | A great hall, as wide as three pods | The big dome, $260 |
 | Bubble window | A soft seat for two out among the fish | A seat in the sea, $85 |
-| Fish feeder | Click to put food in, and fish come. Traps within 12 m fill twice as fast | A seat in the sea |
+| Fish feeder | Right click to put food in, and fish come. Traps within 12 m fill twice as fast | A seat in the sea |
 | Home lantern | A light on a line. The lights of a row run towards your door | The way home, $140 |
 | Bell line | A bell of air that rides to the surface and back, for two | The way home |
 
 Coral pots, kelp hedges and shell paths for round the house are in the **Garden** tab, with the idea **A garden outside** for $40.
 
-Pieces from the other tabs work down here too. A **hatch** in a room's floor is a pool for one swimmer, or a ladder when there's a room below. A **submarine pool** in a pod or a dome takes a submarine. A plain **door** between two rooms of glass is a round one. A pod right under the surface has a lid on top: look up and press **E**.
+Pieces from the other tabs work down here too. A **hatch** in a room's floor is a pool for one swimmer, or a ladder when there's a room below. A **submarine pool** in a pod or a dome takes a submarine. A plain **door** between two rooms of glass is a round one. A pod right under the surface has a lid on top: look up and right click.
 
 ![A splash chute](reef_home/chute.webp)
 ![Inside a dome](reef_home/dome_in.webp)

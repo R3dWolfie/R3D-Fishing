@@ -21,7 +21,7 @@ const PANTRY := {"flour": Color("f7efdf"), "chocolate": Color("6b3f2c"), "cocoa_
 const ITEMS := {
 	"wheat": {"name": "Wheat", "hold": true, "about": "Pour it into a hand mill and turn the stone for flour"},
 	"seed_wheat": {"name": "Wheat seeds", "crop": "wheat", "about": "Likes a dry bed. Golden in about half a day"},
-	"flour": {"name": "Flour", "hold": true, "about": "Click it into a mixing bowl"},
+	"flour": {"name": "Flour", "hold": true, "about": "Goes into a mixing bowl"},
 }
 const CROP_SPEC := {"name": "Wheat", "days": 0.45, "liking": "dry", "gives": {"wheat": 5, "seed_wheat": 1}}
 

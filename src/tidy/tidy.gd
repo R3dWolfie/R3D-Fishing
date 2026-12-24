@@ -923,6 +923,7 @@ func request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictiona
 	if p == null or who == null:
 		base._refund.rpc_id(peer, {}, "It's gone")
 		return
+	base.world.deeds.acted(peer)
 	if not _close(who, p) or not who.local and base.power.limited(peer, what, 0.12):
 		base._refund.rpc_id(peer, {}, "Come closer" if not _close(who, p) else "Give it a moment")
 		return

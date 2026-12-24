@@ -205,13 +205,13 @@ func hands(h: Hands, ship: Ship) -> void:
 				if not target.is_empty():
 					h.prompt = "LMB  Grab the %s" % target.name
 		"drill":
-			words = "LMB  Hold to drill"
+			words = "HIT  Hold to drill"
 			if not target.is_empty():
-				h.prompt = "LMB  Drill the %s" % target.name
+				h.prompt = "HIT  Drill the %s" % target.name
 			else:
 				var chart := _chart_here(from, dir)
 				if not chart.is_empty():
-					h.prompt = "LMB  Dig at the cross"
+					h.prompt = "HIT  Dig at the cross"
 		"bowl":
 			words = "LMB  Scoop  %d/%d" % [rig.fish.size(), BOWL_ROOM]
 			if not target.is_empty():
@@ -223,7 +223,7 @@ func hands(h: Hands, ship: Ship) -> void:
 		_cooldown = 0.3
 		_use.rpc_id(1, ship.id, "let_go", aim, "")
 		return
-	var go := Controls.held("reel") if tool == "drill" else Controls.tapped("reel")
+	var go := Controls.held("hit") if tool == "drill" else Controls.tapped("reel")
 	if go and _cooldown <= 0.0:
 		_cooldown = drill_every(ship) if tool == "drill" else 0.4
 		_use.rpc_id(1, ship.id, tool, aim, _chart_here(from, dir) if tool == "drill" and target.is_empty() else "")
@@ -663,7 +663,7 @@ func _carried(list: Array) -> void:
 		if good_fish(f) and Save.bowl_fish.size() < BOWL_ROOM:
 			Save.bowl_fish.append({"species": int(f.species), "weight": float(f.weight)})
 	Save.store(false)
-	yard.said.emit("Carrying %d fish. Click an aquarium to let them in" % Save.bowl_fish.size())
+	yard.said.emit("Carrying %d fish. Look at an aquarium to let them in" % Save.bowl_fish.size())
 
 
 ## Hands: a click on an aquarium or empty tank while carrying the bowl's fish.

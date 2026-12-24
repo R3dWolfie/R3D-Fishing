@@ -13,9 +13,9 @@ Three things to do for no reason at all. Each is learned in a moment, and each i
 | **Stump drum** | workbench, 3 wood and 1 rope |
 | **Nut guitar** | workbench, 2 planks and 1 rope |
 
-Hold one and hold the **left mouse button**: you play along with a song. Whoever plays close to you falls into the same song at the same beat, each instrument with its own part. One alone sounds sweet, four are a band.
+Hold one and hold the **right mouse button**: you play along with a song. Whoever plays close to you falls into the same song at the same beat, each instrument with its own part. One alone sounds sweet, four are a band.
 
-- **Right mouse** or **R** takes the next of the five songs: First light, Round the buoy, Slow tide, Barefoot and Sleepy starfish. Everybody in your band goes along.
+- **R** takes the next of the five songs: First light, Round the buoy, Slow tide, Barefoot and Sleepy starfish. Everybody in your band goes along.
 - Hold **Shift** while you play and look up or down to pick the notes yourself. They fit whatever is on.
 - It works standing, sitting on a bench or the edge of a pier, and on the deck of a ship. Not while you swim or steer.
 - **Slow tide** is a waltz. By a fire in the evening, or wherever somebody plays it, two people can [dance](../README.md#for-two) to it.
@@ -34,11 +34,11 @@ A **Paper kite** is made by hand from 2 note paper, 1 wood and 1 rope.
 
 ![Six paper kites: a manta, a round fish, a leaf, a moth, a moon and a duck](play/kites.webp)
 
-- **Right mouse** shows six shapes and six papers.
-- **Left mouse** lets it go. It climbs with the wind and flies by itself: low on a calm day, high in a good breeze, and a storm tugs at it. It needs open sky over you.
+- **R** shows six shapes and six papers.
+- **Right click** lets it go. It climbs with the wind and flies by itself: low on a calm day, high in a good breeze, and a storm tugs at it. It needs open sky over you.
 - **Move the mouse** and it swoops. Hold the left button to pull it higher.
-- The **wheel** lets string out and in. All the way in brings it down, and so does **X**.
-- **E** at a fence, a rail, a post, the winter tree or on the deck of a ship ties it there, and it keeps flying. Look at the knot and press **X** to take yours back. If somebody takes the post away, your kite comes home to you.
+- The **wheel** lets string out and in. All the way in brings it down, and so does the left button.
+- A right click at a fence, a rail, a post, the winter tree or on the deck of a ship ties it there, and it keeps flying. Look at the knot and hold the left button to take yours back. If somebody takes the post away, your kite comes home to you.
 
 Two kites close to each other curl round one another, and paper stars fall. For two who belong together they are hearts. At night each has a small lantern at the end of its tail.
 
@@ -46,7 +46,7 @@ Two kites close to each other curl round one another, and paper stars fall. For 
 
 ## Skipping stones
 
-Any stone will do. Click one in your pack to hold it, look low over the water, and hold the **left mouse button**. A ring fills round the middle of the screen. Let go when it's full.
+Any stone will do. Right click one in your pack to hold it, look low over the water, and hold the **right mouse button**. A ring fills round the middle of the screen. Let go when it's full.
 
 The flatter you look and the closer to the full ring, the more hops. Three are easy, seven are good, twelve are a day to remember. Sometimes a fish jumps where the stone went under, and once in a while somebody round throws it back.
 

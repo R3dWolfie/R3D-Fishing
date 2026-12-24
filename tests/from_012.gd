@@ -95,7 +95,7 @@ func _ready() -> void:
 	var roofs := b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "roof").size()
 	check(roofs == 6, "the roof is on the house of two storeys (%d)" % roofs)
 	print("  cables at the jar ", b.power.wire_count(first("spark_jar").id))
-	print("  steps ", FirstSteps.current(world), " further ", FurtherSteps.current(world))
+	print("  done ", DeedList.LIST.filter(func(one: Dictionary) -> bool: return DeedList.done(world, one.id)).map(func(one: Dictionary) -> String: return one.id))
 	if not folder.is_empty():
 		await _look()
 		finish()

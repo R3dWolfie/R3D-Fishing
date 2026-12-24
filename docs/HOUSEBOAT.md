@@ -7,8 +7,8 @@ A wide, slow wooden boat with a round belly and a flat deck. Build rooms on it, 
 ## Getting one
 
 1. Buy the **Willow** idea for $420 in the Sea row. It comes after the Acorn.
-2. Take the hammer, right click and open the **Docks** tab. The **Houseboat dock** goes on the water right beside a floor or the pier. Its jetties reach two cells out to sea and one to each side, so that water has to be open and deep enough.
-3. Look at the dock and press **E** to build the Willow: 46 planks, 10 rope, 16 fibre and 4 copper. It takes a little while to grow in its slip.
+2. Open your pack and make a dock, under **Sea**. The **Houseboat dock** goes on the water right beside a floor or the pier. Its jetties reach two cells out to sea and one to each side, so that water has to be open and deep enough.
+3. Look at the dock and right click to build the Willow: 46 planks, 10 rope, 16 fibre and 4 copper. It takes a little while to grow in its slip.
 
 ![The houseboat dock with the Willow tied up between its jetties](houseboat/dock.webp)
 
@@ -22,22 +22,22 @@ With rooms on deck the captain sits up a little taller, and while you steer, the
 
 ![From the wheel of a Willow with a full roof: the roofs see-through, the rooms below, the sea ahead](houseboat/helm.webp)
 
-Near its own dock, press **E** and it comes in by itself, turned round and ready to leave. Drifting in slowly by hand works too. Press **E** at a beach or a pier to step off.
+Near its own dock, right click and it comes in by itself, turned round and ready to leave. Drifting in slowly by hand works too. Right click at a beach or a pier to step off.
 
 ## Walking about
 
-Press **Space** to stand up. Walk anywhere on the deck: two steps up to the stern deck, out to the porch at the bow with its bench and flower boxes. Wherever the boat goes, you go with it, and turning or waves never throw you off. Run and hop to go over the low sides into the sea. Look at a seat on the porch or at the captain's barrel and press **E** to sit down again.
+Press **Space** to stand up. Walk anywhere on the deck: two steps up to the stern deck, out to the porch at the bow with its bench and flower boxes. Wherever the boat goes, you go with it, and turning or waves never throw you off. Run and hop to go over the low sides into the sea. Look at a seat on the porch or at the captain's barrel and right click to sit down again.
 
 ## Building rooms
 
-Hold the hammer while you stand on the deck and pick a piece with right click, as at home.
+Stand on the deck with a piece in your paws and right click, as at home.
 
 - **Walls, windows, round windows, glass walls, doors, half walls and rails** go on the lines of a little grid of the boat's own, two cells across and three along.
 - **Roofs and skylights** go on top. A roof needs a wall under it, or a roof next to it that has one.
 - **Furniture** from the Home and Garden tabs stands anywhere on the boards: beds, chairs, the sofa, tables, the clay stove, lamps, rugs, bookshelves, chests, flower pots and more. Small things go on tables.
 - The **fish clock** and the **season wreath** hang on a wall, from either side. **Fairy lights** hang between any two of your things, the lantern at the bow, the chimney and the rails, with the same keys as [ashore](PRESENTS.md#cosy-corners).
 
-Every piece costs what it costs at home and gives everything back when you take it away with **X**. The boat holds up to 48 pieces, a string of lights counts as one. A piece can't hang over the side, stand on the porch bench, or go through a wall or other furniture.
+Every piece costs what it costs at home and gives everything back when you take it away by holding the left button. The boat holds up to 48 pieces, a string of lights counts as one. A piece can't hang over the side, stand on the porch bench, or go through a wall or other furniture.
 
 Some things stay ashore: an open fire would burn the deck, so no campfires or kilns (a clay stove is safe), and nothing that needs the ground or the sea under it, like planters, rain barrels, fish traps and trees. Point at the deck with one of those and it says why. The [Coconut](COCONUT.md) does carry planters.
 
@@ -47,12 +47,12 @@ Some things stay ashore: an open fire would burn the deck, so no campfires or ki
 
 Everything you build works as it does at home.
 
-- **Doors** open and close with **E**. Walls and closed doors stop you, open doors let you through.
-- **Lamps** light up and go out with **E**, and the stove's fire too. With wood or charcoal in it the stove cooks, as at home, and an oven bakes.
+- **Doors** open and close with a right click. Walls and closed doors stop you, open doors let you through.
+- **Lamps** light up and go out with a right click, and the stove's fire too. With wood or charcoal in it the stove cooks, as at home, and an oven bakes.
 - **Chests** keep their things, wherever the boat goes.
-- **Chairs, stools, sofas and benches**: look and press **E** to sit, and **Space** to get up.
+- **Chairs, stools, sofas and benches**: look and right click to sit, and **Space** to get up.
 - Lamps, signs and chimes hang straight when she leans, and the wind gets to them out on deck, less so under a roof. Clocks go, the swing and the hammock sway with whoever sits in them, the kettle steams.
-- **Beds**: by day, **E** makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed. Under a roof, with lamps, seats, rugs, plants and a window near it, the bed is cosy and you wake up well rested, as at home ([cosy rooms](walls/README.md#cosy-rooms)).
+- **Beds**: by day, a right click makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed. Under a roof, with lamps, seats, rugs, plants and a window near it, the bed is cosy and you wake up well rested, as at home ([cosy rooms](walls/README.md#cosy-rooms)).
 - Rain and snow stay outside: none falls inside a roofed room, however the boat turns or rocks, and you stay dry under the roof, out of the wind too.
 
 ![The bed in the back room, under its own round window](houseboat/bedroom.webp)

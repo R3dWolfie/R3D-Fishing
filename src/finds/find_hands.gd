@@ -57,8 +57,11 @@ func run() -> bool:
 	if p.held == "bucket" and _dig(sea):
 		return true
 	var id := sea.views.hovered(p)
-	if id >= 0 and _at_find(sea, p, id):
-		return true
+	if id >= 0:
+		if _at_find(sea, p, id):
+			return true
+		if not hands.prompt.is_empty():
+			return false                     # what's down there comes before lowering another one
 	if p.held == "item" and item in FindData.KITS:
 		return _deploy(sea, p, item)
 	return false
@@ -101,9 +104,9 @@ func _dig(sea: SeaFinds) -> bool:
 	if not sea.near(hands.player, at, SeaFinds.ARMS, 0.94):
 		return false
 	digging = true
-	hands.prompt = "LMB  Dig here"
-	hands.keys = "LMB  Hold to dig"
-	if Controls.held("reel") and _again <= 0.0:
+	hands.prompt = "HIT  Dig here"
+	hands.keys = "HIT  Hold to dig"
+	if Controls.held("hit") and _again <= 0.0:
 		_again = 0.57
 		hands.player.swing()
 		Sfx.play("brush", -8.0, 0.74)

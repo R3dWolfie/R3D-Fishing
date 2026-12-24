@@ -437,10 +437,10 @@ func _take_back() -> void:
 	await wait(0.15)
 	await tap("take_down")
 	await wait(0.25)
-	check(_room("stool") == null and Save.count("plank") == 1, "and the stool, plank and all")
+	check(_room("stool") == null and Save.count("plank") + PieceItems.count("stool") == 1, "and the stool, plank and all")
 	yard.order(ship.id, "unroom", {"piece": stool.id})
 	await wait(0.25)
-	check(Save.count("plank") == 1, "asking twice gives nothing twice")
+	check(Save.count("plank") + PieceItems.count("stool") == 1, "asking twice gives nothing twice")
 
 
 func _sail_and_dock() -> void:

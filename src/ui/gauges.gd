@@ -121,9 +121,9 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 	draw_circle(tail, 7.0, Color("465b70"), true, -1.0, true)
 	if fight.stamina > 0.0:
 		draw_arc(tail, 6.8, -PI / 2.0, -PI / 2.0 + TAU * fight.stamina, 24, Color("c2e5d8"), 3.0, true)
-	var keys := Controls.say("LMB  Reel    RMB  Lift    Wheel  Drag") if fight.mode != 0 else Controls.say("LMB  Reel")
+	var keys := Controls.say("LMB  Reel    LIFT  Lift    Wheel  Drag") if fight.mode != 0 else Controls.say("LMB  Reel")
 	if a.can_scoop():
-		keys = Controls.say("E  Scoop    LMB  Scoop")
+		keys = Controls.say("LMB  Scoop" if Controls.block() else "E  Scoop    LMB  Scoop")
 	_text(at + Vector2(-230, 43), keys, 19, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 460)
 	if Settings.now.tips and Save.tally.get("caught", 0) < 4 and fight.mode != 0 and not a.can_scoop():
 		var tip := "Lift, then reel as you lower the rod"
@@ -151,7 +151,7 @@ func _compass(at: Vector2, me: Player) -> void:
 		ship = hud.world.shipyard.left_out(me)
 	if ship != null and ship.rider(me.id) < 0:
 		marks.append([ship.global_position, Color("f3c98d")])
-	if hud.steps.wants_shop():
+	if hud.world.deeds.is_done("fish") and not hud.world.deeds.is_done("sell") and Settings.now.tips:
 		marks.append([Scenery.SHOP, UiKit.FOAM])
 	var door := hud.world.base.reef.mark(me)
 	if door.is_finite():

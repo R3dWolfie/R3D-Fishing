@@ -616,7 +616,7 @@ func answer(index: int) -> void:
 	match action:
 		"hat":
 			var hat: String = pet.record.get("hat", "")
-			var tip := "Hold a pet hat and click your pet" if hat.is_empty() else Controls.say("X  Take off the %s" % Items.name_of(hat).to_lower())
+			var tip := "Hold a pet hat and look at your pet" if hat.is_empty() else Controls.say("X  Take off the %s" % Items.name_of(hat).to_lower())
 			world.me.hands._say(tip)
 		"name":
 			naming = key

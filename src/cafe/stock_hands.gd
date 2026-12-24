@@ -76,7 +76,7 @@ func _good(h: Hands, boat: Dictionary, at: int) -> void:
 		h.prompt += "\nA pinch over plates on the pass: a heart more"
 	elif short_of(boat.place).has(row.id):
 		h.prompt += "\nYour kitchen is short of this"
-	h.keys = "%d left    Hold E for more" % row.n if int(row.n) > 1 else "The last one"
+	h.keys = "%d left    Hold E  More of them" % row.n if int(row.n) > 1 else "The last one"
 	if _again(h, "good%d" % at):
 		_exchange(boat.place, "take", "market", row.item, at)
 

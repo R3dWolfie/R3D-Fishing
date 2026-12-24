@@ -51,6 +51,7 @@ static func aboard(hands: Hands) -> bool:
 	var look := (space.basis * (player.look_basis() * Vector3.FORWARD)).normalized()
 	var hit: Array = player.world.shipyard.things.nearer(player, ship, ship.cabin.aimed(from, look, ARM))
 	var room: Cabin.Room = ship.cabin.rooms.get(hit[0])
+	hands.apart.room(ship, room, player.get_physics_process_delta_time())
 	if player.world.cafe.hands.aboard(hands, ship):       # guests, their tables and their orders come first
 		_hide()
 		return true
@@ -101,6 +102,7 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 		if aimed == null:
 			hands._say("Look at the piece you want gone")
 		else:
+			PieceItems.await_back(aimed.kind)
 			yard.order(ship.id, "unroom", {"piece": aimed.id})
 			player.swing()
 			if aimed.kind in Pieces.OLD:
@@ -126,7 +128,9 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 		player.swing()
 		var why: String = _plan.why
 		if why.is_empty():
-			why = yard.buy(ship.id, "room", Base.price(kind, 0), {"kind": kind, "slot": _plan.slot, "pos": _plan.pos, "yaw": _plan.yaw})
+			why = PieceItems.pay_with(kind, yard.buy.bind(ship.id, "room", Base.price(kind, 0), {"kind": kind, "slot": _plan.slot, "pos": _plan.pos, "yaw": _plan.yaw}))
+			if why.is_empty() and player.held == "item":
+				PieceItems.used_up(player, kind)
 		if not why.is_empty():
 			hands._say(why)
 			Sfx.play("tick", -4.0, 0.6)

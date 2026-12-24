@@ -1,6 +1,6 @@
 # Diving with friends
 
-Open **Ideas → Gear** to learn the diving recipes. Once you make a piece of gear, find it in the tool row in your pack. Click its picture to take it in hand, or put it on your hotbar. The goggles, snorkel, head lamp, suit and watch go on when you make them. Hold one and click to take it off or put it back on.
+Open **Ideas → Gear** to learn the diving recipes. Once you make a piece of gear, find it in the tool row in your pack. Click its picture to take it in hand, or put it on your hotbar. The goggles, snorkel, head lamp, suit and watch go on when you make them. Hold one and right click to take it off or put it back on.
 
 ![An otter in brass-rimmed goggles beside a rabbit with a coral snorkel](diving/goggles.webp)
 
@@ -9,8 +9,8 @@ Open **Ideas → Gear** to learn the diving recipes. Once you make a piece of ge
 | Goggles and snorkel | $35 | Make both at a workbench |
 | Deep walking | $95 | Make a weight belt and home line at a workbench and a watch at the printer |
 | Little lights | $70 | Make a head lamp at a workbench and a glow suit at the sewing table |
-| Sea scooter | $240 | Make the scooter at a workbench and find the stand under **Power** on the hammer |
-| Air on the way | $130 | Make bottles at a workbench and find the bell under **Home** on the hammer |
+| Sea scooter | $240 | Make the scooter at a workbench and find the stand under **Power** in your pack |
+| Air on the way | $130 | Make bottles at a workbench and find the bell under **Home** in your pack |
 
 Make a **swim ring** at a workbench without buying an idea. The Gear page has flippers, and better tanks, hand lamps, suits and foraging nets.
 
@@ -18,7 +18,7 @@ Make a **swim ring** at a workbench without buying an idea. The Gear page has fl
 
 The **dive mask** clears the haze in water. Nearby ore, kelp and other finds catch a little glint. The **snorkel** lets you breathe with your eyes just underwater as long as its tip reaches air. The cork shuts it when you dive deeper.
 
-Hold a **home line**, look at a boat, pier, floor or pod, and click to clip it there. The line follows your path around corners. At around half air you feel a little tug. Follow the thread back and look at the clip and press **E** to take it with you. It moves with a boat. The line is for one outing, so clip it in again after coming back to a world.
+Hold a **home line**, look at a boat, pier, floor or pod, and right click to clip it there. The line follows your path around corners. At around half air you feel a little tug. Follow the thread back and look at the clip and right click to take it with you. It moves with a boat. The line is for one outing, so clip it in again after coming back to a world.
 
 Look down at your left paw with the **dive watch** on. It shows metres below the sea, seconds of air and the direction to the next bend in your line. Without a line it points towards the home pier.
 
@@ -34,8 +34,8 @@ The line above it says how long an easy swim to the nearest air takes: "24 s up"
 
 ## Swim, scoot or walk
 
-- Hold **left mouse** with the **sea scooter** to be pulled where you look. Press **F** for the lamp in its snout. Ease off the throttle and press **R** a few times to wind the spring. At home, hold **E** while looking at the stand with the scooter in hand. It winds by hand, and faster with sparks.
-- Hold the **weight belt** and click to fill it. You sink and can walk or run along the floor. **Space** makes a slow jump. Click again to empty it and float back up.
+- Hold the **right mouse button** with the **sea scooter** to be pulled where you look. Press **F** for the lamp in its snout. Ease off the throttle and press **R** a few times to wind the spring. At home, hold the **right mouse button** while looking at the stand with the scooter in hand. It winds by hand, and faster with sparks.
+- Hold the **weight belt** and right click to fill it. You sink and can walk or run along the floor. **Space** makes a slow jump. Click again to empty it and float back up.
 - Press **F** with the **head lamp** on to keep both paws free. Your **glow suit** shines in the colour of your markings, which helps friends spot you in a group.
 - Tap **Shift** as you swim for a little extra kick. Leave about a second between taps to get a ring of bubbles and a stronger kick. Press **Ctrl** with left or right to roll. Hold **Space** as you swim up quickly to jump through the surface. Aim down when jumping off the pier or stepping out of a boat into water for a quieter, deeper entry.
 
@@ -54,16 +54,16 @@ In code: `world.air.put("my_key", foot, height, reach, SeaAir.MAKER, "to the Haz
 
 ## Stop for air
 
-Hold an **air bottle** underwater and click for a breath. Aim it at a friend within reach and click to give them the breath instead. Each bottle is used once.
+Hold an **air bottle** underwater and click for a breath. Aim it at a friend within reach and right click to give them the breath instead. Each bottle is used once.
 
-Build an **air bell** on a flat spot under at least two metres of water. Look at it and press **E** to sit on the bench. Two divers can share the air. **E**, **Space** or moving lets you leave. The bell fills slowly on its own, faster with sparks beside it. In the reef, move close to a bubble coral when it bubbles for a small breath. A bell works at any depth, also on the floor of the Well. There the [lanterns](MAP.md#the-well) carry air too.
+Build an **air bell** on a flat spot under at least two metres of water. Look at it and right click to sit on the bench. Two divers can share the air. A right click, **Space** or moving lets you leave. The bell fills slowly on its own, faster with sparks beside it. In the reef, move close to a bubble coral when it bubbles for a small breath. A bell works at any depth, also on the floor of the Well. There the [lanterns](MAP.md#the-well) carry air too.
 
 ![Two divers rest in a round brass and glass air bell](diving/bell.webp)
 ![A head lamp, glow suit and bottle underwater](diving/lights.webp)
 
 ## Take a float
 
-Hold the **swim ring** near the surface and click to put it on. Right click to choose duck, frog, seal or swan. Paddle a little or look up and drift. Switch to your rod to fish from it. A friend in the water can look at the ring and press **E** to hold on. Press **Ctrl** to slip out of the ring and dive.
+Hold the **swim ring** near the surface and right click to put it on. Press **R** to choose duck, frog, seal or swan. Paddle a little or look up and drift. Switch to your rod to fish from it. A friend in the water can look at the ring and right click to hold on. Press **Ctrl** to slip out of the ring and dive.
 
 ![A lion fishes from a duck ring while a cat holds on at sunset](diving/ring.webp)
 

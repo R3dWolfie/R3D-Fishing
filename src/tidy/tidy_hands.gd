@@ -32,6 +32,8 @@ static func tick(h: Hands, keys: String) -> String:
 	if now >= _next or now < _next - LOOK_EVERY:
 		_next = now + LOOK_EVERY
 		_count = Tidy.held(Tidy.planned(Tidy.plan(player.world.base, player.global_position, Tidy.spare())))
+	if Controls.block():
+		return keys                    # there's a button for it in the pack
 	if _count <= 0 or player.angler.state != Angler.State.IDLE or player.building():
 		return keys
 	return keys + ("    " if keys else "") + "P  Put %d thing%s away" % [_count, "" if _count == 1 else "s"]
@@ -196,7 +198,7 @@ static func line(h: Hands) -> void:
 		_from = aimed
 		Sfx.play("click", -6.0)
 	else:
-		var no := tidy.hang(_from, aimed)
+		var no := PieceItems.pay_with(TidyData.LINE, tidy.hang.bind(_from, aimed))
 		if no:
 			h._say(no)
 			Sfx.play("tick", -4.0, 0.6)

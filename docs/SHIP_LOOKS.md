@@ -1,6 +1,6 @@
 # Ship looks
 
-Every Acorn and Walnut can look like your own. Bring the ship into its dock, look at the dock and press **E**, then open the **Looks** tab. The ship turns slowly on the left while you choose, and every change shows on the real ship straight away, for everyone in the world.
+Every Acorn and Walnut can look like your own. Bring the ship into its dock, look at the dock and right click, then open the **Looks** tab. The ship turns slowly on the left while you choose, and every change shows on the real ship straight away, for everyone in the world.
 
 ![Nine Acorns, each dressed its own way, on the water](shiplooks/fleet.webp)
 

@@ -14,10 +14,10 @@ const CLOTHES := {
 	"bee_boots": {"name": "Bee boots", "slot": "feet", "trophy": TROPHY, "dye": 35},
 }
 const TROPHIES := {
-	"bee_keeper": {"name": "Dressed for the bees", "about": "Sew a bee suit at the sewing table", "count": "bee_suit", "goal": 1},
+	"bee_keeper": {"name": "A bee suit", "about": "Sew a bee suit at the sewing table", "count": "bee_suit", "goal": 1},
 }
 const ITEMS := {
-	"bee_suit_folded": {"name": "Bee suit", "hold": true, "about": "Hold it and left click to put it on. It stays in your wardrobe"},
+	"bee_suit_folded": {"name": "Bee suit", "hold": true, "about": "Take it in hand to put it on. It stays in your wardrobe"},
 }
 ## Appended after every other recipe, so older recipe numbers keep their meaning.
 const RECIPES := [

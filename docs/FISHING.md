@@ -1,12 +1,12 @@
 # Fishing and gear
 
-Hold left mouse to set cast power, then release. With the float in the water, roll the wheel to set the hook depth. Click when the float dips. Deeper fish need more line, and some still need glow bait from the seabed.
+Hold right mouse button to set cast power, then release. With the float in the water, roll the wheel to set the hook depth. Click when the float dips. Deeper fish need more line, and some still need glow bait from the seabed.
 
-While a fish is on, the wheel gives seven drag settings. A loose drag lets line out with a fast click. Tighten it to tire the fish faster and watch the warm end of the tension bar. Look across the run to pull the fish the other way. Hold right mouse to lift the rod, then reel while lowering it. Lift against a dive, give a jumping fish slack, and give the rod a quick lift if the fish sits on the bottom.
+While a fish is on, the wheel gives seven drag settings. A loose drag lets line out with a fast click. Tighten it to tire the fish faster and watch the warm end of the tension bar. Look across the run to pull the fish the other way. Hold the left button to lift the rod, then reel while lowering it. Lift against a dive, give a jumping fish slack, and give the rod a quick lift if the fish sits on the bottom.
 
-The ring beside the bar empties as the fish tires. After a last run it passes close to you. Press **E** or click to scoop it. A nearby friend can look at it and press **E** for you. Miss and the fish makes another pass. A clean first scoop adds a little to the sale price, or counts twice towards Bloomwood’s growth.
+The ring beside the bar empties as the fish tires. After a last run it passes close to you. Right click or right click to scoop it. A nearby friend can look at it and right click for you. Miss and the fish makes another pass. A clean first scoop adds a little to the sale price, or counts twice towards Bloomwood’s growth.
 
-**Settings → Game → Fishing** has Relaxed, Normal and Tricky. In Relaxed, left mouse can reel and scoop on its own. **Tap to reel** under Comfort lets a click start winding and a second click stop it.
+**Settings → Game → Fishing** has Relaxed, Normal and Tricky. In Relaxed, right mouse button can reel and scoop on its own. **Tap instead of hold** under Comfort lets a click start winding and a second click stop it.
 
 ## The hook glass
 
@@ -43,7 +43,7 @@ A **fish trap** ($35, in the Garden row of Ideas) catches small fish by itself: 
 
 ## The fish log and the wish of the day
 
-**Tab → Fish** lists every kind. It says where each one lives, in words for the ones that only live in caves, by an island or on the star festival night, which ones bite more in their season, and what a kind you've caught cooks into. With friends in the world it also shows the bay record for each kind: the heaviest anyone has landed there. Beat someone else's record and everybody hears about it.
+**Fish** in your pack lists every kind. It says where each one lives, in words for the ones that only live in caves, by an island or on the star festival night, which ones bite more in their season, and what a kind you've caught cooks into. With friends in the world it also shows the bay record for each kind: the heaviest anyone has landed there. Beat someone else's record and everybody hears about it.
 
 [Today's fish](BAY.md#todays-fish) is the one kind everybody asks for: the shop pays half again for it, the contest board wants it, and it gets a star on your menu. The shop window shows which, with what it pays and where to look, and the catch card and the fish log mark it. In the first days it's one from near the pier, later it follows the seasons, with an island's fish now and then. It takes a hook a little sooner than others, and it's the same for everyone in a world.
 
@@ -53,7 +53,7 @@ While the lighthouse burns, ships find the bay again and every fish sells for a 
 
 Open **Ideas → Gear** at the shop for Tackle, Diving and Life upgrades. Flippers, bigger packs, axes and pickaxes are sold here and nowhere else. Later steps need materials as well as money. The line has four steps after the first 15 m: 35 m for $80, 65 m for $320, 83 m for $900 and 95 m for $1,800, which reaches every fish there is. The tackle box sets how many fish you can bring back. The foraging net holds glow bait until you surface. A dive suit keeps the cold from slowing you down in deep water. Tanks and gear you made before keep what they could do. Whoever paid more for a line or a first tool in an older version gets the difference back once.
 
-Make reusable lures at a workbench, lathe or printer. With the rod in hand and the line in, open **Bait** with right mouse. The cards show the fish, depths or times each lure favours. Lures can be used with glow bait.
+Make reusable lures at a workbench, lathe or printer. With the rod in hand and the line in, open **Bait** with **R**. The cards show the fish, depths or times each lure favours. Lures can be used with glow bait.
 
 Fish mods can supply a `stamina` multiplier and a `habits` list. The moves are `rest`, `run`, `left`, `right`, `dive`, `sulk`, `circle`, `shake` and `jump`. Repeating a move in the list makes it more likely. Fish also use their existing strength, speed and weight.
 

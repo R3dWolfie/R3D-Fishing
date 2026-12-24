@@ -14,7 +14,7 @@ Every other morning it swims on, slowly, and is there before evening. It rests a
 
 ## On its back
 
-Look at it from the water or from a boat and press **E** to climb on. **Space** hops off over the edge. You stand, walk, fish, eat, wave and hug as on a deck, also while it swims.
+Look at it from the water or from a boat and right click to climb on. **Space** hops off over the edge. You stand, walk, fish, eat, wave and hug as on a deck, also while it swims.
 
 - **The puddle** is warm. Sit in it for a moment and you're warm right through and well rested.
 - **The apple tree** has four honey apples a day.
@@ -27,7 +27,7 @@ Look at it from the water or from a boat and press **E** to climb on. **Space** 
 
 ## Vegetables
 
-It likes them. Hold one out at its mouth and press **E**: from the water, from a boat, or over its nose when you stand on its head. Everybody's vegetables count together.
+It likes them. Hold one out at its mouth and right click: from the water, from a boat, or over its nose when you stand on its head. Everybody's vegetables count together.
 
 | Vegetables | What it does |
 |---|---|
@@ -38,7 +38,7 @@ It takes carrots, peas, potatoes, tomatoes, pumpkins, sweetcorn, radishes, kale 
 
 ## On its head
 
-Walk over its neck, press **E** and steer with the keys of a ship. It goes where you like, slowly, right up to your own pier. When you get up it stays there for a day. Then it swims back to its round by itself.
+Walk over its neck, right click and steer with the keys of a ship. It goes where you like, slowly, right up to your own pier. When you get up it stays there for a day. Then it swims back to its round by itself.
 
 ![Somebody steers](crumpet/head.webp)
 

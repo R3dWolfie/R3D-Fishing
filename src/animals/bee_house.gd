@@ -4,7 +4,7 @@ class_name BeeHouse
 
 const KIND := "bee_house"
 const PIECE := {"name": "Bee house", "tab": "Garden", "slot": "free", "size": Vector3(1.04, 1.25, 1.14),
-	"cost": {"plank": 10, "fibre": 4, "copper": 1}, "dry": true, "about": "Holds five combs. Click it with planks to add a box"}
+	"cost": {"plank": 10, "fibre": 4, "copper": 1}, "dry": true, "about": "Holds five combs. With a hammer in hand you can add boxes"}
 const COMBS := 5
 const PER_BOX := 2
 const MAX_BOXES := 3

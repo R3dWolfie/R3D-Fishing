@@ -143,7 +143,7 @@ func _place_box() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or not Net.active:
 		return
-	if event.is_action_pressed("menu") or (event.is_action_pressed("interact") and Time.get_ticks_msec() - _opened > 160):
+	if event.is_action_pressed("menu") or ((event.is_action_pressed("interact") or Controls.block() and (event.is_action_pressed("log") or event.is_action_pressed("friends"))) and Time.get_ticks_msec() - _opened > 160):
 		_close()
 		get_viewport().set_input_as_handled()
 		return

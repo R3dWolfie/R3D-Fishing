@@ -226,10 +226,10 @@ func _answer(receipt: int, why: String, got: Dictionary) -> void:
 	_pending.erase(receipt)
 	if not why.is_empty():
 		if not paid.is_empty():
-			Save.give(paid)
+			Save.give(PieceItems.refused(paid))
 		said.emit(why)
 	if not got.is_empty() and _good_items(got, 26):
-		Save.give(got)
+		Save.give(PieceItems.came(got))
 
 
 static func _good_items(value: Variant, slots: int, allow_missing := false) -> bool:
@@ -282,6 +282,8 @@ func _request(id: int, action: String, data: Dictionary, receipt: int) -> void:
 		_result(peer, receipt, "Give it a moment" if receipt > 0 else "")
 		return
 	_cooldowns[peer] = _time + 0.16
+	if action in ["build", "place"]:
+		world.deeds.acted(peer)
 	match action:
 		"place":
 			_place(peer, player, receipt, data)
@@ -995,7 +997,7 @@ func _host_tick(ship: Ship, delta: float, i_drive: bool, send: bool) -> void:
 				_hold(ship, dock)
 				for who: Player in world.players.values():
 					if near(who, ShipDock.control_at(dock), 14.0):
-						_result(who.id, 0, "The %s is ready. Look at it and press E" % ship.title)
+						_result(who.id, 0, "The %s is ready. Go and climb in" % ship.title)
 			else:
 				_release(ship)
 	elif ship.berth in [Ship.Berth.RISING, Ship.Berth.LOWERING]:

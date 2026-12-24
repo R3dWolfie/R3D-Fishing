@@ -41,6 +41,7 @@ const ROWS := [
 	{"key": "quiet_away", "page": "Sound", "name": "Quiet in the background", "kind": "toggle", "base": false, "about": "Silent while you're in another window. Voices too"},
 	{"key": "speaker", "page": "Sound", "name": "Play sound on", "kind": "choice", "base": "Default", "options": [], "about": "Speakers or headphones"},
 	# Controls
+	{"key": "key_set", "page": "Controls", "name": "Keys", "kind": "choice", "base": "block", "options": KeySets.SETS, "about": "Block game: right click uses and places, left click hits and takes away, E opens your pack. Classic: the keys from before 0.16"},
 	{"key": "sensitivity", "page": "Controls", "name": "Mouse speed", "kind": "slider", "base": 0.5, "low": 0.0, "high": 1.5, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "How far you turn when the mouse moves"},
 	{"key": "invert", "page": "Controls", "name": "Up is down", "kind": "toggle", "base": false, "about": "Turns looking up and down around"},
 	{"key": "wheel_flip", "page": "Controls", "name": "Turn the wheel around", "kind": "toggle", "base": false, "about": "Scrolling up lets line out instead of taking it in"},
@@ -52,6 +53,8 @@ const ROWS := [
 	{"key": "updates", "page": "Game", "name": "New versions", "kind": "choice", "base": 0, "options": [["By themselves", 0], ["Ask me first", 1], ["Never", 2]], "about": "Fetched while you're on the title screen, ready the next time you start"},
 	{"key": "compass", "page": "Game", "name": "Compass", "kind": "toggle", "base": true, "about": "The strip at the top, with marks for home, the lighthouse and your ship"},
 	{"key": "places", "page": "Game", "name": "Names of places", "kind": "toggle", "base": true, "about": "Shows where you are when you arrive"},
+	{"key": "show_all", "page": "Game", "name": "Show everything", "kind": "toggle", "base": false, "about": "Farming, cooking, sparks and the rest are in the lists from the start, not only once something leads there"},
+	{"key": "drawings", "page": "Game", "name": "Draw what happens", "kind": "toggle", "base": true, "about": "First times are drawn into your book, with whoever is there"},
 	{"key": "tips", "page": "Game", "name": "Tips", "kind": "toggle", "base": true, "about": "Little hints for new things"},
 	{"key": "build_help", "page": "Game", "name": "Key hints", "kind": "toggle", "base": true, "about": "The line above your tools that says which key does what"},
 	{"key": "crosshair", "page": "Game", "name": "Middle of the screen", "kind": "choice", "base": 1, "options": [["Nothing", 0], ["Dot", 1], ["Big dot", 2], ["Ring", 3], ["Cross", 4]], "about": "What shows where you're looking"},
@@ -64,7 +67,7 @@ const ROWS := [
 	{"key": "plates", "page": "Comfort", "name": "Dark boxes behind text", "kind": "toggle", "base": false, "about": "Makes prompts and messages easier to read over bright places"},
 	{"key": "captions", "page": "Comfort", "name": "Captions for sounds", "kind": "toggle", "base": false, "about": "Writes down sounds that matter, like a bite or a straining line"},
 	{"key": "sprint_tap", "page": "Comfort", "name": "Tap to run", "kind": "toggle", "base": false, "about": "Tap the run key once instead of holding it"},
-	{"key": "reel_tap", "page": "Comfort", "name": "Tap to reel", "kind": "toggle", "base": false, "about": "While a fish is on: click to start reeling, click again to stop"},
+	{"key": "reel_tap", "page": "Comfort", "name": "Tap instead of hold", "kind": "toggle", "base": false, "about": "Click once to start reeling or taking something apart, and once more to stop"},
 	# Online
 	{"key": "voice_mode", "page": "Online", "name": "Talking", "kind": "choice", "base": 1, "options": [["Off", 0], ["While I hold the key", 1], ["Always on", 2]], "about": "Your microphone is only opened when you use it. Off also silences others"},
 	{"key": "mic", "page": "Online", "name": "Microphone", "kind": "choice", "base": "Default", "options": [], "about": "Which one to use"},
@@ -73,6 +76,7 @@ const ROWS := [
 	{"key": "chat", "page": "Online", "name": "Chat", "kind": "toggle", "base": true, "about": "What people write, in the corner"},
 	{"key": "bubbles", "page": "Online", "name": "Words over heads", "kind": "toggle", "base": true, "about": "What people write also shows above them"},
 	{"key": "close", "page": "Online", "name": "Sweet gestures", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may ask you to hold paws, dance, lean on you or kiss your cheek. Nothing happens until you say yes"},
+	{"key": "letters", "page": "Online", "name": "Letters", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may write you letters. The others never reach you"},
 	{"key": "names", "page": "Online", "name": "Names over heads", "kind": "toggle", "base": true, "about": "Who is who"},
 	{"key": "hide_addresses", "page": "Online", "name": "Hide addresses", "kind": "toggle", "base": false, "about": "For streaming and recording: never shows your address or a server's"},
 ]
@@ -86,6 +90,8 @@ const LOOKS := {
 
 var now := {}
 var keys := {}                   # action -> list of keys, only where they differ from the start
+var block_keys := {}             # the same for the other set, see KeySets
+var ask_keys := false            # somebody who knew the old keys has the new ones for the first time
 var people := {}                 # name -> how loud they are for us
 var path := "user://settings.json"
 var fresh := false               # no file yet: take what an older save had
@@ -108,6 +114,11 @@ func _enter_tree() -> void:
 		if arg.begins_with("--save="):
 			path = arg.trim_prefix("--save=").get_basename() + "_settings.json"
 	_read()
+	var forced := OS.get_environment("R3D_KEYS")          # tests say which set they press
+	if forced in ["block", "classic"]:
+		now.key_set = forced
+		now.show_all = forced == "classic"          # as it was for whoever has the old keys
+		ask_keys = false
 
 
 func _ready() -> void:
@@ -206,10 +217,11 @@ func put(key: String, value: Variant) -> void:
 
 func reset(page: String) -> void:
 	for r: Dictionary in ROWS:
-		if r.page == page:
+		if r.page == page and r.key != "key_set":          # which set is a choice, not a mess to clean up
 			put(r.key, r.base)
 	if page == "Controls":
 		keys.clear()
+		block_keys.clear()
 		Controls.bind_all()
 		changed.emit("keys")
 		_left = 0.5
@@ -265,14 +277,56 @@ func _read() -> void:
 			now[key] = _fit(key, data[key])
 	if not data.has("sway") and data.get("bob", true) == false:
 		now.sway = 0.0
-	if data.get("keys") is Dictionary:
-		for action: Variant in data.keys:
-			if action is String and data.keys[action] is Array:
-				keys[action] = data.keys[action].filter(func(k: Variant) -> bool: return k is String)
+	keys = _bindings(data.get("keys"))
+	block_keys = _bindings(data.get("block_keys"))
+	if not data.has("key_set"):
+		_bring_keys()
 	if data.get("people") is Dictionary:
 		for who: Variant in data.people:
 			if who is String and data.people[who] is float:
 				people[who] = clampf(data.people[who], 0.0, 2.0)
+
+
+static func _bindings(from: Variant) -> Dictionary:
+	var out := {}
+	if from is Dictionary:
+		for action: Variant in from:
+			if action is String and from[action] is Array:
+				out[action] = from[action].filter(func(k: Variant) -> bool: return k is String)
+	return out
+
+
+## Somebody who played with the old keys. They get the new ones and are asked about it once,
+## and what they had moved to another key stays there where it means the same.
+func _bring_keys() -> void:
+	ask_keys = true
+	now.show_all = true              # nothing they knew goes away
+	for action: String in KeySets.SHARED:
+		if keys.has(action):
+			block_keys[action] = keys[action].duplicate()
+	for action: String in block_keys:
+		for key: String in block_keys[action]:
+			for other: String in KeySets.BLOCK:
+				if other != action and key in block_keys.get(other, KeySets.BLOCK[other][1]):
+					block_keys[other] = block_keys.get(other, KeySets.BLOCK[other][1]).filter(func(k: String) -> bool: return k != key)
+	# Whoever walks with E still needs a key for the pack.
+	var used: Array = []
+	for action: String in KeySets.BLOCK:
+		used.append_array(block_keys.get(action, KeySets.BLOCK[action][1]))
+	for action: String in KeySets.BLOCK:
+		if block_keys.get(action, [""]).is_empty() and action not in KeySets.SHORTCUTS:
+			for key: String in ["I", "O", "J", "K", "L", "U", "Y"]:
+				if key not in used:
+					block_keys[action] = [key]
+					used.append(key)
+					break
+
+
+## The answer to that question.
+func choose_keys(which: String) -> void:
+	ask_keys = false
+	put("key_set", which)
+	_left = 0.5
 
 
 func _write() -> void:
@@ -281,6 +335,9 @@ func _write() -> void:
 		return
 	var data := now.duplicate()
 	data["keys"] = keys
+	data["block_keys"] = block_keys
+	if ask_keys:
+		data.erase("key_set")        # not answered yet: ask again next time
 	data["people"] = people
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -296,6 +353,8 @@ func adopt(save: Dictionary) -> void:
 	if not fresh:
 		return
 	fresh = false
+	ask_keys = not OS.get_environment("R3D_KEYS") in ["block", "classic"]
+	now.show_all = now.show_all or ask_keys
 	for key: String in ["sensitivity", "volume", "music", "voice_mode", "voice_volume"]:
 		if save.has(key):
 			put(key, save[key])
@@ -342,6 +401,10 @@ func _apply(key: String) -> void:
 			w.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][now.edges]
 		"shadows":
 			RenderingServer.directional_shadow_atlas_set_size([1024, 1024, 2048, 4096][now.shadows], true)
+		"key_set":
+			var controls := get_node_or_null(^"/root/Controls")       # it reads its keys by itself when it starts
+			if controls != null:
+				controls.bind_all()
 		"ui_size":
 			w.content_scale_factor = now.ui_size
 		"distance":

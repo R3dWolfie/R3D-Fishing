@@ -271,7 +271,7 @@ func _from_inside() -> void:
 func _layout(page: CharacterPage) -> void:
 	var frame: Control = main.menu._root.get_child(0).get_child(0)
 	var spill := PackedStringArray()
-	for tab: String in ["animal", "body", "features", "hair"] + Wardrobe.SLOTS.keys() + ["achievements"]:
+	for tab: String in ["animal", "body", "features", "hair"] + Wardrobe.SLOTS.keys():
 		page.select_tab(tab)
 		await wait(0.12)
 		if frame.size != Menu.SIZE or not frame.get_global_rect().encloses(page.get_global_rect()):

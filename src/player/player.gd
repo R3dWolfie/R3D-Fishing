@@ -430,10 +430,7 @@ func _physics_process(delta: float) -> void:
 		return
 	dive.prepare(delta)
 	if not frozen and Controls.tapped("call"):
-		world.pets.request(Vector3i.ZERO, "recall")
-		world.shipyard.company.whistle(self)
-		if companion != null:
-			companion.call_over()
+		call_all()
 	var ship := boat()
 	if ship != null and not frozen:
 		dive.put_away()
@@ -1067,6 +1064,8 @@ func _choose_tool() -> void:
 			pick(i)
 	if Controls.tapped("last_tool"):
 		pick(last_hot)
+	if Controls.tapped("pick"):
+		Handy.pick(self)
 	# With a line in the water the wheel moves the hook instead.
 	var turn := Controls.scrolled()
 	if turn != 0 and (angler.state == Angler.State.IDLE or angler.parked != 0) and not world.play.holds_wheel(self):
@@ -1093,7 +1092,7 @@ func _take_up() -> void:
 	var build := ""
 	if _slot.is_empty() or not Hotbar.have(_slot):
 		held = "hand"
-	elif _slot.begins_with("piece:"):
+	elif _slot.begins_with("piece:") and not Controls.block():
 		held = "hammer"
 		build = _slot.trim_prefix("piece:")
 		if Save.tool_for("hammer").is_empty():
@@ -1131,6 +1130,14 @@ func take_up_again() -> void:
 ## With a hammer, or with something in hand that can be put down.
 func building() -> bool:
 	return held == "hammer" or held == "item" and Items.LIST.get(held_item, {}).has("place")
+
+
+## Whoever belongs to us and is out somewhere comes back.
+func call_all() -> void:
+	world.pets.request(Vector3i.ZERO, "recall")
+	world.shipyard.company.whistle(self)
+	if companion != null:
+		companion.call_over()
 
 
 ## Takes a tool in hand. Says no if we don't own one.
@@ -1481,6 +1488,8 @@ func _show_tool(delta: float) -> void:
 			mi.scale = Vector3.ONE * fit
 			mi.rotation_degrees = Vector3(4 - s * 30, 28, 0)
 			mi.position = Vector3(0.40 - s * 0.12, -0.27 + s * 0.05, -0.70 - s * 0.10) - mi.basis * box.get_center()
+			if held_item.begins_with("piece:"):
+				mi.position.y -= maxf(0.0, 0.085 - box.size.y * fit * 0.5)      # a flat one lies in the paw, not over it
 	else:
 		mi.rotation_degrees.x = -25 - s * 80
 		mi.scale = Vector3.ONE * (0.75 if held != "item" or mi.mesh == null else 0.42 / maxf(mi.mesh.get_aabb().get_longest_axis_size(), 0.01))

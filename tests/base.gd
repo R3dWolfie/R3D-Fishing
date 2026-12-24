@@ -197,7 +197,7 @@ func _house() -> void:
 	me().teleport(Vector3(0, 1.4, -63))
 	var no := b.take_down(id)
 	await wait(0.1)
-	check(no == "" and Save.count("plank") == planks + 3, "taking a floor down returns its planks")
+	check(no == "" and Save.count("plank") + 3 * PieceItems.count("floor") == planks + 3, "taking a floor down returns its planks, or the floor")
 	# The ghost: aim past the edge, get an offer, click to build it.
 	me().teleport(Vector3(0, 1.4, -64.5))
 	me().hold("hammer")

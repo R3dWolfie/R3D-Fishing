@@ -105,7 +105,6 @@ var _scroll: ScrollContainer
 var _tray: VBoxContainer
 var _tabs := {}
 var _cards := {}
-var _achievement_rows := {}
 var _swatches: Array[Button] = []
 var _paints := {}            # which colour -> its button
 var _paint := "fur"
@@ -170,7 +169,7 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation", 6)
 	add_child(right)
 	var you := UiKit.row(right, 4)
-	for pair: Array in [["animal", "Animal"], ["body", "Body"], ["features", "Face"], ["hair", "Hair"], ["achievements", "Achievements"]]:
+	for pair: Array in [["animal", "Animal"], ["body", "Body"], ["features", "Face"], ["hair", "Hair"]]:
 		_add_tab(you, pair[0], pair[1])
 	var clothes := UiKit.row(right, 4)
 	for slot: String in Wardrobe.SLOTS:
@@ -284,7 +283,6 @@ func select_tab(id: String) -> void:
 	_cards.clear()
 	_redraw = -1.0
 	_still = 0.0
-	_achievement_rows.clear()
 	UiKit.clear(_list)
 	UiKit.clear(_tray)
 	_scroll.scroll_vertical = 0
@@ -294,7 +292,6 @@ func select_tab(id: String) -> void:
 	match tab:
 		"animal": _animals()
 		"body", "features", "hair": _shapes()
-		"achievements": _achievements()
 		_: _clothes()
 	_refresh()
 
@@ -637,34 +634,6 @@ static func _swatch(color: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _achievements() -> void:
-	for id: String in Wardrobe.TROPHIES:
-		var info: Dictionary = Wardrobe.TROPHIES[id]
-		var card := PanelContainer.new()
-		_list.add_child(card)
-		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", 1)
-		var heading := UiKit.row(body, 6)
-		card.add_child(body)
-		var title := _words(info.name, 22)
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		heading.add_child(title)
-		var count := _words("", 18)
-		heading.add_child(count)
-		body.add_child(_words(info.about, 18))
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size.y = 9
-		bar.max_value = info.goal
-		bar.show_percentage = false
-		bar.add_theme_stylebox_override("background", UiKit.box(Color("d4c5a0"), Color.TRANSPARENT, 0))
-		body.add_child(bar)
-		var names := PackedStringArray()
-		for piece: String in Wardrobe.rewards(id):
-			names.append(Wardrobe.CLOTHES[piece].name)
-		body.add_child(_words("Wear " + ", ".join(names), 17, MUTED))
-		_achievement_rows[id] = {"card": card, "title": title, "count": count, "bar": bar}
-
-
 func _refresh() -> void:
 	match tab:
 		"animal":
@@ -677,9 +646,6 @@ func _refresh() -> void:
 			for id: String in _cards:
 				_cards[id].button.set_pressed_no_signal(id.get_slice(":", 1) == Save.look_of_me[id.get_slice(":", 0)])
 			_show_color(Save.look_of_me[_paint])
-			_show(Save.look_of_me)
-		"achievements":
-			_refresh_achievements()
 			_show(Save.look_of_me)
 		_:
 			for id: String in _cards:
@@ -732,23 +698,6 @@ func _refresh_fitting() -> void:
 			_details.text = Wardrobe.TROPHIES[viewed.trophy].name
 		elif can_buy and Save.money < int(piece.price):
 			_details.text = "You need $%d more" % (int(piece.price) - Save.money)
-
-
-func _refresh_achievements() -> void:
-	var index := 0
-	for id: String in _achievement_rows:
-		if Save.trophies.has(id):
-			_list.move_child(_achievement_rows[id].card, index)
-			index += 1
-	for id: String in _achievement_rows:
-		var row: Dictionary = _achievement_rows[id]
-		var info: Dictionary = Wardrobe.TROPHIES[id]
-		var done := Save.trophies.has(id)
-		row.title.text = ("✓ " if done else "") + str(info.name)
-		row.count.text = "Done" if done else _progress(info)
-		row.bar.value = info.goal if done else float(Save.tally.get(info.count, 0))
-		row.bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.good(), Color.TRANSPARENT, 0))
-		row.card.add_theme_stylebox_override("panel", UiKit.box(SELECTED if done else CARD, UiKit.good() if done else Color.TRANSPARENT, 7))
 
 
 static func _progress(info: Dictionary) -> String:

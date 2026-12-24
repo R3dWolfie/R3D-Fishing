@@ -621,9 +621,9 @@ func _old_world() -> void:
 
 func _steps() -> void:
 	Save.nights = Nights.tidy(null)
-	check(not FurtherSteps.done(world, "night"), "a night under the sea is a further step")
+	check(not DeedList.done(world, "night"), "a night under the sea is in the little tree")
 	Save.nights.seen["snow"] = {"day": 1, "with": false}
-	check(FurtherSteps.done(world, "night"), "and one night ticks it")
+	check(DeedList.done(world, "night"), "and one night does it")
 
 
 # ------------------------------------------------------------------ two players

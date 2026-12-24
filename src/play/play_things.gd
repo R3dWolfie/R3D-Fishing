@@ -11,11 +11,11 @@ const PEBBLE := "stone"                 # any stone skips, no new thing for it
 const SOUNDS := {GUITAR: "guitar", FLUTE: "flute", DRUM: "drum", RATTLE: "rattle"}
 
 const ITEMS := {
-	FLUTE: {"name": "Reed flute", "hold": true, "about": "Hold left mouse and play along. Friends close by fall into the same song"},
-	RATTLE: {"name": "Shell rattle", "hold": true, "about": "Hold left mouse and shake it to the song. Nicer with a friend"},
-	DRUM: {"name": "Stump drum", "hold": true, "about": "Hold left mouse and drum along. The ones who listen tap their feet"},
-	GUITAR: {"name": "Nut guitar", "hold": true, "about": "Half a nutshell with strings. Hold left mouse and play along"},
-	KITE: {"name": "Paper kite", "hold": true, "about": "Hold left mouse and the wind takes it up. Ties to a fence or a ship"},
+	FLUTE: {"name": "Reed flute", "hold": true, "about": "Take it in hand and play along. Friends close by fall into the same song"},
+	RATTLE: {"name": "Shell rattle", "hold": true, "about": "Take it in hand and shake it to the song. Nicer with a friend"},
+	DRUM: {"name": "Stump drum", "hold": true, "about": "Take it in hand and drum along. The ones who listen tap their feet"},
+	GUITAR: {"name": "Nut guitar", "hold": true, "about": "Half a nutshell with strings. Take it in hand and play along"},
+	KITE: {"name": "Paper kite", "hold": true, "about": "Take it in hand and the wind takes it up. Ties to a fence or a ship"},
 }
 const RECIPES := [
 	{"at": "hand", "gives": FLUTE, "cost": {"fibre": 3}},

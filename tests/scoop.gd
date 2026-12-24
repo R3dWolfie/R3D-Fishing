@@ -323,7 +323,8 @@ func _making() -> void:
 	# The wrong fruit has to wait.
 	await _hold("lemon")
 	await _at(0)
-	await tap("reel")
+	if not Controls.block():                       # there the right button pours a glass instead, and says so
+		await tap("reel")
 	await wait(0.4)
 	check(Save.count("lemon") == 1 and _press().fruit == "cherry" and me().hands.keys.contains("still cherry"), "a lemon doesn't go in with the cherries: %s" % me().hands.keys)
 	await _hold("honey", 1)
@@ -633,7 +634,7 @@ func _down() -> void:
 	Save.pack = {}
 	var why := base.take_down(bar.id)
 	await until(func() -> bool: return not base.pieces.has(1), 2.0)
-	check(why.is_empty() and Save.count("plank") == 6 and Save.count("cherry") == 2 and Save.count("juice_cherry") == 3 and Save.count("cone_honey") == 5, "all of it comes back: %s" % Save.pack)
+	check(why.is_empty() and (Save.count("plank") == 6 or Save.count("piece:scoop_bar") == 1) and Save.count("cherry") == 2 and Save.count("juice_cherry") == 3 and Save.count("cone_honey") == 5, "all of it comes back: %s" % Save.pack)
 	# And up again by hand, with the hammer.
 	Save.give({"plank": 6, "glass": 2, "fibre": 4})
 	var at := Vector3(6.0, world.terrain.height(6.0, -21.0), -21.0)

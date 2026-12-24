@@ -143,7 +143,7 @@ static func learn(present: Variant) -> bool:
 	if it.is_empty():
 		return false
 	var own: bool = it.by == mark(my_token())
-	var about := "From %s. Hold the left mouse button to open it" % it.name if it.name else "Hold the left mouse button to open it"
+	var about := "From %s. Take it in hand to open it" % it.name if it.name else "Take it in hand to open it"
 	if own:
 		about = "You put %s in it. Give it to somebody, or set it down with their name on it" % words(it)
 	_named += 1                             # one more in the list, but nothing new to put in a box

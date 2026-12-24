@@ -315,6 +315,8 @@ static var _icons := {}
 static func mesh_of(id: String) -> Mesh:
 	if id == "kelp":
 		return mesh_of("weed")
+	if id.begins_with("piece:"):
+		return Pieces.sample(id.trim_prefix("piece:"))
 	if id == PetCatalogue.TREAT or id in PetCatalogue.HATS:
 		return PetHats.mesh(id)
 	if id.begins_with("catch:"):

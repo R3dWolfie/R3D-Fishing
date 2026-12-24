@@ -16,15 +16,15 @@ Three submarines share one set of parts. The **Hazelnut** is quick and small, fo
 
 ## The Hazelnut
 
-Buy **Hazelnut** in the Sea branch. In the hammer's **Docks** tab, put the **Hazel branch** on the water beside a floor or the pier. Look at the bell post and press **E**, and in ten seconds a Hazelnut hangs there. It hangs on its branch like the nuts on the tree and sleeps until you get in.
+Buy **Hazelnut** in the Sea branch. Make the **Hazel branch** in your pack, under **Sea**, and put it on the water beside a floor or the pier. Look at the bell post and right click, and in ten seconds a Hazelnut hangs there. It hangs on its branch like the nuts on the tree and sleeps until you get in.
 
-Look at it and press **E** to get in, hold **Ctrl** to dive, press **E** to get out. That's all there is to know. The rest is for fun:
+Look at it and right click to get in, hold **Ctrl** to dive, right click to get out. That's all there is to know. The rest is for fun:
 
 - **Shift** gives a burst. Let go and press again for the next one.
 - Come up fast with **Space** held and it leaps out of the sea. At speed on the surface, **Space** hops over a wave.
 - **F** opens its eyes: they are the lamps.
 - A friend can get on behind and hold the bar. They need their own air under water, or a bubble pot.
-- It waits where you got out. In the water or on a pier, **H** calls it, and it pedals over to you from up to 95 m away. With two of them in the world, the one you were in last comes. At its branch, **E** rings for it.
+- It waits where you got out. In the water or on a pier, **H** calls it, and it pedals over to you from up to 95 m away. With two of them in the world, the one you were in last comes. At its branch, a right click rings for it.
 - The **Looks** tab paints its shell, face and leaves, adds patterns, and a periscope with a hat.
 
 ![Hanging on its branch](subs/dock.webp)
@@ -34,8 +34,8 @@ Look at it and press **E** to get in, hold **Ctrl** to dive, press **E** to get 
 ## Fittings
 
 1. Make one at a workbench. They're in its list once there's a submarine.
-2. Carry it to a submarine in its dock or pool, look at the ship and click.
-3. To take one out, look at it and press **X**. It goes in your pack, and from there into another ship, a chest or a friend's paws.
+2. Carry it to a submarine in its dock or pool, look at the ship and right click.
+3. To take one out, look at it and hold the left button. It goes in your pack, and from there into another ship, a chest or a friend's paws.
 
 | Fitting | Costs | Does |
 |---|---|---|
@@ -52,7 +52,7 @@ Look at it and press **E** to get in, hold **Ctrl** to dive, press **E** to get 
 | Brass drill | 12 copper, 3 gears, 2 glass, 2 crystal | Mines twice as fast as a pickaxe, and digs at a chart's cross |
 | Fish bowl | 6 glass, 3 copper, 2 rope | Keeps three small fish alive until you're home |
 
-The last three don't fit the Coconut, and it needs no jar: it has a [store of sparks](COCONUT.md#sparks-aboard) of its own. All but those work by themselves. The claw, drill and bowl use **left mouse**. The jar, twirl, echo shell, slippers and bubble pot come with the idea **Submarine fittings** ($180), the rest need no idea. Walnuts from older worlds keep everything they had.
+The last three don't fit the Coconut, and it needs no jar: it has a [store of sparks](COCONUT.md#sparks-aboard) of its own. All but those work by themselves. The claw, drill and bowl use the **right mouse button**. The jar, twirl, echo shell, slippers and bubble pot come with the idea **Submarine fittings** ($180), the rest need no idea. Walnuts from older worlds keep everything they had.
 
 ![A Hazelnut with a jar and its leaf, moss slippers and a thicker shell](subs/fitted.webp)
 ![A Walnut with seven of its eight places taken](subs/walnut.webp)
@@ -69,12 +69,12 @@ Inside, the gauge shows the depth and what the shell is safe to, like "96 m, saf
 
 ## Using the claw, drill and bowl
 
-Sit at the helm, out on the water. Look where you want the tool to go: it follows the mouse inside a small space in front of the bow, and a soft light shows how far it reaches. **Left mouse** uses it. The line above the hotbar says what the keys do.
+Sit at the helm, out on the water. Look where you want the tool to go: it follows the mouse inside a small space in front of the bow, and a soft light shows how far it reaches. **Right click** uses it. The line above the hotbar says what the keys do.
 
-With more than one tool, **right mouse** opens the basket as before, and the row under it picks the tool. On the Walnut the claw and bowl also work from the other front seat, so a friend can scoop fish while you steer. The drill is for whoever steers.
+With more than one tool, **R** opens the basket as before, and the row under it picks the tool. On the Walnut the claw and bowl also work from the other front seat, so a friend can scoop fish while you steer. The drill is for whoever steers.
 
-- **Claw arm:** click a stone or a lump of ore and the claw slowly reaches out and takes it. Click again and it swings back and drops it in the basket. **X** puts it back on the sea floor. A chest at a chart's cross opens just as it does by hand: keep the chart in your pack. Your own crab pot comes up by its rope, and a bottle comes off the waves.
-- **Brass drill:** hold **left mouse** at a rock or ore. Sand and bubbles puff up, and what it mines goes straight in the basket. With a chart in your pack, hold it at the cross on the sea floor to dig up the chest. It never cuts into anything built, or into the ground itself.
+- **Claw arm:** right click a stone or a lump of ore and the claw slowly reaches out and takes it. Click again and it swings back and drops it in the basket. The left button puts it back on the sea floor. A chest at a chart's cross opens just as it does by hand: keep the chart in your pack. Your own crab pot comes up by its rope, and a bottle comes off the waves.
+- **Brass drill:** hold the **right mouse button** at a rock or ore. Sand and bubbles puff up, and what it mines goes straight in the basket. With a chart in your pack, hold it at the cross on the sea floor to dig up the chest. It never cuts into anything built, or into the ground itself.
 - **Fish bowl:** click when a Puddle Sprat or a small Lampion swims in front. The scoop is slow, so aim where the fish is going. Bigger fish don't fit.
 
 When the basket is full, the drill waits and the claw holds on until you make room.
@@ -83,7 +83,7 @@ When the basket is full, the drill waits and the claw holds on until you make ro
 
 Ring or sail the ship into its dock. Fish in the bowl swim on their own into an aquarium with room, or an empty fish tank, close to the dock.
 
-You can also take them out yourself: open the basket and press **Carry them**. Walk to any aquarium or empty tank and click. Nothing in the bowl is ever sold or eaten.
+You can also take them out yourself: open the basket and press **Carry them**. Walk to any aquarium or empty tank and right click. Nothing in the bowl is ever sold or eaten.
 
 ## Playing together
 

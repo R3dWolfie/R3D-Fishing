@@ -122,6 +122,8 @@ func run(aimed: Base.Piece) -> void:
 		player.swing()
 		if why.is_empty():
 			why = base.build(kind, _cell, _dir, _pos, _yaw)
+			if why.is_empty() and player.held == "item":
+				PieceItems.used_up(player, kind)
 			if why.is_empty() and kind in Pieces.ONCE and Hotbar.now() == "hammer":
 				choose("")
 				return
@@ -153,13 +155,15 @@ func _cable(aimed: Base.Piece) -> void:
 		_wire_from = aimed.id
 		Sfx.play("click", -6.0)
 	else:
-		var no: String = base.power.connect_ends(_wire_from, aimed.id)
+		var no: String = PieceItems.pay_with(kind, base.power.connect_ends.bind(_wire_from, aimed.id))
 		if no:
 			hands._say(no)
 		else:
 			_wire_from = 0
 			player.swing()
 			Sfx.play("build", -7.0)
+			if player.held == "item":
+				PieceItems.used_up(player, kind)
 
 
 func _facing() -> int:
@@ -321,6 +325,18 @@ func _aim_tree(hit: Dictionary, at: Vector3) -> void:
 		why = world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 	elif hit.collider.has_meta("tree"):
 		why = "Too close to another tree"
+
+
+## Where the model of a piece stands.
+static func stand(kind: String, cell: Vector3i, dir: int, pos: Vector3, yaw: float) -> Transform3D:
+	match Pieces.LIST[kind].slot:
+		"free":
+			return Transform3D(Basis(Vector3.UP, yaw), pos)
+		"edge":
+			var k := Base.slot_key(kind, cell, dir)
+			return Transform3D(Basis(Vector3.UP, PI / 2 if k.w == 2 else 0.0), Base._edge_mid(k))
+	var turned := Pieces.role(kind) in ["stairs", "hatch"] or ShipDock.is_dock(kind)
+	return Transform3D(Pieces.dir_basis(dir) if turned else Basis.IDENTITY, Pieces.center(cell))
 
 
 func _draw() -> void:

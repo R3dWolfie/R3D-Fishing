@@ -37,9 +37,13 @@ var _pending_left := 0.0
 var _race_peek := 0.0
 var _buoy_bell := 0
 var putting := false              # a click puts something into what we look at, see put_line
+var apart := TakeApart.new()     # holding the left button takes down what we look at, in the block set
+var own_keys := ""              # the line about what we hold, before anything was looked at
+var opens := false              # we look at something that has a window
 
 
 func _ready() -> void:
+	Controls.hands = self
 	builder.player = player
 	add_child(builder)
 	garden.hands = self
@@ -51,6 +55,8 @@ func _ready() -> void:
 	add_child(cooking)
 	finds.hands = self
 	add_child(finds)
+	apart.hands = self
+	add_child(apart)
 	var front := ShaderMaterial.new()
 	front.shader = preload("res://shaders/ghost_depth.gdshader")
 	var skin := ShaderMaterial.new()
@@ -102,6 +108,9 @@ func aimed_piece(reach := ARM) -> Base.Piece:
 
 func _physics_process(delta: float) -> void:
 	pets.begin()
+	apart.begin()
+	own_keys = ""
+	opens = false
 	prompt = ""
 	power_hint = ""
 	keys = ""
@@ -167,6 +176,7 @@ func _physics_process(delta: float) -> void:
 			get_up()
 		return
 	keys = TidyHands.tick(self, _held_keys())       # P puts things away
+	own_keys = keys
 	if player.angler.state == Angler.State.FIGHT:
 		keys = ""                    # they stand under the line's own bar then
 		return
@@ -178,6 +188,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var aboard := player.world.shipyard.aboard(player.id) != null
 	var aimed := aimed_piece()
+	opens = aimed != null and (Base.is_store(aimed.kind) or Base.is_machine(aimed.kind) or aimed.kind in ["workbench", "aquarium"])
+	apart.piece(aimed, delta)
 	if DiveHands.use(self, aimed, _piece_hit, aboard):
 		return
 	if finds.run():
@@ -289,7 +301,7 @@ func _physics_process(delta: float) -> void:
 		prompt = "Space  Climb"
 	if prompt.is_empty() and player.world.together.snug.edge_hands(self):
 		return
-	if player.held in ["axe", "pick"] and Controls.held("reel") and _cooldown <= 0.0 and not player.swimming:
+	if (player.held in ["axe", "pick"] or Controls.block()) and Controls.held("hit") and _cooldown <= 0.0 and not player.swimming:
 		_cooldown = 0.5
 		player.swing()
 		Sfx.play("cast", -14.0, 1.3)
@@ -329,6 +341,8 @@ func _held_keys() -> String:
 			match player.angler.state:
 				Angler.State.IDLE:
 					# Until you've looked, and again when there's a new one. Not before the first fish is sold: until then the rod is for casting.
+					if Controls.block() and Save.rods.size() < 2 and float(Save.tally.get("caught", 0)) < 6.0:
+						return "" if _no_water_here() else "LMB  Cast"          # one rod and nothing to choose yet
 					var rods := "RMB  Look at your new rod" if Save.rods.size() > Save.tally.get("rods_seen", 0) and float(Save.tally.get("sold", 0)) > 0.0 else "RMB  Rods"
 					return (rods if _no_water_here() else "LMB  Cast    " + rods) + ("    B  Glow bait" if Save.glow_bait > 0 else "")
 				Angler.State.WAIT:
@@ -340,6 +354,8 @@ func _held_keys() -> String:
 				return DeckHands.keys(builder.kind)
 			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind in ["power_cable", TidyData.LINE] else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
 		"bucket":
+			if Controls.block():
+				return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    X  Scoop"          # turning it four times flips it
 			return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    G  Flip    X  Scoop"
 		"paper_roller":
 			return "LMB  Hang paper    RMB  Patterns    X  Peel off"
@@ -359,6 +375,8 @@ func _held_keys() -> String:
 				return "LMB  Set it on a table" if Baking.whole(player.held_item) else "LMB  Eat or serve at a table"
 			if SubFittings.of_item(player.held_item):
 				return "LMB  Click on a submarine at its dock"
+			if PieceItems.is_one(player.held_item):
+				return _piece_keys(builder.kind)
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
 			if player.held_item == SeaPower.POCKET:
 				return PocketJars.hold_words()
@@ -377,6 +395,14 @@ func _held_keys() -> String:
 		"hoe":
 			return "LMB  Loosen firm earth"
 	return ""
+
+
+func _piece_keys(kind: String) -> String:
+	if kind in ["power_cable", TidyData.LINE]:
+		return "LMB  Both ends    X  Let go"
+	if DeckHands.keys(kind):
+		return DeckHands.keys(kind)
+	return "LMB  Place, hold for a row    X  Take away" if DeckHands.in_rows(kind) else "LMB  Place    R  Turn    X  Take away"
 
 
 func _ship_keys(ship: Ship) -> String:
@@ -521,6 +547,8 @@ func _sand() -> void:
 		return
 	if Controls.tapped("turn"):
 		_sand_turn += 1
+		if Controls.block() and _sand_turn % 4 == 0:
+			_sand_flip = not _sand_flip
 	elif Controls.tapped("flip"):
 		_sand_flip = not _sand_flip
 	var eye := player.eye()
@@ -644,7 +672,7 @@ func _harvest() -> bool:
 		prompt = "E  %s" % kind.name
 		if h.kinds[i] == DeepData.PEARL_NODE and not DeepSea.shell_ready(self, h.spots[i]):
 			return true
-		if Controls.tapped("interact"):
+		if Controls.tapped("interact") or Controls.block() and Controls.tapped("hit"):       # a flower comes off with either button
 			if Save.room_for(kind.gives):
 				h.request_hit.rpc_id(1, i, 1)
 			else:
@@ -663,7 +691,7 @@ func _use_tree(p: Base.Piece) -> bool:
 		return _use_harvest(p.id, Harvest.KINDS[Trees.species(p.kind)], true)
 	prompt = "%s, %s" % [Pieces.LIST[p.kind].name, Trees.YOUNG[stage]]
 	if player.held == "axe":
-		prompt += "    LMB  Take out"
+		prompt += "    HIT  Take out"
 		_swing_at(p.id, Pieces.LIST[p.kind].cost, true)
 	elif player.building():
 		prompt += "    X  Take out"
@@ -674,20 +702,20 @@ func _use_tree(p: Base.Piece) -> bool:
 func _use_harvest(id: int, kind: Dictionary, planted: bool) -> bool:
 	var mine := Save.tool_for(kind.tool)
 	if mine.is_empty():
-		prompt = "%s: needs %s" % [kind.name, "an axe" if kind.tool == "axe" else "a pickaxe"]
+		prompt = "%s: needs %s%s" % [kind.name, "an axe" if kind.tool == "axe" else "a pickaxe", ". Make one with %s" % Controls.key("log") if Controls.block() else ""]
 		return not planted or not player.building()
 	if player.held != kind.tool:
 		prompt = "E  Take out the %s" % ("axe" if kind.tool == "axe" else "pickaxe")
 		if Controls.tapped("interact"):
 			player.hold(kind.tool)
 		return not planted or not player.building()
-	prompt = "LMB  %s" % ("Chop" if kind.tool == "axe" else "Dig")
+	prompt = "HIT  %s" % ("Chop" if kind.tool == "axe" else "Dig")
 	_swing_at(id, kind.gives, planted)
 	return true
 
 
 func _swing_at(id: int, gives: Dictionary, planted: bool) -> void:
-	if Controls.held("reel") and _cooldown <= 0.0:
+	if Controls.held("hit") and _cooldown <= 0.0:
 		if not Save.room_for(gives):
 			_say("Your pack is full")
 			_cooldown = 1.0
@@ -709,6 +737,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return AnimalHands.home(self, p, go)
 	if GiftThings.has(p.kind):                 # presents, the winter tree, cosy things: src/gifts
 		return GiftThings.use(self, p, go)
+	if p.kind == Bundles.KIND:
+		return Bundles.hands(self, p, go)
 	if DeckData.PIECES.has(p.kind) or p.kind == "parasol":
 		return DeckHands.use(self, p, go)
 	if p.kind in RacePieces.RIBBONS:

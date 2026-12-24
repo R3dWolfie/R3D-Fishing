@@ -51,26 +51,26 @@ On the fourth day of every season there is a festival, from sunrise to the next 
 
 ### Blossom day (spring)
 
-Flower garlands along the pier, pots of flowers by the ramp and the shop, petals in the air, and flower crowns on the islanders and neighbours. Instead of fishing, the notice board holds a flower show: hold a flower, look at the board and click to enter it. Every different kind counts once. The flower leaves your pack only when it is in the show.
+Flower garlands along the pier, pots of flowers by the ramp and the shop, petals in the air, and flower crowns on the islanders and neighbours. Instead of fishing, the notice board holds a flower show: hold a flower, look at the board and right click to enter it. Every different kind counts once. The flower leaves your pack only when it is in the show.
 
 ![Blossom day on the pier](seasons/blossom_day.webp)
 ![A flower crown](seasons/flower_crown.webp)
 
 ### Long light (summer)
 
-At dusk, look at the basket at the end of the pier and press **E** to light a paper lantern and let it float out to sea. Everyone can send three. The islanders send theirs out too. A swim race is ready beside the pier all day: ring its bell with **E** from the water, like the other courses in [Contests and races](RACES.md).
+At dusk, look at the basket at the end of the pier and right click to light a paper lantern and let it float out to sea. Everyone can send three. The islanders send theirs out too. A swim race is ready beside the pier all day: ring its bell with a right click from the water, like the other courses in [Contests and races](RACES.md).
 
 ![Lanterns on the sea at dusk](seasons/long_light.webp)
 
 ### Lantern night (autumn)
 
-Paper lanterns hang in the trees and from the pier posts, and carved pumpkins sit by the doors. There is a pot of soup on the fire by the pier: look at it and press **E** for a bowl. Everyone gets one bowl each Lantern night.
+Paper lanterns hang in the trees and from the pier posts, and carved pumpkins sit by the doors. There is a pot of soup on the fire by the pier: look at it and right click for a bowl. Everyone gets one bowl each Lantern night.
 
 ![Soup by the fire on Lantern night](seasons/lantern_night.webp)
 
 ### Star fishing (winter)
 
-A decorated tree stands by the pier, with little lights along the rails. Look at the tree and press **E** to open your gift from the islanders, one each. After dark, small ice blue **Star minnows** come into the bay. They are only here on this one night of the year.
+A decorated tree stands by the pier, with little lights along the rails. Look at the tree and right click to open your gift from the islanders, one each. After dark, small ice blue **Star minnows** come into the bay. They are only here on this one night of the year.
 
 ![The tree by the pier](seasons/star_fishing.webp)
 
