@@ -477,3 +477,15 @@ func covers(at: Vector3, r: float, trees_only := false) -> bool:
 				if Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and absf(spots[i].y - at.y) < 6.0:
 					return true
 	return false
+
+
+## Where the trees stand that are closer than `r`, also over our heads.
+func trees_near(at: Vector3, r: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var c := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i: int in _near.get(c + Vector2i(dx, dz), []):
+				if is_there(i) and KINDS[kinds[i]].tool == "axe" and Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < r and at.y < spots[i].y + 8.0:
+					out.append(spots[i])
+	return out

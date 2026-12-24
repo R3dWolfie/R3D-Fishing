@@ -23,6 +23,7 @@ const LANTERNS := ["Brass", "Paper", "Globe", "Star"]
 const HATS := ["None", "Bobble hat", "Straw hat", "Sailor cap", "Flower crown"]
 const NOSES := ["Lantern", "Bulb", "Star", "Fish"]
 const FITTED := ["None", "Fitted"]
+const QUILTS := ["Patchwork", "Stripes", "Rings", "Swirl", "Checks"]
 
 ## What each kind of ship lets you change, in the order the dock shows it: [part, title, choices].
 ## A new kind of ship adds its own list here and reads the numbers in its model.
@@ -47,12 +48,17 @@ static var PARTS := {
 		["hull", "Husk", COLOUR], ["pattern", "Pattern", PATTERNS], ["trim", "Pattern colour", COLOUR],
 		["porthole", "Window rings", COLOUR], ["fins", "Leaves", COLOUR], ["cushions", "Cushions", COLOUR],
 	],
+	"balloon": [
+		["quilt", "Patches", QUILTS], ["hull", "First colour", COLOUR], ["trim", "Second colour", COLOUR], ["third", "Third colour", COLOUR],
+		["basket", "Basket", COLOUR], ["cushions", "Rim", COLOUR], ["bunting", "Bunting", FITTED],
+	],
 }
 
 ## Colours are free. Everything else costs this each time it is put on; going back to 0 is free.
 static var PRICES := {
 	"pattern": {"paint_pot": 1},
 	"leaf": {"fibre": 6},
+	"quilt": {"fibre": 6},
 	"flag": {"fibre": 2},
 	"flowers": {"plank": 2, "compost": 1},
 	"bunting": {"bunting": 1},
@@ -179,6 +185,8 @@ static func wear(model: Dictionary, kind: String, looks: Dictionary, paint := Co
 			HazelnutModel.wear(model, looks)
 		elif kind == Ship.COCONUT:
 			CocoModel.wear(model, looks)
+		elif kind == Ship.BALLOON:
+			BalloonModel.wear(model, looks)
 	var main := colour(pick_of(looks, "hull"), Color.WHITE)
 	var trim := colour(pick_of(looks, "trim"), Color.WHITE)
 	main.a = 1.0 if looks.has("hull") else 0.0

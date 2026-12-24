@@ -35,6 +35,7 @@ var _helper_due: Dictionary = {}
 var _pending: Dictionary = {}               # local payments awaiting a receipt
 var _receipt := 0
 var _send_left := 0.0
+var _far_beat := 0
 var _time := 0.0
 var _helper_left := 0.0
 var _exit_shape := CapsuleShape3D.new()
@@ -138,6 +139,8 @@ func _peer_left(peer: int, _who: String) -> void:
 		if _removing[dock_id] == peer:
 			_removing.erase(dock_id)
 	var ship := aboard(peer)
+	if ship is Balloon:
+		(ship as Balloon).left_by(peer)
 	if ship != null:
 		_clear_seat(ship, peer)
 
@@ -148,6 +151,8 @@ func _clean_peers() -> void:
 			var ship := aboard(peer)
 			if ship != null:
 				if multiplayer.is_server():
+					if ship is Balloon:
+						(ship as Balloon).left_by(peer)
 					_clear_seat(ship, peer)
 				else:
 					ship.crew[ship.rider(peer)] = 0
@@ -391,6 +396,8 @@ func _crew_action(peer: int, player: Player, id: int, action: String, data := {}
 		ship.last_rider = peer
 		ship.coming_to = 0
 		riders[peer] = ship
+		if ship is Balloon:
+			(ship as Balloon).boarded(peer)
 		if seat == 0:
 			_new_helm(ship)
 		_publish(ship)
@@ -563,6 +570,8 @@ func _visible_from(from: Vector3, to: Vector3, mask := World.SOLID) -> bool:
 
 
 func exit_at(ship: Ship, seat: int) -> Vector3:
+	if ship is Balloon:
+		return (ship as Balloon).way_out(seat)
 	var dock := dock_piece(ship.dock)
 	var from := ship.global_position
 	if ship.berth == Ship.Berth.HELD and dock != null:
@@ -661,6 +670,8 @@ func _in_slip(ship: Ship, dock: Base.Piece) -> bool:
 func dock_for(ship: Ship) -> Base.Piece:
 	if ship.berth != Ship.Berth.FREE:
 		return null
+	if ship is Balloon:
+		return (ship as Balloon).dock_near()
 	var at := ship.global_position
 	var c := Pieces.cell_of(at)
 	var best: Base.Piece = null
@@ -705,6 +716,10 @@ func _catch_dock(ship: Ship) -> void:
 		return
 	var dock := dock_for(ship)
 	if dock == null:
+		return
+	if ship is Balloon:
+		if (ship as Balloon).settles_on(dock):
+			_start_lift(ship, dock)
 		return
 	var off := ship.global_position - ShipDock.released_at(dock)
 	var flat := Vector2(off.x, off.z).length()
@@ -853,6 +868,9 @@ func _way_in(ship: Ship, dock: Base.Piece) -> Vector3:
 
 
 func _lift_tick(ship: Ship, delta: float) -> void:
+	if ship is Balloon:
+		(ship as Balloon).come_in(delta)
+		return
 	var dock := dock_piece(ship.dock)
 	if dock == null:
 		_release(ship)
@@ -1039,7 +1057,7 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 	ship.last_motion = _time
 	ship.accepted = seq
 	var from := ship.global_position
-	if not to.is_finite() or not is_finite(yaw) or absf(yaw) > PI + 0.02 or not _in_map(to):
+	if not to.is_finite() or not is_finite(yaw) or absf(yaw) > PI + 0.02 or not _in_map(to, ship.kind):
 		_correct.rpc_id(peer, id, lease, seq, from, ship.rotation.y)
 		return
 	var step := to - from
@@ -1099,13 +1117,14 @@ func _scuff(ship: Ship) -> void:
 
 
 func _send_motion() -> void:
+	_far_beat = (_far_beat + 1) % 8                 # a balloon is seen from far off: a few times a second will do
 	for peer: int in _guests():
 		var player: Player = world.players.get(peer)
 		if player == null:
 			continue
 		var group: Array = []
 		for ship: Ship in ships.values():
-			if ship.rider(peer) < 0 and player.net_position.distance_squared_to(ship.global_position) > 190.0 * 190.0:
+			if ship.rider(peer) < 0 and player.net_position.distance_squared_to(ship.global_position) > 190.0 * 190.0 and not (ship is Balloon and _far_beat == 0):
 				continue
 			group.append([ship.id, ship.lease, ship.global_position, ship.rotation.y, ship.motion, ship.spin, ship.pedalling.keys(), ship.jar])
 		if not group.is_empty():
@@ -1152,7 +1171,7 @@ func _effect(effect: String, at: Vector3) -> void:
 
 
 func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
-	var ship := Ship.new()
+	var ship := Balloon.new() if kind == Ship.BALLOON else Ship.new()
 	ship.id = id
 	ship.kind = kind if Ship.KINDS.has(kind) else Ship.WALNUT
 	ship.spec = Ship.KINDS[ship.kind]
@@ -1169,8 +1188,8 @@ func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
 	return ship
 
 
-static func _in_map(at: Vector3) -> bool:
-	return Vector2(at.x, at.z).length_squared() <= SeaMap.EDGE * SeaMap.EDGE and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < 6.0
+static func _in_map(at: Vector3, kind := "") -> bool:
+	return Vector2(at.x, at.z).length_squared() <= SeaMap.EDGE * SeaMap.EDGE and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < (Balloon.MOST + 2.0 if kind == Ship.BALLOON else 6.0)
 
 
 func _snap(ship: Ship, at: Vector3, yaw: float) -> void:
@@ -1196,6 +1215,8 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 	card.merge(SubTools.card(ship))
 	if ship.cabin != null:
 		card["rooms"] = ship.cabin.save()
+	if ship is Balloon:
+		card.merge((ship as Balloon).card(for_save))
 	return card
 
 
@@ -1272,6 +1293,8 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 	SubTools.apply(ship, data)
 	if ship.cabin != null:
 		ship.cabin.load_rows(data.get("rooms", []))
+	if ship is Balloon:
+		(ship as Balloon).apply(data)
 	ship.look_finished()
 
 
@@ -1291,7 +1314,7 @@ func load_state(list: Array) -> void:
 		var at: Variant = data.get("at")
 		var id: Variant = data.get("id")
 		var yaw: Variant = data.get("yaw", 0.0)
-		if at is not Vector3 or not at.is_finite() or not _in_map(at) or id is not int or id <= 0 or ships.has(id) or yaw is not float or not is_finite(yaw):
+		if at is not Vector3 or not at.is_finite() or not _in_map(at, str(data.get("kind", ""))) or id is not int or id <= 0 or ships.has(id) or yaw is not float or not is_finite(yaw):
 			continue
 		var home: Variant = data.get("home", 0)
 		if home is not int or dock_piece(home) == null or homes.has(home):

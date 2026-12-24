@@ -56,6 +56,8 @@ var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var bay := Bay.new()                   # what stays at the pier because of what everybody does
 var outings := Outings.new()           # snow, the barrel sauna and zip lines
+var aloft := Aloft.new()               # what comes down from a balloon, and who floats down
+var stars := StarSky.new()             # star pictures, and stars with a name
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -161,6 +163,10 @@ func _ready() -> void:
 	add_child(bushes)
 	outings.world = self
 	add_child(outings)
+	aloft.world = self
+	add_child(aloft)
+	stars.world = self
+	add_child(stars)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -214,6 +220,8 @@ func _on_started() -> void:
 	crumpet.reset()
 	bay.reset()
 	outings.reset()
+	aloft.reset()
+	stars.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -238,6 +246,8 @@ func _on_started() -> void:
 		together.send_to(1)
 		cafe.pay_out(1)
 		crumpet.put_back(1)
+		aloft.put_back(1)
+		stars.send_to(1)
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
@@ -291,6 +301,8 @@ func _on_ended(_reason: String) -> void:
 		save_world()
 	outings.reset()
 	bay.reset()
+	aloft.reset()
+	stars.reset()
 	crumpet.reset()
 	scoop.reset()
 	cafe.reset()
@@ -421,6 +433,7 @@ func save_world() -> bool:
 	state["crumpet"] = crumpet.save_state()
 	state["bay"] = bay.save_state()
 	state["outings"] = outings.save_state()
+	state["stars"] = stars.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -470,6 +483,7 @@ func load_world() -> void:
 			crumpet.load_state(data.get("crumpet", {}))
 			bay.load_state(data.get("bay"))
 			outings.load_state(data.get("outings"))
+			stars.load_state(data.get("stars"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -773,6 +787,8 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		crumpet.send_to(peer)
 		bay.send_to(peer)
 		outings.send_to(peer)
+		aloft.send_to(peer)
+		stars.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.
@@ -968,7 +984,7 @@ func buy_idea(id: String) -> String:
 	if Ideas.LIST.get(id, {}).get("branch") == "Power" and not Power.available():
 		return "This world has no spark grid"
 	var why := _why_no_idea(id)
-	if not Shipyard.supported() and id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings", "coconut"]:
+	if not Shipyard.supported() and id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings", "coconut", "balloon"]:
 		return "Ships need a newer host"
 	if why:
 		return why
@@ -1015,7 +1031,7 @@ func _request_idea(id: String) -> void:
 	Ideas.bought[id] = true
 	var known := Ideas.bought.keys()
 	var sparks: bool = Ideas.LIST[id].branch == "Power"
-	var sails := id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings", "coconut"]
+	var sails := id in ["walnut", "walnut_pool", "hazelnut", "sub_fittings", "coconut", "balloon"]
 	if not sparks and not sails:
 		_set_ideas.rpc(known, id, peer)
 		return

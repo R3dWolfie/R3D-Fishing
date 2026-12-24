@@ -149,6 +149,8 @@ static func _static_init() -> void:
 	LIST.merge(DeckData.PIECES)
 	LIST.merge(HazelDock.PIECES)
 	LIST.merge(CocoDock.PIECES)
+	LIST.merge(BalloonStage.PIECES)
+	LIST.merge(StarScope.PIECES)
 	LIST.merge(SeaPower.PIECES)
 	LIST.merge(ReefPlanter.PIECES)
 	LIST.merge(GrowShelf.PIECES)
@@ -290,7 +292,7 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
-	if NightCards.build(k, kind) or GiftThings.build(k, kind):
+	if NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind):
 		return
 	if DiveGear.PIECES.has(kind):
 		DiveLooks.piece(k, kind)
@@ -326,7 +328,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if MakingModels.shell(k, kind) or Homely.build(k, kind) or PowerLooks.build(k, kind) or Workshop.build(k, kind) or GardenLooks.build(k, kind) or GreenhouseLooks.build(k, kind) or OrchardLooks.build(k, kind) or FarmStandLooks.build(k, kind) or DeepLooks.build(k, kind) or SeaLooks.build(k, kind):
 		return
 	match kind:
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock", "balloon_stage":
 			ShipDock.model(k, kind)
 		"floor":
 			for i in 6:

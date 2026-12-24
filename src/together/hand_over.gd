@@ -206,7 +206,7 @@ func _ask_take(giver: int, room: int) -> void:
 	var it: Dictionary = offers.get(giver, {})
 	if it.is_empty() or room < 1 or _taking.has(giver) or not world.players.has(peer) or Pets.owner_token(peer).is_empty() or Pets.owner_token(giver).is_empty():
 		return
-	if not together.close(world.players.get(peer), world.players.get(giver), REACH):
+	if not together.close(world.players.get(peer), world.players.get(giver), REACH) and not world.aloft.lowers(giver, peer):
 		_say.rpc_id(peer, "Come a little closer")
 		return
 	var ticket := Crypto.new().generate_random_bytes(12).hex_encode()
@@ -249,7 +249,20 @@ func _paid(ticket: String, fish: Dictionary) -> void:
 		entry.state = "back"
 		_settled.rpc_id(giver, together.world.isles.world_id, ticket, false)
 		return
+	if together.world.aloft.lower(giver, deal.to, ticket, deal.item):
+		return                           # it comes down from a balloon: land() once it's there
 	_receive.rpc_id(deal.to, together.world.isles.world_id, ticket, deal.item, deal.n, caught, Net.name_of(giver))
+
+
+## Host: what was let down from a balloon has arrived.
+func land(ticket: String, from: String) -> void:
+	var entry: Dictionary = journal.get(ticket, {})
+	if entry.get("state", "") != "sent":
+		return
+	for peer: int in Net.roster:
+		if Pets.owner_token(peer) == entry.to:
+			_receive.rpc_id(peer, together.world.isles.world_id, ticket, entry.item, entry.n, entry.fish, from)
+			return
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -540,8 +553,8 @@ func _handed(giver: int, taker: int, item: String, n: int) -> void:
 		together.noted.emit("%s took %s%s" % [Net.name_of(taker), words(item, n), ". In a gift box it's a surprise" if plain else ""])
 		Sfx.play("pickup", -10.0, 0.92)
 		Save.tally_up("handed")
-	if Net.dedicated or DisplayServer.get_name() == "headless":
-		return
+	if Net.dedicated or DisplayServer.get_name() == "headless" or from.global_position.distance_squared_to(to.global_position) > 100.0:
+		return                           # from up in a balloon it came down by itself
 	var node := pile(item, n, 0.28)
 	add_child(node)
 	node.global_position = _paw(from)

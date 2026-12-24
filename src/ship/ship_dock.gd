@@ -29,7 +29,7 @@ static var _cord: ArrayMesh
 
 
 static func is_dock(kind: String) -> bool:
-	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT or kind == HAZEL or kind == COCONUT
+	return kind == HOUSE or kind == POOL or kind == SLIP or kind == HOUSEBOAT or kind == HAZEL or kind == COCONUT or kind == BalloonStage.KIND
 
 
 ## On the water, with a walkway behind it.
@@ -45,6 +45,8 @@ static func ship_kind(kind: String) -> String:
 		return Ship.HAZELNUT
 	if kind == COCONUT:
 		return Ship.COCONUT
+	if kind == BalloonStage.KIND:
+		return Ship.BALLOON
 	return Ship.ACORN if kind == SLIP else Ship.WALNUT
 
 
@@ -123,12 +125,16 @@ static func turn(dock: Base.Piece) -> Basis:
 
 
 static func held_at(dock: Base.Piece) -> Vector3:
+	if dock.kind == BalloonStage.KIND:
+		return BalloonStage.held_at(dock)
 	if floats_in(dock.kind):
 		return released_at(dock)
 	return dock.at() + Vector3.UP * SEATED + turn(dock) * Vector3(0, 0, HazelDock.OUT if dock.kind == HAZEL else 0.0)
 
 
 static func released_at(dock: Base.Piece) -> Vector3:
+	if dock.kind == BalloonStage.KIND:
+		return BalloonStage.released_at(dock)
 	var at := dock.at()
 	if floats_in(dock.kind):
 		at += turn(dock) * Vector3(0, 0, berth_out(dock.kind))
@@ -154,6 +160,8 @@ static func control_at(dock: Base.Piece) -> Vector3:
 		offset = CocoDock.CONSOLE + Vector3.UP * 0.72
 	elif dock.kind == HAZEL:
 		offset = HazelDock.CONSOLE + Vector3.UP * 0.72
+	elif dock.kind == BalloonStage.KIND:
+		offset = BalloonStage.CONSOLE + Vector3.UP * 0.72
 	return dock.at() + turn(dock) * offset
 
 
@@ -203,6 +211,9 @@ static func model(k: MeshKit, kind: String) -> void:
 		return
 	if kind == COCONUT:
 		CocoDock.model(k)
+		return
+	if kind == BalloonStage.KIND:
+		BalloonStage.model(k)
 		return
 	for s: float in [-1, 1]:
 		var x := 1.34 * s
@@ -298,6 +309,9 @@ static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D
 		return
 	if dock.kind == COCONUT:
 		CocoDock.setup(base, dock, root, body)
+		return
+	if dock.kind == BalloonStage.KIND:
+		BalloonStage.setup(base, dock, root, body)
 		return
 	var control := Vector3(1.30, 0.45, -1.17) if on_surface(dock.kind) else Vector3(1.25, 0.45, -1.25)
 	base._block(body, control, Vector3(0.26, 0.90, 0.26))

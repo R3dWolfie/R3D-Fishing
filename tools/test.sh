@@ -211,6 +211,40 @@ if [ "$name" = afloat ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = sky ]; then
+	# The hot air balloon and the star pictures, part by part. With --coop a host, a guest and somebody late (use the co-op lock).
+	run_sky() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-240} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/sky.tscn -- --save="$tmp/$log.json" --role="$role" --sync="$tmp" $part >"$tmp/$log.log" 2>&1 </dev/null
+	}
+	bad=0
+	logs=
+	part=
+	if [ "${1:-}" != --coop ]; then
+		for one in ${SKY_PART:-shape fly islands settle over_the_side fishing weather keeps words company stars telescope gazing}; do
+			log=$one; part=--part=$one; logs="$logs $log"
+			run_sky solo --fixed-fps 60 || bad=1
+		done
+		# And a server with nobody at it.
+		if [ -z "${SKY_PART:-}" ]; then
+			log=server; logs="$logs $log"; part="--part=server --server=$tmp/server"
+			mkdir "$tmp/server"; printf '{"port": 24697, "pause_when_empty": false}' >"$tmp/server/server.json"
+			run_sky solo --fixed-fps 60 || bad=1
+		fi
+	else
+		logs="host guest"
+		log=host; run_sky host & host=$!
+		log=guest; run_sky guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for log in $logs; do
+		echo "== sky, $log"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = scoop ]; then
 	# The ice cream counter and the dinner show, part by part. With --coop a host and a guest (use the co-op lock).
 	run_scoop() {

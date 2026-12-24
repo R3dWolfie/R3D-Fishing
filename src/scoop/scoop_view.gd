@@ -305,7 +305,7 @@ func _duck(id: int, at: Vector3, delta: float) -> float:
 	var under := false
 	for ship: Ship in scoop.world.shipyard.ships.values():
 		var gap := Vector2(ship.global_position.x - at.x, ship.global_position.z - at.z).length()
-		if ship.global_position.y > -3.0 and gap < (5.6 if ship.has_room() or ship.kind == Ship.WILLOW else 2.9):
+		if ship.global_position.y > -3.0 and ship.global_position.y < 3.0 and gap < (5.6 if ship.has_room() or ship.kind == Ship.WILLOW else 2.9):
 			under = true
 	for v: Dictionary in scoop.world.cafe.visits.values():
 		var moored: Vector3 = v.plan.get("moored", Vector3.INF)

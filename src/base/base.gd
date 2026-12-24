@@ -630,6 +630,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 
 
 func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
+	if kind == BalloonStage.KIND:
+		return BalloonStage.why_not(self, c, dir)
 	var at := Pieces.center(c)
 	if Vector2(at.x, at.z).length() > SeaMap.EDGE - 3.0:
 		return "Too far out to build a dock"
@@ -1224,7 +1226,7 @@ func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> Str
 		return "Not enough materials"
 	if kind == SeaPower.POCKET:
 		dir = PocketJars.set_down()        # its sparks go along with it
-	elif NightCards.is_card(kind):
+	elif NightCards.is_card(kind) or kind == StarCard.KIND:
 		dir = NightCards.with_code(kind)
 	if kind in RoomFurniture.PIECES:
 		return room_requests.send(self, 0, "room_build", {"kind": kind, "pos": pos, "yaw": yaw, "from": pay[1]}, pay[0])
@@ -2655,7 +2657,7 @@ func _model(p: Piece) -> void:
 	match p.kind:
 		"start_bell", "race_buoy":
 			RacePieces.dress_float(p, root, body)
-		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock":
+		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock", "balloon_stage":
 			ShipDock.setup(self, p, root, body)
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon":
 			body.set_meta("tree", true)
@@ -2854,6 +2856,11 @@ func _model(p: Piece) -> void:
 				return
 			if NightCards.ours(p.kind):
 				NightCards.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind == StarScope.KIND:
+				StarScope.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

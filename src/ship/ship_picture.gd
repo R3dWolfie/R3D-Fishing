@@ -11,6 +11,7 @@ const POSES := {
 	Ship.ACORN: [0.20, PI - 0.95, 4.7, 1.45],
 	Ship.WILLOW: [0.34, PI - 1.05, 7.6, 0.75],
 	Ship.COCONUT: [0.10, PI - 0.24, 7.3, 0.42],
+	Ship.BALLOON: [0.10, PI - 0.50, 13.2, 6.0],
 }
 
 
@@ -40,6 +41,8 @@ static func into(vp: SubViewport, kind: String) -> float:
 		Ship.COCONUT:
 			model = CocoModel.dress(hull)
 			CocoLooks.still(model)
+		Ship.BALLOON:
+			model = BalloonModel.dress(hull)
 		_:
 			model = WalnutModel.dress(hull)
 	model.label.hide()

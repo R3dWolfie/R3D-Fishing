@@ -215,6 +215,8 @@ func _show() -> void:
 		OwnPage.KIND: OwnPage.fill(self)
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)
+		"letter": Aloft.page(self)
+		"star": StarSky.page(self)
 		"letters":
 			var letters := _list(_window("Letters"))
 			IsleLetters.fill(letters, world.isles, id)
@@ -1161,7 +1163,11 @@ func _draw_marks(chart: TextureRect) -> void:
 		var at: Vector2 = spot.call(ship.global_position)
 		var bow := Vector2(-sin(ship.rotation.y), -cos(ship.rotation.y))
 		var beam := bow.orthogonal()
-		for size: float in [1.0, 0.62]:
+		if ship is Balloon:                      # seen from above it's round
+			chart.draw_circle(at, 9.0, UiKit.INK)
+			chart.draw_circle(at, 6.0, UiKit.CORAL)
+			chart.draw_circle(at, 2.5, Color("f8ecd2"))
+		for size: float in ([] if ship is Balloon else [1.0, 0.62]):
 			var hull := PackedVector2Array([at + bow * 11.0 * size, at + beam * 5.5 * size + bow * 2.0 * size, at + beam * 4.5 * size - bow * 8.0 * size, at - beam * 4.5 * size - bow * 8.0 * size, at - beam * 5.5 * size + bow * 2.0 * size])
 			chart.draw_colored_polygon(hull, UiKit.INK if size == 1.0 else (Color("f3c98d") if ship.kind == Ship.ACORN else Color("8fd0c8")))
 		chart.draw_string_outline(font, at + Vector2(11, 6), ship.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
@@ -1376,7 +1382,7 @@ func _ship_dock() -> void:
 			col.add_child(UiKit.label("%s fitted" % spec.name, 20, UiKit.good(), false))
 		else:
 			_ship_purchase(col, spec.name, spec.detail, Shipyard.price(spec.cost), ship.id, upgrade)
-	_info.text = "A dock mends scuffs while the ship is in it"
+	_info.text = "Every height has its own wind. The dial on its rim says how high to go for each way" if ship is Balloon else "A dock mends scuffs while the ship is in it"
 
 
 ## What a submarine can do as it is, and what's in it. Fittings go in and out at the ship.

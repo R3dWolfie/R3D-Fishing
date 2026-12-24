@@ -25,6 +25,8 @@ func _ready() -> void:
 		n += dressed(animal, {})
 	for id: String in Wardrobe.CLOTHES:
 		n += dressed("cat", {Wardrobe.CLOTHES[id].slot: [id, 3]})
+	for one: Array in BalloonModel.shapes():
+		n += look(one[0], one[1])
 	# And everything that is out there on the first morning.
 	Net.play_solo()
 	await wait(2.0)

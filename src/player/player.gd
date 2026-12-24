@@ -419,7 +419,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if hands.cooking.mouse(event.relative):
 		return
-	var k: float = 0.0006 + 0.0038 * Settings.now.sensitivity
+	var k: float = (0.0006 + 0.0038 * Settings.now.sensitivity) * world.stars.slow()
 	var down := -1.0 if Settings.now.invert else 1.0
 	yaw = wrapf(yaw - event.relative.x * k, -PI, PI)
 	pitch = clampf(pitch - event.relative.y * k * down, -1.5, 1.5)
@@ -573,6 +573,8 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 			CocoHands.arrive(self, ship)
 		elif ship is Crumpet:
 			(ship as Crumpet).arrive(self)
+		elif ship is Balloon:
+			BalloonHands.arrive(self, ship)
 	yaw = wrapf(yaw + angle_difference(_ship_heading, ship.rotation.y), -PI, PI)
 	_ship_heading = ship.rotation.y
 	if ship.has_deck():
@@ -601,7 +603,7 @@ func _walk_deck(ship: Ship, delta: float) -> bool:
 		# Under water this key takes the ship up, for whoever steers.
 		jump = jump and (deck.up or _ship_seat != 0 or ship.at_surface())
 	if not deck.up:
-		if jump and ship is not Crumpet:        # getting up from its head is the host's to say
+		if jump and ship is not Crumpet and ship is not Balloon:        # getting up from its head is the host's to say, and at the burner it's up
 			deck.stand(ship.spec.seats[_ship_seat], ship)
 			Sfx.play("step", -13.0, 0.8)
 		return false
@@ -1007,6 +1009,7 @@ func _walk(move: Vector2, delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 		if ReefRooms.on_ladder(world.base, global_position):
 			velocity.y = maxf(velocity.y, -4.2)          # down a tower with a paw on the rail
+		world.aloft.float_down(self, delta)
 	elif Controls.tapped("up") and not frozen:
 		velocity.y = JUMP
 	if is_on_floor() and flat.length() > 1.0:
@@ -1362,6 +1365,7 @@ func _process(delta: float) -> void:
 			SubSnug.settle(_critter, ship, ship.rider(id), yaw, pitch)
 		else:
 			SubSnug.rise(_critter)
+		Balloon.lean(self, _critter)
 		_show_tool(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)
@@ -1505,7 +1509,7 @@ func _camera(delta: float) -> void:
 	var ship := boat()
 	if ship != null and not frozen:
 		_low = lerpf(_low, ship.eye_drop(deck.up, asleep), 1.0 - exp(-9.0 * delta))
-		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.snug() else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low)
+		base = ship.eye_at(ship.rider(id), EYE - _low) if ship.snug() else _boat_pose(ship, true).origin + Vector3.UP * (EYE - _low) + Balloon.eyes_out(self)
 	if dive.ring > 0 and ship == null:
 		base.y += 0.03 - 0.22 * smoothstep(0.0, 1.1, pitch)
 	var drift := _sway.view.value.limit_length(0.014) * float(Settings.now.sway)
@@ -1522,6 +1526,7 @@ func _camera(delta: float) -> void:
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
 	camera.global_basis = lean * look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
 	world.outings.view(self, delta)
+	world.stars.through(self)
 
 
 func _draw_line() -> void:

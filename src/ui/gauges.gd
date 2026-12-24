@@ -75,7 +75,7 @@ func _draw() -> void:
 	if breathing:
 		DepthWords.draw_air(self, me, foot - high)
 
-	if not me.swimming and me.held == "rod" and not (under and ship.in_cabin(ship.rider(me.id))) and not (ship != null and ship.has_room() and not me.can_fish_aboard()):
+	if not me.swimming and me.held == "rod" and not hud.world.stars.looking() and not (under and ship.in_cabin(ship.rider(me.id))) and not (ship != null and (ship.has_room() or ship is Balloon) and not me.can_fish_aboard()):
 		var deep := "Hook %d m" % roundi(a.set_depth)
 		if a.state == Angler.State.WAIT:
 			deep = "Hook %d / %d m" % [roundi((a.pool.y if a.pool != null else 0.0) - me.hook.y), roundi(a.set_depth)]
@@ -170,6 +170,7 @@ func _compass(at: Vector2, me: Player) -> void:
 		draw_rect(Rect2(at + Vector2(x - 7, 10), Vector2(14, 14)), UiKit.INK)
 		draw_rect(Rect2(at + Vector2(x - 4, 13), Vector2(8, 8)), m[1])
 	FriendView.compass(self, at, half, me)
+	hud.world.aloft.compass(self, at, half, me)
 
 
 func _aim(at: Vector2) -> void:

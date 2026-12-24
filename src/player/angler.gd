@@ -154,6 +154,7 @@ func _charge(delta: float) -> void:
 	# Looking down drops the line short, for pools and for fishing off a ledge.
 	var short := clampf(remap(player.pitch, -0.45, -1.2, 1.0, 0.1), 0.1, 1.0)
 	_speed = (ahead * 0.83 * float(_rod.cast) + Vector3.UP * 0.55) * lerpf(6.0, 19.5, power) * short
+	_speed = Balloon.throw(player, _speed)
 	player.bobber = player.rod_tip()
 	well = CocoPool.for_cast(player)
 	if well != null:
@@ -225,7 +226,7 @@ func _wait(delta: float) -> void:
 		else:
 			Sfx.play("reel", -8.0)
 			_reset()
-	elif parked == 0 and player.global_position.distance_to(b) > 45.0:
+	elif parked == 0 and player.global_position.distance_to(b) > Balloon.leash(player):
 		_reset()
 
 

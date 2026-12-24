@@ -2,6 +2,8 @@ class_name Ocean
 extends Node3D
 ## The water surface. The shader and height() use the same waves and the same clock.
 
+const FAR := 4200.0             # from up in a balloon you see a long way, until the haze has it all
+
 static var clock := 0.0
 
 var mat: ShaderMaterial
@@ -22,7 +24,7 @@ func _ready() -> void:
 	near.subdivide_width = 159
 	near.subdivide_depth = 159
 	_add(near, mat, Vector3.ZERO)
-	for side: Array in [[Vector2(2480, 1000), Vector3(0, 0, -740)], [Vector2(2480, 1000), Vector3(0, 0, 740)], [Vector2(1000, 480), Vector3(-740, 0, 0)], [Vector2(1000, 480), Vector3(740, 0, 0)]]:
+	for side: Array in [[Vector2(FAR * 2.0, FAR - 240.0), Vector3(0, 0, -FAR * 0.5 - 120.0)], [Vector2(FAR * 2.0, FAR - 240.0), Vector3(0, 0, FAR * 0.5 + 120.0)], [Vector2(FAR - 240.0, 480), Vector3(-FAR * 0.5 - 120.0, 0, 0)], [Vector2(FAR - 240.0, 480), Vector3(FAR * 0.5 + 120.0, 0, 0)]]:
 		var far := PlaneMesh.new()
 		far.size = side[0]
 		_add(far, mat, side[1])

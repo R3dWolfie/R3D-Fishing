@@ -90,6 +90,7 @@ var keys := {}                   # action -> list of keys, only where they diffe
 var people := {}                 # name -> how loud they are for us
 var path := "user://settings.json"
 var fresh := false               # no file yet: take what an older save had
+var farther := 1.0               # more while we look down from a balloon, see Aloft
 var _rows := {}
 var _left := 0.0
 var _cannot: Array = []          # kinds of v-sync this computer turned out not to have
@@ -384,8 +385,13 @@ func draw_until(node: GeometryInstance3D, far: float, near := 0.0) -> void:
 
 
 func _reach(node: GeometryInstance3D) -> void:
-	node.visibility_range_end = node.get_meta("far") * now.distance
-	node.visibility_range_begin = node.get_meta("near", 0.0) * now.distance
+	node.visibility_range_end = _seen_from(node.get_meta("far")) * now.distance
+	node.visibility_range_begin = _seen_from(node.get_meta("near", 0.0)) * now.distance
+
+
+## Small things that go out of sight close by do so from everywhere.
+func _seen_from(metres: float) -> float:
+	return metres * farther if metres >= 90.0 else metres
 
 
 func is_relaxed() -> bool:
