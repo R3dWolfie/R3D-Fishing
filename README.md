@@ -148,6 +148,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Music, kites and skipping stones](docs/PLAY.md) covers four instruments that play together, paper kites, and the best stone of the day.
 
 [Ice cream, juice and a dinner show](docs/SCOOP.md) covers a counter on the beach where swimmers queue up, and a little stage where you play for your guests.
+[Snow, a barrel sauna and zip lines](docs/SNUG.md) covers snow animals, snowballs, a tray for the hill, steam for four, and ropes from the hill to the pier.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
 [Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
@@ -244,6 +245,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh together         # handing things over, gestures, landing a fish together, pictures: alone, then three players
     tools/test.sh gifts            # presents, the winter tree, records, tea, lights on a string; --coop with a guest who leaves and comes back
     tools/test.sh play             # music together, kites, skipping stones; --coop with a guest who tries tricks, leaves and comes back
+    tools/test.sh snug             # snow, the barrel sauna and zip lines, part by part; --coop with a guest who leaves and comes back
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground
     tools/test.sh reef             # reef passages and building on the sea floor

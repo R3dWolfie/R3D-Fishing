@@ -130,7 +130,7 @@ func _roof(column: Vector2i) -> float:
 			if plane in ["floor", "hatch", "walnut_pool"]:
 				height = Pieces.level_y(y)
 				break
-		_roof_tops[column] = height
+		_roof_tops[column] = maxf(height, world.outings.roof(column))      # a barrel with somebody in it
 	return _roof_tops[column]
 
 

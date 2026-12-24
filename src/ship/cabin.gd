@@ -231,6 +231,8 @@ static func _ashore(kind: String) -> String:
 		return CafeShow.ABOARD
 	if kind == ScoopData.BAR:
 		return "Swimmers want sand or a pier to queue on"
+	if kind in Outings.KINDS:
+		return Outings.ashore(kind)
 	if kind in [Keepsakes.KIND, "trophy", CoupleThings.HEARTS] or RacePieces.LIBRARY.has(kind):
 		return "Everything would fall off it in the waves"
 	if kind == Bedding.TWO:
@@ -261,7 +263,7 @@ static func allowed(kind: String) -> String:
 		return _ashore(kind)
 	if kind in ASHORE or kind in [ScoopData.BAR, CafeShow.KIND] or SeaPower.PIECES.has(kind) or AnimalHome.PIECES.has(kind) or DiveGear.PIECES.has(kind) or RacePieces.LIBRARY.has(kind) or Waterworks.CAPACITY.has(kind):
 		return _ashore(kind)
-	if kind.begins_with(NeighbourPeople.PORTRAIT) or kind == NeighbourPeople.MAT:
+	if kind in Outings.KINDS or kind.begins_with(NeighbourPeople.PORTRAIT) or kind == NeighbourPeople.MAT:
 		return _ashore(kind)
 	if kind in HOLDS or kind in DeckData.ABOARD or info.get("tab", "") in ["", "Home", "Garden"]:
 		return ""

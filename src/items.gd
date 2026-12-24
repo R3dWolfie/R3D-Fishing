@@ -218,6 +218,7 @@ static func _static_init() -> void:
 	PlayThings.install(LIST)                # instruments and a kite: src/play
 	CrumpetData.install(LIST)
 	ScoopData.install(LIST)                  # juice and cones from the beach counter: src/scoop
+	SnowThings.install(LIST)                 # a tray for the hill: src/snow
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -343,6 +344,8 @@ static func _build(id: String) -> ArrayMesh:
 		return PlayThings.item_mesh(id)
 	if ScoopData.treat(id):
 		return ScoopLooks.treat(id)
+	if SnowThings.ITEMS.has(id):
+		return SnowThings.item_mesh(id)
 	var given := MeshKit.new()
 	if CoupleLooks.item(given, id):
 		return given.commit()

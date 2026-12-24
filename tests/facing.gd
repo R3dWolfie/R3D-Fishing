@@ -19,6 +19,8 @@ func _ready() -> void:
 		n += look("item %s" % id, Items.mesh_of(id))
 	for i in ScoopLooks.RINGS.size():
 		n += look("swim ring %d" % i, ScoopLooks.ring(i, 0.35))
+	for title: String in Outings.shapes():
+		n += look(title, Outings.shapes()[title])
 	for animal: String in Wardrobe.ANIMALS:
 		n += dressed(animal, {})
 	for id: String in Wardrobe.CLOTHES:

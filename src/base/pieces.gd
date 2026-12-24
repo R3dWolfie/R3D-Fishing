@@ -157,6 +157,8 @@ static func _static_init() -> void:
 	LIST.merge(StockData.PIECES)
 	LIST.merge(CafeBelt.PIECES)
 	LIST.merge(ScoopData.PIECES)
+	LIST.merge(Sauna.PIECES)
+	LIST.merge(ZipLines.PIECES)
 	LIST.merge(CafeShow.PIECES)
 	LIST.merge(CoupleThings.pieces())
 	LIST.merge(ReefHome.PIECES)
@@ -286,6 +288,8 @@ static func _build(k: MeshKit, kind: String) -> void:
 		DiveLooks.piece(k, kind)
 		return
 	if ReefFittings.build(k, kind):
+		return
+	if SaunaLooks.build(k, kind) or ZipLooks.build(k, kind):
 		return
 	if RoomFurniture.build(k, kind):
 		return

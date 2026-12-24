@@ -249,6 +249,40 @@ if [ "$name" = scoop ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = snug ]; then
+	# Snow, the barrel sauna and zip lines, part by part. With --coop a host and a guest (use the co-op lock).
+	run_snug() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/snug.tscn -- --save="$tmp/$log.json" --role="$role" --sync="$tmp" $part >"$tmp/$log.log" 2>&1 </dev/null
+	}
+	bad=0
+	logs=
+	part=
+	if [ "${1:-}" != --coop ]; then
+		for one in $([ "${SNUG_PART:-}" = server ] || echo ${SNUG_PART:-things snow spring throws tray saves sauna guests zip zip_folk}); do
+			log=$one; part=--part=$one; logs="$logs $log"
+			run_snug solo --fixed-fps 60 || bad=1
+		done
+		if [ -z "${SNUG_PART:-}" ] || [ "$SNUG_PART" = server ]; then
+			# And a server with nobody at it.
+			log=server; logs="$logs $log"; part="--server=$tmp/server"
+			mkdir "$tmp/server"; printf '{"port": 24696, "pause_when_empty": false}' >"$tmp/server/server.json"
+			run_snug server --fixed-fps 60 || bad=1
+		fi
+	else
+		logs="host guest"
+		log=host; run_snug host & host=$!
+		log=guest; run_snug guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for log in $logs; do
+		echo "== snug, $log"
+		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = together ]; then
 	# Alone, then a host, a guest, and a third who joins halfway.
 	run_together() {
