@@ -99,6 +99,8 @@ func _film() -> void:
 		whole += 0.05
 		_people()
 		await get_tree().process_frame
+	if great.showing():
+		great.t = Clock.now - great.began        # it only follows slowly, and we've jumped ahead
 	UiKit.clear(main.hud._feed)
 	if OS.get_cmdline_user_args().has("--blind"):
 		get_viewport().disable_3d = true   # only the sound of it

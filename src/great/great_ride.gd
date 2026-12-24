@@ -192,6 +192,11 @@ func drawn() -> Transform3D:
 
 
 func seat_pose(seat: int, render := false) -> Transform3D:
+	# Whoever has only just been named is still where they stood until the way up begins. Otherwise
+	# they'd see the end of it for one frame, and their friends would see them jump there and back.
+	var who: Player = great.world.players.get(crew[seat]) if seat >= 0 and seat < crew.size() else null
+	if who != null and who.is_inside_tree() and not who.deck.up:
+		return Transform3D(Basis(Vector3.UP, who.yaw), who.global_position)
 	var at := spot(maxi(seat, 0))
 	at.y = height(at.x, at.z)
 	return deck_pose(at, render)

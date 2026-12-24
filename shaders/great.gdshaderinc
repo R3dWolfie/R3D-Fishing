@@ -324,7 +324,8 @@ void vertex() {
 
 // How much one stripe shines right now, so many metres behind the head.
 float stripe_light(float s) {
-	return (0.78 + 1.1 * exp(-pow((s - pulse) / 95.0, 2.0))) * smoothstep(lit_from, lit_from + 60.0, s);
+	float off = (s - pulse) / 95.0;
+	return (0.78 + 1.1 * exp(-off * off)) * smoothstep(lit_from, lit_from + 60.0, s);
 }
 
 float mark(float d, float wide, float soft) {

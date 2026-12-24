@@ -297,4 +297,10 @@ void fragment() {
 		EMISSION = glow;
 		ALPHA = clamp(mix(0.28, 0.97, murk) + max(edge, all_white) + glass, 0.0, 1.0);
 	}
+	// The very last row of the sea is seen edge-on, and there a dot can run off to infinity. The glow
+	// would make a white ball of it, for one frame.
+	if (any(isnan(ALBEDO)) || any(isinf(ALBEDO)) || any(greaterThan(abs(ALBEDO), vec3(60.0)))) { ALBEDO = deep.rgb; }
+	if (any(isnan(EMISSION)) || any(isinf(EMISSION)) || any(greaterThan(abs(EMISSION), vec3(60.0)))) { EMISSION = vec3(0.0); }
+	if (any(isnan(NORMAL)) || any(isinf(NORMAL)) || any(greaterThan(abs(NORMAL), vec3(2.0)))) { NORMAL = vec3(0.0, 0.0, 1.0); }
+	if (isnan(ALPHA) || isinf(ALPHA)) { ALPHA = 1.0; }
 }

@@ -971,7 +971,9 @@ static func carry(p: Player) -> void:
 			it._lands.rpc_id(1)
 			p.step_off_ship(Vector3(0.6, Scenery.DECK + 0.05, -52.0))
 			return
-		p.velocity = it._round_land(p.global_position, to) * 18.0 + Vector3.UP * (Ocean.height(p.global_position.x, p.global_position.z) - Player.FLOAT_AT - p.global_position.y) * 4.0
+		# From far out it hurries: nobody wants to miss the end of the night.
+		var fast := clampf(Vector2(to.x, to.z).length() * 0.10, 18.0, 46.0)
+		p.velocity = it._round_land(p.global_position, to) * fast + Vector3.UP * (Ocean.height(p.global_position.x, p.global_position.z) - Player.FLOAT_AT - p.global_position.y) * 4.0
 	if not GreatSea.on:
 		_carried = NAN
 		return

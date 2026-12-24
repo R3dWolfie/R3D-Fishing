@@ -229,7 +229,7 @@ func _the_night() -> void:
 		if water > high:
 			high = water
 			of = "%.1f s, hill %s, rings %s, wells %s" % [great.t, GreatSea.hill, GreatSea.rings, GreatSea.wells]
-		for row: Array in [["dark", 3.0], ["up", 20.0], ["wave", GreatLeap.WAVE + 0.2]]:
+		for row: Array in [["dark", 3.0], ["up", 20.0], ["rain", GreatLeap.SLAP + 5.6]]:
 			if great.t > row[1] and not marks.has(row[0]):
 				marks[row[0]] = {"scare": Great.scare, "words": Great.words, "calm": Great.calm, "wet": maxf(Great.wet, GreatSea.rain_at(GreatShow.PIER)), "gust": Great.gust, "dark": great._dark.size(), "beam": world.scenery.beam.visible, "far": get_viewport().get_camera_3d().far, "hud": main.hud._root.modulate.a}
 	check(most == 3, "the three are there, and nobody twice (%d)" % most)
@@ -245,7 +245,8 @@ func _the_night() -> void:
 	check(high > Scenery.DECK + 0.25 and high < Scenery.DECK + 1.4, "and one wave runs over the planks (%.2f, they're at %.2f, %s)" % [high, Scenery.DECK, of])
 	check(marks.dark.scare == 1.0 and marks.dark.calm > 0.95 and marks.dark.words < 0.05 and marks.dark.hud < 0.05, "fish go, the wind drops, the writing fades")
 	check(marks.dark.dark > 0 and not marks.dark.beam, "%d lamps are dark, and the lighthouse" % marks.dark.dark)
-	check(marks.up.far >= 1900.0 and marks.up.wet > 0.4 and marks.up.gust > 0.4, "one sees far enough, and stands in rain and wind")
+	check(marks.up.far >= 1900.0 and marks.up.gust > 0.4 and marks.up.wet < 0.4, "one sees far enough, and stands in the wind")
+	check(marks.rain.wet > 0.4, "what the tail threw up comes down again as rain (%.2f)" % marks.rain.wet)
 	check(me().global_position.distance_to(stood) < 0.6 and not me().frozen, "nobody was moved (%.2f m)" % me().global_position.distance_to(stood))
 	await _face_to_face()
 	await _flight()
@@ -309,9 +310,18 @@ func _face_to_face() -> void:
 	face(great.head_now() * Vector3(0, 10, -40))
 	await wait(0.3)
 	check(me().hands.prompt == "E  Climb up", "and it ends at her face: %s, %.1f m, %s, looking %s" % [me().hands.prompt.c_escape(), great.ride.gap(me().eye()), (great.head_now().affine_inverse() * me().eye()).round(), (great.head_now().basis.inverse() * (me().look_basis() * Vector3.FORWARD)).snappedf(0.01)])
+	# From one frame to the next the picture never jumps, also not in the one before the way up begins.
+	var eyes: Array[Vector3] = [me().camera.global_position]
+	var jumps: Array[float] = [0.0]
+	var see := func() -> void:
+		jumps[0] = maxf(jumps[0], me().camera.global_position.distance_to(eyes[0]))
+		eyes[0] = me().camera.global_position
+	get_tree().process_frame.connect(see)
 	await tap("interact")
 	check(await until(func() -> bool: return world.shipyard.aboard(1) == great.ride, 3.0), "she lifts us up")
 	await wait(2.0)
+	get_tree().process_frame.disconnect(see)
+	check(jumps[0] > 0.1 and jumps[0] < 2.6, "and what we see glides up with us (at most %.1f m from one frame to the next)" % jumps[0])
 	var h := great.head_now()
 	check(me().deck.up and not me().deck.resting and absf(me().deck.at.y - GreatRide.height(me().deck.at.x, me().deck.at.z)) < 0.1 and me().global_position.distance_to(h * me().deck.at) < 0.8, "we stand on the top of her head")
 	var room := true
@@ -389,7 +399,9 @@ func _flight() -> void:
 		return me().swimming, 25.0)
 	check(fell and quick > -24.0, "softly (%.0f m a second)" % -quick)
 	check(not me().frozen and await until(func() -> bool: return world.little.way.fetching.size() == 1, 2.0), "one of the three is there")
-	check(await until(func() -> bool: return not great._fetch.has(1) and me().is_on_floor(), 45.0) and me().global_position.distance_to(Vector3(0.6, Scenery.DECK, -52)) < 4.0, "and brings us to the pier")
+	var fell_at := me().global_position
+	var back := await until(func() -> bool: return not great._fetch.has(1) and me().is_on_floor(), 45.0)
+	check(back and me().global_position.distance_to(Vector3(0.6, Scenery.DECK, -52)) < 4.0, "and brings us to the pier (from %s to %s, act %d, %.1f s, %s)" % [fell_at.round(), me().global_position.round(), great.act, great.t, great._fetch])
 
 
 func _goodbye(lamps: Dictionary) -> void:

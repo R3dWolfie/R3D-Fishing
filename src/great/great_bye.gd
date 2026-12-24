@@ -62,7 +62,10 @@ func _ray(k: int, way: Vector3, t: float, _fast: float) -> float:
 
 
 func _own_hits() -> Array:
-	return [hit(Vector2(-30, -124), SINK + 2.4, 2.9, 30.0, Vector2(56, 26), atan2(GreatFace.AHEAD.z, GreatFace.AHEAD.x), 60.0, 3.0)]
+	# The sea closes over her, it doesn't burst: low and in strings, not a wall.
+	var shut := hit(Vector2(-30, -124), SINK + 2.4, 2.9, 19.0, Vector2(56, 26), atan2(GreatFace.AHEAD.z, GreatFace.AHEAD.x), 60.0, 3.0)
+	shut["sheet"] = 0.5
+	return [shut]
 
 
 func swell(_t: float) -> Array:
