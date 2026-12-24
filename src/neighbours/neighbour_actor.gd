@@ -162,6 +162,7 @@ func _process(delta: float) -> void:
 	if waving >= 0.0 and waving < 1.2:
 		var up := sin(waving / 1.2 * PI)
 		critter.wave = Vector2(up, (0.62 + 0.36 * sin(waving * 17.0)) * up)
+		CritterMoods.of(critter).be_glad(0.12)
 	var fire := Toasting.spot_of(world.base.pieces.get(target)) if job == NeighbourPose.FIRE and not pose.moving else Vector3.INF
 	if fire.is_finite() and world.play.pastimes.of_neighbour(self).is_empty():
 		Toasting.fireside(_stick, critter, fire, Clock.now + critter.animation_offset * 9.0, 0.42, delta)

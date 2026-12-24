@@ -29,6 +29,20 @@ if [ "${2%%:*}" = hookcam ]; then
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
+if [ "${2%%:*}" = trailer ]; then
+	# The trailer, shot by shot: [SIZE=640x360] [PIXELS=0] tools/shots.sh /folder trailer:02,05  or  trailer:02@1-4/10
+	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+	mkdir -p "$1"; out=$(realpath "$1")
+	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+	SIZE=${SIZE:-1920x1080}
+	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
+		xvfb-run -a -s "-screen 0 ${SIZE}x24 -extension GLX" timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot \
+		--path . --display-driver x11 --audio-driver Dummy --resolution "$SIZE" --windowed --fixed-fps 60 \
+		res://tests/trailer/trailer.tscn -- --out="$out" --save="$tmp/stage.json" --only="${2#trailer:}" --pixels=${PIXELS:-600} ${VIEWS:+--views=$VIEWS} >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/log"
+	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
+	exit 0
+fi
 if [ "${2%%:*}" = bay ]; then
 	# The pier as it fills up, and the lamp: tools/shots.sh /folder bay[:pier,light]
 	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done

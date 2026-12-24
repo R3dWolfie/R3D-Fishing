@@ -623,6 +623,7 @@ func _caught(id: int, species: int, weight: float, clean := false) -> void:
 @rpc("authority", "reliable", "call_local")
 func _scooped(peer: int, tier: int, at: Vector3, landed_for := 0) -> void:
 	world.together.landing.scooped(landed_for, peer)
+	FishFlight.out_of(world, landed_for, at)
 	var p: Player = world.players.get(peer)
 	if p != null:
 		p.scoop_motion(tier)

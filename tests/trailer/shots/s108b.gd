@@ -1,0 +1,78 @@
+extends "res://tests/trailer/film_shot.gd"
+## Bar 8, second half: a stone skips six times over the water, straight at the camera, which jumps aside.
+
+const FEET := Vector2(-9.4, -29.5)
+const LENS_AT := Vector3(-10.9, 0.0, -45.4)
+const TIMES := [0.0, 0.24, 0.42, 0.58, 0.72, 0.85, 0.97, 1.09]
+var points := PackedVector3Array()
+var hops := 0
+var stone := MeshInstance3D.new()
+
+
+func _init() -> void:
+	super()
+	seconds = 2.0
+	still = 0.6
+	part = 0.56
+
+
+func build() -> void:
+	super()
+	s.bay(1)
+	var feet: Vector3 = s.ground(FEET.x, FEET.y)
+	s.friend("fox", feet, s.toward(feet, LENS_AT))
+	s.friend("sheep", s.ground(-7.7, -29.3), 0.35)
+	s.friend("dragon", s.ground(-11.2, -28.7), -0.05)
+	var from := feet + Vector3(0.1, 1.1, -0.6)
+	points.append(from)
+	for i in 6:
+		var k := 0.30 + 0.115 * i
+		points.append(Vector3(lerpf(from.x, LENS_AT.x + 0.22, k), 0.0, lerpf(from.z, LENS_AT.z, k)))
+	points.append(LENS_AT + Vector3(0.16, 0.85, 0.35))
+	stone.mesh = Items.mesh_of(PlayThings.PEBBLE)
+	stone.material_override = Scenery.material()
+	stone.scale = Vector3.ONE * 0.36
+	stone.add_to_group("trailer")
+	world.add_child(stone)
+
+
+func play(t: float, _delta: float) -> void:
+	var fox := who(3)
+	var feet: Vector3 = s.ground(FEET.x, FEET.y)
+	var i := 0
+	while i < TIMES.size() - 2 and t >= float(TIMES[i + 1]):
+		i += 1
+	var k := clampf(inverse_lerp(float(TIMES[i]), float(TIMES[i + 1]), t), 0.0, 1.0)
+	var a := points[i]
+	var b := points[mini(i + 1, points.size() - 1)]
+	if i > 0:
+		a.y = Ocean.height(a.x, a.z) + 0.05
+	if i + 1 < points.size() - 1:
+		b.y = Ocean.height(b.x, b.z) + 0.05
+	stone.global_position = a.lerp(b, k) + Vector3.UP * (0.0 if i == 0 else 4.0 * (0.62 - 0.06 * i) * k * (1.0 - k))
+	stone.rotation = Vector3(0.25, t * 30.0, 0.1)
+	if i > hops:
+		hops = i
+		if i < 7:
+			world.together.plunge.splash(Vector3(a.x, Ocean.height(a.x, a.z), a.z), 0.30 + 0.05 * i)
+	# A throw with everything it has, and it keeps turning.
+	go(fox, feet, s.toward(feet, LENS_AT) + key(t, [[0.0, 0.5], [0.18, -0.7], [0.6, -0.2]]), key(t, [[0.0, 0.05], [0.15, -0.35], [0.5, 0.0]]))
+	fox._critter.working = key(t, [[0.0, -1.2], [0.14, 1.2], [0.5, 0.2]])
+	for p: Player in [who(5), who(4)]:
+		var hop := absf(sin(t * 10.0 + p.id)) * 0.22 * smoothstep(0.3, 0.6, t)
+		var g: Vector3 = s.ground(p.global_position.x, p.global_position.z)
+		go(p, Vector3(g.x, g.y + hop, g.z), s.toward(g, LENS_AT), 0.0)
+		moods(p).be_glad(0.2 if t > 0.3 else 0.0)
+		moods(p).fall = 0.85 if t > 0.55 else 0.0
+	if t > 0.5:
+		moods(fox).be_glad(0.2)
+	if now(t, 0.98):
+		bump(Vector3(-4.6, -2.0, 0.0))            # jumps out of the way
+	if now(t, 1.0):
+		lens.splash(0.7)
+	at = LENS_AT + Vector3(0, Ocean.height(LENS_AT.x, LENS_AT.z) + 0.55, 0)
+	aim = (feet + Vector3.UP * 0.7).lerp(stone.global_position, 0.35 + 0.3 * smoothstep(0.4, 0.9, t))
+	zoom = key(t, [[0.0, 24.0], [0.9, 40.0]])
+	tilt = key(t, [[0.8, 0.0], [1.05, 0.30]])
+	hand = 1.2
+	quick = 12.0

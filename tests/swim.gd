@@ -100,6 +100,7 @@ func _solo() -> void:
 	await _cave_line()
 	await _bell()
 	await _board()
+	await _falls()
 	var before := Save.dive_gear.duplicate(true)
 	Save.store(false)
 	Save.dive_gear = {}
@@ -437,6 +438,134 @@ func _seen(id: String) -> bool:
 	return FileAccess.file_exists(sync.path_join(id))
 
 
+## One step too many, a jump, a hop on the spot, wading in, and a friend who comes down from high up.
+func _falls() -> void:
+	var plunge := world.together.plunge
+	var fell: Array = []
+	var up: Array[int] = []
+	var laughs: Array[int] = []
+	plunge.fell_in.connect(func(who: int, hard: float, oops: bool) -> void: fell.append([who, hard, oops]))
+	plunge.came_up.connect(func(who: int) -> void: up.append(who))
+	plunge.laughed.connect(func(who: int) -> void: laughs.append(who))
+	me().dive.ring = 0
+	me().dive.weighted = false
+	Net.roster[31] = {"name": "Hazel", "color": 3, "look": {}}
+	world._sync_players()
+	var pal: Player = world.players[31]
+	pal.net_position = Vector3(0.4, Scenery.DECK, -55.6)
+	pal.global_position = pal.net_position
+	me().teleport(Vector3(0.3, Scenery.DECK + 0.05, -53.0))
+	me().yaw = -PI * 0.5
+	me().pitch = 0.0
+	await wait(0.4)
+	await tap("up")
+	var most := 0.0
+	for i in 50:
+		await get_tree().process_frame
+		most = maxf(most, plunge.much(me().id))
+	check(most == 0.0 and fell.is_empty(), "a hop on the spot is no fall")
+	press("forward")
+	var paws := [0.0]
+	await until(func() -> bool:
+		paws[0] = maxf(paws[0], plunge.much(me().id))
+		return not fell.is_empty(), 4.0)
+	press("forward", false)
+	check(fell.size() == 1 and fell[0][0] == me().id and fell[0][2], "one step too many off the pier: in, and not on purpose %s" % [fell])
+	check(paws[0] > 0.8, "with the paws up on the way (%.2f)" % paws[0])
+	check(await until(func() -> bool: return laughs.has(31), 1.0) and pal._critter.moods.laughs(), "a friend close by laughs about it")
+	await until(func() -> bool: return pal._critter.moods.joy() > 0.9, 1.5)
+	var beams: bool = pal._critter.moods.joy() > 0.9 and not pal._critter._eyes.visible
+	press("up")
+	check(await until(func() -> bool: return up.has(me().id), 5.0), "up again, with a wet head")
+	var splashes := fell.size()
+	await wait(3.0)
+	press("up", false)
+	check(fell.size() == splashes, "bobbing at the surface makes no new splash")
+	await until(func() -> bool: return pal._critter.moods.joy() <= 0.0, 4.0)
+	await wait(0.2)
+	check(beams and pal._critter._eyes.visible and absf(pal._critter.head.rotation.z) < 0.01, "the laugh goes over the whole face and leaves it as it was")
+	fell.clear()
+	me().teleport(Vector3(-0.6, Scenery.DECK + 0.05, -53.0))
+	await wait(0.4)
+	press("forward")
+	press("sprint")
+	await until(func() -> bool: return me().global_position.x > 1.0, 2.0)
+	press("up")
+	await until(func() -> bool: return not fell.is_empty(), 4.0)
+	let_go()
+	check(fell.size() == 1 and not fell[0][2] and fell[0][1] > 0.8, "a jump is a jump, and splashes more %s" % [fell])
+	fell.clear()
+	me().teleport(Vector3(-9.0, world.terrain.height(-9.0, -27.0) + 0.1, -27.0))
+	me().yaw = 0.0
+	await wait(0.4)
+	press("forward")
+	await until(func() -> bool: return me().swimming, 6.0)
+	press("forward", false)
+	await wait(0.4)
+	check(me().swimming and fell.is_empty(), "wading in from the beach is no plunge")
+	# Somebody else, as their packets tell it: from the top of a house.
+	var at := Vector3(5.0, 8.6, -57.0)
+	pal.net_position = at
+	pal.global_position = at
+	await wait(0.2)
+	var speed := 0.0
+	var turned := 0.0
+	var tick := 0
+	while at.y > -1.0:
+		await get_tree().physics_frame
+		speed += Player.GRAVITY / 60.0
+		at.y -= speed / 60.0
+		tick += 1
+		if tick % 3 == 0:
+			pal.net_position = at
+			pal.swimming = at.y < -1.0
+		turned = minf(turned, pal._critter.rotation.x)
+	check(turned < -PI, "from high up it's head over heels (%.1f)" % turned)
+	await wait(0.3)
+	check(fell.size() == 1 and fell[0][0] == 31 and fell[0][1] > 1.4 and absf(pal._critter.rotation.x) < 0.01 and absf(pal._critter.position.y) < 0.01,
+		"in with a big splash and the right way up again %s" % [fell])
+	# A leap off the pier by somebody else is a leap, not a slip.
+	fell.clear()
+	at = Vector3(1.0, Scenery.DECK, -57.0)
+	pal.swimming = false
+	pal.net_position = at
+	pal.global_position = at
+	await wait(0.5)
+	speed = -Player.JUMP
+	tick = 0
+	while at.y > -1.0:
+		await get_tree().physics_frame
+		speed += Player.GRAVITY / 60.0
+		at += Vector3(4.0, -speed, 0.0) / 60.0
+		tick += 1
+		if tick % 3 == 0:
+			pal.net_position = at
+			pal.swimming = at.y < -1.0
+	await wait(0.3)
+	check(fell.size() == 1 and fell[0][0] == 31 and not fell[0][2], "a friend's leap is seen as a leap %s" % [fell])
+	# No big waves here, so the water where they stand is told to have been lower a moment ago.
+	fell.clear()
+	pal.swimming = false
+	pal.net_position = Vector3(0.0, -1.2, -30.0)
+	pal.global_position = pal.net_position
+	await wait(1.2)
+	var trip: Plunge.Trip = plunge._trips[31]
+	for i in 20:
+		trip.level -= 0.04
+		await get_tree().process_frame
+	pal.swimming = true
+	await wait(0.2)
+	check(fell.size() == 1 and fell[0][0] == 31 and fell[0][2], "a wave that comes over somebody takes them in too %s" % [fell])
+	# The host moving somebody somewhere else is not a fall either.
+	fell.clear()
+	pal.net_position = Vector3(20.0, -2.0, -70.0)
+	pal.swimming = true
+	await wait(0.5)
+	check(fell.is_empty(), "being put somewhere else makes no splash")
+	Net.roster.erase(31)
+	world._sync_players()
+
+
 func _host() -> void:
 	_signal_file("ready")
 	check(await until(func() -> bool: return world.players.size() == 2, 28.0), "guest joins")
@@ -488,6 +617,16 @@ func _host() -> void:
 	check(friend.net_position.distance_to(POOL) < 55.0, "host refuses a 250 m scooter jump")
 	var turns: float = world.diving._motors.get(friend.id, [14.0])[0]
 	check(turns < 13.7, "host spent the guest scooter's spring (%.1f s left)" % turns)
+	var fell: Array = []
+	var laughs: Array[int] = []
+	world.together.plunge.fell_in.connect(func(who: int, _hard: float, oops: bool) -> void: fell.append([who, oops]))
+	world.together.plunge.laughed.connect(func(who: int) -> void: laughs.append(who))
+	me().teleport(Vector3(0.4, Scenery.DECK + 0.05, -55.4))
+	await wait(0.3)
+	_signal_file("watching")
+	check(await until(func() -> bool: return fell.has([friend.id, true]), 9.0), "host sees the guest step off the pier and fall in %s" % [fell])
+	check(await until(func() -> bool: return laughs.has(me().id), 1.0), "and laughs, without a word being sent")
+	await until(func() -> bool: return _seen("wet"), 5.0)
 	_signal_file("end")
 
 
@@ -565,4 +704,19 @@ func _guest() -> void:
 	await wait(0.34)
 	_signal_file("bad-move")
 	press("reel", false)
-	check(await until(func() -> bool: return _seen("end"), 7.0), "host finished validating the dive")
+	if await until(func() -> bool: return _seen("watching"), 12.0):
+		me().hold("rod")
+		me().dive.ring = 0
+		me().teleport(Vector3(0.3, Scenery.DECK + 0.05, -53.0))
+		me().yaw = -PI * 0.5
+		me().pitch = 0.0
+		await wait(0.8)
+		press("forward")
+		var saw: Array[int] = []
+		world.together.plunge.laughed.connect(func(who: int) -> void: saw.append(who))
+		await until(func() -> bool: return me().swimming, 5.0)
+		press("forward", false)
+		check(await until(func() -> bool: return saw.has(1), 2.0), "the host's laugh shows on the guest's screen too")
+		await wait(1.0)
+	_signal_file("wet")
+	check(await until(func() -> bool: return _seen("end"), 12.0), "host finished validating the dive")

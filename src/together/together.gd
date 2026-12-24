@@ -26,6 +26,7 @@ var notes := LoveNotes.new()
 var carvings := Carvings.new()
 var lanterns := WishLanterns.new()
 var gifts := Gifts.new()           # presents, the winter tree and what goes with them: src/gifts
+var plunge := Plunge.new()         # who falls in, and who laughs about it
 var _pressed := -1.0               # how long E has been down on a friend, -1 when it isn't
 var _press_on := 0
 var _done := false                 # this press has had its effect
@@ -47,7 +48,8 @@ func _ready() -> void:
 	carvings.name = "Carvings"
 	lanterns.name = "Lanterns"
 	gifts.name = "Gifts"
-	for part: Node in [hand_over, gestures, landing, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns, gifts]:
+	plunge.name = "Plunge"
+	for part: Node in [hand_over, gestures, landing, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns, gifts, plunge]:
 		part.set("together", self)
 		add_child(part)
 
@@ -58,6 +60,7 @@ func reset() -> void:
 	notes.reset()
 	carvings.reset()
 	gifts.reset()
+	plunge.reset()
 
 
 func save_state() -> Dictionary:
@@ -294,6 +297,7 @@ func draw(p: Player, critter: Critter, delta: float) -> bool:
 	if Net.dedicated:
 		return false
 	gestures.pose(p, critter, delta)
+	plunge.draw(p, critter, delta)
 	gifts.pose(p)
 	var full := hand_over.draw(p, critter, delta) or gestures.full(p.id) or sweet.full(p)
 	if full:
@@ -311,8 +315,10 @@ func idle(peer: int) -> bool:
 func paws(view: Paws, who: Player, want: Array[Vector3], sure: Array) -> void:
 	hand_over.paws(want)
 	landing.paws(want)
+	plunge.paws(who, want, sure)
 	gestures.paws(view, who, want, sure)
 	sweet.paws(view, who, want, sure)
+	LandedFish.paws(who, want, sure)
 
 
 ## Somebody landed a fish: everyone hears it from the host and sees it held up.

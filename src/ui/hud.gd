@@ -335,8 +335,10 @@ func _on_surfaced(haul: int) -> void:
 
 
 func _on_caught(species: int, weight: float) -> void:
+	var best := weight > float(Save.log_book.get(str(species), {}).get("best", 0.0))
 	var first := Save.add_fish(species, weight, world.shoal.clean_catch)
 	Sfx.play("jingle", -4.0, 1.12 if first else 1.0)
+	LandedFish.hold_up(world.me, species, weight, LandedFish.is_special(species, first, best))
 	_show_card(species, weight, first, int(Save.bag.back().value))
 
 
@@ -358,7 +360,8 @@ func _show_card(species: int, weight: float, first: bool, value := -1) -> void:
 	_card.add_theme_stylebox_override("panel", UiKit.box(UiKit.PAPER, UiKit.INK, 16))
 	var col := VBoxContainer.new()
 	_card.add_child(col)
-	col.add_child(portrait(species, Vector2(260, 130), true))
+	if not LandedFish.shown():
+		col.add_child(portrait(species, Vector2(260, 130), true))
 	var title := UiKit.label(FishDB.get_species(species).name, 32, UiKit.INK, false)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
