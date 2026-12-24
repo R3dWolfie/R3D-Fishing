@@ -7,9 +7,9 @@ const PLOT_REACH := 2.45
 const REGROW := 0.44
 const CLUE_NAMES := {"ribbon": "Read the wind ribbon", "cup": "Look under the cup",
 	"tag": "Look at the cloth", "hat": "Find the hat", "measure": "Read the height marks"}
-const CLUE_LINES := {"ribbon": "The ribbon is straight out to sea. The mill is still turning.",
-	"cup": "The name on the bottom is 'Finch'.", "tag": "Purple wool, a little frayed at the edge.",
-	"hat": "A purple hat, neatly folded by the tide.", "measure": "Tuck, age four. The mark is barely above the roots."}
+const CLUE_LINES := {"ribbon": "The ribbon points out to sea. Something behind you squeaks.",
+	"cup": "The name on the bottom is 'Finch'.", "tag": "Purple wool. It's a bit chewed.",
+	"hat": "A purple hat with a hole in it. A small fish swims out.", "measure": "It says 'Tuck, age four'. It's just above the roots."}
 
 var world: World
 var land := IsleLand.new()

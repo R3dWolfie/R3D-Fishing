@@ -368,7 +368,7 @@ func _page(peer: int, isle: int, page: String, line: String, stock: Dictionary) 
 		"wish":
 			var wish := _wish(book, isle, stock)
 			if wish.is_empty():
-				line = "That was all I needed today. Sit a little while if you like."
+				line = "That's all I needed today. Do you want to sit down?"
 			elif IsleWishes.is_fish(wish):
 				var open: bool = book.wishes.has(who)
 				line = "%s\n%s" % [IsleWishes.line(isle, wish), IsleWishes.reward_text(isle, wish)]
@@ -382,10 +382,10 @@ func _page(peer: int, isle: int, page: String, line: String, stock: Dictionary) 
 			picks.append(_option("Back", "back"))
 		"gift", "gift_more":
 			if day_seen(book, "given", who):
-				line = "Your present is enough for today. Come by when you feel like it."
+				line = "You've brought me something today already. Come and see me tomorrow."
 			else:
 				var likes: Array = IsleStories.PEOPLE[isle].likes
-				line = "I'm fond of %s and %s." % [Items.name_of(likes[0]).to_lower(), Items.name_of(likes[1]).to_lower()]
+				line = "I like %s and %s." % [Items.name_of(likes[0]).to_lower(), Items.name_of(likes[1]).to_lower()]
 				var gifts := likes.filter(func(item: String) -> bool: return stock.has(item))
 				var meal := Cookbook.gift_in(stock)
 				if not meal.is_empty():
@@ -530,7 +530,7 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 			var done := IsleBook.advance(book, story, step)
 			_focus.rpc_id(peer, story.id)
 			_sync(peer, "%s finished" % story.name if done else "", receipt, true)
-			_page(peer, isle, "main", "I'm glad you came by." if done else "That's one thing settled.", stock)
+			_page(peer, isle, "main", "Thanks. Mind the step on your way out." if done else "That's one thing settled.", stock)
 		"wish_take":
 			var wish := _wish(book, isle, stock)
 			if not wish.is_empty():
@@ -555,7 +555,7 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 				book.wishes.erase(who)
 				_mark_day(book, "wish_day", who)
 			_sync(peer)
-			_page(peer, isle, "main", "Another day, then. The fish aren't going anywhere.", stock)
+			_page(peer, isle, "main", "Another day, then.", stock)
 		"present":
 			if not day_seen(book, "given", who):
 				_mark_day(book, "given", who)
@@ -563,12 +563,12 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 				IsleBook.add_hearts(book, who, 2 if Items.LIST.get(item, {}).get("stars", 0) == 3 else 1)
 			_sync(peer, "", receipt, true)
 			var present: String = paid.keys()[0]
-			var thanks := "I'll put that somewhere good. Thank you."
+			var thanks := "Thank you. I know where that goes."
 			if Cookbook.serving(present):
-				thanks = "Three stars. Will you make this again sometime?" if Items.LIST[present].stars == 3 else "Something you cooked. Thank you."
+				thanks = "Three stars. Is there any more of it?" if Items.LIST[present].stars == 3 else "Something you cooked. Thank you."
 			elif present in IsleStories.PEOPLE[isle].likes:
 				# They like it better still with a bow on, and that's how you hear of gift boxes.
-				thanks = "Just what I like. In a box with a bow I'd have guessed all evening. Thank you."
+				thanks = "I like these. Can you get them in a box with a bow?"
 			_page(peer, isle, "main", thanks, stock)
 
 
@@ -583,8 +583,8 @@ func unwrap(peer: int, isle: int, item: String) -> Array:
 	IsleBook.add_hearts(book, person.id, 3 if Items.LIST.get(item, {}).get("stars", 0) == 3 else (2 if liked or Cookbook.serving(item) else 1))
 	_sync(peer)
 	if liked:
-		return ["", "And you wrapped it, too. This is just what I like. Thank you."]
-	return ["", "Something you cooked, in paper with a bow. Thank you." if Cookbook.serving(item) else "I've never had anything with a bow on it. I'm keeping the bow, too."]
+		return ["", "You wrapped it, too. And I like these. Thank you."]
+	return ["", "Something you cooked, in paper with a bow. Thank you." if Cookbook.serving(item) else "There's a bow on it. I'm keeping the bow. Thank you for the other thing, too."]
 
 
 func advance(peer: int, book: Dictionary, story: Dictionary, message: String) -> void:

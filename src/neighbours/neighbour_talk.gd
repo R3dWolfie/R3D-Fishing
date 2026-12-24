@@ -312,8 +312,9 @@ func _banter(peer: int, record: Dictionary, fish: String, turn: int) -> String:
 	if p != null:
 		var look: Dictionary = Net.roster.get(peer, {}).get("look", {}).get("character", {})
 		for article: Array in look.get("wear", {}).values():
-			if Wardrobe.CLOTHES.has(article[0]):
-				options.append(["wear", String(Wardrobe.CLOTHES[article[0]].name).to_lower()])
+			var piece := String(Wardrobe.CLOTHES.get(article[0], {}).get("name", "")).to_lower()
+			if not piece.is_empty() and (not piece.ends_with("s") or piece.ends_with("ss")):      # "your hat is", never "your boots is"
+				options.append(["wear", piece])
 				break
 		if BeeWear.dressed(look) and posmod(turn, 3) == 1:
 			return BeeWear.remark(turn)
@@ -480,7 +481,7 @@ func _gift(peer: int, id: int, item: String, payment: String, session: Dictionar
 	var data: Dictionary = _peers[peer]
 	var days: Dictionary = data.days[who]
 	if item == row.dislike and payment.is_empty():
-		_chat(peer, id, "I'll pass on that one. You might know someone who'd like it.", session.stock, session.fish)
+		_chat(peer, id, "That's not for me. Do you know anybody who'd like it?", session.stock, session.fish)
 		return
 	if not Items.LIST.has(item) or item not in session.stock or int(days.get("gift_day", 0)) == Clock.day():
 		_reject(peer, payment, "Save that for another day")
@@ -518,8 +519,8 @@ func unwrap(peer: int, id: int, item: String) -> Array:
 	_heart(peer, who, 4 if adored else (3 if liked else 1))
 	neighbours.chat_pause(id, _valid_player(peer))
 	if item == row.dislike:
-		return ["", "Oh. Well, the bow is lovely. Thank you for thinking of me."]
-	return ["", Baking.ADORED_THANKS if adored else ("All wrapped up, and just what I like. " if liked else "You wrapped it for me. ") + NeighbourWords.line(who, "thanks")]
+		return ["", "Oh. The bow's nice. Thank you."]
+	return ["", Baking.ADORED_THANKS if adored else ("You wrapped it, and I like these. " if liked else "You wrapped it for me. ") + NeighbourWords.line(who, "thanks")]
 
 
 func _wish(peer: int, id: int, wish: int, session: Dictionary) -> void:
@@ -527,12 +528,12 @@ func _wish(peer: int, id: int, wish: int, session: Dictionary) -> void:
 	var who: String = record.who
 	var days: Dictionary = _peers[peer].days[who]
 	if wish < 0 or wish != _wish_index(who) or int(days.get("wish_day", 0)) == Clock.day():
-		_chat(peer, id, "I have all I need today.", session.stock, session.fish)
+		_chat(peer, id, "I don't need anything today.", session.stock, session.fish)
 		return
 	if int(days.get("asked", 0)) == Clock.day() and neighbours.wish_done(record, wish):
 		days.wish_day = Clock.day()
 		_heart(peer, who, 2)
-		_chat(peer, id, "I went and looked. Thank you for taking the time.", session.stock, session.fish)
+		_chat(peer, id, "I went and looked. It's just what I asked for. Thank you.", session.stock, session.fish)
 		return
 	days.asked = Clock.day()
 	_chat(peer, id, NeighbourPeople.WISHES[wish], session.stock, session.fish)

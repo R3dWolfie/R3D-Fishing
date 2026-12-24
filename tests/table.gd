@@ -190,7 +190,7 @@ func _fresh() -> void:
 	await _look_at(_piece("board"), Vector3(0, CafeLooks.LINE_TOP, 0.1), 1.6)
 	check(_words().contains("Catch of the day, caught by Hazel today. 2 plates of it"), "the board has a hook beside it (%s)" % _words())
 	# Three guests, two fish.
-	var full := CafeMenu.price("salt_sprat", 1, 3)
+	var full := CafeMenu.price("salt_sprat", 1, 3, Cafe.shells(_rec()))
 	var paid: Array = []
 	var asked := 0
 	for i in 3:
@@ -384,7 +384,7 @@ func _own() -> void:
 	check(_words().contains("Serve Pip"), "a guest wants it (%s)" % _words())
 	await tap("reel")
 	await wait(0.3)
-	check(v.phase == "eating" and v.bill.pay == CafeMenu.price(key, 1, 3) and cafe.view._table.has(v.id), "and eats it, $%d" % (v.bill.pay if v.has("bill") else 0))
+	check(v.phase == "eating" and v.bill.pay == CafeMenu.price(key, 1, 3, Cafe.shells(_rec())) and cafe.view._table.has(v.id), "and eats it, $%d" % (v.bill.pay if v.has("bill") else 0))
 	check(await until(func() -> bool: return v.phase == "enjoying", 20.0) and v.hearts >= 3, "%d hearts for an odd one" % v.hearts)
 	# From the card again.
 	var stove := _piece("stove")
@@ -1346,7 +1346,7 @@ func _host() -> void:
 	var guest := _sit("oskar", 0, "salt_sprat")
 	_signal("oskar", str(guest.id))
 	check(await until(func() -> bool: return guest.phase == "eating", 40.0), "the friend serves Oskar")
-	check(guest.get("fresh", "") == "caught by Moss today" and guest.bill.pay == CafeMenu.price("salt_sprat", 1, 3) + roundi(CafeMenu.price("salt_sprat", 1, 3) / 3.0), "their own catch, for a third more (%s, $%d)" % [guest.get("fresh", ""), guest.bill.pay])
+	check(guest.get("fresh", "") == "caught by Moss today" and guest.bill.pay == CafeMenu.price("salt_sprat", 1, 3, Cafe.shells(_rec())) + roundi(CafeMenu.price("salt_sprat", 1, 3, Cafe.shells(_rec())) / 3.0), "their own catch, for a third more (%s, $%d)" % [guest.get("fresh", ""), guest.bill.pay])
 	check(cafe.caught.caught.is_empty(), "the one fish is used up, whatever the friend's own list says")
 	# Their dish.
 	check(await _await_signal("named"), "the friend took a dish off the fire and named it")

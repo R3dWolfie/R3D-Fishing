@@ -1,45 +1,45 @@
 class_name CafeWords
-## What people say in a restaurant. Short enough for one breath, warm, and never cross.
+## What people say in a restaurant. Short enough for one breath, about things, and never cross.
 
-const SAT := ["This'll do nicely.", "Smells like the right place.", "No hurry on my account.", "Good chair. It's got opinions.", "Been hungry since breakfast."]
-const AGAIN := ["My usual table.", "The boat knows the way by now.", "Back again. No regrets."]
+const SAT := ["I'm starving. I had one egg.", "Is this seat wet? No. Good.", "Where do I put my umbrella?", "A chair. I've been rowing.", "Can I keep my boots on?"]
+const AGAIN := ["Same as last time. What was it?", "Me again. Is there any left?", "I was here on Tuesday. Or Monday."]
 const SEATS := {
-	"window": ["By the window. View first.", "I can see my boat from here."],
-	"fire": ["Next to the warm. Lovely.", "A table by the fire. Oh yes."],
-	"quiet": ["A quiet corner. Just right.", "Calm here. I'll whisper."],
-	"company": ["Room for elbows. Good.", "I like a table with company."],
+	"window": ["I can see my boat. It's the brown one.", "By the window. Can I open it?"],
+	"fire": ["By the fire, please. My feet are wet.", "It's warm here. Where's the coat hook?"],
+	"quiet": ["In the corner. Nobody bumps me here.", "It's quiet here. What's that noise?"],
+	"company": ["Is anybody sitting here? I am now.", "Move up a bit. Thanks."],
 }
-const ORDERS := ["%s, please.", "I'd love %s.", "%s for me.", "One %s. Take your time."]
-const CLOSED := ["Another time, then.", "I liked the walk, at least.", "I'll come back when it's open."]
-const ANOTHER_DAY := ["Busy day. I'll try again soon.", "No harm done. Another day."]
+const ORDERS := ["%s, please.", "Can I have %s?", "%s for me.", "I'd like %s. And a spoon."]
+const CLOSED := ["Closed? I rowed for an hour.", "No food? I've got a sandwich at home.", "I'll come back when it's open."]
+const ANOTHER_DAY := ["I can't wait. I left a pot on.", "It's late. I'll come another day."]
 const VERDICTS := {
-	1: ["It was warm. So was I.", "I ate it all. That's praise."],
-	2: ["Honest food. I like honest.", "That hit the right spot."],
-	3: ["That was good. I'd row for it.", "I scraped the plate. Quietly."],
-	4: ["Oh, that's lovely.", "My tail did that by itself.", "I'm telling people about that."],
-	5: ["Best thing on the water.", "I need a moment. A happy one.", "I'd like to live in that sauce."],
+	1: ["It was warm.", "I ate it. I was hungry."],
+	2: ["That was all right. Was it fish?", "It needed salt. I put salt on it."],
+	3: ["That was good. It's on my sleeve.", "Good. More sauce next time, please."],
+	4: ["That was very good. What's in it?", "I ate the green bit too."],
+	5: ["Can I have the recipe? And the pan?", "I'm full and I want another one.", "I licked the plate. Nobody saw."],
 }
-const BEST := ["My favourite. You knew.", "That's the one I dream about."]
-const WHILE_WAITING := ["No rush. Nice light in here.", "Something's sizzling. Mine?", "Is that the cook, singing?"]
-const WHILE_EATING := ["Mm. Mhm. Mm.", "Can't talk. Busy being happy."]
+const BEST := ["My favourite. How did you know?", "This is the one I came for."]
+const WHILE_WAITING := ["Is that one mine? It looks like mine.", "I'm so hungry I've read the salt.", "Can I see the kitchen from here?"]
+const WHILE_EATING := ["Mm. Hot. Mm.", "Can't talk. Mouth full."]
 ## Two people at one table, or at the next: one says the first line, the other answers.
 const CHATTER := [
-	["Did you row far?", "Two songs and a bit."],
-	["Is the little red boat yours?", "I'm more hers."],
-	["What did you have last time?", "Seconds."],
-	["I can never choose.", "Close your eyes and point."],
-	["Do you come here often?", "I'd have to leave for that."],
-	["Listen to that pan.", "My stomach answers it."],
-	["The pearls work here, I hear.", "Everybody works here."],
-	["The tide's turning.", "It can wait for me."],
-	["Is there salt?", "You rowed over it."],
-	["I counted six herons.", "Seven. One was being a post."],
-	["I like the lanterns.", "I'd like to be one."],
-	["Do you know the cook?", "Only by the food."],
-	["My paws are cold.", "Hold a soup."],
-	["What's the special?", "Whatever you smile at first."],
+	["Did you row far?", "Since lunch. I'm having lunch again."],
+	["Is the red boat yours?", "Mine's blue. That's rust."],
+	["What did you have last time?", "Soup. Some went on the coat."],
+	["I can never choose.", "Have mine. I'll have yours."],
+	["Do you come here often?", "Tuesdays. And when I'm out of bread."],
+	["What's that pan doing?", "Frying. I hope that's mine."],
+	["Can you see the cook?", "Only the hat."],
+	["The tide's turning.", "I tied my boat up. I think."],
+	["Is there salt?", "I'm not finished with it."],
+	["I counted six herons.", "Five. One's a post."],
+	["I like the lanterns.", "I had one. It fell in."],
+	["Do you know the cook?", "We've met. I was in the way."],
+	["My paws are cold.", "Put them on the teapot."],
+	["What's good here?", "The big one. I forgot its name."],
 ]
-const ON_THE_WAY := ["I followed the smell.", "It looks like the place.", "I saw the sign from out there."]
+const ON_THE_WAY := ["I could smell it from the boat.", "Is this the place with the soup?", "I saw the sign. Are you open?"]
 const TASTE := {"fish": "fish", "shell": "shellfish", "soup": "soup", "sweet": "sweet things", "baked": "baking",
 	"garden": "greens", "glow": "glowy food", "fried": "crisp edges", "cold": "cold plates"}
 const TABLE := {"window": "I like to sit by a window.", "fire": "I like a table by the fire.", "quiet": "I like a quiet corner.", "company": "I like a full table."}
@@ -87,10 +87,10 @@ static func chat(who: String, v: Dictionary, rec: Dictionary) -> String:
 	return lines[n / 4 % 2]
 
 
-## What they like, in three short lines: the food, the table, and the dish they dream of.
+## What they like, in three short lines: the food, the table, and the dish they like best.
 static func tastes(who: String) -> Array:
 	var row := CafePeople.taste(who)
-	return ["I like %s and %s." % [TASTE[row.tags[0]], TASTE[row.tags[1]]], TABLE[row.table], "I dream of %s." % CafeMenu.title(row.best).to_lower()]
+	return ["I like %s and %s." % [TASTE[row.tags[0]], TASTE[row.tags[1]]], TABLE[row.table], "I like %s best." % CafeMenu.title(row.best).to_lower()]
 
 
 static func gift(who: String, rng: RandomNumberGenerator) -> String:
@@ -107,22 +107,22 @@ static func gift(who: String, rng: RandomNumberGenerator) -> String:
 const JOB_NAMES := {"serve": "Serves", "cook": "Cooks", "clear": "Clears tables", "greet": "Greets guests", "fish": "Fishes"}
 const YES := {
 	"serve": "A tray. I'll carry the plates.",
-	"cook": "A pan of my own. All right.",
-	"clear": "I'll keep the tables shiny.",
-	"greet": "A bell. I'll be loud and kind.",
+	"cook": "A pan. Do I get to keep it?",
+	"clear": "I'll do the plates. Where's the cloth?",
+	"greet": "A bell. How loud do you want it?",
 	"fish": StockData.YES,
 }
 const TALENT := {
-	"serve": "I never spill. You'll see.",
-	"cook": "Cooking. Now you're talking.",
-	"clear": "I do love a clean table.",
-	"greet": "Hello is my best word.",
+	"serve": "I did this on a ferry. In the rain.",
+	"cook": "Good. I've got my own apron.",
+	"clear": "I like washing up. I really do.",
+	"greet": "I know everybody here already.",
 	"fish": StockData.TALENT,
 }
-const DONE := ["Good day's work. Sleep well.", "Same again tomorrow.", "Good crowd. My ears are tired."]
+const DONE := ["That's me done. My feet hurt.", "Same again tomorrow?", "I'm off. Somebody left a hat."]
 const UNPAID := "The till was a bit short. Your helpers don't mind waiting"
-const THANKS := ["That's kind of you.", "It's nicer with you here.", "Oh. Well. I'll polish something."]
-const LET_GO := "It was good. Here, your %s."
-const NO_WOOD := "The stove wants wood."
+const THANKS := ["Is that for me? Thanks.", "Thank you. I need new boots.", "Oh, good. I'll buy a hat."]
+const LET_GO := "All right. Here's your %s."
+const NO_WOOD := "The stove's out. I need wood."
 const NO_FOOD := "We're out of %s."
-const HELLO := ["Welcome. Sit where you like.", "Come in, come in.", "There you are. It's warm in."]
+const HELLO := ["Hello. Sit where you like.", "Come in. Mind the step.", "Hello. The coats go there."]

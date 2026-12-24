@@ -331,12 +331,12 @@ static func missing(key: String) -> String:
 	return best
 
 
-const HINTS := {"lemon": "A little lemon would sing here.", "sea_salt": "A pinch of salt, and I'd never leave.", "honey": "A spoon of honey would hug this.",
-	"kettle_mint": "A bit of mint would wake it up.", "coconut": "Coconut would be happy in there."}
+const HINTS := {"lemon": "It wants lemon.", "sea_salt": "I'd put salt on it.", "honey": "Honey in that. One spoon. Two.",
+	"kettle_mint": "Have you got any mint for it?", "coconut": "You could put coconut in it."}
 const HINT := "Next time with %s?"
-const SINGS := ["Who thought of this? Keep them.", "It sings. I heard it.", "This one needs its own boat."]
-const ODD := ["Brave. I like brave.", "Well. That's new. Good new.", "My tongue is laughing.", "I'll tell this one at home."]
-const GOOD := ["These two should marry.", "You made this up? Lovely.", "I've never had that. More."]
+const SINGS := ["Who thought of this? Can I have it again?", "That's very good. Write it down.", "Is there more? I've got a tin with me."]
+const ODD := ["Is it meant to be like that? I ate it.", "I'll need some water. It was good.", "My tongue's gone numb. I like it.", "Nobody at home will believe this."]
+const GOOD := ["I've never had those two together.", "You made this up? It works.", "That's new. Is there more?"]
 
 
 ## What a guest says about it. Mostly a hint, never a grumble.

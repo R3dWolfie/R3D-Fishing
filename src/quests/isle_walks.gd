@@ -9,12 +9,12 @@ const PACE := 1.45                # their usual walking pace, the same as their 
 const LOST := 30.0
 const LANDING := Vector3(0.7, Scenery.DECK, -52.0)   # where a visiting islander ties up
 
-const COME := ["A walk. My legs were hoping you'd ask.", "Lead on. I know every stone, but show me anyway.",
-	"I'll come. The work will still be there, sulking."]
-const PART := ["Thank you for the walk. I'll get back to it.", "That was nice. Same again some time.",
-	"I'll head back. Come and find me tomorrow."]
-const AT_EDGE := ["This is as far as I go. Come back soon.", "I'll stop at the water. Wave from the boat."]
-const BEDTIME := "Time I was in my bedroll. Good night."
+const COME := ["A walk? I'll get my boots. I've got them on.", "All right. Not up the hill, though.",
+	"I'll come. I was only sweeping."]
+const PART := ["I'm going back. There's a stone in my boot.", "Thanks. I'll go and see if I locked the door.",
+	"I'll head back. I left the kettle on."]
+const AT_EDGE := ["I'm not getting wet. I'll go home from here.", "I'll stop here. Is that boat safe?"]
+const BEDTIME := "I'm off to bed. Good night."
 
 var isles: Isles
 var walks := {}                   # isle: {"peer", "plan", "home", "planned", "off"}

@@ -89,10 +89,10 @@ const PORTRAIT := "neighbour_picture_"
 const PLAN := "neighbour_plan_"
 const ITEMS := {"neighbour_knit": {"name": "Knitted fish", "hold": true}}
 const WISHES := [
-	"A seat facing the sea would be nice. I'd like to watch something that isn't a wall.",
-	"Could we have flowers near my door? Two pots' worth would do nicely.",
-	"An aquarium near home would be lovely. Somewhere a fish can watch us for a change.",
-	"Could we put a little light near my mat? I keep greeting the wrong doorstep.",
+	"Could I have a seat that faces the sea? The one I've got faces a wall.",
+	"Could we have flowers near my door? Two pots would do.",
+	"Could we have an aquarium near my room? I'll feed them. I've got crumbs.",
+	"Could you put a light near my mat? I went in at the wrong door last night.",
 ]
 
 static func outfit(who: String) -> Dictionary:

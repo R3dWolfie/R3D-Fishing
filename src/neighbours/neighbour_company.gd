@@ -14,35 +14,35 @@ const SETTLE := 2.2               # seconds standing still before they remark on
 const REPLAN := 0.45              # seconds between new plans while they're still walking one
 const HELLO_GAP := 25.0           # seconds between one neighbour's hello and the next, for each player
 
-const COME := ["Lead the way.", "I'll keep up. Mostly.", "Go on, I'm right behind you."]
-const PART := ["I'll find my own way back. Thank you for the walk.", "That was a good walk. Same time tomorrow?",
-	"I'll head back now. My feet know the way."]
-const LOST_LINES := ["I can't follow you there. I'll be at home.", "I'll wait for you back home."]
+const COME := ["Where are we going?", "All right. Not too fast.", "Wait, I'll shut the door."]
+const PART := ["I'm going home. My feet hurt.", "That was a good walk. Tomorrow again?",
+	"I'll go back now. I think I left a pan on."]
+const LOST_LINES := ["I can't get over there. I'll be at home.", "I'll wait at home. Bring something back."]
 const BEDTIME := "It's getting late. I'm off to bed."
-const HOME_LINE := "My room. I still look at it twice every time."
+const HOME_LINE := "This is my room. My suitcase is under the bed."
 ## Things they notice on a walk, when they have nothing of their own to say about them.
 const REMARKS := {
-	"campfire": "A good fire is the best clock. Everybody turns up when it's lit.",
-	"fireplace": "I could sit by that fireplace until it sits by me.",
-	"aquarium": "I could watch those fish for an afternoon. I might.",
-	"planter": "Somebody's been keeping this bed going. I can tell from the edges.",
-	"flower_bed": "Those flowers have the best spot on the whole island.",
-	"bench": "A bench with a view. I'll remember where this is.",
-	"porch_swing": "A swing on a porch. You've thought of everything.",
-	"lamp": "I found the lamp before I found the door. That's the right way round.",
-	"bed": "That bed looks like it has heard a lot of good sleeps.",
-	"duck_house": "The ducks have it better than most of us.",
-	"stove": "Something good happens at that stove. I can tell from the pans.",
-	"compost_bin": "A compost bin. The garden's savings account.",
-	"grow_shelf": "Tomatoes with a lamp of their own. I had to share mine with two brothers.",
-	"clam_light": "It leaves its light on for you. That's manners, for a clam.",
-	"well": "A well. You can tell a place is staying when it has one of those.",
-	"cove_picnic": "Four places at that table. I counted twice, in case one was for me.",
-	"deck_bed": "A bed out in the open. I'd only close one eye, for the view.",
-	"flower_rail": "Flowers on the railing. Now even the edge is a nice place to be.",
-	"rod_holder": "So the rod does the waiting and you do the sitting. Clever.",
-	"bait_hut": "I said hello to the little hut. The fish seem to like it better than I do.",
-	"flag_post": "I check that flag every morning. It has never once been wrong about the wind.",
+	"campfire": "Who's got the marshmallows? I'll hold the stick.",
+	"fireplace": "Can I put my socks by that fireplace?",
+	"aquarium": "That fish is looking at my hat.",
+	"planter": "You've watered this. Did you do that corner?",
+	"flower_bed": "Can I pick one? Just the bent one.",
+	"bench": "A bench. I'll sit for a minute. You go on.",
+	"porch_swing": "Does that swing hold two?",
+	"lamp": "That's a good lamp. Mine smokes.",
+	"bed": "Is that bed taken? I'm only asking.",
+	"duck_house": "The ducks have a better roof than I had.",
+	"stove": "What's cooking? Is it for anybody?",
+	"compost_bin": "Can I throw this in there? It's an apple core. It's an old one.",
+	"grow_shelf": "Those tomatoes have their own lamp. I shared mine with two brothers.",
+	"clam_light": "Is it alive? It's got a light on.",
+	"well": "Is it deep? I dropped a stone in. I'm still listening.",
+	"cove_picnic": "There are four places at that table. Where's the food?",
+	"deck_bed": "A bed outside. What do you do when it rains?",
+	"flower_rail": "Flowers on the railing. I was going to lean there.",
+	"rod_holder": "So it holds the rod for you. Can it hold a sandwich?",
+	"bait_hut": "It smells in there. Do the fish like that?",
+	"flag_post": "The flag says west. I'd better take my washing in.",
 }
 
 var neighbours: Neighbours

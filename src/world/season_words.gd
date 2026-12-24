@@ -4,49 +4,49 @@ class_name SeasonWords
 ## One line for each islander (Purl, Marm, Wicket, Moth, Tuck) at each festival.
 const ISLANDERS := [
 	[
-		"I wove daisies into the mill sails. It turns a little slower and smells a lot better.",
-		"The spring water tastes of blossom today. I'm not complaining, I'm only noticing.",
-		"Petals keep landing in my nets. I'm leaving them in. The fish seem pleased.",
-		"Moth lent me a flower crown. I've stopped checking whether it suits me.",
-		"I've entered a sunflower in the show. Mostly so it has something to look forward to.",
+		"I put daisies on the mill sails. They're coming off. Mind your head.",
+		"There's blossom in the spring, so there's blossom in the soup. It's blossom soup.",
+		"Is it a party? There are petals in all my lamps and nobody told me.",
+		"I was given a flower crown. There's an ant in it.",
+		"There's a flower show at your pier. I've got a sunflower for it. It's three metres, so I'm bringing it lying down.",
 	],
 	[
-		"Light a paper boat at the end of the pier when the sun goes down. Mine always turns back to wave.",
-		"Long light means supper outside. The kettle has been told and is taking it well.",
-		"There's a swim race by the pier today. I'll be watching from the dry side.",
-		"The evening stays golden for ages today. I keep finding reasons to stand in it.",
-		"I swam the buoy line this morning. Then I had a little sit down for most of the afternoon.",
+		"Light a paper boat at the end of the pier when the sun goes down. Mine's made out of a bill.",
+		"We're eating outside tonight. Bring a chair. Bring two, somebody always forgets.",
+		"Why's it still light? I've been waiting to do the lamps since supper.",
+		"There's a swim race at the pier today. I'm not going in. I'm writing down who wins.",
+		"I swam round the buoys this morning. I counted nine. There might be three.",
 	],
 	[
-		"Somebody hung lanterns in the trees by the pier. The gulls are being very respectful about it.",
-		"There's soup by the pier fire tonight. Take a bowl. Take your time with it.",
-		"The pumpkins are carved with friendly faces. I asked for that specially.",
-		"Lantern night is my favourite. Everything looks like it's thinking warm thoughts.",
-		"I carved a pumpkin that looks a bit like me. The likeness is mostly in the smile.",
+		"Somebody hung lanterns in the trees by the pier. That's my twine. I want it back after.",
+		"There's soup by the pier fire tonight. Take a bowl. That's a small bowl.",
+		"Everybody's got a lamp out tonight. Which ones are mine?",
+		"There's a pumpkin on a doorstep with my face on it. I'd like to know who did that.",
+		"I carved a pumpkin. I measured the eyes first. They're both on the left.",
 	],
 	[
-		"Look under the tree by the pier. We all put something there for you.",
-		"Star fishing tonight. The little blue ones only come up when it's properly dark.",
-		"I wrapped your gift in sailcloth. It was the only paper that would stay put.",
-		"The tree by the pier has a star on it. I'm told it's the closest one we've got.",
-		"Cast near the pier after dark tonight. The star minnows like a quiet line.",
+		"There are presents under the tree by the pier. Mine's the lumpy one.",
+		"Fish near the pier tonight, when it's properly dark. The little blue ones come up. Wear a hat.",
+		"I wrapped your present in sailcloth and lost it. Then I found it. It's under the tree by the pier.",
+		"There's a star on the tree by the pier. It was straight at four o'clock.",
+		"Cast near the pier after dark. The star minnows are this big. No, this big.",
 	],
 ]
 
 ## Neighbours say one of these on festival days, whoever they are.
 const NEIGHBOURS := [
-	["Blossom everywhere today. I keep finding petals in my pockets.", "This crown was a gift. I'm wearing it carefully.", "Show a flower at the board if you have one. I'm told every kind counts."],
-	["I'm saving my lantern for when the sun touches the water.", "The race buoys are out by the pier. I'll cheer from right here.", "Long light. I could stay up for most of it."],
-	["The lanterns in the trees make the whole bay feel like a kitchen.", "I had my soup by the fire. It warmed me all the way to the ears.", "Pumpkins on every doorstep. I said hello to most of them."],
-	["There's a tree by the pier with presents under it. I peeked, a very little.", "Tonight the bay is full of tiny stars with fins.", "Wrap up warm if you go fishing tonight. The water's thinking about ice."],
+	["I've got petals in my pockets and in my tea.", "My flower crown itches. Is that a nettle?", "Show a flower at the board if you've got one. I showed a dandelion."],
+	["I've made a paper boat for tonight. It's my shopping list, so I've got no bread.", "The race buoys are out by the pier. Are you swimming? I'll hold your towel.", "It's nearly bedtime and I'm still hanging out washing."],
+	["Who hung those lanterns up? I walked into one.", "I had soup by the fire. Then I had somebody else's.", "There's a pumpkin on my doorstep. I didn't put it there."],
+	["There are presents under the tree by the pier. I shook one. It rattles.", "The bay's full of little blue fish tonight. They only come up in the dark.", "Wrap up if you're fishing tonight. I've got two coats on, and one's a blanket."],
 ]
 
 ## Now and then, about the weather of the season.
 const SEASON := [
-	["Everything is trying to be green at once.", "Spring mornings smell of wet grass and somebody's toast."],
-	["Long days. I don't know what to do with all this afternoon.", "The sea is warm enough to forgive you for jumping in."],
-	["The leaves are turning. They do it so politely.", "Autumn wind has opinions. It shares them with the washing."],
-	["My breath makes little clouds in the morning. I pretend they're thoughts.", "Snow on the hill today. It'll be gone by tea, I expect."],
+	["It's spring. I've sneezed all morning.", "The grass is growing again. I only cut it in autumn."],
+	["It's too hot for boots. I can't take them off, there's a hole in my sock.", "The sea's warm. I was in it up to here."],
+	["There are leaves in the gutter, in my bed and in the soup.", "The wind took a sheet off the line. It was the good one."],
+	["My bucket's frozen. My spoon's in it.", "There's snow on the hill, and footprints. Was that you?"],
 ]
 
 

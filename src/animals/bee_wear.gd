@@ -31,10 +31,10 @@ const WING := Color("e7efcd")
 const REST_EVERY := 38.0
 const REST_FOR := 9.0
 const REMARKS := [
-	"That suit is very round. The bees must think you're one of them.",
-	"I like the little veil. You look like you're on your way to a very gentle wedding.",
-	"A bee was sitting on your hat a moment ago. It looked quite settled.",
-	"Is that a bee on the pocket? It suits you. The whole thing suits you.",
+	"That suit's very round. Can you get through a door in it?",
+	"Is that a veil? How do you eat with that on?",
+	"There's a bee on your hat. Don't move. It's gone. No, it's there.",
+	"Is the bee on your pocket a real one? I said hello to it.",
 ]
 
 
