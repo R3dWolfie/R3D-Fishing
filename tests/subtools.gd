@@ -462,9 +462,9 @@ func _home() -> void:
 	await wait(0.25)
 	face(tank.pos + Vector3.UP * 0.6)
 	await wait(0.2)
-	check(me().hands.prompt == "E  Let the fish from the bowl in", "carrying bowl fish, E offers the aquarium (%s)" % me().hands.prompt)
-	await tap("interact")
-	check(await until(func() -> bool: return Save.bowl_fish.is_empty() and tank.data.fish.size() == 3, 2.0), "E lets the carried fish into the aquarium")
+	check(me().hands.prompt == "LMB  Let the fish from the bowl in", "carrying bowl fish, a click offers the aquarium (%s)" % me().hands.prompt)
+	await tap("reel")
+	check(await until(func() -> bool: return Save.bowl_fish.is_empty() and tank.data.fish.size() == 3, 2.0), "and lets the carried fish in")
 	if main.hud.panels.kind:
 		main.hud.panels.close()
 

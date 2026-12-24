@@ -147,6 +147,7 @@ func _rules() -> void:
 		root.free()
 	check(bare.is_empty(), "and food to see on it, from the campfire too %s" % ", ".join(PackedStringArray(bare)))
 	check(CafeMenu.price("crab_cakes", 0) < CafeMenu.price("crab_cakes", 1) and CafeMenu.price("crab_cakes", 1) < CafeMenu.price("crab_cakes", 2), "friendly, fair and fancy prices")
+	check(CafeMenu.price("crab_cakes", 1, 3, 5) == CafeMenu.price("crab_cakes", 1, 3) + 20 and CafeMenu.price("crab_cakes", 1, 1, 0) == 16 + CafeMenu.worth("crab_cakes"), "$10, $6 for each star, $4 for each shell and what went in")
 	var people := CafePeople.everyone()
 	var faces := true
 	for who: String in people:
@@ -401,7 +402,7 @@ func _visit() -> void:
 	await wait(0.3)
 	check(v.phase == "eating" and Save.count(meal) == before - 1 and cafe.view._table.has(v.id), "set down in front of them")
 	var bill: Dictionary = v.bill.duplicate()
-	check(bill.pay == CafeMenu.price("crab_cakes", 1, 3), "for the price on the board, $%d" % bill.pay)
+	check(bill.pay == CafeMenu.price("crab_cakes", 1, 3, Cafe.shells(_rec())), "for the price on the board, $%d" % bill.pay)
 	await _hold(meal)
 	base.kitchen.exchange(_piece("sign"), "serve", "guest", meal, v.id)
 	await wait(0.3)
@@ -1143,9 +1144,10 @@ func _host() -> void:
 	_signal("waiting", str(v.id))
 	check(await until(func() -> bool: return v.phase == "eating", 40.0), "the friend serves them")
 	check(v.server != Cafe.my_key() and v.bill.by == Cafe.my_key(), "the plate was mine, the serving was theirs")
+	var shells := Cafe.shells(rec)
 	check(await _await_signal("cleared"), "the friend clears the table")
 	var other: String = v.server
-	check(int(rec.share.get(Cafe.my_key(), 0)) == CafeMenu.price("crab_cakes", 1, 3) and int(rec.share.get(other, 0)) > 0, "the price is for the cook, $%d, the tip for who served, $%d" % [rec.share.get(Cafe.my_key(), 0), rec.share.get(other, 0)])
+	check(int(rec.share.get(Cafe.my_key(), 0)) == CafeMenu.price("crab_cakes", 1, 3, shells) and int(rec.share.get(other, 0)) > 0, "the price is for the cook, $%d, the tip for who served, $%d" % [rec.share.get(Cafe.my_key(), 0), rec.share.get(other, 0)])
 	_signal("shared", str(int(rec.share.get(other, 0))))
 	check(await _await_signal("paid"), "the friend took their part")
 	check(not rec.share.has(other) and rec.share.has(Cafe.my_key()), "mine is still there")
@@ -1240,9 +1242,11 @@ func _synced() -> bool:
 		return is_instance_valid(me()) and base.kitchen._next > 0 and base.pieces.has(at.sign) and _rec().get("name", "") == "Two Paws" and _rec().menu.size() == 1, 25.0)
 
 
-## Not a test: what a day brings in, for the table in the docs. --part=econ
+## Not a test: what a day brings in, for the table in the docs. --part=econ, and ECON="five shells" for one of them.
 func _econ() -> void:
 	for plan: Array in [["first day, only grilled fish", 0.0, 1, ["grilled_fish"]], ["new place, friendly", 0.0, 0], ["new place, fair", 0.0, 1], ["two shells, fair", 50.0, 1], ["five shells, fair", 500.0, 1], ["five shells, fancy", 500.0, 2]]:
+		if not OS.get_environment("ECON").is_empty() and OS.get_environment("ECON") not in plan[0]:
+			continue
 		await _hut(0.04, 8.0, false)
 		var rec := _rec()
 		rec.hearts = plan[1]
@@ -1265,7 +1269,10 @@ func _econ() -> void:
 					cafe.settle(id)
 			return Clock.now > stop, 900.0)
 		var t: Dictionary = rec.today
-		print("  ECON %s: %d guests, $%d in, $%d tips, $%d of ingredients, $%.0f a minute above them" % [plan[0], t.guests, t["in"], t.tips, worth[0], (int(t["in"]) + int(t.tips) - worth[0]) / (Clock.DAY * 0.75 / 60.0)])
+		# A minute of the whole day, night and all, like the 14 minutes somebody plays through.
+		var minutes := Clock.DAY / 60.0
+		var all := int(t["in"]) + int(t.tips)
+		print("  ECON %s: %d guests, $%d in, $%d tips, $%d of ingredients at shop prices. $%.0f a minute with your own, $%.0f with bought ones" % [plan[0], t.guests, t["in"], t.tips, worth[0], all / minutes, (all - worth[0]) / minutes])
 
 
 ## Nor is this: what a rod brings in, to compare. --part=fishing
@@ -1274,13 +1281,14 @@ func _fishing() -> void:
 	base.load_state([])
 	me().teleport(Vector3(0, Scenery.DECK + 0.1, -59))
 	await wait(0.5)
-	for plan: Array in [[0, 4.0, false], [1, 18.0, false], [2, 28.0, false], [2, 42.0, true], [2, 55.0, true]]:
+	# Line step, depth, glow bait: each depth with the shortest line that reaches it.
+	for plan: Array in [[0, 4.0, false], [1, 18.0, false], [1, 28.0, false], [2, 42.0, true], [2, 55.0, true]]:
 		Save.line_level = plan[0]
 		Save.glow_bait = 20
 		me().angler.want_glow = plan[2]
 		Save.bag.clear()
 		var began := Engine.get_physics_frames()
-		for i in 5:
+		for i in 10:
 			world.lurker.mode = Lurker.Mode.LEAVE
 			world.lurker._timer = 999.0
 			me().yaw = randf_range(-0.4, 0.4)

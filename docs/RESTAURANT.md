@@ -19,7 +19,7 @@ A table and a seat you already have count too, as long as they stand within 16 m
 
 ## A shell for happy guests
 
-Happy guests bring shells to your sign, and every shell brings one new thing. They never go away again.
+Happy guests bring shells to your sign, and every shell brings one new thing. They never go away again. With each shell people pay $4 more for every dish.
 
 | Shells | What it brings |
 |---|---|
@@ -229,33 +229,33 @@ A stove on a ship cooks like any other: hold wood or charcoal to its fire door. 
 
 ## What it brings in
 
-Measured with the tests' bot over one day of 14 minutes, every dish three stars, compared with a bot that is good at fishing. What a guest pays is what went into the dish plus the work, so the numbers for the restaurant are on top of what the ingredients are worth.
+For a dish people pay $10, $6 for each star, $4 for each shell on the sign, and what went into it at shop prices. A friendly price is a fifth less, a fancy one a fifth more. Tips come on top.
 
-| | A minute | |
-|---|---|---|
-| Fishing at 4 m | $33 | |
-| Fishing at 18 m | $77 | a longer line |
-| Fishing at 28 m | $122 | the longest line |
-| Fishing at 42 m | $183 | and glow bait |
-| Farm stand, only three star dishes | up to $27 | by itself, one sale a minute or so |
-| The first day, only grilled fish | about $42 | 17 guests |
-| A new restaurant, dishes from a stove | about $58 | 17 guests, one busy pair of paws |
-| With two shells | about $69 | 20 guests |
-| The same, four fish dishes | about $65 | 19 guests, fish from anywhere |
-| The same, and you caught the fish that day | about $96 | 20 guests, on top of what the fish are worth |
-| Two shells, only dishes of your own | $66 to $69 | plain ones and ones that sing |
-| With five shells | about $100 | 25 to 28 guests, too many to cook for alone |
-| Two shells, you're away | about $26 | 13 guests, one cook and one to serve, after wages |
-| The same with a fisher, two of three dishes fish | about $21 | 11 guests, three wages, and all the fish were brought for you |
-| Three shells, you're away | about $27 | 14 guests, one cook and a nutshell belt, after wages |
+Measured with the tests' bots. The restaurant rows are one whole day of 14 minutes, night and all, with three star dishes and one busy pair of paws at the tables. The plates are handed to the bot, so catching, growing and cooking isn't in these numbers. The second column is what the ingredients would sell for: take it off if you want to know what the restaurant adds to a day of fishing and gardening. The fishing rows are a bot that casts one line after another at one depth. A person who looks around in between gets about half.
 
-So what you catch and cook yourself pays best, dishes of your own pay like any recipe, and a belt does what somebody with a tray does, for a smaller tip and no wage.
+| | A minute | Of that, ingredients | |
+|---|---:|---:|---|
+| Fishing at 4 m | $26 | | the line you start with |
+| Fishing at 18 m | $71 | | the $80 line |
+| Fishing at 28 m | $98 | | the $80 line |
+| Fishing at 42 m | $160 | | the $320 line and glow bait |
+| Fishing at 55 m | $209 | | the $320 line and glow bait |
+| All farm stands together, three star dishes | up to $27 | | by themselves, a sale a minute or so |
+| A fish trap in the best spot | $7 | | by itself, twice that with a fish feeder near |
+| The first day, only grilled fish | $46 | $8 | 17 guests |
+| A new restaurant, dishes from a stove | $75 | $21 | 17 guests |
+| With two shells | $77 | $16 | 19 guests |
+| With five shells | $168 | $32 | 32 guests, too many to cook for alone |
+| Two shells, you're away | $45 | $16 | 15 guests, one cook and one to serve, after wages |
+| The same with a fisher, two of three dishes fish | $32 | $12 | 9 guests, three wages, and all the fish were brought for you |
 
-A [big party](#big-parties) for eight brings about $1,000 on top of what went into it, against $270 to $500 for an ordinary evening, and there's at least a week between two of them.
+So a new place is about as good as fishing with the $80 line, and one with five shells comes close to the deep trench.
+
+MEASURE_AGAIN
 
 An island story pays $20 to $25 once, a fish wish somewhat more than the shop.
 
-A fisher brings six to eight fish a day, worth $50 to $85 on plates, for $12 to $24. You catch that in two or three minutes. The fish come cleaned, so they can't be sold. A dish made only from market goods earns $4 to $24 more than they cost. What the wanted board pays comes out of the till, so no coin is made by it.
+A fisher brings six to eight fish a day, worth $50 to $85 on plates, for $12 to $24. You catch that in two or three minutes. The fish come cleaned, so they can't be sold. A dish made only from market goods earns $4 to $24 more than they cost, and $4 more for each shell. What the wanted board pays comes out of the till, so no coin is made by it.
 
 
 ## How it works

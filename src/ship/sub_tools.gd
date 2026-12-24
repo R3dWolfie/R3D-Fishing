@@ -663,18 +663,18 @@ func _carried(list: Array) -> void:
 		if good_fish(f) and Save.bowl_fish.size() < BOWL_ROOM:
 			Save.bowl_fish.append({"species": int(f.species), "weight": float(f.weight)})
 	Save.store(false)
-	yard.said.emit("Carrying %d fish. Press E at an aquarium" % Save.bowl_fish.size())
+	yard.said.emit("Carrying %d fish. Click an aquarium to let them in" % Save.bowl_fish.size())
 
 
-## Hands: E on an aquarium or empty tank while carrying the bowl's fish.
+## Hands: a click on an aquarium or empty tank while carrying the bowl's fish.
 func aquarium_hands(h: Hands, p: Base.Piece, go: bool) -> bool:
 	Save.bowl_fish = Save.bowl_fish.filter(good_fish)
 	if Save.bowl_fish.is_empty() or not p.kind in ["aquarium", "tank"]:
 		return false
 	if p.kind == "tank" and int(p.data.get("species", -1)) >= 0:
 		return false
-	h.prompt = "E  Let the fish from the bowl in"
-	if go and not _releasing:
+	h.prompt = h.put_line("Let the fish from the bowl in")
+	if h.puts_in(go) and not _releasing:
 		_releasing = true
 		_release.rpc_id(1, p.id, Save.bowl_fish[0])
 	return true

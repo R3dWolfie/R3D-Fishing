@@ -5,7 +5,7 @@ const STACK := 20
 
 ## name, what it's for. `food` is how much hunger it fills, `buff` what it gives.
 static var LIST := {
-	"wood": {"name": "Wood", "about": "Driftwood lies on the beach. Trees give more, with an axe"},
+	"wood": {"name": "Wood", "about": "Lies on the beach. Trees give more, with an axe"},
 	"plank": {"name": "Plank", "about": "Made from wood at a workbench"},
 	"stone": {"name": "Stone", "about": "Lies about, and boulders give more, with a pickaxe"},
 	"fibre": {"name": "Fibre", "hold": true, "about": "From grass, and from kelp in the sea"},
@@ -81,10 +81,10 @@ static var LIST := {
 	"eel_noodles": {"name": "Eel noodles", "food": 45, "drink": 15, "buff": "lungs", "about": "A third more air"},
 	"grump_chili": {"name": "Grump chili", "food": 45, "drink": 6, "buff": "grip", "about": "The line takes more strain"},
 	"lantern_soup": {"name": "Lantern soup", "food": 60, "drink": 30, "buff": "eyes", "about": "You see in the dark deep"},
-	"pumpkin_pie": {"name": "Pumpkin pie", "food": 50, "buff": "legs", "about": "Run and swim faster"},
+	"pumpkin_pie": {"name": "Campfire pumpkin pie", "food": 50, "buff": "legs", "about": "Run and swim faster"},
 }
 
-const BUFF_SECONDS := 420.0
+const BUFF_SECONDS := 240.0            # campfire food. One star from the stove lasts a little longer
 const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs", "rested": "Well rested", "warm": "Warm inside"}
 
 ## Tools are owned once and never break.
@@ -101,8 +101,8 @@ static var TOOLS := {
 	"crystal_pick": {"name": "Crystal pickaxe", "hits": 3, "better": "pick"},
 	"big_pack": {"name": "Big pack", "worn": true, "about": "8 more slots"},
 	"flippers": {"name": "Flippers", "worn": true, "about": "Swim faster"},
-	"lure": {"name": "Printed lure", "worn": true, "about": "Fish find your hook much sooner"},
-	"turned_rod": {"name": "Turned rod", "worn": true, "about": "Reels a third faster"},
+	"lure": {"name": "Printed lure", "worn": true, "about": "Stays on beside any other lure. Fish find your hook much sooner"},
+	"turned_rod": {"name": "Turned handle", "worn": true, "about": "Goes on every rod. Reels a fifth faster"},
 	"brush": {"name": "Paint brush"},
 	"bucket": {"name": "Bucket and spade"},
 	"rebreather": {"name": "Rebreather", "worn": true, "about": "Air lasts much longer in deep water"},
@@ -128,10 +128,11 @@ static var RECIPES := [
 	{"at": "workbench", "gives": "can", "cost": {"plank": 4, "rope": 1}},
 	{"at": "workbench", "gives": "brush", "cost": {"plank": 1, "fibre": 3}},
 	{"at": "workbench", "gives": "gear", "cost": {"copper": 1}},
-	{"at": "workbench", "gives": "big_pack", "cost": {"rope": 5, "fibre": 10}},
-	{"at": "workbench", "gives": "copper_axe", "cost": {"plank": 2, "copper": 3, "rope": 1}},
-	{"at": "workbench", "gives": "copper_pick", "cost": {"plank": 2, "copper": 4, "rope": 1}},
-	{"at": "workbench", "gives": "flippers", "cost": {"rope": 3, "copper": 2, "scrap": 2}},
+	# The shop sells these under Gear now. Their places stay, for worlds that count recipes by number.
+	{"at": "shop", "gives": "big_pack", "cost": {}},
+	{"at": "shop", "gives": "copper_axe", "cost": {}},
+	{"at": "shop", "gives": "copper_pick", "cost": {}},
+	{"at": "shop", "gives": "flippers", "cost": {}},
 	{"at": "workbench", "gives": "rebreather", "cost": {"crystal": 4, "copper": 4, "rope": 2}},
 	{"at": "sawbench", "gives": "plank", "count": 3, "cost": {"wood": 1}, "seconds": 5.0},
 	{"at": "sunfurnace", "gives": "glass", "cost": {"sand": 2}, "seconds": 8.0},

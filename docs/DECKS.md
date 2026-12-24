@@ -29,9 +29,9 @@ Hold the button and look along to lay a row of floors, walkways or rails.
 |---|---|
 | Rod holder | Cast, look at it and press **E**: your rod stands in it and the line stays out while you sit, cook or swim. A bite rings its bell and waits for you much longer. **E** takes the rod back, from a seat beside it too, and sets the hook |
 | Pier bell | Ring it with **E** to call everyone. It also rings when a rod in a holder within 24 m gets a bite |
-| Bait hut | Takes fish under 1.5 kg. While there's bait in it, fish within 18 m bite sooner. It only uses bait while somebody fishes there |
+| Bait hut | Click to put in a fish under 1.5 kg. While there's bait in it, fish within 18 m bite sooner. It only uses bait while somebody fishes there |
 | Pier lamp | Lights itself at dusk. At night fish within 12 m bite sooner by its light |
-| Drying rack | Room for six fish. Sun and wind dry them in about half a fine day, rain makes them wait unless there's a roof over them. Dried fish keeps, fills you up and gives you steady hands for a while. Bigger fish make more |
+| Drying rack | Click to hang up a fish, up to six, and **E** takes the dried ones. Sun and wind dry them in about half a fine day, rain makes them wait unless there's a roof over them. Dried fish keeps, fills you up and gives you steady hands for a while. Bigger fish make more |
 
 You can fish from every seat: sit down first, then cast.
 

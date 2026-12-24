@@ -27,10 +27,10 @@ const CHEST_SLOTS := 24
 const QUEUE := 20
 const POWER_REACH := 18.0
 const POWER_LOAD := 5             # machines per wind turbine
-const TRAP_ROOM := 4
-const TRAP_EVERY := Vector2(70, 130)
+const TRAP_ROOM := FishTraps.ROOM
 const SMOKE_TILE := 24.0
 const SPRINKLER_REACH := 4.5
+const SPRINKLER_FAR := 9.0         # with sparks beside it
 const SPRINKLER_PIPE := 9.0
 const PIER := -1                  # stands in for the pier in the slot table
 const DRY := -1000.0              # "water level" where there is no water
@@ -192,6 +192,7 @@ func reset() -> void:
 	sea.reset()
 	water.clear()
 	kitchen.clear()
+	stand.forget()
 	tidy.clear()
 	farm.clear()
 	reef.clear()
@@ -1361,6 +1362,8 @@ func _use_answer(receipt: int, why: String, tell := true) -> void:
 
 
 static func _recipe_lock(item: String) -> String:
+	if GearSteps.OLD_TOOLS.values().any(func(old: Array) -> bool: return old[0] == item):
+		return "The shop sells this under Gear"
 	var idea := Ideas.for_recipe(item)
 	return "" if Ideas.has(idea) else Ideas.price_text(idea)
 
@@ -1513,7 +1516,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"sign": data = {"text": ""}
 		"figurine": data = {"species": 0}
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon": data = {"grown": 0.0}
-		"trap": data = {"fish": [], "next": randf_range(TRAP_EVERY.x, TRAP_EVERY.y)}
+		"trap": data = {"fish": [], "next": randf_range(FishTraps.EVERY.x, FishTraps.EVERY.y)}
 		FarmStand.KIND: data = FarmStand.fresh()
 		TidyData.CRAB, TidyData.CRADLE: data = {"out": {}}
 		TidyData.BARREL: data = {"fish": []}
@@ -1770,6 +1773,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			return
 	var d := p.data
 	match what:
+		"sails":                       # a wind turbine wears blades or cloth sails
+			if p.kind != "turbine" or not power._near(peer, p, Hands.ARM + 1.0):
+				return
+			d["sails"] = not d.get("sails", false)
 		"toggle":
 			if p.kind not in ["door", "gate", "lamp", "moon_lamp", "candle", "work_light", "fireplace", "wall_lantern"]:
 				return
@@ -2088,7 +2095,8 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
 	var sprayed := false
 	for planter: Piece in dry:
-		if not Garden.wants_water(planter) or is_wet(planter.pos + Garden.WET_OFFSET) or p.pos.distance_squared_to(planter.pos) > SPRINKLER_REACH * SPRINKLER_REACH:
+		var far := p.pos.distance_to(planter.pos)
+		if not Garden.wants_water(planter) or is_wet(planter.pos + Garden.WET_OFFSET) or far > SPRINKLER_FAR:
 			continue
 		var barrel: Piece
 		var reach := SPRINKLER_PIPE
@@ -2099,6 +2107,8 @@ func _sprinkle(p: Piece, barrels: Array[Piece], dry: Array[Piece]) -> void:
 				reach = distance
 		if barrel == null:
 			return
+		if far > SPRINKLER_REACH and Power.take(p.id, 0.5) < 0.49:
+			continue                     # that far only on sparks
 		barrel.data.water -= 1
 		Garden.sprinkle(planter)
 		_tell(barrel)
@@ -2170,9 +2180,9 @@ func _advance(p: Piece, seconds: float) -> bool:
 			var any := false
 			d["next"] = d.get("next", 60.0) - seconds * (2.0 if reef.fed_near(p.pos) else 1.0)
 			while d.next <= 0.0:
-				d.next += randf_range(TRAP_EVERY.x, TRAP_EVERY.y)
+				d.next += randf_range(FishTraps.EVERY.x, FishTraps.EVERY.y)
 				if d.fish.size() < TRAP_ROOM:
-					var f := _trap_catch(p.pos)
+					var f := FishTraps.catch_one(world, p.pos)
 					if not f.is_empty():
 						d.fish.append(f)
 						any = true
@@ -2235,21 +2245,6 @@ static func why_not_sand(bits: Dictionary, c: Vector3i) -> String:
 
 static func stage_of(grown: float) -> int:
 	return 3 if grown >= 1.0 else int(grown * 3.0)
-
-
-func _trap_catch(at: Vector3) -> Dictionary:
-	var depth := -at.y
-	var caved := world.caves.is_inside(at + Vector3(0, 0.5, 0))
-	var able: Array[int] = []
-	for i in FishDB.LIST.size():
-		var s := FishDB.get_species(i)
-		if not s.has("isle") and not s.has("zone") and not s.has("shade") and not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
-			able.append(i)
-	if able.is_empty():
-		return {}
-	var kind: int = able.pick_random()
-	var w: Vector2 = FishDB.get_species(kind).weight
-	return {"species": kind, "weight": snappedf(lerpf(w.x, w.y, randf() * 0.4), 0.01)}
 
 
 # ------------------------------------------------------------------ host to everyone
@@ -2857,6 +2852,8 @@ func _model(p: Piece) -> void:
 			elif p.kind in WallSnap.HANGS:
 				p.parts["hung"] = WallSnap.on_wall(self, p)
 				_mesh(root, Pieces.plain(p.kind + ("_hung" if p.parts.hung else "")))
+			elif p.kind == "turbine" and p.data.get("sails", false):
+				_mesh(root, Pieces.plain("sail_wheel"))
 			elif not p.kind in ["aquarium", "castle"]:
 				_mesh(root, Pieces.plain(p.kind))
 			p.parts["body"] = body
@@ -3109,6 +3106,8 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			words.double_sided = false
 			root.add_child(words)
 			p.parts["words"] = words
+		"turbine" when p.data.get("sails", false):
+			PowerLooks.sails(self, p, root)
 		"turbine":
 			var rotor := _mesh(root, Pieces.plain("turbine_blades"), Scenery.moving(Scenery.Motion.ROTOR))
 			rotor.position = Vector3(0, 4.25, -0.4)
@@ -3176,6 +3175,9 @@ func _dress(p: Piece) -> void:
 		Trees.dress(self, p)
 		return
 	var d := p.data
+	if p.kind == "turbine" and p.parts.has("was") and p.parts.was.get("sails", false) != d.get("sails", false):
+		_model(p)                      # blades off, sails on
+		return
 	var was: Dictionary = p.parts.get("was", {})
 	p.parts["was"] = d.duplicate()
 	_paint(p)

@@ -107,8 +107,8 @@ static func _feed(hands: Hands, p: Base.Piece, go: bool) -> void:
 	elif item.is_empty():
 		hands.prompt = words + ". They like weeds, crops and small scraps"
 	else:
-		hands.prompt = "E  Put in %s\n%s" % [Items.name_of(item).to_lower(), words]
-		if go and Save.count(item) > 0:
+		hands.prompt = "%s\n%s" % [hands.put_line("Put in %s" % Items.name_of(item).to_lower(), hands.player.held_item == item), words]
+		if hands.puts_in(go) and Save.count(item) > 0:
 			var base := hands.player.world.base
 			var receipt := base._hold_payment({item: 1}, [])
 			if Save.take({item: 1}):

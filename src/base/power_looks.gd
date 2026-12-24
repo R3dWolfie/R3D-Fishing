@@ -385,8 +385,30 @@ static func sample(kind: String) -> ArrayMesh:
 	return _samples[kind]
 
 
+## The wind turbine in its other look: five cloth sails that turn as fast as it makes sparks.
+static func sails(base: Base, p: Base.Piece, root: Node3D) -> void:
+	setup()
+	if not _details.has("sail_wheel"):
+		var k := MeshKit.new()
+		_detail(k, "sail_wheel", Vector3.ZERO)
+		_details["sail_wheel"] = k.commit()
+	var wheel := base._mesh(root, _details["sail_wheel"], _parts)
+	wheel.position = _offset("sail_wheel")
+	wheel.extra_cull_margin = 1.6
+	p.parts["spark_detail"] = wheel
+	if not _details.has("turbine_sails"):          # something to hold its cable
+		var k := MeshKit.new()
+		var port: float = Power.KINDS.turbine.port
+		k.rod(Vector3(0, 0.5, 0.04), Vector3(0, port, 0), 0.05, 0.045, 7, OAK)
+		_pin(k, port)
+		_details["turbine_sails"] = k.commit()
+	base._mesh(root, _details["turbine_sails"])
+
+
 static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 	var kind := p.kind
+	if kind == "turbine" and p.data.get("sails", false):
+		return
 	if kind in ["tank", "aquarium"]:
 		if kind == "tank":
 			p.parts["spark_light"] = base._glow(root, Vector3(0, 1.17, 0), SEA, 2.8, 0.0)

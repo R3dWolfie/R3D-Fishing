@@ -24,6 +24,7 @@ var _scroll: ScrollContainer
 var _stale := false
 var _opened_at := 0
 var _idea_focus := ""
+var _idea_row := ""              # the row a grey piece led to
 var _idea_notice := ""
 var _ideas_shop := false
 var _rod_tab := "Rods"
@@ -77,6 +78,7 @@ func _near_me(which: int) -> bool:
 
 func open(what: String, piece := 0) -> void:
 	_idea_focus = ""
+	_idea_row = ""
 	_idea_notice = ""
 	_open(what, piece)
 
@@ -84,6 +86,7 @@ func open(what: String, piece := 0) -> void:
 func open_idea(idea := "") -> void:
 	_ideas_tab = "Ideas"
 	_idea_focus = idea
+	_idea_row = Ideas.LIST[idea].branch if Ideas.LIST.has(idea) else ""
 	_idea_notice = ""
 	_scroll = null
 	_open("ideas", 0)
@@ -304,11 +307,16 @@ static func _holdable(item: String) -> bool:
 	return Cookbook.fresh(item) or item == "egg" or item in AnimalHome.FOOD
 
 
+## Cooked food goes in your paws first, from the stove or from a campfire: it may be for a table.
+static func _dinner(item: String) -> bool:
+	return Cookbook.serving(item) or Items.LIST.get(item, {}).has("food") and Items.recipes_at("campfire").any(func(r: Dictionary) -> bool: return r.gives == item)
+
+
 static func describe(item: String) -> String:
 	var text := Items.name_of(item)
 	var info: Dictionary = Items.TOOLS.get(item, Items.LIST.get(item, {}))
-	if Cookbook.serving(item):
-		text += ". Click to hold for the table"
+	if _dinner(item):
+		text += ". Click to take it in hand"
 	elif info.has("food"):
 		text += ". Click to eat"
 		if _holdable(item):
@@ -322,7 +330,7 @@ static func describe(item: String) -> String:
 	elif info.has("crop") and not info.has("food"):
 		text += ". Click to take it in hand and plant it"
 	if info.has("about"):
-		text += ". " + info.about
+		text += ". " + Cosy.on_food(info.about, info)
 	return GrowWords.with_uses(text, item)          # what a crop or ingredient goes into
 
 
@@ -452,7 +460,7 @@ func _pack_and(title: String, fill: Callable) -> void:
 	_hot_row(middle)
 	if kind == "pack":
 		var foot := UiKit.row(right)
-		for more: Array in [["Fish", "log"], ["Map", "map"], ["Rod", "rod"], ["Light %d/4" % world.goal.count(), "goal"], ["Letters", "letters"]]:
+		for more: Array in [["Fish", "log"], ["Map", "map"], ["Rod", "rod"], ["Lighthouse", "goal"], ["Letters", "letters"]]:
 			var b := UiKit.button(more[0])
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_size_override("font_size", 23)
@@ -463,7 +471,7 @@ func _pack_and(title: String, fill: Callable) -> void:
 func _on_pack_click(item: String, n: int) -> void:
 	if kind in ["chest", "basket", "boat_chest"]:
 		_put_in_store({item: n})
-	elif Cookbook.serving(item):
+	elif _dinner(item):
 		if world.me.hold_item(item):
 			close()
 	elif Items.LIST[item].has("food"):
@@ -852,17 +860,27 @@ func _ideas() -> void:
 	var positions := {}
 	var stripes := {}
 	var y := 0.0
+	# In a row nobody has bought anything in only its first card shows, and what the next
+	# steps talk about. A grey piece or recipe that leads here opens its whole row.
+	var asked := FurtherSteps.ideas(world)
 	for branch: String in Ideas.BRANCHES:
 		if branch == "Power" and not Power.available():
 			continue
 		var lanes := 0
-		for key: String in Ideas.LIST:
-			var idea: Dictionary = Ideas.LIST[key]
-			if idea.branch != branch:
-				continue
-			var card: Vector2i = idea.card
-			positions[key] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(card) * IDEA_STEP
-			lanes = maxi(lanes, card.y + 1)
+		if branch == _idea_row or Ideas.row_open(branch):
+			for key: String in Ideas.LIST:
+				var idea: Dictionary = Ideas.LIST[key]
+				if idea.branch != branch:
+					continue
+				var card: Vector2i = idea.card
+				positions[key] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(card) * IDEA_STEP
+				lanes = maxi(lanes, card.y + 1)
+		else:
+			var cards := Ideas.first_cards(branch, asked)
+			for i in cards.size():
+				positions[cards[i]] = Vector2(IDEA_LEFT, y + 4.0) + Vector2(i, 0) * IDEA_STEP
+			lanes = mini(cards.size(), 1)
+			_idea_more(tree, Vector2(IDEA_LEFT + IDEA_STEP.x * cards.size(), y + 4.0), branch, cards.size())
 		if lanes == 0:
 			continue
 		var height := IDEA_STEP.y * lanes + 3.0
@@ -884,6 +902,20 @@ func _ideas() -> void:
 		_idea_hint(_idea_focus)
 
 
+## Behind the first cards of a row: how many more there are, and what brings them.
+func _idea_more(tree: Control, at: Vector2, branch: String, shown: int) -> void:
+	var more := Ideas.LIST.values().filter(func(i: Dictionary) -> bool: return i.branch == branch).size() - shown
+	if more <= 0:
+		return
+	var words := UiKit.label("%d more once you have %s" % [more, "one of these" if shown > 1 else "this one"], 18, Color(UiKit.INK, 0.6), false)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.position = at + Vector2(8, 0)
+	words.size = Vector2(IDEA_WIDTH - at.x - 16.0, IDEA_SIZE.y)
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tree.add_child(words)
+
+
 func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) -> void:
 	for branch: String in stripes:
 		var area: Rect2 = stripes[branch]
@@ -902,8 +934,8 @@ func _draw_idea_tree(tree: Control, stripes: Dictionary, positions: Dictionary) 
 		siblings.sort_custom(func(a: String, b: String) -> bool: return positions[a].y < positions[b].y)
 	for key: String in positions:
 		var need := Ideas.needs(key)
-		if not positions.has(need):
-			continue
+		if not positions.has(need) or Ideas.LIST[need].branch != Ideas.LIST[key].branch:
+			continue                    # a line into another row would run through the cards between them
 		var start: Vector2 = positions[need] + Vector2(IDEA_SIZE.x, IDEA_SIZE.y * 0.5)
 		var end: Vector2 = positions[key] + Vector2(0, IDEA_SIZE.y * 0.5)
 		var bend := (start.x + end.x) * 0.5
@@ -1127,7 +1159,7 @@ func _goal() -> void:
 			g.request_light.rpc_id(1)
 			close())
 		col.add_child(b)
-	FirstSteps.fill(col, world)
+	FirstSteps.fill(col, world, icons)
 
 
 ## Flowers to paint with, or to put in a pot.

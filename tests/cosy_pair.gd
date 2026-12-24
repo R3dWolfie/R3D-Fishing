@@ -78,7 +78,7 @@ func _both() -> void:
 	# The last free branch.
 	pack({"poppy" if role == "host" else "tulip": 1}, "poppy" if role == "host" else "tulip")
 	await before("tree")
-	check(me().hands.prompt.begins_with("E  Hang your"), "%s holds a flower by the tree: %s" % [role, me().hands.prompt])
+	check(me().hands.prompt.begins_with("LMB  Hang your"), "%s holds a flower by the tree: %s" % [role, me().hands.prompt])
 	await together("hang")
 	await tap("interact")
 	var got := await both_have("hang")

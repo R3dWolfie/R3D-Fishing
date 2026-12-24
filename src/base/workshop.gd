@@ -7,6 +7,17 @@ const PINK := Color("f58fb0")
 const CREAM := Color("f3ead8")
 
 
+## The wind turbine's three blades, about `o`.
+static func _blades(k: MeshKit, o: Vector3) -> void:
+	k.blob(o, Vector3(0.14, 0.14, 0.16), Color("e2604f"), 4, 7)
+	for i in 3:
+		var a := TAU * i / 3.0
+		var out := Vector3(cos(a), sin(a), 0)
+		var side := Vector3(-sin(a), cos(a), 0)
+		k.fin(o + out * 0.1 - side * 0.05, o + out * 1.35 + Vector3(0, 0, 0.03), o + out * 0.35 + side * 0.2, CREAM)
+		k.fin(o + out * 0.35 + side * 0.2, o + out * 1.35, o + out * 1.2 + side * 0.1, CREAM.darkened(0.06))
+
+
 ## Returns false if it doesn't know this piece.
 static func build(k: MeshKit, kind: String) -> bool:
 	var wood := Pieces.WOOD
@@ -34,14 +45,13 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.blob(Vector3.ZERO, Vector3(0.72, 0.72, 0.12), Color("dff6ff"), 7, 14)
 		"sun_beam":
 			k.rod(Vector3(0, 0, 0), Vector3(0, -1, 0), 0.5, 0.04, 10, Color(1.0, 0.93, 0.6, 0.5), false)
+		"turbine_icon":                # the top of it, turned to whoever looks at the picture
+			k.rod(Vector3.ZERO, Vector3(0, 0.12, 0), 0.4, 0.34, 10, Pieces.STONE)
+			k.rod(Vector3(0, 0.1, 0), Vector3(0, 1.75, 0), 0.12, 0.09, 8, CREAM)
+			k.rod(Vector3(0, 1.8, -0.3), Vector3(0, 1.8, 0.3), 0.15, 0.13, 10, copper)
+			_blades(k, Vector3(0, 1.8, 0.42))
 		"turbine_blades":
-			k.blob(Vector3.ZERO, Vector3(0.14, 0.14, 0.16), Color("e2604f"), 4, 7)
-			for i in 3:
-				var a := TAU * i / 3.0
-				var out := Vector3(cos(a), sin(a), 0)
-				var side := Vector3(-sin(a), cos(a), 0)
-				k.fin(out * 0.1 - side * 0.05, out * 1.35 + Vector3(0, 0, 0.03), out * 0.35 + side * 0.2, CREAM)
-				k.fin(out * 0.35 + side * 0.2, out * 1.35, out * 1.2 + side * 0.1, CREAM.darkened(0.06))
+			_blades(k, Vector3.ZERO)
 		"solder_bench":
 			_table(k, 1.7, 0.75, 0.86)
 			_soft(k, Vector3(0, 1.28, -0.32), Vector3(1.62, 0.07, 0.24), 0.03, wood)

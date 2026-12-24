@@ -371,7 +371,7 @@ func _flower_show() -> void:
 	Save.give({"daisy": 2, "poppy": 1})
 	me().held = "item"
 	me().held_item = "daisy"
-	check(world.festivals.hands(me()) == "E  Show your daisy at the flower show", "holding a daisy at the board offers the show")
+	check(world.festivals.hands(me()) == "LMB  Show your daisy at the flower show", "holding a daisy at the board offers the show")
 	world.festivals._ask_flower.rpc_id(1, "daisy")
 	await wait(0.7)
 	world.festivals._ask_flower.rpc_id(1, "daisy")

@@ -7,7 +7,7 @@ extends Node
 const STEPS := [
 	{"id": "catch", "name": "Catch a fish", "tip": "Hold {reel} to cast. Press it again when the float goes under"},
 	{"id": "sell", "name": "Sell it at the shop", "tip": "The shop is the striped stall on the beach, the white mark at the top. Look at the shopkeeper and press {interact} to sell"},
-	{"id": "hammer", "name": "Make a hammer", "tip": "Pick up driftwood and stones with {interact}, then press {log} to make a hammer"},
+	{"id": "hammer", "name": "Make a hammer", "tip": "Pick up wood and stones with {interact}, then press {log} to make a hammer"},
 	{"id": "bench", "name": "Build a workbench", "tip": "Hold the hammer and press {pick_piece} to choose a piece. A workbench turns wood into planks"},
 	{"id": "idea", "name": "Buy an idea", "tip": "Ideas at the shop open new pieces and recipes for everyone in the world"},
 ]
@@ -24,7 +24,7 @@ var _again := 0.0
 var _look := 0.0                 # the next check, steps are only read now and then
 var _bench := false              # somebody built a workbench, looked for now and then
 var _bench_look := 0.0
-var _far := -1                   # the further step the tips talk about
+var _far_told: Array[int] = []   # the further steps there was a tip for, the latest last
 var _far_marks: Array = []       # which further steps were done at the last look
 
 
@@ -39,7 +39,7 @@ func begin() -> void:
 	_look = 0.0
 	_wait = FIRST_WAIT
 	_again = AGAIN
-	_far = -1
+	_far_told = []
 	_far_marks = []
 
 
@@ -106,32 +106,37 @@ func _process(delta: float) -> void:
 	_again = AGAIN
 
 
-## Once the first steps are done: a word when a further step is done, and a tip for
-## the next one now and then. What was done before arriving is taken in quietly.
+## Once the first steps are done: a word when a further step is done, and now and then a tip
+## for one of the three that are next, each in turn. What was done before is taken in quietly.
 func _further() -> void:
 	var marks := FurtherSteps.ticks(hud.world)
 	if _far_marks.size() != marks.size():
 		_far_marks = marks
-		_far = FurtherSteps.current(hud.world)
 		_again = minf(_again, FAR_FIRST)
 		return
 	for i in marks.size():
 		if marks[i] and not _far_marks[i]:
 			# In the list at the side, so the lens and lamp keep their own moment in the middle.
-			hud.feed("Further out: %s, done" % FurtherSteps.STEPS[i].name, UiKit.GOLD)
+			hud.feed("%s: done" % FurtherSteps.STEPS[i].name, UiKit.GOLD)
 			if FurtherSteps.STEPS[i].id not in ["lens", "lens2", "lamp"]:
 				Sfx.play("jingle", -5.0, 1.25)
+			hud.drop_tip(FurtherSteps.tip(i))
 			_wait = maxf(_wait, 5.0)
+			_again = 0.0
 	_far_marks = marks
-	var now := FurtherSteps.current(hud.world)
-	if now != _far:
-		if _far < FurtherSteps.STEPS.size():
-			hud.drop_tip(FurtherSteps.tip(_far))
-		_far = now
-		_again = 0.0
-	if now >= FurtherSteps.STEPS.size() or _again > 0.0 or _wait > 0.0 or not hud.free_for_tip():
+	if _again > 0.0 or _wait > 0.0 or not hud.free_for_tip():
 		return
-	hud.tip(FurtherSteps.tip(now), 9.0)
+	var next := FurtherSteps.next(hud.world)
+	if next.is_empty():
+		return
+	# One we haven't talked about yet comes first, then the one longest ago.
+	var step := next[0]
+	for i in next:
+		if _far_told.find(i) < _far_told.find(step):
+			step = i
+	_far_told.erase(step)
+	_far_told.append(step)
+	hud.tip(FurtherSteps.tip(step), 9.0)
 	_again = FAR_AGAIN
 
 
@@ -150,10 +155,10 @@ static func tip(i: int) -> String:
 
 ## The list for the Lighthouse window, with a tick for each one done. Once they are
 ## all done the further steps take their place.
-static func fill(col: Control, world: World) -> void:
+static func fill(col: Control, world: World, icons: Icons = null) -> void:
 	var now := current(world)
 	if now >= STEPS.size():
-		FurtherSteps.fill(col, world)
+		FurtherSteps.fill(col, world, icons)
 		return
 	col.add_child(UiKit.label("First steps", 25, UiKit.INK, false))
 	var grid := GridContainer.new()

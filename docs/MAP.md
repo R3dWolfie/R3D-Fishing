@@ -8,16 +8,18 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 |---|---|---|---|---|
 | Home Island | middle | 0 to 12 m | Start, shop, pier, palms, first copper | done |
 | Kelp Shelf | south | 5 to 18 m | Safe shallows, fibre, sand, room for sea farms | done, could use its own fish |
-| Lantern Trench | off the pier | to 60 m | Glow bait, small wreck, the creature | done |
+| Lantern Trench | off the pier | to 60 m | Glow bait, small wreck, the big one | done |
 | Coral Steps | east | 8 to 35 m | Most of the copper. **Lens 1** | done, could use its own fish |
 | Lighthouse Isle | west | land | Pines (twice the wood), the goal | done |
-| Ferry Flats | north west | 58 m | Ship scrap for plating and flippers. **Lens 2** | wreck and scrap are in, no danger yet |
+| Ferry Flats | north west | 58 m | Ship scrap for plating. **Lens 2** | wreck and scrap are in, no danger yet |
 | Smoker Field | north east | 100 m | Warm stones for the Walnut's lining and a kettle, Kettlefin, water that carries you up. **Lens 3** | done |
 | The Well | far north | 190 m | Lanterns with air, wish pearls, Wishpenny. **Lens 4** | done |
 
 The map rings the next piece nobody has found and says how deep it lies. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world.
 
-After the five first steps the Lighthouse window lists eighteen **further steps** for the first weeks: a longer line, a crab that digs, the Hazelnut, the first lens piece, a boat, an islander, a present, a machine on sparks, a room of your own under water, a night on the sea floor, a sea friend, eight kinds of fish, a restaurant, a ribbon, two lens pieces, the Walnut, the Coconut and the lamp. They can be done in any order. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names the first one still open now and then, and a line at the side says when one is done.
+After the five first steps the Lighthouse window shows **what's next**: three things, one about the restaurant or the kitchen, one about the lens and one about gear or home. On the first evening that's a restaurant, the first lens piece and a longer line. When one is done the next one of its kind takes its place. There are nineteen, down to the Coconut and the lamp, and the ones that fit nowhere else (an islander, a sea friend, a night on the sea floor, a present, a ribbon) come up once a place is free. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names one of the three now and then, each in turn, and a line at the side says when one is done. They are in `src/ui/further_steps.gd`.
+
+A row in the Ideas window opens with its first card and the ones the next steps talk about. Once somebody has bought anything in the row, all of it shows. A click on a grey piece in the hammer's window opens the row it belongs to.
 
 ## The way down
 

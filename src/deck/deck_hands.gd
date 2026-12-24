@@ -102,8 +102,8 @@ static func _rack(hands: Hands, p: Base.Piece, go: bool) -> void:
 		return
 	var n := DeckLife.smallest()
 	if fish.size() < DeckData.RACK_ROOM and n >= 0:
-		hands.prompt = "E  Hang up a %s" % FishDB.get_species(int(Save.bag[n].species)).name
-		if go:
+		hands.prompt = hands.put_line("Hang up a %s" % FishDB.get_species(int(Save.bag[n].species)).name)
+		if hands.puts_in(go):
 			var why := life.give_fish(p, "deck_hang")
 			if why:
 				hands._say(why)
@@ -134,8 +134,8 @@ static func _hut(hands: Hands, p: Base.Piece, go: bool) -> void:
 	elif n < 0:
 		hands.prompt = "It wants fish under %.1f kg\n%s" % [DeckData.BAIT_KILOS, words]
 	else:
-		hands.prompt = "E  Put in a %s\n%s" % [FishDB.get_species(int(Save.bag[n].species)).name, words]
-		if go:
+		hands.prompt = "%s\n%s" % [hands.put_line("Put in a %s" % FishDB.get_species(int(Save.bag[n].species)).name), words]
+		if hands.puts_in(go):
 			var why := _life(hands.player).give_fish(p, "deck_bait")
 			if why:
 				hands._say(why)

@@ -449,6 +449,7 @@ func load_world() -> void:
 			crumpet.load_state(data.get("crumpet", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
+			Ideas.settle()
 			_old_ideas = data.get("old_ideas", false) or not data.has("ideas")
 			if _old_ideas:
 				for e: Array in data.pieces:
@@ -1005,6 +1006,8 @@ func _set_ideas(known: Array, bought := "", buyer := 0) -> void:
 	Ideas.bought.clear()
 	for id: String in known:
 		Ideas.bought[id] = true
+	if not Net.dedicated:
+		GearSteps.settle_ideas(Save, known)
 	ideas_changed.emit()
 	if buyer == 0:
 		return

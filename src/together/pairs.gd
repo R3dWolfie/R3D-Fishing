@@ -602,8 +602,8 @@ func fill(p: Base.Piece) -> void:
 func jar_hands(h: Hands, p: Base.Piece, go: bool) -> void:
 	var names: Variant = p.data.get("names")
 	if names is not Array or names.size() != 2 or p.data.get("since") is not int:
-		h.prompt = "E  Put your first heart in" if not mine().is_empty() else "An empty jar, for two who are together"
-		if go and not mine().is_empty():
+		h.prompt = h.put_line("Put your first heart in") if not mine().is_empty() else "An empty jar, for two who are together"
+		if not mine().is_empty() and h.puts_in(go):
 			_fill_jar.rpc_id(1, p.id)
 			Sfx.play("pickup", -8.0, 1.2)
 		return

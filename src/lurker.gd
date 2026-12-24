@@ -10,6 +10,7 @@ signal met()
 
 enum Mode { PATROL, STALK_FISH, WARN, CHARGE, LEAVE, VISIT }
 
+const NAME := "the big one"        # what every line calls it, until it has a name of its own
 const PARTS := 17
 const COMPANY := 11.0            # this close to a friendly one, you can breathe
 const GAP := 1.05
@@ -139,6 +140,11 @@ func _build_part(part: Node3D, mat: Material, i: int) -> void:
 	if i == PARTS - 1:
 		kit.fin(Vector3(0, 0, 0.5), Vector3(0, 1.1, 2.2), Vector3(0, -1.1, 2.2), Color("6b4a66"))
 	_mesh(kit, mat, part)
+
+
+## The name where a line begins with it.
+static func name_first() -> String:
+	return NAME.left(1).to_upper() + NAME.substr(1)
 
 
 ## Friend or not, it's the same animal in a different light.

@@ -854,7 +854,7 @@ func _keeping() -> void:
 	me().teleport(PIER)
 	face(PIER + Vector3(1.0, 0.25, -1.4))
 	_empty_hand()
-	check(await _prompt("E  Put your first heart in"), "the jar is ready for the first heart")
+	check(await _prompt("LMB  Put your first heart in"), "the jar is ready for the first heart")
 	await tap("interact")
 	check(await _prompt("Together for 5 days"), "and counts the days: %s" % me().hands.prompt.replace("\n", " / "))
 	check(world.base.pieces[511].parts.hearts.multimesh.visible_instance_count == 6, "one paper heart for each")

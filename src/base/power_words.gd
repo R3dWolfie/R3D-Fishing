@@ -41,8 +41,6 @@ static func hint(power: Power, p: Base.Piece) -> String:
 	elif p.kind == "hand_crank":
 		var made := _row(power, p).x
 		own = "Making %s sparks a second" % Power._number(made) if made > 0 else "6 sparks a second while you hold it, 12 with a friend"
-	elif p.kind == "turbine":
-		own = "Wind turbine, " + _making(power, p)
 	elif p.kind in ["tank", "aquarium"]:
 		if _row(power, p).y < 5:
 			return "No sparks for the lamp. The fish don't mind"
@@ -57,6 +55,17 @@ static func hint(power: Power, p: Base.Piece) -> String:
 		if p.kind in HUB:
 			lines.append(_feeds(power, grid))
 	return "\n".join(lines)
+
+
+## The sprinkler says how far it reaches, and what it's waiting for.
+static func sprinkler(base: Base, p: Base.Piece) -> String:
+	var grid: Power.Grid = base.power._grid_of.get(p.id)
+	var far := grid != null and supplied(grid) and _why_dark(base.power, grid).is_empty()
+	var words := "Sprinkler on sparks, reaches 9 m" if far else "Sprinkler, reaches 4.5 m. With sparks beside it, 9 m"
+	var from := base.water.sprinkler_sources(p)
+	if from.is_empty():
+		return words + "\nIt needs a barrel or a still within 9 m"
+	return words + ("" if from.any(func(b: Base.Piece) -> bool: return Waterworks.fills(b) > 0) else "\nThe water it takes from has run out")
 
 
 ## A station: by hand or on sparks, how much faster sparks make it, and why not.

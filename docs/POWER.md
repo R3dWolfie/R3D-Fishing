@@ -1,24 +1,26 @@
 # Electricity
 
+**Put sparks beside it and it gets better.** A machine works faster and goes on alone, a sprinkler reaches twice as far, a lamp comes on, a home under water lights up. Everything that can do without sparks still does.
+
 Buy **First sparks** in Ideas. With the hammer out, open **Power** in the piece picker. Put something that makes sparks near your machines or rooms, and they run on it. The hammer uses materials from your pack and nearby chests. Cables are made as you hang them.
 
 ## From hand to sparks
 
 Every machine works by hand first. The kiln, saw bench, electronics bench and sewing table run on their own at their old speed. The filament winder, 3D printer, CNC router and lathe run while someone stands close, and pause when everyone walks away. Look at a machine and the line under its name says which: "By hand. Sparks would make it 1.75× as fast", or "Runs while you're close".
 
-Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. In the kitchen, the spark mill grinds a whole harvest of wheat by itself (see [Cooking](COOKING.md#the-spark-mill)). It then says "On sparks, 2× as fast, even with nobody here", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps, run the garden pump, the music box, the water filter, the scooter stand and the air bell.
+Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. In the kitchen, the spark mill grinds a whole harvest of wheat by itself (see [Cooking](COOKING.md#the-spark-mill)). It then says "On sparks, 2× as fast, even with nobody here", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps and run the water filter, the scooter stand and the air bell. A sprinkler waters beds up to 4.5 m away by itself and up to 9 m on sparks, half a spark for each bed.
 
 Looking at any spark piece shows its grid: what it makes and uses each second, how full the jars are, and for generators, jars, posts and switches what the grid feeds. A lamp or machine that gets nothing says why: not on a grid, the grid is out of sparks, the switch is off, or it waits for dusk.
 
 ## Pieces
 
-Hold **Use** at the hand crank for 6 sparks per second. Two people can turn it together for 12. A sun flower needs open sky and makes up to 8. A sail wheel makes up to 9 in a good breeze. A tide wheel sits on the sea floor and makes up to 6.5. Deeper water and the current at the edge of the map help it turn. A warm kettle boils on [warm stones](MAP.md#the-smoker-field) and makes 5 indoors, day and night. It has to stay dry, so a pod is fine.
+Hold **Use** at the hand crank for 6 sparks per second. Two people can turn it together for 12. A sun flower needs open sky and makes up to 8. A wind turbine makes up to 9 in a good breeze. It comes with **Wind power** in the Workshop row for $110, and **E** on it swaps its blades for cloth sails and back. A tide wheel sits on the sea floor and makes up to 6.5. Deeper water and the current at the edge of the map help it turn. A warm kettle boils on [warm stones](MAP.md#the-smoker-field) and makes 5 indoors, day and night. It has to stay dry, so a pod is fine.
 
-Pieces on touching parts of a building share sparks up to 7.5 m apart. Pieces on the ground or the sea floor count as one building, so a crank on the sand lights the lamp beside it. You can extend that reach with another piece on the grid. The older wind turbine reaches 18 m on the same building. For a gap, pick **Copper cable**. Every cable end nearby wears a soft ring: posts, generators, jars, switches and the filter. Click one, and a cable follows your aim, gold where it can hang and rose where it can't, with its length in the prompt. Then click the other end. Lamps and machines don't take cables; they share sparks with any end within 7.5 m. Stand within reach of both ends. A cable spans up to 16 m and an end takes four. Pick the same two ends again to take down the cable and get the materials back.
+Pieces on touching parts of a building share sparks up to 7.5 m apart. Pieces on the ground or the sea floor count as one building, so a crank on the sand lights the lamp beside it. You can extend that reach with another piece on the grid. The wind turbine reaches 18 m on the same building. For a gap, pick **Copper cable**. Every cable end nearby wears a soft ring: posts, generators, jars, switches and the filter. Click one, and a cable follows your aim, gold where it can hang and rose where it can't, with its length in the prompt. Then click the other end. Lamps and machines don't take cables; they share sparks with any end within 7.5 m. Stand within reach of both ends. A cable spans up to 16 m and an end takes four. Pick the same two ends again to take down the cable and get the materials back.
 
 The spark jar holds 180 sparks and the granny jar 3000. Any extra power fills them. When power runs low, lights dim and unattended machines slow or pause with their work saved. Look at a power piece for the grid's production, demand, charge, and estimated time left at the current rates.
 
-The switch cuts power to the grid's appliances. An enabled dusk sensor turns its electric lights on at dusk. The garden pump waters dry crops within 4.5 m using a barrel, tank, still, or filter within 9 m. The music box plays when you turn it on and give it sparks. Both styles of fish tank have a light.
+The switch cuts power to the grid's appliances. An enabled dusk sensor turns its electric lights on at dusk. Both styles of fish tank have a light.
 
 | Machine | Sparks per second while working | Speed with full power |
 |---|---:|---:|
@@ -55,7 +57,7 @@ Queue work the same way as before. The winder, printer, CNC, and lathe run at th
 | Warm basket | A cosy fire that runs on sparks |
 | Bubble fish | Blows air, so you can work outside |
 
-**The first light.** Buy the Scrap pot idea ($90), put the pot in or beside a room, look at it and press **E**: it eats a weed from your pack, and every room lights up. From a dark room that is six presses. It naps while the home has enough, so nothing is wasted.
+**The first light.** Buy the Scrap pot idea ($90), put the pot in or beside a room, look at it and click: it eats a weed from your pack, and every room lights up. From a dark room that is six presses. It naps while the home has enough, so nothing is wasted.
 
 **Where is a good spot?** You see it. A leaf in your hands turns gold where the sun is good and stays blue where it's too dark, and one line says the same. A snail on the sea floor holds the leaf up on a 12 m line, so homes in the bay get full sun and deeper ones less.
 
@@ -63,7 +65,7 @@ Queue work the same way as before. The winder, printer, CNC, and lathe run at th
 
 **The home dial** has a face. It smiles when there are sparks for the night, gets heavy eyes when the lamps will nod off before morning, and opens its mouth when it's hungry. Hang it on any wall. Keep looking for a moment and it also tells what makes and uses the most.
 
-**The pocket jar** fills with a click on any jar, pours out with **E**, and stands anywhere, also in the sea, where it glows and feeds what's close by. **E** picks it up with what's left inside.
+**The pocket jar** fills with **E** at any jar that has sparks, pours out with a click, and stands anywhere, also in the sea, where it glows and feeds what's close by. **E** picks it up with what's left inside.
 
 Wild bubbles give air too, see [Diving](DIVING.md#bubbles-are-air).
 
@@ -93,7 +95,6 @@ Averages are over a whole day and night. A day is 14 minutes, 4 and a half of th
 | Scrap pot | 3 to 9 | while it eats | anywhere dry | Scrap pot, $90 | 10 stone, 4 copper, 1 glass |
 | Sun flower | up to 8 | 3.5 | land, open sky | Sun flowers, $250 | 6 plank, 7 copper, 8 glass |
 | Sun leaf | up to 7 | 3 to 12 m down, 1.5 at 20 m, 0.7 at 29 m | the sea floor, down to 45 m | Sun leaf, $200 | 2 plank, 6 copper, 6 glass, 4 rope |
-| Sail wheel | up to 9 | 5 | land, in the breeze | Cloth sails, $340 | 12 plank, 6 copper, 3 gears, 4 rope, 12 fibre |
 | Wind turbine | up to 9 | 5 | land, reaches 18 m | Wind power, $110 | 6 plank, 2 gears, 2 copper |
 | Tide wheel | 2 to 6.5 | 4 at 13 m, 6.5 from 25 m | the sea floor | Tide wheels, $490 | 10 plank, 9 copper, 4 gears, 2 ship scrap |
 | Warm kettle | 5 | 5 | anywhere dry | none, but its stones lie 100 m down | 4 warm stones, 6 copper, 2 gears |
@@ -105,7 +106,7 @@ Averages are over a whole day and night. A day is 14 minutes, 4 and a half of th
 | Spark jar | 180 | First sparks, $125 | 3 plank, 4 copper, 5 glass |
 | Granny jar | 3000 | Tide wheels, $490 | 26 glass, 18 copper, 16 fibre, 4 crystal |
 
-A big spark jar with 720 sparks stands in some older worlds. It keeps working, but the granny jar took its place in the picker.
+Some pieces stand only in older worlds, because something else does their job now: the big spark jar with 720 sparks (the granny jar), the sail wheel (the wind turbine), the garden pump (a sprinkler on sparks), string lights (fairy lights, which need no sparks) and the music box (the record player). They keep working. The hammer's **X** gives back what they cost and holds the piece ready, so you can put it down somewhere else.
 
 | Uses, under water | Sparks a second |
 |---|---:|
@@ -122,8 +123,7 @@ When sparks run short, lamps, bubble fish and air bells come first, then warmth,
 
 | Pieces | Day | Night |
 |---|---|---|
-| Generators and jars | [Day](power/power-1-day.webp) | [Night](power/power-1-night.webp) |
-| Cable, lamps and pump | [Day](power/power-2-day.webp) | [Night](power/power-2-night.webp) |
-| Controls, music and aquariums | [Day](power/power-3-day.webp) | [Night](power/power-3-night.webp) |
+| What makes and keeps sparks | [Day](power/power-1-day.webp) | [Night](power/power-1-night.webp) |
+| Cable, lamps and controls | [Day](power/power-2-day.webp) | [Night](power/power-2-night.webp) |
 
 Run `tools/shots.sh /tmp/power-shots power` to make the pictures on a hidden display, and `tools/shots.sh /tmp/power-shots seapower` for the ones under water. `tools/test.sh seapower` plays through all of it, alone and with a guest.

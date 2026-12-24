@@ -36,6 +36,7 @@ var _pending_tree := false
 var _pending_left := 0.0
 var _race_peek := 0.0
 var _buoy_bell := 0
+var putting := false              # a click puts something into what we look at, see put_line
 
 
 func _ready() -> void:
@@ -67,6 +68,22 @@ func _say(text: String) -> void:
 	player.angler.message.emit(text)
 
 
+## Everywhere a click puts something in and E takes it out. This is the line for putting in, and
+## puts_in() says when. With the hammer or something to set down in your paws the click is for
+## that, so then it's E, unless what you hold is what goes in. E also does it where there is
+## nothing to take out: it did until 0.14.0, and paws remember.
+func put_line(words: String, held_goes := false) -> String:
+	putting = not player.building() or held_goes and player.held == "item"
+	if putting:
+		cooking.using_kitchen = true             # the same click doesn't cast the rod
+		keys = "    ".join(Array(keys.split("    ", false)).filter(func(k: String) -> bool: return not k.begins_with("LMB")))
+	return ("LMB  " if putting else "E  ") + words
+
+
+func puts_in(go: bool) -> bool:
+	return go or putting and Controls.tapped("reel")
+
+
 func aimed_piece(reach := ARM) -> Base.Piece:
 	var eye := player.eye()
 	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.look_basis() * Vector3.FORWARD * reach, player.collision_mask | Trees.PICK_LAYER)
@@ -89,6 +106,7 @@ func _physics_process(delta: float) -> void:
 	power_hint = ""
 	keys = ""
 	cooking.using_kitchen = false
+	putting = false
 	finds.begin(delta)
 	_crank_wait -= delta
 	_sand_ghost.visible = false
@@ -178,7 +196,7 @@ func _physics_process(delta: float) -> void:
 	var festive := player.world.festivals.hands(player)
 	if festive:
 		prompt = festive
-		if Controls.tapped("interact"):
+		if Controls.tapped("interact") or festive.begins_with("LMB") and Controls.tapped("reel"):
 			return
 	var island := player.world.isles.hands(player)
 	if island:
@@ -208,7 +226,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if cooking.use(piece, delta):
 		return
-	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
+	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece") and (piece == null or piece.kind != Keepsakes.KIND):
 		wants_panel.emit("rod", 0)
 		return
 	if player.building() and builder.kind == "power_cable":
@@ -748,6 +766,13 @@ func _use_piece(p: Base.Piece) -> bool:
 				prompt = "E  Turn off" if on else "E  Turn on"
 			if go:
 				base.ask(p.id, "power_toggle")
+		"sprinkler":
+			prompt = PowerWords.sprinkler(base, p)
+		"turbine":
+			prompt = "%s\nE  %s" % [base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name, "Change to blades" if d.get("sails", false) else "Change to cloth sails"]
+			if go:
+				base.ask(p.id, "sails")
+				Sfx.play("brush", -8.0, 0.8)
 		"sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank", "wire_post", DeepData.KETTLE:
 			prompt = base.power.title(p) if Power.available() else Pieces.LIST[p.kind].name
 		"boat_dock", "boathouse", "walnut_pool", "houseboat_dock", "hazel_branch", "coconut_dock":
@@ -812,7 +837,7 @@ func _use_piece(p: Base.Piece) -> bool:
 		"trap":
 			var n: int = d.get("fish", []).size()
 			var room := mini(n, Save.fish_room())
-			prompt = "E  Take %d fish" % room if room else ("Your tackle box is full" if n else "Nothing in the trap yet")
+			prompt = "E  Take %d fish" % room if room else ("Your tackle box is full" if n else FishTraps.empty_line(player.world, p.pos))
 			if go and room:
 				base.ask(p.id, "empty", {"n": room})
 		"bed", Bedding.TWO:
@@ -840,8 +865,8 @@ func _use_piece(p: Base.Piece) -> bool:
 			elif Save.bag.is_empty():
 				prompt = "%s: catch a fish first" % Pieces.LIST[p.kind].name
 			else:
-				prompt = "E  Show your best fish"
-				if go:
+				prompt = put_line("Show your best fish")
+				if puts_in(go):
 					var best := 0
 					for i in Save.bag.size():
 						if Save.bag[i].value > Save.bag[best].value:
@@ -857,7 +882,7 @@ func _use_piece(p: Base.Piece) -> bool:
 				player.sit(p)
 			elif go:
 				wants_panel.emit("chest" if Base.is_store(p.kind) else "station", p.id)
-	return not player.building() or go
+	return not player.building() or go or putting
 
 
 ## Figurines can be of any fish you've caught.

@@ -2,10 +2,10 @@ extends Control
 ## The spark pieces on little workshop stages, by day and at night.
 
 const PAGES := [
-	["hand_crank", "sunflower_panel", "sail_wheel", "tide_wheel", "spark_jar", "spark_bank"],
-	["wire_post", "power_cable", "shell_lamp", "petal_lamp", "string_lights", "garden_pump"],
-	["music_box", "power_switch", "dusk_sensor", "turbine", "aquarium", "tank"],
+	["hand_crank", "sunflower_panel", "tide_wheel", "turbine", SAILS, "spark_jar"],
+	["wire_post", "power_cable", "shell_lamp", "petal_lamp", "power_switch", "dusk_sensor"],
 ]
+const SAILS := "turbine with sails"        # the same piece in its other look
 
 class Tile:
 	var holder: VBoxContainer
@@ -64,11 +64,13 @@ func _set_page(kinds: Array) -> void:
 	for i in kinds.size():
 		var tile := _tile(kinds[i], render)
 		tiles.append(tile)
-		_plinth(tile.base, kinds[i])
+		_plinth(tile.base, tile.piece.kind)
 		_show(tile.base, tile.piece)
 
 
 func _tile(kind: String, render: Vector2i) -> Tile:
+	var sails := kind == SAILS
+	kind = "turbine" if sails else kind
 	var tile := Tile.new()
 	tile.holder = VBoxContainer.new()
 	tile.holder.add_theme_constant_override("separation", 2)
@@ -83,7 +85,7 @@ func _tile(kind: String, render: Vector2i) -> Tile:
 	tile.viewport.msaa_3d = Viewport.MSAA_2X
 	frame.add_child(tile.viewport)
 	tile.name_tag = Label.new()
-	tile.name_tag.text = Pieces.LIST[kind].name
+	tile.name_tag.text = Pieces.LIST[kind].name + (" with sails" if sails else "")
 	tile.name_tag.add_theme_font_override("font", UiKit.FONT)
 	tile.name_tag.add_theme_font_size_override("font_size", 34)
 	tile.name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -111,7 +113,7 @@ func _tile(kind: String, render: Vector2i) -> Tile:
 	tile.viewport.add_child(tile.fill)
 
 	var size: Vector3 = Pieces.LIST[kind].get("size", Vector3(1, 1, 1))
-	var model_height := 5.7 if kind == "turbine" else maxf(size.y, 0.65)
+	var model_height := 3.9 if sails else 5.7 if kind == "turbine" else maxf(size.y, 0.65)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = maxf(2.42, model_height * 1.05 + 0.74)
@@ -126,7 +128,8 @@ func _tile(kind: String, render: Vector2i) -> Tile:
 	tile.piece = Base.Piece.new()
 	tile.piece.id = 1
 	tile.piece.kind = kind
-	tile.piece.yaw = {"music_box": 0.86, "hand_crank": 0.76, "turbine": 2.68, "wire_post": 0.0}.get(kind, -0.34)
+	tile.piece.yaw = {"music_box": 0.86, "hand_crank": 0.76, "turbine": 2.68, "wire_post": 0.0}.get(kind, -0.34) if not sails else -0.34
+	tile.piece.data = {"sails": sails}
 	tile.piece.node = Node3D.new()
 	tile.piece.node.rotation.y = tile.piece.yaw
 	tile.base.add_child(tile.piece.node)
@@ -188,7 +191,7 @@ func _show(base: Base, p: Base.Piece) -> void:
 			_fish(base, p, 1)
 			_fish(base, p, 0, Vector3(-0.40, 0.68, -0.19), 0.34)
 		"tank", "turbine":
-			base._mesh(p.node, Pieces.plain(p.kind))
+			base._mesh(p.node, Pieces.plain("sail_wheel" if p.data.sails else p.kind))
 			base._furnish(p, p.node)
 			PowerLooks.furnish(base, p, p.node)
 			if p.kind == "tank":

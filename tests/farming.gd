@@ -470,6 +470,7 @@ func _selling() -> void:
 	_step(1.0)
 	_step(Clock.DAY * 3.0)
 	check(FarmStand.held(p) == 0 and int(p.data.tin[mine]) == 3 * FarmStand.price_of("apple") + 12, "two apples, two sales, no more (%d)" % int(p.data.tin[mine]))
+	_one_buyer(p, mine)
 	var money := Save.money
 	me().hold("hoe")
 	me().teleport(STAND + Vector3(0, 0.06, -2.4))
@@ -482,6 +483,37 @@ func _selling() -> void:
 	check(await until(func() -> bool: return Save.money == money + coins, 1.5), "the coins go to whoever stocked the stand ($%d)" % coins)
 	check(not p.data.tin.has(mine) and int(p.data.tin.someone) == FarmStand.price_of("honey"), "a friend's coins stay for them")
 	check(b.why_keep(p.id).contains("Empty"), "the stand can't be taken down with coins in the tin")
+
+
+## Four stands, still one buyer at a time, and raw cocoa is worth what other crops are.
+func _one_buyer(p: Base.Piece, mine: String) -> void:
+	check(FarmStand.price_of("cocoa_beans") == 6, "raw cocoa beans go for $6")
+	var tin: Dictionary = p.data.tin.duplicate()
+	var counts: Array[int] = []
+	for many: int in [1, 4]:
+		var extra: Array[int] = []
+		for i in many - 1:
+			b._add(9100 + i, FarmStand.KIND, Vector3i.ZERO, 0, STAND + Vector3(4 + 3 * i, 0, 0), PI, FarmStand.fresh(), false)
+			extra.append(9100 + i)
+		var stands: Array = [p] + extra.map(func(id: int) -> Base.Piece: return b.pieces[id])
+		var sold := 0
+		var each := {}
+		for day in 6:
+			for stand: Base.Piece in stands:
+				stand.data.baskets[0] = {"item": "apple", "n": 50, "owner": mine, "name": "Me", "price": 1}
+			for i in 100:
+				_step(Clock.DAY * 0.01)
+			for stand: Base.Piece in stands:
+				sold += 50 - int(stand.data.baskets[0].n)
+				each[stand] = int(each.get(stand, 0)) + 50 - int(stand.data.baskets[0].n)
+		counts.append(sold)
+		check(each.values().all(func(n: int) -> bool: return n > 0) and stands.all(func(s: Base.Piece) -> bool: return s.data.next_sale == p.data.next_sale), "%d stand%s: %d sales in six days, each had some (%s)" % [many, "" if many == 1 else "s", sold, each.values()])
+		for id in extra:
+			b._remove(id)
+	check(absi(counts[0] - counts[1]) < 12, "four stands sell as much as one (%s)" % [counts])
+	p.data.baskets[0] = {}
+	p.data.tin = tin
+	b._tell(p)
 
 
 func _save_load() -> void:

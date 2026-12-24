@@ -233,7 +233,7 @@ func _garden() -> void:
 	me.hold("can")
 	me.can_water = 0
 	var before: float = bed.data.moisture
-	t.check("LMB  Fill can" in await _at(CocoThings.TAP, Vector3(-1.2, FLOOR, 1.75)), "the tap fills the can (%s)" % me.hands.prompt)
+	t.check("E  Fill can" in await _at(CocoThings.TAP, Vector3(-1.2, FLOOR, 1.75)), "the tap fills the can (%s)" % me.hands.prompt)
 	await t.tap("reel")
 	await t.wait(0.4)
 	t.check(me.can_water > 0 and not me.can_salt, "with coconut water, fresh (%d)" % me.can_water)

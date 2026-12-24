@@ -1,30 +1,34 @@
 class_name FurtherSteps
 ## After the first steps: the bigger things of the first weeks, from a longer line to
 ## the lamp burning again. Like the first steps, every one is read from what the save
-## and the world already show, so nothing new is stored. They can be done in any
-## order; the first one still open is the one the tips talk about.
+## and the world already show, so nothing new is stored. Three are shown at a time: one
+## about the restaurant, one about the lens and one about gear or home. When one is done
+## the next of its lane comes up, and a lane that has run out makes room for the others.
 
+const LANES := ["table", "light", "home"]
 const STEPS := [
-	{"id": "line", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
-	{"id": "helper", "name": "Let a crab dig for you", "tip": "Buy Little helpers in the Workshop row of Ideas. Set a wind-up crab beside a rock and it digs by itself"},
-	{"id": "hazelnut", "name": "Dive in the Hazelnut", "tip": "Buy Hazelnut in the Sea row of Ideas and build a Hazel branch on the water beside the pier. It keeps you dry down to 40 m"},
-	{"id": "lens", "name": "Find a lens piece", "tip": "The lighthouse in the west is out. Light in your pack ({log}) says where its lens went, and the map ({map}) rings the first piece"},
-	{"id": "boat", "name": "Sail a boat", "tip": "Buy Sailing boat in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
-	{"id": "islander", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
-	{"id": "present", "name": "Wrap a present", "tip": "Make a gift box by hand and put something in. Then look at a friend or an islander and give it with {interact}"},
-	{"id": "sparks", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
-	{"id": "reef", "name": "Swim into a room of your own", "tip": "Buy Windows and then Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
-	{"id": "night", "name": "Watch a night under the sea", "tip": "West of the pier, a ring of pale pebbles lies on the sea floor. Swim over after sunset and turn your lamp off"},
-	{"id": "friend", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
-	{"id": "kinds", "name": "Catch 8 kinds of fish", "tip": "The fish log in your pack says where and when each kind bites"},
-	{"id": "cafe", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
-	{"id": "ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
-	{"id": "lens2", "name": "Bring back two lens pieces", "tip": "The lighthouse window says where the pieces went. The ring on the map shows the next one"},
-	{"id": "walnut", "name": "Build the Walnut", "tip": "The Submarine idea opens a dock for the Walnut. It dives where your air runs out"},
-	{"id": "coconut", "name": "Move into the Coconut", "tip": "The Coconut idea is in the Under water row. It's a submarine with a room you furnish, and it takes your home along"},
-	{"id": "lamp", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
+	{"id": "cafe", "lane": "table", "idea": "cafe", "pic": "piece:cafe_sign", "name": "Open a restaurant", "tip": "Buy A restaurant in the Home row of Ideas and put its sign by a table. The sign tells you the rest"},
+	{"id": "lens", "lane": "light", "pic": "lens", "name": "Find a lens piece", "tip": "The map ({map}) rings the first lens piece. A bigger air tank from Gear lasts long enough to fetch it"},
+	{"id": "line", "lane": "home", "pic": "rod", "name": "Reach deeper fish", "tip": "At the shop, Ideas then Gear: a longer line reaches Grumpfish and Noodle Eels, and they sell for more"},
+	{"id": "helper", "lane": "home", "idea": "little_helpers", "pic": "piece:windup_crab", "name": "Let a crab dig for you", "tip": "Buy Little helpers in the Workshop row of Ideas. Set a wind-up crab beside a rock and it digs by itself"},
+	{"id": "hazelnut", "lane": "home", "idea": "hazelnut", "pic": "ship:hazelnut", "name": "Dive in the Hazelnut", "tip": "Buy Hazelnut in the Sea row of Ideas and build a Hazel branch on the water beside the pier. It keeps you dry down to 40 m"},
+	{"id": "kinds", "lane": "table", "pic": "fish:2", "name": "Catch 8 kinds of fish", "tip": "Every kind of fish makes another dish. The fish log in your pack says where and when each one bites"},
+	{"id": "boat", "lane": "home", "idea": "acorn", "pic": "ship:acorn", "name": "Sail a boat", "tip": "Buy Acorn in the Sea row of Ideas. Then build a Boat dock on the water beside the pier"},
+	{"id": "shells", "lane": "table", "pic": "piece:cafe_pass", "name": "Get three shells for the restaurant", "tip": "Happy guests bring shells to your sign. Good dishes, a cosy room and a longer menu all help"},
+	{"id": "reef", "lane": "home", "idea": "pods", "pic": "piece:pod", "name": "Swim into a room of your own", "tip": "Buy Windows and then Rooms under water in Ideas. Aim your hammer at the water, place a pod and swim in"},
+	{"id": "sparks", "lane": "home", "idea": "first_sparks", "pic": "piece:hand_crank", "name": "Run a machine on sparks", "tip": "Buy First sparks in the Power row of Ideas and build a hand crank or a jar beside your kiln or saw. Machines on sparks work faster"},
+	{"id": "islander", "lane": "around", "pic": "charm_heart", "name": "Meet an islander", "tip": "Five little islands lie past the bay, each with someone living there. Go and say hello with {interact}"},
+	{"id": "friend", "lane": "around", "pic": "charm_fish", "name": "Make a friend in the sea", "tip": "Swim close to a manta, turtle or ray with fish in your box and press {bait}. The third fish makes a friend"},
+	{"id": "night", "lane": "around", "pic": "charm_moon", "name": "Watch a night under the sea", "tip": "West of the pier, a ring of pale pebbles lies on the sea floor. Swim over after sunset and turn your lamp off"},
+	{"id": "present", "lane": "around", "pic": "gift_box", "name": "Wrap a present", "tip": "Make a gift box by hand and put something in. Then look at a friend or an islander and give it with {interact}"},
+	{"id": "ribbon", "lane": "around", "pic": "piece:gold_ribbon", "name": "Win a ribbon", "tip": "The round board by the shop has a new fishing contest every sunset. The best three win ribbons"},
+	{"id": "lens2", "lane": "light", "pic": "lens", "name": "Bring back two lens pieces", "tip": "The map ({map}) rings the next lens piece. The Lighthouse window in your pack says how to get down there"},
+	{"id": "walnut", "lane": "light", "idea": "walnut", "pic": "ship:walnut", "name": "Build the Walnut", "tip": "Buy Walnut in the Sea row of Ideas and build its dock. It dives where your air runs out"},
+	{"id": "coconut", "lane": "home", "idea": "coconut", "pic": "ship:coconut", "name": "Move into the Coconut", "tip": "Buy Coconut in the Under water row of Ideas. It's a submarine with a room you furnish, and it takes your home along"},
+	{"id": "lamp", "lane": "light", "pic": "piece:wall_lantern", "name": "Light the lamp", "tip": "With all four lens pieces back, open the lighthouse door with {interact} and light the lamp"},
 ]
 const KINDS := 8
+const SHELLS := 3
 
 
 static func done(world: World, id: String) -> bool:
@@ -39,6 +43,7 @@ static func done(world: World, id: String) -> bool:
 		"night": return not Save.nights.seen.is_empty()
 		"friend": return float(Save.tally.get("friend", 0)) > 0.0
 		"kinds": return Save.log_book.size() >= KINDS
+		"shells": return world.cafe.best_shells() >= SHELLS
 		"cafe": return Save.cafe_served > 0 or world.cafe.places.values().any(func(r: Dictionary) -> bool: return int(r.served) > 0)
 		"ribbon": return _has_ribbon()
 		"lens": return world.goal.count() > 0 or world.goal.burning
@@ -50,12 +55,34 @@ static func done(world: World, id: String) -> bool:
 	return false
 
 
-## The first one still open, or STEPS.size() when all are done.
-static func current(world: World) -> int:
+## The three things to do next: the first open step of each lane, then whatever else is open.
+static func next(world: World) -> Array[int]:
+	var open: Array[int] = []
 	for i in STEPS.size():
 		if not done(world, STEPS[i].id):
-			return i
-	return STEPS.size()
+			open.append(i)
+	var out: Array[int] = []
+	for lane: String in LANES:
+		for i in open:
+			if STEPS[i].lane == lane:
+				out.append(i)
+				break
+	for around: bool in [true, false]:            # the ones without a lane wait for a free place
+		for i in open:
+			if out.size() < LANES.size() and i not in out and (STEPS[i].lane == "around") == around:
+				out.append(i)
+	return out
+
+
+## The first of them, or STEPS.size() when all are done.
+static func current(world: World) -> int:
+	var now := next(world)
+	return now[0] if not now.is_empty() else STEPS.size()
+
+
+## The ideas the steps are talking about: their cards show even in a row nobody has opened.
+static func ideas(world: World) -> Array:
+	return next(world).map(func(i: int) -> String: return STEPS[i].get("idea", ""))
 
 
 static func ticks(world: World) -> Array:
@@ -73,7 +100,7 @@ static func machine_on_sparks(world: World) -> bool:
 	var power := world.base.power
 	for id: int in power._grid_of:
 		var p: Base.Piece = power.devices.get(id)
-		if p != null and (Power.KINDS[p.kind].has("speed") or p.kind in [SparkMill.KIND, "water_filter"]) and PowerWords.supplied(power._grid_of[id]):
+		if p != null and (Power.KINDS.get(p.kind, {}).has("speed") or p.kind in [SparkMill.KIND, "water_filter"]) and PowerWords.supplied(power._grid_of[id]):
 			return true
 	return false
 
@@ -102,29 +129,29 @@ static func tip(i: int) -> String:
 	return String(STEPS[i].tip).format(keys)
 
 
-## The list for the Lighthouse window, after the first steps are done.
-static func fill(col: Control, world: World) -> void:
-	var now := current(world)
-	if now >= STEPS.size():
+## What to do next, for the Lighthouse window, after the first steps are done.
+static func fill(col: Control, world: World, icons: Icons = null) -> void:
+	var now := next(world)
+	if now.is_empty():
 		_still_out_there(col)
 		return
-	var marks := ticks(world)
-	col.add_child(UiKit.label("Further out  %d/%d" % [marks.count(true), STEPS.size()], 25, UiKit.INK, false))
-	var grid := GridContainer.new()
-	grid.columns = 3                                             # it has to fit 900 x 600
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 1)
-	col.add_child(grid)
-	for i in STEPS.size():
-		var row := UiKit.row(grid, 8)
+	col.add_child(UiKit.label("What's next", 25, UiKit.INK, false))
+	for i in now:
+		var row := UiKit.row(col, 12)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(FirstSteps.tick_mark(marks[i]))
-		row.add_child(UiKit.label(STEPS[i].name, 20, UiKit.INK if i == now else Color(UiKit.INK, 0.55), false))
-	if Settings.now.tips:
-		var hint := UiKit.label(tip(now), 20, UiKit.SEA.darkened(0.4), false)
-		hint.name = "Tip"
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(hint)
+		if icons != null:
+			row.add_child(icons.rect(STEPS[i].pic, 46))
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		words.add_theme_constant_override("separation", -2)
+		row.add_child(words)
+		words.add_child(UiKit.label(STEPS[i].name, 21, UiKit.INK, false))
+		if Settings.now.tips:
+			var hint := UiKit.label(tip(i), 18, UiKit.SEA.darkened(0.4), false)
+			hint.name = "Tip"
+			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			words.add_child(hint)
 
 
 ## Everything on the list done: the achievements nearest to done, so there's always a next thing.

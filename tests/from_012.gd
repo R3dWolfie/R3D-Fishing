@@ -66,7 +66,7 @@ func _ready() -> void:
 	was = f.get_var()
 	f.close()
 	quiet = true
-	check(Save.money == was.money and Save.pack == was.pack, "money and pack came along ($%d)" % Save.money)
+	check(Save.money == was.money + Save.gear_deal.back and Save.pack == was.pack, "money and pack came along ($%d, $%d of it back for gear)" % [Save.money, Save.gear_deal.back])
 	Net.play_solo()
 	await wait(0.2)
 	world.lurker.set_physics_process(false)

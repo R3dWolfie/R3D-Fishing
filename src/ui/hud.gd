@@ -155,12 +155,12 @@ func _ready() -> void:
 		Save.add_fish(species, weight)
 		Sfx.play("jingle", -10.0, 1.3)
 		note("Landed in two halves, so now you have two of them", 4.0))
-	world.shoal.stolen_from_me.connect(func() -> void: note("Something took it" if Rules.on("scary") else "Your big friend took the fish, and left you a present", 4.5))
-	world.shoal.followed.connect(func() -> void: note("Something is coming up after your fish" if Rules.on("scary") else "Your big friend is after the fish too", 3.5))
+	world.shoal.stolen_from_me.connect(func() -> void: note(Lurker.name_first() + (" took it" if Rules.on("scary") else " took the fish and left you a present"), 4.5))
+	world.shoal.followed.connect(func() -> void: note(Lurker.name_first() + (" is coming up after your fish" if Rules.on("scary") else " wants the fish too"), 3.5))
 	world.shoal.someone_caught.connect(func(who: String, s: int, w: float) -> void:
 		feed("%s caught a %s, %s" % [who, FishDB.get_species(s).name, kilos(w)]))
-	world.shoal.someone_robbed.connect(func(who: String) -> void: feed("%s's fish went to the big one" % who))
-	world.lurker.met.connect(func() -> void: note("It just wants company. Stay close, its bubbles are air", 6.0))
+	world.shoal.someone_robbed.connect(func(who: String) -> void: feed("%s took %s's fish" % [Lurker.name_first(), who]))
+	world.lurker.met.connect(func() -> void: note("%s keeps you company. Its bubbles are air" % Lurker.name_first(), 6.0))
 	world.beds.taken_by_me.connect(func() -> void:
 		world.me.haul += 1
 		Sfx.play("coin", -8.0, 0.7))
@@ -181,7 +181,8 @@ func _ready() -> void:
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
 		if needed > 1 and asleep > 0:
 			note(FriendView.asleep(world, asleep, needed), 4.0))
-	world.base.woke_up.connect(func() -> void: note("Day %d" % Clock.day(), 3.0))
+	world.base.woke_up.connect(func() -> void:
+		note("Day %d%s" % [Clock.day(), "\n" + Cosy.morning if Cosy.morning else ""], 6.0 if Cosy.morning else 3.0))
 	world.zone_entered.connect(func(zone: String) -> void:
 		# A tip that's up matters more to someone new than the name of the place.
 		if zone != "Open sea" and Settings.now.places and not (_cast_tip and _note_left > 0.0):
@@ -228,6 +229,17 @@ func begin() -> void:
 	_hotbar_state = ""
 	_refresh()
 	steps.begin()
+	_gear_back.call_deferred()
+
+
+## Gear got cheaper: the first world says what came back.
+func _gear_back() -> void:
+	var back := int(Save.gear_deal.back)
+	if back <= 0 or world.me == null:
+		return
+	Save.gear_deal.back = 0
+	Save.touch()
+	tip("Gear costs less now. You got $%d back" % back, 8.0)      # like a tip, the name of the place waits for it
 
 
 func finish() -> void:
@@ -438,7 +450,8 @@ func _process(delta: float) -> void:
 ## Hints start under the crosshair and grow down. Under water the air gauge is in the way
 ## there, and four lines or more would run into the keys, so those end above them instead.
 func _make_room(diving: bool) -> void:
-	_grow_up(_prompt, 0.695 if diving else (0.8 if _prompt.text.count("\n") > 2 else 0.0), 0.62)
+	var over_gauge := 0.645 if Rules.much("thirst") > 0.0 else 0.685        # the water bar lifts it
+	_grow_up(_prompt, over_gauge if diving else (0.8 if _prompt.text.count("\n") > 2 else 0.0), 0.62)
 
 
 ## Ends at `up`, or starts at `down` when there's no `up`.

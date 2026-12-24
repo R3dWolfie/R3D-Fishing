@@ -9,7 +9,7 @@ func _ready() -> void:
 	was = f.get_var()
 	f.close()
 	quiet = true
-	check(Save.money == was.money and Save.pack == was.pack and _fish(Save.bag) == _fish(was.bag), "money, %d kinds of things and %d fish came along" % [Save.pack.size(), Save.bag.size()])
+	check(Save.money == was.money + Save.gear_deal.back and Save.pack == was.pack and _fish(Save.bag) == _fish(was.bag), "money, %d kinds of things and %d fish came along" % [Save.pack.size(), Save.bag.size()])
 	was.pair.erase("ok")                   # that's for the world's own copy
 	check(Save.pair == was.pair and Save.love_notes == was.notes, "and who we belong with, and a note")
 	Net.play_solo()

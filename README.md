@@ -42,14 +42,14 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 
 | Key | Does |
 |---|---|
-| Left mouse | Use what's in your hand: cast and reel, chop, dig, place, eat, plant, water |
+| Left mouse | Use what's in your hand: cast and reel, chop, dig, place, eat, plant, water. Put something into what you look at |
 | Right mouse | Choices for what's in your hand: rods, pieces, colours, shapes. On a ship its basket |
-| E | Use or pick up what you look at. Get on and off, dock |
+| E | Use or pick up what you look at, take out what's in it. Get on and off, dock |
 | Mouse wheel, 1 to 9 | Move along the hotbar. With a line in the water the wheel moves the hook, and in a fight it sets the drag |
 | Q | Back to what you held before |
 | R, G | Turn it, flip it |
 | X | Take it away: pieces, sand, paint (pieces give everything back) |
-| Tab | Pack, hand crafting, fish log, the goal |
+| Tab | Pack, hand crafting, fish log, the lighthouse and what's next |
 | M | Map |
 | T or Enter | Chat, `/help` for commands |
 | V | Hold to talk to people nearby |
@@ -82,16 +82,16 @@ On the title and pause screens. They belong to this computer, not to a world, an
 - **Game**: relaxed or tricky fishing, when time stops, saving, what's on screen
 - **Comfort**: size of menus, shaking, blinking, colour-blind colours, captions, tap instead of hold
 - **Online**: microphone with a test, how loud each person is, hiding addresses
-- **Rules**: what one world plays by: the creature, hunger, thirst, air, growth, days, prices, free building, free ideas
+- **Rules**: what one world plays by: the big one in the trench, hunger, thirst, air, growth, days, prices, free building, free ideas
 
 A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.now.<key>`. `tests/settings.gd` fails if nothing reads it.
 
 ## Base building
 
-1. Pick up driftwood, stones and grass. Tab: make a hammer, axe and pickaxe.
+1. Pick up wood, stones and grass. Tab: make a hammer, axe and pickaxe.
 2. Hammer, right click: place a workbench. It turns wood into planks.
 3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
-4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still.
+4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still, which leaves sea salt too.
    With **Kitchen craft**, [cook by hand and share a table](docs/COOKING.md). With **Baking**, [grow wheat and bake bread, cakes and pies](docs/COOKING.md#baking).
 5. With the Rooms under water idea, aim the hammer at the water and place a pod: a dry room with a round door to swim through. More pods beside it or on top grow together with it: [a home on the sea floor](docs/REEF_HOME.md).
 
@@ -127,13 +127,13 @@ The **Little helpers** idea ($20, Workshop) opens the **wind-up crab**. Set it b
 
 A **basket line** brings its finds home: click the crab, then a chest up to 16 m away. Little nutshells carry things along the line to the chest whose sign asks for them, or else to one without a sign. Lines also go between chests, so what you drop in one without a sign rides on to where it belongs, and from fish traps to a **fish barrel**. Line posts take them further. A machine can keep going too: press **Keep on** in its window, or click it with the thing it should make, and it works from the chests around until there are 100.
 
-Under water, a **driftwood cradle** catches wood, and sometimes seeds and other things, as they sink from the waves.
+Under water, a **wood cradle** catches wood, and sometimes seeds and other things, as they sink from the waves.
 
 The host's computer keeps the world (three slots). Each player keeps their own pack.
 
-The map and the goal: `docs/MAP.md`, with the way down to all four lens pieces.
+The map, the lighthouse and what to do next: `docs/MAP.md`, with the way down to all four lens pieces.
 
-Buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. Under water it takes one thing near your rooms, a leaf in the sun, a cap on a warm spring or a pot of scraps, and the whole home lights up. [Electricity](docs/POWER.md) covers all of it, cables, the workshop, and power for mods.
+Put sparks beside it and it gets better: buy **First sparks** to make a hand crank, store power in jars, and light your base. Machines on sparks run faster, and the printer, CNC, lathe, winder and the kitchen's spark mill keep working when you walk away. Under water it takes one thing near your rooms, a leaf in the sun, a cap on a warm spring or a pot of scraps, and the whole home lights up. [Electricity](docs/POWER.md) covers all of it, cables, the workshop, and power for mods.
 
 [Your own restaurant](docs/RESTAURANT.md) covers opening one with a sign, a table and something you cooked, the guests who row over, the regulars and their parties, and what every shell brings. [Stocking up](docs/RESTAURANT.md#stocking-up) is for when nobody has time to fish: a neighbour with a rod, the market boat in the morning, and a board where friends are paid for what they bring.
 Fish you caught yourself today is worth more there, plates float past in nutshells, and any few things from the pack make [a dish of your own](docs/COOKING.md#a-dish-of-your-own) with a name you give it. On the Willow it all goes to sea: where she lies still, guests row over.
@@ -168,7 +168,7 @@ Look at a friend who stands close and press **E**.
 
 Everything here happens only when both say yes. Who may ask you is up to you: Settings, Online, **Sweet gestures**.
 
-- Look at each other and press **E**. It begins with a high five or a hug, and then **E** is for whatever fits the moment: a walk paw in paw after a hug, a kiss on the cheek while you walk, a slow dance by a music box or by a fire in the evening. The other one looks at you and presses **E**, or **X** for not now.
+- Look at each other and press **E**. It begins with a high five or a hug, and then **E** is for whatever fits the moment: a walk paw in paw after a hug, a kiss on the cheek while you walk, a slow dance by a record player or by a fire in the evening. The other one looks at you and presses **E**, or **X** for not now.
 - Paw in paw, whoever walks goes ahead and the other comes along beside them, over stairs, through doors, on deck and in the water. **X** lets go.
 - Sofas, benches, swings, hammocks and picnic blankets have room for two, and you can sit on the edge of a pier: look down over it and press **E**. Look at whoever sits beside you and **E** leans on them, then shares a blanket. The **Bed for two** is in the Home tab.
 - Hold a **Woven bracelet** (by hand) or a **Heart locket** (workbench), look at somebody and ask whether you belong together: sweethearts, partners or best friends, **R** picks the word. They give you one back. You wear what you were given, find each other by a heart on the compass and the map, and a **Jar of days** gets a paper heart for every day since. **/together** in the chat shows the two of you, the notes you kept, and a way to end it.
@@ -180,7 +180,7 @@ The **Picture box** in the hammer's Home tab takes a picture of everyone in fron
 
 ## Ideas
 
-Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
+Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. A row shows its first card, and the rest once you've bought something in it. The lines show which ideas come first. Click a locked piece or recipe to see its idea. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
@@ -202,9 +202,9 @@ Open **Character** on the title or pause screen to choose your animal and its co
 - Fish, depths, prices, strength: `src/fish/fish_db.gd`
 - Shop upgrades: `src/save.gd`
 - Reeling and tension: `_fight()` in `src/player/angler.gd`
-- The thing in the trench: top of `src/lurker.gd`
+- The big one in the trench: top of `src/lurker.gd`
 
-The host runs the fish, the creature, the base and everything that grows. Each player moves themselves and fights their own fish.
+The host runs the fish, the big one, the base and everything that grows. Each player moves themselves and fights their own fish.
 
 When exporting a build, include `*.bin` and `*.json`, or the map will be missing.
 
@@ -225,7 +225,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building
     tools/test.sh coconut          # the Coconut: its dock, walking inside at any depth, the pool, the sand on top, furniture, parking; --coop with a guest
     tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest
-    tools/test.sh solo             # fishing, diving, the creature
+    tools/test.sh solo             # fishing, diving, the big one
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh deck             # decks and piers, rods in holders, drying fish, rugs, paint sets; --coop with a friend
     tools/test.sh power            # spark grids, cables, jars, and co-op cranking
@@ -247,6 +247,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one, --cosy two players at the same tree, chair, night place and Coconut at once
     tools/test.sh from_012         # a world written by 0.12.0 opens, stands and saves the same
     tools/test.sh from_013         # the same for 0.13.0, with one of everything
+    tools/test.sh join             # an old world and an old pack after 0.15.0: money back, pieces that left the menus, sparks beside a sprinkler
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps

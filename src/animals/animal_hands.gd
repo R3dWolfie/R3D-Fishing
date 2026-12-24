@@ -71,8 +71,8 @@ static func home(hands: Hands, p: Base.Piece, use: bool) -> bool:
 			elif Save.bag.is_empty():
 				hands.prompt = "Otter den\nBring a fish"
 			else:
-				hands.prompt = "E  Leave your least valuable fish"
-				if use:
+				hands.prompt = hands.put_line("Leave your least valuable fish")
+				if hands.puts_in(use):
 					_say(hands, animals.order(p.id, "leave_fish", {}, {"fish:any": 1}))
 		"bee_hive", "bee_house":
 			var room := BeeHouse.room(p)

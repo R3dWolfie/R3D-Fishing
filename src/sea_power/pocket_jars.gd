@@ -74,7 +74,7 @@ static func came_back() -> void:
 
 # ------------------------------------------------------------------ the player's side
 
-## With a jar in hand, looking at something with sparks: fill it or pour it out.
+## With a jar in hand, looking at something with sparks: a click pours it in, E fills it.
 static func at_grid(sea: SeaPower, h: Hands, p: Base.Piece, go: bool) -> bool:
 	var spec: Dictionary = Power.KINDS.get(p.kind, {})
 	if p.kind in [KIND, "hand_crank"] or not Power.available() or not (spec.has("store") or spec.has("make") or p.kind == "wire_post"):
@@ -86,22 +86,25 @@ static func at_grid(sea: SeaPower, h: Hands, p: Base.Piece, go: bool) -> bool:
 	var room := total_room()
 	var lines := PackedStringArray([sea.base.power.title(p)])
 	h.power_hint = "Your jar is %s" % SeaWords.fullness(mine_now / HOLDS)
-	var keys := PackedStringArray()
-	if room > 0.5 and stock.x >= 1.0:
-		keys.append("LMB  Fill your jar")
-		if Controls.tapped("reel"):
-			sea.base.ask(p.id, "sea_fill", {"room": minf(room, HOLDS)})
-	if mine_now >= 1.0 and stock.y - stock.x >= 1.0:
-		lines.append("E  Pour your jar in")
-		if go:
-			var list := mine()
-			var out := float(list.pop_back())
-			list.push_front(0.0)
-			Save.touch()
-			sea.base.ask(p.id, "sea_pour", {"sparks": out})
-			Sfx.play("jar_fill", -8.0, 0.8)
+	var fills := room > 0.5 and stock.x >= 1.0
+	var pours := mine_now >= 1.0 and stock.y - stock.x >= 1.0
+	var click := Controls.tapped("reel")
+	if pours:
+		lines.append("LMB  Pour your jar in")
+	if fills:
+		lines.append("E  Fill your jar")
+	# Where only one of them can be done, either key does it.
+	if fills and (go or click and not pours):
+		sea.base.ask(p.id, "sea_fill", {"room": minf(room, HOLDS)})
+	elif pours and (click or go):
+		var list := mine()
+		var out := float(list.pop_back())
+		list.push_front(0.0)
+		Save.touch()
+		sea.base.ask(p.id, "sea_pour", {"sparks": out})
+		Sfx.play("jar_fill", -8.0, 0.8)
 	h.prompt = "\n".join(lines)
-	h.keys = "    ".join(keys)
+	h.keys = ""
 	return true
 
 

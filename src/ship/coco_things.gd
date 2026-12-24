@@ -446,14 +446,14 @@ func spots(h: Hands, ship: Ship, from: Vector3, look: Vector3, closer: float) ->
 		var works := yard.world.base.water
 		var who := h.player
 		var can := who.held == "can"
-		var thirsty := Rules.much("thirst") > 0.0 and Save.drink < 92.0
+		var thirsty := not can and Rules.much("thirst") > 0.0 and Save.drink < 92.0
 		var action := ""
 		h.prompt = "Coconut water"
 		if can and who.can_salt and who.can_water > 0:
 			h.prompt += "\nEmpty the salt water first"
 		elif can and who.can_water < who.can_room():
-			h.prompt += "\nLMB  Fill can"
-			action = "draw" if Controls.tapped("reel") else ""
+			h.prompt += "\nE  Fill can"
+			action = "draw" if Controls.tapped("reel") or Controls.tapped("interact") else ""
 		elif can:
 			h.prompt += "\nYour can is full"
 		if thirsty:

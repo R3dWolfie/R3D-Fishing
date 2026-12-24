@@ -54,16 +54,16 @@ static func use(garden: GardenHands, p: Base.Piece, go: bool) -> void:
 		if go:
 			garden.order(p, 0, "compost")
 	elif Garden.compostable(item) and room:
-		first += "    LMB  Add"
+		first += "    " + hands.put_line("Add", true)
 		more.append("%s goes in as a scrap" % Items.name_of(item))
-		if Controls.tapped("reel"):
+		if hands.puts_in(false):
 			garden.order(p, 0, "scrap", item)
 	elif room:
 		var fish := garden._small_fish()
-		more.append("E  Add a small fish" if fish else "Hold weeds, spare crops or fibre to add them")
+		more.append(hands.put_line("Add a small fish") if fish else "Hold weeds, spare crops or fibre to add them")
 		if int(d.get("scraps", 0)) == 0:
 			more.append("Two scraps make one compost")
-		if go and fish:
+		if fish and hands.puts_in(go):
 			garden.order(p, 0, "scrap", fish)
 	hands.prompt = "\n".join(PackedStringArray([first]) + more)
 

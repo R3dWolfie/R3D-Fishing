@@ -36,7 +36,7 @@ static var LIST := [
 	{
 		"id": "moonjaw", "name": "Moonjaw", "depth": Vector2(44, 60), "count": 5, "school": false, "glow": true,
 		"stamina": 1.02, "habits": ["run", "left", "right", "jump", "shake", "jump"],
-		"weight": Vector2(25.0, 80.0), "value": Vector2(240, 420), "speed": 3.2, "strength": 2.1,
+		"weight": Vector2(25.0, 80.0), "value": Vector2(180, 300), "speed": 3.2, "strength": 2.1,
 		"length": 2.8, "top": Color("8fa3bd"), "belly": Color("dfe9f5"), "fin": Color("5a6f96"), "flap": 0.3,
 	},
 	{

@@ -19,7 +19,7 @@ const CORAL_POT := "coral_pot"
 const HEDGE := "kelp_hedge"
 const PATH := "shell_path"
 const YARD := [CORAL_POT, HEDGE, PATH]
-const TAB := "Reef"
+const TAB := "Under water"
 
 const LOWEST := -76                              # the floor of the Well
 const PLATED := -5                               # from here down rooms need ship scrap

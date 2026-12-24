@@ -148,7 +148,7 @@ static func state(power: Power, p: Base.Piece) -> String:
 	return "" if (power._meters.get(p.id, Vector4i.ZERO) as Vector4i).x > 0 else "It eats when the home needs sparks"
 
 
-## What it gets when you press E, without anything for it in your paws.
+## What it gets without anything for it in your paws.
 static func from_pack(h: Hands) -> String:
 	for item: String in SCRAPS:
 		if Save.count(item) > 0:
@@ -162,14 +162,11 @@ static func use(sea: SeaPower, h: Hands, p: Base.Piece, go: bool) -> void:
 	if belly(p).size() >= ROOM:
 		h.prompt += "\nIt can't eat another bite"
 		return
-	if item and meal(item) != Vector2.ZERO:
-		h.keys = "LMB  Feed it"
-		if Controls.tapped("reel"):
-			_give(sea, h, p, item)
-	var scrap := from_pack(h)
+	var mine := not item.is_empty() and meal(item) != Vector2.ZERO
+	var scrap := item if mine else from_pack(h)       # what's in your paws, or else something from the pack
 	if scrap:
-		h.prompt += "\nE  Feed it %s" % Items.name_of(scrap).to_lower()
-		if go:
+		h.prompt += "\n" + h.put_line("Feed it %s" % Items.name_of(scrap).to_lower(), mine)
+		if h.puts_in(go):
 			_give(sea, h, p, scrap)
 
 

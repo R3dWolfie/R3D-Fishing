@@ -243,6 +243,8 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 			_glass(base, root, "lid", Vector3(-0.23, 0.543, 0), _lid)
 			_jar(base, p, root, Vector3(0.62, 0, 0.04), 0.217)
 			p.parts["brine"] = _liquid(base, root, "basin", Vector3(-0.23, 0.211, 0), 0.427, SEA)
+			p.parts["salt"] = base._mesh(root, _mesh("still_salt", _salt))
+			p.parts.salt.position = Vector3(-0.23, 0.215, 0)
 			p.parts["steam"] = _effect(root, Vector3(-0.23, 0.543, 0), 0, 12)
 			p.parts["catch"] = _effect(root, Vector3(0.62, 0.46, 0.04), 4, 5)
 		"kettle_still":
@@ -282,6 +284,15 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:
 				_tube(k, [a, a.lerp(b, 0.25) + Vector3(-0.07, 0.0, 0), b], 0.054, TEAL.darkened(0.22))
 				_ring(k, b, 0.098, 0.07, BRASS, 10)
 				base._mesh(root, k.commit())
+
+
+## Little white heaps round the rim of the basin, where the water dried up.
+static func _salt(k: MeshKit) -> void:
+	for i in 7:
+		var a := i * TAU / 7.0 + 0.3
+		var at := Vector3(sin(a), 0, cos(a)) * (0.27 + 0.05 * (i % 2))
+		k.blob(at, Vector3(0.085, 0.05 + 0.02 * (i % 3), 0.075), Color("fffaf0").darkened(0.03 * (i % 2)), 5, 9)
+		k.blob(at + Vector3(0.05, 0.01, 0.04), Vector3(0.035, 0.03, 0.035), Color("f3ece0"), 4, 7)
 
 
 static func _log(k: MeshKit) -> void:
@@ -382,6 +393,10 @@ static func dress(p: Base.Piece) -> void:
 		var brine := clampf(float(d.get("brine", 0.0)) / Waterworks.BRINE, 0.0, 1.0)
 		raw.visible = brine > 0.0
 		raw.scale.y = maxf(0.003, brine * (0.13 if p.kind == "sun_still" else 0.31))
+	if p.parts.has("salt"):
+		var salt := clampf(float(d.get("salt", 0)) / 4.0, 0.0, 1.0)
+		p.parts.salt.visible = salt > 0.0
+		p.parts.salt.scale = Vector3(1.0, lerpf(0.6, 1.5, salt), 1.0)
 	if p.parts.has("steam"):
 		p.parts.steam.visible = working
 	if p.parts.has("fire"):

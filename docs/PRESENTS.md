@@ -6,7 +6,7 @@ Put something in a box, tie a bow, and give it to somebody.
 
 ## Wrapping
 
-Make a **Gift box** by hand from 3 fibre and a piece of driftwood, and hold it.
+Make a **Gift box** by hand from 3 fibre and a piece of wood, and hold it.
 
 - **Left mouse** asks what goes in. Click something from your pack or tackle box and it's wrapped, a whole stack of it. Right click puts in just one. A fish keeps its weight.
 - **R** changes the pattern: dots, stripes, little fish or stars.
@@ -41,7 +41,7 @@ Neighbours and islanders like presents too. Hold one, look at them and press **E
 
 A round pine in a pot from the hammer's **Home** tab, for 3 wood, 6 fibre and 2 stones. It stands anywhere dry: in a room, on a deck, in a room under water and on the Willow.
 
-Hold a flower, a shell, a biscuit or another small thing and press **E** to hang it up. It has room for twelve. With nothing in your paws **E** takes one off again. Its lights wake up in the evening by themselves.
+Hold a flower, a shell, a biscuit or another small thing and click to hang it up. It has room for twelve. **E** takes off the one you look at. Its lights wake up in the evening by themselves.
 
 ![The tree with twelve things on it and presents round its foot](presents/tree.webp)
 ![The same tree at night](presents/tree_night.webp)
@@ -61,8 +61,8 @@ The idea **Cosy corners** in Home costs $90 and opens eight things for rooms. No
 
 | Piece | What it does |
 |---|---|
-| Record player | Four quiet records. **E** for the next one, and off after the last. Everyone near hears the same bar |
-| Tea corner | Put kettle mint, lavender, a lemon or daisies in the kettle. A cup helps against thirst and keeps you warm inside for 4 minutes, so cold water doesn't slow you |
+| Record player | Four quiet records. **E** for the next one, and off after the last. Everyone near hears the same bar, and two of you can have a slow dance to it |
+| Tea corner | Click to put kettle mint, lavender, a lemon or daisies in the kettle, and **E** pours a cup. It helps against thirst and keeps you warm inside for 4 minutes, so cold water doesn't slow you |
 | Fairy lights | Click one end, then the other, up to 9 m apart: a wall, a post, a ceiling, a tree. **R** picks round bulbs, stars or little fish |
 | Hanging chair | Half a nutshell on a rope. Sit and sway |
 | Cushion nest | A soft heap for two |

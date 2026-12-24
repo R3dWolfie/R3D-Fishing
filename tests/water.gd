@@ -302,7 +302,7 @@ func _idea_layout() -> void:
 		var square := Vector3i(idea.card.x, idea.card.y, Ideas.BRANCHES.find(idea.branch))
 		clear = clear and not cards.has(square)
 		cards[square] = id
-	for id: String in ["kettle_water", "filter_water"]:
+	for id: String in ["filter_water"]:
 		var idea: Dictionary = Ideas.LIST[id]
 		if idea.has("needs"):
 			var need: Dictionary = Ideas.LIST[idea.needs]

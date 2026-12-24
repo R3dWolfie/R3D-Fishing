@@ -33,7 +33,7 @@ func _ready() -> void:
 	await wait(0.3)
 	check(me().hands.prompt == "E  Shop", "the shop answers with a piece on the hammer (%s)" % me().hands.prompt)
 	await picture("shop_with_hammer")
-	main.hud.panels.tab = "Reef"
+	main.hud.panels.tab = "Under water"
 	main.hud.panels.open("build")
 	await wait(0.3)
 	for n: Node in main.hud.panels.find_children("*", "TextureRect", true, false):

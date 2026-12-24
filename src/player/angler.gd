@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.WAIT:
 		if Controls.tapped("line_down"):
 			if set_depth >= max_depth():
-				message.emit("That's all your line. The shop has longer ones under Gear")
+				message.emit("That's all your line" + (". The shop has longer ones under Gear" if Save.gear_level("line") + 1 < GearSteps.steps("line").size() else ""))
 			set_depth += 1.0 if set_depth < 20.0 else 2.0
 			Sfx.play("tick", -16.0)
 		if Controls.tapped("line_up"):

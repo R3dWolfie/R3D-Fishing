@@ -55,7 +55,17 @@ func _ready() -> void:
 	await _snap("log")
 	hud.panels.close()
 
-	# One lens piece back and the first steps behind: what comes next.
+	# Someone new behind the first steps: three things to do, and one card in each row of ideas.
+	Ideas.bought["saw"] = true
+	hud.panels.open("goal")
+	await wait(0.4)
+	await _snap("goal_new")
+	Ideas.bought.clear()
+	hud.panels.open_idea()
+	await wait(0.4)
+	await _snap("ideas_new")
+	hud.panels.close()
+	# One lens piece back: what comes next.
 	world.goal._apply([true, false, false, false], false)
 	Save.line_level = 1
 	hud.panels.open("goal")
@@ -73,11 +83,12 @@ func _ready() -> void:
 
 	# Done in play: a tip for the step, a word at the side when it's done, then the next tip.
 	Save.line_level = 0
-	await until(func() -> bool: return hud._note.text.contains("longer line") and hud._note_left > 0.0, 30.0)
+	hud.steps.begin()
+	await until(func() -> bool: return hud._note.text.contains("A restaurant") and hud._note_left > 0.0, 30.0)
 	await wait(0.4)
 	await _snap("further_tip")
-	Save.line_level = 1
-	await until(func() -> bool: return hud._note.text.contains("Sailing boat") and hud._note_left > 0.0, 30.0)
+	Save.cafe_served = 1
+	await until(func() -> bool: return hud._note.text.begins_with("Happy guests") and hud._note_left > 0.0, 30.0)
 	await wait(0.4)
 	await _snap("done")
 

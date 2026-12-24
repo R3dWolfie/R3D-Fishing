@@ -176,6 +176,7 @@ func _run_machine(p: Base.Piece, seconds: float, growth: float, sun: float, rain
 			if available > 0.0 and (sun > 0.0 or rain > 0.0) and base.world.weather.exposed(p.pos + Vector3.UP * 0.68):
 				output = minf(available, minf(d.get("brine", 0.0), work * 0.145 * sun * (1.0 - rain * 0.8)))
 				d["brine"] = maxf(0.0, d.get("brine", 0.0) - output)
+				_leave_salt(d, output)
 				var caught := minf(available - output, seconds * rain * 0.06)
 				catching = caught > 0.0
 				d["working"] = output > 0.0
@@ -212,10 +213,15 @@ static func _boil(d: Dictionary, possible: float) -> float:
 	n = minf(n, charge)
 	d["charge"] = charge - n
 	d["brine"] = brine - n
+	_leave_salt(d, n)
+	return n
+
+
+## Every eight fills of sea water that turn into fresh leave one sea salt behind.
+static func _leave_salt(d: Dictionary, n: float) -> void:
 	var salt_work: float = d.get("salt_work", 0.0) + n / 8.0
 	d["salt"] = mini(SALT, int(d.get("salt", 0)) + floori(salt_work))
 	d["salt_work"] = fposmod(salt_work, 1.0)
-	return n
 
 
 static func _make(p: Base.Piece, amount: float, targets: Array, changed: Dictionary) -> void:
@@ -331,7 +337,7 @@ func _use(id: int, action: String, at: Vector3, paid: Dictionary, order: int) ->
 				else:
 					p.data["media"] = CARTRIDGE
 			"salt":
-				gives = int(p.data.get("salt", 0)) if p.kind == "kettle_still" else 0
+				gives = int(p.data.get("salt", 0))
 				if gives <= 0:
 					why = "There's no salt to take"
 				else:

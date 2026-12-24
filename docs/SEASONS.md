@@ -51,7 +51,7 @@ On the fourth day of every season there is a festival, from sunrise to the next 
 
 ### Blossom day (spring)
 
-Flower garlands along the pier, pots of flowers by the ramp and the shop, petals in the air, and flower crowns on the islanders and neighbours. Instead of fishing, the notice board holds a flower show: hold a flower, look at the board and press **E** to enter it. Every different kind counts once. The flower leaves your pack only when it is in the show.
+Flower garlands along the pier, pots of flowers by the ramp and the shop, petals in the air, and flower crowns on the islanders and neighbours. Instead of fishing, the notice board holds a flower show: hold a flower, look at the board and click to enter it. Every different kind counts once. The flower leaves your pack only when it is in the show.
 
 ![Blossom day on the pier](seasons/blossom_day.webp)
 ![A flower crown](seasons/flower_crown.webp)

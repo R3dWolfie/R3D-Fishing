@@ -42,10 +42,12 @@ func _locked() -> void:
 	b.said.connect(func(line: String) -> void: messages.append(line))
 	b._request_build.rpc_id(1, "window", cell, 0, Vector3.ZERO, 0.0, {"glass": 1}, {})
 	check(b.pieces.is_empty() and Save.count("glass") == 1 and messages.has("Idea: Windows, $15"), "host refuses the locked piece and refunds materials")
-	var axe := recipe("workbench", "copper_axe")
-	check(b.craft(axe) == "Idea: Copper tools, $50", "workbench refuses a locked recipe")
+	var breather := recipe("workbench", "rebreather")
+	check(b.craft(breather) == "Idea: Rebreather, $260", "workbench refuses a locked recipe")
+	b._request_craft.rpc_id(1, {"rebreather": 1}, {"copper": 2}, {})
+	check(not Save.tools.has("rebreather") and Save.count("copper") == 2, "host refuses a locked recipe using chest stock")
 	b._request_craft.rpc_id(1, {"copper_axe": 1}, {"copper": 2}, {})
-	check(not Save.tools.has("copper_axe") and Save.count("copper") == 2, "host refuses a locked recipe using chest stock")
+	check(not Save.tools.has("copper_axe") and recipe("workbench", "copper_axe") < 0 and not Ideas.LIST.has("flippers") and Ideas.for_recipe("big_pack") == "", "axes, flippers and packs are only sold under Gear")
 
 
 func _buy() -> void:
@@ -102,13 +104,26 @@ func _menus() -> void:
 	for item: String in Items.LIST:
 		fits.call(Panels.describe(item))
 	check(cut.is_empty(), "every idea, piece and thing says all it has to say on one line: %s" % ["\n".join(cut)])
+	check(_card_of(panels, "wind") != null and _card_of(panels, "cnc") != null, "a grey piece opens the whole row it belongs to")
+	panels.open_idea()
+	await wait(0.05)
+	var shown := Ideas.LIST.keys().filter(func(key: String) -> bool: return _card_of(panels, key) != null)
+	check(shown.size() <= Ideas.BRANCHES.size() + 3 and Ideas.FIRST.values().all(func(key: String) -> bool: return key in shown) and "cafe" in shown, "someone new sees the first card of each row and the restaurant (%s)" % [shown])
+	Ideas.bought["windows"] = true
+	panels.open_idea()
+	await wait(0.05)
+	var home := Ideas.LIST.keys().filter(func(key: String) -> bool: return Ideas.LIST[key].branch == "Home")
+	check(home.all(func(key: String) -> bool: return _card_of(panels, key) != null) and _card_of(panels, "cnc") == null, "one thing bought opens its row and no other")
+	Ideas.bought.erase("windows")
+	for branch: String in Ideas.BRANCHES:
+		check(Ideas.LIST.has(Ideas.FIRST[branch]) and Ideas.LIST[Ideas.FIRST[branch]].branch == branch, "the first card of %s is in it" % branch)
 	panels.open("workbench")
 	await _fits(panels, "workbench with locked recipes")
-	var axe := _button_with(panels, "Idea: Copper tools, $50")
-	check(axe != null, "the locked copper recipe stays visible")
+	var axe := _button_with(panels, "Idea: Rebreather, $260")
+	check(axe != null, "a locked recipe stays visible")
 	if axe != null:
 		axe.pressed.emit()
-	check(panels.kind == "ideas" and panels._idea_focus == "copper_tools", "the locked recipe opens its card")
+	check(panels.kind == "ideas" and panels._idea_focus == "rebreather", "the locked recipe opens its card")
 	panels.close()
 	_shop_pose()
 	panels.open("shop")
@@ -146,6 +161,13 @@ func _fits(panels: Panels, page: String) -> void:
 			elif inner.text.length() > 0 and inner.get_theme_font("font").get_string_size(inner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, inner.get_theme_font_size("font_size")).x > inner.size.x + 1:
 				spills.append(inner.text)
 	check(frame.size == Panels.SIZE and spills.is_empty(), "%s is %s with no spill %s" % [page, frame.size, spills])
+
+
+static func _card_of(panels: Panels, key: String) -> Button:
+	for button: Button in panels.find_children("*", "Button", true, false):
+		if button.get_meta("idea", "") == key:
+			return button
+	return null
 
 
 static func _plain_button(panels: Panels, title: String) -> Button:
@@ -209,13 +231,13 @@ func _old_world() -> void:
 	Net.play_solo()
 	await wait(0.15)
 	check(b.pieces.size() == 1 and Ideas.has("printing") and Ideas.has("electronics") and Ideas.has("wind") and Ideas.has("saw"), "old world's printer opens its full branch")
-	check(Ideas.has("copper_tools") and Ideas.has("rebreather") and Ideas.has("flippers") and Ideas.has("storage") and Save.money == money, "old gear opens its ideas and parents without a charge")
+	check(Ideas.has("rebreather") and Save.gear_level("pick") == 1 and Save.gear_level("pack") == 2 and Save.money == money, "old gear opens its ideas without a charge and still counts")
 	check(not Ideas.has("cnc") and not Ideas.has("windows"), "new things in the old world still need ideas")
 	Net.leave()
 	Save.tools = ["rod"]
 	Net.play_solo()
 	await wait(0.15)
-	check(Ideas.has("printing") and Ideas.has("rebreather") and Ideas.has("storage"), "migrated ideas stay open after saving")
+	check(Ideas.has("printing") and Ideas.has("rebreather"), "migrated ideas stay open after saving")
 
 
 func _write_old_world() -> void:
@@ -257,7 +279,7 @@ func _guest() -> void:
 	check(await until(func() -> bool: return Net.active and me() != null and Ideas.has("rebreather"), 15.0), "guest gets the world's ideas on joining")
 	if not Net.active:
 		return
-	check(Ideas.has("printing") and Ideas.has("flippers"), "guest sees both the world's printer and the gear prerequisites")
+	check(Ideas.has("printing") and Ideas.has("electronics"), "guest sees the world's printer and what came before it")
 	_shop_pose()
 	check(await until(func() -> bool: return _attempted and messages.has("That idea is already open"), 12.0), "guest gets a reason for the duplicate purchase")
 	check(Save.money == 100 and Ideas.has("windows") and messages.has("Host had an idea: Windows"), "guest is refunded and sees the idea and announcement")

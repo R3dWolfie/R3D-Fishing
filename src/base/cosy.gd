@@ -1,12 +1,13 @@
 class_name Cosy
 extends RefCounted
 ## Eight comforts make a room cosy, and a night in a cosy room leaves you well rested: slower to
-## get hungry and thirsty the next day. Each computer works it out from the pieces it already
+## get hungry and thirsty the next day, and what a meal does for you lasts longer. Each computer works it out from the pieces it already
 ## has, so nothing new goes over the network.
 
 const BUFF := "rested"
 const PER_COMFORT := 0.09          # share of a day you stay rested, for each comfort
 const SLOWER := 0.6                # hunger and thirst while rested
+const LONGER := 1.5                # what you eat, while rested
 const REFRESH := 900               # ms a bed's answer is kept while you look at it
 const COMFORTS := ["light", "seat", "table", "fire", "soft", "walls", "green", "keepsake"]
 const WANTS := {
@@ -124,6 +125,9 @@ static func of_cabin(cabin: Cabin, bed: Cabin.Room) -> Dictionary:
 	return answer
 
 
+static var morning := ""           # what the last night was good for, said under the new day
+
+
 static func forget() -> void:
 	_seen.clear()
 
@@ -148,6 +152,7 @@ static func line(answer: Dictionary) -> String:
 
 ## After a night in bed: rested for longer the cosier the room was.
 static func woke(player: Player) -> void:
+	morning = ""
 	if player == null or not player.local or not player.asleep:
 		return
 	var answer := _slept_in(player)
@@ -156,8 +161,7 @@ static func woke(player: Player) -> void:
 		return
 	var seconds := Clock.DAY * PER_COMFORT * n
 	Save.buffs[BUFF] = maxf(float(Save.buffs.get(BUFF, 0.0)), seconds)
-	var asea := player.world.base.is_pod(Pieces.cell_of(player.global_position + Vector3.UP * 0.2)) or not CocoHull.afloat.is_empty() and CocoHull.dry(player.global_position + Vector3.UP * 0.2)
-	player.angler.message.emit(("Well rested. The sea rocked you to sleep, cosy %d of %d" if asea else "Well rested. The room was cosy, %d of %d") % [n, COMFORTS.size()])
+	morning = "Well rested, cosy %d of %d\nWhat you eat lasts half again as long" % [n, COMFORTS.size()]
 
 
 static func _slept_in(player: Player) -> Dictionary:
@@ -176,6 +180,22 @@ static func _slept_in(player: Player) -> Dictionary:
 ## Hunger and thirst while rested.
 static func pace() -> float:
 	return SLOWER if Save.buffs.has(BUFF) else 1.0
+
+
+## How long a meal's gift lasts for you right now.
+static func meal_seconds(seconds: float) -> float:
+	return seconds * (LONGER if Save.buffs.has(BUFF) else 1.0)
+
+
+## What a meal says about itself, with the minutes it lasts for somebody well rested.
+static func on_food(about: String, info: Dictionary) -> String:
+	if not info.has("buff") or not Save.buffs.has(BUFF):
+		return about
+	var seconds := float(info.get("buff_seconds", Items.BUFF_SECONDS))
+	var usual := "for %d min" % maxi(1, roundi(seconds / 60.0))
+	if usual in about:
+		return about.replace(usual, "for %d min (well rested)" % roundi(meal_seconds(seconds) / 60.0))
+	return about + ". Longer while you're well rested"
 
 
 ## Words for what the tall clock's hands say: its hour hand stands at six at sunrise.
@@ -261,7 +281,7 @@ const ABOUT := {
 	"frog_pond": "A frog lives here",
 }
 ## Added to what the bed already says.
-const MORE := {"bed": "A cosy room leaves you well rested: slower to get hungry and thirsty", Bedding.TWO: "A cosy room leaves you well rested"}
+const MORE := {"bed": "In a cosy room you wake up well rested, and food lasts longer", Bedding.TWO: "In a cosy room you wake up well rested"}
 
 
 ## Pieces merged in from a const list are read-only, so each gets its own copy.

@@ -88,6 +88,9 @@ func run(aimed: Base.Piece) -> void:
 				player.hands._say(no)
 			else:
 				player.swing()
+				if aimed.kind in Pieces.OLD:             # the menu doesn't have it, so this is how it moves
+					choose(aimed.kind)
+					player.hands._say("You can put it down somewhere else now")
 		return
 	if kind.is_empty():
 		return

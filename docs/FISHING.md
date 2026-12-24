@@ -39,6 +39,8 @@ In the water it's a small glass bead on the line, over the hook, and friends who
 
 A rod holder keeps your line in the water while you sit down, a bait hut and a lamp at night bring the fish sooner, and a drying rack turns small ones into food that steadies your hands. [Decks and piers](DECKS.md) has all of it.
 
+A **fish trap** ($35, in the Garden row of Ideas) catches small fish by itself: a fish every four minutes or so, never one that grows past 5 kg, never one that belongs to a festival, down to 36 m. It feeds the kitchen, the compost and the bait hut. This season's fish come twice as often.
+
 ## The fish log and the wish of the day
 
 **Tab → Fish** lists every kind. It says where each one lives, in words for the ones that only live in caves, by an island or on the star festival night, which ones bite more in their season, and what a kind you've caught cooks into. With friends in the world it also shows the bay record for each kind: the heaviest anyone has landed there. Beat someone else's record and everybody hears about it.
@@ -49,7 +51,7 @@ While the lighthouse burns, ships find the bay again and every fish sells for a 
 
 ## Gear and bait
 
-Open **Ideas → Gear** at the shop for Tackle, Diving and Life upgrades. Later steps need materials as well as money. The tackle box sets how many fish you can bring back. The foraging net holds glow bait until you surface. A dive suit keeps the cold from slowing you down in deep water. Old lines, tanks and crafted gear keep their reach and capacity.
+Open **Ideas → Gear** at the shop for Tackle, Diving and Life upgrades. Flippers, bigger packs, axes and pickaxes are sold here and nowhere else. Later steps need materials as well as money. The line has four steps after the first 15 m: 35 m for $80, 65 m for $320, 83 m for $900 and 95 m for $1,800, which reaches every fish there is. The tackle box sets how many fish you can bring back. The foraging net holds glow bait until you surface. A dive suit keeps the cold from slowing you down in deep water. Tanks and gear you made before keep what they could do. Whoever paid more for a line or a first tool in an older version gets the difference back once.
 
 Make reusable lures at a workbench, lathe or printer. With the rod in hand and the line in, open **Bait** with right mouse. The cards show the fish, depths or times each lure favours. Lures can be used with glow bait.
 

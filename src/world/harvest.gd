@@ -20,7 +20,7 @@ const KINDS := {
 	"sunflower": {"name": "Sunflowers", "tool": "", "hp": 1, "gives": {"sunflower": 2}, "again": 300.0, "reach": 3.0, "tall": 0.5, "range": 110.0},
 	"bluebell": {"name": "Bluebells", "tool": "", "hp": 1, "gives": {"bluebell": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
 	"lavender": {"name": "Lavender", "tool": "", "hp": 1, "gives": {"lavender": 2}, "again": 300.0, "reach": 3.0, "tall": 0.3, "range": 90.0},
-	"driftwood": {"name": "Driftwood", "tool": "", "hp": 1, "gives": {"wood": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 80.0},
+	"driftwood": {"name": "Wood", "tool": "", "hp": 1, "gives": {"wood": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 80.0},
 	"pebble": {"name": "Stones", "tool": "", "hp": 1, "gives": {"stone": 1}, "again": 260.0, "reach": 3.0, "tall": 0.1, "range": 60.0},
 	"duck_reeds": AnimalHome.REEDS,
 	"tuft": {"name": "Grass", "tool": "", "hp": 1, "gives": {"fibre": 2}, "again": 240.0, "reach": 3.0, "tall": 0.3, "range": 70.0},

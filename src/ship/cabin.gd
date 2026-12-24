@@ -218,6 +218,30 @@ static func on_floor(kind: String) -> bool:
 	return free_piece(kind) and not ShipWalls.hangs(kind) and kind != CosyCorner.LIGHTS
 
 
+## Why a piece can't come along, in one short sentence.
+static func _ashore(kind: String) -> String:
+	var info: Dictionary = Pieces.LIST[kind]
+	if info.get("wet", false) or SeaAnimals.KINDS.has(kind):
+		return "That belongs in the sea"
+	if Garden.PIECES.has(kind) or Trees.SECONDS.has(kind) or kind in ["flower_bed", "stepping_stones", "castle", "sprinkler"]:
+		return "Earth is too heavy for this boat. A Coconut can carry a planter" if kind == "planter" else "That needs a garden under it"
+	if kind in ["aquarium", "tank", "hot_tub", "frog_pond"] or Waterworks.CAPACITY.has(kind):
+		return "The water would slosh out of it in the waves"
+	if kind in [Keepsakes.KIND, "trophy", CoupleThings.HEARTS] or RacePieces.LIBRARY.has(kind):
+		return "Everything would fall off it in the waves"
+	if kind == Bedding.TWO:
+		return "There's only room for a bed for one"
+	if AnimalHome.PIECES.has(kind):
+		return "The animals would rather stay ashore"
+	if info.get("wall_prop", false) or RoomFurniture.mounted(kind):
+		return "That won't hang on the wall of a boat"
+	if info.get("tab", "") == "Power" or SeaPower.PIECES.has(kind):
+		return "There are no sparks on this boat to share"
+	if info.get("tab", "") == "Work":
+		return "Too big and heavy for a boat"
+	return "There's no place for that on a boat"
+
+
 ## Can this kind of piece go on a boat at all? "" when it can.
 static func allowed(kind: String) -> String:
 	if not Pieces.LIST.has(kind):
@@ -230,14 +254,14 @@ static func allowed(kind: String) -> String:
 		return ""
 	var info: Dictionary = Pieces.LIST[kind]
 	if info.slot != "free" or info.get("wall_prop", false) or info.get("wet", false) or RoomFurniture.mounted(kind):
-		return "That one is for building ashore"
+		return _ashore(kind)
 	if kind in ASHORE or SeaPower.PIECES.has(kind) or AnimalHome.PIECES.has(kind) or DiveGear.PIECES.has(kind) or RacePieces.LIBRARY.has(kind) or Waterworks.CAPACITY.has(kind):
-		return "That one is for building ashore"
+		return _ashore(kind)
 	if kind.begins_with(NeighbourPeople.PORTRAIT) or kind == NeighbourPeople.MAT:
-		return "That one is for building ashore"
+		return _ashore(kind)
 	if kind in HOLDS or kind in DeckData.ABOARD or info.get("tab", "") in ["", "Home", "Garden"]:
 		return ""
-	return "That one is for building ashore"
+	return _ashore(kind)
 
 
 ## The same for this ship. The Coconut's hull is the room.

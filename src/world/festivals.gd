@@ -402,9 +402,9 @@ func hands(p: Player) -> String:
 		Seasons.SPRING:
 			var board := world.contest.board
 			if board != null and p.held == "item" and Items.FLOWERS.has(p.held_item) and world.isles.aimed(p, board.global_position + Vector3.UP * 1.6, REACH, 0.6, false):
-				if Controls.tapped("interact"):
+				if Controls.tapped("interact") or Controls.tapped("reel"):
 					_ask_flower.rpc_id(1, p.held_item)
-				return "E  Show your %s at the flower show" % Items.name_of(p.held_item).to_lower()
+				return "LMB  Show your %s at the flower show" % Items.name_of(p.held_item).to_lower()
 		Seasons.SUMMER:
 			if Clock.sun() < 0.3 and world.isles.aimed(p, BASKET_AT + Vector3.UP * 0.4, REACH, 0.6, false):
 				if Controls.tapped("interact"):

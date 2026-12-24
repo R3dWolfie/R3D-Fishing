@@ -48,7 +48,7 @@ const BAKES := {
 		"crust": "c57a43", "crumb": "e6a56a", "top": "fff2e0", "deco": "carrots"},
 	"chocolate_cake": {"name": "Chocolate cake", "slice": "Slice of chocolate cake", "tin": "cake", "needs": ["flour", "egg", "chocolate"], "buff": "full",
 		"crust": "6e4230", "crumb": "8c5a40", "top": "54301f", "deco": "cocoa"},
-	"pumpkin_pie": {"name": "Pumpkin custard pie", "slice": "Slice of pumpkin pie", "tin": "pie", "needs": ["flour", "pumpkin", "egg"], "buff": "legs",
+	"pumpkin_pie": {"name": "Pumpkin pie", "slice": "Slice of pumpkin pie", "tin": "pie", "needs": ["flour", "pumpkin", "egg"], "buff": "legs",
 		"crust": "e0a660", "crumb": "f09a45", "top": "ef8f3c", "deco": "cream"},
 	"fish_pie": {"name": "Fish pie", "slice": "Slice of fish pie", "tin": "pie", "needs": ["flour", "potato", ANY_FISH], "buff": "lungs",
 		"crust": "e5ad63", "crumb": "f5e2bb", "top": "ebba6c", "deco": "fish"},

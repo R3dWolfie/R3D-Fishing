@@ -16,7 +16,7 @@ Look at the house and press **E** to take the eggs. Grown ducks lay most morning
 
 ![An otter floating on its back in its pool](animals/otter.webp)
 
-**Pond otter** costs $210 and comes after **Ducks**. Build a den and press **E** on it to leave a fish. The den takes the least valuable fish in your tackle box. Come back with a fish on a second day and an otter will move in. It will take each fish from the tray after a short while.
+**Pond otter** costs $210 and comes after **Ducks**. Build a den and click it to leave a fish. The den takes the least valuable fish in your tackle box. Come back with a fish on a second day and an otter will move in. It will take each fish from the tray after a short while.
 
 [Watch it float, crack a shell, slide into the pool or play with its pebble.](animals/otter-pebble.webp) It may paddle over when you swim near home. Press **E** on the otter to pet it, or right-click and choose **Name**. Keep leaving a fish now and then and look for gifts on the stone beside the pool. Press **E** at the den to pick them up.
 
@@ -63,7 +63,7 @@ Make a **Candlestick** with beeswax and fibre at the workbench. The hammer's **H
 All of these are in the **Garden** tab of the hammer, the pearl light under **Home**, once you have their ideas under **Under water**. Nobody down there minds being forgotten. They just have nothing for you that day.
 
 - **Mussel rope** ($80 with the pearl light): mussels settle on it by themselves, six bunches in most of a day. Now and then one brings a **pearl**. Press **E** to take what's there. A pearl makes a **pearl light**, which glows in and out of the water without sparks, or sells for $27 at a farm stand.
-- **Round pen** ($150): room for six fish you caught, up to about 1.7 m long. **E** lets in the one it names, **right mouse** looks at another and **X** takes one out again. Hold weeds, kelp, peas or other greens and click to feed them all, once a day. In the morning each one has left some roe, and there's one more when two of you came to feed them.
+- **Round pen** ($150): room for six fish you caught, up to about 1.7 m long. A click lets in the one it names, **right mouse** looks at another and **X** takes one out again. Hold weeds, kelp, peas or other greens and click to feed them all, once a day. In the morning each one has left some roe, and there's one more when two of you came to feed them.
 - **Snail house** ($130 with the shelf garden): put it in a room under water. The snail keeps the glass clean, and beds in there get more light. It wants nothing.
 
 [The snail on its pane](seafarm/snail.webp), [mussel ropes](seafarm/ropes.webp)

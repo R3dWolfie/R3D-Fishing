@@ -321,19 +321,19 @@ func _keepsakes(shelf: Base.Piece) -> void:
 	var stand_at := Vector3(shelf.pos.x, Pieces.DATUM + 0.05, shelf.pos.z) + front * 1.45
 	var plate := shelf.node.to_global(Keepsakes.SPOTS[2] + Vector3.UP * 0.12)
 	await _aim(stand_at, plate)
-	check(me().hands.prompt == "E  Show your rose sea glass    RMB  Something else",
+	check(me().hands.prompt == "LMB  Show your rose sea glass    RMB  Something else",
 		"an empty plate offers a find from the pack, not planks (%s)" % me().hands.prompt.replace("\n", " / "))
 	me().hold_item("tomato")
 	await _aim(stand_at, plate)
-	check(me().hands.prompt.begins_with("E  Show your tomato"), "what's in your paw comes first")
+	check(me().hands.prompt.begins_with("LMB  Show your tomato"), "what's in your paw comes first")
 	await tap("pick_piece")
 	await wait(0.1)
-	check(me().hands.prompt.begins_with("E  Show your rose sea glass"), "right click offers something else")
+	check(me().hands.prompt.begins_with("LMB  Show your rose sea glass"), "right click offers something else")
 	await tap("pick_piece")
 	await wait(0.1)
-	await tap("interact")
+	await tap("reel")
 	check(await until(func() -> bool: return Keepsakes.items(shelf.data)[2] == "tomato", 3.0) and Save.count("tomato") == 1,
-		"E puts the tomato on the plate you look at")
+		"a click puts the tomato on the plate you look at, and nobody eats it")
 	check(shelf.parts.keepsakes[2].mesh != null and shelf.parts.keepsakes[3].mesh == null, "the tomato stands on its plate")
 	check(Cosy.given(Keepsakes.KIND, shelf.data) == ["keepsake"], "a shelf with something on it is a keepsake")
 	check(b.why_keep(shelf.id) == "Take the keepsakes off first", "the shelf stays up while something stands on it")
@@ -417,6 +417,20 @@ func _cosy() -> void:
 	var food := Save.food
 	await wait(1.0)
 	check(food - Save.food < 100.0 / 1500.0 * Rules.much("hunger") * 0.75, "you get hungry slower while rested")
+	var hud: Hud = main.hud
+	check(hud._note.text.contains("\nWell rested, cosy 8 of 8\nWhat you eat lasts half again as long"), "and the morning says what it's good for: %s" % hud._note.text)
+	var stew := Panels.describe("fish_stew")
+	check(stew.contains("for 6 min (well rested)"), "food says how long it lasts now: %s" % stew)
+	Save.buffs.erase("full")
+	Save.feed("fish_stew")
+	var longer: float = Save.buffs.full
+	Save.buffs.erase("full")
+	var kept: float = Save.buffs[Cosy.BUFF]
+	Save.buffs.erase(Cosy.BUFF)
+	Save.feed("fish_stew")
+	check(is_equal_approx(longer, Save.buffs.full * 1.5) and Panels.describe("fish_stew").contains("for 4 min:"), "a stew lasts half again as long when you're rested (%.0f against %.0f s)" % [longer, Save.buffs.full])
+	Save.buffs[Cosy.BUFF] = kept
+	Save.buffs.erase("full")
 	Save.buffs.erase(Cosy.BUFF)
 	b.woke_up.emit()
 	check(not Save.buffs.has(Cosy.BUFF), "waking up without having slept gives nothing")

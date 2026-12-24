@@ -110,11 +110,13 @@ static func _tea(h: Hands, d: Dictionary, go: bool, ask: Callable) -> void:
 	var held := p.held_item if p.held == "item" and LEAVES.has(p.held_item) and Save.count(p.held_item) > 0 else ""
 	var tea: String = LEAVES.get(d.get("leaf", ""), ["Tea"])[0]
 	if held and cups + int(LEAVES[held][1]) <= MOST_CUPS:
-		h.prompt = "E  Put your %s in the kettle" % Items.name_of(held).to_lower()
+		h.prompt = h.put_line("Put your %s in the kettle" % Items.name_of(held).to_lower(), true)
 		if cups:
-			h.prompt += "\n%s, %s" % [tea, cup_words(cups)]
-		if go:
+			h.prompt += "\nE  Pour a cup. %s, %s" % [tea, cup_words(cups)]
+		if h.puts_in(go and cups == 0):
 			ask.call("gift_brew", 0, held)
+		elif go:
+			ask.call("gift_pour", 0, "")
 	elif cups > 0:
 		h.prompt = "E  Pour a warm cup\n%s, %s" % [tea, cup_words(cups)]
 		if go:

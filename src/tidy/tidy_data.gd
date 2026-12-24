@@ -17,7 +17,7 @@ const PIECES := {
 		"about": "Click a crab, then a chest: what it finds goes home by itself. Up to 16 m"},
 	"line_post": {"name": "Line post", "tab": "Work", "slot": "free", "cost": {"wood": 2}, "size": Vector3(0.6, 2.2, 0.6),
 		"about": "Takes a basket line round a corner or further away. Up to four lines"},
-	"drift_cradle": {"name": "Driftwood cradle", "tab": "Work", "slot": "free", "cost": {"wood": 4, "fibre": 6}, "size": Vector3(1.7, 1.5, 1.7), "wet": true,
+	"drift_cradle": {"name": "Wood cradle", "tab": "Work", "slot": "free", "cost": {"wood": 4, "fibre": 6}, "size": Vector3(1.7, 1.5, 1.7), "wet": true,
 		"about": "Set it on the sea floor. Wood and other things sink into it, more in the rain"},
 	"fish_barrel": {"name": "Fish barrel", "tab": "Work", "slot": "free", "cost": {"plank": 6, "glass": 4, "copper": 2}, "size": Vector3(1.24, 1.5, 1.24),
 		"about": "Fish traps on a basket line send their fish here. Holds 20 until you take them"},
@@ -27,8 +27,8 @@ const PIECES := {
 const IDEAS := {
 	"little_helpers": {"name": "Little helpers", "about": "A crab that digs for you, and a line that brings it home", "price": 20, "branch": "Workshop", "card": Vector2i(0, 0), "pieces": [CRAB, LINE, POST],
 		"tip": "Set a wind-up crab beside a rock, ore, sand or kelp. It starts by itself"},
-	"sinking_wood": {"name": "Driftwood", "about": "Wood and other things sink into a cradle on the sea floor", "price": 30, "branch": "Workshop", "card": Vector2i(0, 2), "pieces": [CRADLE],
-		"tip": "Set a driftwood cradle on the sea floor under open water. It fills by itself, faster in the rain"},
+	"sinking_wood": {"name": "Wood cradle", "about": "Wood and other things sink into a cradle on the sea floor", "price": 30, "branch": "Workshop", "card": Vector2i(0, 2), "pieces": [CRADLE],
+		"tip": "Set a wood cradle on the sea floor under open water. It fills by itself, faster in the rain"},
 	"fish_barrels": {"name": "Fish barrel", "about": "Traps on a line keep their fish fresh in one barrel", "price": 60, "branch": "Workshop", "card": Vector2i(3, 0), "pieces": [BARREL]},
 }
 

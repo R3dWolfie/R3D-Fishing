@@ -17,7 +17,8 @@ static func fits(entry: String) -> bool:
 	if entry.begins_with("catch:"):
 		return Cookbook.fish_index(entry) >= 0
 	if entry.begins_with("piece:"):
-		return Pieces.LIST.get(entry.trim_prefix("piece:"), {}).has("tab")
+		var piece := entry.trim_prefix("piece:")
+		return Pieces.LIST.get(piece, {}).has("tab") or piece in Pieces.OLD
 	if entry in Items.HOTBAR or entry == "glow_bait":
 		return true
 	var info: Dictionary = Items.LIST.get(entry, {})

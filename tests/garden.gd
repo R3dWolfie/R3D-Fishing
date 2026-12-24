@@ -103,7 +103,8 @@ func _hands() -> void:
 	await wait(0.20)
 	me().hold("hoe")
 	await wait(0.1)
-	await tap("interact")
+	check(me().hands.prompt.contains("LMB  Add a small fish"), "the bin asks for the fish in the box: " + me().hands.prompt.replace("\n", " / "))
+	await tap("reel")
 	check(bin.data.scraps == 3 and Save.bag.is_empty(), "a small fish can be composted by hand")
 	_step(Clock.DAY * Garden.COMPOST_DAYS + 2.0)
 	await wait(0.20)
@@ -285,7 +286,7 @@ func _words() -> void:
 	check(GrowWords.when(Clock.DAY * 3.1, dawn) == "in about 3 days", "far off is in days")
 	var meal := Cookbook.meal("honey_carrots", 2)
 	check(str(Items.LIST[meal].about).begins_with("Quick legs for 6 min"), "a meal says what it does: " + Items.LIST[meal].about)
-	check(str(Items.LIST.salted_fish.about).begins_with("Full for 7 min"), "campfire dishes say how long they last")
+	check(str(Items.LIST.salted_fish.about).begins_with("Full for 4 min") and Items.BUFF_SECONDS < Items.LIST[Cookbook.meal("honey_carrots", 1)].buff_seconds, "campfire dishes say how long they last, a little less than one star from the stove")
 	check(str(Items.LIST[Baking.slice_item("honey_cake", 3)].about).contains("Quick legs"), "a slice of cake says what it does")
 	for id: String in Items.LIST:
 		if Items.LIST[id].has("dish") and Items.LIST[id].has("food"):

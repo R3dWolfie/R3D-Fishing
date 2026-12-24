@@ -1,6 +1,6 @@
 class_name SeaHands
-## Your side of the sea farm's animals: E takes what's there or lets a fish in, left mouse
-## feeds with what you hold, right mouse looks at another fish and X takes one out.
+## Your side of the sea farm's animals: left mouse feeds with what you hold or lets a fish in,
+## E takes what's there, right mouse looks at another fish and X takes one out.
 
 static var _pick := 0             # which fish from the tackle box goes in next
 
@@ -94,6 +94,8 @@ static func _pen(hands: Hands, p: Base.Piece, go: bool, building: bool) -> void:
 		if not fed and friend != null:
 			how += "\nFed with %s here, they leave one more" % Net.name_of(friend.id)
 	var keys := PackedStringArray()
+	var greens := hands.player.held_item
+	var feeding := n > 0 and not fed and not building and greens in SeaAnimals.FEED and Save.count(greens) > 0
 	if not goods.is_empty():
 		hands.prompt = "E  Take %s" % list(goods)
 		if go:
@@ -101,12 +103,13 @@ static func _pen(hands: Hands, p: Base.Piece, go: bool, building: bool) -> void:
 	elif not guests.is_empty():
 		_pick = posmod(_pick, guests.size())
 		var fish: Dictionary = guests[_pick]
-		hands.prompt = "E  Let in your %s" % FishDB.LIST[int(fish.species)].name
+		var line := "Let in your %s" % FishDB.LIST[int(fish.species)].name
+		hands.prompt = "E  " + line if feeding else hands.put_line(line)        # with greens in your paws the click feeds
 		if guests.size() > 1:
 			keys.append("RMB  Another fish")
 			if Controls.tapped("pick_piece"):
 				_pick += 1
-		if go:
+		if hands.puts_in(go):
 			_do(hands, p, "let_in", {"fish:%d" % int(fish.species): 1})
 			Sfx.play("plop", -4.0, 0.8)
 	else:
@@ -114,11 +117,10 @@ static func _pen(hands: Hands, p: Base.Piece, go: bool, building: bool) -> void:
 	if how:
 		hands.prompt += "\n" + how
 	if n > 0 and not building:
-		var item := hands.player.held_item
-		if not fed and item in SeaAnimals.FEED and Save.count(item) > 0:
+		if feeding:
 			keys.insert(0, "LMB  Feed the fish")
 			if Controls.tapped("reel"):
-				_do(hands, p, "feed", {item: 1})
+				_do(hands, p, "feed", {greens: 1})
 				Sfx.play("plop", -7.0, 1.2)
 		elif not fed:
 			keys.insert(0, "Hold greens to feed them")

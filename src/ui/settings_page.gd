@@ -373,7 +373,7 @@ func _people() -> void:
 
 ## rule: [name, choices, what it's about]
 const RULES := {
-	"scary": ["The creature in the deep", [["Friendly", false], ["Scary", true]], "Friendly keeps you company and leaves presents. Scary bites and steals your fish"],
+	"scary": ["How %s behaves" % Lurker.NAME, [["Friendly", false], ["Scary", true]], "Friendly keeps you company and leaves presents. Scary bites and steals your fish"],
 	"hunger": ["Getting hungry", [["Never", 0.0], ["Slowly", 0.5], ["Normal", 1.0], ["Quickly", 2.0]], "Never means food is only for its bonuses"],
 	"thirst": ["Getting thirsty", [["Never", 0.0], ["Slowly", 0.5], ["Normal", 1.0], ["Quickly", 2.0]], "Fresh water from a still or the rain helps. Thirst only makes you a little slower"],
 	"air": ["Air under water", [["Half", 0.5], ["Normal", 1.0], ["Double", 2.0], ["Five times", 5.0], ["Hardly runs out", 20.0]], "How long one breath or tank lasts"],

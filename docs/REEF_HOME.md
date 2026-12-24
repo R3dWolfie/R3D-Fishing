@@ -1,6 +1,6 @@
 # A home on the sea floor
 
-Buy **Rooms under water** in **Ideas** for $60. The hammer's **Reef** tab has everything here.
+Buy **Rooms under water** in **Ideas** for $60. The hammer's **Under water** tab has everything here.
 
 ![A home of a dome, corridors and a tower on the Kelp Shelf](reef_home/home.webp)
 
@@ -27,7 +27,7 @@ There's always air in a room. While you hold one, a line in the middle says why 
 | Splash chute | Slides you out into the sea, and draws you back in | Rooms under water |
 | Big dome | A great hall, as wide as three pods | The big dome, $260 |
 | Bubble window | A soft seat for two out among the fish | A seat in the sea, $85 |
-| Fish feeder | Put food in and fish come. Traps within 12 m fill twice as fast | A seat in the sea |
+| Fish feeder | Click to put food in, and fish come. Traps within 12 m fill twice as fast | A seat in the sea |
 | Home lantern | A light on a line. The lights of a row run towards your door | The way home, $140 |
 | Bell line | A bell of air that rides to the surface and back, for two | The way home |
 

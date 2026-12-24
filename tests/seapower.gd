@@ -198,7 +198,7 @@ func _pot() -> void:
 	face(pot.pos + Vector3.UP * 0.7)
 	await wait(0.2)
 	var said := me().hands.prompt
-	check(said == "Scrap pot, hungry\nE  Feed it weed" and me().hands.power_hint == "Eats weeds, spare crops, leftovers and small fish", "the pot says it's hungry, and what E gives it: %s" % said.replace("\n", " | "))
+	check(said == "Scrap pot, hungry\nLMB  Feed it weed" and me().hands.power_hint == "Eats weeds, spare crops, leftovers and small fish", "the pot says it's hungry, and what a click gives it: %s" % said.replace("\n", " | "))
 	await tap("reel")
 	await wait(0.2)
 	check(ScrapPot.belly(pot) == ["weed"] and Save.count("weed") == 2 and b._use_pending.is_empty(), "a click feeds it one weed")
@@ -338,7 +338,7 @@ func _jars() -> void:
 	me().hold_item("pocket_jar")
 	face(b.pieces[3].pos + Vector3.UP * 0.8)
 	await wait(0.25)
-	check(me().hands.keys == "LMB  Fill your jar", "looking at a jar with sparks offers to fill it: %s" % me().hands.keys)
+	check(me().hands.prompt.contains("E  Fill your jar"), "looking at a jar with sparks offers to fill it: %s" % me().hands.prompt.replace("\n", " | "))
 	await tap("reel")
 	await wait(0.25)
 	check(is_equal_approx(PocketJars.held(), 120.0) and absf(b.pieces[3].data.sparks - 880.0) < 1.0, "a click fills it from the big jar")
@@ -347,7 +347,7 @@ func _jars() -> void:
 	grid.step(1.0, _night())
 	face(b.pieces[40].pos + Vector3.UP * 0.6)
 	await wait(0.25)
-	check(me().hands.prompt.contains("E  Pour your jar in"), "any jar takes them back, the old ones too: %s" % me().hands.prompt.replace("\n", " | "))
+	check(me().hands.prompt.contains("LMB  Pour your jar in"), "any jar takes them back, the old ones too: %s" % me().hands.prompt.replace("\n", " | "))
 	b._remove(40)
 	Save.store()
 	var kept: Array = JSON.parse_string(FileAccess.get_file_as_string(Save.path)).pocket_jars

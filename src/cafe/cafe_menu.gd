@@ -151,9 +151,10 @@ static func worth(key: String) -> int:
 	return _worth[key]
 
 
-## A plate is worth what went in, the work, and how well it was made.
-static func price(key: String, level: int, star := 3) -> int:
-	return maxi(3, roundi((10.0 + 6.0 * star + worth(key)) * float(CafeData.PRICE[clampi(level, 0, 2)])))
+## A plate is worth what went in, the work, how well it was made, and what people think of the
+## place: every shell on its sign makes it dearer.
+static func price(key: String, level: int, star := 3, shells := 0) -> int:
+	return maxi(3, roundi((10.0 + 6.0 * star + 4.0 * shells + worth(key)) * float(CafeData.PRICE[clampi(level, 0, 2)])))
 
 
 ## What kind of food it is, for what people like: fish, shell, soup, sweet, baked, garden, glow, fried, cold.

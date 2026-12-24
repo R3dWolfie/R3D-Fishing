@@ -412,7 +412,7 @@ func _first_steps() -> void:
 	check(FurtherSteps.done(world, "lens"), "and ticks the further one")
 	var col := VBoxContainer.new()
 	FirstSteps.fill(col, world)
-	check(col.get_child_count() > 0 and col.get_child(0) is Label and (col.get_child(0) as Label).text.begins_with("Further out"), "once the first steps are done, the Lighthouse window lists the further ones")
+	check(col.get_child_count() > 0 and col.get_child(0) is Label and (col.get_child(0) as Label).text.begins_with("What's next") and col.get_child_count() == 4, "once the first steps are done, the Lighthouse window says what's next, three things")
 	col.free()
 	check(FirstSteps.tip(0).contains(Controls.key("reel")), "the casting tip names the player's own key")
 	hud.tip("Hold to cast", 5.0)
@@ -437,9 +437,21 @@ func _further_steps() -> void:
 	Save.tally.erase("ribbons")
 	Save.contest_ribbons = {}
 	Save.log_book = {}
-	check(FurtherSteps.current(world) == 0, "after the first steps, a longer line comes first")
+	world.goal.have = [false, false, false, false]
+	check(_next_up() == ["cafe", "lens", "line"], "after the first steps: a restaurant, a lens piece and a longer line (%s)" % [_next_up()])
 	Save.line_level = 1
-	check(FurtherSteps.done(world, "line") and FurtherSteps.current(world) > 0, "a longer line ticks the first further step")
+	check(FurtherSteps.done(world, "line") and _next_up() == ["cafe", "lens", "helper"], "with the longer line, the crab takes its place (%s)" % [_next_up()])
+	var served := Save.cafe_served
+	Save.cafe_served = 1
+	check(_next_up() == ["kinds", "lens", "helper"], "with a guest fed, the next one is about the kitchen again (%s)" % [_next_up()])
+	world.goal.have = [true, false, false, false]
+	check(_next_up() == ["kinds", "lens2", "helper"], "with a lens piece back, the next one is about the lens again (%s)" % [_next_up()])
+	world.goal.have = [true, true, true, true]
+	world.goal.burning = true
+	check(_next_up().size() == 3 and FurtherSteps.done(world, "lens2"), "with the lamp burning there are still three (%s)" % [_next_up()])
+	world.goal.burning = false
+	world.goal.have = [true, false, false, false]
+	Save.cafe_served = served
 	for i in FurtherSteps.KINDS:
 		Save.log_book[str(i)] = {"count": 1, "best": 1.0}
 	check(FurtherSteps.done(world, "kinds"), "eight kinds in the log tick the kinds step")
@@ -481,6 +493,10 @@ func _further_steps() -> void:
 	Save.contest_ribbons = kept[3]
 	world.goal.have = kept[4]
 	world.goal.burning = kept[5]
+
+
+func _next_up() -> Array:
+	return FurtherSteps.next(world).map(func(i: int) -> String: return FurtherSteps.STEPS[i].id)
 
 
 func _shop_day() -> void:

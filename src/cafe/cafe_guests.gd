@@ -728,7 +728,7 @@ func serve(v: Dictionary, item: String, by: String, server: String, trim: String
 	v.trim = trim
 	v.plate_at = Clock.now
 	v.server = server
-	var pay := CafeMenu.price(v.dish, Cafe.price_level(rec, v.dish), CafeMenu.stars(item))
+	var pay := CafeMenu.price(v.dish, Cafe.price_level(rec, v.dish), CafeMenu.stars(item), Cafe.shells(rec))
 	if CafeDays.special(Cafe.shells(rec)) == "moon":
 		pay = roundi(pay * 1.2)
 	pay = cafe.caught.served(v, pay)          # a third more for a fish somebody here caught today

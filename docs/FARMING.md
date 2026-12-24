@@ -2,9 +2,9 @@
 
 Build a planter and look at one of its six places. Each place can grow something different. Hold seeds or a flower and click to plant. Press E on loose earth to choose seeds from your pack. After a harvest, make a stone hoe by hand, put it in your hotbar, and click to loosen the soil.
 
-Fill the watering can at a rain barrel with E, then click to water the whole bed. Potatoes and most flowers like soil that's a little damp. Tomatoes and pumpkins like more water. Flax, lavender and sunflowers like it on the drier side. Sad, drooping leaves perk up after watering. A sprinkler or garden pump keeps a growing bed in the middle range.
+Fill the watering can at a rain barrel with E, then click to water the whole bed. Potatoes and most flowers like soil that's a little damp. Tomatoes and pumpkins like more water. Flax, lavender and sunflowers like it on the drier side. Sad, drooping leaves perk up after watering. A sprinkler keeps a growing bed in the middle range, and with [sparks](POWER.md) beside it reaches beds up to 9 m away.
 
-Press E to pull a weed or pick a ripe crop. Click a weed, fibre or compost in the pack to hold it. Right click an edible crop to hold it for compost, or use **Hold a small fish** in the pack. Click the compost bin with scraps in hand.
+Press E to pull a weed or pick a ripe crop. Click a weed, fibre or compost in the pack to hold it. Right click an edible crop to hold it for compost. Click the compost bin with scraps in hand. Without any it takes a small fish from your tackle box.
 
 ## Compost
 
@@ -70,7 +70,7 @@ Apples, cherries and lemons are food. In the kitchen they make **Baked apples wi
 
 Buy the **Farm stand** idea in the Garden branch for $60, then build it from the Garden tab with 6 planks, 6 fibre and a rope. It is a little stall with a striped awning and three baskets.
 
-Hold something you grew, gathered, baked or cooked and click the stand to put one in a basket. Hold the button to keep going. Each basket holds eight of one thing. Now and then a neighbour or a visiting islander walks up and buys one thing. The price is what the shop asks plus a bit, or what it would be worth there, and the stand shows it before you put anything out.
+Hold something you grew, gathered, baked or cooked and click the stand to put one in a basket. Hold the button to keep going. Each basket holds eight of one thing. Now and then a neighbour or a visiting islander walks up and buys one thing. The price is what the shop asks plus a bit, or what it would be worth there, and the stand shows it before you put anything out. All the stands in a world share the same buyers, so a second one gives you more room and not more sales.
 
 The coins wait in the tin for whoever put that thing out, so friends can sell from the same stand. Press **E** to take your coins, or, when the tin has none for you, to take your goods back. Buyers only come while somebody is in the world, and a stand never sells more than it holds. Empty the baskets and the tin before taking it down.
 
@@ -84,7 +84,7 @@ Buy the **Greenhouse** idea in the Garden branch, after the flower garden, for $
 
 Inside are two warm beds, three places down each side. They work like a planter: the same seeds, hoe, watering can, compost, weeds and harvest. Everything in them grows at full pace in every season, winter too, and gulls can't get in.
 
-No rain falls inside, so water the beds with the can or put a sprinkler or garden pump nearby, as for any dry bed.
+No rain falls inside, so water the beds with the can or put a sprinkler nearby, as for any dry bed.
 
 Cocoa wants the warmth of glass. In a greenhouse, or in a bed under a skylight, it grows at its normal pace. Out in the open it creeps along at about a quarter of that, and looking at it says so. Cocoa already growing outside keeps growing, just slowly.
 

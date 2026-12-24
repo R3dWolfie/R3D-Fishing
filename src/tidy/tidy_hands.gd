@@ -79,7 +79,7 @@ static func _gatherer(h: Hands, tidy: Tidy, p: Base.Piece, go: bool) -> void:
 		if go and not fresh:
 			tidy.base.ask(p.id, "gather_wind")
 	else:
-		h.prompt = "Driftwood cradle, empty so far"
+		h.prompt = "Wood cradle, empty so far"
 	h.prompt += "\n" + TidyWords.gatherer(tidy, p)
 
 

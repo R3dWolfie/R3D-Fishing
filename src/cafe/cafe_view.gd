@@ -800,7 +800,7 @@ func _dress_board(p: Base.Piece, row: Dictionary) -> void:
 		name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		name_.position = _on_slate(-0.312, y, 0.002)
 		name_.rotation = lean
-		var cost := _label(row.root, "$%d" % CafeMenu.price(line.dish, line.price), 40, 0.002, [Color("bfe8c6"), CafeLooks.CHALK, Color("ffc7cf")][int(line.price)])
+		var cost := _label(row.root, "$%d" % CafeMenu.price(line.dish, line.price, 3, Cafe.shells(rec)), 40, 0.002, [Color("bfe8c6"), CafeLooks.CHALK, Color("ffc7cf")][int(line.price)])
 		cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cost.position = _on_slate(0.450, y, 0.002)
 		cost.rotation = lean

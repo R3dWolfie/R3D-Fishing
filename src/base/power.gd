@@ -30,6 +30,7 @@ static var KINDS := {
 	"petal_lamp": {"draw": 1.2, "light": true, "toggle": true},
 	"string_lights": {"draw": 1.6, "light": true, "toggle": true},
 	"garden_pump": {"draw": 2.5, "toggle": true},
+	"sprinkler": {"draw": 1.0, "external": true},
 	"water_filter": {"draw": Waterworks.FILTER_DRAW, "external": true, "port": 1.73},
 	"music_box": {"draw": 0.6, "toggle": true},
 	"aquarium": {"draw": 0.8, "light": true},

@@ -14,11 +14,16 @@ var burning := false
 var _nodes: Array[Node3D] = []
 
 
-func _ready() -> void:
+## A piece of the lens, in the sea and as a little picture.
+static func lens_mesh() -> Mesh:
 	var kit := MeshKit.new()
 	kit.blob(Vector3.ZERO, Vector3(0.5, 0.75, 0.22), MeshKit.glow(Color("fff0b8"), 0.8), 4, 6)
 	kit.blob(Vector3(0.1, 0.1, 0.1), Vector3(0.3, 0.45, 0.2), MeshKit.glow(Color("ffffff"), 1.0), 4, 5)
-	var mesh := kit.commit()
+	return kit.commit()
+
+
+func _ready() -> void:
+	var mesh := lens_mesh()
 	for l: Dictionary in SeaMap.LENS:
 		var at: Vector2 = l.at
 		var node := MeshInstance3D.new()

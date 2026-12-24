@@ -960,10 +960,11 @@ func _cup(leaf: String) -> void:
 	if not CosyCorner.LEAVES.has(leaf):
 		return
 	Save.drink = minf(100.0, Save.drink + CosyCorner.SIP)
-	Save.buffs["warm"] = maxf(float(Save.buffs.get("warm", 0.0)), CosyCorner.WARM)
+	var warm := Cosy.meal_seconds(CosyCorner.WARM)
+	Save.buffs["warm"] = maxf(float(Save.buffs.get("warm", 0.0)), warm)
 	Save.touch()
 	Sfx.play("sip", -6.0)
-	together.noted.emit("%s. Warm inside for %d min" % [CosyCorner.LEAVES[leaf][0], roundi(CosyCorner.WARM / 60.0)])
+	together.noted.emit("%s. Warm inside for %d min" % [CosyCorner.LEAVES[leaf][0], roundi(warm / 60.0)])
 
 
 # Lights on a string

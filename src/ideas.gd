@@ -2,48 +2,48 @@ class_name Ideas
 ## Ideas are shared by everyone in the world. The host keeps the bought set.
 
 const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Under water", "Power"]
+## A row opens with this card. The rest of it shows once somebody bought something in the row.
+const FIRST := {"Home": "windows", "Garden": "flowers", "Workshop": "little_helpers", "Gear": "goggles_snorkel", "Sea": "acorn", "Under water": "pods", "Power": "first_sparks"}
 
 # Each card has a column and a lane within its branch.
 static var LIST := {
-	"first_sparks": {"name": "First sparks", "about": "Machines work faster on sparks, and lamps light up", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp"], "tip": "Build a hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
+	"first_sparks": {"name": "First sparks", "about": "Machines work faster on sparks, and lamps light up", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp", "power_switch"], "tip": "Build a hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
 	"sun_sparks": {"name": "Sun flowers", "about": "Sparks from the sun by day, lamps that wait for dusk", "price": 250, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 0), "pieces": ["sunflower_panel", "dusk_sensor", "petal_lamp"], "tip": "Sun flowers fill your jars by day. A dusk sensor turns the lamps on at night"},
-	"wind_sparks": {"name": "Cloth sails", "about": "Sparks from any breeze, and a switch for the grid", "price": 340, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["sail_wheel", "power_switch", "string_lights"], "tip": "A sail wheel turns in any breeze. A switch turns the whole grid off and on"},
-	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide, and a jar for the whole night", "price": 490, "needs": "wind_sparks", "branch": "Power", "card": Vector2i(2, 1), "pieces": ["tide_wheel", "granny_jar"], "tip": "Tide wheels go on the sea floor by your rooms. Deeper is better"},
-	"home_sparks": {"name": "Garden sparks", "about": "A pump that waters dry crops, and a music box", "price": 290, "needs": "sun_sparks", "branch": "Power", "card": Vector2i(2, 0), "pieces": ["garden_pump", "music_box"], "tip": "The pump waters dry crops from a barrel within 9 m. The music box plays on sparks"},
+	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide, and a jar for the whole night", "price": 490, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["tide_wheel", "granny_jar"], "tip": "Tide wheels go on the sea floor by your rooms. Deeper is better"},
 	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window", "round_window", "glass_wall", "skylight"]},
 	"pods": {"name": "Rooms under water", "about": "Dry pods of glass, with a way in and out", "price": 60, "needs": "windows", "branch": "Under water", "card": Vector2i(0, 0), "pieces": ["pod", ReefHome.DOOR, ReefHome.CHUTE], "tip": "Aim your hammer at the water and place a pod. Swim in through its round door"},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
 	"crystal": {"name": "Crystal light", "price": 120, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["crystal_lamp"]},
-	"acorn": {"name": "Sailing boat", "about": "A boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
-	"walnut": {"name": "Submarine", "about": "Sit dry inside with friends, 60 m down and later deeper", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
+	"acorn": {"name": "Acorn", "about": "A sailing boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
+	"walnut": {"name": "Walnut", "about": "A submarine for four, 60 m down and later deeper", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
 	"races": {"name": "Boat races", "about": "Lay your own course with a bell and buoys", "price": 45, "branch": "Sea", "card": Vector2i(0, 2), "pieces": RacePieces.FLOATS},
 	"walnut_pool": {"name": "Submarine pool", "about": "The Walnut comes up inside your base", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
 	"kitchen_craft": {"name": "Kitchen craft", "price": 120, "branch": "Home", "card": Vector2i(2, 1), "pieces": ["stove", "dinner_table"], "recipes": [Cookbook.PREP_PAN]},
-	"hearth": {"name": "A warm hearth", "price": 160, "branch": "Home", "card": Vector2i(3, 1), "pieces": ["fireplace", "tall_clock", "wall_lantern"]},
+	"hearth": {"name": "A warm hearth", "price": 160, "branch": "Home", "card": Vector2i(3, 1), "pieces": ["fireplace", "wall_lantern"]},
 	"glass_floor": {"name": "Floors of glass", "price": 105, "needs": "windows", "branch": "Home", "card": Vector2i(1, 2), "pieces": ["glass_floor"]},
-	"storage": {"name": "Big storage", "price": 40, "branch": "Home", "card": Vector2i(3, 0), "pieces": ["parts_shelf"], "recipes": ["big_pack"]},
+	"storage": {"name": "Big storage", "price": 40, "branch": "Home", "card": Vector2i(3, 0), "pieces": ["parts_shelf"]},
 	"flowers": {"name": "Flower garden", "price": 25, "branch": "Garden", "card": Vector2i(0, 0), "pieces": ["flower_bed", "arch"]},
-	"lazy": {"name": "Slow afternoons", "price": 185, "branch": "Garden", "card": Vector2i(1, 1), "pieces": ["hammock", "porch_swing", "hot_tub"]},
+	"lazy": {"name": "Slow afternoons", "price": 185, "branch": "Garden", "card": Vector2i(0, 1), "pieces": ["hammock", "porch_swing", "hot_tub"]},
 	"little_friends": {"name": "Little friends", "price": 145, "branch": "Garden", "card": Vector2i(2, 1), "pieces": ["frog_pond", "bird_house", "rose_trellis", "wind_chime", "garden_light"]},
-	"traps": {"name": "Fish traps", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},
-	"kettle_water": {"name": "Kettle still", "price": 155, "branch": "Garden", "card": Vector2i(0, 1), "pieces": ["kettle_still"]},
+	"traps": {"name": "Fish traps", "about": "Small fish for the kitchen and the bait hut, by themselves", "price": 35, "branch": "Garden", "card": Vector2i(2, 0), "pieces": ["trap"]},
 	"filter_water": {"name": "Water filters", "about": "Fresh water from the sea, by itself on sparks", "price": 475, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 2), "pieces": ["water_filter"], "tip": "Put the filter over the sea and give it sparks. It fills a tank by itself"},
-	"sprinkler": {"name": "Sprinkler", "price": 90, "needs": "flowers", "branch": "Garden", "card": Vector2i(1, 0), "pieces": ["sprinkler"]},
+	"sprinkler": {"name": "Sprinkler", "about": "Waters the beds round it, and twice as far on sparks", "price": 90, "needs": "flowers", "branch": "Garden", "card": Vector2i(1, 0), "pieces": ["sprinkler"]},
 	"saw": {"name": "Saw bench", "price": 30, "branch": "Workshop", "card": Vector2i(0, 1), "pieces": ["sawbench"]},
 	"sewing": {"name": "Sewing", "price": 60, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 0), "pieces": ["sewing"]},
 	"sun": {"name": "Sun furnace", "price": 70, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 2), "pieces": ["sunfurnace"]},
-	"wind": {"name": "Wind power", "price": 110, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 1), "pieces": ["turbine", "tool_wall", "work_light"]},
+	"wind": {"name": "Wind power", "about": "Sparks from the wind, for a whole workshop", "price": 110, "needs": "saw", "branch": "Workshop", "card": Vector2i(1, 1), "pieces": ["turbine", "tool_wall", "work_light"]},
 	"lathe": {"name": "Lathe", "price": 150, "needs": "wind", "branch": "Workshop", "card": Vector2i(2, 0), "pieces": ["lathe"]},
 	"electronics": {"name": "Electronics", "price": 170, "needs": "wind", "branch": "Workshop", "card": Vector2i(2, 1), "pieces": ["solder_bench"]},
 	"printing": {"name": "3D printing", "price": 320, "needs": "electronics", "branch": "Workshop", "card": Vector2i(3, 1), "pieces": ["winder", "printer"]},
 	"cnc": {"name": "CNC router", "price": 450, "needs": "electronics", "branch": "Workshop", "card": Vector2i(3, 2), "pieces": ["cnc"]},
-	"copper_tools": {"name": "Copper tools", "about": "Chop and mine twice as fast", "price": 50, "branch": "Gear", "card": Vector2i(0, 0), "recipes": ["copper_axe", "copper_pick"]},
-	"flippers": {"name": "Flippers", "about": "Swim a fifth faster", "price": 60, "branch": "Gear", "card": Vector2i(1, 0), "recipes": ["flippers"]},
-	"rebreather": {"name": "Rebreather", "about": "Air lasts much longer in deep water", "price": 260, "needs": "flippers", "branch": "Gear", "card": Vector2i(2, 0), "recipes": ["rebreather"]},
+	"rebreather": {"name": "Rebreather", "about": "Air lasts much longer in deep water", "price": 260, "branch": "Gear", "card": Vector2i(0, 1), "recipes": ["rebreather"]},
 }
 
 static var bought: Dictionary = {}
+
+## Ideas that are gone, and what does their job now. A world that had one has these.
+const MOVED := {"wind_sparks": ["wind"], "home_sparks": ["sprinkler", "cosy_corners"], "kettle_water": ["sprinkler"]}
 
 
 static func _static_init() -> void:
@@ -85,12 +85,31 @@ static func for_recipe(item: String) -> String:
 	return ""
 
 
+static func row_open(branch: String) -> bool:
+	return not FIRST.has(branch) or LIST.keys().any(func(id: String) -> bool: return LIST[id].branch == branch and has(id))
+
+
+## The cards of a row nobody has bought anything in: its first, and the ones the next steps are about.
+static func first_cards(branch: String, asked: Array) -> Array:
+	var out := LIST.keys().filter(func(id: String) -> bool: return LIST[id].branch == branch and (id == FIRST.get(branch) or id in asked))
+	out.sort_custom(func(a: String, b: String) -> bool: return LIST[a].price < LIST[b].price)
+	return out
+
+
 static func needs(id: String) -> String:
 	return LIST[id].get("needs", "")
 
 
 static func price_text(id: String) -> String:
 	return "Idea: %s, $%d" % [LIST[id].name, LIST[id].price]
+
+
+## Host, after loading: whoever paid for an idea that's gone has what took its place.
+static func settle() -> void:
+	for old: String in MOVED:
+		if bought.erase(old):
+			for id: String in MOVED[old]:
+				grant(id)
 
 
 ## Used for old worlds so a piece or tool can bring its whole branch with it.

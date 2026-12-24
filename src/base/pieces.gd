@@ -26,7 +26,7 @@ static var LIST := {
 	"stairs": {"name": "Stairs", "tab": "Structure", "slot": "volume", "cost": {"plank": 4}},
 	"roof": {"name": "Roof", "tab": "Structure", "slot": "volume", "cost": {"plank": 3}},
 	"hatch": {"name": "Hatch", "tab": "Structure", "slot": "plane", "cost": {"plank": 3, "rope": 1}, "about": "A way down: to a room, the ground or the sea"},
-	"pod": {"name": "Pod", "tab": "Reef", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water, with its own way in. Put more beside it or on top"},
+	"pod": {"name": "Pod", "tab": "Under water", "slot": "volume", "cost": {"copper": 2, "glass": 3}, "about": "A dry room under water, with its own way in. Put more beside it or on top"},
 	"boat_dock": {"name": "Boat dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 10, "rope": 4}, "about": "Build and tie up the Acorn, a sailing boat. Goes on the water beside a floor or the pier"},
 	"boathouse": {"name": "Submarine dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 16, "rope": 6, "copper": 5, "gear": 2}, "about": "Build and lift the Walnut, a submarine. A Hazelnut fits too. Goes on the water beside a floor or the pier"},
 	"walnut_pool": {"name": "Submarine pool", "tab": "Docks", "slot": "plane", "cost": {"plank": 12, "copper": 8, "rope": 4, "gear": 2}, "about": "Any submarine comes up inside your home. Replaces the floor of a pod or a dome with open water under it"},
@@ -37,11 +37,11 @@ static var LIST := {
 	"sunfurnace": {"name": "Sun furnace", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 3, "glass": 3}, "size": Vector3(1.6, 2.6, 1.6), "station": true, "dry": true, "sun": true, "about": "Melts sand and ore with nothing but sunlight. Needs open sky"},
 	"sawbench": {"name": "Saw bench", "tab": "Work", "slot": "free", "cost": {"plank": 6, "stone": 4, "copper": 2}, "size": Vector3(2.0, 1.0, 1.0), "station": true, "dry": true, "about": "Three planks from every log. Twice as fast on sparks"},
 	"chest": {"name": "Chest", "tab": "Work", "slot": "free", "cost": {"plank": 5}, "size": Vector3(1.1, 0.8, 0.7), "store": true, "about": "Building and crafting nearby uses what's inside"},
-	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Set it on the sea floor. Deeper gets better fish"},
+	"trap": {"name": "Fish trap", "tab": "Work", "slot": "free", "cost": {"plank": 4, "rope": 2}, "size": Vector3(1.2, 0.8, 1.2), "wet": true, "about": "Catches small fish for the kitchen and the bait hut, on the sea floor down to 36 m"},
 	"planter": {"name": "Planter", "tab": "Garden", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.8, 0.5, 1.0), "about": "Six places for crops or flowers, under water for glow bait"},
 	"barrel": {"name": "Rain barrel", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(0.9, 1.1, 0.9), "dry": true, "about": "Catches up to 20 fills of fresh water when it rains"},
 	"water_tank": {"name": "Water tank", "tab": "Garden", "slot": "free", "cost": {"plank": 12, "copper": 3, "glass": 1, "rope": 2}, "size": Vector3(1.28, 1.62, 1.44), "dry": true, "about": "Holds 80 fills. Nearby stills and filters fill it through a hose"},
-	"sun_still": {"name": "Sun still", "tab": "Garden", "slot": "free", "cost": {"plank": 3, "sand": 2, "glass": 1}, "size": Vector3(1.77, 0.80, 1.14), "dry": true, "about": "Pour in sea water and leave it in the sun. Its jar catches rain too"},
+	"sun_still": {"name": "Sun still", "tab": "Garden", "slot": "free", "cost": {"plank": 3, "sand": 2, "glass": 1}, "size": Vector3(1.77, 0.80, 1.14), "dry": true, "about": "Pour in sea water. The sun makes fresh water and leaves sea salt. Its jar catches rain too"},
 	"kettle_still": {"name": "Kettle still", "tab": "Garden", "slot": "free", "cost": {"plank": 4, "copper": 7, "stone": 4, "glass": 2}, "size": Vector3(1.67, 1.49, 1.13), "dry": true, "about": "Boils sea water over a wood fire and leaves sea salt"},
 	"water_filter": {"name": "Water filter", "tab": "Garden", "slot": "free", "cost": {"plank": 8, "glass": 5, "copper": 9, "gear": 3, "rope": 2}, "size": Vector3(1.42, 1.83, 1.06), "about": "Pumps sea water with sparks. Add sand, charcoal and fibre when the filling wears out"},
 	"compost_bin": {"name": "Compost bin", "tab": "Garden", "slot": "free", "cost": {"plank": 5, "rope": 1}, "size": Vector3(1.10, 1.08, 1.10), "dry": true, "about": "Turns weeds, spare crops, fibre and small fish into compost"},
@@ -51,17 +51,16 @@ static var LIST := {
 	"crystal_lamp": {"name": "Crystal lamp", "tab": "Home", "slot": "free", "cost": {"crystal": 2, "copper": 1}, "size": Vector3(0.5, 1.3, 0.5), "about": "Bright enough for crops to grow underground"},
 	"table": {"name": "Table", "tab": "Home", "slot": "free", "cost": {"plank": 3}, "size": Vector3(1.5, 0.8, 1.0)},
 	"stool": {"name": "Stool", "tab": "Home", "slot": "free", "cost": {"plank": 1}, "size": Vector3(0.5, 0.5, 0.5), "seat": 0.48},
-	"turbine": {"name": "Wind turbine", "tab": "Work", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Makes sparks in the wind, for machines up to 18 m away on the same building"},
 	"solder_bench": {"name": "Electronics bench", "tab": "Work", "slot": "free", "cost": {"plank": 5, "copper": 2, "glass": 1}, "size": Vector3(1.7, 1.4, 0.75), "station": true, "dry": true, "about": "Circuit boards for machines and gear. 1.5× as fast on sparks"},
 	"winder": {"name": "Filament winder", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 2, "gear": 2}, "size": Vector3(1.3, 1.4, 0.7), "station": true, "power": true, "dry": true, "about": "Fibre into filament for the printer. Runs while you're close, or alone on sparks"},
 	"printer": {"name": "3D printer", "tab": "Work", "slot": "free", "cost": {"copper": 3, "gear": 3, "circuit": 2, "glass": 1}, "size": Vector3(1.1, 1.9, 0.8), "station": true, "power": true, "dry": true, "about": "Pots, vases, lamps, figurines of your fish. Runs alone on sparks"},
 	"cnc": {"name": "CNC router", "tab": "Work", "slot": "free", "cost": {"plank": 6, "copper": 4, "gear": 4, "circuit": 2}, "size": Vector3(2.1, 1.5, 1.5), "station": true, "power": true, "dry": true, "about": "Carves furniture, signs and fences. Cuts gears. Runs alone on sparks"},
-	"lathe": {"name": "Lathe", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 3, "gear": 2}, "size": Vector3(1.9, 1.3, 0.7), "station": true, "power": true, "dry": true, "about": "Candlesticks, a rocking chair, a better rod. Runs alone on sparks"},
+	"lathe": {"name": "Lathe", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 3, "gear": 2}, "size": Vector3(1.9, 1.3, 0.7), "station": true, "power": true, "dry": true, "about": "Candlesticks, a rocking chair, a faster handle for your reel. Runs alone on sparks"},
 	"sewing": {"name": "Sewing table", "tab": "Work", "slot": "free", "cost": {"plank": 4, "copper": 1, "gear": 1}, "size": Vector3(1.4, 1.3, 0.7), "station": true, "dry": true, "about": "Rugs, bunting and soft things. 1.5× as fast on sparks"},
 	"parts_shelf": {"name": "Parts shelf", "tab": "Work", "slot": "free", "cost": {"plank": 8}, "size": Vector3(1.6, 1.9, 0.5), "store": true, "about": "A chest in little coloured drawers"},
 	"tool_wall": {"name": "Tool wall", "tab": "Work", "slot": "free", "cost": {"plank": 3, "copper": 1}, "size": Vector3(1.9, 2.0, 0.2), "dry": true},
 	"work_light": {"name": "Work light", "tab": "Work", "slot": "free", "cost": {"copper": 2, "glass": 1}, "size": Vector3(0.8, 2.1, 0.8)},
-	"sprinkler": {"name": "Sprinkler", "tab": "Garden", "slot": "free", "cost": {"copper": 2, "gear": 1, "rope": 1}, "size": Vector3(0.4, 0.7, 0.4), "about": "Waters planters within 4.5 m from a fresh water source within 9 m"},
+	"sprinkler": {"name": "Sprinkler", "tab": "Garden", "slot": "free", "cost": {"copper": 2, "gear": 1, "rope": 1}, "size": Vector3(0.4, 0.7, 0.4), "about": "Waters planters within 4.5 m, 9 m on sparks, from fresh water within 9 m"},
 	"flower_bed": {"name": "Flower bed", "tab": "Garden", "slot": "free", "cost": {"stone": 4, "daisy": 1, "poppy": 1, "tulip": 1}, "size": Vector3(2.7, 0.6, 1.4), "dry": true},
 	"arch": {"name": "Flower arch", "tab": "Garden", "slot": "edge", "cost": {"plank": 4, "tulip": 2, "daisy": 2}},
 	"pot": {"name": "Flower pot", "slot": "free", "cost": {"pot": 1}, "size": Vector3(0.4, 0.6, 0.4), "small": true},
@@ -88,6 +87,7 @@ static var LIST := {
 	"hand_crank": {"name": "Hand crank", "tab": "Power", "slot": "free", "cost": {"plank": 8, "copper": 4, "gear": 2, "rope": 1}, "size": Vector3(1.15, 1.16, 1.1), "dry": true, "about": "Hold it to make sparks for anything within 7.5 m. Room for two friends"},
 	"sunflower_panel": {"name": "Sun flower", "tab": "Power", "slot": "free", "cost": {"plank": 6, "copper": 7, "glass": 8}, "size": Vector3(1.85, 2.25, 1.85), "dry": true, "about": "Follows the sun and folds its petals at night. Give it open sky"},
 	"sail_wheel": {"name": "Sail wheel", "tab": "Power", "slot": "free", "cost": {"plank": 12, "copper": 6, "gear": 3, "rope": 4, "fibre": 12}, "size": Vector3(2.45, 3.62, 1.4), "dry": true, "about": "Catches the breeze in five cloth sails"},
+	"turbine": {"name": "Wind turbine", "tab": "Power", "slot": "free", "cost": {"plank": 6, "gear": 2, "copper": 2}, "size": Vector3(0.9, 4.2, 0.9), "dry": true, "about": "Sparks from the wind, up to 18 m on the same building. With blades or cloth sails"},
 	"tide_wheel": {"name": "Tide wheel", "tab": "Power", "slot": "free", "cost": {"plank": 10, "copper": 9, "gear": 4, "scrap": 2}, "size": Vector3(1.48, 1.92, 1.52), "wet": true, "about": "Steady sparks on the sea floor, more in deeper water. Reaches through a pod's wall"},
 	"spark_jar": {"name": "Spark jar", "tab": "Power", "slot": "free", "cost": {"plank": 3, "copper": 4, "glass": 5}, "size": Vector3(0.82, 1.0, 0.82), "dry": true, "about": "Holds 180 sparks"},
 	"spark_bank": {"name": "Big spark jar", "slot": "free", "cost": {"plank": 8, "copper": 12, "glass": 12, "crystal": 2}, "size": Vector3(1.28, 1.22, 1.28), "dry": true, "about": "Holds 720 sparks for long nights"},
@@ -160,8 +160,15 @@ static func _static_init() -> void:
 	LIST.merge(ReefHome.PIECES)
 	LIST.merge(NightCards.pieces())
 	LIST.merge(GiftThings.pieces())
+	for kind: String in OLD:
+		LIST[kind].erase("tab")
 	Cosy.add_about(LIST)
 
+
+## Something else does the same job, so the hammer doesn't offer these any more. What stands
+## stays and works. Taken down it gives everything back, and the hammer holds it, ready to
+## be put down somewhere else (see Builder).
+const OLD := ["garden_pump", "sail_wheel", "string_lights", "music_box", "kettle_still", "tall_clock", "spark_bank"]
 
 ## Furniture for rooms is shaded round. What stands outside keeps its edges, like the land.
 const PLUMP := ["bed", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
@@ -169,7 +176,7 @@ const PLUMP := ["bed", "big_bed", "table", "dinner_table", "shell_table", "stool
 	"printer_head", "lathe", "lathe_work", "sewing", "fence", "petal_lamp", "shell_lamp", "spark_jar", "stove", "long_stove", "oven",
 	"cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar",
 	"music_box", "hand_crank", "spark_bank", "garden_pump", "purl_chime", "marm_kettle", "wick_globe", "moth_seat", "tuck_bench", "walnut_pool"]
-const TABS := ["Structure", "Docks", "Deck", "Reef", "Work", "Garden", "Home", "Power"]
+const TABS := ["Structure", "Docks", "Deck", "Under water", "Work", "Garden", "Home", "Power"]
 
 const WOOD := Color("b98a5c")
 const PALE := Color("d9b483")
@@ -255,6 +262,9 @@ static func sample(kind: String) -> ArrayMesh:
 			k.verts = a[Mesh.ARRAY_VERTEX]
 			k.norms = a[Mesh.ARRAY_NORMAL]
 			k.cols = a[Mesh.ARRAY_COLOR])
+		"turbine": return _cached("turbine_sample", func(k: MeshKit) -> void:
+			Workshop.build(k, kind)
+			Workshop._blades(k, Vector3(0, 4.25, -0.4)))
 		"castle": return Cute.castle({Vector3i.ZERO: 0})
 		"dug": return _cached("dug_sample", func(k: MeshKit) -> void: _build_dug(k, 2 | 16, 1))
 	return plain(kind)

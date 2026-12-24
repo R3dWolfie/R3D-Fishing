@@ -6,7 +6,7 @@ A wide, slow wooden boat with a round belly and a flat deck. Build rooms on it, 
 
 ## Getting one
 
-1. Buy the **Houseboat** idea for $420 in the Sea branch. It comes after the Sailing boat.
+1. Buy the **Willow** idea for $420 in the Sea row. It comes after the Acorn.
 2. Take the hammer, right click and open the **Docks** tab. The **Houseboat dock** goes on the water right beside a floor or the pier. Its jetties reach two cells out to sea and one to each side, so that water has to be open and deep enough.
 3. Look at the dock and press **E** to build the Willow: 46 planks, 10 rope, 16 fibre and 4 copper. It takes a little while to grow in its slip.
 
@@ -39,7 +39,7 @@ Hold the hammer while you stand on the deck and pick a piece with right click, a
 
 Every piece costs what it costs at home and gives everything back when you take it away with **X**. The boat holds up to 48 pieces, a string of lights counts as one. A piece can't hang over the side, stand on the porch bench, or go through a wall or other furniture.
 
-Some things stay ashore: an open fire would burn the deck, so no campfires or kilns (a clay stove is safe), and nothing that needs the ground or the sea under it, like planters, rain barrels, fish traps and trees.
+Some things stay ashore: an open fire would burn the deck, so no campfires or kilns (a clay stove is safe), and nothing that needs the ground or the sea under it, like planters, rain barrels, fish traps and trees. Point at the deck with one of those and it says why. The [Coconut](COCONUT.md) does carry planters.
 
 ![A sitting room with a sofa, a bookshelf and a round window](houseboat/inside.webp)
 

@@ -103,6 +103,8 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 		else:
 			yard.order(ship.id, "unroom", {"piece": aimed.id})
 			player.swing()
+			if aimed.kind in Pieces.OLD:
+				hands.builder.choose(aimed.kind)
 		return true
 	if kind.is_empty():
 		_hide()

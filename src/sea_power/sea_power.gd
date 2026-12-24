@@ -47,7 +47,7 @@ const IDEAS := {
 	"easy_breath": {"name": "Air and warmth", "about": "Breathe while you work outside, and stay warm inside", "price": 260, "needs": "sea_sun", "branch": "Power", "card": Vector2i(3, 2), "pieces": ["bubble_fish", "warm_basket"], "tip": "Put the bubble fish outside your door"},
 }
 const ITEMS := {
-	"pocket_jar": {"name": "Pocket jar", "place": "pocket_jar", "about": "Hold it and click a jar with sparks to fill it"},
+	"pocket_jar": {"name": "Pocket jar", "place": "pocket_jar", "about": "Carries sparks. Fill it at any jar that has some, and pour it into yours"},
 }
 const RECIPES := [{"at": "workbench", "gives": "pocket_jar", "cost": {"glass": 3, "copper": 2, "rope": 1}}]
 ## Kept with the player: what's in the jars they carry, and the springs they have found.

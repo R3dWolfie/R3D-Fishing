@@ -78,7 +78,7 @@ static func bed_line(summary: String, p: Base.Piece, base: Base = null) -> Strin
 	if p.kind != Greenhouse.KIND and Garden.outdoors(base, p) and Weather.rain_at(p.pos + Garden.WET_OFFSET, base.world, Clock.now) > 0.0:
 		return line.replace("needs water", "the rain is watering it")
 	if p.id > 0 and p.kind != GrowShelf.KIND and near(base, p, ["sprinkler", "garden_pump"], Base.SPRINKLER_REACH) == 0:
-		line += "\nA sprinkler by a rain barrel would water it for you"
+		line += "\nA sprinkler by a rain barrel would water it for you" if near(base, p, ["sprinkler"], Base.SPRINKLER_FAR) == 0 else "\nThe sprinkler reaches this far with sparks beside it"
 	return line
 
 

@@ -452,7 +452,7 @@ func _yard() -> void:
 
 func _menu() -> void:
 	me().set_physics_process(true)
-	main.hud.panels.tab = "Reef"
+	main.hud.panels.tab = "Under water"
 	Controls.clean = false
 	main.hud._root.show()
 	main.hud.set_process(true)

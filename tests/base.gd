@@ -383,9 +383,31 @@ func _pods() -> void:
 	check(Save.glow_bait == 3, "one glow bait grew into %d on the sea floor" % Save.glow_bait)
 	var trap := await stand("trap", shelf + Vector3(3, world.terrain.height(shelf.x + 3, shelf.z) - shelf.y, 0))
 	if trap != null:
-		b._run(900.0, true)
+		b._run(1800.0, true)
 		await wait(0.1)
 	check(trap != null and trap.data.fish.size() == Base.TRAP_ROOM, "the trap filled up by itself")
+	_trap_rules()
+
+
+## Small fish only, never a festival's own, and an old trap in the deep says why it stays empty.
+func _trap_rules() -> void:
+	var deep := Vector3(0, -42, -105)
+	check(FishTraps.kinds(world, deep).is_empty() and FishTraps.empty_line(world, deep).contains("%d m" % FishTraps.deepest()), "nothing small enough lives at 42 m, and the trap says so: %s" % FishTraps.empty_line(world, deep))
+	check(Pieces.LIST.trap.about.contains("down to %d m" % FishTraps.deepest()), "the hammer names the same depth")
+	var bad := PackedStringArray()
+	var best := 0.0
+	for day in range(1, 29):
+		for depth in range(1, 60):
+			var sum := 0.0
+			var kinds := FishTraps.kinds(world, Vector3(20, -depth, -60), day)
+			for kind in kinds:
+				var s := FishDB.get_species(kind)
+				sum += FishDB.value_of(kind, lerpf(s.weight.x, s.weight.y, 0.2))
+				if s.weight.y > 5.0 or s.get("festival", false):
+					bad.append(s.id)
+			if not kinds.is_empty():
+				best = maxf(best, sum / kinds.size() * 60.0 / ((FishTraps.EVERY.x + FishTraps.EVERY.y) * 0.5))
+	check(bad.is_empty() and best < 10.0, "every day of the year only small fish, no Star minnow, and the best spot brings $%.1f a minute (%s)" % [best, bad])
 
 
 func _sleep() -> void:

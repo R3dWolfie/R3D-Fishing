@@ -4,7 +4,7 @@ Three submarines share one set of parts. The **Hazelnut** is quick and small, fo
 
 | | Hazelnut | Walnut |
 |---|---|---|
-| Idea | $95, needs nothing first | $360, after the Sailing boat |
+| Idea | $95, needs nothing first | $360, after the Acorn |
 | Costs | 10 planks, 5 glass, 3 copper, 3 rope | 26 planks, 12 copper, 10 glass, 5 rope, 3 gears |
 | Seats | one inside, one friend holding on behind | two inside, two on the rails |
 | Speed | 6.3 m/s, and a burst | 5.2 m/s |
@@ -83,7 +83,7 @@ When the basket is full, the drill waits and the claw holds on until you make ro
 
 Ring or sail the ship into its dock. Fish in the bowl swim on their own into an aquarium with room, or an empty fish tank, close to the dock.
 
-You can also take them out yourself: open the basket and press **Carry them**. Walk to any aquarium or empty tank and press **E**. Nothing in the bowl is ever sold or eaten.
+You can also take them out yourself: open the basket and press **Carry them**. Walk to any aquarium or empty tank and click. Nothing in the bowl is ever sold or eaten.
 
 ## Playing together
 

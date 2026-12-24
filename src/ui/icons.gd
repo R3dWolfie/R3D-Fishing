@@ -16,9 +16,11 @@ func _draw(id: String) -> SubViewport:
 	var turn := Vector3(0.45, 0.6, 0)
 	if id.begins_with("piece:"):
 		var kind := id.trim_prefix("piece:")
-		mesh = Pieces.sample(kind)
+		mesh = Pieces.sample(kind) if kind != "turbine" else Pieces.plain("turbine_icon")       # its pole is so long, the blades got lost
 	elif id.begins_with("ship:"):
 		mesh = null                       # more than one mesh, see ShipPicture
+	elif id == "lens":
+		mesh = Goal.lens_mesh()
 	elif id.begins_with("bit:"):
 		mesh = Cute.bit_sample(id.trim_prefix("bit:").to_int())
 	else:

@@ -291,6 +291,7 @@ func _purchases() -> void:
 			retained = retained and loaded.gear_value("axe") >= 2 and loaded.gear_value("fins") >= 120 and loaded.bag.size() == 1
 			loaded.free()
 	check(retained, "nine old line and tank combinations keep their depth, air, craft gear and fish")
+	_paid_back()
 	Save.gear.clear()
 	Save.line_level = 0
 	Save.tank_level = 0
@@ -324,10 +325,48 @@ func _purchases() -> void:
 	var latest: Node = Save.get_script().new()
 	latest.path = Save.path
 	latest.load_file()
-	check(all and paid == expected and latest.line_length() == 120.0 and latest.tank_seconds() == 315.0
+	check(all and paid == expected and latest.line_length() == 95.0 and latest.tank_seconds() == 315.0
 		and latest.gear == Save.gear and latest.fishing_bait == "prism_fry", "%d gear steps charge once, require parts, stop at the end and reload" % paid)
 	latest.free()
 	Save._take_in(home)
+
+
+## Saves from before gear got cheaper: the line still reaches as far as there are fish, and what
+## was paid more comes back once.
+func _paid_back() -> void:
+	var was := [15, 35, 65, 74, 83, 92, 101, 110, 120]
+	var paid := [0, 80, 400, 1080, 2180, 3930, 6630, 10630, 16530]
+	var cost := [0, 80, 400, 1300, 3100]
+	var fair := true
+	for level in was.size():
+		var old: Node = _old_save({"line_level": level, "money": 10})
+		fair = fair and old.line_length() >= mini(was[level], 92) and old.money - 10 >= maxi(0, paid[level] - cost[old.line_level]) and old.money - 10 == old.gear_deal.back
+		var kept: int = old.money
+		old.store(false)
+		old.load_file()
+		fair = fair and old.money == kept and old.gear_deal.back == kept - 10
+		old.free()
+	check(fair, "each of the nine old lines reaches as far as before, or past the last fish, and pays back once")
+	var tools: Node = _old_save({"gear": {"fins": 2, "pack": 1, "axe": 1, "pick": 2}, "money": 0})
+	check(tools.money == 70 + 100 + 85 + 95 and tools.gear_level("fins") == 2 and tools.slots() == 22, "flippers, pack, axe and pickaxe from Gear pay back their difference (%d)" % tools.money)
+	tools.free()
+	var made: Node = _old_save({"tools": ["rod", "copper_axe", "flippers", "big_pack"], "money": 5})
+	check(made.money == 5 and made.slots() == 26 and made.gear_level("fins") == 1, "tools somebody made stay as good as they were")
+	GearSteps.settle_ideas(made, ["windows", "flippers", "copper_tools"])
+	check(made.money == 55, "a world with the old ideas pays for the pickaxe that was never made (%d)" % made.money)
+	GearSteps.settle_ideas(made, ["windows", "flippers", "copper_tools"])
+	check(made.money == 55, "and only once")
+	made.free()
+
+
+func _old_save(data: Dictionary) -> Node:
+	var file := FileAccess.open(Save.path + ".old", FileAccess.WRITE)
+	file.store_string(JSON.stringify({"tools": ["rod"], "fish_ids": FishDB.ids()}.merged(data, true)))
+	file.close()
+	var loaded: Node = Save.get_script().new()
+	loaded.path = Save.path + ".old"
+	loaded.load_file()
+	return loaded
 
 
 func _pages() -> void:

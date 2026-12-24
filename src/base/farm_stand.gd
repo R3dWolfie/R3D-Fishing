@@ -5,7 +5,7 @@ extends Node
 ## for whoever stocked it. The host keeps everything in the piece's data:
 ##   baskets  [{item, n, owner, name, price} or {}] x3
 ##   tin      {owner: coins}
-##   next_sale  world time the next buyer may come
+##   next_sale  world time the next buyer may come, the same for every stand in the world
 ##   sale     [world time, basket, item, buyer] of the last sale, for the little visit
 
 const KIND := "farm_stand"
@@ -16,6 +16,8 @@ const MOST_AT_ONCE := 4                      # sales a long sleep can catch up o
 const REACH := 3.6
 ## Produce without food that still sells.
 const EXTRA := ["cocoa_beans", "beeswax", "sea_pearl"]
+## Sold as seed at the shop for more than a crop of it is worth here.
+const PRICES := {"cocoa_beans": 6}
 const PIECES := {
 	"farm_stand": {"name": "Farm stand", "tab": "Garden", "slot": "free", "cost": {"plank": 6, "fibre": 6, "rope": 1}, "size": Vector3(1.9, 2.1, 1.1), "dry": true,
 		"about": "Put produce in its baskets. Passers-by buy it, and the coins wait in the tin for you"},
@@ -25,6 +27,8 @@ const IDEAS := {
 }
 
 var base: Base
+var _next := NAN                             # when the next buyer comes, read from the stands after loading
+var _open := false                           # something was out at the last look
 
 
 static func fresh() -> Dictionary:
@@ -44,6 +48,8 @@ static func sellable(id: String) -> bool:
 
 ## What a buyer pays: the shop price plus a bit, or what it would be worth there.
 static func price_of(id: String) -> int:
+	if PRICES.has(id):
+		return PRICES[id]
 	var shop := int(Items.SEED_PRICES.get(id, 0))
 	if shop > 0:
 		return shop + maxi(1, shop / 10)
@@ -147,11 +153,10 @@ func _request(peer: int, p: Base.Piece, who: Player, what: String, with: Diction
 				return "The baskets are full"
 			var b: Dictionary = d.baskets[slot]
 			if b.is_empty() or int(b.get("n", 0)) <= 0:
-				b = {"item": item, "n": 0, "owner": owner, "name": Net.name_of(peer).left(16), "price": price_of(item)}
+				b = {"item": item, "n": 0, "owner": owner, "name": Net.name_of(peer).left(16)}
 				d.baskets[slot] = b
+			b.price = price_of(item)
 			b.n = int(b.n) + 1
-			if not d.has("next_sale"):
-				d["next_sale"] = Clock.now + _gap()
 		"stand_take":
 			var coins := coins_for(p, owner)
 			if coins > 0:
@@ -166,6 +171,7 @@ func _request(peer: int, p: Base.Piece, who: Player, what: String, with: Diction
 				for i in BASKETS:
 					if d.baskets[i].get("owner", "") == owner:
 						d.baskets[i] = {}
+				_open = not _stands(true).is_empty()
 				base._give.rpc_id(peer, goods)
 		_:
 			return "That won't work"
@@ -177,28 +183,65 @@ func _gap() -> float:
 	return randf_range(SALE_EVERY.x, SALE_EVERY.y) * Clock.DAY
 
 
-## Host, from the base's slow tick. Buyers only come while somebody is in the world,
-## by world time, and never take more than the baskets hold.
+## Another world.
+func forget() -> void:
+	_next = NAN
+	_open = false
+
+
+func _stands(stocked: bool) -> Array:
+	return base.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == KIND and (not stocked or held(p) > 0))
+
+
+## The next buyer. After loading that's the soonest any stand was waiting for.
+func _soonest() -> float:
+	if is_nan(_next):
+		for p: Base.Piece in _stands(true):
+			if p.data.has("next_sale"):
+				_next = minf(float(p.data.next_sale), _next) if not is_nan(_next) else float(p.data.next_sale)
+		if is_nan(_next):
+			_next = Clock.now + _gap()
+	_next = minf(_next, Clock.now + SALE_EVERY.y * Clock.DAY)       # somebody may have changed the length of a day
+	return _next
+
+
+## Host, from the base's slow tick. One buyer at a time walks round all the stands in the
+## world, so a second stand is more room and not more buyers. They only come while somebody
+## is in the world, by world time, and never take more than the baskets hold.
 func tick(p: Base.Piece) -> bool:
 	var d := p.data
-	if not d.has("baskets"):
+	if not d.has("baskets") or held(p) <= 0:
 		return false
 	var now := Clock.now
-	if held(p) <= 0 or base.world == null or base.world.players.is_empty():
-		d["next_sale"] = maxf(float(d.get("next_sale", 0.0)), now + _gap() * 0.5)
+	if base.world == null or base.world.players.is_empty():
+		_open = false
 		return false
-	if not d.has("next_sale"):
-		d["next_sale"] = now + _gap()
-		return false
-	var sold := 0
-	while now >= float(d.next_sale) and sold < MOST_AT_ONCE and held(p) > 0:
-		sell_one(p, now)
-		d.next_sale = float(d.next_sale) + _gap()
-		sold += 1
+	if not _open:
+		_open = true
+		_next = maxf(_soonest(), now + _gap() * 0.5)      # what's just been put out isn't gone in the same breath
+	if now < _soonest():
+		if d.get("next_sale") == _next:
+			return false
+		d["next_sale"] = _next
+		return true
+	var sold := {}
+	for i in MOST_AT_ONCE:
+		var open := _stands(true)
+		if now < _next or open.is_empty():
+			break
+		var stand: Base.Piece = open.pick_random()
+		sell_one(stand, now)
+		sold[stand] = true
+		_next += _gap()
 	# A long sleep doesn't leave a queue of buyers waiting at the gate.
-	if float(d.next_sale) < now:
-		d.next_sale = now + _gap()
-	return sold > 0
+	if _next < now:
+		_next = now + _gap()
+	_open = not _stands(true).is_empty()
+	for stand: Base.Piece in _stands(false):
+		stand.data["next_sale"] = _next
+		if stand != p and (sold.has(stand) or held(stand) > 0):
+			base._tell(stand)
+	return true
 
 
 ## One buyer takes one thing from a basket, and its price goes in the tin.

@@ -21,6 +21,7 @@ var money := 0
 var line_level := 0
 var tank_level := 0
 var gear := {}
+var gear_deal := {"now": 1, "back": 0, "ideas": []}      # what came back when gear got cheaper (GearSteps)
 var dive_gear := DiveGear.tidy({})
 var fishing_bait := ""
 var glow_bait := 0
@@ -266,8 +267,7 @@ func feed(id: String) -> void:
 	food = minf(100.0, food + it.food)
 	drink = minf(100.0, drink + float(it.get("drink", 0.0)))
 	if it.has("buff"):
-		var seconds: float = it.get("buff_seconds", Items.BUFF_SECONDS)
-		buffs[it.buff] = maxf(buffs.get(it.buff, 0.0), seconds) if it.has("buff_seconds") else seconds
+		buffs[it.buff] = maxf(buffs.get(it.buff, 0.0), Cosy.meal_seconds(it.get("buff_seconds", Items.BUFF_SECONDS)))
 	ate.emit(id)
 
 
@@ -601,7 +601,7 @@ func change_bait(amount: int) -> void:
 
 const FISH_FIELDS := ["missing_fish", "missing_fish_log"]
 ## What each part of the game keeps for a player, listed next to its own code.
-const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS + Tidy.FIELDS + SeaPower.FIELDS + CafeData.FIELDS + Nights.FIELDS + Present.FIELDS + PlayThings.FIELDS + CrumpetData.FIELDS
+const PART_FIELDS := FISH_FIELDS + RoomFinishes.FIELDS + AnimalHome.FIELDS + Cookbook.FIELDS + FindData.FIELDS + NeighbourBook.FIELDS + RaceProfile.FIELDS + PetCatalogue.FIELDS + DiveGear.FIELDS + SubTools.FIELDS + PackOrder.FIELDS + HandOver.FIELDS + PictureBox.FIELDS + Tidy.FIELDS + SeaPower.FIELDS + CafeData.FIELDS + Nights.FIELDS + Present.FIELDS + PlayThings.FIELDS + CrumpetData.FIELDS + GearSteps.FIELDS
 const FIELDS := ["player_name", "color", "look_of_me", "owned", "trophies", "tally", "unseen_clothes", "last_address", "money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "world_slot", "world_names", "world_rules", "last_played", "host_with", "halls", "charms", "rod_paint", "rods", "rod", "servers", "mod_sources", "mods_on", "mod_scripts", "token", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS + Pairs.FIELDS
 ## What a server may keep for us. The rest is about this computer.
 const PROFILE := ["money", "line_level", "tank_level", "gear", "fishing_bait", "glow_bait", "bag", "companion", "fish_gifts", "log_book", "pack", "tools", "hotbar", "hot", "food", "drink", "buffs", "halls", "charms", "rod_paint", "rods", "rod", "strangers", "islander_book", "islander_payment", "islander_parcels", "islander_credit"] + PART_FIELDS
@@ -760,6 +760,7 @@ func _take_in(data: Dictionary) -> void:
 	cafe_paid = CafeData.tidy_paid(data.get("cafe_paid"))
 	cafe_served = maxi(0, cafe_served)
 	fish_gifts = clampi(fish_gifts, 0, 2)
+	GearSteps.settle(self, data)
 	line_level = GearSteps.limit("line", int(clampf(float(line_level), 0, GearSteps.steps("line").size() - 1)))
 	tank_level = GearSteps.limit("tank", int(clampf(float(tank_level), 0, GearSteps.steps("tank").size() - 1)))
 	gear = GearSteps.tidy(gear)

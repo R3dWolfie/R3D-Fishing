@@ -56,7 +56,7 @@ func _dock_and_boat(free: bool) -> bool:
 	check(Ideas.LIST.has("houseboat") and Ideas.LIST.houseboat.needs == "acorn" and Ideas.LIST.houseboat.card == Vector2i(3, 0) and Ideas.for_piece(ShipDock.HOUSEBOAT) == "houseboat", "the houseboat idea comes after the sailing boat")
 	if not free:
 		Ideas.bought.erase("houseboat")
-		check(world.base.why_not(ShipDock.HOUSEBOAT, Vector3i(-1, 0, -13), 0).begins_with("Idea: Houseboat, $420"), "the dock needs the idea first")
+		check(world.base.why_not(ShipDock.HOUSEBOAT, Vector3i(-1, 0, -13), 0).begins_with("Idea: Willow, $420"), "the dock needs the idea first")
 		Net.set_rule("free_ideas", true)
 	var cell := Vector3i.ZERO
 	var dir := 0
@@ -390,7 +390,7 @@ func _refusals() -> void:
 	why = await _buy("stove", Vector3(0.4, WillowModel.DECK_Y, -1.75), 0.0)
 	check(why.is_empty() and _count("stove") == 1, "a clay stove is fine (%s)" % why)
 	why = await _build_at("planter", Vector3(-0.9, WillowModel.DECK_Y, -2.2), Vector3(0, 0, -1.0))
-	check(why == "That one is for building ashore", "planters stay ashore (%s)" % why)
+	check(why.begins_with("Earth is too heavy for this boat"), "planters stay ashore (%s)" % why)
 	# Overlaps.
 	why = await _buy("chest", _room("bed").pos + Vector3(0.1, 0, 0.1), 0.0)
 	check(why.ends_with("is in the way") and _count("chest") == 1, "a chest won't go on the bed (%s)" % why)

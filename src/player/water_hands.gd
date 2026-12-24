@@ -18,14 +18,14 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 	match p.kind:
 		"sun_still", "kettle_still":
 			about += ", %d/%d salt water" % [ceili(d.get("brine", 0.0)), Waterworks.BRINE]
-			if p.kind == "kettle_still":
-				if d.get("salt", 0) > 0:
-					care = "salt"
-					note = "E  Take sea salt"
-				elif d.get("wood", 0) < Waterworks.WOOD:
+			if d.get("salt", 0) > 0:
+				care = "salt"
+				note = "E  Take sea salt"
+			elif p.kind == "kettle_still":
+				if d.get("wood", 0) < Waterworks.WOOD:
 					care = "fuel"
 					material = {"wood": 1}
-					note = "E  Add wood" if Save.count("wood") > 0 else "Needs wood for the fire"
+					note = "Add wood" if Save.count("wood") > 0 else "Needs wood for the fire"
 				else:
 					note = "Wood box full"
 			elif d.get("working", false):
@@ -41,7 +41,7 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 			if left == 0:
 				care = "refill"
 				material = Waterworks.REFILL
-				note = "E  Add sand, charcoal and fibre"
+				note = "Add sand, charcoal and fibre"
 			else:
 				note = "%d%% filling left" % left
 				if not d.get("working", false) and fresh < Waterworks.CAPACITY[p.kind]:
@@ -61,14 +61,14 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 		if use:
 			action = "sip"
 	if draw and not tend:
-		h.prompt += "\nLMB  Fill can" if holding else "\nE  Fill can"
+		h.prompt += "\nE  Fill can"
 		if click or use:
 			action = "draw"
 	if note and (tend or care.is_empty()) and (not holding or not salty):
-		h.prompt += "\n" + note
+		h.prompt += "\n" + (h.put_line(note) if note.begins_with("Add") else note)
 	elif holding and not salty and not draw and care.is_empty():
 		h.prompt += "\nYour can is full" if player.can_water >= player.can_room() else "\nNo fresh water yet"
-	if use and tend and action.is_empty():
+	if tend and action.is_empty() and h.puts_in(use):
 		action = care
 		if action == "salt" and not Save.room_for({"sea_salt": int(d.salt)}):
 			h._say("Your pack is full")

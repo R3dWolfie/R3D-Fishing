@@ -72,7 +72,7 @@ static func use(h: Hands, p: Base.Piece, go: bool) -> bool:
 		var why := base.room_requests.send(base, p.id, what, {"point": point, "side": spot, "item": item}, {item: 1} if what == "gift_hang" else {})
 		if why:
 			h._say(why))
-	return not h.player.building() or go
+	return not h.player.building() or go or h.putting
 
 
 ## `at` is where you look, as the tree sees it. `ask` sends it to the host.
@@ -85,13 +85,13 @@ static func words(h: Hands, data: Dictionary, at: Vector3, go: bool, ask: Callab
 	var n := count(data)
 	var off := false
 	if holding and free >= 0:
-		h.prompt = "E  Hang your %s on it" % Items.name_of(holding).to_lower()
-		if go:
+		h.prompt = h.put_line("Hang your %s on it" % Items.name_of(holding).to_lower(), true)
+		if full >= 0:
+			h.prompt += "\nE  Take the %s off" % Items.name_of(list[full]).to_lower()
+			off = go or Controls.tapped("take_down")
+		if h.puts_in(go and full < 0):
 			ask.call("gift_hang", free, holding)
 			player.swing()
-		elif full >= 0:
-			h.keys = "X  Take the %s off" % Items.name_of(list[full]).to_lower()
-			off = Controls.tapped("take_down")
 	elif full >= 0:
 		h.prompt = "E  Take the %s off" % Items.name_of(list[full]).to_lower()
 		off = go

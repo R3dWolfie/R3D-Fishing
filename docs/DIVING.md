@@ -9,10 +9,10 @@ Open **Ideas → Gear** to learn the diving recipes. Once you make a piece of ge
 | Goggles and snorkel | $35 | Make both at a workbench |
 | Deep walking | $95 | Make a weight belt and home line at a workbench and a watch at the printer |
 | Little lights | $70 | Make a head lamp at a workbench and a glow suit at the sewing table |
-| Sea scooter | $240 | Learn Flippers first. Make the scooter at a workbench and find the stand under **Power** on the hammer |
+| Sea scooter | $240 | Make the scooter at a workbench and find the stand under **Power** on the hammer |
 | Air on the way | $130 | Make bottles at a workbench and find the bell under **Home** on the hammer |
 
-Make a **swim ring** at a workbench without buying an idea. The Gear page still upgrades your tank, fins, hand lamp, suit warmth and foraging net.
+Make a **swim ring** at a workbench without buying an idea. The Gear page has flippers, and better tanks, hand lamps, suits and foraging nets.
 
 ## Find your way
 
@@ -56,7 +56,7 @@ In code: `world.air.put("my_key", foot, height, reach, SeaAir.MAKER, "to the Haz
 
 Hold an **air bottle** underwater and click for a breath. Aim it at a friend within reach and click to give them the breath instead. Each bottle is used once.
 
-Build an **air bell** on a flat spot under at least two metres of water. Look at it and press **E** to sit on the bench. Two divers can share the air. **E**, **Space** or moving lets you leave. The bell fills slowly on its own, faster near a running garden pump or when connected to sparks. In the reef, move close to a bubble coral when it bubbles for a small breath. A bell works at any depth, also on the floor of the Well. There the [lanterns](MAP.md#the-well) carry air too.
+Build an **air bell** on a flat spot under at least two metres of water. Look at it and press **E** to sit on the bench. Two divers can share the air. **E**, **Space** or moving lets you leave. The bell fills slowly on its own, faster with sparks beside it. In the reef, move close to a bubble coral when it bubbles for a small breath. A bell works at any depth, also on the floor of the Well. There the [lanterns](MAP.md#the-well) carry air too.
 
 ![Two divers rest in a round brass and glass air bell](diving/bell.webp)
 ![A head lamp, glow suit and bottle underwater](diving/lights.webp)

@@ -190,7 +190,7 @@ func _build_progress() -> void:
 	var shelf := Vector3(15.0, world.terrain.height(15.0, -50.0), -50.0)
 	if base.build("trap", Vector3i.ZERO, 0, shelf, 0.0).is_empty():
 		var trap: Base.Piece = base.pieces.values()[-1]
-		base._run(900.0, true)
+		base._run(1800.0, true)
 		var trapped: int = trap.data.fish.size()
 		var caught: int = Save.tally.caught
 		me().teleport(shelf + Vector3(0, 1.2, 1.0))

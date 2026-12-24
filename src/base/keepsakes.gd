@@ -1,7 +1,7 @@
 class_name Keepsakes
 extends RefCounted
-## A round little shelf with six turning plates. Look at a plate and press E to put something
-## you found, grew or made on show (right click picks another), E again takes it back. The host
+## A round little shelf with six turning plates. Look at a plate and click to put something
+## you found, grew or made on show (right click picks another), E takes it back. The host
 ## keeps what stands where, so everybody sees the same shelf.
 
 const KIND := "keepsake_shelf"
@@ -208,10 +208,10 @@ static func use(hands: Hands, p: Base.Piece, go: bool) -> void:
 	if holding.is_empty():
 		hands.prompt = "Bring a find, a crop or a charm to put here"
 		return
-	hands.prompt = "E  Show your %s" % Items.name_of(holding).to_lower()
+	hands.prompt = hands.put_line("Show your %s" % Items.name_of(holding).to_lower(), holding == held)
 	if choices.size() > 1:
 		hands.prompt += "    RMB  Something else"
-	if go:
+	if hands.puts_in(go):
 		var why := base.room_requests.send(base, p.id, "room_keep", {"point": hit.position, "side": spot, "item": holding}, {holding: 1})
 		if not why.is_empty():
 			hands._say(why)

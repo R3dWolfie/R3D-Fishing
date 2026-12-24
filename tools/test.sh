@@ -345,9 +345,11 @@ if [ "$name" = all_parts ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = from_012 ] || [ "$name" = from_013 ]; then
+if [ "$name" = from_012 ] || [ "$name" = from_013 ] || [ "$name" = join ]; then
 	# A world that the older version itself wrote, opened from a copy. See tests/old_world.gd.
-	cp tests/"$name"/* "$tmp"/
+	# join: the same, for what got cheaper, moved or left the menus in 0.15.0.
+	from=$name; if [ "$name" = join ]; then from=from_013; fi
+	cp tests/"$from"/* "$tmp"/
 	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/"$name".tscn -- --save="$tmp/s.json" >"$tmp/log" 2>&1
 	grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR| )' "$tmp/log" | grep -v 'at: '
 	if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/log" || ! grep -q '^RESULT ok' "$tmp/log"; then exit 1; fi

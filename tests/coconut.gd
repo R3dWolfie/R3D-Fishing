@@ -173,7 +173,7 @@ func _looks() -> Array:
 func _dock_and_ship(free: bool) -> bool:
 	if not free:
 		Ideas.bought.erase("coconut")
-		check(world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0).begins_with("Idea: Coconut, $900"), "the dock needs the idea first (%s)" % world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0))
+		check(world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0).begins_with("Idea: Coconut, $1800"), "the dock needs the idea first (%s)" % world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0))
 	Net.set_rule("free_ideas", true)
 	check(world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -13), 0).begins_with("Too shallow"), "close to the beach it's too shallow (%s)" % world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -13), 0))
 	var cell := Vector3i.ZERO
@@ -336,7 +336,7 @@ func _furnish() -> void:
 			["stool", Vector3(0.0, FLOOR + 1.0, 0.0), "Needs a flat place to stand", "or hangs in the air"],
 			["wall", Vector3.ZERO, "The hull is wall and roof enough", "no walls are needed"],
 			["campfire", Vector3(0, FLOOR, 0), "An open fire is too smoky in here. A clay stove is fine", "no open fire"],
-			["compost_bin", Vector3(0, FLOOR, 0), "That one is for building ashore", "compost stays ashore"]]:
+			["compost_bin", Vector3(0, FLOOR, 0), "That needs a garden under it", "compost stays ashore"]]:
 		why = ship.cabin.why_not(no[0], Vector3i(0, 1, 2) if no[0] == "wall" else Vector3i(-1, -1, 0), no[1], 0.0)
 		check(why == no[2], "%s (%s)" % [no[3], why])
 	# Everything that may stand somewhere at the wall stays inside it, whatever its height.

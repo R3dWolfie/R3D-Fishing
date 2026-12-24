@@ -6,7 +6,7 @@ A big, slow, round submarine with one cosy room inside. You walk about in it whi
 
 ## Getting one
 
-1. Buy the **Coconut** idea for $900 in the Under water row. It comes after the Submarine.
+1. Buy the **Coconut** idea for $1,800 in the Under water row. It comes after the Walnut.
 2. Take the hammer, right click and open the **Docks** tab. The **Coconut dock** goes on deep water beside a floor or the far end of the pier. It takes 4 m of water, three cells out and one to each side.
 3. Look at the post with the bell and press **E** to build the Coconut: 60 planks, 24 copper, 20 glass, 20 fibre, 10 rope and 6 gears.
 
@@ -31,7 +31,7 @@ The little winter tree, the cushion nest for two, the record player, the kettle,
 
 The glass drop over the big window is its store of sparks. **Park on a warm spring** and it's full in about a minute, sooner on a hotter one. At its dock it fills slowly by itself. Look at the glass to read how much is in it.
 
-Everything that runs on sparks simply works while there are some: a shell lamp, a petal lamp, a jelly lamp, a warm basket, a music box and the lamps of a shelf garden. The lantern and the room glow warmer too. A full store lasts about a day. When it's empty those go out, and the ship sails, dives and keeps you dry as before.
+Everything that runs on sparks simply works while there are some: a shell lamp, a petal lamp, a jelly lamp, a warm basket and the lamps of a shelf garden. The lantern and the room glow warmer too. A full store lasts about a day. When it's empty those go out, and the ship sails, dives and keeps you dry as before.
 
 ![The glass drop over the window, full](coconut/sparks.webp)
 
