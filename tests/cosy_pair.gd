@@ -80,7 +80,7 @@ func _both() -> void:
 	await before("tree")
 	check(me().hands.prompt.begins_with("LMB  Hang your"), "%s holds a flower by the tree: %s" % [role, me().hands.prompt])
 	await together("hang")
-	await tap("interact")
+	await tap("reel")
 	var got := await both_have("hang")
 	check(on_tree("tree") == 12 and got == 1, "one of two flowers hangs on the last branch, the other is back in its pack (%d on it, %d in packs)" % [on_tree("tree"), got])
 	# The same thing off again.

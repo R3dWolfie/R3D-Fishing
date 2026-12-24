@@ -191,8 +191,12 @@ func _host() -> void:
 	var mouth_open := await until(func() -> bool: return other._critter.talking > 0.5, 0.35)
 	var mouth_shut := await until(func() -> bool: return other._critter.talking < 0.15, 0.35)
 	check(opening == "hello" and mouth_open and mouth_shut, "the first word appears and talking opens and closes")
-	await wait(0.19)
-	var distant_peak := _peak()
+	# Between two words it is quiet, so listen until something comes through.
+	var loud := [0.0]
+	await until(func() -> bool:
+		loud[0] = maxf(loud[0], _peak())
+		return loud[0] > 0.006, 1.2)
+	var distant_peak: float = loud[0]
 	check(distant_peak > 0.006, "the guest's 3D voice reaches the talk bus (peak %.3f)" % distant_peak)
 	Chat.say("send another")
 	await until(func() -> bool: return me()._speech != null, 0.3)
