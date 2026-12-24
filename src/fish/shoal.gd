@@ -112,6 +112,8 @@ func clear() -> void:
 ## A place to live. With `around` it's near a player but out of sight.
 func _home_for(species: int, around := Vector3.INF) -> Vector3:
 	var band: Vector2 = FishDB.get_species(species).depth
+	if FishDB.get_species(species).has("shade"):
+		return world.crumpet.shade_home(rng.randi() % 64, band.x, band.y)
 	if FishDB.get_species(species).get("cave", false):
 		var spots := world.caves.fish_spots
 		if around == Vector3.INF:
@@ -252,6 +254,9 @@ func _follow_players() -> void:
 	for f: Fish in fish.values():
 		if f.mode != Mode.SWIM or f.school >= 0 or f.isle >= 0 or FishDB.get_species(f.species).has("zone"):
 			continue
+		if FishDB.get_species(f.species).has("shade"):
+			world.crumpet.lead(f)
+			continue
 		var near := INF
 		for p: Player in people:
 			near = minf(near, Vector2(p.global_position.x - f.pos.x, p.global_position.z - f.pos.z).length())
@@ -318,6 +323,7 @@ func _lure(p: Player) -> void:
 	var surface := Vector3(p.hook.x, world.base.water_level(p.hook) + 0.1, p.hook.z)
 	rate *= 1.0 + Weather.rain_at(surface, world) * 0.24
 	rate *= world.base.deck.bite_rate(p.hook)          # bait huts, and lamps at night
+	rate *= world.crumpet.bite_rate(p.hook)            # fish like the shade under a big turtle
 	if special == "night" and Clock.is_night():
 		rate *= 1.6
 	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5) * rate
@@ -496,6 +502,7 @@ func _step(f: Fish, delta: float) -> void:
 			f.vel = (beside - f.pos).normalized() * speed * 0.7       # round the Coconut, not through it
 			f.pos = beside
 			f.goal_left = minf(f.goal_left, 0.4)
+	f.pos = world.crumpet.beside(f.pos)
 	var ground := world.terrain.height(f.pos.x, f.pos.z) + 0.6
 	if f.pos.y < ground:
 		f.pos.y = lerpf(f.pos.y, ground, 1.0 - exp(-10.0 * delta))
@@ -678,7 +685,7 @@ func _where(p: Player) -> Vector3:
 
 
 func _can_net(p: Player, at: Vector3, reach: float) -> bool:
-	return p != null and not p.swimming and not p.asleep and not p.frozen and (_where(p) if CocoHull.afloat.is_empty() else CocoHull.reach_from(p, at)).distance_to(at) <= reach
+	return p != null and not p.swimming and not p.asleep and not p.frozen and (_where(p) if CocoHull.afloat.is_empty() and world.shipyard.aboard(p.id) != world.crumpet else CocoHull.reach_from(p, at)).distance_to(at) <= reach
 
 
 func net_target(p: Player) -> int:

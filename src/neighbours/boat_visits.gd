@@ -100,7 +100,7 @@ func _watch_boats() -> void:
 	var yard := neighbours.world.shipyard
 	for peer: int in neighbours.world.players:
 		var ship := yard.aboard(peer)
-		var calm := ship != null and ship.berth == Ship.Berth.FREE and ship.at_surface() and ship.motion.length_squared() < 1.4
+		var calm := ship != null and ship is not Crumpet and ship.berth == Ship.Berth.FREE and ship.at_surface() and ship.motion.length_squared() < 1.4
 		_quiet[peer] = float(_quiet.get(peer, 0.0)) + STEP if calm else 0.0
 
 

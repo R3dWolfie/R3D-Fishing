@@ -129,6 +129,8 @@ static func beside(ship: Ship, from: Vector3, way: Vector3) -> Vector3:
 ## counts. Inside, at the pool, it's us.
 static func reach_from(who: Player, at: Vector3) -> Vector3:
 	var ship := who.world.shipyard.aboard(who.id)
+	if ship is Crumpet:
+		return (ship as Crumpet).edge_near(at)
 	if ship != null and ship.has_room() and who.deck.up and CocoWalk.on_top(who.deck.at):
 		return near_side(ship, at)
 	return who.global_position if who.local else who.net_position

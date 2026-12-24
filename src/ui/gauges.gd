@@ -156,6 +156,8 @@ func _compass(at: Vector2, me: Player) -> void:
 	var door := hud.world.base.reef.mark(me)
 	if door.is_finite():
 		marks.append([door, Color("7fe0c8")])          # home under the sea
+	if Save.crumpet.met and hud.world.shipyard.aboard(me.id) != hud.world.crumpet:
+		marks.append([hud.world.crumpet.global_position, Color("9fd06a")])
 	var quest := hud.world.isles.quests.tracked_at
 	if quest.is_finite():
 		marks.append([quest, Color("9ce9da")])

@@ -169,6 +169,9 @@ static func price(cost: Dictionary) -> Dictionary:
 
 
 func order(id: int, action: String, data := {}) -> void:
+	if id == Crumpet.ID:                     # it looks after itself
+		world.crumpet.ask(action, data)
+		return
 	if not supported():
 		return
 	_request.rpc_id(1, id, action, data, 0)
@@ -459,6 +462,8 @@ func _new_helm(ship: Ship) -> void:
 
 
 func _clear_seat(ship: Ship, peer: int) -> void:
+	if ship is Crumpet:
+		return
 	var seat := ship.rider(peer)
 	if seat < 0:
 		return

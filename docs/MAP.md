@@ -43,6 +43,10 @@ The chimneys puff warm water. Swim into one of the big plumes and it carries you
 
 Eighteen small warm springs lie on flat spots of the sea floor, from the Teacup and the Footbath in the bay to Grandfather and the Oven between the smokers. They are in `src/sea_power/warm_springs.gd` with fixed places on the frozen heights, away from trees, ore, caves, reefs and every place an island may stand. A home that already stood on one hides it. The springs a player has found are kept with the player and drawn on their map. Their bubbles are air. [Electricity](POWER.md#sparks-under-water) says what else they're good for.
 
+## Crumpet's round
+
+[Crumpet](CRUMPET.md), the old turtle, swims round the map from one resting place to the next, a new one every other day. Its eight places and the way between them are lists in `src/crumpet/crumpet_way.gd`, made by `tools/make_crumpet_way.py` over the frozen heights: at least 5 m of water, and clear of the pier and of every place an island may have. When the heights or the island sites change, run it again.
+
 ## Night places
 
 Six rings of pale pebbles lie on the sea floor, from 6 m deep beside the pier to the floor of the Well. Something wakes in each of them at night. They are in `src/nights/night_places.gd` with fixed places on the frozen heights, away from everything else that has a place, each with a spare for worlds where somebody had already built there. The ones a player has watched are kept with the player and drawn on their map as small moons. [Nights at the bottom of the sea](NIGHTS.md) says how to watch them.

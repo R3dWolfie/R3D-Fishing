@@ -24,6 +24,7 @@ var boat: Ship                    # the one we walk about in, where the flags ne
 var _rise := 0.0
 var _seen := Vector3.ZERO         # other people, between two messages
 var _heard := Vector3.ZERO        # the last flags, 0 to 1
+var _flags := 0                   # and as they came
 
 
 func stand(seat: Vector3, ship: Ship = null) -> void:
@@ -51,6 +52,8 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float, ship: Ship = null)
 		pace = Vector2.ZERO
 		return false
 	var to := Vector2(move.x, move.z).limit_length(1.0) * (RUN if rush else SPEED)
+	if ship is Crumpet:
+		to *= CrumpetWalk.BRISK
 	pace = pace.lerp(to, 1.0 - exp(-(12.0 if landed else 3.0) * delta))
 	if hop and landed:
 		_rise = HOP
@@ -61,6 +64,8 @@ func step(move: Vector3, hop: bool, rush: bool, delta: float, ship: Ship = null)
 	if not landed:
 		_rise -= FALL * delta
 		at.y += _rise * delta
+	if ship is Crumpet:
+		return CrumpetWalk.step(self, delta)
 	if ship != null and ship.has_room():
 		if CocoWalk.step(self, ship, before):
 			return true
@@ -103,6 +108,8 @@ func _land(ship: Ship, delta: float) -> void:
 func pack() -> int:
 	if not up:
 		return 0
+	if boat is Crumpet:
+		return CrumpetWalk.pack(self)
 	var high := CocoWalk.code(at.y) if _roomy() else _bits(at.y / span.y, 31)
 	return 1 << 44 | _bits(at.x / span.x + 0.5, 63) << 45 | _bits(at.z / span.z + 0.5, 127) << 51 | high << 58
 
@@ -120,6 +127,7 @@ func read(flags: int) -> void:
 	up = flags >> 44 & 1 == 1
 	if not up:
 		return
+	_flags = flags
 	_heard = Vector3((flags >> 45 & 63) / 63.0, (flags >> 58 & 31) / 31.0, (flags >> 51 & 127) / 127.0)
 	at = _unpack()
 	if not was:
@@ -127,6 +135,8 @@ func read(flags: int) -> void:
 
 
 func _unpack() -> Vector3:
+	if is_instance_valid(boat) and boat is Crumpet:
+		return CrumpetWalk.unpack(_flags)
 	if _roomy():
 		return CocoWalk.honest(Vector3((_heard.x - 0.5) * span.x, CocoWalk.y_of(roundi(_heard.y * 31.0)), (_heard.z - 0.5) * span.z))
 	return Vector3((_heard.x - 0.5) * span.x, _heard.y * span.y, (_heard.z - 0.5) * span.z)

@@ -149,6 +149,7 @@ Buy **First sparks** to make a hand crank, store power in jars, and light your b
 [A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.
 [Nights at the bottom of the sea](docs/NIGHTS.md) covers six places that wake up after sunset, and the picture cards you get for watching.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
+[Crumpet](docs/CRUMPET.md) is an old turtle with a meadow on its back, who swims round the map and lets you live there for a bit.
 [Seasons and festivals](docs/SEASONS.md) covers the four seasons, fog, snow, northern lights and a festival in each season.
 [Submarine tools](docs/SUBMARINE_TOOLS.md) covers the Walnut's claw arm, drill and fish bowl.
 
@@ -221,6 +222,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh stock            # how a restaurant gets its food: a hired fisher, the market boat, the wanted board, alone and with a guest
     tools/test.sh willow           # the houseboat: its dock, rooms on deck, beds, chests, a guest building
     tools/test.sh coconut          # the Coconut: its dock, walking inside at any depth, the pool, the sand on top, furniture, parking; --coop with a guest
+    tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest
     tools/test.sh solo             # fishing, diving, the creature
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh deck             # decks and piers, rods in holders, drying fish, rugs, paint sets; --coop with a friend

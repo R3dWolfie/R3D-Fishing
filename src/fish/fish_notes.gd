@@ -16,6 +16,8 @@ static func where(world: World, i: int) -> String:
 		text = "Only in the bay on the star festival night"
 	elif s.has("zone"):
 		text = "%d to %d m, only in %s" % [s.depth.x, s.depth.y, str(s.zone).replace("The ", "the ") if str(s.zone).begins_with("The") else "the " + str(s.zone)]
+	elif s.has("shade"):
+		text = "%d to %d m, only in Crumpet's shade" % [s.depth.x, s.depth.y]
 	elif s.has("isle"):
 		text = "In the shallows by %s" % island(world, int(s.isle))
 	if s.get("glow", false):

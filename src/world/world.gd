@@ -52,6 +52,7 @@ var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
 var play := Play.new()                 # music, kites and skipping stones
+var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -87,6 +88,9 @@ func _ready() -> void:
 	shipyard.world = self
 	add_child(shipyard)
 	shipyard.said.connect(base.said.emit)
+	crumpet.name = "Crumpet"
+	crumpet.world = self
+	add_child(crumpet)
 	reef.name = "Reef"
 	reef.world = self
 	add_child(reef)
@@ -193,6 +197,7 @@ func _on_started() -> void:
 	nights.reset()
 	cafe.reset()
 	play.reset()
+	crumpet.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -216,6 +221,7 @@ func _on_started() -> void:
 		neighbours.talk.join(1, Save.neighbour_book)
 		together.send_to(1)
 		cafe.pay_out(1)
+		crumpet.put_back(1)
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
@@ -267,6 +273,7 @@ func _on_ended(_reason: String) -> void:
 	Save.store(false)
 	if hosting:
 		save_world()
+	crumpet.reset()
 	cafe.reset()
 	play.reset()
 	neighbours.reset()
@@ -305,6 +312,7 @@ func _return_payments() -> void:
 			Save.money += price
 		Save.touch()
 	base.return_pending_uses()
+	crumpet.return_pending()
 	shipyard.return_pending_payments()
 
 
@@ -390,6 +398,7 @@ func save_world() -> bool:
 	state["together"] = together.save_state()
 	state["cafe"] = cafe.save_state()
 	state["play"] = play.save_state()
+	state["crumpet"] = crumpet.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -435,6 +444,7 @@ func load_world() -> void:
 			together.load_state(data.get("together", {}))
 			cafe.load_state(data.get("cafe", {}))
 			play.load_state(data.get("play", {}))
+			crumpet.load_state(data.get("crumpet", {}))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			_old_ideas = data.get("old_ideas", false) or not data.has("ideas")
@@ -658,6 +668,7 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, line: int,
 	flags = flags & ~(0xfffff << 24) | dive_bits << 24
 	_see_player(p, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 	CocoWalk.tie_down(p)
+	crumpet.tie_down(p)
 	if hosting and multiplayer.get_peers().size() > 1:
 		_other_player_state.rpc(peer, at, yaw, pitch, flags, line, bobber, hook, tension, fishing_bait)
 
@@ -731,6 +742,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		together.send_to(peer)
 		cafe.send_to(peer)
 		play.send_to(peer)
+		crumpet.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

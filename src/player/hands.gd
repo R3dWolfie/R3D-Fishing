@@ -115,6 +115,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if WillowHands.resting(self, delta):
 		return
+	if CrumpetHands.resting(self, delta):
+		return
 	if ReefHands.aboard(self):
 		return
 	if player.world.toasting.hands(self, delta):
@@ -161,6 +163,8 @@ func _physics_process(delta: float) -> void:
 	if DiveHands.use(self, aimed, _piece_hit, aboard):
 		return
 	if finds.run():
+		return
+	if CrumpetHands.hands(self):
 		return
 	if WillowHands.aboard(self) or aboard and player.world.together.gifts.aboard(self, delta):
 		return

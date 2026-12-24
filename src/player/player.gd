@@ -441,6 +441,8 @@ func _physics_process(delta: float) -> void:
 	deck.sit()
 	if not CocoHull.afloat.is_empty() and not frozen:
 		CocoHands.outside(self, delta)
+	if not frozen and not asleep and not sitting and riding == null:
+		world.crumpet.outside(self)
 	_overboard = maxf(0.0, _overboard - delta) if world.shipyard.aboard(id) != null else 0.0
 	if riding != null:
 		dive.put_away()
@@ -563,6 +565,8 @@ func _ride_ship(ship: Ship, delta: float) -> void:
 		pitch = -0.10
 		if ship.has_room():
 			CocoHands.arrive(self, ship)
+		elif ship is Crumpet:
+			(ship as Crumpet).arrive(self)
 	yaw = wrapf(yaw + angle_difference(_ship_heading, ship.rotation.y), -PI, PI)
 	_ship_heading = ship.rotation.y
 	if ship.has_deck():
@@ -591,7 +595,7 @@ func _walk_deck(ship: Ship, delta: float) -> bool:
 		# Under water this key takes the ship up, for whoever steers.
 		jump = jump and (deck.up or _ship_seat != 0 or ship.at_surface())
 	if not deck.up:
-		if jump:
+		if jump and ship is not Crumpet:        # getting up from its head is the host's to say
 			deck.stand(ship.spec.seats[_ship_seat], ship)
 			Sfx.play("step", -13.0, 0.8)
 		return false

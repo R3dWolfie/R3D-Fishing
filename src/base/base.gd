@@ -541,6 +541,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var role := Pieces.role(kind)
 	if role in ["floor", "hatch"] and ShipDock.on_surface(kind_in(key(c, 1))):
 		return "Leave the water in the dock open"
+	var old_one := world.crumpet.why_not_build(at) if world != null else ""
+	if not old_one.is_empty():
+		return old_one
 	if c.y == 0 and HouseboatDock.claimed(self, c) or CocoDock.claimed(self, c):
 		return "Leave the water in the dock open"
 	var flat := Vector2(at.x, at.z)
@@ -2236,7 +2239,7 @@ func _trap_catch(at: Vector3) -> Dictionary:
 	var able: Array[int] = []
 	for i in FishDB.LIST.size():
 		var s := FishDB.get_species(i)
-		if not s.has("isle") and not s.has("zone") and not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
+		if not s.has("isle") and not s.has("zone") and not s.has("shade") and not s.glow and s.get("cave", false) == caved and depth > s.depth.x - 1.0 and depth < s.depth.y + 4.0:
 			able.append(i)
 	if able.is_empty():
 		return {}

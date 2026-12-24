@@ -170,6 +170,7 @@ func _fly(delta: float) -> void:
 	player.bobber += _speed * delta
 	if well == null and not CocoHull.afloat.is_empty():
 		player.bobber = CocoHull.push(player.bobber)       # it rolls off the husk
+	player.bobber = player.world.crumpet.beside(player.bobber)
 	player.hook = player.bobber
 	var b := player.bobber
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, b, player.collision_mask))
@@ -202,6 +203,8 @@ func _wait(delta: float) -> void:
 	if well == null and not CocoHull.afloat.is_empty():
 		b = CocoHull.push(b)
 		b.y = _surface(b)
+	if well == null:
+		b = player.world.crumpet.beside(b)
 	player.bobber = b
 	if _bottom_for != Vector2(b.x, b.z):
 		_bottom_for = Vector2(b.x, b.z)
@@ -319,6 +322,8 @@ func surfacing_point() -> Vector3:
 	var ship := player.boat()
 	if ship != null and ship.has_room():
 		p = CocoHull.beside(ship, player.global_position, _cast_dir)       # off the sand: next to the husk
+	elif ship is Crumpet:
+		p = (ship as Crumpet).beside_way(player.global_position, _cast_dir)
 	p.y = Ocean.height(p.x, p.z) - 0.28
 	if player.world.terrain.height(p.x, p.z) > p.y - 0.35:
 		var away := _entry - p
@@ -388,6 +393,8 @@ func _fight(delta: float) -> void:
 		next.y = move_toward(at.y, top, delta * 5.2)
 	if not CocoHull.afloat.is_empty():
 		next = CocoHull.push(next) if well == null else CocoPool.round_hull(well, next)
+	if well == null:
+		next = player.world.crumpet.beside(next)
 	player.hook = next
 	line_out = player.rod_tip().distance_to(next)
 	player.tension = fight.tension

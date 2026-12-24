@@ -215,6 +215,7 @@ static func _static_init() -> void:
 	NightCards.install(LIST)                # picture cards of the night places, and their globe
 	Present.install(LIST)
 	PlayThings.install(LIST)                # instruments and a kite: src/play
+	CrumpetData.install(LIST)
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
 		TOOLS[id] = {"name": spec[0], "worn": true, "about": spec[1]}
@@ -370,7 +371,7 @@ static func _build(id: String) -> ArrayMesh:
 		return k.commit()
 	if Honey.jar(k, id) or BeeWear.item(k, id) or Larder.shape(k, id) or FindLooks.item(k, id):
 		return k.commit()
-	if CafeLooks.item(k, id):
+	if CafeLooks.item(k, id) or CrumpetModel.item(k, id):
 		return k.commit()
 	if SmoresLooks.item(k, id) or BakeLooks.item(k, id):
 		return k.commit()
