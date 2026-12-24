@@ -11,9 +11,7 @@ signal met()
 enum Mode { PATROL, STALK_FISH, WARN, CHARGE, LEAVE, VISIT }
 
 const NAME := "the big one"        # what every line calls it, until it has a name of its own
-const PARTS := 17
 const COMPANY := 11.0            # this close to a friendly one, you can breathe
-const GAP := 1.05
 const FISH_MIN_DEPTH := 20.0     # hooked shallower than this is left alone
 const FISH_GIVE_UP := 10.0       # fish reeled above this depth is safe
 const RISE_SPEED := 7.6          # a good angler can just about outrun this
@@ -40,106 +38,23 @@ var _delay := 0.0
 var _calm := 20.0                # seconds before it bothers anyone again
 var _odds := 0.4
 var _snap_left := 0.0
-var _parts: Array[Node3D] = []
-var _jaw: Node3D
-var _scary_face := Node3D.new()
-var _kind_face := Node3D.new()
+var _body := LittleBody.new()
 var _met := false
 var _eye_light := OmniLight3D.new()
-var _mats: Array[ShaderMaterial] = []
-var _rumble := 0.0
 
 
 func _ready() -> void:
-	for i in PARTS:
-		var part := Node3D.new()
-		add_child(part)
-		_parts.append(part)
-		part.position = head - heading * GAP * i
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/lowpoly.gdshader")
-		_mats.append(mat)
-		if i == 0:
-			part.add_child(_scary_face)
-			part.add_child(_kind_face)
-			_build_head(_scary_face, mat)
-			_build_kind_head(_kind_face, mat)
-			_eye_light.reparent.call_deferred(part, false)
-		else:
-			_build_part(part, mat, i)
-
-
-func _mesh(kit: MeshKit, mat: Material, parent: Node3D) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = kit.commit()
-	mi.material_override = mat
-	parent.add_child(mi)
-
-
-func _build_kind_head(part: Node3D, mat: Material) -> void:
-	var skin := MeshKit.glow(Color("bfe9df"), 0.07)
-	var belly := MeshKit.glow(Color("fff6e2"), 0.08)
-	var kit := MeshKit.new()
-	kit.loft([[-1.75, 0.4, 0.55, 0.0], [-1.35, 0.72, 0.92, 0.08], [-0.6, 0.95, 1.08, 0.15], [0.6, 0.9, 0.88, 0.08]], 10, skin, belly)
-	kit.blob(Vector3(0, -0.12, -1.6), Vector3(0.62, 0.34, 0.42), belly, 5, 8)
-	for s: float in [-1.0, 1.0]:
-		kit.blob(Vector3(0.78 * s, 0.42, -1.08), Vector3(0.27, 0.32, 0.27), Color("fffaf0"), 5, 8)
-		kit.blob(Vector3(0.9 * s, 0.42, -1.2), Vector3(0.17, 0.23, 0.17), Color("2a2f52"), 5, 8)
-		kit.box(Vector3(0.99 * s, 0.53, -1.3), Vector3(0.07, 0.09, 0.07), MeshKit.glow(Color.WHITE, 0.8))
-		kit.blob(Vector3(0.7 * s, -0.02, -1.5), Vector3(0.15, 0.08, 0.1), Color("f6a9b4"), 4, 6)
-		kit.fin(Vector3(0.5 * s, -0.1, -1.7), Vector3(1.5 * s, -0.5, -1.5), Vector3(0.52 * s, -0.2, -1.62), belly.darkened(0.1))
-		kit.fin(Vector3(0.6 * s, 0.75, -0.6), Vector3(1.1 * s, 1.35, -0.2), Vector3(0.6 * s, 0.75, -0.1), Color("f3b27a"))
-		# A small smile.
-		for i in 3:
-			kit.box(Vector3((0.1 + i * 0.13) * s, -0.25 + i * i * 0.035, -2.0 + i * 0.045), Vector3(0.15, 0.035, 0.04), Color("7a5a66"))
-	kit.rod(Vector3(0, 0.8, -1.2), Vector3(0, 1.5, -1.7), 0.05, 0.03, 5, skin.darkened(0.15))
-	kit.blob(Vector3(0, 1.6, -1.78), Vector3.ONE * 0.18, MeshKit.glow(Color("ffd98a"), 1.0), 5, 7)
-	_mesh(kit, mat, part)
-
-
-func _build_head(part: Node3D, mat: Material) -> void:
-	var skin := Color("a9a3b0")
-	var dark := Color("4a3f57")
-	var kit := MeshKit.new()
-	kit.loft([[-2.3, 0.22, 0.5, 0.1], [-1.5, 0.5, 0.85, 0.2], [-0.5, 0.8, 1.0, 0.25], [0.6, 0.85, 0.85, 0.1]], 8, skin, dark)
-	for i in 7:
-		var a := -0.9 + i * 0.3
-		var p := Vector3(sin(a) * 0.72, 0.05, -1.45 - cos(a) * 0.75)
-		kit.rod(p, p + Vector3(0, -0.5 - 0.15 * (i % 2), -0.08), 0.07, 0.01, 4, Color("efe9d2"))
-	# Blind, but a row of little lights where eyes should be.
-	for s: float in [-1.0, 1.0]:
-		for i in 4:
-			kit.box(Vector3((0.62 + i * 0.1) * s, 0.55 - i * 0.02, -1.5 + i * 0.36), Vector3(0.14, 0.14, 0.14), MeshKit.glow(Color("ff6f4d"), 1.0))
-	_mesh(kit, mat, part)
-	_jaw = Node3D.new()
-	_jaw.position = Vector3(0, -0.2, 0.0)
-	part.add_child(_jaw)
-	var low := MeshKit.new()
-	low.loft([[-2.2, 0.1, 0.4, 0], [-1.3, 0.2, 0.72, -0.08], [0.1, 0.35, 0.8, -0.1]], 7, dark, skin)
-	for i in 6:
-		var a := -0.8 + i * 0.32
-		var p := Vector3(sin(a) * 0.6, 0.05, -1.35 - cos(a) * 0.75)
-		low.rod(p, p + Vector3(0, 0.5, -0.05), 0.06, 0.01, 4, Color("efe9d2"))
-	_mesh(low, mat, _jaw)
+	add_child(_body)
+	_body.setup("deep", 4.0)
+	_body.position = head
+	_body.straighten()
 	_eye_light.light_color = Color("ff7a55")
 	_eye_light.omni_range = 12.0
-	_eye_light.position = Vector3(0, 1.2, -3.2)
-	part.add_child(_eye_light)
-
-
-func _build_part(part: Node3D, mat: Material, i: int) -> void:
-	var t := float(i) / PARTS
-	var r := lerpf(0.95, 0.12, pow(t, 1.4))
-	var r2 := lerpf(0.95, 0.12, pow((i + 1.0) / PARTS, 1.4))
-	var skin := Color("a9a3b0") if i % 2 else Color("948c9f")
-	var kit := MeshKit.new()
-	kit.loft([[-0.62, r, r * 0.85, 0], [0.62, r2, r2 * 0.85, 0]], 8, skin, Color("4a3f57"))
-	kit.fin(Vector3(0, r * 0.9, -0.5), Vector3(0, r * 0.9 + 0.75 * (1.0 - t * 0.6), 0.35), Vector3(0, r2 * 0.9, 0.55), Color("6b4a66"))
-	for s: float in [-1.0, 1.0]:
-		kit.box(Vector3(r * 0.84 * s, 0.1, 0), Vector3(0.12, 0.16, 0.26), MeshKit.glow(Color("ff8a4a"), 1.0))
-	if i == PARTS - 1:
-		kit.fin(Vector3(0, 0, 0.5), Vector3(0, 1.1, 2.2), Vector3(0, -1.1, 2.2), Color("6b4a66"))
-	_mesh(kit, mat, part)
+	_eye_light.position = Vector3(0, 1.4, -4.4)
+	_eye_light.light_cull_mask = ~LittleBody.LAYER
+	for mi: VisualInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		mi.layers = LittleBody.LAYER
+	_body.add_child(_eye_light)
 
 
 ## The name where a line begins with it.
@@ -150,10 +65,8 @@ static func name_first() -> String:
 ## Friend or not, it's the same animal in a different light.
 func _dress() -> void:
 	var scary := Rules.on("scary")
-	_scary_face.visible = scary
-	_kind_face.visible = not scary
-	for m in _mats:
-		m.set_shader_parameter("tint", Color.WHITE if scary else Color("c9f5ea"))
+	_body.fierce = 1.0 if scary else 0.0
+	_body.flare = 1.0 if scary else 0.8
 	_eye_light.light_color = Color("ff7a55") if scary else Color("ffe2a8")
 	_eye_light.omni_range = 12.0 if scary else 17.0
 
@@ -357,34 +270,20 @@ func _process(delta: float) -> void:
 	var scary := Rules.on("scary")
 	var hunting := mode in [Mode.STALK_FISH, Mode.WARN, Mode.CHARGE, Mode.VISIT]
 	awake = move_toward(awake, 1.0 if hunting else (0.12 if scary else 0.45), delta * (1.2 if hunting else 0.3))
-	var h := _parts[0]
-	h.position = h.position.lerp(net_head, 1.0 - exp(-12.0 * delta))
+	_body.position = _body.position.lerp(net_head, 1.0 - exp(-12.0 * delta))
 	if heading.length() > 0.1 and absf(heading.y) < 0.99:
-		h.basis = h.basis.orthonormalized().slerp(Basis.looking_at(heading), 1.0 - exp(-6.0 * delta))
-	var t := Time.get_ticks_msec() * 0.001
-	for i in range(1, PARTS):
-		var lead := _parts[i - 1].position
-		if i == 1:
-			lead += h.basis.z * 0.05
-		var part := _parts[i]
-		var off := part.position - lead
-		# A slow ripple runs down the body so it never looks like a stick.
-		off += h.basis.x * sin(t * 2.2 - i * 0.55) * 0.02 * i * minf(delta * 60.0, 2.0)
-		if off.length() < 0.01:
-			off = Vector3.BACK
-		part.position = lead + off.normalized() * GAP
-		var dir := (lead - part.position).normalized()
-		if absf(dir.y) < 0.99:
-			part.basis = Basis.looking_at(dir)
+		_body.basis = _body.basis.orthonormalized().slerp(Basis.looking_at(heading), 1.0 - exp(-6.0 * delta))
+	_body.follow(delta)
 	var gape := 0.0
 	if mode == Mode.CHARGE or mode == Mode.STALK_FISH:
-		gape = 0.75
+		gape = 1.0
 	elif mode == Mode.WARN:
-		gape = 0.4 + 0.15 * sin(t * 7.0)
-	_jaw.rotation.x = lerp_angle(_jaw.rotation.x, -gape, 1.0 - exp(-5.0 * delta))
-	for i in PARTS:
-		var pulse := 0.65 + 0.35 * sin(t * 5.0 - i * 0.7)
-		_mats[i].set_shader_parameter("glow_strength", (0.4 + 7.0 * awake * pulse) if scary else 1.0 + 2.6 * awake * pulse)
+		gape = 0.5 + 0.2 * sin(Time.get_ticks_msec() * 0.007)
+	_body.gape = lerpf(_body.gape, gape, 1.0 - exp(-5.0 * delta))
+	_body.awake = (0.35 + 1.3 * awake) if scary else 0.25 + 0.9 * awake
+	_body.ember = (0.04 + 0.05 * awake) if scary else 0.14 + 0.20 * awake
+	_body.pace = 0.75 if mode in [Mode.STALK_FISH, Mode.CHARGE] else 0.35
+	_body.purring = move_toward(_body.purring, 1.0 if mode == Mode.VISIT and not scary else 0.0, delta * 0.4)
 	_eye_light.light_energy = 3.0 * awake
 
 
