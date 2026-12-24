@@ -6,7 +6,7 @@ const PIER := Vector3(0.0, Scenery.DECK, -52.0)
 const HAZEL := 2
 const MOSS := 3
 const SCENES := ["site_top", "papers", "patterns", "box", "own_box", "page", "own_present", "set_down", "tag", "hand_over", "unwrap", "unwrap_near", "own_unwrap", "neighbour", "tree", "tree_night", "tree_things",
-	"records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow", "willow_gifts", "coco", "coco_open", "coco_eyes", "coco_chair", "coco_lights"]
+	"small", "records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow", "willow_gifts", "coco", "coco_open", "coco_eyes", "coco_chair", "coco_lights"]
 
 var folder := ""
 var only := ""
@@ -367,6 +367,23 @@ func _tree_night() -> void:
 func _alone(kind: String, data := {}) -> void:
 	_outside()
 	world.base.load_state([_piece(1, kind, PIER, 0.0, data)])
+
+
+## The ornaments somebody made at a bench.
+func _small() -> void:
+	_outside()
+	var row := ["pot", "vase", "plush", "moon_lamp", "candle", "figurine"]
+	var rows := []
+	for i in row.size():
+		rows.append(_piece(i + 1, row[i], PIER + Vector3(-0.80 + i * 0.32 + 0.16 * float(i > 2), 0, 0.22 * float(i % 2)), -0.25 if row[i] == "plush" else 0.0, {"flower": "tulip"} if row[i] == "pot" else ({"flower": "poppy"} if row[i] == "vase" else {})))
+	world.base.load_state(rows)
+	_beside(PIER + Vector3(0.0, 0.75, 1.55), PIER + Vector3(0, 0.20, 0), 46.0)
+	await wait(0.6)
+	await _snap("small")
+	world.base.load_state([_piece(1, "plush", PIER, PI), _piece(2, "vase", PIER + Vector3(0.42, 0, 0)), _piece(3, "candle", PIER + Vector3(-0.36, 0, 0))])
+	_beside(PIER + Vector3(0.12, 0.42, 0.95), PIER + Vector3(0, 0.24, 0), 46.0)
+	await wait(0.4)
+	await _snap("small_close")
 
 
 func _records() -> void:

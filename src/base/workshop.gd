@@ -156,22 +156,6 @@ static func build(k: MeshKit, kind: String) -> bool:
 			k.box(Vector3(-0.42, 0.84, 0.1), Vector3(0.42, 0.05, 0.4), Color("a07fd8"), Basis(Vector3.UP, 0.2))
 			k.box(Vector3(-0.42, 0.89, 0.1), Vector3(0.36, 0.04, 0.34), Color("f7c23a"), Basis(Vector3.UP, 0.1))
 		# ------- made things
-		"pot":
-			k.rod(Vector3.ZERO, Vector3(0, 0.22, 0), 0.12, 0.17, 9, Color("d98850"))
-			k.rod(Vector3(0, 0.2, 0), Vector3(0, 0.27, 0), 0.19, 0.19, 9, Color("e39a63"))
-			k.rod(Vector3(0, 0.25, 0), Vector3(0, 0.272, 0), 0.16, 0.16, 9, Color("5e4230"))
-		"vase":
-			k.rod(Vector3.ZERO, Vector3(0, 0.14, 0), 0.08, 0.14, 9, Color("4fa3a5"))
-			k.rod(Vector3(0, 0.14, 0), Vector3(0, 0.26, 0), 0.14, 0.06, 9, Color("5cb3b5"))
-			k.rod(Vector3(0, 0.26, 0), Vector3(0, 0.34, 0), 0.06, 0.09, 9, CREAM)
-		"moon_lamp":
-			k.rod(Vector3.ZERO, Vector3(0, 0.1, 0), 0.16, 0.1, 8, wood)
-			k.blob(Vector3(0, 0.36, 0), Vector3.ONE * 0.28, MeshKit.glow(Color("fff0c8"), 0.75), 7, 11)
-			for p: Vector3 in [Vector3(0.14, 0.46, 0.2), Vector3(-0.12, 0.3, 0.24), Vector3(0.22, 0.28, -0.1), Vector3(-0.2, 0.46, -0.1)]:
-				k.blob(p, Vector3.ONE * 0.06, MeshKit.glow(Color("e3cf9c"), 0.5), 4, 6)
-		"figurine":
-			k.rod(Vector3.ZERO, Vector3(0, 0.06, 0), 0.2, 0.18, 10, dark)
-			k.rod(Vector3(0, 0.06, 0), Vector3(0, 0.2, 0), 0.015, 0.015, 4, METAL)
 		"fence":
 			# Round-headed slats, a touch higher in turns, and two soft rails behind them.
 			for i in 8:
@@ -181,12 +165,6 @@ static func build(k: MeshKit, kind: String) -> bool:
 				k.blob(Vector3(x, tall - 0.012, 0), Vector3(0.113, 0.125, 0.037), CREAM, 7, 14)
 			for y: float in [0.28, 0.64]:
 				_soft(k, Vector3(0, y, -0.055), Vector3(3.0, 0.1, 0.06), 0.027, CREAM.darkened(0.06))
-		"candle":
-			k.rod(Vector3.ZERO, Vector3(0, 0.04, 0), 0.13, 0.11, 9, wood)
-			k.rod(Vector3(0, 0.04, 0), Vector3(0, 0.12, 0), 0.04, 0.06, 7, wood)
-			k.rod(Vector3(0, 0.12, 0), Vector3(0, 0.18, 0), 0.07, 0.05, 7, pale)
-			k.rod(Vector3(0, 0.18, 0), Vector3(0, 0.36, 0), 0.04, 0.035, 7, CREAM)
-			k.rod(Vector3(0, 0.37, 0), Vector3(0, 0.49, 0), 0.03, 0.0, 5, MeshKit.glow(Color("ffd25e"), 1.0))
 		"rug":
 			_rug(k)
 		"bunting":
@@ -202,20 +180,6 @@ static func build(k: MeshKit, kind: String) -> bool:
 				var mid := (last + p) * 0.5
 				k.cloth(last + Vector3(0.03, 0, 0), mid - Vector3(0, 0.3, 0), p - Vector3(0.03, 0, 0), Vector3(0, 0.10, 0.32), i, [Color("e2604f"), Color("f7c23a"), Color("4fa3a5"), PINK, CREAM][i % 5])
 				last = p
-		"plush":
-			var fur := Color("c98a55")
-			k.blob(Vector3(0, 0.16, 0), Vector3(0.15, 0.16, 0.14), fur, 5, 8)
-			k.blob(Vector3(0, 0.15, -0.06), Vector3(0.1, 0.11, 0.1), CREAM, 4, 7)
-			k.blob(Vector3(0, 0.38, -0.01), Vector3(0.16, 0.14, 0.14), fur, 5, 8)
-			k.blob(Vector3(0, 0.34, -0.12), Vector3(0.08, 0.055, 0.06), CREAM, 4, 6)
-			k.box(Vector3(0, 0.365, -0.185), Vector3(0.04, 0.03, 0.02), Color("2a2233"))
-			for s: float in [-1.0, 1.0]:
-				k.blob(Vector3(0.12 * s, 0.49, 0), Vector3(0.05, 0.05, 0.03), fur, 4, 6)
-				k.box(Vector3(0.065 * s, 0.41, -0.135), Vector3(0.03, 0.04, 0.02), Color("2a2233"))
-				k.blob(Vector3(0.13 * s, 0.04, -0.12), Vector3(0.06, 0.05, 0.08), fur, 4, 6)
-				k.blob(Vector3(0.16 * s, 0.2, -0.05), Vector3(0.045, 0.09, 0.05), fur, 4, 6)
-			k.fin(Vector3(-0.07, 0.28, -0.11), Vector3(0.0, 0.25, -0.14), Vector3(-0.07, 0.22, -0.11), Color("e2604f"))
-			k.fin(Vector3(0.07, 0.28, -0.11), Vector3(0.0, 0.25, -0.14), Vector3(0.07, 0.22, -0.11), Color("e2604f"))
 		"sprinkler", "sprinkler_post", "sprinkler_head":
 			if kind != "sprinkler_head":
 				k.rod(Vector3(0, 0.03, 0), Vector3(0, 0.59, 0), 0.045, 0.038, 7, copper)
@@ -266,7 +230,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 				k.blob(at, Vector3(0.15, 0.12, 0.14), Color("6ba843").darkened(0.08 * (i % 3)), 3, 5)
 				k.blob(at + Vector3(sin(i * 1.9) * 0.1, 0.05, cos(i * 2.9) * 0.13), Vector3.ONE * 0.07, [PINK, CREAM, Color("e2604f"), Color("a07fd8")][i % 4], 3, 6)
 		_:
-			return false
+			return SmallLooks.build(k, kind)
 	return true
 
 

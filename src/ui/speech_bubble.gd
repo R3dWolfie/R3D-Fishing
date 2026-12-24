@@ -14,6 +14,9 @@ var above: Node3D                 # the speaker; the bubble sits `lift` metres o
 var lift := 2.4
 var text := "":
 	set(value):
+		if text.is_empty() and not value.is_empty():
+			_began = Time.get_ticks_msec()
+			_up = 0.0
 		text = value
 		_show_words()
 var whole := "":                  # the full page: the bubble takes its size from it at once
@@ -27,6 +30,8 @@ var _words: Label
 var _tail: Control
 var _blocked := false
 var _look_left := 0.0
+var _began := 0                   # who spoke first keeps the place over their head
+var _up := 0.0                    # and whoever talks into it goes above, this far
 
 
 static func make(over: Node3D, height: float) -> SpeechBubble:
@@ -62,7 +67,7 @@ func _ready() -> void:
 	_tail = Control.new()
 	_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tail.draw.connect(func() -> void:
-		var points := PackedVector2Array([Vector2(-11, -4), Vector2(11, -4), Vector2(0, 11)])
+		var points := PackedVector2Array([Vector2(-11, -4), Vector2(11, -4), Vector2(0, 11.0 + _up / maxf(scale.y, 0.1))])
 		_tail.draw_colored_polygon(points, PAPER)
 		_tail.draw_polyline(PackedVector2Array([points[0], points[2], points[1]]), RIM, 4.0))
 	add_child(_tail)
@@ -119,8 +124,34 @@ func _process(delta: float) -> void:
 	_panel.size = _panel.get_combined_minimum_size()
 	var box := _panel.size
 	_panel.position = Vector2(-box.x * 0.5, -box.y - 9.0)
-	_tail.position = Vector2(0, -12.0)
 	scale = Vector2.ONE * shrink
 	# Somebody right next to us: keep the bubble on the screen, under the top edge and the compass.
-	spot.y = maxf(spot.y, (box.y + 18.0) * shrink + (56.0 if Settings.now.compass else 0.0))
-	position = spot.round()
+	var top := (box.y + 18.0) * shrink + (56.0 if Settings.now.compass else 0.0)
+	spot.y = maxf(spot.y, top)
+	var up := minf(_make_room(Rect2(spot + _panel.position * shrink, box * shrink)), spot.y - top)
+	if absf(up - _up) > 0.5:
+		_up = lerpf(_up, up, 1.0 - exp(-14.0 * delta))
+		_tail.queue_redraw()
+	z_index = -1 if _up > 1.0 else 0          # its tail runs down behind the other one
+	_tail.position = Vector2(0, -12.0)
+	position = (spot - Vector2(0, _up)).round()
+
+
+## How far up this bubble has to go so that it covers nobody who spoke before.
+func _make_room(mine: Rect2) -> float:
+	var up := 0.0
+	for again in 3:
+		var moved := false
+		for other: Node in _layer.get_children():
+			if other == self or not other is SpeechBubble or not other.visible or other.text.is_empty() or other.modulate.a < 0.05 \
+					or other._began > _began or other._began == _began and other.get_index() > get_index():
+				continue
+			var theirs := Rect2(other.position + other._panel.position * other.scale, other._panel.size * other.scale).grow(3.0)
+			var here := Rect2(mine.position - Vector2(0, up), mine.size)
+			if here.intersects(theirs):
+				up += here.end.y - theirs.position.y + 2.0
+				moved = true
+		if not moved:
+			break
+	return up
+

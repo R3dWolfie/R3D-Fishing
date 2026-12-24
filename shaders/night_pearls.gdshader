@@ -53,7 +53,7 @@ void vertex() {
 	float least = away * 0.0036;                      // never less than a speck on screen, only fainter
 	float shown = max(size, least);
 	strong = on * pow(min(1.0, size / shown), 1.15) * through_haze(away) * (0.62 + 0.22 * sin(wave_time * 2.1 + own.y * 60.0)) * (own.x > 0.95 ? 0.55 : 1.0);
-	strong *= (1.0 + 3.0 * answer(at)) * mix(1.0, 0.75, afloat) * outside(at);
+	strong *= (1.0 + 3.0 * answer(at)) * mix(1.0, 0.75, afloat) * outside(at) * through_water(at, CAMERA_POSITION_WORLD);
 	seen.xy += VERTEX.xy * shown * 3.4 * (on > 0.001 ? 1.0 : 0.0);
 	VERTEX = seen;
 	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);

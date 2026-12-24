@@ -40,3 +40,10 @@ float outside(vec3 at) {
 float through_haze(float away) {
 	return exp(-away * 0.024);
 }
+
+// Seen from a pier or a boat: the more water lies between, the less gets through. Without it
+// the sea floor, too dark to see from up there, cuts a hard edge into whatever glows behind it.
+float through_water(vec3 at, vec3 eye) {
+	float deep = max(0.0, -at.y);
+	return eye.y < 0.0 ? 1.0 : exp(-distance(at, eye) * deep / max(0.3, eye.y + deep) * 0.15);
+}
