@@ -35,7 +35,7 @@ func _ready() -> void:
 			await _stock_guest()
 		_:
 			Net.play_solo()
-			for part: String in ["things", "words", "spots", "fisher", "trouble", "two", "pool", "keeps", "board", "circle", "till", "market", "market_day", "beach", "market_trade", "together", "day", "helped"]:
+			for part: String in ["things", "words", "spots", "fisher", "trouble", "two", "pool", "keeps", "board", "party", "circle", "till", "market", "market_day", "beach", "market_trade", "together", "day", "helped"]:
 				if _part == part or _part.is_empty() and not part in ["day", "helped"]:
 					print("-- ", part)
 					await call("_s_" + part)
@@ -628,6 +628,28 @@ func _s_board() -> void:
 
 
 ## Nothing is paid twice, whichever way it's carried.
+## Somebody has booked an evening: what the party needs goes up before the kitchen's own notes.
+func _s_party() -> void:
+	await _open(["garden_soup", "salt_sprat"], 0.3)
+	_fill({})
+	await _put_board()
+	var rec: Dictionary = cafe.places[at.sign]
+	rec.served = 5
+	check(await until(func() -> bool: return rec.get("wanted", []).size() == StockData.NOTES, 6.0), "the kitchen's own notes fill the board (%s)" % [rec.get("wanted", [])])
+	check(StockBoard.note(rec, "crab").is_empty(), "and no crab among them")
+	cafe.party.now = {"who": "gus", "tale": "gus", "kind": "birthday", "title": "Aunt Ottilie's birthday", "place": at.sign, "size": 8, "mains": ["crab_cakes", "garden_soup"], "day": Clock.day() + 2, "stage": "booked", "by": {}, "moved": false}
+	cafe.party._tell()
+	check(await until(func() -> bool: return not StockBoard.note(rec, "crab").is_empty(), 6.0), "a booked party writes its crab on it (%s)" % [rec.wanted])
+	check(rec.wanted.size() <= StockData.NOTES, "four notes at most")
+	_fill({"crab": 20})
+	check(await until(func() -> bool: return StockBoard.note(rec, "crab").is_empty(), 6.0), "enough crab, and the note comes down")
+	_fill({})
+	cafe.party.now = {}
+	cafe.party._tell()
+	await wait(3.0)
+	check(StockBoard.note(rec, "crab").is_empty(), "no party, no crab")
+
+
 func _s_circle() -> void:
 	await _open(["tide_skewers", "salt_sprat"], 0.3)
 	_fill({"shrimp": 9, "tomato": 4, "sea_salt": 9, "chopped_sprat": 9})

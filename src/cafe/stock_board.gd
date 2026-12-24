@@ -79,6 +79,9 @@ func _write(id: int, rec: Dictionary, s: CafeSite) -> void:
 			off.erase(one)
 	var short := {}
 	var order := StockNeeds.short(rec.menu, StockNeeds.stock(s)) if rec.open or int(rec.served) > 0 else []
+	var party := StockNeeds.booked(stock.cafe.party, id)
+	var for_party := party.map(func(row: Dictionary) -> String: return row.id)
+	order = party + order.filter(func(row: Dictionary) -> bool: return not row.id in for_party)
 	for row: Dictionary in order:
 		short[row.id] = row
 	for row: Dictionary in list.duplicate():
@@ -88,6 +91,16 @@ func _write(id: int, rec: Dictionary, s: CafeSite) -> void:
 			row.n = short[row.id].n
 		else:
 			list.erase(row)
+	# A party's notes take the place of the kitchen's own when the board is full.
+	for one: String in for_party:
+		if off.has(one) or not note(rec, one).is_empty() or list.size() < StockData.NOTES:
+			continue
+		var spare := list.filter(func(row: Dictionary) -> bool: return String(row.by).is_empty() and not row.id in for_party)
+		if spare.is_empty():
+			break
+		list.erase(spare[-1])
+		list.append({"id": one, "n": short[one].n, "by": "", "name": ""})
+		_news.get_or_add(id, {})[one] = true
 	for row: Dictionary in order:
 		if list.size() >= StockData.NOTES:
 			break

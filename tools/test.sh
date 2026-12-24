@@ -140,7 +140,7 @@ if [ "$name" = stock ]; then
 	bad=0
 	logs=
 	if [ "${1:-}" != --coop ]; then
-		for part in things words spots fisher trouble two pool keeps board circle till market market_day beach market_trade together; do
+		for part in things words spots fisher trouble two pool keeps board party circle till market market_day beach market_trade together; do
 			log=$part; part=--part=$part; logs="$logs $log"
 			run_stock solo --fixed-fps 60 || bad=1
 		done

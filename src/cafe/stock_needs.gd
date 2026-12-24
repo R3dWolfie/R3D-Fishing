@@ -74,6 +74,18 @@ static func short(menu: Array, have: Dictionary) -> Array:
 	return out
 
 
+## What a booked party still needs, as rows like short()'s. They go on the board first.
+static func booked(party: CafeParty, sign_id: int) -> Array:
+	var out: Array = []
+	var things: Dictionary = party.needs(sign_id).things
+	for raw: String in things:
+		var id := Baking.ANY_FISH if raw == "fish:any" else Honey.plain(raw)
+		if countable(id):
+			out.append({"id": id, "n": mini(int(things[raw]), StockData.NOTE_MOST), "have": 0})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.n > b.n if a.n != b.n else a.id < b.id)
+	return out
+
+
 ## One line about the kitchen for the sign. "" when there's no chest or icebox to look into.
 static func line(menu: Array, s: CafeSite) -> String:
 	if s == null or menu.is_empty() or stores(s).is_empty() or likes(menu).is_empty():
