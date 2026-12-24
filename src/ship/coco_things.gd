@@ -9,6 +9,7 @@ extends Node
 const BEDS := ["planter", GrowShelf.KIND]
 const POTS := ["pot", "vase"]
 const COOKS := ["stove", "chopping_board"] + Baking.HAND_PIECES
+const GLASSES := [DeepData.LAMP, NightGlobe.KIND]     # drawn with glass and lights of their own
 const COALS := 0.9                             # a fire lit with E is for the cold paws, not for the pan
 const TICK := 0.5
 const TAP := Vector3(-1.93, -0.34, 2.86)       # coconut water, from the white wall
@@ -38,7 +39,7 @@ static func lives(kind: String) -> bool:
 
 ## Which of them live in the room of this ship.
 static func lives_in(plan: ShipRoom, kind: String) -> bool:
-	if kind in COOKS:
+	if kind in COOKS or kind in GLASSES:
 		return true
 	return lives(kind) if plan.round else kind in CafeData.KINDS
 
@@ -164,6 +165,10 @@ func _furnish(base: Base, p: Base.Piece) -> void:
 		solid.set_meta("deck_pick", true)
 		p.node.add_child(solid)
 		return
+	elif p.kind == DeepData.LAMP:
+		DeepLooks.furnish(base, p, p.node, solid)
+	elif p.kind == NightGlobe.KIND:
+		NightCards.furnish(base, p, p.node, solid)
 	else:
 		PowerLooks.furnish(base, p, p.node)
 	solid.free()
@@ -195,7 +200,7 @@ func _dress(p: Base.Piece) -> void:
 
 ## The part of it the cabin draws together with the other furniture, or null.
 static func still(kind: String) -> Mesh:
-	return null if SeaPower.PIECES.has(kind) or kind in COOKS or kind in CafeData.KINDS else Pieces.plain(kind)
+	return null if SeaPower.PIECES.has(kind) or kind in COOKS or kind in GLASSES or kind in CafeData.KINDS else Pieces.plain(kind)
 
 
 # ------------------------------------------------------------------ light and music
@@ -210,6 +215,9 @@ func served(p: Base.Piece) -> bool:
 func _light(ship: Ship) -> void:
 	var lit := ship.cabin._lights.size()
 	for p: Base.Piece in _made.get(ship.id, {}).values():
+		if p.kind == DeepData.LAMP:
+			lit += 1
+			p.parts.light.visible = lit <= Cabin.MOST_LIGHTS
 		if not p.kind in CocoSparks.WORKS:
 			continue
 		var runs := served(p)
@@ -226,9 +234,12 @@ func _light(ship: Ship) -> void:
 
 func _process(delta: float) -> void:
 	_look_left -= delta
-	if _look_left > 0.0 or _made.is_empty():
+	if _look_left > 0.0:
 		return
 	_look_left = 0.25
+	CabinMoves.tick(yard)
+	if _made.is_empty():
+		return
 	var camera := get_viewport().get_camera_3d()
 	for id: int in _made.keys():
 		var ship: Ship = yard.ships.get(id)
@@ -358,6 +369,8 @@ func use(h: Hands, ship: Ship, room: Cabin.Room, hit: Array) -> bool:
 	var info: String = Pieces.LIST[p.kind].name
 	if p.kind in COOKS:
 		return _cook(h, ship, room, p, hit)
+	if p.kind in GLASSES:
+		return false                         # only to look at
 	if p.kind in CafeData.KINDS:
 		h._piece_hit = hit[2] if hit.size() > 2 else {"position": who.eye() + who.look_basis() * Vector3.FORWARD * float(hit[1])}
 		if p.kind == CafeData.ICEBOX:

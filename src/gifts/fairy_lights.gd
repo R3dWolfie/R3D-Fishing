@@ -55,21 +55,28 @@ static func bulbs(to: Vector3) -> int:
 static func lights(s: Soft, to: Vector3, kind: int) -> void:
 	var along := atan2(-to.z, to.x) if Vector2(to.x, to.z).length() > 0.05 else 0.0
 	for i in bulbs(to):
-		var at := point(to, (i + 0.5) / bulbs(to)) - Vector3.UP * 0.034
-		var c: Color = (FISH if kind == 2 else TONES)[i % 4]
+		bulb(s, point(to, (i + 0.5) / bulbs(to)) - Vector3.UP * 0.034, along, i, kind)
+
+
+## One of them, hanging from `at`. `out` for a mesh that knows nothing about light.
+static func bulb(s: Soft, at: Vector3, along: float, i: int, kind: int, out := false) -> void:
+	var c: Color = (FISH if kind == 2 else TONES)[i % 4]
+	if out:
+		c = c.lerp(Color("cfc7b4"), 0.45)
+	else:
 		c.a = fposmod(i * 0.618, 1.0)
-		var turn := Basis(Vector3.UP, along + 0.16 * sin(i * 2.3))
-		match kind:
-			1:
-				for side: float in [-1.0, 1.0]:
-					s.star(at + Vector3(0, -0.052, 0) + turn.z * side * 0.004, 0.052, c, turn * Basis(Vector3.UP, 0.0 if side < 0.0 else PI))
-			2:
-				var nose := 1.0 if i % 2 else -1.0
-				s.ball(at + Vector3(0, -0.042, 0), Vector3(0.050, 0.036, 0.026), c, turn, 7)
-				for up: float in [-1.0, 1.0]:
-					s.drop(at + Vector3(0, -0.042, 0) + turn * Vector3(-nose * 0.078, up * 0.024, 0), at + Vector3(0, -0.042, 0) + turn * Vector3(-nose * 0.036, 0, 0), 0.019, 0.011, c, false, turn.z)
-			_:
-				s.ball(at + Vector3(0, -0.032, 0), Vector3(0.032, 0.037, 0.032), c, Basis.IDENTITY, 7)
+	var turn := Basis(Vector3.UP, along + 0.16 * sin(i * 2.3))
+	match kind:
+		1:
+			for side: float in [-1.0, 1.0]:
+				s.star(at + Vector3(0, -0.052, 0) + turn.z * side * 0.004, 0.052, c, turn * Basis(Vector3.UP, 0.0 if side < 0.0 else PI))
+		2:
+			var nose := 1.0 if i % 2 else -1.0
+			s.ball(at + Vector3(0, -0.042, 0), Vector3(0.050, 0.036, 0.026), c, turn, 7)
+			for up: float in [-1.0, 1.0]:
+				s.drop(at + Vector3(0, -0.042, 0) + turn * Vector3(-nose * 0.078, up * 0.024, 0), at + Vector3(0, -0.042, 0) + turn * Vector3(-nose * 0.036, 0, 0), 0.019, 0.011, c, false, turn.z)
+		_:
+			s.ball(at + Vector3(0, -0.032, 0), Vector3(0.032, 0.037, 0.032), c, Basis.IDENTITY, 7)
 
 
 ## For the picture in the build menu.
@@ -130,6 +137,8 @@ static func dress(p: Base.Piece) -> void:
 ## Hands: the hammer is set to fairy lights.
 static func hands(h: Hands) -> void:
 	var p := h.player
+	if from.has("ship"):
+		from = {}                              # that end was on board, see ShipLights
 	h.builder._ghost.visible = false
 	var delta := p.get_physics_process_delta_time()
 	_wait -= delta

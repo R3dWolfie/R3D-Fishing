@@ -34,6 +34,10 @@ void vertex() {
 		VERTEX.yz = hinge + pose * (VERTEX.yz - hinge);
 		NORMAL.yz = pose * NORMAL.yz;
 	} else if (mode >= 4.0 && mode <= 6.0) {
+		if (mode == 4.0 && homely_motion.z > 0.5) {
+			// The fish on the clock wags its tail.
+			VERTEX.x += smoothstep(0.075, 0.0, VERTEX.y) * 0.016 * sin(homely_sky.x * 4.2);
+		}
 		float angle = -TAU * (homely_sky.y * (mode == 4.0 ? 2.0 : 24.0) + (mode == 4.0 ? 0.5 : 0.0));
 		if (mode == 6.0) {
 			angle = sin(t * PI + id * 0.11) * 0.229;

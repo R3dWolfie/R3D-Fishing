@@ -322,9 +322,11 @@ func _nights() -> void:
 	Save.pack.clear()
 	Clock.now = NightPlaces.high_at(4, 1, 0.50)
 	t.check(await t.until(func() -> bool: return nights.shy[NightPlaces.TREE] > 0.9, 6.0), "our lantern makes the snails shy")
+	t.check(float(ship._model.spark_fill.get_instance_shader_parameter("asleep")) < 0.05, "the spark glass is bright with the lantern on")
 	ship.lamp = false
 	ship.look_finished()
 	t.check(await t.until(func() -> bool: return nights.shy[NightPlaces.TREE] < 0.1, 9.0) and nights.watching() == NightPlaces.TREE, "with it off they wake, and we watch from inside")
+	t.check(await t.until(func() -> bool: return float(ship._model.spark_fill.get_instance_shader_parameter("asleep")) > 0.9, 6.0), "and the spark glass dims with the room")
 	Clock.now = NightPlaces.high_at(4, 1, NightPlaces.HIGH.x)
 	var card: String = NightCards.KIND + "tree"
 	t.check(await t.until(func() -> bool: return Save.count(card) == 1, 20.0) and me.deck.up, "whoever watches the high point from inside gets the card")
@@ -573,6 +575,37 @@ func _aside() -> void:
 	t.check(await t.until(func() -> bool: return CocoHull.out(ship.global_transform.affine_inverse() * boat.global_position, 1.2) > 1.0, 8.0) and absf(boat.global_position.y - Ocean.height(boat.global_position.x, boat.global_position.z)) < 0.2, "a boat is pushed off along the water")
 	yard.ships.erase(boat.id)
 	boat.queue_free()
+	# Between it and a rock there's nowhere to go: it's the Coconut that stops.
+	var rock := StaticBody3D.new()
+	rock.collision_layer = World.SOLID
+	var lump := CollisionShape3D.new()
+	lump.shape = BoxShape3D.new()
+	lump.shape.size = Vector3(26, 14, 4)
+	rock.add_child(lump)
+	world.add_child(rock)
+	rock.global_position = Vector3(SEA.x, -2.0, SEA.z - 14.0)
+	boat = yard._new_ship(yard._next_id, Vector3(SEA.x, 0.0, SEA.z - 10.4), PI / 2, Ship.ACORN)
+	yard._snap(ship, Vector3(SEA.x, 0.0, SEA.z), 0.0)
+	yard._clear_seat(nut, t.me().id)
+	ship.crew[0] = t.me().id
+	yard.riders[t.me().id] = ship
+	t.me().deck.sit()
+	yard._new_helm(ship)
+	await t.wait(0.4)
+	t.press("forward")
+	var close := 9.0
+	for i in 420:
+		await t.get_tree().physics_frame
+		if i > 200:
+			close = minf(close, CocoHull.out(ship.global_transform.affine_inverse() * boat.global_position, CocoAside.HALF[Ship.ACORN]))
+	t.let_go()
+	t.check(ship.global_position.z < SEA.z - 1.5 and close > 0.86, "driven at a small ship with a rock behind it, it stops against it (%.2f, %.1f m on)" % [close, SEA.z - ship.global_position.z])
+	yard._snap(ship, boat.global_position + Vector3(0.6, 0, 3.2), 0.0)
+	t.check(await t.until(func() -> bool: return CocoHull.out(ship.global_transform.affine_inverse() * boat.global_position, CocoAside.HALF[Ship.ACORN]) > 0.95, 14.0), "and one it was wedged on is free again after a while (%.2f)" % CocoHull.out(ship.global_transform.affine_inverse() * boat.global_position, CocoAside.HALF[Ship.ACORN]))
+	rock.queue_free()
+	yard.ships.erase(boat.id)
+	boat.queue_free()
+	yard._clear_seat(ship, t.me().id)
 	# Animals: put the ship right on the way of each, and follow them by.
 	for kind: String in ["manta", "turtle", "whale"]:
 		var beast: Sealife.Beast = world.sealife.beasts.filter(func(b: Sealife.Beast) -> bool: return b.kind == kind and b.installed())[0]

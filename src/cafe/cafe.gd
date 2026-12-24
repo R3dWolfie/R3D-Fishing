@@ -516,7 +516,7 @@ func add_up(id: int) -> void:
 func to_sea(id: int, rec: Dictionary) -> String:
 	if id < 0 or not rec.get("sea", {}).is_empty() or shells(rec) < 1 or not world.shipyard.ships.values().any(func(s: Ship) -> bool: return s.kind == Ship.WILLOW):
 		return ""
-	return "Its sign fits on the Willow too. Guests row over wherever she lies still"
+	return "You can put the sign on the Willow too. Guests row over when she lies still"
 
 
 ## Something to look forward to. Help is only talked about once there's enough to do.

@@ -321,9 +321,9 @@ func at_sea(id: int, rec: Dictionary) -> String:
 	if not rec.open:
 		if where.is_empty() or cafe.afloat.been(rec, where) > 0:
 			return ""
-		return "Nobody %s has tasted your cooking yet" % CafeSeafolk.place_words(where)
+		return "Nobody %s has eaten here yet" % CafeSeafolk.place_words(where)
 	if not rec.get("staff", {}).is_empty() and int(rec.today.guests) == 0:
-		return "Your helpers get seasick. They have the day off"
+		return "Your helpers get seasick. They stay ashore"
 	return ""
 
 

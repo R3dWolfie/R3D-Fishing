@@ -22,9 +22,10 @@ Take the hammer to put your things in, as at home: beds, sofas, tables, lamps, c
 
 The clay stove cooks here too, once there's wood or charcoal in it, and so do the oven, the bowl and the mill. A restaurant is something for the Willow: guests can't row down to you.
 
-The little winter tree, the cushion nest for two, the record player, the kettle, the hanging chair and the ship in a bottle fit under its round ceiling, and [presents](PRESENTS.md#on-board) can wait in there for somebody.
+The little winter tree, the cushion nest for two, the record player, the kettle, the hanging chair and the ship in a bottle fit under its round ceiling, and [presents](PRESENTS.md#on-board) can wait in there for somebody. The fish clock and the season wreath hang on the round wall, and [fairy lights](PRESENTS.md#cosy-corners) go along it or across the room.
 
 ![A home inside](coconut/home.webp)
+![In the hanging chair on the way, fairy lights along the wall](coconut/swing.webp)
 
 ## Sparks aboard
 
@@ -72,11 +73,11 @@ Steer a Hazelnut close under the stern and **E** hangs it up in the ropes there.
 | Safe to | 80 m, 130 m with a thicker shell, 200 m lined with warm stones |
 | Fittings | Eight: all but the claw, the drill, the bowl and the spark jar. See [submarines and their fittings](SUBMARINE_TOOLS.md) |
 
-Other ships slide off its husk, and rays, turtles and whales swim round it.
+Other ships slide off its husk, and rays, turtles and whales swim round it. When a small ship has a rock behind it and can't get away, the Coconut stops against it.
 
 **Ctrl** goes down, **Space** goes up, **F** lights the lantern. Let go of the wheel and it stays where it is, at any depth. Near the bottom, hold **Ctrl** and it sets itself down on its three feet. Its windows glow at night, and the compass shows where you left it, also when you come back to the world another day.
 
-By one of the places where something wakes at night, turn the lantern off: the room goes dim by itself, and you see it all through the big window.
+By one of the places where something wakes at night, turn the lantern off: the room and the spark glass go dim by themselves, and you see it all through the big window.
 
 ![Slow Fireworks from inside](coconut/fireworks.webp)
 ![Parked on the sea floor at night](coconut/night.webp)

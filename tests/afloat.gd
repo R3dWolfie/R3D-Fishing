@@ -1,9 +1,11 @@
 extends Bot
 ## tools/test.sh afloat: the restaurant on the Willow. Alone: setting it up with the hammer, an evening
 ## in the bay, sailing off with guests aboard, one out at sea, one off an island, the bell at home,
-## the sign ashore and aboard and back, saving in between. Then a host and a guest. --part=name runs one.
+## the sign ashore and aboard and back, saving in between. What moves and hangs on board, and guests
+## who find something built in their way: afloat_living.gd. Then a host and a guest. --part=name runs one.
 
 const Fixture := preload("res://tests/afloat_fixture.gd")
+const Living := preload("res://tests/afloat_living.gd")
 const PORT := 24937
 const BAY := Vector3(-48, 0, -24)
 const OPEN := Vector3i(-1, -1, 0)
@@ -55,6 +57,10 @@ func _ready() -> void:
 				if _part == part or _part.is_empty():
 					print("-- ", part)
 					await call("_" + part)
+			for part: String in Living.PARTS:
+				if _part == part or _part.is_empty():
+					print("-- ", part)
+					await Living.new(self).run(part)
 	if Net.active:
 		Net.leave()
 	await get_tree().process_frame
@@ -782,6 +788,10 @@ func _host() -> void:
 	await _open(["crab_cakes", "garden_soup"], 100.0)
 	_rec().name = "The Slow Boat"
 	cafe.tell(sign_)
+	Ideas.grant(Ideas.for_piece(FairyLights.KIND))
+	var hem := AfloatLooks.EDGE
+	ship.cabin.add(FairyLights.KIND, OPEN, Vector3(-1.93, hem, -1.6), 0.0, {"to": Vector3(3.86, 0, 0.4), "shape": 1, "on": true})
+	yard._publish(ship)
 	check(await until(func() -> bool:
 		_rec().wait = minf(float(_rec().wait), 0.5)
 		return _on_deck().size() >= 2, 45.0), "guests are aboard before anybody joins")
@@ -795,7 +805,7 @@ func _host() -> void:
 	check(await until(func() -> bool: return _seen("served"), 40.0), "the guest serves somebody")
 	var fed := cafe.visits.values().filter(func(v: Dictionary) -> bool: return v.has("bill") or v.phase in ["enjoying", "riding"])
 	check(not fed.is_empty() and fed[0].get("server", "") != Cafe.my_key(), "and the host knows who it was")
-	ship.crew[ship.rider(1)] = 0
+	ship.crew[ship.rider(1)] = ship.crew[0]          # our friend sat down at the wheel: we change places
 	ship.crew[0] = 1
 	me().deck.sit()
 	yard._new_helm(ship)
@@ -809,6 +819,7 @@ func _host() -> void:
 	_mark("stopped")
 	check(await until(func() -> bool: return _seen("tricks"), 30.0), "the guest tries a few tricks")
 	check(_rec().open and _rec().name == "The Slow Boat", "none of them works")
+	check(_strings().size() == 2 and _strings()[1].data.shape == 2, "and the string of fish our friend hung is here too (%d)" % _strings().size())
 	_rec().open = false
 	cafe.tell(sign_)
 	for v: Dictionary in cafe.visits.values():
@@ -821,6 +832,10 @@ func _host() -> void:
 		return cafe.visits.is_empty() and cafe.boats.is_empty(), 80.0), "everybody rows home")
 	_mark("empty")
 	await until(func() -> bool: return _seen("done"), 20.0)
+
+
+func _strings() -> Array:
+	return ship.cabin.rooms.values().filter(func(r: Cabin.Room) -> bool: return r.kind == FairyLights.KIND)
 
 
 func _guest() -> void:
@@ -847,6 +862,7 @@ func _guest() -> void:
 		var actor: NeighbourActor = cafe.view.actors.get(v.id)
 		ok = ok and actor != null and actor.get_parent() == cafe.view.afloat.deck_of(ship) and absf(actor.position.x) < 2.3 and absf(actor.position.z) < 3.8
 	check(ok, "the guests stand and sit on her deck here too (%d)" % there.size())
+	check(_strings().size() == 1 and _strings()[0].data.shape == 1 and ship.cabin._bulbs.mesh != null and ship.cabin._moving.mesh == null, "and the stars over the tables glow")
 	_mark("aboard")
 	var hungry := [{}]
 	if not await until(func() -> bool:
@@ -877,6 +893,7 @@ func _guest() -> void:
 		if actor == null or actor.global_position.distance_to(ship.global_position) > 5.4:
 			print("  odd: ", v.who, " ", v.phase, " ", actor, " ", actor.position if actor != null else Vector3.ZERO, " on ", actor.get_parent().name if actor != null else "", " ship ", ship.global_position, " it ", actor.global_position if actor != null else Vector3.ZERO)
 			ok = false
+	check(ship.rider(me().id) > 0 and me().boat() == ship, "we're still on board under way")
 	check(ok and ship.global_position.distance_to(BAY) > 5.0, "under way they're still at their tables (%.0f m)" % ship.global_position.distance_to(BAY))
 	check(cafe.boats.values().any(func(b: Dictionary) -> bool: return b.phase == "parked"), "their boats come along on a rope")
 	_mark("sailed")
@@ -889,6 +906,14 @@ func _guest() -> void:
 	await wait(0.6)
 	base.kitchen.exchange(p, "serve", "guest", plate, id)
 	await wait(0.6)
+	Save.give({"rope": 2, "glass": 2, "copper": 2})
+	await _feet(Vector3(0.2, Fixture.Y, 0.6))
+	await wait(0.4)
+	var hem := AfloatLooks.EDGE
+	for row: Array in [[Vector3(-1.93, hem, 0.6), Vector3(3.86, 0, 0.3)], [Vector3(-1.93, hem + 3.0, 0.6), Vector3(3.86, 0, 0.3)]]:
+		yard.buy(ship.id, "room", Base.price(FairyLights.KIND, 0), {"kind": FairyLights.KIND, "pos": row[0], "to": row[1], "shape": 2})
+		await wait(0.6)
+	check(_strings().size() == 2 and Save.count("rope") == 1 and Save.count("glass") == 1, "a string from hem to hem hangs, one in the air comes back (%d, %s)" % [_strings().size(), said[-1] if said else ""])
 	check(Save.count(plate) == 2, "a plate nobody wants comes back, both times (%s)" % (said[-1] if said else ""))
 	yard.order(ship.id, "unroom", {"piece": -int(cafe.visits.get(id, {"key": "0:-1:0"}).key.get_slice(":", 0).to_int()) & 0xffff})
 	await wait(0.3)

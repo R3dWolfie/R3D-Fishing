@@ -84,6 +84,9 @@ static func _build(hands: Hands, ship: Ship, aimed: Cabin.Room, from: Vector3, l
 		hands.keys = ""
 		hands.prompt = "Furniture goes inside, down the hatch"
 		return false
+	if kind == CosyCorner.LIGHTS:
+		_hide()
+		return ShipLights.hands(hands, ship, aimed, from, look)
 	# The helm, a bench or the way off: E is the ship's, as on the Acorn.
 	var bench := hands._bench(ship) if not ship.has_room() else CocoHands.bench(player, ship)
 	if bench >= 0 and hands.prompt.is_empty():
@@ -156,6 +159,8 @@ static func plan(ship: Ship, kind: String, from: Vector3, look: Vector3, facing:
 				out.why = ""
 				break
 		return out
+	if ShipWalls.hangs(kind):
+		return ShipWalls.plan(cabin, kind, from, look)
 	var info: Dictionary = Pieces.LIST[kind]
 	var ground := cabin.plan.floor_y
 	var at := Vector3.INF
@@ -220,8 +225,10 @@ static func _draw(ship: Ship, kind: String) -> void:
 		local = Transform3D(Basis(Vector3.UP, Cabin.edge_yaw(_plan.slot)) * Basis.from_scale(Cabin.EDGE_LOOK), Cabin.edge_mid(_plan.slot))
 	elif kind in Cabin.TOPS:
 		local = Transform3D(Basis.from_scale(Cabin.ROOF_LOOK), Cabin.cell_mid(_plan.slot) + Vector3.UP * Cabin.TALL)
+	elif ShipWalls.hangs(kind):
+		local = ShipWalls.stand(ship.cabin.plan, kind, _plan.pos, _plan.yaw)
 	_ghost.global_transform = ship._body.global_transform * local
-	_ghost.visible = _plan.slot != Vector3i(-1, -1, 0) or not (kind in Cabin.EDGES or kind in Cabin.TOPS)
+	_ghost.visible = _plan.get("seen", true) and (_plan.slot != Vector3i(-1, -1, 0) or not (kind in Cabin.EDGES or kind in Cabin.TOPS))
 
 
 static func _hide() -> void:
@@ -237,6 +244,8 @@ static func _use(hands: Hands, ship: Ship, room: Cabin.Room) -> bool:
 	var go := Controls.tapped("interact")
 	var d := room.data
 	var info: Dictionary = Pieces.LIST[room.kind]
+	if room.kind == CosyCorner.LIGHTS:
+		return ShipLights.use(hands, ship, room, go)
 	if GiftThings.has(room.kind) and GiftThings.use_aboard(hands, ship, room, go):
 		return true
 	match room.kind:

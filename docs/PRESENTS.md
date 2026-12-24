@@ -79,7 +79,17 @@ The idea **Cosy corners** in Home costs $90 and opens eight things for rooms. No
 ![A fox in a hanging chair](presents/chair.webp)
 ![A fox and a rabbit under one blanket in the cushion nest](presents/nest.webp)
 
-When a wall or post is taken down, the lights that hung from it come down with it, into the same pack. The clock and the wreath hang on walls. The record player, the tea corner, the cushions, the bottle and the tree also go on the Willow's deck. In the Coconut there's room for the hanging chair too. A record fills the whole room there, and out in the water you only hear it right beside the husk.
+When a wall or post is taken down, the lights that hung from it come down with it, into the same pack. The clock and the wreath hang on walls.
+
+All of it goes on board too. The record turns, the kettle steams and the clocks go there as they do ashore, and what hangs keeps hanging straight when the ship leans.
+
+- **Fairy lights** hang with the same keys. On the Willow from walls, roofs, furniture, the lantern at the bow, the chimney, the rails, and the poles and edges of a restaurant's awning. In the Coconut from the round wall: between two places on the same side they follow the wall, to the other side they go straight across.
+- The **fish clock** and the **wreath** go on a wall you built on the Willow, and on the round wall of the Coconut beside the windows.
+- The **hanging chair** only fits in the Coconut.
+- A record fills the whole room of the Coconut. Out in the water you only hear it right beside the husk.
+
+![Fairy lights along the round wall of the Coconut](presents/coconut_lights.webp)
+![Fairy lights over the tables on the Willow](presents/willow_lights.webp)
 
 ![The tree, records, tea and cushions on the Willow](presents/willow.webp)
 
@@ -90,6 +100,7 @@ They count for [cosy rooms](walls/README.md#cosy-rooms): the kettle as a fire, t
 - `src/gifts/present.gd`: a wrapped present is one item, and its id is what's in it. `Present.pack()` makes one, `Present.read()` says what's inside, `Present.learn()` tells the game about one it hasn't seen.
 - `src/gifts/gifts.gd`: the host's side of setting down, opening and taking back, with tickets so nothing is lost or doubled.
 - `src/gifts/gifts_aboard.gd`: the same in the room of a ship. Places are in the ship's own space, and each present is a `Cabin.Room`.
+- `src/gifts/ship_lights.gd` hangs fairy lights on a ship, `src/ship/ship_walls.gd` the clock and the wreath, and `src/ship/cabin_moves.gd` moves what moves there.
 - `src/gifts/gift_things.gd` lists every piece of this page for `Base`, `Pieces` and `Hands`.
 - The records are made in `records()` in `tools/make_sounds.py`.
 - `tools/test.sh gifts` runs the tests alone and `flock /tmp/r3d-fishing-coop.lock tools/test.sh gifts --coop` with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh /folder gifts` takes the pictures, `gifts:tree,room` only some.

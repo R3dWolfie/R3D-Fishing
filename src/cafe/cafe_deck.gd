@@ -9,8 +9,8 @@ const BESIDE_BIG := 1.40
 const ACROSS := 1.12               # and across the bow
 const ROWS := [1, 0, 2]            # where a guest climbs over the side, amidships first
 const TWO := "Only one sign on board"
-const COCONUT := "Guests can't row down to her. The Willow is the one for guests"
-const LONG_STOVE := "It's too long for a boat. A clay stove does it all"
+const COCONUT := "Guests can't row down here. Use the Willow for guests"
+const LONG_STOVE := "It's too long for a boat. Use a clay stove"
 
 var ship: Ship
 var path := DeckPath.new()

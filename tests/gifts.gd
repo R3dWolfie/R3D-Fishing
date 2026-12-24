@@ -740,7 +740,7 @@ func _aboard() -> void:
 	ship.build_left = 0.02
 	await wait(0.6)
 	var y := WillowModel.DECK_Y
-	check(Cabin.allowed(WinterTree.KIND) == "" and Cabin.allowed(CosyCorner.TEA) == "" and Cabin.allowed(CosyCorner.RECORDS) == "" and Cabin.allowed(CosyCorner.NEST) == "" and Cabin.allowed(CosyCorner.BOTTLE) == "" and ship.cabin.fits_here(CosyCorner.CHAIR) != "" and Cabin.allowed(FairyLights.KIND) != "" and Cabin.allowed(CosyCorner.CLOCK) != "", "the tree, records, tea, cushions and a bottle go aboard, what hangs stays ashore")
+	check(Cabin.allowed(WinterTree.KIND) == "" and Cabin.allowed(CosyCorner.TEA) == "" and Cabin.allowed(CosyCorner.RECORDS) == "" and Cabin.allowed(CosyCorner.NEST) == "" and Cabin.allowed(CosyCorner.BOTTLE) == "" and ship.cabin.fits_here(CosyCorner.CHAIR) != "" and Cabin.allowed(FairyLights.KIND) == "" and Cabin.allowed(CosyCorner.CLOCK) == "" and Cabin.allowed("round_mirror") != "", "the tree, records, tea, cushions, a bottle, fairy lights and the fish clock go aboard, a hanging chair and a mirror stay ashore")
 	var tree := ship.cabin.add(WinterTree.KIND, Vector3i(-1, -1, 0), Vector3(0.4, y, 0.2), 0.0)
 	var player := ship.cabin.add(CosyCorner.RECORDS, Vector3i(-1, -1, 0), Vector3(-1.0, y, 0.2), 0.0)
 	var kettle := ship.cabin.add(CosyCorner.TEA, Vector3i(-1, -1, 0), Vector3(-0.9, y, -1.4), 0.0)

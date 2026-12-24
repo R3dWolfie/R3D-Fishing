@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // fills like one. The far side shows as the top of the glow.
 global uniform float wave_time;
 instance uniform vec4 fill_state = vec4(0.5, 0.0, 1.0, 0.0);    // how full, bottom, top, own number
+instance uniform float asleep = 0.0;                            // 1 when the room sits in the dark
 varying vec3 at;
 
 void vertex() {
@@ -33,5 +34,5 @@ void fragment() {
 		c = mix(high, vec3(1.0, 1.0, 0.86), 0.45) * 1.05;           // the surface, seen from above
 	}
 	c *= 0.75 + 0.35 * smoothstep(level - 0.10, level, at.y);
-	ALBEDO = c;
+	ALBEDO = c * mix(1.0, 0.13, asleep);
 }

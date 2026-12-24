@@ -232,8 +232,8 @@ static func own_look(kind: String) -> bool:
 	return kind in [Present.KIND, WinterTree.KIND, CosyCorner.BOTTLE]
 
 
-## What Pieces.sample leaves out: things on the tree, bulbs that glow, the record and the glass of a
-## bottle. Presents and the ship in that bottle are nodes of their own: GiftsAboard.
+## What Pieces.sample leaves out: things on the tree and the glass of a bottle. The record, the bulbs and
+## the steam are in CabinMoves. Presents and the ship in that bottle are nodes of their own: GiftsAboard.
 static func aboard(room: Cabin.Room, solid: Cabin.Merge, glass: Cabin.Merge, turn: Transform3D) -> void:
 	match room.kind:
 		CosyCorner.BOTTLE:
@@ -245,8 +245,6 @@ static func aboard(room: Cabin.Room, solid: Cabin.Merge, glass: Cabin.Merge, tur
 				if list[i] and Items.LIST.has(list[i]):
 					solid.add(WinterTree._dangling(list[i]), turn * Transform3D(Basis(Vector3.UP, WinterTree.facing(i)), WinterTree.spots()[i]))
 			solid.add(part("tree_aboard", WinterTree.whole_aboard), turn)
-		CosyCorner.RECORDS:
-			solid.add(CosyLooks.record(maxi(0, CosyCorner.playing(room.data) - 1)), turn * Transform3D(Basis.IDENTITY, Vector3(0.035, 0.231, 0.03)))
 
 
 static func use_aboard(h: Hands, ship: Ship, room: Cabin.Room, go: bool) -> bool:

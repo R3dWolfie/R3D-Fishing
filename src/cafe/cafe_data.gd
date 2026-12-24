@@ -17,7 +17,7 @@ const BELL := "cafe_bell"
 
 const PIECES := {
 	"cafe_sign": {"name": "Restaurant sign", "tab": "Home", "slot": "free", "cost": {"plank": 4}, "size": Vector3(1.30, 2.02, 0.44), "dry": true,
-		"about": "Put it by a table, ashore or on the Willow. It tells you the rest"},
+		"about": "Put it by a table, ashore or on the Willow. It says what to do next"},
 	"cafe_board": {"name": "Menu board", "tab": "Home", "slot": "free", "cost": {"plank": 3, "stone": 2}, "size": Vector3(1.22, 1.72, 0.66), "dry": true,
 		"about": "Your own menu, with prices and names. Hold a dish up to it"},
 	"cafe_pass": {"name": "The pass", "tab": "Home", "slot": "free", "cost": {"plank": 6, "copper": 3, "stone": 2}, "size": Vector3(2.24, 1.62, 0.92), "dry": true,
@@ -38,7 +38,7 @@ const EARNED := {"cafe_pass": 1, "cafe_board": 2, "cafe_lantern": 3, "cafe_tank"
 
 const IDEAS := {
 	"cafe": {"name": "A restaurant", "price": 60, "branch": "Home", "card": Vector2i(2, 3), "pieces": ["cafe_sign"],
-		"about": "Guests come by boat to eat what you cook", "tip": "Put the restaurant sign by a table. It tells you the rest"},
+		"about": "Guests come by boat to eat what you cook", "tip": "Put the restaurant sign by a table. It says what to do next"},
 	"cafe_help": {"name": "Helping paws", "price": 240, "needs": "cafe", "branch": "Home", "card": Vector2i(3, 3), "pieces": ["cafe_icebox", "long_stove", "cafe_wanted"], "recipes": ["cafe_tray", "cafe_cloth", "cafe_bell", "helper_rod", "helper_rod_long"],
 		"about": "Neighbours can work in your restaurant", "tip": "Make a serving tray and hold it out to a neighbour who lives with you"},
 }

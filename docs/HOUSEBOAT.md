@@ -35,8 +35,9 @@ Hold the hammer while you stand on the deck and pick a piece with right click, a
 - **Walls, windows, round windows, glass walls, doors, half walls and rails** go on the lines of a little grid of the boat's own, two cells across and three along.
 - **Roofs and skylights** go on top. A roof needs a wall under it, or a roof next to it that has one.
 - **Furniture** from the Home and Garden tabs stands anywhere on the boards: beds, chairs, the sofa, tables, the clay stove, lamps, rugs, bookshelves, chests, flower pots and more. Small things go on tables.
+- The **fish clock** and the **season wreath** hang on a wall, from either side. **Fairy lights** hang between any two of your things, the lantern at the bow, the chimney and the rails, with the same keys as [ashore](PRESENTS.md#cosy-corners).
 
-Every piece costs what it costs at home and gives everything back when you take it away with **X**. The boat holds up to 48 pieces. A piece can't hang over the side, stand on the porch bench, or go through a wall or other furniture.
+Every piece costs what it costs at home and gives everything back when you take it away with **X**. The boat holds up to 48 pieces, a string of lights counts as one. A piece can't hang over the side, stand on the porch bench, or go through a wall or other furniture.
 
 Some things stay ashore: an open fire would burn the deck, so no campfires or kilns (a clay stove is safe), and nothing that needs the ground or the sea under it, like planters, rain barrels, fish traps and trees.
 
@@ -50,6 +51,7 @@ Everything you build works as it does at home.
 - **Lamps** light up and go out with **E**, and the stove's fire too. With wood or charcoal in it the stove cooks, as at home, and an oven bakes.
 - **Chests** keep their things, wherever the boat goes.
 - **Chairs, stools, sofas and benches**: look and press **E** to sit, and **Space** to get up.
+- Lamps, signs and chimes hang straight when she leans, and the wind gets to them out on deck, less so under a roof. Clocks go, the swing and the hammock sway with whoever sits in them, the kettle steams.
 - **Beds**: by day, **E** makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed. Under a roof, with lamps, seats, rugs, plants and a window near it, the bed is cosy and you wake up well rested, as at home ([cosy rooms](walls/README.md#cosy-rooms)).
 - Rain and snow stay outside: none falls inside a roofed room, however the boat turns or rocks, and you stay dry under the roof, out of the wind too.
 
@@ -64,6 +66,8 @@ Everything on board is saved with the boat and comes back with it, at its dock o
 ![At night, a lit window and the paddle wheel](houseboat/night.webp)
 
 ## How it works
+
+Furniture is one mesh for the whole ship (`Cabin`). The parts of it that move are a second one: `CabinMoves` gives every corner its hinge and how it moves, and `shaders/aboard.gdshader` moves them all in one draw, by the shared world time. Bulbs that twinkle and steam have a mesh each. No script runs for any of it, and a new piece only needs a line in `CabinMoves.draw`.
 
 The rain is drawn on the graphics card around the camera and stops at a height map of roofs ashore. A boat moves, so `WillowRain` (`src/ship/willow_rain.gd`) hands `shaders/rain.gdshader` the few roofed houseboats nearby each frame: each boat's own space and which cells of its grid have a roof. A drop under one of them ends at the ceiling. `WillowRain.stop()` does the same sum for tests. The roofs are their own mesh in `Cabin`, so the helmsman's copy can make just them see-through (`Cabin.helm_view`, `HELM_SEE`); `Cabin.HELM_LIFT` is how much taller the captain sits.
 

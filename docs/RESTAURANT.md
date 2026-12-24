@@ -37,7 +37,7 @@ The hammer only shows what you've earned.
 
 ![Barnaby would like crab cakes](restaurant/order.webp)
 
-They're neighbours, travellers and, in time, islanders. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. Say hello with **E**, and they tell you what they like.
+They're neighbours, travellers and, in time, islanders. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. When you build in their way or take their door out, they look for another one. Say hello with **E**, and they tell you what they like.
 
 Nobody is ever cross. Somebody who waits long yawns. Somebody who waits very long comes back another day.
 
@@ -223,7 +223,7 @@ Guests tie up at her side and climb over the rail where no wall is in the way, o
 
 A stove on a ship cooks like any other: hold wood or charcoal to its fire door. **E** lights a small fire just to sit by. Chopping board, mill, bowl and oven work too, as at home. The pass, the menu board, the till, the icebox, the fish lantern and the pearl tank go on deck as well. What stays ashore:
 
-- **Your helpers.** Neighbours get seasick. They have the day off, without wages.
+- **Your helpers.** Neighbours get seasick and stay ashore, without wages.
 - **The long stove**, which is too long for a boat, and the campfire, which would burn the deck.
 - **The Coconut.** It has no room for a restaurant: guests can't row down to it.
 

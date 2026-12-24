@@ -1194,18 +1194,24 @@ static func ambience(base: Base, effects: Dictionary) -> void:
 		p.parts["last_note"] = cycle
 		if chime and base.world.wind_at(p.pos + Vector3.UP * 1.48).length() < 0.65:
 			continue
-		_nature_played = Clock.now
-		var sound := AudioStreamPlayer3D.new()
-		sound.bus = "Nature"
-		sound.stream = _sound(chime)
-		sound.volume_db = -25.0 if chime else -27.0
-		sound.pitch_scale = (1.12 if p.kind == "sea_glass_chime" else 0.94) + 0.025 * posmod(p.id, 5)
-		sound.max_distance = 11.0
-		sound.unit_size = 2.0
-		sound.position.y = 1.43 if chime else 0.32
-		p.node.add_child(sound)
-		sound.finished.connect(sound.queue_free)
-		sound.play()
+		note(p.kind, p.id, p.node, Vector3.UP * (1.43 if chime else 0.32))
+
+
+## One soft note of a chime or a frog. Also for the chimes on a ship, see CabinMoves.
+static func note(kind: String, id: int, on: Node3D, at: Vector3) -> void:
+	var chime := kind in ["wind_chime", "sea_glass_chime"]
+	_nature_played = Clock.now
+	var sound := AudioStreamPlayer3D.new()
+	sound.bus = "Nature"
+	sound.stream = _sound(chime)
+	sound.volume_db = -25.0 if chime else -27.0
+	sound.pitch_scale = (1.12 if kind == "sea_glass_chime" else 0.94) + 0.025 * posmod(id, 5)
+	sound.max_distance = 11.0
+	sound.unit_size = 2.0
+	sound.position = at
+	on.add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
 
 
 static func _sound(chime: bool) -> AudioStreamWAV:

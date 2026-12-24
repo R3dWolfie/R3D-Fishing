@@ -149,21 +149,34 @@ static func _under_eave(k: MeshKit, row: int, side: float, col: Color) -> void:
 
 # ------------------------------------------------------------------ poles, bell, ladder
 
-## Everything of wood, brass and rope. `gates` are the ways over the side, see CafeDeck.
-static func frame(bits: int, gates: Array) -> ArrayMesh:
-	var k := MeshKit.new()
+## The poles and the hems along both sides: [from, to, how thick]. Fairy lights hang on them too.
+static func poles(bits: int) -> Array:
+	var out: Array = []
 	for run: Array in _runs(bits):
 		var rows: Array = [run[0], run[1] + 1]
 		if run[1] - run[0] >= 2:
 			rows.append(run[0] + 1)
 			rows.append(run[1])
-		for row: int in rows:
-			var z := clampf(Cabin.FRONT + Cabin.CELL * row, Cabin.FRONT + 0.02, WillowModel.STERN - 0.10)
-			for side: float in ([-1.0, 1.0] if run[2] == 0 else [float(run[2])]):
-				var x := side * minf(1.86, WillowModel.inner(z) - 0.05)
-				k.rod(Vector3(x, WillowModel.DECK_Y, z), Vector3(side * 1.88, EDGE - 0.02, z), 0.042, 0.034, 9, WillowModel.HONEY)
-				k.blob(Vector3(x, WillowModel.DECK_Y + 0.03, z), Vector3(0.075, 0.05, 0.075), WillowModel.DARK, 5, 10)
-				k.blob(Vector3(side * 1.88, EDGE + 0.045, z), Vector3(0.062, 0.062, 0.062), WillowModel.BRASS, 6, 10)
+		var ends := _ends(run)
+		for side: float in ([-1.0, 1.0] if run[2] == 0 else [float(run[2])]):
+			for row: int in rows:
+				var z := clampf(Cabin.FRONT + Cabin.CELL * row, Cabin.FRONT + 0.02, WillowModel.STERN - 0.10)
+				out.append([Vector3(side * minf(1.86, WillowModel.inner(z) - 0.05), WillowModel.DECK_Y, z), Vector3(side * 1.88, EDGE - 0.02, z), 0.038])
+			out.append([Vector3(side * WIDE, EDGE + 0.004, ends.x), Vector3(side * WIDE, EDGE + 0.004, ends.y), 0.026])
+	return out
+
+
+## Everything of wood, brass and rope. `gates` are the ways over the side, see CafeDeck.
+static func frame(bits: int, gates: Array) -> ArrayMesh:
+	var k := MeshKit.new()
+	for pole: Array in poles(bits):
+		var foot: Vector3 = pole[0]
+		var top: Vector3 = pole[1]
+		if absf(top.y - foot.y) < 0.5:
+			continue                                   # the hem, that's part of the cloth
+		k.rod(foot, top, 0.042, 0.034, 9, WillowModel.HONEY)
+		k.blob(foot + Vector3.UP * 0.03, Vector3(0.075, 0.05, 0.075), WillowModel.DARK, 5, 10)
+		k.blob(top + Vector3.UP * 0.065, Vector3(0.062, 0.062, 0.062), WillowModel.BRASS, 6, 10)
 	for gate: Dictionary in gates:
 		if gate.id != "bow":
 			_ladder(k, -1.0 if gate.id == "left" else 1.0, gate.land.z)

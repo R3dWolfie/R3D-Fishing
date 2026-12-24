@@ -10,6 +10,7 @@ var yard: Shipyard
 var cafe: Cafe
 var ship: Ship
 var sign_ := 0
+var _lean := 0.0
 
 
 func _ready() -> void:
@@ -43,6 +44,14 @@ func _ready() -> void:
 		Clock.now = Clock.DAY * 7.40
 		await _willow(BAY, 2.5, Fixture.ROOMS, true)
 		await _rooms()
+	if _any(["things", "things_lean", "things_night"]):
+		await _things()
+	if _any(["cloth", "cloth_lean"]):
+		await _cloth()
+	if _any(["strings", "strings_in"]):
+		await _strings()
+	if _any(["coco", "coco_lean", "coco_night", "coco_wall", "coco_back"]):
+		await _coco()
 	finish()
 
 
@@ -170,6 +179,111 @@ func _rooms() -> void:
 	await _view("rooms_in", Vector3(1.35, 2.05, -0.45), Vector3(-1.0, 1.05, 1.0), 0.64)
 
 
+const THINGS := [
+	["tall_clock", Vector3(-1.40, Fixture.Y, 2.10), PI / 2], ["porch_swing", Vector3(0.60, Fixture.Y, 2.05), PI], ["lamp", Vector3(1.45, Fixture.Y, -2.20), 0.0], ["lamp", Vector3(-1.45, Fixture.Y, -2.20), 0.0],
+	["record_player", Vector3(1.30, Fixture.Y, 0.95), -PI / 2], ["tea_corner", Vector3(-1.25, Fixture.Y, 0.95), PI / 2], ["bird_house", Vector3(1.40, Fixture.Y, -0.10), -PI / 2], ["wind_chime", Vector3(-1.35, Fixture.Y, -0.15), PI / 2],
+	["sign", Vector3(-1.35, Fixture.Y, -1.20), PI / 2], ["deck_lanterns", Vector3(1.35, Fixture.Y, -1.20), -PI / 2],
+]
+
+
+## What ticks, swings and steams on a Willow without a restaurant.
+func _things() -> void:
+	Clock.now = Clock.DAY * 7.40
+	await _bare(Ship.WILLOW, BAY)
+	Fixture.furnish(ship, THINGS)
+	_wind_up()
+	await wait(0.6)
+	await _view("things", Vector3(0.0, 2.75, -3.6), Vector3(0.0, 1.35, 0.6), 0.40)
+	_tip(0.16)
+	await _view("things_lean", Vector3(0.0, 2.75, -3.6), Vector3(0.0, 1.35, 0.6), 0.40)
+	_tip(0.0)
+	await _view("things_night", Vector3(0.0, 2.75, -3.6), Vector3(0.0, 1.35, 0.6), 0.80)
+
+
+## Fairy lights on the Willow: from the bow lantern to the awning, over the tables, and in a cabin.
+func _strings() -> void:
+	Settings.now.pixels = 0
+	Clock.now = Clock.DAY * 7.40
+	await _willow(BAY, 2.5, Fixture.DECK)
+	var high := AfloatLooks.EDGE
+	for ends: Array in [[Vector3(0, 2.10, -3.63), Vector3(1.88, high - 0.05, -2.50), 0], [Vector3(0, 2.10, -3.63), Vector3(-1.88, high - 0.05, -2.50), 0], [Vector3(-1.91, high, -1.2), Vector3(1.91, high, 0.4), 1],
+			[Vector3(-1.91, high, 1.6), Vector3(1.91, high, 0.4), 2], [Vector3(1.88, high - 0.1, 2.80), Vector3(1.26, 2.70, 3.30), 0], [Vector3(-1.88, high - 0.1, 2.80), Vector3(-1.38, 3.2, 3.04), 0]]:
+		print("string: ", ShipLights.why_not(ship.cabin, ends[0], ends[1] - ends[0]))
+		ship.cabin.add("fairy_lights", Fixture.OPEN, ends[0], 0.0, {"to": ends[1] - ends[0], "shape": ends[2], "on": true})
+	await _fill(42.0)
+	await _view("strings", Vector3(4.6, 2.5, -5.4), Vector3(0, 1.75, 0.0), 0.78)
+	await _view("strings_in", Vector3(-0.75, 2.05, 2.2), Vector3(0.35, 1.55, -1.7), 0.78)
+
+
+## Cloth, pots and stems in the wind.
+func _cloth() -> void:
+	Clock.now = Clock.DAY * 7.40
+	await _bare(Ship.WILLOW, BAY)
+	var y := Fixture.Y
+	Fixture.furnish(ship, [["umbrella_petal", Vector3(1.05, y, 1.70), 0.0], ["parasol", Vector3(-1.0, y, 1.75), 0.0], ["hanging_pot", Vector3(-1.45, y, 0.30), PI / 2], ["net_rack", Vector3(1.50, y, 0.0), -PI / 2],
+		["rose_trellis", Vector3(-1.55, y, -1.0), PI / 2], ["pot_group", Vector3(1.35, y, -1.2), 0.0], ["bunting", Vector3(0.1, y, 0.6), 0.0], ["sea_glass_chime", Vector3(-1.35, y, -2.1), PI / 2]])
+	await wait(0.6)
+	await _view("cloth", Vector3(0.0, 2.35, -3.6), Vector3(0.0, 1.35, 0.6), 0.40)
+	_tip(0.16)
+	await _view("cloth_lean", Vector3(0.0, 2.35, -3.6), Vector3(0.0, 1.35, 0.6), 0.40)
+	_tip(0.0)
+
+
+## The round room, lived in.
+func _coco() -> void:
+	Settings.now.pixels = 0
+	await _bare(Ship.COCONUT, Vector3(16, -7.0, -84))
+	var y := CocoHull.FLOOR
+	Fixture.furnish(ship, [["rug", Vector3(0.0, y, -0.9), 0.0], ["hanging_chair", Vector3(1.30, y, -0.80), -PI / 2 + 0.2], ["record_player", Vector3(1.75, y, 0.85), -PI / 2 - 0.2],
+		["tea_corner", Vector3(-1.60, y, 1.34), PI / 2 + 0.4], ["tall_clock", Vector3(-1.75, y, -0.2), PI / 2]])
+	var wall := ShipWalls.on_hull(Vector3(0, 0.3, 0.8), Vector3(-1.0, 0.30, 0.02).normalized())
+	ship.cabin.add("fish_clock", Fixture.OPEN, wall, atan2(ShipWalls.inward(wall).x, ShipWalls.inward(wall).z), {})
+	print("clock: ", ship.cabin.rooms.values()[-1].pos)
+	for ends: Array in [[Vector3(-1.0, 0.35, -0.95), Vector3(-1.0, 0.45, -0.16), 0], [Vector3(1.0, 0.45, -0.62), Vector3(1.0, 0.35, 0.75), 1], [Vector3(-0.8, 0.62, 0.9), Vector3(0.8, 0.62, 0.9), 2]]:
+		var a := ShipWalls.on_hull(Vector3(0, 0.2, 0), (ends[0] as Vector3).normalized())
+		var b := ShipWalls.on_hull(Vector3(0, 0.2, 0), (ends[1] as Vector3).normalized())
+		print("string: ", a, " ", b, " ", ShipLights.why_not(ship.cabin, a, b - a), " ", ShipLights.length(ShipLights.path(true, a, b - a)))
+		ship.cabin.add("fairy_lights", Fixture.OPEN, a, 0.0, {"to": b - a, "shape": ends[2], "on": true})
+	_wind_up()
+	await wait(0.6)
+	await _view("coco", Vector3(-0.42, y + 1.75, 2.75), Vector3(0.22, y + 0.75, -1.2), 0.40)
+	_tip(0.14)
+	await _view("coco_lean", Vector3(-0.42, y + 1.75, 2.75), Vector3(0.22, y + 0.75, -1.2), 0.40)
+	_tip(0.0)
+	await _view("coco_night", Vector3(-0.42, y + 1.75, 2.75), Vector3(0.22, y + 0.75, -1.2), 0.84)
+	await _view("coco_wall", Vector3(1.2, y + 1.6, 0.9), Vector3(-2.3, y + 1.35, 0.5), 0.84)
+	await _view("coco_back", Vector3(0.2, y + 1.6, -1.9), Vector3(0.0, y + 1.25, 3.2), 0.84)
+
+
+func _bare(kind: String, at: Vector3) -> void:
+	if ship != null:
+		cafe.reset()
+		yard.reset()
+	ship = yard._new_ship(yard._next_id, at, 2.5, kind)
+	ship.berth = Ship.Berth.FREE
+	ship.diving = at.y < -1.0
+	yard._snap(ship, Vector3(at.x, at.y if ship.diving else Ocean.height(at.x, at.z), at.z), 2.5)
+	ship.crew[5] = 77                  # somebody's home, so it's awake
+	ship.look_finished()
+	me().teleport(at + Vector3(0, 6.0, 0))
+	await wait(0.3)
+
+
+## A record on, tea in the pot.
+func _wind_up() -> void:
+	for room: Cabin.Room in ship.cabin.rooms.values():
+		if room.kind == "record_player":
+			room.data = {"tune": 1, "since": Clock.now}
+		elif room.kind == "tea_corner":
+			room.data = {"cups": 4, "leaf": "daisy"}
+	ship.cabin.refresh()
+
+
+## Leans the ship as a wave would, for as long as it's looked at.
+func _tip(lean: float) -> void:
+	_lean = lean
+
+
 ## From a place in the ship's space, or from the beach when `from` is zero.
 func _view(name_: String, from: Vector3, to: Vector3, part: float, beach := 0.0) -> void:
 	if not only.is_empty() and not only.has(name_):
@@ -183,6 +297,8 @@ func _view(name_: String, from: Vector3, to: Vector3, part: float, beach := 0.0)
 	add_child(cam)
 	cam.make_current()
 	for i in 14:
+		if _lean != 0.0:
+			ship._body.rotation = Vector3(_lean * 0.7, 0, _lean)
 		var pose := ship.get_global_transform_interpolated() * ship._body.transform
 		if beach > 0.0:
 			var way := (Vector3(0, 0, -8) - ship.global_position).slide(Vector3.UP).normalized()

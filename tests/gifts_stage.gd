@@ -6,7 +6,7 @@ const PIER := Vector3(0.0, Scenery.DECK, -52.0)
 const HAZEL := 2
 const MOSS := 3
 const SCENES := ["site_top", "papers", "patterns", "box", "own_box", "page", "own_present", "set_down", "tag", "hand_over", "unwrap", "unwrap_near", "own_unwrap", "neighbour", "tree", "tree_night", "tree_things",
-	"records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow", "willow_gifts", "coco", "coco_open", "coco_eyes", "coco_chair"]
+	"records", "chair", "nest", "clock", "tea", "bottle", "wreaths", "strings", "deck_dusk", "room", "room_evening", "room_eyes", "pod", "bubble", "glasses", "boards", "willow", "willow_gifts", "coco", "coco_open", "coco_eyes", "coco_chair", "coco_lights"]
 
 var folder := ""
 var only := ""
@@ -915,6 +915,35 @@ func _coco_eyes() -> void:
 
 
 ## The hanging chair and the ship in its bottle.
+## An evening in the round room: fairy lights along the wall, a fish clock, somebody in the swing.
+func _coco_lights() -> void:
+	var ship := _nut()
+	var y := CocoHull.FLOOR
+	var open := GiftsAboard.OPEN
+	Clock.now = Clock.DAY * 0.80
+	ship.cabin.add("rug", open, Vector3(0.0, y, -0.9), 0.0)
+	var chair := ship.cabin.add(CosyCorner.CHAIR, open, Vector3(-1.02, y, -0.5), PI / 2)
+	ship.cabin.add(CosyCorner.TEA, open, Vector3(-1.6, y, 1.34), PI / 2 + 0.4, {"cups": 4, "leaf": "daisy"})
+	ship.cabin.add(CosyCorner.RECORDS, open, Vector3(1.75, y, 0.85), -PI / 2 - 0.2, {"tune": 1, "since": Clock.now})
+	var eye := Vector3(0, 0.2, 0)
+	for ends: Array in [[Vector3(-1.0, 0.36, 0.95), Vector3(-1.0, 0.44, -0.72), 0], [Vector3(0.85, 0.46, 1.5), Vector3(-0.85, 0.46, 1.5), 1], [Vector3(1.0, 0.36, 0.95), Vector3(1.0, 0.44, -0.72), 2]]:
+		var a := ShipWalls.on_hull(eye, (ends[0] as Vector3).normalized())
+		var b := ShipWalls.on_hull(eye, (ends[1] as Vector3).normalized())
+		print("NOTE  string: %s" % ShipLights.why_not(ship.cabin, a, b - a))
+		ship.cabin.add(FairyLights.KIND, open, a, 0.0, {"to": b - a, "shape": ends[2], "on": true})
+	var wall := ShipWalls.on_hull(eye, Vector3(-0.42, 0.05, 1.5).normalized())
+	print("NOTE  clock: %s" % ship.cabin.why_not(CosyCorner.CLOCK, open, wall, 0.0))
+	ship.cabin.add(CosyCorner.CLOCK, open, wall, 0.0)
+	_on_board(ship, MOSS, 4, chair.pos + Vector3(0, float(Pieces.LIST[chair.kind].seat) - 0.34, Homely.SEAT_IN[chair.kind]).rotated(Vector3.UP, chair.yaw), chair.yaw + PI, true)
+	_aboard(ship, Vector3(1.40, y + 1.58, -1.75), Vector3(-0.35, y + 1.08, 1.2), 74.0)
+	await wait(1.4)
+	await _snap("coco_lights")
+	_aboard(ship, Vector3(0.45, y + 1.45, 1.25), Vector3(-1.35, y + 1.15, -0.45), 74.0)
+	await wait(0.4)
+	await _snap("coco_lights_swing")
+	_everybody_off()
+
+
 func _coco_chair() -> void:
 	var ship := _nut()
 	var y := CocoHull.FLOOR

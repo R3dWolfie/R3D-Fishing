@@ -11,27 +11,27 @@ const NEAR_HOME := 105.0
 ## Where they belong is an islander's id, "bay" or "sea". The rest is as for travellers.
 const PEOPLE := {
 	"bubba": {"at": BAY, "name": "Bubba", "animal": "otter", "fur": 24, "mark": 7, "voice": -3, "body": "ball", "pattern": "belly", "wear": {"hat": ["frog_hat", 3], "neck": ["bow_tie", 1]},
-		"tags": ["shell", "soup"], "best": "crab_coconut", "table": "company", "about": "Lives on a buoy. Has never been ashore"},
+		"tags": ["shell", "soup"], "best": "crab_coconut", "table": "company", "about": "Lives on a buoy in the bay"},
 	"skerry": {"at": SEA, "name": "Skerry", "animal": "sheep", "fur": 25, "mark": 24, "voice": 2, "body": "ball", "pattern": "stars", "wear": {"hat": ["manta_hood", 25], "back": ["fish_bag", 32]},
-		"tags": ["fish", "cold"], "best": "ice_plate", "table": "window", "about": "Herds clouds from below"},
+		"tags": ["fish", "cold"], "best": "ice_plate", "table": "window", "about": "Fishes out on the open sea"},
 	"tufty": {"at": "purl", "name": "Tufty", "animal": "rabbit", "fur": 5, "mark": 35, "voice": 3, "body": "rounder", "pattern": "cheeks", "wear": {"hat": ["big_bow", 38], "top": ["short_sweater", 10]},
-		"tags": ["garden", "sweet"], "best": "honey_carrots", "table": "company", "about": "Purl's best customer. Out of jumpers by noon"},
+		"tags": ["garden", "sweet"], "best": "honey_carrots", "table": "company", "about": "Buys jumpers from Purl"},
 	"finch": {"at": "marm", "name": "Finch", "animal": "dog", "fur": 21, "mark": 5, "voice": -1, "body": "ball", "pattern": "blaze", "wear": {"hat": ["beret", 14], "neck": ["scarf", 1]},
-		"tags": ["baked", "soup"], "best": "bake:fish_pie", "table": "fire", "about": "Marm's brother. Always gets the best cup"},
+		"tags": ["baked", "soup"], "best": "bake:fish_pie", "table": "fire", "about": "Marm's brother"},
 	"glim": {"at": "wicket", "name": "Glim", "animal": "dragon", "fur": 32, "mark": 23, "voice": 1, "body": "ball", "pattern": "spots", "wear": {"face": ["goggles", 10], "neck": ["shell_necklace", 24]},
-		"tags": ["glow", "fried"], "best": "glow_tide", "table": "quiet", "about": "Lights the lagoon by yawning"},
+		"tags": ["glow", "fried"], "best": "glow_tide", "table": "quiet", "about": "Lives in the lagoon. Glows in the dark"},
 	"mossel": {"at": "moth", "name": "Mossel", "animal": "cat", "fur": 37, "mark": 16, "voice": -2, "body": "rounder", "pattern": "tabby", "wear": {"hat": ["beanie", 26], "back": ["cape", 4]},
-		"tags": ["glow", "baked"], "best": "baked_apples", "table": "quiet", "about": "Only awake because it's nearly night"},
+		"tags": ["glow", "baked"], "best": "baked_apples", "table": "quiet", "about": "Sleeps by day and goes out at night"},
 	"pudge": {"at": "tuck", "name": "Pudge", "animal": "rhino", "fur": 3, "mark": 29, "voice": -3, "body": "ball", "pattern": "belly", "wear": {"hat": ["straw_hat", 21], "top": ["overalls", 12]},
-		"tags": ["baked", "garden"], "best": "bake:apple_pie", "table": "company", "about": "Holds the ladder for Tuck. Has never been up it"},
+		"tags": ["baked", "garden"], "best": "bake:apple_pie", "table": "company", "about": "Holds the ladder for Tuck"},
 }
 
-const SAILING := ["Are we sailing? Lovely.", "Ooh. A round trip.", "I'll hold on to my plate.", "Take the long way."]
-const ARRIVED := ["What a nice ride. I'll row home.", "Here will do. Thank you, captain.", "Best dinner that ever moved."]
-const RIDING := ["I'm just looking at the water.", "No hurry. I like it aboard.", "The sea's nicer from up here."]
+const SAILING := ["Are we sailing?", "Where are we going?", "I'll hold on to my plate.", "The deck is moving a bit."]
+const ARRIVED := ["That was a nice ride. I'll row home now.", "I can row home from here. Thank you.", "Thank you for dinner and the ride."]
+const RIDING := ["I'm looking at the water.", "I like it on your boat.", "I can see far from up here."]
 const HELLO := {
-	"bubba": "I saw lamps. I've never had a plate.", "skerry": "You're the first to stop out here.", "tufty": "Purl said there'd be carrots.",
-	"finch": "Marm says it's nearly as good as hers.", "glim": "It smelled so warm I floated over.", "mossel": "I woke up for this. Be proud.", "pudge": "Tuck rowed. I held the boat down."}
+	"bubba": "I saw your lamps. What do you have to eat?", "skerry": "I was out fishing. It smells good here.", "tufty": "Purl told me you cook out here.",
+	"finch": "Marm told me about this place.", "glim": "I could smell the food from the lagoon.", "mossel": "I just woke up. I'm hungry.", "pudge": "I live next door to Tuck."}
 
 
 static func has(who: String) -> bool:

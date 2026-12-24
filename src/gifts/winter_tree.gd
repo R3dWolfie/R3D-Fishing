@@ -384,8 +384,8 @@ static func facing(i: int) -> float:
 	return atan2(spots()[i].x, spots()[i].z) + PI + 0.25 * sin(i * 2.1)
 
 
-## The tree for a ship, where everything is one mesh: bulbs, star and the leaves beside each bulb glow
-## a little all the time. By day nobody sees that.
+## The tree for a ship, where everything is one mesh: the star and the leaves beside each bulb glow a
+## little all the time. By day nobody sees that. The bulbs twinkle in a mesh of their own.
 static func whole_aboard() -> ArrayMesh:
 	var s := Soft.new()
 	_foot(s)
@@ -393,8 +393,6 @@ static func whole_aboard() -> ArrayMesh:
 	var from := s.verts.size()
 	_leaves(s)
 	_warm(s, from, 0.38)
-	for i in LIGHTS:
-		s.ball(_bulb_at(i), Vector3(0.018, 0.022, 0.018), MeshKit.glow(BULBS[i % BULBS.size()], 0.55), Basis.IDENTITY, 5)
 	var star := s.verts.size()
 	_starfish(s, STAR + Vector3(0, 0.001, 0))
 	for i in range(star, s.verts.size()):

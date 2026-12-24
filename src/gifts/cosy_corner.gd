@@ -234,7 +234,7 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 		CLOCK:
 			base._mesh(root, _soft("fish_clock_case", CosyLooks.clock))
 			base._block(body, Vector3(0, size.y * 0.5, 0), size)
-			var hour := Homely._move(base, p, root, _soft("fish_clock_hour", CosyLooks.clock_fish), Homely.Move.HOUR)
+			var hour := Homely._move(base, p, root, _soft("fish_clock_hour", CosyLooks.clock_fish), Homely.Move.HOUR, 0.0, 1.0)
 			hour.position = Vector3(0, 0.40, 0.045)
 			var minute := Homely._move(base, p, root, _soft("fish_clock_minute", CosyLooks.clock_bubble), Homely.Move.MINUTE)
 			minute.position = Vector3(0, 0.40, 0.052)

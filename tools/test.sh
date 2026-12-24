@@ -194,7 +194,7 @@ if [ "$name" = afloat ]; then
 	logs=
 	part=
 	if [ "${1:-}" != --coop ]; then
-		for one in ${AFLOAT_PART:-rules build bay rooms cook bakes sail shallow sea isle dock moves saves night tricks}; do
+		for one in ${AFLOAT_PART:-rules build bay rooms cook bakes sail shallow sea isle dock moves saves night tricks moving strings nut walls_ detour sea_door}; do
 			log=$one; part=--part=$one; logs="$logs $log"
 			run_afloat solo --fixed-fps 60 || bad=1
 		done

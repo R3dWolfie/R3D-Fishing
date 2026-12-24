@@ -323,9 +323,9 @@ func _nights() -> void:
 	const WHEN := [0.685, 0.665, 0.70, 0.652, 0.70, 0.70]
 	Controls.clean = true
 	for i in NightPlaces.size():
-		for side: String in ["night", "nightside", "outside"]:
+		for side: String in ["night", "nightside", "outside", "sparks"]:
 			var title := "%s_%d" % [side, i + 1]
-			if not (title in only if side == "outside" else wanted(title)):
+			if not (title in only if side in ["outside", "sparks"] else wanted(title)):
 				continue
 			friends([])
 			var spot := world.nights.spot(i)
@@ -344,15 +344,17 @@ func _nights() -> void:
 			var from := Vector3(0.0, CocoHull.FLOOR + 1.30, -2.0) if side != "nightside" else Vector3(1.55, CocoHull.FLOOR + 1.38, 0.05)
 			if side == "outside":
 				from = Vector3(0, 0.6, -5.2)
+			elif side == "sparks":                       # the spark glass, dim like the room
+				from = Vector3(0.35, CocoHull.FLOOR + 1.45, -0.9)
 			ship.visible = side != "outside"
 			cam.fov = 78.0
 			cam.make_current()
 			Clock.now = NightPlaces.high_at(4, 1, WHEN[i] - 0.03)
-			var left := 2.0
+			var left := 2.0 if side != "sparks" else 4.0           # until it's as dim as it gets
 			while left > 0.0:
 				var space := ship.drawn()
-				var to := spot + Vector3.UP * float(HOW[i][2])
-				cam.look_at_from_position(space * from, to.lerp(space * (Vector3(0, -0.2, -4.4) if side == "night" else Vector3(2.98, 0.27, 0.05)), 0.0 if side == "outside" else 0.35))
+				var to := spot + Vector3.UP * float(HOW[i][2]) if side != "sparks" else space * Vector3(0, 0.55, -3.2)
+				cam.look_at_from_position(space * from, to.lerp(space * (Vector3(0, -0.2, -4.4) if side == "night" else Vector3(2.98, 0.27, 0.05)), 0.0 if side in ["outside", "sparks"] else 0.35))
 				await get_tree().process_frame
 				left -= get_process_delta_time()
 			await RenderingServer.frame_post_draw

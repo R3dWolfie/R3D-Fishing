@@ -19,11 +19,11 @@ const NATIVE_AFTER := 1            # so many guests before somebody turns up who
 const NATIVE_CHANCE := 0.45
 const AGAIN_CHANCE := 0.06
 const SAIL_WORDS := "Guests row over where the Willow lies still"
-const SHALLOW := "It's too shallow here for a rowing boat. A little further out"
+const SHALLOW := "Too shallow here for a rowing boat. Go a little further out"
 const NO_WAY := "Guests can't get to the table. Leave them a gap or a door, and room to walk"
 const ASHORE := "Your restaurant is ashore. Take its sign down there and bring it along"
 const ABOARD := "Your restaurant is on board %s. Take its sign down there first"
-const SEASICK := "%s gets seasick. At sea it's just you"
+const SEASICK := "%s gets seasick and stays ashore"
 
 var cafe: Cafe
 var decks := {}                    # ship id -> CafeDeck

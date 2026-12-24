@@ -383,7 +383,10 @@ func boat() -> Ship:
 func _boat_pose(ship: Ship, render := false) -> Transform3D:
 	if not deck.up:
 		return ship.seat_pose(ship.rider(id), render)
-	return ship.deck_pose(deck.at if local else deck._seen, render)
+	var at := deck.at if local else deck._seen
+	if sitting:
+		at += CabinMoves.sway(ship, at)              # a hanging chair takes along whoever sits in it
+	return ship.deck_pose(at, render)
 
 
 func eye() -> Vector3:

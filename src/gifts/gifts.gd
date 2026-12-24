@@ -1063,15 +1063,21 @@ func _nearest(at: Vector3) -> int:
 
 ## The string as it would hang, while you look for the other end.
 func string_ghost(a: Vector3, b: Vector3, shape: int, ok := true) -> void:
-	_string_for = 0.12
-	_string.visible = a.is_finite() and b.is_finite() and a.distance_to(b) > 0.1
-	if not _string.visible:
+	if not a.is_finite() or not b.is_finite() or a.distance_to(b) < 0.1:
+		_string.visible = false
 		return
 	var s := Soft.new()
 	FairyLights.wire(s, b - a)
 	FairyLights.lights(s, b - a, shape)
-	_string.mesh = s.commit()
-	_string.global_position = a
+	string_shape(s.commit(), Transform3D(Basis.IDENTITY, a), ok)
+
+
+## Also for one on a ship, which moves while we look.
+func string_shape(mesh: Mesh, at: Transform3D, ok: bool) -> void:
+	_string_for = 0.12
+	_string.visible = true
+	_string.mesh = mesh
+	_string.global_transform = at
 	_string_mat.set_shader_parameter("tone", Color(1.0, 0.93, 0.62) if ok else Color(1.0, 0.4, 0.35))
 
 

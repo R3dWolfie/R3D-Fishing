@@ -24,7 +24,7 @@ const FEET := 0.2
 const HOLDS := ["chest", "parts_shelf", CafeData.ICEBOX]
 ## Pieces that need the ground, the garden or the sea under them.
 const ASHORE := ["planter", "barrel", "water_tank", "sun_still", "kettle_still", "water_filter", "compost_bin", "scarecrow",
-	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE + [CosyCorner.LIGHTS]
+	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND] + SeaAnimals.KINDS + Garden.LOOSE
 const FIRE := ["campfire", "kiln", "sunfurnace"]
 ## Where the light sits, its colour, reach and strength, and whether it starts lit.
 const LIGHTS := {
@@ -64,32 +64,12 @@ class Merge:
 		if mesh == null:
 			return
 		var turn := Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO)
-		for s in mesh.get_surface_count():
-			var a := mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
-			var c: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
-			if n.size() != v.size():
-				n.resize(v.size())
-				n.fill(Vector3.UP)
-			if c.size() != v.size():
-				c.resize(v.size())
-				c.fill(Color.WHITE)
-			if a[Mesh.ARRAY_INDEX] != null:
-				var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-				var fv := PackedVector3Array()
-				var fn := PackedVector3Array()
-				var fc := PackedColorArray()
-				for i in index:
-					fv.append(v[i])
-					fn.append(n[i])
-					fc.append(c[i])
-				v = fv
-				n = fn
-				c = fc
-			verts.append_array(xform * v)
-			norms.append_array(turn * n)
-			cols.append_array(c)
+		var a := CabinMoves.corners(mesh)
+		if a.is_empty():
+			return
+		verts.append_array(xform * (a[0] as PackedVector3Array))
+		norms.append_array(turn * (a[1] as PackedVector3Array))
+		cols.append_array(a[2])
 
 	func commit(into: ArrayMesh = null) -> ArrayMesh:
 		if verts.is_empty():
@@ -113,6 +93,9 @@ var _next := 1
 var _root: Node3D
 var _solid: MeshInstance3D
 var _glass: MeshInstance3D
+var _moving: MeshInstance3D        # what swings, ticks and flickers: CabinMoves
+var _bulbs: MeshInstance3D         # what twinkles
+var _steam: MeshInstance3D
 var _roof: MeshInstance3D          # roofs and skylights, apart so the helmsman can see through them
 var _lights: Array[OmniLight3D] = []
 var more_lights := 0               # and those of what runs on sparks, see CocoThings
@@ -120,6 +103,7 @@ var _walls: Array = []             # [from, to] in the boat's space, flat
 var _things: Array = []            # [middle, yaw, half size]
 var beds := 0                      # so asking whose bed is where stays cheap
 var sign_id := 0                   # the restaurant's sign on deck, see CafeDeck
+var season := -1                   # the one the wreath is dressed for
 var changes := 0                   # counts up whenever something was built, moved or opened
 var awning := 0                    # cells under the restaurant's own awning, a bit each like roof_cells
 var roof_cells := 0                # a bit for each roofed cell, row * COLS + column, for the rain
@@ -147,8 +131,22 @@ func _init(boat: Ship, body: Node3D) -> void:
 	_glass.material_override = _glass_mat
 	_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(_glass)
+	_moving = _part(CabinMoves.skin(), 0.6)
+	_bulbs = _part(GiftThings.glow_skin(), 0.0)
+	_bulbs.set_instance_shader_parameter("lamp", Vector4(1.0, boat.id % 89, 0.5 if plan.round else 0.0, 0.0))
+	_steam = _part(CabinMoves.mist(), 0.6)
 	_roof = MeshInstance3D.new()
 	_root.add_child(_roof)
+
+
+func _part(mat: Material, margin: float) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.material_override = mat
+	out.extra_cull_margin = margin
+	if mat != CabinMoves.skin():
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root.add_child(out)
+	return out
 
 
 # ------------------------------------------------------------------ the little grid
@@ -215,6 +213,11 @@ static func free_piece(kind: String) -> bool:
 	return Pieces.LIST.has(kind) and Pieces.LIST[kind].slot == "free"
 
 
+## One that stands on the floor, not on a wall and not in the air.
+static func on_floor(kind: String) -> bool:
+	return free_piece(kind) and not ShipWalls.hangs(kind) and kind != CosyCorner.LIGHTS
+
+
 ## Can this kind of piece go on a boat at all? "" when it can.
 static func allowed(kind: String) -> String:
 	if not Pieces.LIST.has(kind):
@@ -222,6 +225,8 @@ static func allowed(kind: String) -> String:
 	if kind in FIRE:
 		return "An open fire would burn the deck. A clay stove is safe"
 	if kind in EDGES or kind in TOPS:
+		return ""
+	if ShipWalls.hangs(kind) or kind == CosyCorner.LIGHTS:
 		return ""
 	var info: Dictionary = Pieces.LIST[kind]
 	if info.slot != "free" or info.get("wall_prop", false) or info.get("wet", false) or RoomFurniture.mounted(kind):
@@ -276,7 +281,9 @@ func why_not(kind: String, slot: Vector3i, pos: Vector3, yaw: float) -> String:
 		return _why_not_edge(slot)
 	if kind in TOPS:
 		return _why_not_top(slot)
-	return _why_not_free(kind, pos, yaw)
+	if ShipWalls.hangs(kind):
+		return ShipWalls.why_not(self, kind, pos, yaw)
+	return _why_not_free(kind, pos, yaw) if kind != CosyCorner.LIGHTS else ""        # its ends: ShipLights
 
 
 func _why_not_edge(slot: Vector3i) -> String:
@@ -286,7 +293,7 @@ func _why_not_edge(slot: Vector3i) -> String:
 		return "Something is already there"
 	var mid := edge_mid(slot)
 	for room: Room in rooms.values():
-		if free_piece(room.kind) and Base._overlap(mid, edge_yaw(slot), Vector3(CELL * 0.5, 0, 0.09), room.pos, room.yaw, Base.size_of(room.kind, room.data) * 0.5):
+		if on_floor(room.kind) and Base._overlap(mid, edge_yaw(slot), Vector3(CELL * 0.5, 0, 0.09), room.pos, room.yaw, Base.size_of(room.kind, room.data) * 0.5):
 			return "The %s is in the way" % Pieces.LIST[room.kind].name.to_lower()
 	return ""
 
@@ -341,7 +348,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float) -> String:
 		if slot.z != 1 and Base._overlap(pos, yaw, half, edge_mid(slot), edge_yaw(slot), Vector3(CELL * 0.5, 0, 0.09)):
 			return "A wall is in the way"
 	for room: Room in rooms.values():
-		if not free_piece(room.kind) or Pieces.LIST[room.kind].get("flat", false) != info.get("flat", false):
+		if not on_floor(room.kind) or Pieces.LIST[room.kind].get("flat", false) != info.get("flat", false):
 			continue
 		if Pieces.LIST[room.kind].get("small", false) and absf(room.pos.y - plan.floor_y) > 0.05:
 			continue
@@ -359,7 +366,7 @@ static func top_of(room: Room) -> float:
 func table_at(at: Vector3) -> Room:
 	for room: Room in rooms.values():
 		var info: Dictionary = Pieces.LIST.get(room.kind, {})
-		if info.get("slot", "") != "free" or info.get("small", false) or info.get("flat", false) or (room.kind in Homely.NEW and not info.has("top")):
+		if not on_floor(room.kind) or info.get("small", false) or info.get("flat", false) or (room.kind in Homely.NEW and not info.has("top")):
 			continue
 		if room.kind in LIGHTS or info.has("seat") or room.kind == "bed":
 			continue
@@ -387,11 +394,14 @@ func why_keep(id: int) -> String:
 		for cell: Vector3i in _beside(room.slot):
 			if slots.has(cell) and not _stands(cell, id):
 				return "The roof rests on it"
+		var on := ShipWalls.on(self, room)
+		if on != null:
+			return "Take the %s down first" % Pieces.LIST[on.kind].name.to_lower()
 	if room.kind in TOPS:
 		for other: Vector3i in _next_to(room.slot):
 			if slots.has(other) and not _stands(other, id):
 				return "The next roof rests on it"
-	if free_piece(room.kind):
+	if on_floor(room.kind):
 		for small: Room in rooms.values():
 			if small != room and Pieces.LIST[small.kind].get("small", false) and table_at(small.pos) == room:
 				return "Take the things off it first"
@@ -404,7 +414,7 @@ func middle(room: Room) -> Vector3:
 		return edge_mid(room.slot) + Vector3.UP
 	if room.kind in TOPS:
 		return cell_mid(room.slot) + Vector3.UP * TALL
-	return room.pos
+	return room.pos + FairyLights.reach(room.data) * 0.5 if room.kind == CosyCorner.LIGHTS else room.pos
 
 
 # ------------------------------------------------------------------ changes
@@ -491,6 +501,9 @@ func refresh() -> void:
 	var glass := Merge.new()
 	var top := Merge.new()
 	var top_glass := Merge.new()
+	var moving := CabinMoves.Parts.new()
+	var bulbs := Merge.new()
+	var steam := CabinMoves.Parts.new()
 	_walls.clear()
 	_things.clear()
 	for light: OmniLight3D in _lights:
@@ -503,11 +516,11 @@ func refresh() -> void:
 	changes += 1
 	for room: Room in rooms.values():
 		if room.kind in TOPS:
-			_draw(room, top, top_glass)
+			_draw(room, top, top_glass, moving, bulbs, steam)
 			_roofs += 1
 			roof_cells |= 1 << (room.slot.y * COLS + room.slot.x)
 			continue
-		_draw(room, solid, glass)
+		_draw(room, solid, glass, moving, bulbs, steam)
 		if room.kind == "bed":
 			beds += 1
 		elif room.kind == CafeData.SIGN:
@@ -516,6 +529,9 @@ func refresh() -> void:
 	roof_cells |= awning
 	_solid.mesh = solid.commit()
 	_glass.mesh = glass.commit()
+	_moving.mesh = moving.commit()
+	_bulbs.mesh = bulbs.commit()
+	_steam.mesh = steam.commit()
 	var roof := top.commit()
 	var boards := roof.get_surface_count() if roof != null else 0
 	_roof.mesh = top_glass.commit(roof)
@@ -527,7 +543,7 @@ func refresh() -> void:
 	GiftsAboard.show(self)
 
 
-func _draw(room: Room, solid: Merge, glass: Merge) -> void:
+func _draw(room: Room, solid: Merge, glass: Merge, moving: CabinMoves.Parts, bulbs: Merge, steam: CabinMoves.Parts) -> void:
 	var kind := room.kind
 	if kind in EDGES:
 		var mid := edge_mid(room.slot)
@@ -562,31 +578,58 @@ func _draw(room: Room, solid: Merge, glass: Merge) -> void:
 		else:
 			solid.add(Pieces.roof(mask), xform)
 		return
-	var turn := Transform3D(Basis(Vector3.UP, room.yaw), room.pos)
+	if kind == CosyCorner.LIGHTS:
+		ShipLights.draw(self, room, solid, bulbs)
+		return
+	var turn := pose(room)
 	var alive := CocoThings.lives_in(plan, kind)
-	if not GiftThings.own_look(kind):
+	# Whatever of it moves goes into a mesh of its own, the rest stands still in the big one.
+	var rest := CabinMoves.draw(room, turn, _air(room), moving, bulbs, steam)
+	if rest != null:
+		solid.add(rest, turn)
+	elif not GiftThings.own_look(kind):
 		solid.add(CocoThings.still(kind) if alive else Pieces.sample(kind), turn)
 	GiftThings.aboard(room, solid, glass, turn)       # what hangs on the winter tree, the record on its plate
 	var info: Dictionary = Pieces.LIST[kind]
 	if LIGHTS.has(kind):
 		var bulb: Array = LIGHTS[kind]
-		if room.data.get("on", bulb[4]):
-			if kind == "lamp":
-				solid.add(Pieces.plain("lamp_glow"), turn)
-			if _lights.size() < MOST_LIGHTS:
-				var light := OmniLight3D.new()
-				light.position = turn * (bulb[0] as Vector3)
-				light.light_color = bulb[1]
-				light.omni_range = bulb[2]
-				light.light_energy = bulb[3] * (0.62 if plan.round else 1.0)     # white walls all round
-				light.distance_fade_enabled = true
-				light.distance_fade_begin = 40.0
-				light.distance_fade_length = 12.0
-				_root.add_child(light)
-				_lights.append(light)
-	if not info.get("flat", false) and not info.get("small", false):
+		if room.data.get("on", bulb[4]) and _lights.size() < MOST_LIGHTS:
+			_shine([turn * (bulb[0] as Vector3)] + bulb.slice(1), kind == "garden_light")      # that one sleeps by day
+	elif info.has("light") and not alive and _lights.size() < MOST_LIGHTS:
+		_shine([turn * Vector3(0, info.light.height, 0), Color.from_string(info.light.color, Color("ffcf87")), info.light.reach, info.light.energy])
+	if on_floor(kind) and not info.get("flat", false) and not info.get("small", false):
 		var size := Base.size_of(kind, room.data)
 		_things.append([Vector2(room.pos.x, room.pos.z), room.yaw, Vector2(size.x, size.z) * 0.5])
+
+
+## `bulb` is where, the colour, reach and strength. `dusk`: only when it's dark, see CabinMoves.tick.
+func _shine(bulb: Array, dusk := false) -> void:
+	var light := OmniLight3D.new()
+	light.position = bulb[0]
+	light.light_color = bulb[1]
+	light.omni_range = bulb[2]
+	light.light_energy = bulb[3] * (0.62 if plan.round else 1.0)     # white walls all round
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 40.0
+	light.distance_fade_length = 12.0
+	if dusk:
+		light.set_meta("dusk", light.light_energy)
+		light.light_energy *= CabinMoves.dusk(plan.round)
+	_root.add_child(light)
+	_lights.append(light)
+
+
+## How a piece stands or hangs in the ship's space.
+func pose(room: Room) -> Transform3D:
+	return ShipWalls.stand(plan, room.kind, room.pos, room.yaw) if ShipWalls.hangs(room.kind) else Transform3D(Basis(Vector3.UP, room.yaw), room.pos)
+
+
+## How much of the wind gets to a piece: none in the Coconut, a breath in a cabin, all of it on deck.
+func _air(room: Room) -> float:
+	if plan.round:
+		return 0.0
+	var cell := Vector3i(floori((room.pos.x + CELL) / CELL), floori((room.pos.z - FRONT) / CELL), 1)
+	return CabinMoves.UNDER_ROOF if slots.has(cell) else 1.0
 
 
 ## Same as at home: a roof slopes down at open sides and runs on into the next one.
@@ -677,7 +720,7 @@ func aimed(from: Vector3, look: Vector3, reach: float) -> Array:
 	var hit := 0
 	for room: Room in rooms.values():
 		var box := _box(room)
-		var t := _ray_box(from, look, box[0], box[1])
+		var t := _ray_box(from, look, box[0], box[1]) if room.kind != CosyCorner.LIGHTS else ShipLights.ray(self, room, from, look)
 		if t >= 0.0 and t < best:
 			best = t
 			hit = room.id
@@ -691,7 +734,7 @@ func _box(room: Room) -> Array:
 	if room.kind in TOPS:
 		return [Transform3D(Basis.IDENTITY, cell_mid(room.slot) + Vector3.UP * (TALL + 0.3)), Vector3(CELL * 0.5, 0.35, CELL * 0.5)]
 	var size := Base.size_of(room.kind, room.data).max(Vector3(0.2, 0.2, 0.2))
-	return [Transform3D(Basis(Vector3.UP, room.yaw), room.pos + Vector3.UP * size.y * 0.5), size * 0.5]
+	return [pose(room) * Transform3D(Basis.IDENTITY, Vector3.UP * size.y * 0.5), size * 0.5]
 
 
 static func _ray_box(from: Vector3, look: Vector3, xform: Transform3D, half: Vector3) -> float:

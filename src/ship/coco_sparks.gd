@@ -127,6 +127,8 @@ static func show(ship: Ship, model: Dictionary, delta: float) -> void:
 	model["spark_at"] = full
 	model.spark_fill.visible = full > 0.004
 	model.spark_fill.set_instance_shader_parameter("fill_state", Vector4(full, -SIZE.y * 0.86, SIZE.y * 0.86, ship.id * 1.7))
+	# It steps back with the lamp when a night place wakes outside.
+	model.spark_fill.set_instance_shader_parameter("asleep", CocoLooks.hush * float(model.get("inside", false)))
 	var warm := smoothstep(0.0, 0.12, full)
 	model["spark_warm"] = warm
 	model.bulb.light_color = Color("e8d6bd").lerp(Color("ffca8c"), warm)

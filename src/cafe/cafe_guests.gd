@@ -502,6 +502,8 @@ func _step(v: Dictionary, delta: float) -> void:
 		return
 	if cafe.party.steps(v, s, done, at, delta):
 		return
+	if CafeDetour.mind(self, v, s, at):            # somebody built in their way
+		return
 	match String(v.phase):
 		"rowing":
 			if done and not _walk_in(v, s, v.way.land):
@@ -558,6 +560,10 @@ func _step(v: Dictionary, delta: float) -> void:
 			if v.t > ENJOY + cafe.regulars.stays(v):
 				_pay_up(v, s)
 				_leave(v, at)
+		"riding":
+			if not v.has("on") and v.t > 1.5:          # no way out: they look again
+				_leave(v, at)
+				v.t = 0.0
 		"going":
 			if done and int(v.home) > 0:
 				_drop(v)
@@ -641,6 +647,7 @@ func _to_seat(v: Dictionary, s: CafeSite, from: Vector3, first := false) -> bool
 	var trail := s.way_to(s.piece(row.seat), from)
 	if trail.is_empty():
 		return false
+	trail = CafeDetour.shorter(self, v, trail)
 	var plan := _with_way(v, trail, NeighbourPose.SIT, row.seat, row.face) if first else NeighbourPose.make(trail, NeighbourPose.SIT, row.seat, row.face)
 	if v.plan.has("moored"):
 		plan.moored = v.plan.moored
@@ -822,15 +829,23 @@ func _leave(v: Dictionary, at: Vector3) -> void:
 	if v.phase == "rowing":
 		_go(v, "out", _row(at, way.sea))
 		return
-	var n := cafe.world.neighbours
-	var trail := n.walk.route(at, way.land)
-	var s := cafe.site(v.place)
-	var seat := s.place(v.key) if s != null and trail.is_empty() else {}
-	if not seat.is_empty():
-		trail = s.way_from(cafe.world.base.pieces[seat.seat], way.land, at)
+	var trail := CafeDetour.out(self, v, at)
+	if trail.is_empty() and CafeDetour.stays(v):
+		if v.phase != "riding":
+			_go(v, "riding", {} if v.plan.has("rest") and NeighbourPose.finished(v.plan) else _stay(v, at))
+		return
+	way = v.way
 	if trail.is_empty():
 		trail = {"points": PackedVector3Array([at, way.land]), "doors": {}} if at.distance_to(way.land) < 6.0 else {"points": PackedVector3Array([way.land]), "doors": {}}
 	_go(v, "going", _with_way(v, trail, NeighbourPose.WAIT, 0, Vector3.BACK, true))
+
+
+## Standing still where they are, their boat still there.
+func _stay(v: Dictionary, at: Vector3) -> Dictionary:
+	var plan := NeighbourPose.still(at, NeighbourPose.WAIT, 0, NeighbourPose.read(v.plan).face)
+	if v.plan.has("moored"):
+		plan.moored = v.plan.moored
+	return plan
 
 
 ## Served, and then the place closed or the chair went: the money still counts.

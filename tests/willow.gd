@@ -220,9 +220,9 @@ func _rooms() -> void:
 	why = await _buy("rug", Vector3(0.0, WillowModel.DECK_Y, 0.0), 0.0)
 	check(why.is_empty() and _count("rug") == 1, "a rug under it all (%s)" % why)
 	check(ship.cabin._lights.size() == 1, "the lamp lights up when it's put down")
-	# Pieces are drawn as one mesh that leans with the boat.
+	# Pieces are drawn as one mesh that leans with the boat, and one each for what moves, twinkles and steams.
 	var meshes := ship.cabin._root.find_children("*", "MeshInstance3D", true, false).size()
-	check(meshes <= 3 and ship.cabin._solid.mesh != null and ship.cabin._roof.mesh.get_surface_count() == 2 and ship.cabin._root.get_parent() == ship._body, "%d pieces share %d meshes, the roofs apart, riding with the hull" % [ship.cabin.rooms.size(), meshes])
+	check(meshes <= 6 and ship.cabin._solid.mesh != null and ship.cabin._roof.mesh.get_surface_count() == 2 and ship.cabin._root.get_parent() == ship._body, "%d pieces share %d meshes, the roofs apart, riding with the hull" % [ship.cabin.rooms.size(), meshes])
 	var bare := Node3D.new()
 	var test := Cabin.new(ship, bare)
 	var wall := test.add("wall", Vector3i(0, 0, 2), Vector3.ZERO, 0.0)

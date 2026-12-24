@@ -1,7 +1,8 @@
 class_name CocoAside
 extends RefCounted
 ## Others keep clear of the Coconut. Ships slide off its husk, and rays, turtles and whales
-## swim round it in a wide bow. Only sums: nothing blocks anybody, so nobody gets stuck.
+## swim round it in a wide bow. A ship with a rock behind it can't, so the Coconut stops against it.
+## Only sums: nothing blocks anybody, so nobody gets stuck.
 
 const HALF := {Ship.HAZELNUT: 0.80, Ship.WALNUT: 1.05, Ship.ACORN: 1.35, Ship.WILLOW: 2.4, Ship.COCONUT: 2.9}
 const PACE := 1.6                      # metres a second it pushes a ship that's too close
@@ -12,26 +13,69 @@ const BOW := 10.0                      # how long before and after it an animal 
 static func shove(ship: Ship, delta: float) -> void:
 	if ship.berth != Ship.Berth.FREE:
 		return
-	var half: float = HALF.get(ship.kind, 1.0)
-	var high := Vector3.UP * (0.33 if ship.dives() and not ship.has_room() else 0.0)
+	if ship.has_room():
+		_stop_against(ship, delta)
 	for coco in CocoHull.afloat:
-		if coco == ship or coco.berth == Ship.Berth.BUILDING or coco.global_position.distance_squared_to(ship.global_position) > 100.0:
+		if coco == ship or coco.berth == Ship.Berth.BUILDING:
 			continue
-		var p := coco.global_transform.affine_inverse() * (ship.global_position + high)
-		var k := CocoHull.out(p, half)
-		if k >= 1.0:
+		var touch := _touch(coco, ship)
+		if touch.is_empty():
 			continue
-		var grown := CocoHull.R + Vector3.ONE * half
-		var way := p / grown / grown
-		if not ship.dives() or ship.has_room() and ship.at_surface():
-			way.y = 0.0
-		way = way.normalized() if way.length() > 0.001 else Vector3.RIGHT
-		way = coco.global_basis * way
+		var way: Vector3 = touch[0]
+		var k: float = touch[1]
 		var into := (ship.motion - coco.motion).dot(way)
 		if into < 0.0:
 			ship.motion -= way * into
 		var step := way * minf((1.0 - k) * 4.0, PACE) * delta - way * minf(coco.motion.dot(-way), 0.0) * delta
-		ship.global_position = ship.sweep(ship.global_position, ship.limits(ship.global_position + step) - ship.global_position)
+		ship.global_position = _slip(ship, step)
+
+
+## The way off the husk for a ship that's too close, and how close it is. Empty when it isn't.
+static func _touch(coco: Ship, ship: Ship) -> Array:
+	if coco.global_position.distance_squared_to(ship.global_position) > 100.0:
+		return []
+	var half: float = HALF.get(ship.kind, 1.0)
+	var high := Vector3.UP * (0.33 if ship.dives() and not ship.has_room() else 0.0)
+	var p := coco.global_transform.affine_inverse() * (ship.global_position + high)
+	var k := CocoHull.out(p, half)
+	if k >= 1.0:
+		return []
+	var grown := CocoHull.R + Vector3.ONE * half
+	var way := p / grown / grown
+	if not ship.dives() or ship.has_room() and ship.at_surface():
+		way.y = 0.0
+	way = way.normalized() if way.length() > 0.001 else Vector3.RIGHT
+	return [coco.global_basis * way, k]
+
+
+## A step, or round what's in the way of it.
+static func _slip(ship: Ship, step: Vector3) -> Vector3:
+	var from := ship.global_position
+	var best := from
+	for turn: float in [0.0, 0.7, -0.7, 1.3, -1.3]:
+		var to := ship.sweep(from, ship.limits(from + step.rotated(Vector3.UP, turn)) - from)
+		if (to - from).dot(step) > (best - from).dot(step):
+			best = to
+		if from.distance_to(best) > step.length() * 0.5:
+			break
+	return best
+
+
+## For the Coconut itself: a small ship between it and a rock has nowhere to go, so it's the
+## Coconut that waits and drifts back until the two only touch.
+static func _stop_against(coco: Ship, delta: float) -> void:
+	for ship: Ship in coco.yard.ships.values():
+		if ship == coco or ship.has_room() or ship.berth != Ship.Berth.FREE:
+			continue
+		var touch := _touch(coco, ship)
+		if touch.is_empty() or float(touch[1]) > 0.985:
+			continue
+		var way: Vector3 = touch[0]
+		if _slip(ship, way * 0.3).distance_to(ship.global_position) > 0.12:
+			continue                         # that one still gets away by itself
+		coco.motion -= way * maxf(0.0, coco.motion.dot(way))
+		var back := -way * minf((1.0 - float(touch[1])) * 4.0, PACE) * delta
+		coco.global_position = coco.sweep(coco.global_position, coco.limits(coco.global_position + back) - coco.global_position)
 
 
 ## Where an animal on its way is really drawn and held on to: the same on every computer, since

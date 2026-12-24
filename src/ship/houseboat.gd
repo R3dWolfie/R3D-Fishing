@@ -44,8 +44,11 @@ static func _place(yard: Shipyard, ship: Ship, peer: int, player: Player, receip
 			at = Cabin.edge_mid(slot) + Vector3.UP
 		elif kind in Cabin.TOPS:
 			at = Cabin.cell_mid(slot) + Vector3.UP * Cabin.TALL
-		if at.distance_to(feet) > Cabin.REACH:
+		if kind != CosyCorner.LIGHTS and at.distance_to(feet) > Cabin.REACH:
 			why = "Too far away"
+	var string: Variant = ShipLights.fresh(cabin, pos, data, feet) if why.is_empty() and kind == CosyCorner.LIGHTS else {}
+	if string is String:
+		why = string
 	if why.is_empty():
 		var word: Variant = Net.ask_mods("on_build", [peer, kind, ship.global_transform * Vector3(pos)])
 		why = word if word is String else ""
@@ -56,11 +59,13 @@ static func _place(yard: Shipyard, ship: Ship, peer: int, player: Player, receip
 	if not yard._pay(peer, receipt, cost, data, player.global_position):
 		return
 	var fresh := GiftThings.fresh(yard.world, kind, Pets.owner_token(peer))      # whose tree, which ship in the bottle
+	fresh.merge(string)
 	fresh["build_cost"] = cost.duplicate()
 	cabin.add(kind, slot, pos, yaw, fresh)
 	yard.world.base._count_placement(peer, kind)
+	var loose := ShipLights.fallen(cabin)
 	yard._publish(ship)
-	yard._result(peer, receipt, "")
+	yard._result(peer, receipt, "", loose)
 
 
 static func _take(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dictionary, feet: Vector3) -> void:
@@ -84,6 +89,9 @@ static func _take(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dic
 	if ship.has_room() and room.data.get("flower", "") in Items.FLOWERS:
 		back[room.data.flower] = int(back.get(room.data.flower, 0)) + 1
 	ship.cabin.remove(room.id)
+	var loose := ShipLights.fallen(ship.cabin)       # fairy lights that hung on it come along
+	for item: String in loose:
+		back[item] = int(back.get(item, 0)) + int(loose[item])
 	yard._publish(ship)
 	yard._result(peer, receipt, "", back)
 
@@ -104,6 +112,8 @@ static func _use(yard: Shipyard, ship: Ship, peer: int, receipt: int, data: Dict
 		"toggle":
 			if room.kind == "door":
 				d["open"] = not d.get("open", false)
+			elif room.kind == CosyCorner.LIGHTS:
+				d["on"] = not d.get("on", true)
 			elif Cabin.LIGHTS.has(room.kind):
 				d["on"] = not d.get("on", Cabin.LIGHTS[room.kind][4])
 			elif ship.has_room() and room.kind in CocoSparks.WORKS and room.kind != GrowShelf.KIND:
