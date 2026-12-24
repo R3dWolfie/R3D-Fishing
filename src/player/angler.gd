@@ -344,7 +344,7 @@ func _fight(delta: float) -> void:
 	elif click and fight.move != FishFight.Move.NET:
 		_tapped_on = not _tapped_on
 	var reeling := (_tapped_on and not Controls.menu_open) if Settings.now.reel_tap else Controls.held("reel")
-	var raising := Controls.held("pick_piece")
+	var raising := Controls.held("lift")
 	if fight.mode != 0:
 		var notch := int(Controls.tapped("line_up")) - int(Controls.tapped("line_down"))
 		if notch and clampi(drag + notch, 0, FishFight.CLICKS - 1) != drag:

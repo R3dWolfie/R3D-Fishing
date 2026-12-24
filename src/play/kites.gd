@@ -578,7 +578,7 @@ func _tie_answer(yes: bool, why: String) -> void:
 	_waits = false
 	if yes:
 		Sfx.play("wrap", -12.0, 1.3)
-		play.world.together.noted.emit("It keeps flying. X takes it back")
+		play.world.together.noted.emit("It keeps flying. %s takes it back" % Controls.key("take_down"))
 	else:
 		Save.give({PlayThings.KITE: 1})
 		play.world.me.hold_item(PlayThings.KITE)

@@ -13,7 +13,7 @@ const PIECES := {
 }
 const IDEAS := {
 	"scoop": {"name": "Ice cream and juice", "price": 40, "branch": "Home", "card": Vector2i(1, 3), "pieces": ["scoop_bar"],
-		"about": "Swimmers come out of the sea for a juice or a cone", "tip": "Put the counter on the beach, on a pier or on a deck, and click some fruit into it"},
+		"about": "Swimmers come out of the sea for a juice or a cone", "tip": "Put the counter on the beach, on a pier or on a deck, and put some fruit in"},
 }
 
 ## word in a sentence, juice, ice cream, the bits in it. No juice or no ice cream: "".

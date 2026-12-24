@@ -183,7 +183,7 @@ func _buy() -> bool:
 	check(me().hands.prompt.begins_with("Hazelnut, "), "it counts down (%s)" % me().hands.prompt)
 	check(await until(func() -> bool: return nut.berth == Ship.Berth.HELD, 11.0), "it's ready in ten seconds")
 	await wait(0.2)
-	check(heard.has("The Hazelnut is ready. Look at it and press E"), "and says so")
+	check(heard.has("The Hazelnut is ready. Go and climb in"), "and says so")
 	await _first_dive()
 	var triangles := 0
 	for node: Node in nut._body.find_children("*", "MeshInstance3D", true, false):

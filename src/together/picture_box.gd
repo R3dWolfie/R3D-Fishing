@@ -271,10 +271,13 @@ func _taken(id: int, photo: String, peers: Array) -> void:
 	Save.tally_up("pictures")
 	_show_card(photo)
 	together.noted.emit("There you are")
-	together.told.emit("Press E at a picture frame to hang it up")
+	together.told.emit("%s at a picture frame hangs it up" % Controls.key("interact"))
 
 
 static func keep(photo: String) -> void:
+	var hud: Hud = Net._world.get_parent().get("hud") if Net._world != null else null
+	if hud != null:
+		hud.moments.from_box(unpack(photo))          # a drawing for the book, too
 	if unpack(photo).is_empty():
 		return
 	Save.pictures.erase(photo)

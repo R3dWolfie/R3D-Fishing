@@ -20,9 +20,9 @@ const MATERIALS := [
 
 static func register(items: Dictionary) -> void:
 	items["kelp"] = {"name": "Kelp", "hold": true, "about": "Burns in a stove. Cook it with fish to make a pet treat"}
-	items[TREAT] = {"name": "Pet treat", "hold": true, "about": "Hold it and click a pet to feed it"}
+	items[TREAT] = {"name": "Pet treat", "hold": true, "about": "Take it in hand to feed a pet"}
 	for i in HATS.size():
-		items[HATS[i]] = {"name": NAMES[i], "hold": true, "about": "Hold it and click your pet to put it on"}
+		items[HATS[i]] = {"name": NAMES[i], "hold": true, "about": "Take it in hand to put it on your pet"}
 
 
 static func recipes() -> Array:

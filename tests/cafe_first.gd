@@ -17,6 +17,7 @@ var _watching := false
 
 func _ready() -> void:
 	await start()
+	Settings.put("show_all", true)
 	Settings.now.pause = 0
 	Settings.now.tips = false                      # the general first steps are not about this
 	Save.player_name = "Hazel"

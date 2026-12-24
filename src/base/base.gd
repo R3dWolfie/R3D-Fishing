@@ -110,6 +110,7 @@ var room_requests := RoomRequests.new()
 var room_surfaces := RoomSurfaces.new()
 var deck := DeckLife.new()        # decks and piers: src/deck
 var reef := ReefLife.new()        # what lives in and around the rooms under water
+var bundles := Bundles.new()      # what somebody put down: src/player/bundles.gd
 
 
 func _ready() -> void:
@@ -142,6 +143,8 @@ func _ready() -> void:
 	add_child(tidy)
 	sea.name = "SeaPower"
 	add_child(sea)
+	bundles.base = self
+	add_child(bundles)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -552,7 +555,7 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "Leave the water in the dock open"
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
-		return "Leave some room here"
+		return "Too close to the %s" % ("shop" if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 else "lighthouse")
 	var rock_at := _edge_mid(k) if info.slot == "edge" else at - Vector3.UP * 0.14
 	var rock_size := Vector3(3.0, 0.3 if info.slot == "plane" else 2.5, 3.0)
 	if info.slot == "edge":
@@ -809,7 +812,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 	if info.get("wet", false) and (not wet or not is_wet(pos + Vector3(0, 2.0, 0))):
 		return "Goes in deeper water"
 	if Vector2(pos.x, pos.z).distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 5.0:
-		return "Leave some room here"
+		return "Too close to the shop"
 	var reef_why := ReefFittings.why_free(self, kind, pos)
 	if reef_why:
 		return reef_why
@@ -967,7 +970,7 @@ func why_keep(id: int) -> String:
 			mine.append(slot_key(door.kind, door.cell, door.dir))        # they go along
 	var left := _measure(mine)
 	for other: Vector4i in slots:
-		if not left.has(other) and other not in mine:
+		if not left.has(other) and other not in mine and strength.has(other):        # what hung in the air before isn't held by this
 			return "It holds something up"
 	return ""
 
@@ -1205,7 +1208,12 @@ func _pull(want: Dictionary, at: Vector3) -> bool:
 # ------------------------------------------------------------------ building (player side)
 
 ## Pays and asks the host. Returns a reason if we already know it won't work.
+## One from the pack pays for itself: see PieceItems.
 func build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> String:
+	return PieceItems.pay_with(kind, _build_now.bind(kind, c, dir, pos, yaw))
+
+
+func _build_now(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -> String:
 	var why := why_not(kind, c, dir, pos, yaw)
 	if why:
 		return why
@@ -1251,8 +1259,11 @@ func take_down(id: int) -> String:
 	if p.kind == "dug" and is_dug(Pieces.cell_of(world.me.global_position)) and Pieces.cell_of(world.me.global_position) == p.cell:
 		return "You're standing in it"
 	if AnimalHome.managed(p.kind):
+		PieceItems.await_back(p.kind)
 		return animals.take_down(p)
-	if not Save.room_for(_refund_cost(p)):
+	if Save.room_for(PieceItems.preview(p.kind, _refund_cost(p))):
+		PieceItems.await_back(p.kind, _refund_cost(p))
+	elif not Save.room_for(_refund_cost(p)):            # no place for a wall, but its planks still fit
 		return "Your pack is full"
 	_request_remove.rpc_id(1, id)
 	return ""
@@ -1367,7 +1378,7 @@ func _use_answer(receipt: int, why: String, tell := true) -> void:
 static func _recipe_lock(item: String) -> String:
 	if GearSteps.OLD_TOOLS.values().any(func(old: Array) -> bool: return old[0] == item):
 		return "The shop sells this under Gear"
-	var idea := Ideas.for_recipe(item)
+	var idea := Ideas.for_piece(PieceItems.kind_of(item)) if PieceItems.is_one(item) else Ideas.for_recipe(item)
 	return "" if Ideas.has(idea) else Ideas.price_text(idea)
 
 
@@ -1388,7 +1399,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var p: Player = world.players.get(peer)
 	if p == null or not Pieces.LIST.has(kind) or ShipDock.is_dock(kind) or not pos.is_finite() or not is_finite(yaw) or Pieces.LIST[kind].slot == "cable" or kind in RoomFurniture.PIECES:
 		return
-	if AnimalHome.managed(kind) or kind in [Present.KIND, FairyLights.KIND]:
+	if AnimalHome.managed(kind) or kind in [Present.KIND, FairyLights.KIND, Bundles.KIND]:
 		return
 	if kind in RacePieces.LIBRARY or DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
 		return
@@ -1559,6 +1570,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_give.rpc_id(peer, _refund_cost(p2))
 	if kind in ["aquarium", "tank"]:
 		PetTarget.mark_home(data, peer)
+	world.deeds.acted(peer)
 	var id := _next_id
 	_next_id += 1
 	if spark_piece:
@@ -2448,6 +2460,7 @@ func _give_fish(species: int, weight: float) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _refund(items: Dictionary, why: String) -> void:
+	items = PieceItems.refused(items)
 	Save.give(items)
 	if items.has(SeaPower.POCKET):
 		PocketJars.came_back()
@@ -3226,6 +3239,8 @@ func _dress(p: Piece) -> void:
 	if DeckData.PIECES.has(p.kind):
 		deck.dress(p, was)
 		return
+	if p.kind == Bundles.KIND:
+		Bundles.dress(self, p)
 	if GiftThings.has(p.kind):
 		GiftThings.dress(self, p, was)
 		return

@@ -89,7 +89,7 @@ func _items() -> void:
 func _pieces() -> void:
 	Save.hotbar = ["rod", "axe", "piece:wall", "hammer", "piece:floor", "", "", "", ""]
 	await tap("slot3")
-	check(me().held == "hammer" and me().hands.builder.kind == "wall", "a pinned piece comes with the hammer")
+	check((me().held == "hammer" or Controls.block() and me().held_item == "piece:wall") and me().hands.builder.kind == "wall", "a pinned piece comes with the hammer, or by itself")
 	await tap("slot5")
 	check(me().hands.builder.kind == "floor", "and the next one")
 	await tap("slot4")

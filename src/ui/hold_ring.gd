@@ -6,7 +6,7 @@ var value := 0.0                 # 0 to 1, how much is done
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)        # or it stays without a size and sits in the corner
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 

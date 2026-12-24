@@ -110,8 +110,11 @@ func _doubles() -> void:
 			await tap("take_down")
 		check(await until(func() -> bool: return not b.pieces.has(p.id), 2.0), "X takes it down")
 		await wait(0.2)
-		check(Save.pack == cost, "for what it cost: %s" % Items.list_text(Save.pack))
-		check(me().hands.builder.kind == kind, "and the hammer holds it")
+		if Controls.block() and Save.count(PieceItems.id(kind)) == 1:
+			check(PieceItems.apart(kind) == "" and Save.pack == cost, "as itself, worth what it cost: %s" % Items.list_text(Save.pack))
+		else:
+			check(Save.pack == cost, "for what it cost: %s" % Items.list_text(Save.pack))
+			check(me().hands.builder.kind == kind or Controls.block(), "and the hammer holds it")
 		if cost.is_empty():
 			Save.pack = Pieces.LIST[kind].cost.duplicate()        # this one was built where building is free
 		var why := b.build(kind, Vector3i.ZERO, 0, at, yaw)

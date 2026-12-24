@@ -157,6 +157,7 @@ func request_lens(i: int) -> void:
 	if _sender_eye().distance_to(_nodes[i].position) > REACH:
 		return
 	have[i] = true
+	world.deeds.acted(Net.sender())
 	_set_state.rpc(have, burning)
 	_tell_found.rpc(i, Net.sender())
 

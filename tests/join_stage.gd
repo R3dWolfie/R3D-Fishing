@@ -40,7 +40,7 @@ func _ready() -> void:
 	Save.food = 70.0
 	Save.drink = 95.0
 	await wait(4.0)
-	main.hud.steps.set_process(false)
+	main.hud.deeds.clear()
 	main.hud.note("", 0.0)
 	for scene: String in WINDOWS + LINES:
 		if only.is_empty() or scene in only.split(","):

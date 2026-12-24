@@ -62,6 +62,13 @@ static func add(entry: String) -> int:
 	var at := Save.hotbar.find(entry)
 	if at < 0:
 		at = Save.hotbar.find("")
+		if at < 0 and Controls.block():
+			# A piece there's none left of makes room before anything else has to.
+			for i in SIZE:
+				var there: String = Save.hotbar[i]
+				if i != Save.hot and there.begins_with("piece:") and Save.count(there) <= 0:
+					at = i
+					break
 		if at >= 0:
 			Save.hotbar[at] = entry
 	return at

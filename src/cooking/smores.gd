@@ -18,7 +18,7 @@ const BLACK := 8.0
 const ITEMS := {
 	"cocoa_beans": {"name": "Cocoa beans", "crop": "cocoa", "shop": "wants a greenhouse", "about": "Best in a greenhouse. Or melt them into chocolate at a campfire"},
 	"chocolate": {"name": "Chocolate", "food": 8},
-	"marshmallow": {"name": "Marshmallow", "food": 4, "about": "Hold it by a fire and hold left mouse to toast it"},
+	"marshmallow": {"name": "Marshmallow", "food": 4, "about": "Take it in hand by a fire to toast it"},
 	"honey_biscuit": {"name": "Honey biscuit", "food": 9},
 	"toasted_marshmallow": {"name": "Toasted marshmallow", "food": 10, "buff": "legs", "buff_seconds": 90.0, "about": "Warm and gooey. Quick legs for a little while"},
 	"burnt_marshmallow": {"name": "Burnt marshmallow", "food": 8, "about": "A little crunchy, still sweet inside"},

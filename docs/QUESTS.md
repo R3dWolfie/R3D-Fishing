@@ -1,13 +1,13 @@
 # Island quests
 
-Five small islands sit beyond the home bay. Each has a landing, someone living there and a spot to build. Sail, swim or dive out, then look at the islander and press **E**. Use **1** to **4**, or click a reply. Press **E** again or **Esc** to leave the conversation. You can come back whenever the islander is awake.
+Five small islands sit beyond the home bay. Each has a landing, someone living there and a spot to build. Sail, swim or dive out, then look at the islander and right click. Use **1** to **4**, or right click a reply. Right click again or **Esc** to leave the conversation. You can come back whenever the islander is awake.
 
 The pack's **Letters** page keeps your open quests, wishes and letters. Follow a quest there to put it under the day and mark its direction on the compass. On the map, islands appear after you visit them. A friend can mark a fishing spot on the map in a letter.
 
 - **Bring** asks for something from your pack. A present is optional and each islander has their own favourites.
 - **Talk** carries the story forward. The first conversation each world day gives a heart.
-- **Build** uses your normal hammer and materials. Look for the four short stakes. What you build belongs to the world and can count for everyone.
-- **Find** uses **E** at the clue. A photo uses your picture key, **F12** by default. Get close and put the fish near the middle of the picture with a clear view.
+- **Build** is ordinary building. Look for the four short stakes. What you build belongs to the world and can count for everyone.
+- **Find** uses a right click at the clue. A photo uses your picture key, **F12** by default. Get close and put the fish near the middle of the picture with a clear view.
 
 A new wish is available after a day passes. An accepted wish stays open across days, and the islander keeps your place in a story. The game cycles through four seven-day seasons for wish selection. A wish uses what you have on hand when possible, or a plant on that island.
 
@@ -17,13 +17,13 @@ Every other day an islander's small wish is a fish, one that fits them: Purl wan
 
 Answer with **I'll catch it** and the wish goes on your list: "Catch a Twain for Purl". A catch card says when an islander asked for that fish, and so does the fish log. Back with the islander, **Here it is** pays with the smallest fish in your bag that is big enough. **Another time** lets a hard one go; they won't ask for something else that day. If the host refuses the answer, for example because you walked away, the very same fish come back to your bag.
 
-At two, four, six, eight and ten hearts you get a letter. It brings seeds, a building plan, clothes, a fishing spot or news of a visit. Build a mailbox with your hammer and check it with **E**, or send for the letter from the pack while you're in the open air. Clothes appear on the Character page. The islander can visit near your bed or the pier during the day. If you're away, you can catch the visit another day.
+At two, four, six, eight and ten hearts you get a letter. It brings seeds, a building plan, clothes, a fishing spot or news of a visit. Make a mailbox in your pack and check it with a right click, or send for the letter from the pack while you're in the open air. Clothes appear on the Character page. The islander can visit near your bed or the pier during the day. If you're away, you can catch the visit another day.
 
 ## Around the islands
 
 Ask an islander **Walk with me** and they come along a step behind you, the way you went, until you say **That's all, thanks**, leave their island or it gets late. Then they walk back to whatever their day has got to. Close by, they turn their head to you as they pass.
 
-Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with **E** to hear where the islander has gone. When they are out for a meal at [your restaurant](BAY.md#islanders-come-to-eat), there's a note on the door instead. Sit on the log across any island fire with **E**. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
+Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with a right click to hear where the islander has gone. When they are out for a meal at [your restaurant](BAY.md#islanders-come-to-eat), there's a note on the door instead. Sit on the log across any island fire with a right click. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
 
 ## Add a quest
 

@@ -32,7 +32,27 @@ func say(words: String) -> void:
 	print("%s %s" % [stamp(), words])
 
 
+## The key itself, as the settings have it.
+func _real(action: String, on: bool) -> void:
+	var ev := Controls.event_for(Controls.keys_of(action)[0])
+	ev.pressed = on
+	if ev is InputEventMouseButton:
+		ev.position = get_viewport().get_visible_rect().size * 0.5
+		ev.global_position = ev.position
+	else:
+		ev.keycode = ev.physical_keycode
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
 func press(action: String, on := true) -> void:
+	if Controls.block() and (KeySets.HOME.has(action) or _under.has(action)):
+		await super(action, on)
+		return
+	if Controls.block() and KeySets.BLOCK.has(action):
+		if on != Input.is_action_pressed(action):
+			_real(action, on)
+		return
 	if on == Input.is_action_pressed(action):
 		return
 	if KEYS.has(action):
@@ -54,6 +74,12 @@ func press(action: String, on := true) -> void:
 
 
 func tap(action: String) -> void:
+	# A window ignores keys for its first eighth of a second, by the clock on the wall.
+	while action in ["log", "friends", "map"] and main.hud != null and not main.hud.panels.kind.is_empty() and Time.get_ticks_msec() - main.hud.panels._opened_at < 140:
+		await get_tree().process_frame
+	if Controls.block() and KeySets.HOME.has(action):
+		await super(action)
+		return
 	press(action)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -71,7 +97,7 @@ func _physics_process(_d: float) -> void:
 	if not _watch or main == null or not Net.active or me() == null:
 		return
 	var hud: Hud = main.hud
-	for row: Array in [["prompt", hud._prompt.text], ["note", hud._note.text if hud._note_left > 0.0 else ""], ["side", hud._side.text], ["keys", hud._build_hint.text]] + hud._feed.get_children().map(func(l: Label) -> Array: return ["feed", l.text]):
+	for row: Array in [["line", hud.first_line.text if hud.first_line.visible else ""], ["card", hud.deeds.words()], ["prompt", hud._prompt.text], ["note", hud._note.text if hud._note_left > 0.0 else ""], ["side", hud._side.text], ["keys", hud._build_hint.text]] + hud._feed.get_children().map(func(l: Label) -> Array: return ["feed", l.text]):
 		for line: String in String(row[1]).split("\n", false):
 			if not seen.has(row[0] + line):
 				seen[row[0] + line] = true

@@ -104,6 +104,11 @@ func total(name_: String, items: Array) -> void:
 	var mine := {}
 	for item: String in items:
 		mine[item] = Save.count(item)
+	for thing: String in Save.pack:
+		if PieceItems.is_one(thing):                   # a room in the pack is what it's made of
+			var parts := PieceItems.worth(PieceItems.kind_of(thing), int(Save.pack[thing]))
+			for item: String in items:
+				mine[item] += int(parts.get(item, 0))
 	mine["$"] = Save.money
 	mine["fish"] = Save.bag.size()
 	mark("%s_has_%s" % [name_, role], mine)

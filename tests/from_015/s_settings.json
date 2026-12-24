@@ -1,0 +1,78 @@
+{
+	"autosave": 20,
+	"babble_typing": true,
+	"brightness": 1.0,
+	"bubbles": true,
+	"build_help": true,
+	"captions": false,
+	"chat": true,
+	"clear_colours": false,
+	"close": 2,
+	"colour": 1.0,
+	"compass": true,
+	"contrast": 1.0,
+	"crosshair": 1,
+	"distance": 1.0,
+	"edges": 0,
+	"effects": 1.0,
+	"fishing": 1,
+	"flashes": true,
+	"fov": 90.0,
+	"fps_cap": 0,
+	"glow": true,
+	"haze": true,
+	"hide_addresses": false,
+	"hook_glass": 2,
+	"idle_fps": 30,
+	"invert": false,
+	"keys": {
+		"forward": [
+			"E"
+		],
+		"interact": [
+			"Mouse2"
+		],
+		"map": [
+			"N"
+		],
+		"pick_piece": [
+			"G"
+		],
+		"reel": [
+			"K"
+		]
+	},
+	"mic": "Default",
+	"mic_gain": 1.0,
+	"mic_gate": 0.25,
+	"music": 0.6,
+	"names": true,
+	"nature": 1.0,
+	"pause": 1,
+	"people": {},
+	"pixels": 300,
+	"places": true,
+	"plants": 1.0,
+	"plates": false,
+	"quiet_away": false,
+	"reel_tap": false,
+	"screen": -1,
+	"sensitivity": 0.5,
+	"shadows": 2,
+	"shake": 1.0,
+	"show_fps": false,
+	"speaker": "Default",
+	"sprint_tap": false,
+	"sway": 1.0,
+	"talk_volume": 0.8,
+	"tips": true,
+	"ui_size": 1.0,
+	"updates": 0,
+	"voice_mode": 1,
+	"voice_volume": 1.0,
+	"volume": 0.8,
+	"vsync": 1,
+	"wheel_flip": false,
+	"wildlife": true,
+	"window": "maximized"
+}

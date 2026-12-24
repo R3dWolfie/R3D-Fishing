@@ -78,12 +78,12 @@ func _how(v: Dictionary) -> String:
 	var parts := ScoopData.parts(v.want)
 	match ScoopData.kind_of(v.want):
 		"juice":
-			return "E at the press makes it"
+			return Controls.plain("E at the press makes it")
 		"warm":
-			return "E at the press, then warm it on the copper plate"
+			return Controls.plain("E at the press, then warm it on the copper plate")
 	if parts.size() == 1:
-		return "E at the tub makes it"
-	return "E at the tub, twice" if parts[0] == parts[1] else "E at one tub, then at the other"
+		return Controls.plain("E at the tub makes it")
+	return Controls.plain("E at the tub, twice" if parts[0] == parts[1] else "E at one tub, then at the other")
 
 
 ## A cone or a glass for a neighbour, or for an islander on their island.

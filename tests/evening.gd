@@ -51,6 +51,12 @@ func _bar() -> void:
 ## The names on the cards or rows of the open window, top to bottom, with whether they can be had.
 func _titles() -> Array:
 	var out: Array = []
+	if Controls.block() and hud.panels.kind == "workbench":           # pictures there, and names beside the pointer
+		out.append(["Workbench", true])
+		for n: Node in hud.panels.find_children("*", "Button", true, false):
+			if n.has_meta("makes"):
+				out.append([Items.name_of(n.get_meta("makes")), String(n.get_meta("locked")).is_empty()])
+		return out
 	for n: Node in hud.panels.find_children("*", "Label", true, false):
 		var words: String = n.text
 		if words.begins_with("Idea: ") or words.begins_with("A plan from") or words.begins_with("Find its plan"):
@@ -90,9 +96,10 @@ func _bench() -> void:
 
 
 func _idea() -> void:
-	var cafe_step: int = 0
+	var guest := DeedList.row("cafe")
 	Ideas.bought = {}
-	check(FurtherSteps.STEPS[cafe_step].id == "cafe" and FurtherSteps.tip(cafe_step).begins_with("Buy A restaurant"), "the step says to buy the idea")
+	Settings.put("show_all", true)
+	check(DeedList.words(guest).begins_with("Idea: A restaurant, $60 at the shop"), "the tree says to buy the idea")
 	me().teleport(world.scenery.shop_spot + Vector3(0, 0.4, 0))
 	await wait(0.6)
 	Save.money = 60
@@ -100,7 +107,7 @@ func _idea() -> void:
 	await wait(0.2)
 	await click("A restaurant")
 	check(await until(func() -> bool: return Ideas.has("cafe"), 3.0), "one click buys it")
-	check(FurtherSteps.tip(cafe_step).begins_with("Put the restaurant sign"), "then it says only the rest: %s" % FurtherSteps.tip(cafe_step))
+	check(DeedList.words(guest).begins_with("Put the restaurant sign"), "then it says only the rest: %s" % DeedList.words(guest))
 	hud.panels.close()
 	hud.panels.tab = "Structure"
 	hud.panels.open("build")
@@ -225,11 +232,9 @@ func _notes() -> void:
 	# The first time we get hungry it says what helps, once. And nobody is told about the hammer all day.
 	Net.set_rule("hunger", 1.0)
 	hud.note("", 0.0)
-	hud.steps._wait = 0.0
 	Save.food = 12.0
 	check(await until(func() -> bool: return hud._note.text.begins_with("You're hungry") and hud._note_left > 0.0, 4.0), "hungry for the first time: it says what helps (%s)" % hud._note.text)
 	hud.note("", 0.0)
-	hud.steps._wait = 0.0
 	await wait(2.5)
 	check(not (hud._note.text.begins_with("You're hungry") and hud._note_left > 0.0), "once is enough")
 	Net.set_rule("hunger", 0.0)
@@ -239,18 +244,13 @@ func _notes() -> void:
 	Save.tools = ["rod"]
 	Ideas.bought = {}
 	b.load_state([])
-	hud.steps.begin()
+	hud.note("", 0.0)
 	var asked := []
-	for i in 9:
-		hud.note("", 0.0)
-		hud.steps._wait = 0.0
-		hud.steps._look = 0.0
-		if is_finite(hud.steps._again):
-			hud.steps._again = 0.0
-		await wait(0.2)
+	for i in 12:
+		await wait(0.4)
 		if hud._note_left > 0.0:
 			asked.append(hud._note.text)
-	check(asked.size() == FirstSteps.ASK_MOST and asked.any(func(t: String) -> bool: return t.contains("longer line")), "who only fishes is asked for a hammer a few times, and told about a longer line (%s)" % [asked.map(func(t: String) -> String: return t.left(24))])
+	check(asked.is_empty() and not hud.first_line.visible, "after the first fish nobody is told what to do (%s)" % [asked])
 	Save.tools = ["rod", "hammer"]
 	hud.note("", 0.0)
 	# A window covers the middle of the screen: what comes up meanwhile is read at its foot.
@@ -318,6 +318,10 @@ func _bay_and_counter() -> void:
 		var bar: Base.Piece = b.pieces[1]
 		var w := world.scoop.way(bar)
 		await wait(0.6)
+		# It looks round again after half a second on the clock on the wall, and a test runs ahead of that.
+		var began := Time.get_ticks_msec()
+		while Time.get_ticks_msec() < began + 600:
+			await get_tree().process_frame
 		w = world.scoop.way(bar)
 		var bad := PackedStringArray()
 		for i in w.spots.size():

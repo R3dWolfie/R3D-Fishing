@@ -1,0 +1,419 @@
+{
+	"animal_baskets": {},
+	"bag": [
+		{
+			"species": 0,
+			"value": 8.0,
+			"weight": 0.4
+		},
+		{
+			"species": 1,
+			"value": 10.0,
+			"weight": 0.7
+		},
+		{
+			"species": 2,
+			"value": 16.0,
+			"weight": 1.0
+		},
+		{
+			"species": 3,
+			"value": 34.0,
+			"weight": 1.3
+		},
+		{
+			"species": 4,
+			"value": 72.0,
+			"weight": 1.6
+		},
+		{
+			"species": 5,
+			"value": 164.0,
+			"weight": 1.9
+		},
+		{
+			"species": 6,
+			"value": 71.0,
+			"weight": 2.2
+		},
+		{
+			"species": 7,
+			"value": 23.0,
+			"weight": 2.5
+		},
+		{
+			"species": 8,
+			"value": 33.0,
+			"weight": 2.8
+		},
+		{
+			"species": 9,
+			"value": 56.0,
+			"weight": 3.1
+		},
+		{
+			"species": 10,
+			"value": 44.0,
+			"weight": 3.4
+		},
+		{
+			"species": 11,
+			"value": 41.0,
+			"weight": 3.7
+		}
+	],
+	"bowl_fish": [],
+	"buffs": {},
+	"cafe_paid": {},
+	"cafe_served": 0,
+	"cafe_tray": [],
+	"charms": [],
+	"color": 0,
+	"companion": {},
+	"contest_receipts": {},
+	"contest_ribbons": {},
+	"crumpet": {
+		"fed": 0,
+		"met": false
+	},
+	"dive_gear": {
+		"bottle_held": false,
+		"off": 0,
+		"ring": 0,
+		"spring": 38.0
+	},
+	"drink": 85.0,
+	"finds_delivered": {},
+	"finds_pages": {},
+	"finds_parcels": [],
+	"finds_payment": {},
+	"fish_gifts": 0,
+	"fish_ids": [
+		"sprat",
+		"butterbelly",
+		"grumpfish",
+		"noodle_eel",
+		"lantern_gob",
+		"moonjaw",
+		"blind_loach",
+		"twain",
+		"nightbloom",
+		"prismit",
+		"beadle",
+		"lampion",
+		"echo",
+		"seam_fin",
+		"brickback",
+		"wickflash",
+		"velvet_dace",
+		"acorn_skate",
+		"star_minnow",
+		"kettlefin",
+		"wishpenny",
+		"dozeling",
+		"parasole"
+	],
+	"fishing_bait": "",
+	"food": 85.0,
+	"gear": {},
+	"gear_deal": {
+		"back": 0,
+		"ideas": [],
+		"now": 1
+	},
+	"gift_book": {
+		"d510bd2a52b5a13ee8ef3a78": {
+			"had": [],
+			"out": {}
+		}
+	},
+	"glow_bait": 0,
+	"halls": [],
+	"hand_over": {
+		"d510bd2a52b5a13ee8ef3a78": {
+			"had": [],
+			"out": {}
+		}
+	},
+	"host_with": {
+		"max_players": 4,
+		"password": ""
+	},
+	"hot": 2,
+	"hotbar": [
+		"rod",
+		"hammer",
+		"piece:wall",
+		"tomato",
+		"piece:floor",
+		"piece:bed",
+		"axe",
+		"piece:power_cable",
+		""
+	],
+	"islander_book": {
+		"earned": 0,
+		"given": {},
+		"hearts": {},
+		"letters": {},
+		"progress": {},
+		"seen": {},
+		"talked": {},
+		"visits": {},
+		"wish_day": {},
+		"wishes": {}
+	},
+	"islander_credit": 0,
+	"islander_parcels": {},
+	"islander_payment": {},
+	"kitchen_learned": {},
+	"kitchen_payment": {},
+	"last_address": "",
+	"last_played": {
+		"slot": 1
+	},
+	"line_level": 0,
+	"log_book": {
+		"0": {
+			"best": 0.4,
+			"count": 1.0
+		},
+		"1": {
+			"best": 0.7,
+			"count": 1.0
+		},
+		"10": {
+			"best": 3.4,
+			"count": 1.0
+		},
+		"11": {
+			"best": 3.7,
+			"count": 1.0
+		},
+		"2": {
+			"best": 1.0,
+			"count": 1.0
+		},
+		"3": {
+			"best": 1.3,
+			"count": 1.0
+		},
+		"4": {
+			"best": 1.6,
+			"count": 1.0
+		},
+		"5": {
+			"best": 1.9,
+			"count": 1.0
+		},
+		"6": {
+			"best": 2.2,
+			"count": 1.0
+		},
+		"7": {
+			"best": 2.5,
+			"count": 1.0
+		},
+		"8": {
+			"best": 2.8,
+			"count": 1.0
+		},
+		"9": {
+			"best": 3.1,
+			"count": 1.0
+		}
+	},
+	"look_of_me": {
+		"animal": "otter",
+		"body": "chubby",
+		"cheeks": "both",
+		"ears": "own",
+		"eye_style": "button",
+		"eyes": 6,
+		"fur": 0,
+		"hair": "own",
+		"hair_color": 12,
+		"horn_color": 23,
+		"horns": "own",
+		"inner": 18,
+		"mark": 23,
+		"mouth": "cat",
+		"nose": 6,
+		"pattern": "own",
+		"tail": "own",
+		"voice": 0,
+		"wear": {
+			"neck": [
+				"pair_locket",
+				9
+			]
+		}
+	},
+	"love_notes": [
+		{
+			"day": 1766100000,
+			"from": "Moss",
+			"text": "The kettle is on"
+		}
+	],
+	"missing_fish": [],
+	"missing_fish_log": {},
+	"mod_scripts": [],
+	"mod_sources": [],
+	"mods_on": [],
+	"money": 512,
+	"neighbour_book": {},
+	"neighbour_deliveries": {},
+	"neighbour_payment": {},
+	"nights": {
+		"globe": false,
+		"owed": [],
+		"seen": {}
+	},
+	"owned": [
+		"pair_bracelet",
+		"pair_locket"
+	],
+	"pack": {
+		"copper": 20,
+		"fibre": 20,
+		"plank": 260,
+		"stone": 20,
+		"tomato": 3,
+		"wood": 20
+	},
+	"pack_slots": [],
+	"pair": {
+		"a": "911878b1ff94a6daecaba1d7ef6fda0b97116a16291389427b402a013a2ae79f",
+		"an": "Hazel",
+		"b": "6666666666666666666666666666666666666666666666666666666666666666",
+		"bn": "Moss",
+		"ga": "woven_bracelet",
+		"gb": "heart_locket",
+		"id": "a1b2c3d4e5f6a1b2c3d4e5f6",
+		"since": 1766000000,
+		"word": 0
+	},
+	"pairs_over": [],
+	"pairs_paid": [
+		"a1b2c3d4e5f6a1b2c3d4e5f6"
+	],
+	"pet_care": {
+		"bond": 0,
+		"hat": "",
+		"wear_rev": 0
+	},
+	"pet_payment": {},
+	"pictures": [],
+	"play_book": {
+		"colour": 0,
+		"shape": 0,
+		"song": 0
+	},
+	"player_name": "Hazel",
+	"pocket_jars": [],
+	"race_bests": {},
+	"rod": "faithful",
+	"rod_paint": [
+		"",
+		""
+	],
+	"rods": {
+		"coral": {
+			"catches": 0,
+			"charms": [],
+			"paint": [
+				"",
+				""
+			]
+		},
+		"faithful": {
+			"catches": 0,
+			"charms": [],
+			"paint": [
+				"",
+				""
+			]
+		},
+		"glass": {
+			"catches": 0,
+			"charms": [],
+			"paint": [
+				"",
+				""
+			]
+		},
+		"pocket": {
+			"catches": 0,
+			"charms": [],
+			"paint": [
+				"",
+				""
+			]
+		}
+	},
+	"room_finishes": {},
+	"servers": [],
+	"springs_found": [],
+	"strangers": {},
+	"tally": {
+		"caught": 12.0,
+		"caught:beadle": 1.0,
+		"caught:blind_loach": 1.0,
+		"caught:butterbelly": 1.0,
+		"caught:grumpfish": 1.0,
+		"caught:lampion": 1.0,
+		"caught:lantern_gob": 1.0,
+		"caught:moonjaw": 1.0,
+		"caught:nightbloom": 1.0,
+		"caught:noodle_eel": 1.0,
+		"caught:prismit": 1.0,
+		"caught:sprat": 1.0,
+		"caught:twain": 1.0,
+		"days": 1.0,
+		"depth": 9.57536546757418,
+		"kilos": 3.7,
+		"kinds": 12.0,
+		"money": 4321.0
+	},
+	"tank_level": 0,
+	"tidy_away": {},
+	"token": "5555555555555555555555555555555555555555555555555555555555555555",
+	"tools": [
+		"rod",
+		"axe",
+		"pick",
+		"hammer",
+		"brush"
+	],
+	"trophies": [
+		"first_ten",
+		"gardener",
+		"ten_days",
+		"rich"
+	],
+	"unseen_clothes": [
+		"crown",
+		"bucket_hat",
+		"pair_bracelet",
+		"pair_locket",
+		"crown"
+	],
+	"world_names": [
+		"World 1",
+		"World 2",
+		"World 3"
+	],
+	"world_rules": [
+		{
+			"free_building": true,
+			"free_ideas": true,
+			"hunger": 0.0,
+			"rain": 0.0,
+			"thirst": 0.0
+		},
+		{},
+		{}
+	],
+	"world_slot": 1
+}

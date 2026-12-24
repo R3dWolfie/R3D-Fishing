@@ -7,10 +7,10 @@ The campfire still cooks through its queue. For cooking by hand, build a **chopp
 ## Chop, flip and stir
 
 - **Hold an ingredient.** Use the hotbar or right click fresh food in the pack. To hold a fish you've caught, open **Fish** in the pack and choose **Hold fish** beside its name.
-- **Chop.** Look at the board and click to put the ingredient down. Click three times, leaving a short beat between cuts. Press **E** to take what's on the board. If you're holding an empty prep pan when you take chopped food, the pieces slide into it. Click a stove pan or pot with the prep pan to tip them in.
-- **Light the stove.** Hold wood or charcoal and click the little fire door. Charcoal keeps the fire going longer. Click the pan or pot with an ingredient in your paws. Add the rest while the food is still warming, or fill the pan and pot before you light the stove.
-- **Pan.** When the edges turn golden, click the pan to toss the food. Wait for the other side to sizzle, then press **E** to take the dish.
-- **Pot.** Look at the pot, hold the left mouse button and move the mouse in circles. The spoon follows and the soup swirls. Stir a few times as the bubbles come up. Press **E** when the dish is ready.
+- **Chop.** Look at the board and right click to put the ingredient down. Click three times, leaving a short beat between cuts. Right click to take what's on the board. If you're holding an empty prep pan when you take chopped food, the pieces slide into it. Right click a stove pan or pot with the prep pan to tip them in.
+- **Light the stove.** Hold wood or charcoal and right click the little fire door. Charcoal keeps the fire going longer. Right click the pan or pot with an ingredient in your paws. Add the rest while the food is still warming, or fill the pan and pot before you light the stove.
+- **Pan.** When the edges turn golden, right click the pan to toss the food. Wait for the other side to sizzle, then right click to take the dish.
+- **Pot.** Look at the pot, hold the right mouse button and move the mouse in circles. The spoon follows and the soup swirls. Stir a few times as the bubbles come up. Right click when the dish is ready.
 
 ![A knife and cut carrots on a wooden board](cooking/chopping-board.webp)
 ![Food in the air over the pan, beside a simmering pot](cooking/pan-flip.webp)
@@ -22,9 +22,9 @@ A cold stove stops cooking until you add fuel. You can leave ingredients, half-c
 
 The pan and pot make different things from the same ingredients. Try an egg and glowcap in the pan, or coconut with crab in the pot. Two things or more that no recipe wants make [a dish of your own](#a-dish-of-your-own). One thing alone makes **Mixed pan** or **Odd stew**.
 
-Taking a dish teaches you its recipe and leaves the card up on the stove. Right click the stove to turn to the next recipe you've learned. Ingredients you have appear as faint shapes on a nearby chopping board.
+Taking a dish teaches you its recipe and leaves the card up on the stove. Press **R** at the stove to turn to the next recipe you've learned. Ingredients you have appear as faint shapes on a nearby chopping board.
 
-Even a one-star dish is a meal. Chopping, flipping at the golden edges and keeping the pot moving earn more stars. Higher stars fill you up more and make the dish's effect last longer. What a campfire dish does for you lasts 4 minutes, a stove dish 4 to 7 by its stars, and half again as long when you're [well rested](walls/README.md#cosy-rooms). The little stars stay with a dish in your pack or in storage. In the pack a click takes cooked food in your paws: click again to eat it, or serve it at a table. Dishes with the same stars stack.
+Even a one-star dish is a meal. Chopping, flipping at the golden edges and keeping the pot moving earn more stars. Higher stars fill you up more and make the dish's effect last longer. What a campfire dish does for you lasts 4 minutes, a stove dish 4 to 7 by its stars, and half again as long when you're [well rested](walls/README.md#cosy-rooms). The little stars stay with a dish in your pack or in storage. In the pack a click takes cooked food in your paws: right click to eat it, or serve it at a table. Dishes with the same stars stack.
 
 Point at a dish in the pack to see what eating it does and for how long, like "Quick legs for 6 min: run and swim faster". Point at a crop or another ingredient to see what it goes into: the dishes you've made by name, and how many more there are.
 
@@ -38,7 +38,7 @@ Five plates are made for guests, and taste just as good at home: **Shoreline pla
 
 Throw any two to four things that can be eaten in a pan or a pot, in a mixing bowl or on the ice of a restaurant's pass, and see what comes out. Where it's cooked gives its form: a plate, a soup, four little tarts, a shell on ice. You can tell what's in it by looking at it.
 
-It gets a name by itself, like Lemony mussel pot, and a page in the world's cookbook that says who thought of it. With the dish in your paws the **right mouse button** opens its page, and there you can give it a name of your own. From then on everybody in that world can cook it from the card over a stove, and it can go on a menu. **E** at that card shows all of them.
+It gets a name by itself, like Lemony mussel pot, and a page in the world's cookbook that says who thought of it. With the dish in your paws the **R** opens its page, and there you can give it a name of your own. From then on everybody in that world can cook it from the card over a stove, and it can go on a menu. A right click at that card shows all of them.
 
 ![The cookbook](cooking/cookbook.webp)
 
@@ -55,7 +55,7 @@ It gets a name by itself, like Lemony mussel pot, and a page in the world's cook
 
 ![Four different dishes on a round dinner table](cooking/table-for-four.webp)
 
-Hold a dish and click a clear place on a table to put down a plate. Anybody can look at it and press **E** to eat. Eat at the same table as another player within a minute and you both get a little extra food and drink.
+Hold a dish and right click a clear place on a table to put down a plate. Anybody can look at it and right click to eat. Eat at the same table as another player within a minute and you both get a little extra food and drink.
 
 Islanders take dishes under **Give a present**. Hold the dish you want to give, or offer the best-rated one in your pack. A three-star present earns an extra heart.
 
@@ -65,7 +65,7 @@ You can chop while someone else tends the pot. Everyone sees the food on the boa
 
 ![A bowl of noodles and three dishes from the sea floor](seafarm/dishes.webp)
 
-The first dish from a [sea farm](FARMING.md#under-water) needs no stove. Hold **noodle kelp** near any lit fire, hold the left mouse button as you would for a marshmallow, and let go when it says it's ready. You have **kelp noodles**. They keep you warm inside: cold deep water doesn't slow you for 4 minutes, whatever suit you wear.
+The first dish from a [sea farm](FARMING.md#under-water) needs no stove. Hold **noodle kelp** near any lit fire, hold the right mouse button as you would for a marshmallow, and let go when it says it's ready. You have **kelp noodles**. They keep you warm inside: cold deep water doesn't slow you for 4 minutes, whatever suit you wear.
 
 | Dish | From | What it does |
 |---|---|---|
@@ -82,10 +82,10 @@ Wild kelp burns in a stove as long as wood does, so a kitchen on the sea floor n
 
 - **Cocoa.** Buy cocoa beans at the shop and plant them in a bed like any seed. Cocoa wants plenty of water and a little warmth: outside in winter it grows slower, under a roof or a skylight it doesn't mind. It takes a bit longer than potatoes. Ripe plants hang round orange pods, and picking them gives beans to cook with and to plant again.
 - **At the campfire.** Two cocoa beans and a jar of honey make two bars of chocolate. An egg and a jar of honey make three marshmallows. A coconut and a jar of honey make three honey biscuits.
-- **Toast.** Hold a marshmallow near any lit fire: a campfire, a lit fireplace, an islander's fire or the autumn festival fire. Hold the left mouse button to hold it out on a stick. After a few seconds it turns golden, then toasty brown, and if you keep going it turns black with a tiny flame. Let go to take it back. A burnt one is still sweet, just a little crunchy. Sitting on an islander's log works too.
+- **Toast.** Hold a marshmallow near any lit fire: a campfire, a lit fireplace, an islander's fire or the autumn festival fire. Hold the right mouse button to hold it out on a stick. After a few seconds it turns golden, then toasty brown, and if you keep going it turns black with a tiny flame. Let go to take it back. A burnt one is still sweet, just a little crunchy. Sitting on an islander's log works too.
 - **Squish.** Take a golden one back while you have chocolate and a honey biscuit, and they squish into a s'more right away. A toasted marshmallow, chocolate and a biscuit also make one at the campfire.
 
-A toasted marshmallow gives quick legs for a little while. A s'more fills you up best and gives them for much longer. With **Tap to reel** under Comfort, click once to hold it out and again to take it back.
+A toasted marshmallow gives quick legs for a little while. A s'more fills you up best and gives them for much longer. With **Tap instead of hold** under Comfort, click once to hold it out and again to take it back.
 
 ![Cocoa plants with ripe orange pods in a garden bed](cooking/cocoa-plant.webp)
 ![Cocoa beans, chocolate, marshmallows, honey biscuits, a toasted and a burnt marshmallow and a s'more](cooking/sweets.webp)
@@ -101,9 +101,9 @@ Friends see your stick and how brown it's getting. In the evening the islanders 
 The **Baking** idea in Home costs $150 once you have Kitchen craft. It opens a clay oven, a hand mill and a mixing bowl. The mill and the bowl stand on a table or kitchen counter, the oven on the floor.
 
 - **Wheat.** Buy wheat seeds at the shop and plant them in a bed. Wheat likes it a bit dry and is golden in about half a day. Picking gives wheat and a seed to plant again.
-- **Flour.** Hold wheat and click the hand mill to pour some in, up to three at a time. Then hold the left mouse button and move the mouse in circles: the stone turns and flour puffs into the little sack. Press **E** to take the flour.
-- **Mix.** Click ingredients into the mixing bowl, up to four. Hold the left mouse button and circle to mix. The batter takes its colour from what's in it, and what's in it picks the tin: a loaf tin, a round cake tin, a pie dish or a baking tray. When the batter is smooth the tin fills, and **E** takes it.
-- **Bake.** Hold wood or charcoal and click the little fire under the oven door. Click the door with a filled tin to put it in. Through the window you can watch it rise and turn golden. Press **E** to take it out. Golden is three stars. Taken early it is pale, with two stars. Left too long it is dark, with one star, and still good to eat. A cold oven just waits, so you can come back later.
+- **Flour.** Hold wheat and right click the hand mill to pour some in, up to three at a time. Then hold the right mouse button and move the mouse in circles: the stone turns and flour puffs into the little sack. Right click to take the flour.
+- **Mix.** Click ingredients into the mixing bowl, up to four. Hold the right mouse button and circle to mix. The batter takes its colour from what's in it, and what's in it picks the tin: a loaf tin, a round cake tin, a pie dish or a baking tray. When the batter is smooth the tin fills, and a right click takes it.
+- **Bake.** Hold wood or charcoal and right click the little fire under the oven door. Right click the door with a filled tin to put it in. Through the window you can watch it rise and turn golden. Right click to take it out. Golden is three stars. Taken early it is pale, with two stars. Left too long it is dark, with one star, and still good to eat. A cold oven just waits, so you can come back later.
 
 ![A hand mill with a sack of flour on a kitchen counter](cooking/mill-flour.webp)
 ![A mixing bowl with honey cake batter and a round cake tin](cooking/mixing-bowl.webp)
@@ -131,13 +131,13 @@ The **Spark kitchen** idea ($140, after Baking) opens the spark mill, the kitche
 | Lemon cake | flour, egg, lemon, honey | a round cake with lemon slices |
 | Corn bread | flour, sweetcorn | a loaf |
 
-Any other two to four things bake into four little tarts [of your own](#a-dish-of-your-own). Flour alone makes odd buns. Taking a bake out teaches you its recipe. Right click the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
+Any other two to four things bake into four little tarts [of your own](#a-dish-of-your-own). Flour alone makes odd buns. Taking a bake out teaches you its recipe. Press **R** at the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
 
 ## Cakes to share
 
 ![A honey cake on a table with two slices gone](cooking/honey-cake.webp)
 
-Hold a whole loaf, cake or pie and click a clear place at a table. It stands there whole. Anybody can look at it and press **E** to take a slice, and it gets smaller each time until the sixth slice is gone. A slice is a meal with the bake's stars. Taking slices at the same table as a friend within a minute gives you both the same little extra as dinner.
+Hold a whole loaf, cake or pie and right click a clear place at a table. It stands there whole. Anybody can look at it and right click to take a slice, and it gets smaller each time until the sixth slice is gone. A slice is a meal with the bake's stars. Taking slices at the same table as a friend within a minute gives you both the same little extra as dinner.
 
 Islanders and neighbours take bakes and slices as presents. Fig the baker adores honey cake.
 

@@ -157,10 +157,10 @@ func _board(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitche
 		var out := KitchenRules.board_output(p)
 		var scoop := ready and item == Cookbook.PREP_PAN
 		hands.prompt = "E  Slide into prep pan" if scoop else "E  Take %s" % Cookbook.name_of(out).to_lower()
-		hands.keys = "" if ready else "LMB  Chop"
+		hands.keys = "" if ready else "HIT  Chop"
 		if take:
 			kitchen.exchange(p, "scoop" if scoop else "take", "board", out)
-		elif left and not ready:
+		elif Controls.tapped("hit") and not ready:
 			kitchen.work(p, "chop", "board")
 
 

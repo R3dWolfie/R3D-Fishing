@@ -180,7 +180,7 @@ func _chop(palm: Base.Piece) -> void:
 	check(not palm.parts.has("hp"), "the host ignores axe hits from too far away")
 	me().hold("axe")
 	await _look(palm.pos + Vector3.UP * 1.2, _soil(-6, -29))
-	check(me().hands.prompt == "LMB  Chop", "a grown tree gives the wild tree prompt")
+	check(me().hands.prompt == "HIT  Chop", "a grown tree gives the wild tree prompt")
 	var wood := Save.count("wood")
 	var saplings := Save.count(PALM)
 	var rewards: Array[Dictionary] = []

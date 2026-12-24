@@ -196,7 +196,7 @@ func _news(key: String, by: String, peer: int) -> void:
 	if Net.dedicated or kitchen.base.world.me == null:
 		return
 	if peer == Net.my_id():
-		kitchen.base.world.cafe.told.emit("You thought of a dish: %s\nIt's in the cookbook. RMB gives it a name of your own" % OwnDish.title(key).to_lower())
+		kitchen.base.world.cafe.told.emit("You thought of a dish: %s\nIt's in the cookbook. %s gives it a name of your own" % [OwnDish.title(key).to_lower(), Controls.key("pick_piece")])
 		Sfx.play("jingle", -9.0, 1.2)
 	else:
 		kitchen.base.said.emit("%s thought of a new dish: %s" % [by, OwnDish.title(key).to_lower()])

@@ -17,9 +17,6 @@ const ACTIONS := {
 }
 const MOUSE := {"Mouse1": MOUSE_BUTTON_LEFT, "Mouse2": MOUSE_BUTTON_RIGHT, "Mouse3": MOUSE_BUTTON_MIDDLE, "Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2, "WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN}
 const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mouse 4", "Mouse5": "Mouse 5", "WheelUp": "Wheel up", "WheelDown": "Wheel down", "Escape": "Esc"}
-## How prompts in the code write a key, and the action that stands for.
-const WRITTEN := {"E": "interact", "B": "bait", "X": "take_down", "R": "turn", "G": "flip", "F": "lamp", "H": "call", "Z": "point", "Q": "last_tool", "P": "put_away", "W": "forward", "LMB": "reel", "RMB": "pick_piece", "Space": "up", "Ctrl": "down", "Shift": "sprint", "Tab": "log", "Wheel": "line_up"}
-
 signal photo_pressed
 signal photo_taken(path: String)
 signal menus_changed
@@ -30,12 +27,19 @@ var clean := false               # nothing on screen but the world, for pictures
 var _running := false            # with tap to run
 var _quiet := Vector2i(-1, -1)   # the frame a window closed: that key press has done its job
 var _before_full := "maximized"
-var _find: RegEx
+# The block set, see KeySets: what its three keys mean while they're down.
+var plan := KeySets.Plan.new()   # what the screen offers
+var part := -1.0                 # how far a held press is, for the ring round the crosshair
+var _means := {}                 # key -> what this press stands for
+var _since := {}                 # key -> how long it's been down
+var _fired := {}                 # a word that counts as pressed in this physics frame
+var _offered := []
+var _word: RegEx
+var _steps := 0.0                # since the last tap forward
 
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_find = RegEx.create_from_string("(^|    |\\n)(%s)  (?=\\S)" % "|".join(WRITTEN.keys()))
 	_no_sticks()
 	InputMap.add_action("menu")
 	InputMap.action_add_event("menu", event_for("Escape"))
@@ -78,7 +82,26 @@ static func name_of(event: InputEvent) -> String:
 	return ""
 
 
+## Whether right click uses things, left click takes them away and E opens the pack.
+func block() -> bool:
+	return Settings.now.key_set == "block"
+
+
+## The keys of the set in use, in the order of the menu.
+func list() -> Dictionary:
+	return KeySets.BLOCK if block() else ACTIONS
+
+
+## The player's own changes to them.
+func _own() -> Dictionary:
+	return Settings.block_keys if block() else Settings.keys
+
+
 func keys_of(action: String) -> Array:
+	if block():
+		return Settings.block_keys.get(action, KeySets.BLOCK[action][1] if KeySets.BLOCK.has(action) else [])
+	if not ACTIONS.has(action):
+		return []
 	if action == "call" and not Settings.keys.has(action):
 		# A binding saved before the call action keeps its key.
 		for other: String in Settings.keys:
@@ -88,7 +111,7 @@ func keys_of(action: String) -> Array:
 
 
 func bind_all() -> void:
-	for action: String in ACTIONS:
+	for action: String in ACTIONS.keys() + KeySets.BLOCK.keys():
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 		InputMap.action_erase_events(action)
@@ -96,39 +119,43 @@ func bind_all() -> void:
 			var ev := event_for(key)
 			if ev != null:
 				InputMap.action_add_event(action, ev)
+	_means.clear()
+	_since.clear()
 
 
 ## Gives an action a key in one of its two places. "" empties it. If something
 ## else had that key it loses it; returns what that was.
 func bind(action: String, place: int, key: String) -> String:
 	var robbed := ""
+	var own := _own()
+	var all := list()
 	var now: Array = keys_of(action)
 	if now.has(key):
 		# Already ours: it only changes places.
 		if now.find(key) != place and place < now.size():
 			now = now.duplicate()
 			now.reverse()
-			Settings.keys[action] = now
+			own[action] = now
 			_changed()
 		return ""
 	if key:
-		for other: String in ACTIONS:
+		for other: String in all:
 			var has := keys_of(other)
 			if has.has(key):
 				var rest := has.filter(func(k: String) -> bool: return k != key)
-				Settings.keys[other] = rest
+				own[other] = rest
 				if other != action:
-					robbed = ACTIONS[other][0]
+					robbed = all[other][0]
 	var list: Array = keys_of(action).duplicate()
 	while list.size() <= place:
 		list.append("")
 	list[place] = key
 	list = list.filter(func(k: String) -> bool: return k != "")
-	Settings.keys[action] = list
-	for a: String in Settings.keys.keys():
+	own[action] = list
+	for a: String in own.keys():
 		# One we don't know comes from a newer version. Leave it for that.
-		if ACTIONS.has(a) and Settings.keys[a] == ACTIONS[a][1]:
-			Settings.keys.erase(a)
+		if all.has(a) and own[a] == all[a][1]:
+			own.erase(a)
 	_changed()
 	return robbed
 
@@ -151,30 +178,42 @@ static func short(key: String) -> String:
 	return key
 
 
-## The key to show for an action.
+## The key to show for an action. In the block set most words share a few keys.
 func key(action: String) -> String:
-	var has := keys_of(action)
+	if block():
+		action = KeySets.HOME.get(action, action)
+	var has := keys_of(KeySets.SAME.get(action, action) if not block() else action)
 	return short(has[0]) if not has.is_empty() else "(no key)"
 
 
 ## Puts the player's own keys into a prompt like "E  Open    X  Take down".
 func say(text: String) -> String:
+	return KeySets.paint(text, key, KeySets.plan(text) if block() else null)
+
+
+## A sentence that names keys, like "A soft seat. E to sit".
+func plain(text: String) -> String:
+	if _word == null:
+		_word = RegEx.create_from_string("\\b(E|X|R|LMB|RMB)\\b(?! \\d)")
 	var out := ""
 	var at := 0
-	for m in _find.search_all(text):
-		var word := m.get_string(2)
-		var shown := key(WRITTEN[word])
-		if word == "Wheel":
-			shown = "Wheel" if shown.begins_with("Wheel") else "%s or %s" % [shown, key("line_down")]
-		out += text.substr(at, m.get_start(2) - at) + shown
-		at = m.get_end(2)
+	for m in _word.search_all(text):
+		out += text.substr(at, m.get_start() - at) + key(KeySets.WRITTEN[m.get_string()])
+		at = m.get_end()
 	return out + text.substr(at)
+
+
+## The same for the lines about what's in front of us right now, which belong together.
+func say_now(text: String) -> String:
+	return KeySets.paint(text, key, plan if block() else null)
 
 
 func _input(event: InputEvent) -> void:
 	# Any of these can be put on a letter, and letters are for typing too.
-	if event is InputEventKey and event.unicode and get_viewport().gui_get_focus_owner() is LineEdit:
+	if event is InputEventKey and event.unicode and (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit):
 		return
+	if block():
+		_again(event)
 	if event.is_action_pressed("fullscreen"):
 		if Settings.now.window in ["full", "exclusive"]:
 			Settings.put("window", _before_full)
@@ -187,7 +226,7 @@ func _input(event: InputEvent) -> void:
 			take_photo()
 	elif event.is_action_pressed("hide"):
 		clean = not clean
-	elif event.is_action_pressed("sprint"):
+	elif event.is_action_pressed("sprint") and Settings.now.sprint_tap:
 		_running = not _running
 
 
@@ -213,17 +252,121 @@ func set_menu_open(open: bool) -> void:
 func held(action: String) -> bool:
 	if menu_open:
 		return false
-	if action == "sprint" and Settings.now.sprint_tap:
+	if action == "sprint" and (Settings.now.sprint_tap or _running and block()):
 		if move_vector() == Vector2.ZERO:
 			_running = false
-		return _running
-	return Input.is_action_pressed(action)
+		return _running or block() and Input.is_action_pressed(action)
+	if block() and KeySets.HOME.has(action):
+		return KeySets.READ.any(func(on: String) -> bool: return _means.get(on, "") == action and Input.is_action_pressed(on)) or KeySets.BLOCK.has(action) and action not in KeySets.READ and Input.is_action_pressed(action)
+	return Input.is_action_pressed(KeySets.SAME.get(action, action))
 
 
 func tapped(action: String) -> bool:
 	if Settings.now.wheel_flip:
 		action = {"line_up": "line_down", "line_down": "line_up"}.get(action, action)
-	return not menu_open and not _used_up() and Input.is_action_just_pressed(action)
+	if menu_open or _used_up():
+		return false
+	if block() and KeySets.HOME.has(action):
+		if Engine.is_in_physics_frame() and _fired.get(action, -1) == Engine.get_physics_frames():
+			return true
+		return KeySets.READ.any(func(on: String) -> bool: return _means.get(on, "") == action and Input.is_action_just_pressed(on)) or KeySets.BLOCK.has(action) and action not in KeySets.READ and Input.is_action_just_pressed(action)
+	return Input.is_action_just_pressed(KeySets.SAME.get(action, action))
+
+
+# ------------------------------------------------------------------ the block set
+
+## The lines on the screen, as our own hands wrote them a moment ago. The next press goes by them.
+var hands: Hands
+
+
+func _read() -> void:
+	if is_instance_valid(hands) and hands.is_inside_tree():
+		var h := hands
+		if h.player.angler.state == Angler.State.FIGHT:
+			offer("", "LMB  Reel    LIFT  Lift", "", false, true)          # they stand under the line's bar, see Gauges
+		else:
+			offer(h.prompt, h.keys, h.own_keys, h.opens, not h.player.swimming or h.player.building())
+
+
+func offer(prompt: String, keys: String, own: String, opens: bool, firm: bool) -> void:
+	var now := [prompt, keys, own, opens, firm]
+	if now != _offered:
+		_offered = now
+		plan = KeySets.plan(prompt, keys, own, opens, firm)
+
+
+## Something counts as pressed from here to the end of this physics frame.
+func fire(action: String) -> void:
+	_fired[action] = Engine.get_physics_frames()
+
+
+## What a key that just went down stands for, until it's let go.
+func _physics_process(delta: float) -> void:
+	if not block():
+		return
+	part = -1.0
+	_read()
+	for on: String in KeySets.READ:
+		_begin(on)
+		if not _means.has(on):
+			continue
+		var down := Input.is_action_pressed(on)
+		var long := ""
+		var tap := ""
+		match on:
+			"hit": long = plan.hit_hold; tap = plan.hit
+			"choose": long = plan.choose_hold; tap = plan.choose
+		if _means[on] == "?":                     # a tap is one thing, holding it another
+			_since[on] = float(_since.get(on, 0.0)) + delta
+			if long.is_empty() or menu_open:
+				_means[on] = "-"
+			elif down and float(_since[on]) >= KeySets.HOLD:
+				_means[on] = "-"
+				fire(long)
+			elif not down:
+				_means[on] = "-"
+				if tap != "hit" and tap:
+					fire(tap)
+			elif on == "hit" and float(_since[on]) > 0.08:
+				part = float(_since[on]) / KeySets.HOLD
+		if not down and not Input.is_action_just_pressed(on):
+			_means.erase(on)
+			_since.erase(on)
+
+
+func _process(delta: float) -> void:
+	if not block():
+		return
+	_read()
+	for on: String in KeySets.READ:
+		_begin(on)
+	_steps += delta
+	if not menu_open and Input.is_action_just_pressed("forward"):
+		if _steps < 0.3 and is_instance_valid(hands) and hands.player.boat() == null:
+			_running = true                       # twice forward, as good as the key for it
+		_steps = 0.0
+
+
+func _begin(on: String) -> void:
+	if _means.has(on) or not Input.is_action_just_pressed(on):
+		return
+	var what := ""
+	match on:
+		"use":
+			what = plan.use_too if plan.use_too and Input.is_action_pressed("down") else plan.use
+		"hit":
+			what = plan.hit if plan.hit_hold.is_empty() else "?"
+		"choose":
+			what = plan.choose if plan.choose_hold.is_empty() else "?"
+	_means[on] = "-" if menu_open or what.is_empty() else what
+	_since[on] = 0.0
+
+
+## Two quick clicks between two frames are still two.
+func _again(event: InputEvent) -> void:
+	for on: String in KeySets.READ:
+		if event.is_action_pressed(on):
+			_means.erase(on)
 
 
 ## The press that closed a window mustn't open the next one.

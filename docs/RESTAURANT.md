@@ -9,13 +9,13 @@ You catch it, you cook it, and people row over to eat it. All it takes is a sign
 ![The first guest on the beach, waiting for grilled fish](restaurant/first.webp)
 
 1. Buy **A restaurant** in the Home row of Ideas, $60. Nothing has to come before it.
-2. Put the **sign** down. It asks for the next thing, and the hammer has it ready: a table, a stool, a campfire.
+2. Put the **sign** down. It asks for the next thing, and it's in your pack, ready to be made: a table, a stool, a campfire.
 3. Cook something. A grilled fish will do.
-4. Hold it up to the sign and click. That puts it on the menu and opens the place.
-5. Somebody rows over, sits down and thinks of their dish. Hold it and click them.
+4. Hold it up to the sign and right click. That puts it on the menu and opens the place.
+5. Somebody rows over, sits down and thinks of their dish. Hold it and right click them.
 6. Take the plate, and the coins with it.
 
-A table and a seat you already have count too, as long as they stand within 16 m of the sign: in a hut, on a deck, on an island or in glass rooms under the sea. **E** on the sign closes the place and opens it again. Leave it open, and guests come every morning until dark.
+A table and a seat you already have count too, as long as they stand within 16 m of the sign: in a hut, on a deck, on an island or in glass rooms under the sea. A right click on the sign closes the place and opens it again. Leave it open, and guests come every morning until dark.
 
 ## A shell for happy guests
 
@@ -29,7 +29,7 @@ Happy guests bring shells to your sign, and every shell brings one new thing. Th
 | 4 | **full moon dinners** on the last evening of every week: more guests, and they pay more |
 | 5 | **the pearl tank**, with two snails and a crab. They work here. Nobody in it is on the menu |
 
-The hammer only shows what you've earned.
+Your pack only shows what you've earned.
 
 ## Later, if you like
 
@@ -37,7 +37,7 @@ The hammer only shows what you've earned.
 
 ![Barnaby would like crab cakes](restaurant/order.webp)
 
-They're neighbours and travellers, and [islanders](BAY.md#islanders-come-to-eat) once you've met them, one more with every shell. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. When you build in their way or take their door out, they look for another one. Say hello with **E**, and they tell you what they like.
+They're neighbours and travellers, and [islanders](BAY.md#islanders-come-to-eat) once you've met them, one more with every shell. They tie up at the pier, at the edge of a deck or on a beach. Under the sea they put on a round helmet, swim down and come in by your sea door, or up through a hatch or a pool in your floor. When you build in their way or take their door out, they look for another one. Say hello with a right click, and they tell you what they like.
 
 Nobody is ever cross. Somebody who waits long yawns. Somebody who waits very long comes back another day.
 
@@ -68,7 +68,7 @@ Six guests come back every two or three days, once word gets round. Each has a c
 
 After the first good evening a small mat with a patch lies where they sat. They go to that chair first, and other guests would rather take another one. Look at the mat and it says whose it is and what to have ready. A dish of your own can be just as good for them, if it tastes of what they like.
 
-After the second, fourth, sixth and ninth good evening they tell something new, to whoever is near or says hello with **E**. Missed it? Say hello another day and they tell it again. It counts for the world, so it doesn't matter who looks after them.
+After the second, fourth, sixth and ninth good evening they tell something new, to whoever is near or says hello with a right click. Missed it? Say hello another day and they tell it again. It counts for the world, so it doesn't matter who looks after them.
 
 One day there's a wrapped box beside the plate. What's in it is for a wall or a table, and nobody sells it.
 
@@ -79,13 +79,13 @@ One day there's a wrapped box beside the plate. What's in it is for a wall or a 
 
 ![A toast, with a boat full of people and garlands on the walls](restaurant/party.webp)
 
-After about five good evenings somebody waits at your sign with a question: a birthday, a wedding, a crew home from sea. **E** says yes, **X** says another time, and that's fine too. There's never more than one.
+After about five good evenings somebody waits at your sign with a question: a birthday, a wedding, a crew home from sea. A right click says yes, the left button says another time, and that's fine too. There's never more than one.
 
 You get two or three days. They'd like two dishes from your menu, and a cake or a dish of your own. The sign says when it is and what's still missing. Plates that are ready count, and so does everything in your chests and your pack. A cake is six pieces, so one or two will do.
 
 On the day the garlands go up by themselves and no other guests come. A big boat brings six to eight people who sit together. Serve them like anybody. When they've had their toast, they take the cake from the pass themselves. Something goes wrong every time, and nobody minds. With a record player or a music box in the room there's music, without one they sing. With a [little stage](SCOOP.md#the-dinner-show) they'd rather have you.
 
-They pay for their plates and leave a good deal on top, for everybody who cooked, served or was there. And there's a picture with everybody in it, you too: hang it in any frame with **E**.
+They pay for their plates and leave a good deal on top, for everybody who cooked, served or was there. And there's a picture with everybody in it, you too: hang it in any frame with a right click.
 
 Fewer dishes than they asked for is still a nice evening, with a smaller thank you. If nobody's here that day, or the place is closed, they come the next evening. The same if you take the sign down in the middle of it.
 
@@ -93,15 +93,15 @@ Fewer dishes than they asked for is still a nice evening, with a smaller thank y
 
 ### The pass
 
-Put finished plates on it and take them with **E**. You can cook ahead: guests like to order what they see there. A cake or pie turns into plates by itself. Click a plate with a slice of lemon, a flower or some kale to dress it up. The ice at the end is for cold plates: click things onto it, then take the plate.
+Put finished plates on it and take them with a right click. You can cook ahead: guests like to order what they see there. A cake or pie turns into plates by itself. Right click a plate with a slice of lemon, a flower or some kale to dress it up. The ice at the end is for cold plates: right click things onto it, then take the plate.
 
-Coins go in the till now, and pile up in front of it. **E** takes yours. With friends, the price of a dish is for whoever cooked it and the tip for whoever served it.
+Coins go in the till now, and pile up in front of it. A right click takes yours. With friends, the price of a dish is for whoever cooked it and the tip for whoever served it.
 
 ### The menu board
 
 ![Chalk pictures, names and prices](restaurant/board.webp)
 
-Hold a dish up and click, and it's on the menu. Look at a line to change its price, give the dish your own name, make it today's special or wipe it off. Lower prices bring more people. A small menu stands on every table by itself.
+Hold a dish up and right click, and it's on the menu. Look at a line to change its price, give the dish your own name, make it today's special or wipe it off. Lower prices bring more people. A small menu stands on every table by itself.
 
 Without a board the sign holds three dishes. A fourth takes the place of the first.
 
@@ -112,7 +112,7 @@ Without a board the sign holds three dishes. A fourth takes the place of the fir
 A counter with a little stream in it, from the third shell on. Walnut halves float round and carry plates past whoever sits there, and guests take what they'd like. There's a round one for six stools and a long one for a dozen.
 
 - Put it within 7 m of the pass and it fetches plates by itself, two of a kind, so there's something to choose from. Plates that somebody at another table is waiting for stay on the pass, or hop back to it.
-- A click sends the dish you hold round. **E** takes a plate out again.
+- A right click sends the dish you hold round. A right click takes a plate out again.
 - It carries, but it doesn't smile: the tip is a quarter of what guests give you. A plate from your own paws stays the best way.
 - With a belt and somebody who cooks, the place feeds the people at the belt while you're out.
 - With nothing to carry it goes round with flowers.
@@ -124,7 +124,7 @@ A counter with a little stream in it, from the third shell on. Walnut halves flo
 
 ![Orders over the stove while Fig works the pan](restaurant/kitchen.webp)
 
-Orders hang over a stove as cards with a picture of the dish and what goes in. **E** on a card starts it. Cooking is the cooking you know: chop, fry, stir, bake.
+Orders hang over a stove as cards with a picture of the dish and what goes in. A right click on a card starts it. Cooking is the cooking you know: chop, fry, stir, bake.
 
 Five plates are at home in a restaurant:
 
@@ -144,7 +144,7 @@ Any other two to four things make [a dish of your own](COOKING.md#a-dish-of-your
 
 ![Dew brings plates to the tables](restaurant/help.webp)
 
-**Helping paws** ($240 in Ideas) comes when there's more to do than you have paws. Hold one of these out to a neighbour who lives with you and click:
+**Helping paws** ($240 in Ideas) comes when there's more to do than you have paws. Hold one of these out to a neighbour who lives with you and right click:
 
 | Hand them | And they |
 |---|---|
@@ -166,7 +166,7 @@ The same idea brings a **long stove** for two cooks and an **icebox** that takes
 
 Catch it yourself, and it's the best there is. When you have no time for that, three things fill the icebox. They come with **Helping paws**, apart from the market boat, which finds you by itself.
 
-**Somebody with a rod.** Make a **little rod** (2 wood, 1 rope) at the workbench, hold it out to a neighbour who lives with you, and click. They look for a place by the water, sit down with a bucket, cast, nod off, and pull something out now and then. When the bucket is full they carry it to the icebox, where the fish lie cleaned. A **long rod** (2 planks, 3 copper, 2 rope) reaches grumpfish and beadles. Hand it over and you get the little one back.
+**Somebody with a rod.** Make a **little rod** (2 wood, 1 rope) at the workbench, hold it out to a neighbour who lives with you, and right click. They look for a place by the water, sit down with a bucket, cast, nod off, and pull something out now and then. When the bucket is full they carry it to the icebox, where the fish lie cleaned. A **long rod** (2 planks, 3 copper, 2 rope) reaches grumpfish and beadles. Hand it over and you get the little one back.
 
 ![A leaf keeps the rain off](restaurant/leaf.webp)
 
@@ -179,7 +179,7 @@ Catch it yourself, and it's the best there is. When you have no time for that, t
 
 ![Basil's market boat at the pier](restaurant/market.webp)
 
-Once a few guests have eaten at your place, Basil rows over most mornings, ties up where guests do, rings a bell and stays until noon. What lies on the boat is for sale: some of what today's menu lacks, something of the season, a jar of **sunset spice** that nobody else has, and always lemons. Look at a thing and press **E**, or hold it for more. It costs more than growing or catching it, but a dish made from market goods still earns a little. The fish come cleaned, for the pan.
+Once a few guests have eaten at your place, Basil rows over most mornings, ties up where guests do, rings a bell and stays until noon. What lies on the boat is for sale: some of what today's menu lacks, something of the season, a jar of **sunset spice** that nobody else has, and always lemons. Look at a thing and right click, or hold it for more. It costs more than growing or catching it, but a dish made from market goods still earns a little. The fish come cleaned, for the pan.
 
 A pinch of the spice over plates on the pass, and guests love them a heart more.
 
@@ -187,9 +187,9 @@ A pinch of the spice over plates on the pass, and guests love them a heart more.
 
 ![Notes with pictures, how many, and what the till pays](restaurant/wanted.webp)
 
-Put it up near the sign. It writes down by itself what the menu needs and the icebox and chests round the stove are short of. Whoever brings something presses **E** at the board, straight from the pack or the tackle box: it goes in the icebox, and the till pays about half more than the shop, for dear fish $12 more. So one of you can fish while the other cooks. If the till is empty, the coins come with the next guest.
+Put it up near the sign. It writes down by itself what the menu needs and the icebox and chests round the stove are short of. Whoever brings something right clicks at the board, straight from the pack or the tackle box: it goes in the icebox, and the till pays about half more than the shop, for dear fish $12 more. So one of you can fish while the other cooks. If the till is empty, the coins come with the next guest.
 
-Click it with a thing in your paws to pin up a note of your own, and **X** takes one off. Now and then, whoever is away reads a line at the side of the screen: "The kitchen needs 3 mussels".
+Right click it with a thing in your paws to pin up a note of your own, and the left button takes one off. Now and then, whoever is away reads a line at the side of the screen: "The kitchen needs 3 mussels".
 
 They know about each other. A fisher looks at the board before casting, the market boat brings some of what's on it, and the sign has a line for the kitchen: "Enough for today", or "Short of mussels and lemon".
 
@@ -221,7 +221,7 @@ Guests tie up at her side and climb over the rail where no wall is in the way, o
 
 ![Under way with guests aboard, their boats in tow](restaurant/afloat_tow.webp)
 
-A stove on a ship cooks like any other: hold wood or charcoal to its fire door. **E** lights a small fire just to sit by. Chopping board, mill, bowl and oven work too, as at home. The pass, the menu board, the till, the icebox, the fish lantern and the pearl tank go on deck as well. What stays ashore:
+A stove on a ship cooks like any other: hold wood or charcoal to its fire door. A right click lights a small fire just to sit by. Chopping board, mill, bowl and oven work too, as at home. The pass, the menu board, the till, the icebox, the fish lantern and the pearl tank go on deck as well. What stays ashore:
 
 - **Your helpers.** Neighbours get seasick and stay ashore, without wages.
 - **The long stove**, which is too long for a boat, and the campfire, which would burn the deck.

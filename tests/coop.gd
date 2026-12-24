@@ -129,16 +129,21 @@ func _give_fish(id: int, title: String) -> void:
 		Save.bag.append({"species": 0, "weight": 0.25, "value": 1})
 	me().teleport(beast.node.global_position - Vector3.UP * Player.EYE)
 	await wait(0.3)
+	var went := PackedStringArray()
 	for i in 3:
 		if me().companion != null:
 			break
+		if beast.node.global_position.distance_to(me().eye()) > 1.0:          # it swims on, and so do we
+			me().teleport(beast.node.global_position - Vector3.UP * Player.EYE)
+			await wait(0.1)
 		await tap("bait")
+		went.append("%.1f m, %d in the bag, %s" % [beast.node.global_position.distance_to(me().eye()), Save.bag.size(), "offered" if not Save.fish_on_offer.is_empty() else "nothing offered"])
 		await until(func() -> bool: return Save.fish_on_offer.is_empty(), 1.5)
 		await wait(0.26)
 	if await until(func() -> bool: return me().companion != null, 3.0):
 		Save.companion.name = title
 		world.share_companion()
-	check(me().companion != null and world.sealife.gone.has(id), "fed the wild animal and made it a companion")
+	check(me().companion != null and world.sealife.gone.has(id), "fed the wild animal and made it a companion (%s, %d gifts)" % [", ".join(went), Save.fish_gifts])
 
 
 func _feed_sting() -> void:

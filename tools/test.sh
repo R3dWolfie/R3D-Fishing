@@ -3,12 +3,14 @@
 cd "$(dirname "$0")/.."
 name=$1; shift
 export XDG_DATA_HOME="$PWD/.test_home"
+# Which set of keys the bots press, see src/key_sets.gd: R3D_KEYS=block tools/test.sh solo
+export R3D_KEYS="${R3D_KEYS:-classic}"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 if [ "$name" = pets ]; then
 	run_pets() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/pets.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/pets.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -493,10 +495,11 @@ if [ "$name" = all_parts ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = from_012 ] || [ "$name" = from_013 ] || [ "$name" = join ]; then
+if [ "$name" = from_012 ] || [ "$name" = from_013 ] || [ "$name" = from_015 ] || [ "$name" = join ]; then
 	# A world that the older version itself wrote, opened from a copy. See tests/old_world.gd.
 	# join: the same, for what got cheaper, moved or left the menus in 0.15.0.
 	from=$name; if [ "$name" = join ]; then from=from_013; fi
+	if [ "$name" = from_015 ]; then unset R3D_KEYS; fi          # the first start after an update decides about the keys itself
 	cp tests/"$from"/* "$tmp"/
 	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/"$name".tscn -- --save="$tmp/s.json" >"$tmp/log" 2>&1
 	grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR| )' "$tmp/log" | grep -v 'at: '
@@ -507,7 +510,7 @@ if [ "$name" = shiplooks ]; then
 	run_looks() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/shiplooks.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/shiplooks.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -531,7 +534,7 @@ if [ "$name" = swim ]; then
 	}
 	run_swim() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/swim.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/swim.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -609,7 +612,7 @@ if [ "$name" = subtools ]; then
 	}
 	run_subtools() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/subtools.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/subtools.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -635,12 +638,12 @@ if [ "$name" = finds ]; then
 	}
 	run_finds() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/finds.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/finds.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
 	wait_for_memory
-	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/finds.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/finds.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
 	if [ "$1" != --solo ]; then
 		roles="solo host guest"
 		wait_for_memory
@@ -661,7 +664,7 @@ if [ "$name" = neighbours ] || [ "$name" = visits ]; then
 		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 2; done
 		steady=
 		if [ "$name$role" = visitssolo ]; then steady="--fixed-fps 60"; fi
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -683,7 +686,7 @@ if [ "$name" = seasons ]; then
 	run_seasons() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/seasons.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/seasons.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -705,7 +708,7 @@ if [ "$name" = races ]; then
 	run_races() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/races.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/races.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -726,7 +729,7 @@ fi
 if [ "$name" = isles ]; then
 	run_isles() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/isles.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/isles.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	if [ "$1" = --solo ]; then
@@ -748,10 +751,10 @@ fi
 if [ "$name" = tackle ]; then
 	run_tackle() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/tackle.tscn -- --role="$role" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/tackle.tscn -- --role="$role" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
-	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/tackle.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/tackle.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
 	run_tackle host "$@" & host=$!
 	run_tackle friend "$@" || bad=1
 	wait "$host" || bad=1
@@ -764,10 +767,10 @@ fi
 if [ "$name" = fixes ]; then
 	run_fixes() {
 		role=$1
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/fixes.tscn -- --role="$role" --save="$tmp/$role.json" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/fixes.tscn -- --role="$role" --save="$tmp/$role.json" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
-	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/fixes.tscn -- --save="$tmp/solo.json" >"$tmp/solo.log" 2>&1 || bad=1
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/fixes.tscn -- --save="$tmp/solo.json" >"$tmp/solo.log" 2>&1 || bad=1
 	run_fixes profile_host & host=$!
 	run_fixes profile_guest || bad=1
 	wait "$host" || bad=1
@@ -779,7 +782,7 @@ if [ "$name" = fixes ]; then
 	mkdir "$tmp/server"
 	printf '{"name": "Keep this", "port": 24684, "password": "test"\n' >"$tmp/expected"
 	cp "$tmp/expected" "$tmp/server/server.json"
-	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . -- --server="$tmp/server" --save="$tmp/server-player.json" >"$tmp/server.log" 2>&1
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . -- --server="$tmp/server" --save="$tmp/server-player.json" >"$tmp/server.log" 2>&1
 	if [ "$?" = 1 ] && cmp -s "$tmp/expected" "$tmp/server/server.json"; then
 		echo "PASS  malformed server.json stops startup and stays byte-for-byte intact"
 	else
@@ -792,7 +795,7 @@ fi
 if [ "$name" = garden ]; then
 	run_garden() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/garden.tscn -- --role="$role" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/garden.tscn -- --role="$role" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	if [ "$1" = --coop ]; then
@@ -805,7 +808,7 @@ if [ "$name" = garden ]; then
 			grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
 		done
 	else
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/garden.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/garden.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
 		grep -vE '^$|ObjectDB|still in use|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/solo.log"
 	fi
 	for log in "$tmp"/*.log; do
@@ -820,7 +823,7 @@ if [ "$name" = walls ]; then
 	run_walls() {
 		role=$1; shift
 		wait_memory
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/walls.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/walls.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	run_walls solo --fixed-fps 60 || bad=1
@@ -842,7 +845,7 @@ if [ "$name" = animals ]; then
 		fps=
 		if [ "$role" = solo ]; then fps="--fixed-fps 60"; fi
 		while [ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $fps res://tests/animals.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $fps res://tests/animals.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	run_animals solo "$@" || bad=1
@@ -863,10 +866,10 @@ fi
 if [ "$name" = power ] || [ "$name" = water ]; then
 	run_pair() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/$name.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/$name.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
-	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/$name.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/$name.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
 	run_pair host "$@" & host=$!
 	run_pair guest "$@" || bad=1
 	wait "$host" || bad=1
@@ -897,7 +900,7 @@ if [ "$name" = homely ] || [ "$name" = deck ] && [ "$1" = --coop ]; then
 	shift
 	run_homely() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/$name.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/$name.tscn -- --save="$tmp/$role.json" --role="$role" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	run_homely host "$@" & host=$!
@@ -912,7 +915,7 @@ fi
 if [ "$name" = ship ]; then
 	run_ship() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/ship.tscn -- --role="$role" --sync="$tmp" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/ship.tscn -- --role="$role" --sync="$tmp" --save="$tmp/$role.json" "$@" >"$tmp/$role.log" 2>&1
 	}
 	if [ "$1" = --coop ]; then
 		shift
@@ -928,7 +931,7 @@ if [ "$name" = ship ]; then
 		done
 		exit "$bad"
 	fi
-	timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/ship.tscn -- --save="$tmp/t.json" "$@" >"$tmp/solo.log" 2>&1
+	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/ship.tscn -- --save="$tmp/t.json" "$@" >"$tmp/solo.log" 2>&1
 	bad=$?
 	grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/solo.log"
 	exit "$bad"
@@ -937,7 +940,7 @@ if [ "$name" = willow ]; then
 	run_willow() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/willow.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/willow.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles=solo
@@ -1034,7 +1037,7 @@ if [ "$name" = bees ]; then
 	}
 	run_bees() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/bees.tscn -- --role="$role" --save="$tmp/$role.json" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/bees.tscn -- --role="$role" --save="$tmp/$role.json" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="solo"
@@ -1061,7 +1064,7 @@ if [ "$name" = smores ]; then
 	}
 	run_smores() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/smores.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/smores.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="solo"
@@ -1088,7 +1091,7 @@ if [ "$name" = farming ]; then
 	}
 	run_farming() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/farming.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/farming.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="solo"
@@ -1142,7 +1145,7 @@ if [ "$name" = greenhouse ]; then
 	}
 	run_greenhouse() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/greenhouse.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/greenhouse.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="solo"
@@ -1169,7 +1172,7 @@ if [ "$name" = baking ]; then
 	}
 	run_baking() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/baking.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/baking.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="solo"
@@ -1195,7 +1198,7 @@ if [ "$name" = cooking ]; then
 	}
 	run_kitchen() {
 		role=$1; shift
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/cooking.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/cooking.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="solo"
@@ -1262,6 +1265,31 @@ if [ "$name" = great ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = deeds ] || [ "$name" = building ]; then
+	# deeds: the little achievements, the page behind Tab, what shows up when. building: pieces from the pack
+	# and the hotbar. Alone, or with --coop a host and a guest (use the co-op lock)
+	run_deeds() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	roles=solo
+	if [ "${1:-}" = --coop ]; then
+		roles="host guest"
+		run_deeds host & host=$!
+		run_deeds guest || bad=1
+		wait "$host" || bad=1
+	else
+		run_deeds solo --fixed-fps 60 || bad=1
+	fi
+	for role in $roles; do
+		echo "== $name, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = nights ]; then
 	# Alone, then a host and a guest (use the co-op lock): tools/test.sh nights [--solo]
 	run_nights() {
@@ -1290,12 +1318,12 @@ if [ "$name" = talk ] || [ "$name" = making ] || [ "$name" = coop ]; then
 		role=$1; shift
 		steady=
 		if [ "$name$role" = visitssolo ]; then steady="--fixed-fps 60"; fi
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady "res://tests/$name.tscn" -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1
 	}
 	bad=0
 	roles="host guest"
 	if [ "$name" = making ]; then
-		timeout 120 nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/making.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
+		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/making.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1
 		roles="solo $roles"
 	fi
 	run_pair host "$@" & host=$!

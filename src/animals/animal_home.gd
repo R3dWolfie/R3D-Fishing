@@ -14,7 +14,7 @@ const REED := "duck_reeds"
 const REEDS := {"name": "Egg tucked in the reeds", "tool": "", "hp": 1, "gives": {"egg": 1, "fibre": 1}, "again": 650.0, "reach": 3.0, "tall": 0.31, "range": 75.0}
 const ITEMS := {
 	"animal_basket": {"name": "Animal basket", "hold": true, "about": "Carry it to a matching animal home"},
-	"smoke_pot": {"name": "Smoke pot", "hold": true, "about": "Hold it and click a hive to settle the bees"},
+	"smoke_pot": {"name": "Smoke pot", "hold": true, "about": "Take it to a hive to settle the bees"},
 }
 const PIECES := {
 	"duck_house": {"name": "Duck house", "tab": "Garden", "slot": "free", "size": Vector3(2.08, 1.65, 2.54), "cost": {"plank": 8, "fibre": 4, "rope": 1}, "dry": true, "about": "Set eggs in the straw nest. Room for six ducks"},

@@ -9,7 +9,7 @@
 - Go there after sunset. You can swim, hang still in a submarine, or watch from a glass room beside the pebbles.
 - **Turn your lamp off.** They're shy of it, dim and wait until it's dark again. Lit rooms and windows don't bother them.
 - Sit still, on the stone or in a ship, and after a few seconds the words on the screen make room too. Move the mouse and they're back.
-- Look at the flat stone and press **E** to sit down. There's room for two, and the little coral beside it blows bubbles, so you never run out of air there. With a friend beside you **E** leans on them, and then there's a blanket.
+- Look at the flat stone and right click to sit down. There's room for two, and the little coral beside it blows bubbles, so you never run out of air there. With a friend beside you a right click leans on them, and then there's a blanket.
 - It begins small and takes about a minute to get to the best part. Then it starts again, all night long, at the same moment for everybody. Come at midnight and you still see all of it.
 - As long as one of you is up watching, the night goes on for everybody else in bed too.
 
@@ -19,8 +19,8 @@
 
 Whoever stays through the best part gets a picture card of it, in the pack. If the pack is full it waits until there's room.
 
-- With a card in your paw, click a wall to hang it up. In a glass room it hangs from the rail on two cords. It stands on a table or a shelf too.
-- **G** turns the card over. The back says where people have heard the next one is. On a card that hangs, **E** does the same.
+- With a card in your paw, right click a wall to hang it up. In a glass room it hangs from the rail on two cords. It stands on a table or a shelf too.
+- **G** turns the card over. The back says where people have heard the next one is. On a card that hangs, a right click does the same.
 - Give one to a friend like anything else. When you have none left you get another on another night.
 - If the one you belong with watched it with you, the card you hang up says so.
 

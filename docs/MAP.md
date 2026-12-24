@@ -21,7 +21,7 @@ The home bay itself changes with what you do: boats that stay, lanterns down the
 
 After the five first steps the Lighthouse window shows **what's next**: three things, one about the restaurant or the kitchen, one about the lens and one about gear or home. On the first evening that's a restaurant, the first lens piece and a longer line. When one is done the next one of its kind takes its place. There are twenty-one, down to the balloon, the Coconut and the lamp, and the ones that fit nowhere else (an islander, the old turtle, a sea friend, a night on the sea floor, a present, a ribbon) come up once a place is free. Each is read from the save and the world, like the first steps, so nothing new is kept. A tip names one of the three now and then, each in turn, and a line at the side says when one is done. They are in `src/ui/further_steps.gd`.
 
-A row in the Ideas window opens with its first card and the ones the next steps talk about. Once somebody has bought anything in the row, all of it shows. A click on a grey piece in the hammer's window opens the row it belongs to.
+A row in the Ideas window opens with its first card and the ones the next steps talk about. Once somebody has bought anything in the row, all of it shows. A click on a grey thing in your pack opens the row it belongs to.
 
 ## The way down
 
@@ -65,8 +65,8 @@ A pale light falls down the middle to the last piece. Round it **lanterns** drif
 | Made from | What | Where |
 |---|---|---|
 | 8 warm stones, 8 copper, 4 glass, 2 gears | Hearth lining: the Walnut goes to 200 m | workbench |
-| 4 warm stones, 6 copper, 2 gears | Warm kettle: 5 sparks a second day and night, and a fire for a cosy room | hammer, Power |
-| 1 wish pearl, 2 glass, 1 copper | Wish lamp | hammer, Home |
+| 4 warm stones, 6 copper, 2 gears | Warm kettle: 5 sparks a second day and night, and a fire for a cosy room | pack, Work |
+| 1 wish pearl, 2 glass, 1 copper | Wish lamp | pack, Home |
 | 2 wish pearls, 1 copper, 1 rope | Pearl drop: a lure the glow fish take without glow bait | workbench |
 
 [A wish lamp and a warm kettle](deep/kettle.webp)

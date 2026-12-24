@@ -6,6 +6,8 @@ extends CanvasLayer
 const SIZE := Vector2(900, 600)
 ## The keys worth knowing on day one. The rest is under Settings, Controls.
 const KEYS := ["reel", "interact", "log", "pick_piece", "take_down", "turn", "put_away", "map", "lamp", "bait", "call", "point", "up", "down", "sprint", "chat", "voice"]
+## All there is to know in the other set.
+const BLOCK_KEYS := ["use", "hit", "log", "choose", "friends", "up", "down", "sprint", "lamp", "map", "chat"]
 
 var shop := ModShop.new()
 var _root := Control.new()
@@ -151,8 +153,40 @@ func _wide(text: String, act: Callable, color := UiKit.SEA) -> Button:
 	return b
 
 
+## Once, for whoever played with the old keys. New players never see it.
+func _new_keys() -> void:
+	var col := _frame("keys", "New controls")
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 14)
+	var keys := GridContainer.new()
+	keys.columns = 2
+	keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	keys.add_theme_constant_override("h_separation", 34)
+	keys.add_theme_constant_override("v_separation", 8)
+	col.add_child(keys)
+	for row: Array in [["use", "Uses things and puts them down"], ["hit", "Hits, digs and takes away"], ["log", "Opens your pack, with crafting"], ["friends", "What's next, and your friends"]]:
+		var first := Controls.keys_of(row[0])
+		var name_ := {"Mouse1": "Left click", "Mouse2": "Right click"}.get(first[0] if not first.is_empty() else "", Controls.key(row[0])) as String
+		keys.add_child(UiKit.label(name_, 32, UiKit.SEA.darkened(0.3), false))
+		keys.add_child(UiKit.label(row[1], 32, UiKit.INK, false))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 26
+	col.add_child(gap)
+	var both := UiKit.row(col, 16)
+	for pair: Array in [["Keep", "block", UiKit.SEA], ["Go back to the old ones", "classic", Color("8a6a5c")]]:
+		both.add_child(_wide(pair[0], func() -> void:
+			Settings.choose_keys(pair[1])
+			_title(), pair[2]))
+	var note := UiKit.label("You can change them any time in Settings, Controls", 21, UiKit.INK.lightened(0.15), false)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(note)
+
+
 func _title() -> void:
-	var both := UiKit.row(_frame("title", "R3D Fishing"), 30)
+	if Settings.ask_keys:
+		_new_keys()
+		return
+	var both := UiKit.row(_frame("title", AppName.NAME), 30)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 410
@@ -480,9 +514,9 @@ func _keys(parent: Control, pairs: int) -> void:
 	keys.add_theme_constant_override("h_separation", 18)
 	keys.add_theme_constant_override("v_separation", 0)
 	parent.add_child(keys)
-	for action: String in KEYS:
+	for action: String in BLOCK_KEYS if Controls.block() else KEYS:
 		keys.add_child(UiKit.label(Controls.key(action), 19, UiKit.SEA.darkened(0.3), false))
-		keys.add_child(UiKit.label(Controls.ACTIONS[action][0], 19, UiKit.INK, false))
+		keys.add_child(UiKit.label(Controls.list()[action][0], 19, UiKit.INK, false))
 
 
 func _server_row(list: Control, s: Dictionary, saved: bool) -> void:

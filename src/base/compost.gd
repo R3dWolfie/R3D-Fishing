@@ -50,7 +50,7 @@ static func use(garden: GardenHands, p: Base.Piece, go: bool) -> void:
 	var more := PackedStringArray()
 	if ready > 0:
 		first += "    E  Take"
-		more.append("Click a bed with it for rich earth")
+		more.append("Put it on a bed for rich earth")
 		if go:
 			garden.order(p, 0, "compost")
 	elif Garden.compostable(item) and room:

@@ -35,8 +35,8 @@ const CLOTHES := {
 	"tide_cap": {"name": "Tide cap", "slot": "hat", "trophy": "sea_tailor", "dye": 4},
 }
 const TROPHIES := {
-	"sea_pilot": {"name": "A fair tide", "about": "Find a pilot's kerchief", "count": "sea_pilot", "goal": 1},
-	"sea_tailor": {"name": "A cap for the crossing", "about": "Find a tide cap", "count": "sea_tailor", "goal": 1},
+	"sea_pilot": {"name": "A pilot's kerchief", "about": "Find a pilot's kerchief", "count": "sea_pilot", "goal": 1},
+	"sea_tailor": {"name": "A tide cap", "about": "Find a tide cap", "count": "sea_tailor", "goal": 1},
 }
 const PAGES := [
 	["The spare spoon", "I packed one shirt, two charts and seven spoons. A sailor who forgets a shirt is chilly. A sailor who forgets a spoon has to eat porridge with a chart."],

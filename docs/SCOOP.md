@@ -8,9 +8,9 @@ Two small things for when the sun is out, and for when it has gone down.
 
 Buy **Ice cream and juice** in the Home row of Ideas, $40. The counter takes 6 planks, 2 glass and 4 fibre. Put it on the beach, on a pier or on a deck by the water. It needs no sign, no seats and no menu, and it works with a restaurant next to it as well as without one.
 
-1. Look at the **press** and click fruit into it. **E** presses it, **E** again pours a glass.
-2. Look at a **tub** and click fruit, honey or chocolate into it. The ice is there already. **E** puts a scoop on a cone, and at a tub again a second one on top.
-3. People come out of the sea in swim rings and queue up. What they'd like hangs over their heads. Hold it and click them.
+1. Look at the **press** and right click fruit into it. A right click presses it, a right click again pours a glass.
+2. Look at a **tub** and right click fruit, honey or chocolate into it. The ice is there already. A right click puts a scoop on a cone, and at a tub again a second one on top.
+3. People come out of the sea in swim rings and queue up. What they'd like hangs over their heads. Hold it and right click them.
 
 One fruit makes three glasses or three scoops.
 
@@ -23,11 +23,11 @@ Swimmers only ask for what's in the jar and the tubs. They pay at once: $7 for a
 
 ![Dot, the otter, asked for the cherry juice. You can serve whoever is ready, not only the first](scoop/serve.webp)
 
-They come as long as somebody looks after the counter, from morning until evening. Most of all in summer, around noon and on the day of the Long light, not many in the rain, and few in winter. In winter there's a copper plate over a candle on the counter: hold a glass of juice at it and press **E**, because then they want it **warm**.
+They come as long as somebody looks after the counter, from morning until evening. Most of all in summer, around noon and on the day of the Long light, not many in the rain, and few in winter. In winter there's a copper plate over a candle on the counter: hold a glass of juice at it and right click, because then they want it **warm**.
 
 ![On a pier they pop up over the edge](scoop/pier.webp)
 
-It's for you too. After a cold juice or a cone with two scoops you get thirsty half as fast for three minutes, after one scoop for half of that. A warm juice keeps the cold out for four. Hold one and click a neighbour or an islander, once a day, and they like you a bit more. Friends get theirs held out, like anything else.
+It's for you too. After a cold juice or a cone with two scoops you get thirsty half as fast for three minutes, after one scoop for half of that. A warm juice keeps the cold out for four. Hold one and right click a neighbour or an islander, once a day, and they like you a bit more. Friends get theirs held out, like anything else.
 
 Taking the counter down gives everything back, what was in it in glasses and on cones.
 

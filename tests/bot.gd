@@ -40,7 +40,78 @@ func until(cond: Callable, seconds: float) -> bool:
 	return cond.call()
 
 
+## With R3D_KEYS=block the same tests run on the other set. The bot then does what a person
+## would: it reads what the screen offers and presses that. Says so when the screen doesn't.
+var _under := {}                 # word -> the real key that's down for it
+var gaps := {}
+
+
+func how(action: String) -> Array:
+	var plan := Controls.plan
+	if me() != null and me().angler.state == Angler.State.FIGHT:
+		return ["hit" if action in ["pick_piece", "lift"] else "use", "", 0.0]
+	if action == "reel" and me() != null and (plan.says.has("HIT") or me().held in ["axe", "pick"]):
+		return ["hit", "", 0.0]                    # chopping, digging and drilling is the left button's
+	if action == plan.use:
+		return ["use", "", 0.0]
+	if action == "bait" and plan.says.get("B", []) == ["bait", ""]:
+		return ["bait", "", 0.0]
+	if action == plan.use_too:
+		return ["use", "down", 0.0]
+	if action == plan.hit and not plan.hit_hold.is_empty():
+		return ["hit", "", 0.05]
+	if action == plan.hit or action == "hit":
+		return ["hit", "", 0.0]
+	if action == plan.hit_hold:
+		return ["hit", "", KeySets.HOLD + 0.1]
+	if action == plan.choose:
+		return ["choose", "", 0.0]
+	if action == plan.choose_hold:
+		return ["choose", "", KeySets.HOLD + 0.1]
+	if action == "take_down" and plan.piece and me() != null:
+		var p := me().hands.aimed_piece()
+		return ["hit", "", TakeApart.seconds(p.kind) + 0.2 if p != null else 0.9]
+	if KeySets.HOME.has(action):
+		var words: String = me().hands.prompt.replace("\n", " / ") + "  |  " + me().hands.keys if me() != null else ""
+		if not gaps.has(action + words):
+			gaps[action + words] = true
+			print("NOTE  gap: %s with \"%s\"" % [action, words])
+		return ["bait" if action == "bait" else KeySets.HOME[action], "", 0.0]
+	return [action, "", 0.0]
+
+
+## One of the keys that exist in the block set, down or up.
+func _real(action: String, on: bool) -> void:
+	if on:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+
+
 func press(action: String, on := true) -> void:
+	if Controls.block() and (KeySets.HOME.has(action) or _under.has(action)):
+		if on and not _under.has(action):
+			_under[action] = ["use", "", 0.0]
+			if me() == null or me().angler.state != Angler.State.FIGHT:
+				await get_tree().physics_frame           # what we look at is on the screen first
+				await get_tree().physics_frame
+			if not _under.has(action):
+				return
+			var way := how(action)
+			_under[action] = way
+			if way[1]:
+				_real(way[1], true)
+			if not Input.is_action_pressed(way[0]):
+				_real(way[0], true)
+		elif not on and _under.has(action):
+			var way: Array = _under[action]
+			_under.erase(action)
+			if way[1]:
+				_real(way[1], false)
+			_real(way[0], false)
+		return
+	if not Controls.block():
+		action = KeySets.SAME.get(action, action)
 	if on and not Input.is_action_pressed(action):
 		Input.action_press(action)
 	elif not on and Input.is_action_pressed(action):
@@ -48,6 +119,38 @@ func press(action: String, on := true) -> void:
 
 
 func tap(action: String) -> void:
+	if Controls.block() and action == "flip" and me().held == "bucket":
+		for i in 4:                                   # turning it all the way round flips it
+			await tap("turn")
+		return
+	if Controls.block() and action == "pick_piece" and me().held == "hammer":
+		main.hud.panels.open("build")                # its window is reached through the pack there
+		await wait(0.2)
+		return
+	if Controls.block() and KeySets.HOME.has(action):
+		await get_tree().physics_frame               # what we look at is on the screen first
+		await get_tree().physics_frame
+		var way := how(action)
+		if OS.has_environment("R3D_SAY"):
+			print("NOTE  %s is %s with \"%s  |  %s\"" % [action, way, me().hands.prompt.replace("\n", " / "), me().hands.keys] if me() != null else "")
+		if way[1]:
+			_real(way[1], true)
+		_real(way[0], true)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if way[2] > 0.0:
+			await wait(way[2])
+		_real(way[0], false)
+		if way[1]:
+			_real(way[1], false)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		return
+	if Controls.block() and action == "last_tool":
+		me().pick(me().last_hot)
+		return
+	if not Controls.block():
+		action = KeySets.SAME.get(action, action)
 	Input.action_press(action)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -136,7 +239,8 @@ func play_fish(still_on: Callable, scoop := true, limit := 195.0, tap_reel := fa
 				press("reel")
 				tapped = press_reel
 		else:
-			press("reel", press_reel and (scoop or fight.mode != 0))
+			# One key does both in the block set, so it's let go before it scoops.
+			press("reel", press_reel and (scoop or fight.mode != 0) and not (Controls.block() and scoop and a.can_scoop()))
 		press("interact", scoop and a.can_scoop() and not scoop_wait)
 		scoop_wait = not scoop_wait
 		await get_tree().physics_frame

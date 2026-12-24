@@ -309,7 +309,7 @@ func _ready() -> void:
 
 
 func _character_shots() -> void:
-	var shots := {"animal": "character_animal", "body": "character_body", "features": "character_face", "hair": "character_hair", "hat": "character_hats", "top": "character_tops", "feet": "character_feet", "achievements": "character_achievements"}
+	var shots := {"animal": "character_animal", "body": "character_body", "features": "character_face", "hair": "character_hair", "hat": "character_hats", "top": "character_tops", "feet": "character_feet"}
 	if not shots.values().any(func(title: String) -> bool: return wanted(title)):
 		return
 	Save.money = 64

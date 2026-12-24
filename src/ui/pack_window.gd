@@ -119,6 +119,7 @@ func _place(where: String, i: int, item: String, n: int, first: bool) -> Button:
 		b.mouse_entered.connect(func() -> void: panels._tell(_hint()))
 		_pop_in(b, where, i)
 		return b
+	NameTip.give(panels, b, Items.name_of(item))
 	var pic := panels.icons.rect(item, SLOT - 12.0)
 	pic.position = Vector2(6, 4)
 	b.add_child(pic)
@@ -201,7 +202,9 @@ func _pressed_on(event: InputEvent, where: String, i: int, item: String, _n: int
 			tidy(where)
 			get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_RIGHT:
-			if where == "pack" and item and panels.kind == "pack" and Panels._holdable(item) and Items.LIST[item].has("food") and panels.world.me.hold_item(item):
+			if where == "pack" and PieceItems.is_one(item) and Controls.block():
+				MakePage.take_apart(panels, item, press.shift_pressed)
+			elif where == "pack" and item and panels.kind == "pack" and Panels._holdable(item) and Items.LIST[item].has("food") and panels.world.me.hold_item(item):
 				get_viewport().set_input_as_handled()
 				panels.close()
 			elif where == "pack" and item and Save.hotbar.has(_entry(item)):

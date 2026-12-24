@@ -21,6 +21,7 @@ const PLACE_AGAIN := 500.0
 var _cast_tip := false
 var _gauges := Gauges.new()
 var _fade := ColorRect.new()
+var _reading := false            # the book is open
 var _fade_text: Label
 var _blood := 0.0
 var _card: PanelContainer
@@ -41,7 +42,9 @@ var _isle_line: Label
 var _race_time: Label
 var _pickups := {}              # item -> {n, label, left}
 var _pickup_box := VBoxContainer.new()
-var steps := FirstSteps.new()
+var first_line := FirstLine.new()      # what somebody new reads first
+var deeds := DeedCard.new()            # little achievements slide in at the top right
+var moments := Moments.new()           # and are drawn for the book
 var hook_glass := HookGlass.new()
 var _stock := {}                # what nearby chests hold, for the cost line, looked up now and then
 var _stock_at := -1000
@@ -112,8 +115,15 @@ func _ready() -> void:
 	_pickup_box.alignment = BoxContainer.ALIGNMENT_END
 	_root.add_child(_pickup_box)
 	add_child(icons)
-	steps.hud = self
-	add_child(steps)
+	first_line.hud = self
+	_dress_like(first_line)
+	_root.add_child(first_line)
+	deeds.hud = self
+	_root.add_child(deeds)
+	world.deeds.came.connect(deeds.add)
+	moments.hud = self
+	add_child(moments)
+	moments.drawn.connect(deeds.show_drawing)
 	panels.world = world
 	panels.icons = icons
 	panels.hud = self
@@ -151,7 +161,6 @@ func _ready() -> void:
 	_fade_text = _centered(UiKit.label("", 40, UiKit.CORAL), 0.45)
 
 	Save.changed.connect(_refresh)
-	Save.trophy_won.connect(_on_trophy_won)
 	Save.rod_earned.connect(func(id: String) -> void:
 		if Net.active:
 			feed("%s is in your rod collection" % Rods.LIST[id].name, UiKit.GOLD))
@@ -238,6 +247,14 @@ func _centered(l: Label, at: float) -> Label:
 	return l
 
 
+## The letters of everything else that's written over the world.
+static func _dress_like(l: Label) -> void:
+	l.add_theme_font_size_override("font_size", 31)
+	l.add_theme_color_override("font_color", UiKit.GOLD)
+	l.add_theme_color_override("font_outline_color", UiKit.INK)
+	l.add_theme_constant_override("outline_size", 8)
+
+
 static func kilos(w: float) -> String:
 	return "%.1f kg" % w if w >= 1.0 else "%d g" % roundi(w * 1000.0)
 
@@ -252,7 +269,7 @@ func begin() -> void:
 	world.me.hands.wants_panel.connect(panels.open)
 	_hotbar_state = ""
 	_refresh()
-	steps.begin()
+	deeds.clear()
 	_places = {}
 	_gear_back.call_deferred()
 
@@ -274,7 +291,7 @@ func finish() -> void:
 
 ## Everything written over the world, for the dark boxes behind it.
 func words() -> Array:
-	return [_prompt, _side, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label) + _pickup_box.get_children()
+	return [first_line, _prompt, _side, _note, _build_hint, _hot_name, _money, _bag, _when, _season_line, _talk, _isle_line] + _feed.get_children().filter(func(c: Node) -> bool: return c is Label) + _pickup_box.get_children()
 
 
 ## A whole sentence stays up long enough to be read.
@@ -340,17 +357,6 @@ func _on_caught(species: int, weight: float) -> void:
 	Sfx.play("jingle", -4.0, 1.12 if first else 1.0)
 	LandedFish.hold_up(world.me, species, weight, LandedFish.is_special(species, first, best))
 	_show_card(species, weight, first, int(Save.bag.back().value))
-
-
-func _on_trophy_won(id: String) -> void:
-	if not Net.active:
-		return
-	var names := PackedStringArray()
-	for piece: String in Wardrobe.rewards(id):
-		names.append(Wardrobe.CLOTHES[piece].name)
-	var title: String = Wardrobe.TROPHIES[id].name
-	feed("%s: you can wear the %s now" % [title, ", ".join(names)] if not names.is_empty() else title, UiKit.GOLD)
-	Sfx.play("jingle", -2.0, 1.05)
 
 
 func _show_card(species: int, weight: float, first: bool, value := -1) -> void:
@@ -442,6 +448,7 @@ static func portrait(species: int, size: Vector2, spin := false, known := true) 
 
 func _process(delta: float) -> void:
 	visible = not Controls.clean or Controls.menu_open
+	_beside_book()
 	chat.visible = Settings.now.chat or chat.writing
 	if not _root.visible or world.me == null:
 		return
@@ -465,7 +472,7 @@ func _process(delta: float) -> void:
 		if _card_left <= 0.0:
 			_card.queue_free()
 			_card = null
-	_feed.offset_top = 60.0 if Settings.now.compass else 18.0       # a long line ran over the marks of the compass
+	_feed.offset_top = (60.0 if Settings.now.compass else 18.0) + deeds.height      # a long line ran over the marks of the compass
 	SpeechBubble.taken = _corners() if visible else ([] as Array[Rect2])
 	_prompts()
 	_tools(delta)
@@ -515,15 +522,18 @@ func _prompts() -> void:
 	if Controls.tapped("map"):
 		panels.open("map")
 		return
+	if Controls.block() and Controls.tapped("friends"):
+		panels.open("tree")
+		return
 	if world.nights.quiet():
 		return
-	_prompt.text = Controls.say(me.hands.prompt)
+	_prompt.text = Controls.say_now(me.hands.prompt)
 	_side.text = me.hands.power_hint if _pickup_box.get_child_count() == 0 else ""      # what you just got goes there
 	_make_room(me.swimming)
 	var lines := PackedStringArray()
 	var b := me.hands.builder
 	var boat := world.shipyard.aboard(me.id)
-	if me.held == "hammer" and b.kind and (boat == null or boat.cabin != null and me.deck.up) and not (me.companion != null and me.companion.mounted):
+	if (me.held == "hammer" or PieceItems.is_one(me.held_item)) and b.kind and (boat == null or boat.cabin != null and me.deck.up) and not (me.companion != null and me.companion.mounted):
 		var level: int = b._cell.y if Pieces.LIST[b.kind].slot != "free" else 0
 		# Looking through every piece for chests is too much for each frame in a big base.
 		var now_ms := Time.get_ticks_msec()
@@ -535,16 +545,18 @@ func _prompts() -> void:
 		var cost := Pieces.cost_of(b.kind, level)
 		for item: String in cost:
 			parts.append("%d/%d %s" % [Save.count(item) + stock.get(item, 0), cost[item], Items.name_of(item).to_lower()])
-		lines.append("%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)])
+		var one := "%s    %s" % [Pieces.LIST[b.kind].name, ", ".join(parts)] if me.held == "hammer" else PieceItems.left_words(world, b.kind, stock)
+		if one:
+			lines.append(one)
 	# Not twice when the same words just came up as a note.
 	if me.building() and b.kind and b.why and _prompt.text.is_empty() and world.shipyard.aboard(me.id) == null and not (_note.text == b.why and _note_left > 0.0):
 		_prompt.text = b.why
 	var keys := me.hands.keys
-	if me.hands.prompt.begins_with("LMB") or me.hands.prompt.contains("\nLMB"):
+	if me.hands.prompt.begins_with("LMB") or me.hands.prompt.contains("\nLMB") or Controls.block() and me.hands.prompt.contains("LMB  "):
 		# The click is spoken for, so not "Eat" as well.
 		keys = "    ".join(Array(keys.split("    ", false)).filter(func(k: String) -> bool: return not k.strip_edges().begins_with("LMB")))
 	if Settings.now.build_help and keys:
-		lines.append(Controls.say(keys))
+		lines.append(Controls.say_now(keys))
 	_build_hint.text = "\n".join(lines)
 	# A second line ran over the hotbar: both go up by one instead.
 	var up := -27.0 * maxi(0, lines.size() - 1)
@@ -574,6 +586,17 @@ func _menu_up() -> bool:
 	return menu != null and menu._root.visible
 
 
+## Money, gauges and the rest don't stick out at the sides of the book. Only what friends say stays.
+func _beside_book() -> void:
+	var reading := panels.kind in BookPage.PAGES
+	if reading == _reading:
+		return
+	_reading = reading
+	for n: Node in _root.get_children():
+		if n is CanvasItem and n not in [panels, chat, _talk, _fade]:
+			(n as CanvasItem).visibility_layer = 0 if reading else 1
+
+
 ## The hotbar: nine places, the one you hold stands out, its name shows for a moment.
 func _tools(delta: float) -> void:
 	# A window with the hotbar in it covers half of this one.
@@ -582,7 +605,7 @@ func _tools(delta: float) -> void:
 	_hot_name.modulate.a = clampf(_hot_left * 2.5, 0.0, 1.0)
 	var now := "%d %s %d %s" % [Save.hot, world.me.held, world.me.can_water, Save.hotbar]
 	for entry: String in Save.hotbar:
-		if entry and not entry.begins_with("piece:"):
+		if entry:
 			now += " %s%d" % [Hotbar.icon(entry), Save.count(Cookbook.pack_id(entry)) if not entry in Items.HOTBAR else 1]
 	if now == _hotbar_state:
 		return
@@ -606,13 +629,13 @@ func hot_slot(i: int, side: float) -> PanelContainer:
 	box.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.78 if on else 0.45), UiKit.GOLD if on else Color(UiKit.INK, 0.8), 4))
 	if entry:
 		var pic := icons.rect(Hotbar.icon(entry), side - 12.0)
-		pic.modulate.a = 1.0 if Hotbar.have(entry) else 0.4
+		pic.modulate.a = 1.0 if Hotbar.have(entry) and (Save.count(entry) > 0 or not entry.begins_with("piece:") or not Controls.block()) else 0.4
 		box.add_child(pic)
 	var place := UiKit.label(str(i + 1), 15, UiKit.GOLD if on else UiKit.FOAM)
 	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(place)
-	var many := str(world.me.can_water) if entry == "can" else ("" if entry.is_empty() or entry.begins_with("piece:") or entry in Items.HOTBAR or Save.count(Cookbook.pack_id(entry)) < 2 else str(Save.count(Cookbook.pack_id(entry))))
+	var many := str(world.me.can_water) if entry == "can" else ("" if entry.is_empty() or entry in Items.HOTBAR or Save.count(Cookbook.pack_id(entry)) < 2 else str(Save.count(Cookbook.pack_id(entry))))
 	if many:
 		var n := UiKit.label(many, 17)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -623,6 +646,7 @@ func hot_slot(i: int, side: float) -> PanelContainer:
 
 
 func _on_got(items: Dictionary) -> void:
+	items = PieceItems.came(items)
 	Save.give(items)
 	Sfx.play("pickup", -8.0, randf_range(0.95, 1.1))
 	for item: String in items:

@@ -27,6 +27,7 @@ func _enter_tree() -> void:
 	CrumpetData.install_fish()
 	Wardrobe.CLOTHES.merge(IsleCraft.CLOTHES)
 	_plain = {"items": Items.LIST.duplicate(true), "recipes": Items.RECIPES.duplicate(true), "pieces": Pieces.LIST.duplicate(true), "fish": FishDB.LIST.duplicate(true), "crops": Items.CROPS.duplicate(true), "seeds": Items.SEED_PRICES.duplicate(true)}
+	PieceItems.install()
 	StationJobs.index()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mods="):
@@ -266,6 +267,7 @@ func use(list: Array) -> void:
 		for item: String in Items.CROPS[id].gives.keys():
 			if not Items.LIST.has(item) and item != "glow_bait":
 				Items.CROPS[id].gives.erase(item)
+	PieceItems.install()                 # every piece is a thing in the pack, those from mods too
 	Items._icons.clear()
 	OwnDish.forget()
 	Pieces._cache.clear()

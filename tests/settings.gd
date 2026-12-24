@@ -10,9 +10,14 @@ func _ready() -> void:
 	_files()
 	await _effects()
 	_keys()
+	_new_set()
 	await _comfort()
 	await _time()
 	await _pages()
+	Settings.put("key_set", "block")
+	await _pages()
+	await _asked_once()
+	Settings.put("key_set", "classic")
 	await _rules()
 	await _voice()
 	await _review()
@@ -80,6 +85,7 @@ func _files() -> void:
 	check(Settings.now.sensitivity == 0.2 and Settings.now.music == 0.1 and Settings.now.voice_mode == 2, "mouse and sound from an older save come along")
 	Settings.adopt({"sensitivity": 0.9})
 	check(Settings.now.sensitivity == 0.2, "but only once")
+	Settings.put("key_set", "classic")
 	for page: String in Settings.PAGES:
 		Settings.reset(page)
 
@@ -123,6 +129,88 @@ func _push(key: int, on := true) -> void:
 	ev.pressed = on
 	Input.parse_input_event(ev)
 	Input.flush_buffered_events()
+
+
+## The other set: three keys that mean what the screen says.
+func _new_set() -> void:
+	Settings.put("key_set", "block")
+	var wrong := PackedStringArray()
+	# [prompt, keys, what the keys said before, a thing with a window, right, right with Shift, left, left held, R, R held]
+	for row: Array in [
+		["", "LMB  Cast    RMB  Rods", "LMB  Cast    RMB  Rods", false, "reel", "", "hit", "", "pick_piece", ""],
+		["E  Shop", "LMB  Cast    RMB  Rods", "LMB  Cast    RMB  Rods", false, "interact", "reel", "hit", "", "pick_piece", ""],
+		["E  Chest, 3 of 24    LMB  Sign it for fish", "", "", true, "interact", "reel", "hit", "", "", ""],
+		["E  Pet Rosie    RMB  Name", "LMB  Feed", "LMB  Eat", false, "reel", "interact", "hit", "", "pick_piece", ""],
+		["LMB  Put out honey, $4 each    E  Take $12", "", "", false, "reel", "", "interact", "", "", ""],
+		["Tomato, ripe    E  Pick\nHold E  Whole bed", "LMB  Water", "", false, "reel", "", "interact", "", "", ""],
+		["Tomato, ripe    E  Pick", "", "", false, "interact", "", "interact", "", "", ""],
+		["HIT  Chop", "", "", false, "reel", "", "hit", "", "", ""],
+		["E  Change the price    RMB  Name it", "R  Make it today's special    X  Wipe it off", "", false, "interact", "", "hit", "take_down", "turn", "pick_piece"],
+		["E  Sit on the edge", "LMB  Cast    RMB  Rods", "LMB  Cast    RMB  Rods", false, "reel", "interact", "hit", "", "pick_piece", ""],
+		["E  Yes    X  Not now", "", "", false, "interact", "", "take_down", "", "", ""],
+		["E  Hold on    B  Give it a fish", "", "", false, "interact", "bait", "hit", "", "", ""],
+		["", "LMB  Place    R  Turn    X  Take away", "LMB  Place    R  Turn    X  Take away", false, "reel", "", "hit", "", "turn", ""],
+	]:
+		var p := KeySets.plan(row[0], row[1], row[2], row[3])
+		var got := [p.use, p.use_too, p.hit, p.hit_hold, p.choose, p.choose_hold]
+		if got != row.slice(4):
+			wrong.append("%s | %s: %s" % [row[0], row[1], got])
+	check(wrong.is_empty(), "a press means what the lines on the screen say %s" % [wrong])
+	var said := [Controls.say("E  Open"), Controls.say("LMB  Cast    RMB  Rods"), Controls.say("HIT  Chop"), Controls.say("Hold LMB  Skip it over the water"), Controls.say("Hold LMB and circle to mix"), Controls.say("LMB  Reel    LIFT  Lift    Wheel  Drag"), Controls.say("Space  Up    Ctrl  Down    Shift  Faster"), Controls.say("E  Take the cod back    LMB  Put salmon on the ice"), Controls.plain("A soft seat. E to sit"), Controls.key("log"), Controls.key("friends")]
+	check(said == ["RMB  Open", "RMB  Cast    R  Rods", "LMB  Chop", "Hold RMB  Skip it over the water", "Hold RMB and circle to mix", "RMB  Reel    LMB  Lift    Wheel  Drag", "Space  Up    Shift  Down    Ctrl  Faster", "LMB  Take the cod back    RMB  Put salmon on the ice", "A soft seat. RMB to sit", "E", "Tab"], "and the lines name the right keys %s" % [said])
+	var real := KeySets.BLOCK.keys().filter(func(a: String) -> bool: return InputMap.action_get_events(a).size() != KeySets.BLOCK[a][1].size())
+	check(real.is_empty() and InputMap.action_get_events("interact").is_empty(), "every key of the new set is a real one %s" % [real])
+	var both := {}
+	for a: String in KeySets.BLOCK:
+		for k: String in KeySets.BLOCK[a][1]:
+			both[k] = int(both.get(k, 0)) + 1
+	check(both.values().max() == 1, "and does one thing only")
+	Controls.bind("use", 0, "J")
+	check(Controls.say("E  Open") == "J  Open" and Settings.keys.is_empty(), "its keys can be changed, and the old set keeps its own")
+	Settings.reset("Controls")
+	Settings.put("key_set", "classic")
+	check(Controls.say("E  Open    LMB  Cast") == "E  Open    LMB  Cast" and Controls.key("log") == "Tab" and not InputMap.action_get_events("interact").is_empty(), "back to the old ones and everything is as it was")
+
+
+## Somebody who knew the old keys is asked once. Somebody new isn't.
+func _asked_once() -> void:
+	var path := Settings.path
+	Settings.path = path.get_basename() + "_older.json"
+	var f := FileAccess.open(Settings.path, FileAccess.WRITE)
+	f.store_string('{"fov": 90.0, "keys": {"forward": ["E"], "map": ["N"], "reel": ["K"]}}')
+	f.close()
+	Settings.keys = {}
+	Settings.block_keys = {}
+	Settings._read()
+	Controls.bind_all()
+	check(Settings.ask_keys and Controls.keys_of("forward") == ["E"] and Controls.keys_of("map") == ["N"] and Controls.keys_of("log") == ["I"] and Settings.keys.reel == ["K"], "keys that were moved come along, nothing has two jobs and the pack still has a key (%s)" % [Controls.keys_of("log")])
+	Settings._write()
+	Settings.ask_keys = false
+	Settings._read()
+	check(Settings.ask_keys, "without an answer the question comes again")
+	main.menu._title()
+	await wait(0.1)
+	var asked: bool = main.menu._page == "keys"
+	for b2: Button in main.menu._root.find_children("*", "Button", true, false):
+		if b2.text.begins_with("Go back"):
+			b2.pressed.emit()
+			break
+	await wait(0.1)
+	check(asked and main.menu._page == "title" and Settings.now.key_set == "classic", "one question on the title screen, and the old keys are back")
+	Settings._write()
+	Settings._read()
+	main.menu._title()
+	check(not Settings.ask_keys and Settings.now.key_set == "classic" and main.menu._page == "title", "and never again")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
+	Settings.fresh = false
+	Settings._read()
+	check(Settings.fresh and not Settings.ask_keys and Settings.row("key_set").base == "block", "somebody new has the new keys and no question")
+	Settings.path = path
+	Settings.fresh = false
+	Settings.keys = {}
+	Settings.block_keys = {}
+	Settings.reset("Picture")
+	Controls.bind_all()
 
 
 func _keys() -> void:
@@ -274,6 +362,7 @@ func _time() -> void:
 
 
 func _pages() -> void:
+	var which_set: String = Settings.now.key_set
 	main.menu._settings()
 	await wait(0.2)
 	var sizes := {}
@@ -305,12 +394,13 @@ func _pages() -> void:
 					bad.append("%s: button \"%s\" is cut off" % [p, c.text])
 		print("  %s: %d rows" % [p, rows])
 		# Press everything that steps or switches, the way a mouse would.
-		for c: Button in page._list.find_children("*", "Button", true, false):
-			if c.text in [">", "On", "Off"]:
+		for c: Variant in page._list.find_children("*", "Button", true, false):
+			if is_instance_valid(c) and c.text in [">", "On", "Off"]:
 				c.pressed.emit()
 				await get_tree().process_frame
 		page._keep()
 		Settings.reset(p)
+		Settings.put("key_set", which_set)
 		for key: String in Rules.DEFAULTS:      # pressed too, on the Rules page
 			Net.set_rule(key, Rules.DEFAULTS[key])
 	for open: Callable in [main.menu._title, main.menu._play, main.menu._servers, main.menu._mods, main.menu._pause]:

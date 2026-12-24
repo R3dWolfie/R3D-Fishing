@@ -22,6 +22,7 @@ func _ready() -> void:
 		return
 	Net.play_solo()
 	open_test_ideas()
+	Settings.put("show_all", true)
 	await wait(0.5)
 	world.lurker.set_physics_process(false)
 	Save.tools = ["rod", "hammer", "brush", "big_pack"]
@@ -214,7 +215,7 @@ func _every_piece() -> void:
 		me().teleport(p.at() + Vector3(-1.4, 0.2, 0))
 		var why_down := b.take_down(p.id)
 		await get_tree().physics_frame
-		if b.pieces.has(p.id) or Save.pack != cost:
+		if b.pieces.has(p.id) or _worth(Save.pack) != cost:
 			bad += " refund:%s %s %s" % [kind, why_down, Save.pack]
 			continue
 		done += 1
@@ -239,6 +240,16 @@ func _every_piece() -> void:
 	b._request_build("set_shade", Vector3i.ZERO, 0, Vector3(6, FLOOR, -50), 0.0, DeckSets.LIST.set_shade.cost, {})
 	await get_tree().physics_frame
 	check(b.pieces.size() == before, "the old way of building doesn't take these for nothing")
+
+
+## What the pack holds, with pieces counted as what they're made of.
+func _worth(pack: Dictionary) -> Dictionary:
+	var out := {}
+	for item: String in pack:
+		var parts: Dictionary = PieceItems.worth(PieceItems.kind_of(item), int(pack[item])) if PieceItems.is_one(item) else {item: int(pack[item])}
+		for one: String in parts:
+			out[one] = int(out.get(one, 0)) + int(parts[one])
+	return out
 
 
 func _sets() -> void:
@@ -278,7 +289,7 @@ func _sets() -> void:
 			me().teleport(b.pieces[id].at() + Vector3(0.0, 0.3, 1.6))
 			b.take_down(id)
 			await get_tree().physics_frame
-		if Save.pack != DeckSets.LIST[kind].cost or b.pieces.size() != before.size():
+		if _worth(Save.pack) != DeckSets.LIST[kind].cost or b.pieces.size() != before.size():
 			bad += " %s gave back %s" % [kind, Save.pack]
 	check(bad.is_empty(), "each goes down in one go, comes apart piece by piece and gives everything back%s" % bad)
 	# At the edge of the deck some of it has no room: that is left out, and not paid for.
@@ -465,7 +476,7 @@ func _rugs() -> void:
 	var fibre := Save.count("fibre")
 	b.take_down(p.id)
 	await get_tree().physics_frame
-	check(Save.count("fibre") == fibre + int(cost.fibre), "taken up again for all of it")
+	check(_worth(Save.pack).get("fibre", 0) == fibre + int(cost.fibre), "taken up again for all of it")
 	# Put away halfway through a drag, it isn't laid when it comes out again.
 	var were := b.pieces.size()
 	me().teleport(Vector3(6.0, FLOOR + 0.05, -46.0))

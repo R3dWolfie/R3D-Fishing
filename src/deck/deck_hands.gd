@@ -395,6 +395,8 @@ static func _looking_at_it(builder: Builder) -> bool:
 static func _carries_on(base: Base, last: Vector4i, next: Vector4i) -> bool:
 	if last.y != next.y:
 		return false
+	if next.w == 1:
+		return last.w == 1 and absi(next.x - last.x) + absi(next.z - last.z) == 1            # a roof goes on like a floor
 	var off := Vector2i(absi(next.x - last.x), absi(next.z - last.z))
 	if next.w == 0:
 		return last.w == 0 and off.x + off.y == 1
@@ -403,6 +405,11 @@ static func _carries_on(base: Base, last: Vector4i, next: Vector4i) -> bool:
 	var here := Vector3i(next.x, next.y, next.z)
 	var beside := here + (Vector3i(1, 0, 0) if next.w == 2 else Vector3i(0, 0, 1))
 	return base.deck._planks(here) != base.deck._planks(beside) and Base._edge_mid(last).distance_to(Base._edge_mid(next)) < 3.2
+
+
+## What a held button lays one after another. In the block set that's everything a house is made of.
+static func in_rows(kind: String) -> bool:
+	return kind in DeckData.SWEEP or Controls.block() and Pieces.role(kind) in ["floor", "wall", "window", "roof"] and not ShipDock.is_dock(kind)
 
 
 ## Holding the button with a floor, walkway or rail in hand lays the next one as soon as you look
@@ -417,7 +424,7 @@ static func laying(builder: Builder) -> bool:
 		_laid = spot
 		return false
 	_held += builder.get_physics_process_delta_time()
-	if builder.kind not in DeckData.SWEEP or _held < LAY_AFTER or not builder.why.is_empty() or spot == _laid or not _looking_at_it(builder) \
+	if not in_rows(builder.kind) or _held < LAY_AFTER or not builder.why.is_empty() or spot == _laid or not _looking_at_it(builder) \
 			or not _carries_on(builder.player.world.base, _laid, spot):
 		return false
 	_held = LAY_AFTER - LAY_EVERY

@@ -15,9 +15,9 @@ Be at the pier when it happens. Somebody rows a boat in and leaves it there. Wis
 
 ![Wisp hangs up a lantern](bay/ladder.webp)
 
-- **People** come to sit on the edge at dusk and go home when the last guests do: neighbours who live with you, guests who have eaten here, and others who pass by. Say hello with **E**. When it rains they stay at home.
+- **People** come to sit on the edge at dusk and go home when the last guests do: neighbours who live with you, guests who have eaten here, and others who pass by. Say hello with a right click. When it rains they stay at home.
 - **The market boat** gets a place of its own by the pier, the one with the lemon on its board. From then on it comes in the morning even if you have no restaurant.
-- **Hot tea**: later on there's a stall on the beach in the evening. **E** gets you a cup of honey lemon tea, one each.
+- **Hot tea**: later on there's a stall on the beach in the evening. A right click gets you a cup of honey lemon tea, one each.
 - **What you've built comes first.** Lamp posts, boats and people keep out of your decks, walls and docks, and a ship always has room. Nothing here is solid.
 - **On a festival** the pier is dressed as always, among its own lanterns. The morning after it looks as it did.
 

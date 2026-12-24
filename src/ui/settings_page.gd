@@ -245,6 +245,8 @@ func _undo() -> void:
 
 
 func _on_changed(key: String) -> void:
+	if key == "key_set" and page == "Controls":
+		_build.call_deferred()           # the other set has other keys
 	if _shown.has(key):
 		_shown[key].call()
 	if page == "Picture" and _shown.has("look"):
@@ -279,8 +281,10 @@ func _looks() -> void:
 # Controls
 
 func _keys() -> void:
-	for action: String in Controls.ACTIONS:
-		var row := _line(Controls.ACTIONS[action][0], "Click one of the two places, then press the new key. Esc leaves it as it was, Delete empties it")
+	for action: String in Controls.list():
+		if Controls.block() and action == KeySets.SHORTCUTS[0]:
+			_line("Shortcuts", "Nobody needs these. All of it is also in the pack, on the page behind %s or in the settings" % Controls.key("friends"))
+		var row := _line(Controls.list()[action][0], "Click one of the two places, then press the new key. Esc leaves it as it was, Delete empties it")
 		var both: Array[Button] = []
 		for place in 2:
 			var b := _small("", _listen.bind(action, place), WIDE * 0.5 - 5, Color("fffaf0"))
@@ -306,7 +310,7 @@ func _refresh_keys() -> void:
 func _listen(action: String, place: int) -> void:
 	_waiting = "%s/%d" % [action, place]
 	if say.is_valid():
-		say.call("Press a key or mouse button for \"%s\". Esc leaves it, Delete empties it" % Controls.ACTIONS[action][0])
+		say.call("Press a key or mouse button for \"%s\". Esc leaves it, Delete empties it" % Controls.list()[action][0])
 	_refresh_keys()
 
 
@@ -322,10 +326,10 @@ func _input(event: InputEvent) -> void:
 		_help("")
 	elif key in ["Delete", "Backspace"]:
 		Controls.bind(action, place, "")
-		_help("\"%s\" has %s now" % [Controls.ACTIONS[action][0], "one key" if Controls.keys_of(action).size() else "no key"])
+		_help("\"%s\" has %s now" % [Controls.list()[action][0], "one key" if Controls.keys_of(action).size() else "no key"])
 	elif key:
 		var robbed := Controls.bind(action, place, key)
-		_help("%s is now \"%s\"" % [Controls.short(key), Controls.ACTIONS[action][0]] + (", and no longer \"%s\"" % robbed if robbed else ""))
+		_help("%s is now \"%s\"" % [Controls.short(key), Controls.list()[action][0]] + (", and no longer \"%s\"" % robbed if robbed else ""))
 	_refresh_keys()
 
 

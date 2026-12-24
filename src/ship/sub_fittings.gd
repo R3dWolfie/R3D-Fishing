@@ -30,8 +30,8 @@ const NEW := {
 	"bubbles": {"name": "Bubble pot", "detail": "Divers close by can breathe", "cost": {"copper": 5, "glass": 2, "gear": 1}},
 }
 const IDEAS := {
-	"hazelnut": {"name": "Hazelnut", "about": "A quick little submarine for one, and a friend can hold on", "price": 95, "branch": "Sea", "card": Vector2i(1, 2), "pieces": [HazelDock.KIND], "tip": "Build a Hazel branch on the water beside the pier, then look at it and press E"},
-	"sub_fittings": {"name": "Submarine fittings", "about": "A spark jar, maple twirl, echo shell, moss slippers and bubble pot", "price": 180, "needs": "hazelnut", "branch": "Sea", "card": Vector2i(2, 2), "recipes": ["fit_jar", "fit_whirl", "fit_echo", "fit_moss", "fit_bubbles"], "tip": "Make them at a workbench. Hold one at a submarine in its dock and click"},
+	"hazelnut": {"name": "Hazelnut", "about": "A quick little submarine for one, and a friend can hold on", "price": 95, "branch": "Sea", "card": Vector2i(1, 2), "pieces": [HazelDock.KIND], "tip": "Build a Hazel branch on the water beside the pier, then look at it"},
+	"sub_fittings": {"name": "Submarine fittings", "about": "A spark jar, maple twirl, echo shell, moss slippers and bubble pot", "price": 180, "needs": "hazelnut", "branch": "Sea", "card": Vector2i(2, 2), "recipes": ["fit_jar", "fit_whirl", "fit_echo", "fit_moss", "fit_bubbles"], "tip": "Make them at a workbench. Take one in hand and look at a submarine in its dock"},
 }
 ## Other warm places can add themselves: each is called with a point and answers 0 to 1.
 static var warm_places: Array[Callable] = []
@@ -80,7 +80,7 @@ static func hidden(world: World, item: String) -> bool:
 
 static func install(list: Dictionary) -> void:
 	for id: String in ORDER:
-		list[item_of(id)] = {"name": spec(id).name, "hold": true, "about": "%s. Look at a submarine in its dock and click" % sentence(id)}
+		list[item_of(id)] = {"name": spec(id).name, "hold": true, "about": "%s. Take it to a submarine in its dock" % sentence(id)}
 
 
 ## The one thing it does. How deep depends on the ship, so the shells don't say metres.

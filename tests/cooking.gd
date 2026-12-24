@@ -251,9 +251,13 @@ func _ratings() -> void:
 
 func _packed_pan() -> void:
 	var recipe := Items.RECIPES.find_custom(func(r: Dictionary) -> bool: return r.gives == Cookbook.PREP_PAN)
+	for item: String in Save.pack.keys():
+		if PieceItems.is_one(item):
+			PieceItems.apart(item.trim_prefix("piece:"), 99)       # a board taken down before; the pack is full of meals
 	Save.give(Cookbook.PAN_RECIPE.cost)
-	check(recipe >= 0 and base.craft(recipe).is_empty() and Save.count(Cookbook.PREP_PAN) == 1,
-		"the workbench recipe makes a prep pan")
+	var why := base.craft(recipe)
+	check(recipe >= 0 and why.is_empty() and Save.count(Cookbook.PREP_PAN) == 1,
+		"the workbench recipe makes a prep pan (%s, %s)" % [why, Save.pack])
 	_stock("pumpkin")
 	await _put_item(board, KitchenRules.BOARD, "pumpkin")
 	for i in KitchenRules.CUTS:

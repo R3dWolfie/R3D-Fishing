@@ -31,7 +31,7 @@ func open(address: String) -> int:
 	_web.inbound_buffer_size = 1 << 20
 	_web.outbound_buffer_size = 1 << 19
 	_web.max_queued_packets = 8192
-	_web.handshake_headers = PackedStringArray(["User-Agent: R3D Fishing"])
+	_web.handshake_headers = PackedStringArray(["User-Agent: %s" % AppName.NAME])
 	if _web.connect_to_url(address) != OK or _box.bind(0, "127.0.0.1") != OK:
 		return 0
 	var until := Time.get_ticks_msec() + PATIENCE

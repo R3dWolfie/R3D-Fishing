@@ -83,7 +83,7 @@ func _ready() -> void:
 
 	# Done in play: a tip for the step, a word at the side when it's done, then the next tip.
 	Save.line_level = 0
-	hud.steps.begin()
+	hud.deeds.clear()
 	await until(func() -> bool: return hud._note.text.contains("A restaurant") and hud._note_left > 0.0, 30.0)
 	await wait(0.4)
 	await _snap("further_tip")

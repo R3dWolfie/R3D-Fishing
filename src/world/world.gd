@@ -44,6 +44,8 @@ var beds := BaitBeds.new()
 var shoal := Shoal.new()
 var lurker := Lurker.new()
 var goal := Goal.new()
+var deeds := Deeds.new()               # little achievements, and what they lead to: src/deeds
+var post := Post.new()                 # letters between players: src/book
 var wildlife := Wildlife.new()
 var sealife := Sealife.new()
 var seasons := SeasonSky.new()
@@ -160,6 +162,10 @@ func _ready() -> void:
 	bay.name = "Bay"
 	bay.world = self
 	add_child(bay)
+	deeds.world = self
+	add_child(deeds)
+	post.world = self
+	add_child(post)
 	var bushes := Bushes.new()
 	bushes.world = self
 	add_child(bushes)
@@ -232,6 +238,8 @@ func _on_started() -> void:
 	stars.reset()
 	little.reset()
 	great.reset()
+	deeds.reset()
+	post.reset()
 	if hosting:
 		lurker.reset()
 		Clock.now = Clock.DAY * 0.08
@@ -314,6 +322,8 @@ func _on_ended(_reason: String) -> void:
 	bay.reset()
 	aloft.reset()
 	stars.reset()
+	deeds.reset()
+	post.reset()
 	crumpet.reset()
 	scoop.reset()
 	little.reset()
@@ -450,6 +460,8 @@ func save_world() -> bool:
 	state["stars"] = stars.save_state()
 	state["little"] = little.save_state()
 	state["great"] = great.save_state()
+	state["deeds"] = deeds.save_state()
+	state["post"] = post.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -502,6 +514,8 @@ func load_world() -> void:
 			stars.load_state(data.get("stars"))
 			little.load_state(data.get("little", {}))
 			great.load_state(data.get("great", {}))
+			deeds.load_state(data.get("deeds"))
+			post.load_state(data.get("post"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -811,6 +825,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		stars.send_to(peer)
 		little.send_to(peer)
 		great.send_to(peer)
+		deeds.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

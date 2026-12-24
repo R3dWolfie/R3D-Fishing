@@ -4,21 +4,21 @@
 
 To meet a sea companion, swim close to a wild manta, turtle or stingray with a fish in your tackle box and press **B**. The animal you give your third fish to comes along with you. [Animals at home](ANIMALS.md) explains how to raise ducks and welcome an otter.
 
-The hammer's **Home** tab has aquariums and fish tanks. Press **E** on the frame of an aquarium and use **Add** to put a fish inside. Press **E** on an empty fish tank to show your best catch.
+In your pack, **Home** has aquariums and fish tanks. Right click on the frame of an aquarium and use **Add** to put a fish inside. Right click on an empty fish tank to show your best catch.
 
 ## Pet and feed
 
-Look at a pet within reach and press **E**. Your friends' pets like a stroke too. Mantas tip their wings, turtles close their eyes, rays ripple, ducks lean in, and otters roll over. Look through the glass at a fish to bring it to your paw. Move your aim along the glass and it will follow for a few seconds.
+Look at a pet within reach and right click. Your friends' pets like a stroke too. Mantas tip their wings, turtles close their eyes, rays ripple, ducks lean in, and otters roll over. Look through the glass at a fish to bring it to your paw. Move your aim along the glass and it will follow for a few seconds.
 
-To ride a companion, swim up over its back and look at the saddle area. **E** says **Ride** there and **Pet** at the head and fins. **E** gets you off again.
+To ride a companion, swim up over its back and look at the saddle area. A right click says **Ride** there and **Pet** at the head and fins. A right click gets you off again.
 
-Choose **Hold fish** in the pack's Fish tab, then look at the pet and left-click. Small catches like sprats and lampions are good for feeding. At a campfire, cook a fish with a pea or a piece of kelp to make two **Pet treats**. Pick up kelp under water. Ducks still take peas and the other foods they eat at home. A pet that has eaten recently will leave the food in your pack.
+Choose **Hold fish** in the pack's Fish tab, then look at the pet and right click. Small catches like sprats and lampions are good for feeding. At a campfire, cook a fish with a pea or a piece of kelp to make two **Pet treats**. Pick up kelp under water. Ducks still take peas and the other foods they eat at home. A pet that has eaten recently will leave the food in your pack.
 
 ![Reaching out to stroke a duck in a frog hood](pets/petting.webp)
 
 ## Choices and names
 
-Right-click your pet with empty paws or with a rod out. Use the number keys shown in the little panel.
+Press **R** at your pet with empty paws or with a rod out. Use the number keys shown in the little panel.
 
 - **Name** opens the usual writing field. **Name and colours** opens the sea companion's usual window. Look at a pet up close to see its name.
 - **Stay here** keeps a sea companion in place. Use **Come along** or **H** when you want it back. **Come along** and **Go home** tell the ducks what to do near their house.
@@ -34,7 +34,7 @@ The pet swims out and returns to where you sent it from in about one to three mi
 
 Petting, feeding and time together build friendship. A well-loved pet comes back sooner and has a better chance of finding something special. Your pets can take four trips between them in a game day. Call with **H** to turn back a pet that is still looking.
 
-When it comes back, look at the pet and press **E** to take what's in its mouth. Make room if your pack or tackle box is full. A trip and its find stay in that world if you leave.
+When it comes back, look at the pet and right click to take what's in its mouth. Make room if your pack or tackle box is full. A trip and its find stay in that world if you leave.
 
 ![A manta swimming back with a Butterbelly](pets/return.webp)
 
@@ -42,7 +42,7 @@ When it comes back, look at the pet and press **E** to take what's in its mouth.
 
 Use a sewing machine to make a party hat, top hat, tiny crown, propeller cap, frog hood, pirate hat, teapot, flower crown, chef's hat, wizard hat, starfish hat, bow, snorkel or sleeping cap. Look for hats in buried chests and in parcels from neighbours, too.
 
-Hold a hat and left-click your pet to put it on. Look at the pet and press **X** to take the hat back. You can dress fish in both kinds of display. Take a fish's hat off before moving the fish out of its display. **Character** has party hats, frog hats and flower crowns in your size.
+Hold a hat and right click your pet to put it on. Look at the pet and hold the left button to take the hat back. You can dress fish in both kinds of display. Take a fish's hat off before moving the fish out of its display. **Character** has party hats, frog hats and flower crowns in your size.
 
 In a shared world, the person who builds the home or puts the fish on display can dress and name it. For an older pet whose owner was never recorded, the first person to name, dress or give it an order takes care of it.
 

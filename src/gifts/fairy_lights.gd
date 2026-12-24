@@ -188,7 +188,7 @@ static func hands(h: Hands) -> void:
 	if Controls.tapped("reel") and _wait <= 0.0:
 		_wait = 0.3
 		if why.is_empty():
-			why = gifts.hang(from.at, to, shape)
+			why = PieceItems.pay_with(KIND, gifts.hang.bind(from.at, to, shape))
 		if why:
 			h._say(why)
 			Sfx.play("tick", -4.0, 0.6)

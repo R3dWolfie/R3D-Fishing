@@ -19,6 +19,7 @@ func _ready() -> void:
 			await _guest()
 			finish()
 			return
+	Settings.put("show_all", true)               # what shows up when is the deeds suite's
 	Save.tools = ["rod", "hammer"]
 	Save.money = 500
 	Net.play_solo()
@@ -120,6 +121,9 @@ func _menus() -> void:
 	panels.open("workbench")
 	await _fits(panels, "workbench with locked recipes")
 	var axe := _button_with(panels, "Idea: Rebreather, $260")
+	for one: Button in panels.find_children("*", "Button", true, false):
+		if one.get_meta("makes", "") == "rebreather":            # pictures there, its price on the line below
+			axe = one
 	check(axe != null, "a locked recipe stays visible")
 	if axe != null:
 		axe.pressed.emit()

@@ -20,7 +20,7 @@ static func tree(hands: Hands, p: Base.Piece) -> bool:
 				player.world.base.ask(p.id, "shake")
 				player.swing()
 	if player.held == "axe" and Trees.stage(p) < 3:
-		hands.prompt += "    LMB  Take out"
+		hands.prompt += "    HIT  Take out"
 		hands._swing_at(p.id, Pieces.LIST[p.kind].cost, true)
 	elif player.building():
 		hands.prompt += "    X  Take out"

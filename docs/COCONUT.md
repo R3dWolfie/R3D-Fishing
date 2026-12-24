@@ -7,8 +7,8 @@ A big, slow, round submarine with one cosy room inside. You walk about in it whi
 ## Getting one
 
 1. Buy the **Coconut** idea for $1,800 in the Under water row. It comes after the Walnut.
-2. Take the hammer, right click and open the **Docks** tab. The **Coconut dock** goes on deep water beside a floor or the far end of the pier. It takes 4 m of water, three cells out and one to each side.
-3. Look at the post with the bell and press **E** to build the Coconut: 60 planks, 24 copper, 20 glass, 20 fibre, 10 rope and 6 gears.
+2. Open your pack and make a dock, under **Sea**. The **Coconut dock** goes on deep water beside a floor or the far end of the pier. It takes 4 m of water, three cells out and one to each side.
+3. Look at the post with the bell and right click to build the Coconut: 60 planks, 24 copper, 20 glass, 20 fibre, 10 rope and 6 gears.
 
 ![In its sling between two palms](coconut/dock.webp)
 
@@ -16,9 +16,9 @@ The dock does what the others do: name it, paint it, open its basket, put fittin
 
 ## Living in it
 
-At the dock, **E** sits you down at the wheel. **Space** stands you up there, out at sea **E** lets go of the wheel, and you walk about: under water, on the way, at any depth. It's dry and warm in there and there's always air.
+At the dock, a right click sits you down at the wheel. **Space** stands you up there, out at sea a right click lets go of the wheel, and you walk about: under water, on the way, at any depth. It's dry and warm in there and there's always air.
 
-Take the hammer to put your things in, as at home: beds, sofas, tables, lamps, chests, a clay stove, up to 60 of them. The hull is wall and roof, so none are needed. Everything costs what it costs at home, comes back when you take it away with **X**, and travels along. Sleep in your bed and you wake up aboard, also after a black out. It counts as a [cosy room](walls/README.md#cosy-rooms).
+Make your things in the pack and put them down inside, as at home: beds, sofas, tables, lamps, chests, a clay stove, up to 60 of them. The hull is wall and roof, so none are needed. Everything costs what it costs at home, comes back when you take it away by holding the left button, and travels along. Sleep in your bed and you wake up aboard, also after a black out. It counts as a [cosy room](walls/README.md#cosy-rooms).
 
 The clay stove cooks here too, once there's wood or charcoal in it, and so do the oven, the bowl and the mill. A restaurant is something for the Willow: guests can't row down to you.
 
@@ -43,15 +43,15 @@ A **planter** and a **shelf garden** grow what they grow at home, by the light o
 
 ## Fishing through the pool
 
-Stand by the pool with a rod and click: the line goes straight down through it, to the fish that live at the depth you're at, and the catch comes up the same way. The hook glass shows what's below. It works while the ship is parked or nearly still. When it sails off, the line comes in.
+Stand by the pool with a rod and right click: the line goes straight down through it, to the fish that live at the depth you're at, and the catch comes up the same way. The hook glass shows what's below. It works while the ship is parked or nearly still. When it sails off, the line comes in.
 
 ![A line in the pool, and what's below](coconut/fishing.webp)
 
 ## The Hazelnut comes along
 
-Steer a Hazelnut close under the stern and **E** hangs it up in the ropes there. From then on it goes where the Coconut goes, also into the dock and into the save. It keeps its name, its paint, its basket and its own branch.
+Steer a Hazelnut close under the stern and a right click hangs it up in the ropes there. From then on it goes where the Coconut goes, also into the dock and into the save. It keeps its name, its paint, its basket and its own branch.
 
-- At the pool **Ctrl** drops you straight into its seat, and **E** takes you back up.
+- At the pool **Ctrl** drops you straight into its seat, and a right click takes you back up.
 - At its wheel **W** lets go, and it slips out below, clear of the hull. Deeper than its shell may go, rise first.
 - One fits. When there's no room under the stern, it says so: rise a little.
 
@@ -59,8 +59,8 @@ Steer a Hazelnut close under the stern and **E** hangs it up in the ropes there.
 
 ## In and out
 
-- **The pool:** look into it and press **E**, or walk in, and you swim under the ship. Swim up into it, or look at the ship and press **E**, and you're back inside. It works at any depth, and on the sea floor too. When the ship goes fast, slow down first.
-- **The top:** at the surface, the ladder and its hatch lead up to the sand. Sit down there, fish, or hop over the rope into the sea. **E** climbs back up. When the captain dives, everybody on top comes inside first.
+- **The pool:** look into it and right click, or walk in, and you swim under the ship. Swim up into it, or look at the ship and right click, and you're back inside. It works at any depth, and on the sea floor too. When the ship goes fast, slow down first.
+- **The top:** at the surface, the ladder and its hatch lead up to the sand. Sit down there, fish, or hop over the rope into the sea. A right click climbs back up. When the captain dives, everybody on top comes inside first.
 
 ![Up on the sand](coconut/top.webp)
 

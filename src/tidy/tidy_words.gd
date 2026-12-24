@@ -154,7 +154,7 @@ static func nothing_goes(base: Base, at: Vector3, mine: Dictionary) -> String:
 			for item: String in mine:
 				if Tidy.wish(p, item) > 0:
 					return "The %s is full" % store_name(p).to_lower()
-	return "None of this has a home here yet. Click a chest with a thing in your paws to give it one"
+	return "None of this has a home here yet. Look at a chest with a thing in your paws to give it one"
 
 
 ## The lines at the side of the screen after "put away": what went where, what stayed.

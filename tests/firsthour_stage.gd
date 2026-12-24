@@ -134,7 +134,7 @@ func _ready() -> void:
 	await tap("reel")
 	await wait(0.8)
 	await _snap("built")
-	check(FirstSteps.has_bench(world), "the workbench stands")
+	check(world.base.pieces.values().any(func(p: Base.Piece) -> bool: return p.kind == "workbench"), "the workbench stands")
 	me().hold("rod")
 	await until(func() -> bool: return hud._note.text.contains("Ideas"), 12.0)
 	await wait(0.3)

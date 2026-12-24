@@ -40,37 +40,42 @@ Saves are in `~/.local/share/R3D Fishing/` (`%APPDATA%\R3D Fishing` on Windows).
 
 ## Controls
 
+If you know block games you know these. Whoever played before 0.16 is asked once, and can have the old keys back: Settings, Controls, **Keys**, "Classic". Every key can be changed there in both sets, and prompts follow along.
+
+**All you need**
+
 | Key | Does |
 |---|---|
-| Left mouse | Use what's in your hand: cast and reel, chop, dig, place, eat, plant, water. Put something into what you look at |
-| Right mouse | Choices for what's in your hand: rods, pieces, colours, shapes. On a ship its basket |
-| E | Use or pick up what you look at, take out what's in it. Get on and off, dock |
-| Mouse wheel, 1 to 9 | Move along the hotbar. With a line in the water the wheel moves the hook, and in a fight it sets the drag |
-| Q | Back to what you held before |
-| R, G | Turn it, flip it |
-| X | Take it away: pieces, sand, paint (pieces give everything back) |
-| Tab | Pack, hand crafting, fish log, the lighthouse and what's next |
-| M | Map |
-| T or Enter | Chat, `/help` for commands |
-| V | Hold to talk to people nearby |
-| B | Glow bait on or off, or give a fish to a nearby ray or turtle |
+| Right click | Use what you look at: doors, chests, seats, boats, people. With nothing to use there, use what you hold: cast and reel, place, eat, plant, water |
+| Left click | Chop, dig, take out. Hold it on something you built and it comes down, back into your pack |
+| E | Your pack, with everything you can make. E again closes it |
+| Tab | Your book: three things to try, drawings of what you did, letters |
+| 1 to 9, wheel | What's in your paw. With a line in the water the wheel moves the hook |
+| R | Turn what you're placing, or choose: rods, colours, shapes. Where a thing has both, hold it to choose |
+| Space, Shift | Up and down: jump, climb, swim, dive |
+| Ctrl, or W twice | Faster: run, swim, sail |
+| F, M, T | Lamp, map, chat |
+
+When a line on the screen offers two things, Shift and a right click does the second one.
+
+**Shortcuts.** Nobody needs these. All of it is also in the pack, the book or the settings.
+
+| Key | Does |
+|---|---|
+| Middle click | Take in your paw what you look at: another wall like that one, or the tool for that tree |
+| Q | Put one of what you hold on the ground, for later or for a friend |
+| P | Put things away: all that has a home in a chest nearby flies there |
 | H | Call your sea companion or an empty Hazelnut, or recall a hunting pet |
 | Z | Wave to a friend, or point at what you look at |
-| F | Lamp, on a ship its lantern |
-| Space / Ctrl | Up and down: jump, climb, swim, dive |
-| Shift | Faster: run, swim, sail |
-| P | Put things away: all that has a home in a chest nearby flies there |
-| F12 | Take a picture |
-| F10 | Hide everything on screen |
-| F11 | Fullscreen |
+| B | Glow bait on or off |
+| V | Hold to talk to people nearby |
+| F12, F10, F11 | Take a picture, hide everything on screen, fullscreen |
 
-The hotbar has nine places for tools, food, seeds, things to put down and building pieces. Drag things onto it in the pack, or point at something there and press a number. The same works for pieces in the hammer's window. What you pick up goes there by itself while there's room, except wood, grass, kelp and saplings. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
+The hotbar has nine places for tools, food, seeds and pieces to build with. Drag things onto it in the pack, or point at something there and press a number. What you pick up or make goes there by itself while there's room, except wood, grass, kelp and saplings. The line above the hotbar says what the keys do right now; it can be turned off under Settings, Game.
 
 The pack keeps the order you give it. Drag things to any place, onto the hotbar, back off it, into an open chest or out of one. **Tidy** above the pack or a chest, or the middle mouse button, sorts by kind: tools, bait, seeds, crops, food, materials, home things, finds. With a chest open a click moves one stack, shift+click all of that thing, ctrl+click everything of its kind. When the last seed packet or snack in your paws is used up, its hotbar place takes the nearest thing of the same sort from the pack.
 
-**P** puts things away. Everything in the pack that has a home in a chest within 14 m goes there, and the side of the screen says what went where. What's on your hotbar stays with you. A thing has a home where there's some of it already, or where a sign asks for it: hold a thing, look at a chest and click, and its picture hangs over the lid. Click again and the sign is for its whole kind, like all seeds, and once more takes it off. Hold a thing, or point at it in a window, and the chests that have it light up with how many are inside.
-
-Every key can be changed under Settings, Controls, and prompts follow along.
+**Put away** in the pack sends everything that has a home in a chest within 14 m there, and the side of the screen says what went where. What's on your hotbar stays with you. A thing has a home where there's some of it already, or where a sign asks for it: hold a thing, look at a chest, Shift and right click, and its picture hangs over the lid. Once more and the sign is for its whole kind, like all seeds, and once more takes it off. Hold a thing, or point at it in a window, and the chests that have it light up with how many are inside.
 
 ## Settings
 
@@ -88,18 +93,19 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 
 ## Base building
 
-1. Pick up wood, stones and grass. Tab: make a hammer, axe and pickaxe.
-2. Hammer, right click: place a workbench. It turns wood into planks.
+1. Pick up wood, stones and grass. E: make an axe and a pickaxe, and a workbench.
+2. Take the workbench in your paw and right click to put it down. It turns wood into planks.
+   Every piece is a thing in your pack: a click makes one, Shift and a click ten. Hold the right button and walk to lay a floor. Hold the left button on anything you built and it's in your pack again, and there a right click turns it back into planks. A hammer takes things down twice as fast.
 3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
 4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still, which leaves sea salt too.
    With **Kitchen craft**, [cook by hand and share a table](docs/COOKING.md). With **Baking**, [grow wheat and bake bread, cakes and pies](docs/COOKING.md#baking).
-5. With the Rooms under water idea, aim the hammer at the water and place a pod: a dry room with a round door to swim through. More pods beside it or on top grow together with it: [a home on the sea floor](docs/REEF_HOME.md).
+5. With the Rooms under water idea, aim it at the water and place a pod: a dry room with a round door to swim through. More pods beside it or on top grow together with it: [a home on the sea floor](docs/REEF_HOME.md).
 
 ## Boats and docks
 
-The **Docks** tab of the hammer has seven. Five go on the water right beside a floor or the pier, with open water in front:
+Your pack has seven docks under **Sea**. Five go on the water right beside a floor or the pier, with open water in front:
 
-- **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still). Space stands you up: walk about, fish from anywhere on board, hop over the side. Look at a bench and press E to sit, or at the stem to steer. While the captain is up, somebody else can take over.
+- **Boat dock** for the Acorn, a sailing boat for four. Fast on the water, never dives, and you can fish from every seat (at the stem while it lies still). Space stands you up: walk about, fish from anywhere on board, hop over the side. Right click a bench to sit, or at the stem to steer. While the captain is up, somebody else can take over.
 - **Hazel branch** for the Hazelnut, a quick little submarine for one, and a friend can hold on behind. The first one you can afford. It leaps out of the waves and comes when you press H. [Submarines and their fittings](docs/SUBMARINE_TOOLS.md)
 - **Submarine dock** for the Walnut, a submarine for four. It lifts the ship out of the water. A Hazelnut fits too.
 - **Houseboat dock** for the Willow, a slow houseboat for six with rooms you build on its deck. [The houseboat](docs/HOUSEBOAT.md)
@@ -107,7 +113,7 @@ The **Docks** tab of the hammer has seven. Five go on the water right beside a f
 - **Submarine pool** replaces the floor of a pod or a dome that has water under it, so a submarine comes up inside your base.
 - **Balloon stage** for the Dandelion, a hot air balloon for four. It goes on a beach, a meadow or a deck with open sky over it. [Up in the air](docs/SKY.md)
 
-Look at the dock and press E to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Its **Looks** tab dresses the ship: hull colours and patterns, sail leaves, figureheads, flags and more, see [Ship looks](docs/SHIP_LOOKS.md). Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock E brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier E steps off onto dry ground.
+Right click the dock to build its ship, rename, paint or upgrade it, open its basket, or ring for it when nobody is aboard. Its **Looks** tab dresses the ship: hull colours and patterns, sail leaves, figureheads, flags and more, see [Ship looks](docs/SHIP_LOOKS.md). Steering is the same for both: movement keys, run key to go faster, F for the lantern, for the Walnut also jump and dive to go up and down. Any movement key sets off. Near a free dock a right click brings the ship in by itself, turned round and ready to leave; drifting in slowly works too. Near a beach or a pier a right click steps off onto dry ground.
 
 Now and then somebody rows over: next to your boat while you fish, or to the pier when you're at home. They bring something.
 
@@ -122,11 +128,11 @@ Every day has [one fish everybody asks for](docs/BAY.md#todays-fish), at the sho
 Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, crops for each season, fruit trees, the farm stand, beds on the sea floor and mod crops.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.
 
-Chop palms and pines for saplings. Click one in your pack to plant it in soil or sand.
+Chop palms and pines for saplings. Take one in your paw and right click soil or sand to plant it.
 
 Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft, and a kettle or water filter that runs out helps itself from them.
 
-The **Little helpers** idea ($20, Workshop) opens the **wind-up crab**. Set it beside a rock, ore, sand, kelp, a tree or a garden bed and it starts by itself, day and night, on land and on the sea floor. On open ground it rakes up pebbles. Press **E** to empty its basket, which also winds it up: it works faster then, and twice as fast on [sparks](docs/POWER.md). It never uses a place up. Beside a bed it picks what's ripe and plants the same again, beside a fruit tree it takes the fruit, and beside a duck house the eggs.
+The **Little helpers** idea ($20, Workshop) opens the **wind-up crab**. Set it beside a rock, ore, sand, kelp, a tree or a garden bed and it starts by itself, day and night, on land and on the sea floor. On open ground it rakes up pebbles. Right click it to empty its basket, which also winds it up: it works faster then, and twice as fast on [sparks](docs/POWER.md). It never uses a place up. Beside a bed it picks what's ripe and plants the same again, beside a fruit tree it takes the fruit, and beside a duck house the eggs.
 
 A **basket line** brings its finds home: click the crab, then a chest up to 16 m away. Little nutshells carry things along the line to the chest whose sign asks for them, or else to one without a sign. Lines also go between chests, so what you drop in one without a sign rides on to where it belongs, and from fish traps to a **fish barrel**. Line posts take them further. A machine can keep going too: press **Keep on** in its window, or click it with the thing it should make, and it works from the chests around until there are 100.
 
@@ -164,11 +170,11 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 
 ## With friends
 
-Look at a friend who stands close and press **E**.
+Right click a friend who stands close.
 
-- With something in your hand you hold it out, and **E** again adds one more. Hold **E** for all of it. They look at you and press **E** to take it. **Right mouse** shows everything in your pack and tackle box you could give, planks and fish too. **X** puts it away.
-- With empty paws, or a tool, you hold up a paw. They press **E** for a high five, or hold it for a hug.
-- When they have a big fish on, hold **E** to hold on to them. The line bears more and the fish tires sooner. **Left mouse** heaves together: do it while the line isn't hot. Everybody sees what was caught held up.
+- With something in your hand you hold it out, and another right click adds one more. Hold it for all of it. They right click you to take it. **R** shows everything in your pack and tackle box you could give, planks and fish too. A left click puts it away.
+- With empty paws, or a tool, you hold up a paw. They right click for a high five, or hold it for a hug.
+- When they have a big fish on, hold the right button to hold on to them. The line bears more and the fish tires sooner. Clicking heaves together: do it while the line isn't hot. Everybody sees what was caught held up.
 
 **Z** waves when you look at a friend and points when you look at anything else. The others see a drop hanging over the spot and a mark on their compass. Friends are on the compass too, with their name and how far they are when you turn to them, and the map says what each of them is doing. A little book or cloud over somebody means they're in their pack or writing.
 
@@ -176,29 +182,33 @@ Look at a friend who stands close and press **E**.
 
 Everything here happens only when both say yes. Who may ask you is up to you: Settings, Online, **Sweet gestures**.
 
-- Look at each other and press **E**. It begins with a high five or a hug, and then **E** is for whatever fits the moment: a walk paw in paw after a hug, a kiss on the cheek while you walk, a slow dance by a record player or by a fire in the evening. The other one looks at you and presses **E**, or **X** for not now.
-- Paw in paw, whoever walks goes ahead and the other comes along beside them, over stairs, through doors, on deck and in the water. **X** lets go.
-- Sofas, benches, swings, hammocks and picnic blankets have room for two, and you can sit on the edge of a pier: look down over it and press **E**. Look at whoever sits beside you and **E** leans on them, then shares a blanket. The **Bed for two** is in the Home tab.
+- Look at each other and right click. It begins with a high five or a hug, and then a right click is for whatever fits the moment: a walk paw in paw after a hug, a kiss on the cheek while you walk, a slow dance by a record player or by a fire in the evening. The other one looks at you and right clicks, or left clicks for not now.
+- Paw in paw, whoever walks goes ahead and the other comes along beside them, over stairs, through doors, on deck and in the water. A left click lets go.
+- Sofas, benches, swings, hammocks and picnic blankets have room for two, and you can sit on the edge of a pier: look down over it and right click. Look at whoever sits beside you and a right click leans on them, then shares a blanket. The **Bed for two** is in your pack under Home.
 - Hold a **Woven bracelet** (by hand) or a **Heart locket** (workbench), look at somebody and ask whether you belong together: sweethearts, partners or best friends, **R** picks the word. They give you one back. You wear what you were given, find each other by a heart on the compass and the map, and a **Jar of days** gets a paper heart for every day since. **/together** in the chat shows the two of you, the notes you kept, and a way to end it.
-- **Note paper** sticks to beds, doors and chests. If you belong with somebody only they can read it. With an axe in hand, **right mouse** carves your two names in a tree. Five flowers make a bouquet: hold one and press **right mouse**. At night by the water, let **Two paper lanterns** go.
+- **Note paper** sticks to beds, doors and chests. If you belong with somebody only they can read it. With an axe in hand, **R** carves your two names in a tree. Five flowers make a bouquet: hold one and press **R**. At night by the water, let **Two paper lanterns** go.
 
-A **Gift box** (by hand) wraps anything you have. Give it with **E**, or set it down with their name on the tag: only they can open it, and it waits when they aren't playing. The **Little winter tree** takes flowers, shells and biscuits, and presents go round its foot. [Presents and cosy corners](docs/PRESENTS.md)
+A **Gift box** (by hand) wraps anything you have. Give it with a right click, or set it down with their name on the tag: only they can open it, and it waits when they aren't playing. The **Little winter tree** takes flowers, shells and biscuits, and presents go round its foot. [Presents and cosy corners](docs/PRESENTS.md)
 
-The **Picture box** in the hammer's Home tab takes a picture of everyone in front of it. Press **E**, then you have six seconds to run round. You all keep the picture, in every world: press **E** at a picture frame to hang it up.
+The **Picture box** takes a picture of everyone in front of it. Right click it, then you have six seconds to run round. You all keep the picture, in every world: right click a picture frame to hang it up. A drawing of it goes into your book.
+
+### The book
+
+**Tab** opens it. On the left are three things to try, the first always the next step to the lighthouse. On the right the game draws what happens to you: your first fish, your first boat, whoever was there with you, and the pictures you take with F12. Click a drawing to give it a name or to tape it on a letter. **Letters** go to anybody who has been in this world, and wait for them when they're away. Settings, Online says who may write to you.
 
 ## Ideas
 
-Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. A row shows its first card, and the rest once you've bought something in it. The lines show which ideas come first. Click a locked piece or recipe to see its idea. After you buy one, the hammer's window opens on what it brought. What's still locked stands last there. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
+Sell fish at the shop and spend the money on ideas. An idea opens pieces or recipes for everyone in that world. A row shows its first card, and the rest once you've bought something in it. The lines show which ideas come first. Farming, cooking, sparks and the others come into the lists when you get to them; Settings, Game, **Show everything** has them there from the start. Click a locked piece or recipe to see its idea. After you buy one, what it brought stands first in your pack. What's still locked stands last there. The Gear tab in the Ideas window upgrades your own tackle, diving gear and tools.
 
 Old worlds keep the ideas for pieces already standing and gear players bring when they join. Free ideas opens the whole tree. Free building opens it too and removes building material costs.
 
 ## Rods
 
-Right click with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements. See [Fishing and gear](docs/FISHING.md) for fighting fish, landing nets and lures.
+Press **R** with a rod in hand to see the collection and change rods. The marks on the trait bars show the starting rod's stats. Each rod has its own paint and charms. Buy rods at the shop, make them at a workbench with materials from your pack, or earn them through catches and achievements. See [Fishing and gear](docs/FISHING.md) for fighting fish, landing nets and lures.
 
 ## Character
 
-Open **Character** on the title or pause screen to choose your animal and its colours. Point at clothes to try them on, then click to wear the ones you own. Buy clothes with fish money or earn them through **Achievements**. Your outfit, clothes and achievements travel with you to other worlds and servers. Friends see changes as you make them.
+Open **Character** on the title or pause screen to choose your animal and its colours. Point at clothes to try them on, then click to wear the ones you own. Buy clothes with fish money or earn them by doing things, their cards say how. Your outfit, clothes and achievements travel with you to other worlds and servers. Friends see changes as you make them.
 
 ## Numbers worth tuning
 
@@ -236,6 +246,9 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest
     tools/test.sh little           # three small orange ones: meals, naps, growing, the raft, games, saves; --coop with a guest
     tools/test.sh solo             # fishing, diving, the big one
+    tools/test.sh building         # pieces as things in the pack: making, placing, taking back, 500 things at random and nothing lost; --coop with a guest
+    tools/test.sh deeds            # the book: little achievements, cards, drawings, letters, what shows up when; --coop with a guest
+    R3D_KEYS=block tools/test.sh solo   # any suite on the new keys; without it the bots press the classic ones
     tools/test.sh evening          # what a new player reads and finds on the first evening: windows, notes, the hammer, the hotbar
     tools/test.sh workshop         # machines, flowers, paint, aquariums, sand castles, menus
     tools/test.sh deck             # decks and piers, rods in holders, drying fish, rugs, paint sets; --coop with a friend
@@ -260,6 +273,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh all_parts        # the parts of a sea home together, alone and with a guest who leaves and comes back; --speed measures a big one, --cosy two players at the same tree, chair, night place and Coconut at once, --evening two in a restaurant with its stage, the counter and the pier
     tools/test.sh from_012         # a world written by 0.12.0 opens, stands and saves the same
     tools/test.sh from_013         # the same for 0.13.0, with one of everything
+    tools/test.sh from_015         # a full pack, pieces on the hotbar and moved keys from 0.15.0
     tools/test.sh join             # an old world and an old pack after 0.15.0: money back, pieces that left the menus, sparks beside a sprinkler
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand

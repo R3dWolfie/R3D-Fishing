@@ -388,105 +388,73 @@ func _guest_fish_orders() -> void:
 	check(replies.has("That fish is gone") and Save.bag.size() == 2, "the stale row never takes the other fish")
 
 
-## The first-hour steps read only what a save already has, and a tip outranks a place name.
+## The little tree reads only what a save and a world already have.
 func _first_steps() -> void:
-	var kept := [Save.log_book.duplicate(true), Save.tally.duplicate(true), Save.tools.duplicate(), Ideas.bought.duplicate(), world.goal.have.duplicate(), world.base.save_state()]
-	var hud: Hud = main.hud
+	var kept := [Save.log_book.duplicate(true), Save.tally.duplicate(true), Save.tools.duplicate(), Ideas.bought.duplicate(), world.goal.have.duplicate(), world.base.save_state(), Save.pack.duplicate()]
 	Save.log_book = {}
 	Save.tally.erase("sold")
 	Save.tools = ["rod"]
+	Save.pack = {}
 	Ideas.bought = {}
 	world.goal.have = [false, false, false, false]
 	world.base.load_state([])
-	check(FirstSteps.current(world) == 0, "someone new starts at the first step")
+	check(not ["fish", "sell", "wood", "tool", "bench", "idea", "lens"].any(func(id: String) -> bool: return DeedList.done(world, id)), "someone new has done nothing yet")
 	Save.log_book = {"0": {"count": 1, "best": 0.4}}
-	check(FirstSteps.current(world) == 1, "a fish in the log moves on to selling")
-	Save.log_book = {}
+	check(DeedList.done(world, "fish") and not DeedList.done(world, "sell"), "a fish in the log is the first of all")
 	Save.tools = ["rod", "hammer"]
-	check(FirstSteps.current(world) == 3, "an older save with a hammer skips the steps before it")
+	check(DeedList.done(world, "tool") and DeedList.done(world, "wood"), "an older save with a hammer has had wood and a tool")
 	Ideas.bought = {"windows": true}
-	check(FirstSteps.current(world) == 5, "a world with ideas bought is past the first steps, so the further ones start before any lens piece")
-	check(not FurtherSteps.done(world, "lens"), "the first lens piece is a further step")
+	check(DeedList.done(world, "idea") and not DeedList.done(world, "lens"), "an idea bought")
 	world.goal.have = [true, false, false, false]
-	check(FirstSteps.current(world) == FirstSteps.STEPS.size(), "a lens piece found means no more first steps")
-	check(FurtherSteps.done(world, "lens"), "and ticks the further one")
-	var col := VBoxContainer.new()
-	FirstSteps.fill(col, world)
-	check(col.get_child_count() > 0 and col.get_child(0) is Label and (col.get_child(0) as Label).text.begins_with("What's next") and col.get_child_count() == 4, "once the first steps are done, the Lighthouse window says what's next, three things")
-	col.free()
-	check(FirstSteps.tip(0).contains(Controls.key("reel")), "the casting tip names the player's own key")
-	hud.tip("Hold to cast", 5.0)
-	world.zone_entered.emit("Kelp Shelf")
-	check(hud._note.text == "Hold to cast", "a place name waits while a tip is up")
-	hud.drop_tip("Hold to cast")
-	check(hud._note_left <= 0.4, "a tip for a step just done fades away")
-	hud.note("", 0.0)
+	check(DeedList.done(world, "lens"), "a lens piece found")
 	Save.log_book = kept[0]
 	Save.tally = kept[1]
 	Save.tools = kept[2]
 	Ideas.bought = kept[3]
 	world.goal.have = kept[4]
 	world.base.load_state(kept[5])
+	Save.pack = kept[6]
 
 
 func _further_steps() -> void:
 	var kept := [Save.line_level, Save.log_book.duplicate(true), Save.tally.duplicate(true), Save.contest_ribbons.duplicate(true), world.goal.have.duplicate(), world.goal.burning]
-	world.goal.have = [true, false, false, false]
 	Save.line_level = 0
-	Save.tally.erase("friend")
 	Save.tally.erase("ribbons")
 	Save.contest_ribbons = {}
 	Save.log_book = {}
-	world.goal.have = [false, false, false, false]
-	check(_next_up() == ["cafe", "lens", "line"], "after the first steps: a restaurant, a lens piece and a longer line (%s)" % [_next_up()])
+	check(not DeedList.done(world, "line"), "no longer line yet")
 	Save.line_level = 1
-	check(FurtherSteps.done(world, "line") and _next_up() == ["cafe", "lens", "helper"], "with the longer line, the crab takes its place (%s)" % [_next_up()])
-	var served := Save.cafe_served
-	Save.cafe_served = 1
-	check(_next_up() == ["kinds", "lens", "helper"], "with a guest fed, the next one is about the kitchen again (%s)" % [_next_up()])
-	world.goal.have = [true, false, false, false]
-	check(_next_up() == ["kinds", "lens2", "helper"], "with a lens piece back, the next one is about the lens again (%s)" % [_next_up()])
-	world.goal.have = [true, true, true, true]
-	world.goal.burning = true
-	check(_next_up().size() == 3 and FurtherSteps.done(world, "lens2"), "with the lamp burning there are still three (%s)" % [_next_up()])
-	world.goal.burning = false
-	world.goal.have = [true, false, false, false]
-	Save.cafe_served = served
-	for i in FurtherSteps.KINDS:
+	check(DeedList.done(world, "line"), "and there it is")
+	for i in DeedList.KINDS:
 		Save.log_book[str(i)] = {"count": 1, "best": 1.0}
-	check(FurtherSteps.done(world, "kinds"), "eight kinds in the log tick the kinds step")
-	check(not FurtherSteps.done(world, "ribbon"), "no ribbon yet")
+	check(DeedList.done(world, "kinds"), "eight kinds in the log")
+	check(not DeedList.done(world, "ribbon"), "no ribbon yet")
 	Save.contest_ribbons = {"ribbon_gold": ["Day 3\nBiggest fish"]}
-	check(FurtherSteps.done(world, "ribbon"), "a ribbon in the pack ticks the ribbon step")
+	check(DeedList.done(world, "ribbon"), "a ribbon in the pack counts")
 	Save.contest_ribbons = {}
 	Save.tally["ribbons"] = 1.0
-	check(FurtherSteps.done(world, "ribbon"), "a ribbon already hung up still counts")
+	check(DeedList.done(world, "ribbon"), "a ribbon already hung up still counts")
 	world.goal.have = [true, true, false, false]
-	check(FurtherSteps.done(world, "lens2") and not FurtherSteps.done(world, "lamp"), "two pieces back tick the lens step but not the lamp")
+	check(DeedList.done(world, "lens2") and not DeedList.done(world, "lamp"), "two pieces back, and the lamp still dark")
 	var pieces := world.base.save_state()
 	var near := Scenery.SPAWN + Vector3(4, 0, 4)
 	near.y = world.terrain.height(near.x, near.z)
 	var kiln := [9001, "kiln", Vector3i.ZERO, 0, near, 0.0, {}]
 	world.base.load_state([kiln])
 	world.base.power.rebuild()
-	check(not FurtherSteps.done(world, "sparks"), "a kiln with nothing to give it sparks doesn't count")
+	check(not DeedList.done(world, "sparks"), "a kiln with nothing to give it sparks doesn't count")
 	world.base.load_state([kiln, [9002, "spark_jar", Vector3i.ZERO, 0, near + Vector3(2, 0, 0), 0.0, {"sparks": 40.0}]])
 	world.base.power.rebuild()
-	check(FurtherSteps.done(world, "sparks"), "a kiln beside a spark jar ticks Run a machine on sparks")
+	check(DeedList.done(world, "sparks"), "a kiln beside a spark jar does")
 	world.base.load_state([[9003, SparkMill.KIND, Vector3i.ZERO, 0, near, 0.0, {}], [9004, "hand_crank", Vector3i.ZERO, 0, near + Vector3(1.5, 0, 0), 0.0, {}]])
 	world.base.power.rebuild()
-	check(FurtherSteps.done(world, "sparks"), "so does a spark mill beside a crank")
+	check(DeedList.done(world, "sparks"), "so does a spark mill beside a crank")
 	world.base.load_state(pieces)
-	for i in FurtherSteps.STEPS.size():
-		var words := FurtherSteps.tip(i)
-		check(not words.contains("{") and not words.contains("!"), "further tip %d has its keys filled in and stays calm" % i)
-	var later := VBoxContainer.new()
-	FurtherSteps._still_out_there(later)
-	check(later.get_child_count() >= 2 or Save.trophies.size() == Wardrobe.TROPHIES.size(), "with the list done, the window names achievements still to win")
-	later.free()
-	var font := UiKit.FONT
-	for step: Dictionary in FurtherSteps.STEPS:
-		check(font.get_string_size(step.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x < 380.0, "%s fits its column" % step.name)
+	var hud: Hud = main.hud
+	hud.tip("Hold to cast", 5.0)
+	world.zone_entered.emit("Kelp Shelf")
+	check(hud._note.text == "Hold to cast", "a place name waits while a tip is up")
+	hud.note("", 0.0)
 	Save.line_level = kept[0]
 	Save.log_book = kept[1]
 	Save.tally = kept[2]
@@ -494,9 +462,6 @@ func _further_steps() -> void:
 	world.goal.have = kept[4]
 	world.goal.burning = kept[5]
 
-
-func _next_up() -> Array:
-	return FurtherSteps.next(world).map(func(i: int) -> String: return FurtherSteps.STEPS[i].id)
 
 
 func _shop_day() -> void:
