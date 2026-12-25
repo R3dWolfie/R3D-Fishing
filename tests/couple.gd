@@ -1542,6 +1542,7 @@ func _guest() -> void:
 	Save.pack = {"fibre": 1}
 	await _until_mark("new_start", 20.0)
 	await _join()
+	await wait(0.8)                               # they're put back where they left first
 	_calm()
 	me().teleport(PIER + Vector3(0, 0, 1.4))
 	clover = world.players[1]

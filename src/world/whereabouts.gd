@@ -134,6 +134,9 @@ func _physics_process(_delta: float) -> void:
 	if me == null or me.boat() != null:
 		_hold = 0
 		return
+	if me.global_position.distance_to(_to) > 0.7:
+		_hold = 0                             # something else took us elsewhere since
+		return
 	_hold -= 1
 	me.global_position = _to
 	me.velocity = Vector3.ZERO
