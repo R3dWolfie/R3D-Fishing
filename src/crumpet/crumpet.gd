@@ -332,10 +332,10 @@ func _swim(on: int, seq: int, to: Vector3) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or crew[0] != peer or on != lease or seq <= accepted or seq > accepted + 96:
 		return
-	var waited := maxf(yard._time - last_pilot, 0.0)
+	var late := waited()
 	accepted = seq
 	last_pilot = yard._time
-	leeway = minf(leeway + waited, 1.2)
+	leeway = minf(leeway + late, 1.2)
 	var from := target
 	if to.is_finite() and absf(to.y) <= PI + 0.02:
 		var along := Vector2(to.x - from.x, to.z - from.z).length()

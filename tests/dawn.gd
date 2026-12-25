@@ -521,11 +521,13 @@ func _host() -> void:
 	check(pal.global_position.distance_to(boat.global_position) < 1.8, "sitting in the same boat")
 	check(await until(func() -> bool: return boat.rider(pal.id) == 0, 25.0) and boat.rider(1) > 0, "they take the stick, and we have their place")
 	var from := boat.global_position
+	Engine.max_fps = 5                           # a host whose computer can't keep up mustn't hold them back
 	var far := [0.0]
 	var along := await until(func() -> bool:
 		far[0] = maxf(far[0], boat.global_position.distance_to(from))
-		return far[0] > 3.0, 25.0)              # they pull for four seconds, that's about five metres
-	check(along, "they row, we go along (%.1f m)" % far[0])
+		return far[0] > 10.0, 25.0)
+	Engine.max_fps = 0
+	check(along, "they row, we go along, also when our computer is slow (%.1f m)" % far[0])
 	await _at_step(Dawn.Step.FISH, 1.0, 60.0)
 	me().yaw = boat.rotation.y - 1.2
 	await cast_to(0.5, 3.0)
@@ -575,7 +577,8 @@ func _guest() -> void:
 	check(await until(func() -> bool: return boat.rider(me().id) == 0 and boat.rider(1) == seat, 5.0), "now we steer")
 	await wait(0.5)
 	press("forward")
-	await wait(4.0)
+	for i in 240:                                 # so many strokes, however busy this computer is
+		await get_tree().physics_frame
 	press("forward", false)
 	check(boat.motion.length() > 1.0, "and it goes (%.1f m/s)" % boat.motion.length())
 	await _until_mark("host_fish", 90.0)

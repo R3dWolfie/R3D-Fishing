@@ -420,10 +420,10 @@ func _went(on: int, seq: int, to: Vector3, yaw: float) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or crew[0] != peer or on != lease or seq <= accepted or seq > accepted + 96 or one() == null:
 		return
-	var waited := maxf(yard._time - last_pilot, 0.0)
+	var late := waited()
 	accepted = seq
 	last_pilot = yard._time
-	leeway = minf(leeway + waited, Shipyard.LEEWAY)
+	leeway = minf(leeway + late, Shipyard.LEEWAY)
 	var from := target
 	if to.is_finite() and is_finite(yaw) and absf(yaw) <= PI + 0.02:
 		var needs := maxf(maxf((Vector2(to.x - from.x, to.z - from.z).length() - 0.10) / (speed_limit() + 0.4), (absf(to.y - from.y) - 0.10) / CLIMB), (absf(angle_difference(target_yaw, yaw)) - 0.08) / (float(spec.turn) + 0.1))

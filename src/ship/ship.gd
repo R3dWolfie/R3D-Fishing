@@ -106,7 +106,11 @@ var crew := PackedInt32Array([0, 0, 0, 0])
 var pedalling := {}
 var lease := 0
 var last_motion := 0.0
-var last_pilot := 0.0
+var last_pilot := 0.0:              # host: when the one at the helm was heard last, by the game's time
+	set(when):
+		last_pilot = when
+		_heard = Time.get_ticks_msec()
+var _heard := 0
 var leeway := 0.0                  # host: seconds of travel the one at the helm still has to their credit
 var blocked_since := -1.0
 var clear_until := 0.0
@@ -153,6 +157,12 @@ var _push_seen := 0.0
 
 static var _shapes := {}           # kind -> the round hull of a ship that dives
 static var _long_shape: CapsuleShape3D
+
+
+## Host: seconds since the one at the helm was heard. A computer that can't keep up has less game time than
+## everybody else, so the clock on the wall counts too, or it would hold its friends' boats back.
+func waited() -> float:
+	return maxf(maxf(yard._time - last_pilot, (Time.get_ticks_msec() - _heard) * 0.001), 0.0)
 
 
 func _ready() -> void:

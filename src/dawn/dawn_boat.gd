@@ -190,9 +190,7 @@ func _physics_process(delta: float) -> void:
 			rotation.y = lerp_angle(rotation.y, target_yaw, 1.0 - exp(-10.0 * delta))
 		global_position.y = waterline(global_position)
 		motion = motion.lerp(((global_position - from) / maxf(delta, 0.001)).limit_length(PACE * 1.4), 1.0 - exp(-6.0 * delta))
-	if host and send:
-		target = global_position
-		target_yaw = rotation.y
+	if host and send:                    # not where it looks to be: it glides after, and they'd pay for that way twice
 		for peer: int in multiplayer.get_peers():
 			if peer != crew[0] and rider(peer) >= 0:
 				_there.rpc_id(peer, lease, target, target_yaw, clampf(_want.y, -1, 1), clampf(_want.x, -1, 1))
@@ -291,10 +289,10 @@ func _went(on: int, seq: int, to: Vector3, yaw: float, go: float, turn: float) -
 	var peer := multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or crew[0] != peer or on != lease or seq <= accepted or seq > accepted + 96:
 		return
-	var waited := maxf(yard._time - last_pilot, 0.0)
+	var late := waited()
 	accepted = seq
 	last_pilot = yard._time
-	leeway = minf(leeway + waited, Shipyard.LEEWAY)
+	leeway = minf(leeway + late, Shipyard.LEEWAY)
 	if not is_finite(go) or not is_finite(turn):
 		return
 	if dawn.may_row() and to.is_finite() and is_finite(yaw) and absf(yaw) <= PI + 0.02:
@@ -307,7 +305,7 @@ func _went(on: int, seq: int, to: Vector3, yaw: float, go: float, turn: float) -
 			_want = Vector2(clampf(turn, -1, 1), clampf(go, -1, 1))
 			if _want.length_squared() > 0.05:
 				_last_steer = yard._time
-				rowed += minf(waited, 0.2)
+				rowed += minf(late, 0.2)
 			return
 	_correct_me.rpc_id(peer, on, target, target_yaw)
 

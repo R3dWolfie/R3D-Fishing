@@ -1063,7 +1063,7 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 		return
 	if seq <= ship.accepted or seq > ship.accepted + 96 or _time - ship.last_motion < 0.031:
 		return
-	var waited := maxf(_time - ship.last_pilot, 0.0)
+	var waited := ship.waited()
 	var elapsed := clampf(waited, SEND_EVERY, 0.4)
 	ship.last_motion = _time
 	ship.accepted = seq
