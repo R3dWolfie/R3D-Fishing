@@ -17,6 +17,7 @@ const SWIM_FAST := 5.2
 const JUMP := 6.2
 const GRAVITY := 16.0
 const FLOAT_AT := 1.0        # feet this far under the surface when floating
+const ELBOWS := 0.8              # closer than this two drift apart
 const EDGE_MOST := 1.45          # how far above the water we can pull ourselves out
 const PULL_TIME := 0.5
 const CAN_HOLDS := 8
@@ -630,7 +631,7 @@ func _walk_deck(ship: Ship, delta: float) -> bool:
 			Sfx.play("step", -13.0, 0.8)
 		return false
 	var keys := world.together.sweet.steer_deck(self, ship, Controls.move_vector())
-	var move := Basis(Vector3.UP, yaw - ship.rotation.y) * Vector3(keys.x, 0, keys.y)
+	var move := Basis(Vector3.UP, yaw - ship.rotation.y) * Vector3(keys.x, 0, keys.y) + Basis(Vector3.UP, -ship.rotation.y) * make_room() * 0.3
 	var before := deck.landed
 	if deck.step(move, jump, Controls.held("sprint"), delta, ship):
 		if deck.fell:
@@ -1032,7 +1033,7 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 
 func _walk(move: Vector2, delta: float) -> void:
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if can_rush() else WALK) * speed_up() * Save.gear_value("boots") * 0.01
-	wish = world.together.heavy.steer(self, wish)
+	wish = world.together.heavy.steer(self, wish) + make_room()
 	var grip := 12.0 if is_on_floor() else 3.0
 	var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish, 1.0 - exp(-grip * delta))
 	velocity.x = flat.x
@@ -1049,6 +1050,28 @@ func _walk(move: Vector2, delta: float) -> void:
 		if _stride > 2.1:
 			_stride = 0.0
 			Sfx.play("step", -14.0, randf_range(0.85, 1.15))
+
+
+## Two in the same spot see each other's eyes from behind, so they drift a step apart by themselves.
+## Not out of a hug or a dance, and not over an edge.
+func make_room() -> Vector3:
+	if world.together.sweet.tie_of(id) != null or not world.together.idle(id):
+		return Vector3.ZERO
+	var push := Vector3.ZERO
+	for other: Player in world.players.values():
+		if other == self or other.asleep or other.swimming or absf(other.global_position.y - global_position.y) > 0.9:
+			continue
+		var gap := global_position - other.global_position
+		gap.y = 0.0
+		var far := gap.length()
+		if far < ELBOWS:
+			var way := gap / far if far > 0.03 else Vector3.RIGHT.rotated(Vector3.UP, 0.0 if id < other.id else PI)
+			push += way * (1.0 - far / ELBOWS) * 1.9
+	if push == Vector3.ZERO or boat() != null:
+		return push
+	var ahead := global_position + push.normalized() * 0.45 + Vector3.UP * 0.5
+	var down := PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * 1.3, collision_mask)
+	return push if not get_world_3d().direct_space_state.intersect_ray(down).is_empty() else Vector3.ZERO
 
 
 func can_fish_in_water() -> bool:

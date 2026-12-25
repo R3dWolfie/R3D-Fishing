@@ -139,7 +139,19 @@ func _host() -> void:
 	var them: Player = world.players.values().filter(func(p: Player) -> bool: return not p.local)[0]
 	check(_flat(them.net_position, Vector3(-9, 0, -14)) < 1.2, "we see them there too (%s)" % them.net_position)
 	check(world.whereabouts.places.is_empty(), "nothing is kept twice")
-	await wait(1.0)
+	# Right into them: two in the same spot drift apart.
+	me().teleport(them.net_position + Vector3(0.02, 0.05, 0.0))
+	await wait(0.1)
+	_mark("inside")
+	await wait(2.0)
+	var gap := _flat(me().global_position, them.net_position)
+	check(gap > 0.55 and gap < 1.4, "nobody stays inside a friend's head (%.2f m)" % gap)
+	me().sitting = true
+	var sat := me().global_position
+	await wait(0.6)
+	check(_flat(me().global_position, sat) < 0.05, "who sits stays put")
+	me().sitting = false
+	_mark("apart")
 	Net.leave()
 
 
@@ -163,5 +175,6 @@ func _guest() -> void:
 	check(_flat(me().global_position, grass) < 0.8 and absf(me().global_position.y - grass.y) < 0.7, "a guest is back where they left (%s)" % me().global_position)
 	check(Save.food < 41.0 and Save.food > 36.0, "still hungry (%.0f)" % Save.food)
 	_mark("back")
-	await wait(1.5)
+	check(await _marked("apart"), "host stood next to us")
+	await wait(0.5)
 	Net.leave()
