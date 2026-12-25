@@ -70,8 +70,16 @@ func _unlock() -> void:
 		check(not Save.craft_rod(rod), "%s needs its materials" % spec.name)
 		Save.give(spec.cost)
 		await wait(0.05)
-		var row: Label = _label(panels, spec.name)
-		var make := _button(row.get_parent().get_parent(), "Make") if row != null else null
+		var make: Button = null
+		if Controls.block():                      # pictures instead of rows there
+			panels.open("workbench", bench)
+			await wait(0.1)
+			for b: Button in panels.find_children("*", "Button", true, false):
+				if b.get_meta("makes", "") == "rod:" + rod:
+					make = b
+		else:
+			var row: Label = _label(panels, spec.name)
+			make = _button(row.get_parent().get_parent(), "Make") if row != null else null
 		check(make != null and not make.disabled, "%s is in the workbench list" % spec.name)
 		if make != null:
 			make.pressed.emit()
@@ -176,9 +184,9 @@ func _angler() -> void:
 	a.state = Angler.State.WAIT
 	a.bite(12, 0, 0.35)
 	check(soft > Angler.BITE_WINDOW and a._bite_left < Angler.BITE_WINDOW, "soft and stiff rods change the real hook window")
-	check(_fight_step("copper", 2.0, false).x > _fight_step("faithful", 2.0, false).x, "Copper swift reels faster in a real fight step")
-	check(_fight_step("bone", 10.0, true).y < _fight_step("faithful", 10.0, true).y, "Whale song strains less on the same run")
-	check(_fight_step("pocket", 0.35, false).x > _fight_step("pocket", 2.0, false).x, "Pocket rod reels small fish faster")
+	check((await _fight_step("copper", 2.0, false)).x > (await _fight_step("faithful", 2.0, false)).x, "Copper swift reels faster in a real fight step")
+	check((await _fight_step("bone", 10.0, true)).y < (await _fight_step("faithful", 10.0, true)).y, "Whale song strains less on the same run")
+	check((await _fight_step("pocket", 0.35, false)).x > (await _fight_step("pocket", 2.0, false)).x, "Pocket rod reels small fish faster")
 	_cast("glass")
 	a.state = Angler.State.WAIT
 	var alien := FishDB.ids().find("twain")
@@ -241,6 +249,9 @@ func _fight_step(rod: String, kilos: float, surge: bool) -> Vector2:
 	a.pool = Vector3(0, 0, -88)
 	a.fight.tension = 0.35
 	press("reel")
+	if Controls.block():                          # what a button means is worked out once a frame there
+		await get_tree().physics_frame
+		await get_tree().physics_frame
 	a._fight(0.08)
 	press("reel", false)
 	return Vector2(me().hook.distance_to(WATER), me().tension)

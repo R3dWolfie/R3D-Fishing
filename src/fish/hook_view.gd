@@ -25,6 +25,9 @@ var pitch := 0.0                 # how far the camera looks up, for the light in
 var brightness := 1.0            # how much daylight comes down here
 var shots := 0                   # pictures drawn so far
 var hush := 0.0                  # 1 when the only lamp down there is out
+var _dodge := 0.0                # round whoever is so big that they fill the picture
+var _dodge_to := 0.0
+var _dodge_left := 0.0
 var _flying := false             # the fish has left the water, and we with it
 var _sun := DirectionalLight3D.new()
 var _lantern := OmniLight3D.new()
@@ -154,7 +157,7 @@ func follow(delta: float, hook: Vector3, top: float, pal: FishView, feel: HookSe
 	_hook = _hook.lerp(hook, 1.0 - exp(-(9.0 if fighting else 14.0) * delta))
 	var brisk := fighting or feel in [HookSense.Feel.NIBBLE, HookSense.Feel.BITE]
 	_turn = lerp_angle(_turn, _turn_to, 1.0 - exp(-(1.9 if brisk else 1.1) * delta))
-	_far = lerpf(_far, _far_to, 1.0 - exp(-1.6 * delta))
+	_far = lerpf(_far, _far_to, 1.0 - exp(-(5.0 if _far_to > _far and pal != null and pal.trick != null else 1.6) * delta))
 	_lift = lerpf(_lift, _lift_to, 1.0 - exp(-1.4 * delta))
 	# Quickly out of the way of a rock, slowly back again.
 	_room = lerpf(_room, _room_to, 1.0 - exp(-(12.0 if _room_to < _room else 1.5) * delta))
@@ -164,6 +167,23 @@ func follow(delta: float, hook: Vector3, top: float, pal: FishView, feel: HookSe
 	stand = _clear(stand, INF if airy else top)
 	if airy:
 		stand.y = maxf(stand.y, top + 0.55)
+	if pal != null:
+		# Never inside whoever it is, however big they make themselves.
+		var keep := pal.trick.glass_round() + pal.trick.glass_off() if pal.trick != null else pal._size.z * 0.55 + 0.35
+		var off := stand - pal.position
+		if airy and fighting or off.length_squared() < keep * keep:
+			keep = maxf(keep, off.length())
+			off = (off.normalized() if off.length_squared() > 0.01 else _way(_turn, 0.0)).rotated(Vector3.UP, _dodge)
+			_dodge_left -= delta
+			if _dodge_left <= 0.0:
+				_dodge_left = 0.25
+				_dodge_to = _dodge + _open_side(pal.position, off, keep)
+			_dodge = lerpf(_dodge, _dodge_to, 1.0 - exp(-4.0 * delta))
+			stand = pal.position + off * keep
+			if airy and stand.y < top + 0.55:
+				# Round it on this side of the water.
+				var flat := Vector2(off.x, off.z + 0.0001).normalized() * sqrt(maxf(0.04, keep * keep - pow(top + 0.55 - pal.position.y, 2.0)))
+				stand = Vector3(pal.position.x + flat.x, top + 0.55, pal.position.z + flat.y)
 	var at := _hook
 	if fighting:
 		at = hook.lerp(pal.position, 0.7) + (pal.trick.glass_aside() if pal.trick != null else Vector3.ZERO) if pal != null else hook
@@ -225,6 +245,20 @@ func _plan(hook: Vector3, top: float, pal: FishView, feel: HookSense.Feel) -> vo
 			_room_to = maxf(room, 0.3)
 		if turn == 0.0 and room > 0.98:
 			break
+
+
+## Pushed out like that we may end up in a pier. How far to go round until there's nothing in the way.
+func _open_side(middle: Vector3, off: Vector3, keep: float) -> float:
+	var space := world.get_world_3d().direct_space_state
+	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6]:
+		var way := off.rotated(Vector3.UP, turn)
+		var there := middle + way * keep
+		if absf(there.x) < Scenery.PIER_HALF + 0.7 and there.z > Scenery.PIER_END - 0.7 and there.z < Scenery.PIER_START:
+			continue                   # the planks would hang into the picture
+		var ray := PhysicsRayQueryParameters3D.create(middle + Vector3.UP * 0.3, middle + way * (keep + 0.5) + Vector3.UP * 0.3, World.SOLID)
+		if space.intersect_ray(ray).is_empty():
+			return turn
+	return 0.0
 
 
 ## How much of the way from the hook to there is open water, 0 to 1.

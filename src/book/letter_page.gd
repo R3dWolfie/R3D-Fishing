@@ -178,8 +178,12 @@ static func read(p: Panels) -> void:
 				_to = one[0]
 				p.open("write_letter")])
 			break
+	OrderMail.buttons(p, row.key, buttons)                 # somebody orders something: src/trade
 	buttons.append(["Back", p.open.bind("letters"), Color("8a6a5c")])
 	_buttons(p, desk, buttons)
+	var about := OrderMail.line(p.world, row.key)
+	if about:
+		_line(desk, about, Vector2(142, 450), 24, 420.0).modulate = Color("a8493a")
 	var away := DrawingPage.throw_away(func() -> void:
 		Post.drop(row.key)
 		p.open("letters"))

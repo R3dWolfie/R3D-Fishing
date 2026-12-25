@@ -318,7 +318,7 @@ func idle(peer: int) -> bool:
 ## Our own two paws, as we see them.
 func paws(view: Paws, who: Player, want: Array[Vector3], sure: Array) -> void:
 	hand_over.paws(want)
-	landing.paws(want)
+	landing.paws(view, want, sure)
 	plunge.paws(who, want, sure)
 	gestures.paws(view, who, want, sure)
 	sweet.paws(view, who, want, sure)

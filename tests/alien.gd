@@ -32,7 +32,7 @@ func _ready() -> void:
 		var s := FishDB.get_species(i)
 		var mesh := FishMesh.get_mesh(i)
 		var moves := mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0 != 0
-		if moves != (s.has("act") or s.get("legend", "") == "kettle") or mesh.get_aabb().size.z > 1.6 or mesh.get_faces().size() > 27000 or FishMesh.get_rough(i).get_faces().size() > 27000:
+		if moves != (s.has("act") or s.get("legend", "") == "kettle") or mesh.get_aabb().size.z > 1.6 or maxi(mesh.get_faces().size(), FishMesh.get_rough(i).get_faces().size()) > (39000 if s.has("legend") else 27000):   # the old ones come one at a time
 			wrong.append("%s %s %d" % [s.name, mesh.get_aabb().size, mesh.get_faces().size() / 3])
 	check(wrong.is_empty(), "%d kinds of fish, and those that come apart know how %s" % [FishDB.LIST.size(), wrong])
 	check(FishDB.renumber(["sprat", "butterbelly", "grumpfish", "noodle_eel", "lantern_gob", "moonjaw", "blind_loach"], 5) == 5, "fish from older worlds are still the same fish")

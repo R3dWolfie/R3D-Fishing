@@ -7,6 +7,8 @@ signal blacked_out(reason: String)
 
 enum Line { NONE, OUT, BITE, FIGHT }
 
+const ROD_OUT := Quaternion(0.34202014, 0.0, 0.0, 0.93969262)              # 40 degrees up, over the water
+static var ROD_CARRIED := Basis.looking_at(Vector3(0.40, 0.90, -0.16).normalized(), Vector3.BACK).get_rotation_quaternion()
 const EYE := 1.35
 const WALK := 4.6
 const RUN := 7.2
@@ -96,6 +98,8 @@ var _tackle_net: MeshInstance3D
 var _net_tier := -1
 var _scoop_left := 0.0
 var _rod_lift := 0.0
+var _rod_aside := 0.0            # a big face comes close: the rod makes room
+var _rod_up := 1.0               # others' rods, 1 carried upright
 var _wake: FishingWater
 var _hook_shape: Mesh
 var _shown_bait := 0
@@ -293,6 +297,10 @@ func _tackle_motion(delta: float) -> void:
 	var fight := angler.fight
 	_rod_lift = lerpf(_rod_lift, fight.lift if fight != null else 0.0, 1.0 - exp(-delta * 11.0))
 	view_rod.rotation.x = deg_to_rad(21.0) + _rod_lift * 0.58
+	_rod_aside = lerpf(_rod_aside, world.shoal.tricks.close_up(self), 1.0 - exp(-delta * 5.0))
+	view_rod.rotation.x -= 0.10 * _rod_aside
+	view_rod.rotation.y = deg_to_rad(5.0) - 0.62 * _rod_aside
+	view_rod.position.x = 0.34 + 0.09 * _rod_aside
 	_scoop_left = maxf(0.0, _scoop_left - delta)
 	var ready := fight != null and (fight.move == FishFight.Move.NET or fight.move == FishFight.Move.LAST_RUN and fight.phase_left < 0.90)
 	_tackle_net.visible = (ready or _scoop_left > 0.0) and not Controls.clean
@@ -307,6 +315,13 @@ func _tackle_motion(delta: float) -> void:
 		_tackle_lamp.position = Vector3(-0.48, -0.34 + sin(Clock.now * 2.7) * 0.015, -0.90)
 		_tackle_lamp.rotation_degrees = Vector3(17, 17, -14)
 		_tackle_lamp.scale = Vector3.ONE * 0.47
+
+
+## With no line out a rod is carried upright beside one, away from the face. With one it points at the water.
+func _carry_rod(delta: float) -> void:
+	_rod_up = move_toward(_rod_up, 0.0 if line != Line.NONE or swinging else 1.0, delta * 3.2)
+	var s := smoothstep(0.0, 1.0, _rod_up)
+	_rod.basis = Basis(ROD_OUT.slerp(ROD_CARRIED, s))
 
 
 func _myself(seen: Critter.Seen) -> Critter:
@@ -422,7 +437,7 @@ func teleport(to: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not local or Controls.menu_open or event is not InputEventMouseMotion:
 		return
-	if hands.cooking.mouse(event.relative):
+	if hands.cooking.mouse(event.relative) or world.trade.hands.mouse(event.relative):
 		return
 	var k: float = (0.0006 + 0.0038 * Settings.now.sensitivity) * world.stars.slow()
 	var down := -1.0 if Settings.now.invert else 1.0
@@ -1344,7 +1359,7 @@ func _process(delta: float) -> void:
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_grip.scale = Vector3.ONE * _elbow_room
 		_camera(delta)
-		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and not world.trade.draw(self) and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)
@@ -1377,7 +1392,7 @@ func _process(delta: float) -> void:
 		# Lying down to swim takes the body a moment, and the head comes up just as fast.
 		_neck = lerpf(_neck, 1.15 if _critter.swimming else 0.0, 1.0 - exp(-8.0 * delta))
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + _neck
-		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
+		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard() and not world.trade.draw(self)
 		_critter.asleep = asleep
 		_bear(_critter, ship)
 		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5
@@ -1397,6 +1412,7 @@ func _process(delta: float) -> void:
 				(ship as GreatRide).settle(_critter)
 		Balloon.lean(self, _critter)
 		_show_tool(delta)
+		_carry_rod(delta)
 		_rod.bend = tension if line == Line.FIGHT else 0.05
 		_rod.flex(delta)
 		_scoop_seen(delta)
@@ -1546,7 +1562,7 @@ func _show_tool(delta: float) -> void:
 			var box := mi.mesh.get_aabb()
 			var fit := 0.30 / maxf(box.get_longest_axis_size(), 0.01)
 			mi.scale = Vector3.ONE * fit
-			mi.rotation_degrees = Vector3(4 - s * 30, 28, 0)
+			mi.rotation_degrees = Vector3(4 - s * 30, 28 if not Goods.is_one(held_item) else -27, 0)        # a label looks at us
 			mi.position = Vector3(0.40 - s * 0.12, -0.27 + s * 0.05, -0.70 - s * 0.10) - mi.basis * box.get_center()
 			if held_item.begins_with("piece:"):
 				mi.position.y -= maxf(0.0, 0.085 - box.size.y * fit * 0.5)      # a flat one lies in the paw, not over it
@@ -1559,7 +1575,7 @@ func _show_tool(delta: float) -> void:
 		mi.visible = false
 	if world.play.draw(self):
 		mi.visible = false
-	if world.outings.draw(self):
+	if world.outings.draw(self) or world.trade.draw(self):
 		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false
@@ -1590,6 +1606,27 @@ func _camera(delta: float) -> void:
 	world.outings.view(self, delta)
 	world.stars.through(self)
 	world.dawn.eyes(self, delta)
+
+
+## A fish right below the pier: the line goes over the edge of the planks, not through them.
+static func pier_edge(tip: Vector3, end: Vector3) -> Vector3:
+	var top := Scenery.DECK + 0.02
+	if tip.y <= top or end.y >= top:
+		return Vector3.INF
+	var half := Scenery.PIER_HALF + 0.09
+	var planks := Rect2(-half, Scenery.PIER_END - 0.1, half * 2.0, Scenery.PIER_START - Scenery.PIER_END + 0.1)
+	var through := tip.lerp(end, (tip.y - top) / (tip.y - end.y))
+	if not planks.has_point(Vector2(through.x, through.z)):
+		return Vector3.INF
+	if planks.has_point(Vector2(end.x, end.z)):      # right under us
+		return Vector3(half * (1.0 if end.x > 0.0 else -1.0), top, through.z)
+	var u := 1.0
+	if absf(end.x) > half:
+		u = minf(u, (half * signf(end.x) - through.x) / (end.x - through.x))
+	if end.z < planks.position.y:
+		u = minf(u, (planks.position.y - through.z) / (end.z - through.z))
+	var out := through.lerp(end, u)
+	return Vector3(out.x, top, out.z)
 
 
 func _draw_line() -> void:
@@ -1634,10 +1671,16 @@ func _draw_line() -> void:
 		var round_ := world.together.heavy.way(self, tip, end)
 		for at in round_:
 			_line_mesh.surface_add_vertex(at)
+		var edge := pier_edge(tip, end)
 		for i in 13 if round_.is_empty() else 0:
 			var t := i / 12.0
 			var twitch := sin(Clock.now * 18.0 - t * 23.0) * tension * 0.034
-			_line_mesh.surface_add_vertex(tip.lerp(end, t) + Vector3(twitch, -sag, 0) * sin(PI * t))
+			if not edge.is_finite():
+				_line_mesh.surface_add_vertex(tip.lerp(end, t) + Vector3(twitch, -sag, 0) * sin(PI * t))
+			elif t <= 0.5:
+				_line_mesh.surface_add_vertex(tip.lerp(edge, t * 2.0))
+			else:
+				_line_mesh.surface_add_vertex(edge.lerp(end, t * 2.0 - 1.0) + Vector3(twitch, -sag * 0.4, 0) * sin(TAU * (t - 0.5)))
 		if _wake != null:
 			var window: Array = world.shoal.landings.get(id, [])
 			var ready: bool = angler.can_scoop() if local else not window.is_empty() and Clock.now <= window[1]

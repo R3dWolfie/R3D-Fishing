@@ -21,7 +21,7 @@ const FAR := 0.655                 # part of the day when it's heard
 const LATER := 7.0                 # seconds from the signal to the sound, once a world has come that far
 
 ## Whichever is named here never comes by itself. Nothing else has to change: what somebody has from it stays.
-const LEFT_OUT := []
+const LEFT_OUT := ["crate", "tide", "market", "whale"]
 
 const FROM_DAY := 3                # the first two days are for finding your way about
 const AGAIN := 10                  # days until the same thing may come back

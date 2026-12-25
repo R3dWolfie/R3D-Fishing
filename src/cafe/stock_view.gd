@@ -746,7 +746,7 @@ func bell() -> void:
 	var at: Vector3 = stock.boat.dock
 	Sfx.play_at("market_bell", at + Vector3.UP * 2.0, -4.0, 1.0, 46.0)
 	if stock.cafe.world.me.global_position.distance_to(at) < 60.0:
-		stock.side.emit("The market boat is in. It stays until noon")
+		stock.side.emit("The market boat is in. It stays until noon" if not stock.boat.get("fetches", false) else "The market boat is here for a crate")
 
 
 func seller_says(words: String) -> void:

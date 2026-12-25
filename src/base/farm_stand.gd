@@ -41,13 +41,17 @@ static func fresh() -> Dictionary:
 ## Anything grown, gathered, baked or cooked.
 static func sellable(id: String) -> bool:
 	var info: Dictionary = Items.LIST.get(id, {})
+	if OwnPlants.is_item(id):
+		return OwnPlants.learn(id)
 	if info.is_empty() or info.has("place") or info.has("ingredient") or info.has("pan_load") or id.begins_with("seed_") or id.begins_with("sapling_"):
 		return false
-	return float(info.get("food", 0)) > 0.0 or id in Items.FLOWERS or id in EXTRA
+	return float(info.get("food", 0)) > 0.0 or id in Items.FLOWERS or id in EXTRA or info.has("goods")
 
 
 ## What a buyer pays: the shop price plus a bit, or what it would be worth there.
 static func price_of(id: String) -> int:
+	if OwnPlants.is_item(id):
+		return OwnPlants.price(id)
 	if PRICES.has(id):
 		return PRICES[id]
 	var shop := int(Items.SEED_PRICES.get(id, 0))
@@ -180,7 +184,8 @@ func _request(peer: int, p: Base.Piece, who: Player, what: String, with: Diction
 
 
 func _gap() -> float:
-	return randf_range(SALE_EVERY.x, SALE_EVERY.y) * Clock.DAY
+	var pulled := _stands(true).any(func(p: Base.Piece) -> bool: return base.own_plants.smells_good(p.pos))
+	return randf_range(SALE_EVERY.x, SALE_EVERY.y) * Clock.DAY * (0.7 if pulled else 1.0)      # a smelly plant brings people over
 
 
 ## Another world.
@@ -231,6 +236,7 @@ func tick(p: Base.Piece) -> bool:
 			break
 		var stand: Base.Piece = open.pick_random()
 		sell_one(stand, now)
+		base.own_plants.sold(str(stand.data.get("sale", [0, 0, ""])[2]))
 		sold[stand] = true
 		_next += _gap()
 	# A long sleep doesn't leave a queue of buyers waiting at the gate.

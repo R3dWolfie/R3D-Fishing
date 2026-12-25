@@ -98,6 +98,7 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 		_stroke_toward(want, sure, pet.touch_point, since)
 	who.world.play.paws(who, want, sure)
 	who.world.outings.paws(who, want, sure)
+	who.world.trade.paws(who, want, sure)
 	who.world.aloft.paws(who, want, sure)
 	who.world.together.paws(self, who, want, sure)
 	who.world.dawn.paws(self, who, want, sure)
@@ -121,5 +122,6 @@ func _place_arms(delta: float, want: Array[Vector3], sure: Array) -> void:
 		_at[i] = want[i] if sure[i] and _at[i].distance_to(want[i]) < 0.12 else _at[i].lerp(want[i], 1.0 - exp(-13.0 * delta))
 		_arms[i].visible = _at[i].distance_to(AWAY[i]) > 0.03
 		var way: Vector3 = (_at[i] - SHOULDERS[i]).normalized()
-		_arms[i].basis = Basis.looking_at(way, Vector3.UP).scaled(Vector3.ONE * SMALL)
-		_arms[i].position = _at[i] - way * LONG * 1.06 * SMALL
+		var long := 1.0 + maxf(0.0, _at[i].distance_to(SHOULDERS[i]) - 1.06) / (LONG * 1.06 * SMALL)       # a long reach stretches the arm, or its other end would show
+		_arms[i].basis = Basis.looking_at(way, Vector3.UP) * Basis.from_scale(Vector3(SMALL, SMALL, SMALL * long))
+		_arms[i].position = _at[i] - way * LONG * 1.06 * SMALL * long

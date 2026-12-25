@@ -978,9 +978,24 @@ func glass_aside() -> Vector3:
 	return -v._facing * v._size.z * 0.27 * _friends.size() if not _friends.is_empty() else Vector3.ZERO
 
 
+## Is there something of it over the water?
+func sticks_out() -> bool:
+	return v.position.y + (glass_round() - 0.45) * 0.5 > _level()
+
+
+## How far from its middle one has to stay to be outside of it.
+func glass_round() -> float:
+	return v._size.z * maxf(0.55, lerpf(0.19, BALL, _full) if _full > 0.0 else 0.0) + 0.45
+
+
+## And how much further, to see more of it than one patch of skin.
+func glass_off() -> float:
+	return v._size.z * 0.55 * _full
+
+
 ## Up in the air with it, for the ones that leap about over the water.
 func glass_air() -> bool:
-	return kind in ["twain", "prismit"] and _on() or kind == "echo" and (_on() or stage == FishTrick.Stage.GOOD) or stage == FishTrick.Stage.GOOD and kind in ["twain", "prismit", "beadle", "nightbloom", "lampion"] and age > 0.3
+	return kind in ["twain", "prismit"] and _on() or kind == "butterbelly" and _full > 0.4 or kind == "echo" and (_on() or stage == FishTrick.Stage.GOOD) or stage == FishTrick.Stage.GOOD and kind in ["twain", "prismit", "beadle", "nightbloom", "lampion"] and age > 0.3
 
 
 ## An arrow at the side of the glass: which way to look, -1 left, 1 right.

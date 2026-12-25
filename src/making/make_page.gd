@@ -113,6 +113,11 @@ func entries() -> Array:
 		out.append({"id": PieceItems.id(kind), "recipe": -1, "name": info.name, "cost": PieceItems.worth(kind), "n": 1, "group": TABS.get(info.tab, "Home"), "locked": locked, "idea": idea if not Ideas.has(idea) else ""})
 	for one: Dictionary in out:
 		one["can"] = 0 if one.locked else _possible(one.cost)
+	if station == "workbench":                   # the rods one makes oneself, out of the pack
+		for rod: String in Rods.LIST:
+			var spec: Dictionary = Rods.LIST[rod]
+			if spec.has("cost") and not Save.rods.has(rod):
+				out.append({"id": "rod:" + rod, "rod": rod, "recipe": -1, "name": spec.name, "cost": spec.cost, "n": 1, "group": "Tools", "locked": "", "idea": "", "can": 1 if Save.has_all(spec.cost) else 0})
 	return out
 
 
@@ -188,7 +193,8 @@ func _button(one: Dictionary) -> Button:
 	b.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and PieceItems.is_one(one.id) and Save.count(one.id) > 0:
 			take_apart(panels, one.id, event.shift_pressed))
-	panels._draggable(b, one.id)
+	if not one.has("rod"):
+		panels._draggable(b, one.id)
 	return b
 
 
@@ -209,7 +215,7 @@ func _process(_delta: float) -> void:
 	for i in mini(AT_ONCE, _waiting.size()):
 		var row: Array = _waiting.pop_front()
 		var one: Dictionary = row[1]
-		var pic := panels.icons.rect(one.id, SIDE - 13.0)
+		var pic: Control = panels.icons.rod_rect(one.rod, Vector2.ONE * (SIDE - 13.0)) if one.has("rod") else panels.icons.rect(one.id, SIDE - 13.0)
 		pic.position = Vector2(6.5, 5)
 		pic.size = Vector2.ONE * (SIDE - 13.0)
 		pic.modulate.a = 1.0 if one.can > 0 else (0.45 if one.locked.is_empty() else 0.28)
@@ -246,6 +252,8 @@ func _point(one: Dictionary) -> void:
 
 
 func _about(one: Dictionary) -> String:
+	if one.has("rod"):
+		return Rods.LIST[one.rod].about
 	var about: String = Items.LIST.get(one.id, Items.TOOLS.get(one.id, {})).get("about", "")
 	if PieceItems.is_one(one.id) and Save.count(one.id) > 0:
 		return (about + ". " if about else "") + "Right click takes one apart again"
@@ -266,6 +274,11 @@ func _make(one: Dictionary, times: int) -> void:
 			panels.open_idea(one.idea)
 		else:
 			panels._try(one.locked)
+		return
+	if one.has("rod"):
+		var bench: Base.Piece = world.base.pieces.get(panels.id)
+		if bench != null and bench.kind == "workbench" and world.me.eye().distance_to(bench.pos) < Hands.ARM + 1.5:
+			panels._try("" if Save.craft_rod(one.rod) else "You need the materials in your pack")
 		return
 	var piece := PieceItems.is_one(one.id)
 	if piece and Rules.on("free_building"):

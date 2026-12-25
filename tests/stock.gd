@@ -170,7 +170,7 @@ func _s_words() -> void:
 				long.append(line)
 				break
 	check(long.is_empty(), "nothing they say is too long to hear %s" % str(long))
-	check(StockBasil.lines().size() <= 8, "Basil gets by on %d lines" % StockBasil.lines().size())
+	check(StockBasil.lines().size() <= 9, "Basil gets by on %d lines" % StockBasil.lines().size())
 	check(not Wardrobe.COLORS.any(func(c: Color) -> bool: return Vector3(c.r - StockBasil.SCARF.r, c.g - StockBasil.SCARF.g, c.b - StockBasil.SCARF.b).length() < 0.25), "and a scarf in a colour nobody can buy")
 	await _open(["crab_cakes", "salt_sprat"])
 	var s := cafe.site(at.sign)

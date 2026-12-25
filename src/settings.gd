@@ -80,6 +80,7 @@ const ROWS := [
 	{"key": "close", "page": "Online", "name": "Sweet gestures", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may ask you to hold paws, dance, lean on you or kiss your cheek. Nothing happens until you say yes"},
 	{"key": "snowballs", "page": "Online", "name": "Snowballs", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may throw snow at you in winter. The rest comes apart before it gets to you"},
 	{"key": "letters", "page": "Online", "name": "Letters", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My other half", 1], ["Everyone", 2]], "about": "Who may write you letters. The others never reach you"},
+	{"key": "labels", "page": "Online", "name": "Labels", "kind": "choice", "base": 2, "options": [["Nobody", 0], ["My company", 1], ["Everyone", 2]], "about": "Whose drawings you see on jars, crates and signs. The others are plain paper"},
 	{"key": "names", "page": "Online", "name": "Names over heads", "kind": "toggle", "base": true, "about": "Who is who"},
 	{"key": "hide_addresses", "page": "Online", "name": "Hide addresses", "kind": "toggle", "base": false, "about": "For streaming and recording: never shows your address or a server's"},
 ]

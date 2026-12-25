@@ -71,11 +71,16 @@ const LIST := [
 	{"id": "harvest", "up": "farm", "own": true, "pic": "tomato", "name": "First harvest", "next": "Water them and pick what's ripe"},
 	{"id": "gardener", "up": "harvest", "trophy": "gardener", "pic": "sapling_pine", "next": "Plant 15 trees or crops"},
 	{"id": "flower_cross", "up": "gardener", "trophy": "flower_cross", "pic": "tulip", "next": "Grow two kinds of flowers side by side"},
+	{"id": "own_plant", "up": "harvest", "pic": "melon", "name": "A plant of your own", "next": "Let two different crops ripen beside a free place"},
 	{"id": "giant", "up": "flower_cross", "trophy": "giant_grower", "pic": "pumpkin", "next": "Pumpkins in rich earth can grow very big"},
 	# Cooking and guests
 	{"id": "cook", "up": "idea", "pic": "piece:campfire", "name": "A campfire", "next": "Build a campfire. It grills fish"},
 	{"id": "cafe", "up": "cook", "idea": "cafe", "pic": "piece:cafe_sign", "name": "First guest", "next": "Put the restaurant sign by a table. It says what to do"},
 	{"id": "shells", "up": "cafe", "pic": "piece:cafe_pass", "name": "Three shells", "next": "Happy guests bring shells to your sign"},
+	# Making and selling
+	{"id": "company", "up": "harvest", "idea": "company", "pic": "piece:company_sign", "name": "A label of your own", "next": "Put the company sign down and draw your label"},
+	{"id": "crate", "up": "company", "pic": "goods:jam:3:0:cherry", "name": "First crate", "next": "Letters order things. Fill the crate on the pier"},
+	{"id": "gate", "up": "crate", "pic": "piece:company_warehouse", "name": "From table to harbour", "next": "The company sign says what you can build next"},
 	# Things that work by themselves
 	{"id": "helper", "up": "roof", "idea": "little_helpers", "pic": "piece:windup_crab", "name": "A digging crab", "next": "Put a wind-up crab beside a rock"},
 	{"id": "lines", "up": "helper", "pic": "piece:chest", "name": "A basket line", "next": "Hang a line from the crab to a chest"},
@@ -146,9 +151,13 @@ static func done(world: World, id: String) -> bool:
 		"cook": return _built(world, ["campfire", "stove", "fireplace", "long_stove"]) or not Save.kitchen_learned.is_empty()
 		"cafe": return Save.cafe_served > 0 or world.cafe.places.values().any(func(r: Dictionary) -> bool: return int(r.served) > 0)
 		"shells": return world.cafe.best_shells() >= SHELLS
+		"company": return not Companies.mine().is_empty()
+		"crate": return int(Companies.row(Companies.mine()).get("orders", 0)) > 0
+		"gate": return Goods.GROWS.keys().all(func(kind: String) -> bool: return world.trade.stands(Companies.mine(), kind))
 		"helper": return not world.base.tidy.gatherers.is_empty()
 		"lines": return not world.base.tidy.lines.is_empty()
 		"sparks": return _on_sparks(world)
+		"own_plant": return not OwnPlants.known.is_empty()
 		"animal": return world.base.animals._sites.values().any(func(p: Base.Piece) -> bool: return not p.data.get("pets", []).is_empty() or not p.data.get("combs", []).is_empty())
 		"neighbour": return not world.neighbours.homes.is_empty()
 		"present": return float(Save.tally.get("wrapped", 0)) > 0.0
