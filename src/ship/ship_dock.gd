@@ -13,6 +13,8 @@ const LANE := 3.7                  # where a ship lines up before it comes in
 const RADIUS := 1.24
 const SIDES := 16
 const RING := 1.42                 # how far the short planks round a pool reach
+const THICK := 0.16                # the floor round it, and
+const SHAFT := 1.33                # how wide the wood under it is: more than the hole, so it is in nobody's way
 const DEEP_ENTRY := -2.06
 const SEATED := -0.19
 const PINE := Color("ad7951")
@@ -186,6 +188,7 @@ static func _rim(k: MeshKit, fittings: bool) -> void:
 		k.quad_out(p * (RING + 0.022) / RADIUS, q * (RING + 0.022) / RADIUS, _outer(b), _outer(a), PINE.lightened(0.27), Vector3.DOWN)
 		k.quad_out(p, q, q - Vector3.UP * 0.16, p - Vector3.UP * 0.16, BEAM, (p + q) * 2)
 	if fittings:
+		_under(k)
 		k.hoop(Vector3.UP * 0.034, RADIUS, 0.046, HONEY, Basis.IDENTITY, SIDES * 2)
 		for i in range(0, SIDES, 2):
 			var p := _inner(TAU * i / SIDES)
@@ -193,6 +196,36 @@ static func _rim(k: MeshKit, fittings: bool) -> void:
 			for j in 3:
 				var at := p - Vector3.UP * (0.20 + j * 0.068)
 				k.rod(at, at - Vector3.UP * 0.033, 0.064, 0.067, 9, ROPE, false)
+
+
+## What one sees who comes home from below. Without it there was no floor at all from down there.
+static func _under(k: MeshKit) -> void:
+	var low := Vector3.DOWN * THICK
+	for i in SIDES * 2:
+		var a := TAU * i / (SIDES * 2)
+		var b := TAU * (i + 1) / (SIDES * 2)
+		var tone := i / 2 % 2
+		k.quad_out(_inner(a) + low, _inner(b) + low, _outer(b) + low, _outer(a) + low, BEAM.lightened(0.10 + 0.07 * tone), Vector3.UP * 3)
+		# A short shaft of staves, like half a barrel.
+		var p := _inner(a) * SHAFT / RADIUS + low
+		var q := _inner(b) * SHAFT / RADIUS + low
+		var on := (SHAFT + 0.09) / SHAFT
+		var far := Vector3(on, 1, on)
+		var end := Vector3.DOWN * 0.34
+		var wood := PINE.lightened(0.14 if tone else 0.04)
+		k.quad_out(p, q, q + end, p + end, wood, (p + q) * 2)
+		k.quad_out(p * far, q * far, q * far + end, p * far + end, wood.darkened(0.12), Vector3.ZERO)
+		k.quad_out(p + end, q + end, q * far + end, p * far + end, HONEY, Vector3.UP * 3)
+	for y: float in [0.09, 0.27]:
+		k.hoop(low + Vector3.DOWN * y, SHAFT + 0.10, 0.026, HONEY.darkened(0.15), Basis.IDENTITY, SIDES * 2)
+	for s: float in [-1.43, 1.43]:
+		k.box(Vector3(s, -THICK - 0.05, 0), Vector3(0.14, 0.12, 3.0), BEAM)
+		k.box(Vector3(0, -THICK - 0.05, s), Vector3(3.0, 0.12, 0.14), BEAM)
+	# Small lamps round the edge, so one finds the way in at night.
+	for i in 4:
+		var at := _inner(TAU * (i + 0.5) / 4.0) * (SHAFT + 0.05) / RADIUS + Vector3.DOWN * (THICK + 0.36)
+		k.rod(at, at + Vector3.DOWN * 0.05, 0.045, 0.06, 8, WalnutModel.BRASS)
+		k.blob(at + Vector3.DOWN * 0.10, Vector3(0.062, 0.070, 0.062), MeshKit.glow(Color("ffd18d"), 0.75), 6, 9)
 
 
 static func model(k: MeshKit, kind: String) -> void:
@@ -354,6 +387,7 @@ static func setup(base: Base, dock: Base.Piece, root: Node3D, body: StaticBody3D
 		var surface := base._mesh(root, _water, base._pool)
 		surface.position.y = -0.25
 		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		base._glow(root, Vector3(0, -0.95, 0), Color("ffcd8b"), 6.0, 1.1)
 	if _wheel == null:
 		var wheel := MeshKit.new()
 		wheel.hoop(Vector3.ZERO, 0.21, 0.038, BEAM, Basis(Vector3.RIGHT, PI * 0.5), 28)
