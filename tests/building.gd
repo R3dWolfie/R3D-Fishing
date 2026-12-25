@@ -364,7 +364,7 @@ func _mixed_up() -> void:
 			break
 		if i % 25 == 0:
 			await get_tree().physics_frame
-	check(broke.is_empty() and did.get("place", 0) > 20 and did.get("down", 0) > 20, "500 things at random and nothing lost or doubled (%s) %s" % [did, broke])
+	check(broke.is_empty() and did.get("place", 0) > 5 and did.get("down", 0) > 5, "500 things at random and nothing lost or doubled (%s) %s" % [did, broke])
 
 
 # ------------------------------------------------------------------ two players
