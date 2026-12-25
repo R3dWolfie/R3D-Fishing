@@ -81,7 +81,7 @@ One day there's a wrapped box beside the plate. What's in it is for a wall or a 
 
 After about five good evenings somebody waits at your sign with a question: a birthday, a wedding, a crew home from sea. A right click says yes, the left button says another time, and that's fine too. There's never more than one.
 
-You get two or three days. They'd like two dishes from your menu, and a cake or a dish of your own. The sign says when it is and what's still missing. Plates that are ready count, and so does everything in your chests and your pack. A cake is six pieces, so one or two will do.
+You get two or three days. They'd like two dishes from your menu, and a cake or a dish of your own. The card on the sign says when it is, and the sign what's still missing. Plates that are ready count, and so does everything in your chests and your pack. A cake is six pieces, so one or two will do.
 
 On the day the garlands go up by themselves and no other guests come. A big boat brings six to eight people who sit together. Serve them like anybody. When they've had their toast, they take the cake from the pass themselves. Something goes wrong every time, and nobody minds. With a record player or a music box in the room there's music, without one they sing. With a [little stage](SCOOP.md#the-dinner-show) they'd rather have you.
 

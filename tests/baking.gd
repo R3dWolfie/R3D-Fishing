@@ -270,7 +270,7 @@ func _spark_mill() -> void:
 	_empty_hand()
 	await _look(sm, SparkMill.AIM)
 	var sparks_idea := Ideas.has("first_sparks")
-	check(sparks_idea or me().hands.prompt.contains("The First sparks idea lets it grind by itself"), "before First sparks it says what the idea would do")
+	check(sparks_idea or me().hands.prompt.contains("The First sparks idea lets it run by itself"), "before First sparks it says what the idea would do")
 	Save.give({"wheat": SparkMill.HOPPER + 1})
 	var wheat := Save.count("wheat")
 	for i in SparkMill.HOPPER + 1:
@@ -286,7 +286,7 @@ func _spark_mill() -> void:
 	check(by_hand >= 1 and not BakeRules.mill(sm).get("motor", false), "turning it by hand grinds flour (%d)" % by_hand)
 	Ideas.grant("first_sparks")
 	await _look(sm, SparkMill.AIM)
-	check(me().hands.prompt.contains("A crank or jar within 7.5 m would grind it by itself"), "with the idea but no grid it says what to build")
+	check(me().hands.prompt.contains("A crank or jar close by runs it by itself"), "with the idea but no grid it says what to build")
 	await _build("workbench", counter.pos + Vector3.BACK * 4.5)
 	var jar := await _build("spark_jar", counter.pos + Vector3.BACK * 1.9)
 	if jar == null:
@@ -295,7 +295,7 @@ func _spark_mill() -> void:
 	base.power.invalidate()
 	var running := await until(func() -> bool: return BakeRules.mill(sm).get("motor", false), 3.0)
 	await _look(sm, SparkMill.AIM)
-	check(running and me().hands.prompt.contains("Grinding on sparks") and sm.parts.spark_bulb.visible, "on a grid the motor runs, the bulb shows and it says so: %s" % me().hands.prompt.get_slice("\n", 1))
+	check(running and me().hands.prompt.contains("grinding on sparks") and sm.parts.spark_bulb.visible, "on a grid the motor runs, the bulb shows and it says so: %s" % me().hands.prompt)
 	me().teleport(WORK_AT + Vector3(0, 0, 30))
 	var before := int(BakeRules.mill(sm).get("flour", 0))
 	var alone := await until(func() -> bool: return int(BakeRules.mill(sm).get("flour", 0)) >= before + 2, 10.0)
@@ -303,7 +303,7 @@ func _spark_mill() -> void:
 	jar.data.sparks = 0.0
 	var stopped := await until(func() -> bool: return not BakeRules.mill(sm).get("motor", false), 3.0)
 	await _look(sm, SparkMill.AIM)
-	check(stopped and me().hands.prompt.contains("By hand. The grid is out of sparks"), "out of sparks it stops and says why")
+	check(stopped and me().hands.prompt.ends_with("out of sparks"), "out of sparks it stops and says why")
 	var flour := int(BakeRules.mill(sm).get("flour", 0))
 	var had := Save.count("flour")
 	await _take(sm, SparkMill.AIM)

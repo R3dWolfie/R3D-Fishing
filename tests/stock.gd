@@ -186,7 +186,7 @@ func _s_words() -> void:
 	cafe.tell(at.sign)
 	_empty_paws()
 	await _look_at(_piece("sign"), CafeLooks.SIGN_FACE)
-	check(me().hands.prompt.ends_with("Enough for today"), "and it's the last line there (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.begins_with("Open. The next shell brings"), "with enough of everything it says what comes next (%s)" % me().hands.prompt.replace("\n", " / "))
 	base._remove(at.icebox)
 	await wait(0.3)
 	check(StockNeeds.line(_rec().menu, cafe.site(at.sign)).is_empty(), "no chest, no line")
@@ -294,7 +294,7 @@ func _s_fisher() -> void:
 	check(c.step == "fish" and NeighbourPose.read(world.neighbours.homes[home].plan).job == NeighbourPose.FISH, "talking to them doesn't pull them up")
 	me().teleport(c.spot.at + Vector3(1.4, 0.05, 1.2))
 	await _face_actor(home)
-	check(me().hands.prompt.contains("Fishes here") and me().hands.prompt.contains("Nothing in the bucket"), "a look says what they do (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("Fishes here") and not me().hands.prompt.contains("bucket"), "a look says what they do (%s)" % me().hands.prompt.replace("\n", " / "))
 	me().teleport(Vector3(7.6, 1.35, -43.6))
 	var seen := {}
 	var kinds := {}
@@ -524,12 +524,12 @@ func _s_board() -> void:
 	check(side.has("The kitchen needs 3 crabs") or side.is_empty(), "whoever is near sees it there")
 	_empty_paws()
 	await _at_note(0)
-	check(me().hands.prompt == "The kitchen needs 3 crabs\n$%d each from the till" % StockData.pay("crab"), "a note says what and how much (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt == "The kitchen needs 3 crabs, $%d each from the till" % StockData.pay("crab"), "a note says what and how much (%s)" % me().hands.prompt.replace("\n", " / "))
 	_rec().share = {"someone": 100}
 	cafe.tell(at.sign)
 	Save.give({"crab": 2})
 	await _at_note(0)
-	check(me().hands.prompt == "E  Bring a crab  $%d\n3 still needed" % StockData.pay("crab"), "with one in the pack: %s" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt == "E  Bring a crab  $%d, 3 still needed" % StockData.pay("crab"), "with one in the pack: %s" % me().hands.prompt.replace("\n", " / "))
 	var money := Save.money
 	await tap("interact")
 	await wait(0.4)
@@ -955,7 +955,7 @@ func _s_market_trade() -> void:
 	base._tell(p)
 	await _hold(StockData.SPICE, 2)
 	await _look_at(p, CafePass.SPOTS[0], 1.5)
-	check(me().hands.keys.contains("Dress it with sunset spice"), "a pinch over a plate (%s)" % me().hands.keys)
+	check(me().hands.prompt.contains("Dress it with sunset spice"), "a pinch over a plate (%s)" % me().hands.prompt)
 	await tap("reel")
 	await wait(0.4)
 	check(CafePass.hot(p)[0].trim == StockData.SPICE and Save.count(StockData.SPICE) == 1, "and it's on")

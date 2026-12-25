@@ -73,9 +73,9 @@ func _good(h: Hands, boat: Dictionary, at: int) -> void:
 		return
 	h.prompt = "E  Buy %s  $%d" % [one, row.price]
 	if spice:
-		h.prompt += "\nA pinch over plates on the pass: a heart more"
+		h.prompt += ", a pinch makes a plate worth a heart more"
 	elif short_of(boat.place).has(row.id):
-		h.prompt += "\nYour kitchen is short of this"
+		h.prompt += ", your kitchen is short of this"
 	h.keys = "%d left    Hold E  More of them" % row.n if int(row.n) > 1 else "The last one"
 	if _again(h, "good%d" % at):
 		_exchange(boat.place, "take", "market", row.item, at)
@@ -159,7 +159,7 @@ func board(h: Hands, p: Base.Piece) -> void:
 	var each := StockData.pay(row.id)
 	if give.is_empty():
 		var who: String = row.name if not String(row.by).is_empty() else "The kitchen"
-		h.prompt = "%s needs %s\n$%d%s from the till" % [who, StockData.count_words(row.id, row.n), each, " each" if int(row.n) > 1 else ""]
+		h.prompt = "%s needs %s, $%d%s from the till" % [who, StockData.count_words(row.id, row.n), each, " each" if int(row.n) > 1 else ""]
 		return
 	var words := StockData.count_words(StockNeeds.plain(give), 1)
 	if int(rec.get("debt", {}).get(StockNeeds.plain(give), 0)) > 0 and not give.begins_with("catch:"):
@@ -169,7 +169,7 @@ func board(h: Hands, p: Base.Piece) -> void:
 	else:
 		h.prompt = "E  Bring %s  $%d" % [words, each]
 	if int(row.n) > 1:
-		h.prompt += "\n%d still needed" % row.n
+		h.prompt += ", %d still needed" % row.n
 	if _again(h, "note" + str(row.id)):
 		_exchange(p.id, "serve", "wanted", give, 0)
 		h.player.swing()
@@ -186,26 +186,32 @@ static func note_at(p: Base.Piece, hit: Vector3, many: int) -> int:
 
 # ------------------------------------------------------------------ words on other things
 
-## More about somebody who fishes here, when you look at them.
+## What keeps somebody who fishes here from fishing, or "".
 func about(home: int) -> String:
 	var c: Dictionary = stock.cafe.staff.crew.get(home, {})
 	if c.get("job", "") != StockData.JOB:
 		return ""
 	var line: Dictionary = c.get("line", {})
 	match String(line.get("trouble", "")):
-		"spot": return "\nCan't find a place by the water"
-		"pool": return "\nWants a pool in the floor to fish from"
-		"box": return "\nWants an icebox for the fish"
-		"full": return "\nThe icebox is full"
-	var n: int = line.get("bucket", []).size()
-	return "\n%s in the bucket" % ("Nothing" if n == 0 else ("1 fish" if n == 1 else "%d fish" % n))
+		"spot": return "Can't find a place by the water"
+		"pool": return "Wants a pool in the floor to fish from"
+		"box": return "Wants an icebox for the fish"
+		"full": return "The icebox is full"
+	return ""
+
+
+## ", 3 fish in the bucket" for a fisher who caught something, or "".
+func bucket(home: int) -> String:
+	var n: int = stock.cafe.staff.crew.get(home, {}).get("line", {}).get("bucket", []).size()
+	return ", %d fish in the bucket" % n if n > 0 else ""
 
 
 ## One line about the kitchen on the sign, and one when a fisher is stuck.
 func sign_line(id: int, rec: Dictionary, s: CafeSite) -> String:
 	var out := StockNeeds.line(rec.menu, s)
+	out = "The kitchen is short" + out.trim_prefix("Short") if out.begins_with("Short") else ""       # enough is no news
 	for c: Dictionary in stock.cafe.staff.crew.values():
 		var trouble: String = c.get("line", {}).get("trouble", "")
 		if int(c.place) == id and c.job == StockData.JOB and not trouble.is_empty():
 			out = "%s %s" % [CafePeople.name_of(c.who), {"spot": "can't find a place to fish", "pool": "needs a pool in the floor to fish", "box": "needs an icebox for the fish", "full": "can't get the fish in: the icebox is full"}[trouble]]
-	return "\n" + out if not out.is_empty() else ""
+	return out

@@ -393,7 +393,7 @@ func _own() -> void:
 	# From the card again.
 	var stove := _piece("stove")
 	await _look_at(stove, KitchenRules.CARD, 1.5)
-	check(_words().contains("E  Your own dishes") and stove.data.card == key, "its card is up over the stove (%s)" % _words())
+	check(_words().contains("E  Cookbook") and stove.data.card == key, "its card is up over the stove (%s)" % _words())
 	stove.data.card = ""
 	for i in 4:
 		await tap("pick_piece")
@@ -1083,7 +1083,7 @@ func _asking() -> void:
 	check(CafeTales.PARTIES[party.now.tale].yes in spoken, "that's a plan")
 	await until(func() -> bool: return v.phase == "going" or not cafe.visits.has(v.id), 10.0)
 	await _look_at_sign()
-	check(_words().contains("in 3 days") and _words().contains("Still missing"), "the sign says when, and what's missing (%s)" % _words())
+	check(_words().begins_with("Open. The party in 3 days still needs "), "the sign says when, and what's missing (%s)" % _words())
 	# What it needs.
 	party.now.mains = ["crab_cakes", "garden_soup"]
 	party.now.size = 8

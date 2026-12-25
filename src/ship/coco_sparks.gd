@@ -74,8 +74,8 @@ static func words(ship: Ship) -> String:
 	if now >= 100:
 		return out
 	if ship.berth == Ship.Berth.HELD:
-		return out + "\nThe dock fills it slowly"
-	return out + ("\nThe warm water fills it" if spring(ship) > 0.0 else "\nPark on a warm spring to fill it")
+		return out + ". The dock fills it slowly"
+	return out + (". The warm water fills it" if spring(ship) > 0.0 else ". Park on a warm spring to fill it")
 
 
 # ------------------------------------------------------------------ how it looks

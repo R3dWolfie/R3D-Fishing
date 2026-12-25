@@ -6,11 +6,11 @@ Buy **First sparks** in Ideas. Everything here is in your pack, under **Work**. 
 
 ## From hand to sparks
 
-Every machine works by hand first. The kiln, saw bench, electronics bench and sewing table run on their own at their old speed. The filament winder, 3D printer, CNC router and lathe run while someone stands close, and pause when everyone walks away. Look at a machine and the line under its name says which: "By hand. Sparks would make it 1.75× as fast", or "Runs while you're close".
+Every machine works by hand first. The kiln, saw bench, electronics bench and sewing table run on their own at their old speed. The filament winder, 3D printer, CNC router and lathe run while someone stands close, and pause when everyone walks away. Look at a machine and it says which after its name: "Kiln, by hand", or "3D printer, by hand, or on sparks by itself". Its window says the rest: "By hand. Sparks would make it 1.75× as fast".
 
-Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. In the kitchen, the spark mill grinds a whole harvest of wheat by itself (see [Cooking](COOKING.md#the-spark-mill)). It then says "On sparks, 2× as fast, even with nobody here", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps and run the water filter, the scooter stand and the air bell. A sprinkler waters beds up to 4.5 m away by itself and up to 9 m on sparks, half a spark for each bed.
+Sparks are the step up. A machine on a grid with sparks runs faster, and the winder, printer, CNC and lathe keep going with nobody there. In the kitchen, the spark mill grinds a whole harvest of wheat by itself (see [Cooking](COOKING.md#the-spark-mill)). It then says "on sparks, 2× as fast", wears a little glass bulb that glows while sparks run it, and moves faster too. Its window shows how long each job takes right now. Sparks also light electric lamps and run the water filter, the scooter stand and the air bell. A sprinkler waters beds up to 4.5 m away by itself and up to 9 m on sparks, half a spark for each bed.
 
-Looking at any spark piece shows its grid: what it makes and uses each second, how full the jars are, and for generators, jars, posts and switches what the grid feeds. A lamp or machine that gets nothing says why: not on a grid, the grid is out of sparks, the switch is off, or it waits for dusk.
+Every spark piece says its name and how it's doing: "Wind turbine, 4.8 sparks a second in a good breeze", or "Spark jar, 120 of 180 sparks". When something's wrong it says that instead: switched off, out of sparks, more is used than made, or nothing uses its sparks yet. A lamp or machine that gets nothing says why in the same way. For the sums of a whole home there's the home dial: keep looking at it and it lists what makes and uses the most.
 
 ## Pieces
 
@@ -18,7 +18,7 @@ Hold **Use** at the hand crank for 6 sparks per second. Two people can turn it t
 
 Pieces on touching parts of a building share sparks up to 7.5 m apart. Pieces on the ground or the sea floor count as one building, so a crank on the sand lights the lamp beside it. You can extend that reach with another piece on the grid. The wind turbine reaches 18 m on the same building. For a gap, pick **Copper cable**. Every cable end nearby wears a soft ring: posts, generators, jars, switches and the filter. Right click one, and a cable follows your aim, gold where it can hang and rose where it can't, with its length in the prompt. Then right click the other end. Lamps and machines don't take cables; they share sparks with any end within 7.5 m. Stand within reach of both ends. A cable spans up to 16 m and an end takes four. Pick the same two ends again to take down the cable and get the materials back.
 
-The spark jar holds 180 sparks and the granny jar 3000. Any extra power fills them. When power runs low, lights dim and unattended machines slow or pause with their work saved. Look at a power piece for the grid's production, demand, charge, and estimated time left at the current rates.
+The spark jar holds 180 sparks and the granny jar 3000. Any extra power fills them. When power runs low, lights dim and unattended machines slow or pause with their work saved. While more is used than made, a jar says how long it lasts.
 
 The switch cuts power to the grid's appliances. An enabled dusk sensor turns its electric lights on at dusk. Both styles of fish tank have a light.
 

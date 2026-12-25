@@ -282,6 +282,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh join             # an old world and an old pack after 0.15.0: money back, pieces that left the menus, sparks beside a sprinkler
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
     tools/test.sh openings         # basket lines: lids and drawers that open for what comes, where the poles stand, lines from before
+    tools/test.sh words            # looks at every piece there is with seven things in the paw: two lines at most, one for what it is and one for keys. R3D_READ=/tmp/long.txt writes down longer ones from any other test
     tools/test.sh own_plants       # plants people grow themselves: crossing, naming, the plant book, selling
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps

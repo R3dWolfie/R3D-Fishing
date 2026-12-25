@@ -223,12 +223,12 @@ func _ground_and_words() -> void:
 	grid.step(1.0, Clock.DAY * 0.92)
 	var kiln: Base.Piece = b.pieces[3]
 	check(PowerWords.station(grid, kiln) == "On sparks, 1.75× as fast", "a kiln drawing from the jar says it runs on sparks and how much faster")
-	check(grid.title(b.pieces[4]).begins_with("Spark jar, ") and grid.title(b.pieces[4]).ends_with(" of 180 sparks"), "a jar says how full it is")
-	check(grid.title(b.pieces[5]) == "Cable post, 0 of 4 cables", "a post says how many cables it has")
-	var jar_hint := grid.hint(b.pieces[4])
-	check(jar_hint.contains("Grid: makes 0, uses 3.8 sparks a second, jars ") and jar_hint.ends_with("Feeds a kiln and a shell lamp"), "a jar shows the grid at a glance and what it feeds: %s" % jar_hint.replace("\n", " | "))
+	check(Making.prompt(kiln, b) == "Kiln, copper, on sparks, 1.75× as fast", "and so does one look at it, in one line: %s" % Making.prompt(kiln, b))
+	check(grid.title(b.pieces[4]).begins_with("Spark jar, ") and grid.title(b.pieces[4]).contains(" of 180 sparks, ") and grid.title(b.pieces[4]).ends_with(" s left"), "a jar says how full it is, and how long that lasts: %s" % grid.title(b.pieces[4]))
+	check(grid.title(b.pieces[5]) == "Cable post, no cable on it yet", "a post without a cable says so")
+	_wrong_first(sand)
 	check(kiln.parts.has("spark_bulb") and kiln.parts.spark_bulb.visible, "a station on a grid wears its spark bulb")
-	check(grid.hint(b.pieces[1]).begins_with("6 sparks a second while you hold it"), "an idle crank says what it makes")
+	check(grid.trouble(b.pieces[1]).is_empty() and grid.trouble(b.pieces[2]).is_empty(), "a crank and a lamp with nothing wrong only have their keys")
 	var panels: Panels = main.hud.panels
 	panels.open("station", 3)
 	await wait(0.15)
@@ -248,7 +248,8 @@ func _ground_and_words() -> void:
 	grid.step(1.0, Clock.DAY * 0.92)
 	check(PowerWords.station(grid, b.pieces[1]) == "By hand. Sparks would make it 1.75× as fast", "a kiln with no grid says what sparks would do")
 	check(PowerWords.station(grid, b.pieces[2]) == "Paused till someone comes close. Sparks would run it by itself, 2× as fast", "a printer left alone says why it stopped: %s" % PowerWords.station(grid, b.pieces[2]))
-	check(grid.hint(b.pieces[3]) == PowerWords.NO_GRID, "a lamp with nothing to draw from says how to fix it")
+	check(Making.prompt(b.pieces[2], b) == "3D printer, little tugboat, paused till someone comes close", "in one line too: %s" % Making.prompt(b.pieces[2], b))
+	check(grid.trouble(b.pieces[3]) == PowerWords.NO_GRID, "a lamp with nothing to draw from says how to fix it")
 	check(not b.pieces[1].parts.spark_bulb.visible, "a station with no sparks near has no bulb")
 	var night := 0.0
 	while Clock.sun(night) > -0.1:
@@ -379,6 +380,24 @@ func _host() -> void:
 	check(await until(func() -> bool: return world.players.size() == 1, 10.0), "power guest leaves cleanly")
 
 
+## What's wrong with a grid wins over how much there is.
+func _wrong_first(sand: Vector3) -> void:
+	var was := b.save_state()
+	for row: Array in [
+		[[_row(1, "spark_jar", _on_sand(sand, 0, 0), {"sparks": 0.0})], "Spark jar, nothing makes sparks close by yet"],
+		[[_row(1, "spark_jar", _on_sand(sand, 0, 0), {"sparks": 60.0})], "Spark jar, nothing uses its sparks yet"],
+		[[_row(1, "spark_jar", _on_sand(sand, 0, 0), {"sparks": 60.0}), _row(2, "shell_lamp", _on_sand(sand, 2.4, 0)), _row(3, "power_switch", _on_sand(sand, 0, 2.4), {"power_on": false})], "Spark jar, switched off"],
+		[[_row(1, "spark_jar", _on_sand(sand, 0, 0), {"sparks": 0.0}), _row(2, "shell_lamp", _on_sand(sand, 2.4, 0)), _row(3, "hand_crank", _on_sand(sand, 0, 2.4))], "Spark jar, out of sparks"],
+	]:
+		b.load_state(row[0])
+		grid.rebuild()
+		grid.step(0.1, Clock.DAY * 0.92)
+		check(grid.title(b.pieces[1]) == row[1], "%s" % grid.title(b.pieces[1]))
+	b.load_state(was)
+	grid.rebuild()
+	grid.step(1.0, Clock.DAY * 0.92)
+
+
 func _guest() -> void:
 	await wait(3.0)
 	check(Net.join("127.0.0.1:%d" % port).is_empty(), "connected to the power host")
@@ -395,7 +414,7 @@ func _guest() -> void:
 	face(crank.pos + Vector3.UP * 0.7)
 	press("interact")
 	check(await until(func() -> bool: return grid._meters.get(crank.id, Vector4i.ZERO).x == 120, 9.0), "guest sees the same twelve-spark reading")
-	check(grid._meters.get(4, Vector4i.ZERO).y == 100 and grid.hint(crank).contains("Grid: makes 12"), "guest sees the lit lamp and grid hint")
+	check(grid._meters.get(4, Vector4i.ZERO).y == 100 and grid.trouble(crank) == "12 sparks a second", "guest sees the lit lamp and what the two of them make")
 	await wait(3.0)
 	press("interact", false)
 	await wait(2.5)

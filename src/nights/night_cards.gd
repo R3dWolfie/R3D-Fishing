@@ -64,7 +64,7 @@ static func tell(hands: Hands, kind: String) -> void:
 	if Controls.tapped("flip"):
 		turned = not turned
 		Sfx.play("brush", -14.0, 1.5)
-	hands.prompt = str(place.back) if turned else "%s\n%s" % [place.name, place.line]
+	hands.prompt = str(place.back) if turned else str(place.line)          # its name stands over the hotbar
 	hands.keys = "LMB  Hang it up    G  %s" % ("See the front" if turned else "See the back")
 
 

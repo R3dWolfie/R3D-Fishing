@@ -85,14 +85,17 @@ static func at_grid(sea: SeaPower, h: Hands, p: Base.Piece, go: bool) -> bool:
 	var mine_now := held()
 	var room := total_room()
 	var lines := PackedStringArray([sea.base.power.title(p)])
-	h.power_hint = "Your jar is %s" % SeaWords.fullness(mine_now / HOLDS)
+	h.held_line = ""
 	var fills := room > 0.5 and stock.x >= 1.0
 	var pours := mine_now >= 1.0 and stock.y - stock.x >= 1.0
 	var click := Controls.tapped("reel")
+	var ways := PackedStringArray()
 	if pours:
-		lines.append("LMB  Pour your jar in")
+		ways.append("LMB  Pour your jar in")
 	if fills:
-		lines.append("E  Fill your jar")
+		ways.append("E  Fill your jar")
+	if not ways.is_empty():
+		lines.append("    ".join(ways))
 	# Where only one of them can be done, either key does it.
 	if fills and (go or click and not pours):
 		sea.base.ask(p.id, "sea_fill", {"room": minf(room, HOLDS)})

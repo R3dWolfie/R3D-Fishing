@@ -174,8 +174,14 @@ static func is_treat(dish: String) -> bool:
 
 ## The same in one line. "" when there's no party here.
 func missing(id: int, mine := false) -> String:
+	var words := _lacking(id, mine)
+	return "" if words.is_empty() else (CafeTales.READY if words[0].is_empty() else CafeTales.SHORT % words[0])
+
+
+## The same as a list in one text, "" when it's all here. An empty array when no party is booked.
+func _lacking(id: int, mine: bool, most := 9) -> PackedStringArray:
 	if shown.is_empty() or int(shown.get("place", 0)) != id or shown.get("stage", "") != "booked":
-		return ""
+		return []
 	var lack := needs(id, mine)
 	var words := PackedStringArray()
 	for item: String in lack.things:
@@ -189,7 +195,10 @@ func missing(id: int, mine := false) -> String:
 		words.append("%d chair%s" % [lack.seats, "" if int(lack.seats) == 1 else "s"])
 	if more:
 		words.append(CafeTales.MORE)
-	return CafeTales.READY if words.is_empty() else CafeTales.SHORT % _listed(words)
+	if words.size() > most:
+		words = words.slice(0, most)
+		words.append(CafeTales.MORE)
+	return ["" if words.is_empty() else _listed(words)]
 
 
 static func _listed(words: PackedStringArray) -> String:
@@ -1090,14 +1099,15 @@ func guest_hands(h: Hands, v: Dictionary) -> bool:
 	return true
 
 
-## Under "Open" on the sign: when it is, and what's missing.
+## On the sign: what's still missing for it. Whose party it is and when stands on the card that hangs there.
 func sign_words(id: int) -> String:
 	if shown.get("stage", "") != "booked" or int(shown.place) != id:
 		return ""
 	if Time.get_ticks_msec() > _words_at:       # chests are only looked through now and then
 		_words_at = Time.get_ticks_msec() + 500
-		_words = missing(id, true)
-	return CafeTales.SIGN % [shown.title, CafeTales.days(int(shown.day) - Clock.day()), shown.size] + "\n" + _words
+		_words = _lacking(id, true, 2)[0]           # one line
+	var day := CafeTales.days(int(shown.day) - Clock.day())
+	return CafeTales.SIGN_READY % day if _words.is_empty() else CafeTales.SIGN % [day, _words]
 
 
 ## The card under the sign, for whoever walks past.

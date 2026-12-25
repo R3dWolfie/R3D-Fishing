@@ -245,12 +245,12 @@ func _build() -> void:
 	check(_rec().menu.map(func(l: Dictionary) -> String: return l.dish) == ["garden_soup", "tide_skewers", "moon_chowder"], "the sign holds three dishes")
 	_empty_paws()
 	await _look_at(sign, CafeLooks.SIGN_FACE)
-	check(me().hands.prompt.begins_with("E  Close"), "E closes it (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt == "Open\nE  Close for today", "E closes it (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("interact")
 	await wait(0.3)
 	check(not _rec().open, "and it is closed")
 	await _look_at(sign, CafeLooks.SIGN_FACE)
-	check(me().hands.prompt.begins_with("E  Open"), "E opens it again (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt == "Closed\nE  Open", "E opens it again (%s)" % me().hands.prompt.replace("\n", " / "))
 	# Its name, and what happens when the sign moves.
 	await _ask(sign.id, "name", {"text": "  The Salty\nPaw, and a very long rest of the name  "})
 	check(_rec().name.length() <= CafeData.NAME_MOST and _rec().name.begins_with("The Salty Paw"), "a name fits the sign (%s)" % _rec().name)
@@ -488,7 +488,7 @@ func _pass_() -> void:
 	check(not base.why_keep(p.id).is_empty(), "the pass can't be taken down with plates on it")
 	await _hold("lemon")
 	await _look_at(p, spot.call(1), 1.5)
-	check(me().hands.keys.contains("Dress it with lemon"), "a slice of lemon dresses a plate")
+	check(me().hands.prompt.contains("LMB  Dress it with lemon"), "a slice of lemon dresses a plate (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("reel")
 	await wait(0.3)
 	check(CafePass.hot(p)[1].trim == "lemon" and Save.count("lemon") == 0, "and is on it")
@@ -505,7 +505,8 @@ func _pass_() -> void:
 	await _look_at(p, spot.call(1), 1.5)
 	var had := Save.count(meal)
 	for n in 3:
-		await tap("interact")
+		if me().hands.prompt.contains("E  Take"):       # with the block keys the same button would put one back
+			await tap("interact")
 		await wait(0.3)
 	check(me().held_item == CafeData.TRAY and cafe.hands.on_tray() == [meal, meal] and Save.count(meal) == had + 2, "the tray carries two, and stays in the paws")
 	check(me().hands.prompt != "" and CafePass.count(p, "crab_cakes") == 0, "the pass is empty there")

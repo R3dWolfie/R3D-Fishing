@@ -75,17 +75,19 @@ static func recipe_at(p: Base.Piece, index := 0) -> Dictionary:
 
 static func prompt(p: Base.Piece, base: Base) -> String:
 	var name_: String = Pieces.LIST[p.kind].name
+	var pace := PowerWords.pace(base.power, p) if Power.available() else ""
+	if pace.is_empty():
+		pace = base.idle(p).get_slice(".", 0).to_lower()
 	var r := recipe_at(p)
 	if not r.is_empty():
-		var waiting: int = p.data.queue.size() - 1
-		return "%s, %s%s" % [name_, Items.name_of(r.gives).to_lower(), ", %d more waiting" % waiting if waiting else ""]
+		return "%s, %s%s" % [name_, Items.name_of(r.gives).to_lower(), ", " + pace if pace else ""]
 	var ready := 0
 	for n: int in p.data.get("out", {}).values():
 		ready += n
 	if ready:
 		return "%s, %d ready" % [name_, ready]
-	var idle := base.idle(p)
-	return name_ + (", " + idle.get_slice(".", 0).to_lower() if idle else "")
+	pace = TidyHands.maker_words(base, p) if p.data.has("wants") else pace
+	return name_ + (", " + pace if pace else "")
 
 
 func furnish(base: Base, p: Base.Piece, root: Node3D) -> void:

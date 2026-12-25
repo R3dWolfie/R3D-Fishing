@@ -1,6 +1,7 @@
 class_name OwnPage
 ## The cookbook: a picture for every dish somebody here thought of, and the page of one of them
-## with its name to write in. The only window there is for them, and nobody has to open it.
+## with its name to write in. At the foot, how many recipes are found and that there's always one
+## more. The only window there is for them, and nobody has to open it.
 
 const KIND := "own_dish"
 const SLOT := 108.0
@@ -14,9 +15,6 @@ static func fill(panels: Panels) -> void:
 	var fresh := not holding.is_empty() and not OwnDish.pages.has(holding)
 	if own.page.is_empty() or not OwnDish.is_key(own.page):
 		own.page = holding if fresh else (all[0] if not all.is_empty() else "")
-	if own.page.is_empty():
-		panels.close()
-		return
 	var middle := panels._window("The cookbook", "%d of %d pages" % [all.size(), OwnBook.PAGES])
 	var both := UiKit.row(middle, 22)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -44,9 +42,23 @@ static func fill(panels: Panels) -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 7)
 	both.add_child(right)
+	if own.page.is_empty():
+		_line(right, "No dish of your own yet", 27)
+		_line(right, "Put what you like into a pan or a pot, and it gets a page here")
+		panels._tell(_found())
+		return
 	var full: bool = fresh and all.size() >= OwnBook.PAGES
 	_one(panels, right, own.page if not fresh or OwnDish.pages.has(own.page) else holding, holding if fresh else "")
-	panels._tell("The cookbook is full. Click the page %s may have" % OwnDish.title(holding).to_lower() if full and own.page == holding else "Everybody in this world can cook these from the card over a stove")
+	panels._tell("The cookbook is full. Click the page %s may have" % OwnDish.title(holding).to_lower() if full and own.page == holding else _found())
+
+
+## There's always one more to look for.
+static func _found() -> String:
+	var all := Cookbook.on_stove()
+	var found := all.filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)).size()
+	var baked := Baking.BAKES.keys().filter(func(key: String) -> bool: return Baking.known(key)).size()
+	var bakes := " and %d of %d bakes" % [baked, Baking.BAKES.size()] if baked > 0 else ""
+	return "%d of %d recipes%s found. Any other mix is a dish of your own" % [found, all.size(), bakes]
 
 
 ## The dish without its stars: how well it's made is up to whoever cooks it.

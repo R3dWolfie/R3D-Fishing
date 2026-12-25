@@ -280,6 +280,7 @@ func _spot(zone: Array, low: float, high: float, max_slope: float) -> Vector3:
 
 var sea_fields: Array = []
 var bushes: Array = []             # [drawing, where each belongs], see Bushes
+var meadow: Array = []             # the same for the grass and the small flowers
 var _last_drawn: Array = []
 
 
@@ -348,14 +349,18 @@ func _rocks() -> void:
 		grass.fin(b + Vector3(0.04, 0, 0), b * 2.2 + Vector3(0, 0.45, 0), b - Vector3(0.04, 0, 0), Color("6ba843").lightened(0.05 * i))
 	var blades := grass.commit()
 	_scatter(blades, "Home Island", 900, 1.6, 14.0, 0.8, Vector2(0.6, 1.2), plants, 0.0)
+	meadow.append_array(_last_drawn)
 	_scatter(blades, "Lighthouse Isle", 900, 1.6, 17.0, 0.8, Vector2(0.6, 1.3), plants, 0.0)
+	meadow.append_array(_last_drawn)
 	for i in Items.FLOWERS.size():
 		# Wild ones are only to look at; the big clumps you can pick are in Harvest.
 		var bloom := MeshKit.new()
 		Plants.flower(bloom, Items.FLOWERS[i], Vector3.ZERO, 1.0, i)
 		var one := bloom.commit()
 		_scatter(one, "Home Island", 130 if i < 3 else 70, 1.6, 14.0, 0.8, Vector2(0.7, 1.2), plants, 0.0, 0.85)
+		meadow.append_array(_last_drawn)
 		_scatter(one, "Lighthouse Isle", 110, 1.6, 17.0, 0.9, Vector2(0.7, 1.3), plants, 0.0, 0.85)
+		meadow.append_array(_last_drawn)
 	for kind in 3:
 		var kit := MeshKit.new()
 		kit.blob(Vector3.ZERO, Vector3(1.2, 0.8 + kind * 0.35, 1.0), Color("7d7a80").darkened(kind * 0.1), 4, 6, 0.2, _rng)

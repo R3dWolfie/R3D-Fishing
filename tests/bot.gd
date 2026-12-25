@@ -5,6 +5,7 @@ extends Node
 var main: Node
 var world: World
 var fails := 0
+var reader: WordsReader                 # R3D_READ=/file: writes down what the screen says in more than two lines
 
 
 func _init() -> void:
@@ -287,6 +288,9 @@ func start() -> void:
 	world = main.world
 	world.surprises.set_process(false)          # no odd morning in the middle of a test, see tests/surprises.gd
 	await get_tree().process_frame
+	if OS.has_environment("R3D_READ"):
+		reader = WordsReader.new(main)
+		add_child(reader)
 
 
 func open_test_ideas() -> void:
@@ -295,5 +299,7 @@ func open_test_ideas() -> void:
 
 func finish() -> void:
 	let_go()
+	if reader != null:
+		reader.report()
 	print("RESULT %s" % ("ok" if fails == 0 else "%d failed" % fails))
 	get_tree().quit(1 if fails else 0)

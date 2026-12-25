@@ -54,8 +54,11 @@ static func use(h: Hands, p: Base.Piece, go: bool) -> bool:
 		TidyData.BARREL:
 			var n: int = p.data.get("fish", []).size()
 			var room := mini(n, Save.fish_room())
-			h.prompt = "E  Take %d of %d fish" % [room, n] if room and room < n else ("E  Take %d fish" % n if room else ("Your tackle box is full" if n else "Fish barrel, empty"))
-			h.prompt += "\n" + ("Room for %d more" % (Tidy.FISH_ROOM - n) if n < Tidy.FISH_ROOM else "The barrel is full, so the traps wait") if n or tidy._web_of.has(p.id) else "\nHang a basket line here from a fish trap"
+			if n == 0:
+				h.prompt = "Fish barrel, empty" + ("" if tidy._web_of.has(p.id) else ". Hang a basket line here from a fish trap")
+			else:
+				h.prompt = "Fish barrel, %s\n" % ("full, so the traps wait" if n >= Tidy.FISH_ROOM else "%d of %d fish" % [n, Tidy.FISH_ROOM])
+				h.prompt += ("E  Take %d fish" % room) if room else "Your tackle box is full"
 			if go and room:
 				tidy.base.ask(p.id, "barrel_take", {"n": room})
 				Sfx.play("plop", -8.0)
@@ -71,28 +74,24 @@ static func use(h: Hands, p: Base.Piece, go: bool) -> bool:
 static func _toy(h: Hands, tidy: Tidy, p: Base.Piece, go: bool) -> void:
 	var out: Dictionary = p.data.get("out", {})
 	var fits := PackOrder.fit(Save.pack, out, Save.slots()) if not out.is_empty() else {}
-	var words := "\n" + TidyWords.toy(tidy, p)
+	var words := TidyWords.toy(tidy, p) + "\n"
 	if _seeds(h, tidy, p):
 		return
 	if not fits.is_empty():
-		h.prompt = "E  Take %s" % (Items.list_text(fits) if fits.size() < 4 else "%d things" % Tidy.held(fits))
+		h.prompt = words + "E  Take %s" % (Items.list_text(fits) if fits.size() < 4 else "%d things" % Tidy.held(fits))
 		if go:
 			tidy.base.ask(p.id, "gather_take", {"items": fits})
 			h.player.swing()
 	elif not Toys.wound(p) and not Toys.on_sparks(p):
-		h.prompt = "E  Wind it up"
+		h.prompt = words + "E  Wind it up"
 		if go:
 			tidy.base.ask(p.id, "gather_wind")
 			h.player.swing()
 	else:
-		h.prompt = "E  Pat it"
+		h.prompt = words + "E  Pat it"
 		if go:
 			tidy.base.ask(p.id, "toy_pet")
 			h.player.swing()
-	h.prompt += words
-	if p.kind == TidyData.MOLE:
-		var seeds: Dictionary = p.data.get("seeds", {})
-		h.prompt += "\nIn its tub: %s" % (Items.list_text(seeds) if seeds.size() < 3 else "%d seeds" % Tidy.held(seeds)) if not seeds.is_empty() else ""
 
 
 ## A click puts as many in as there's room for. True when that's what is on the screen.
@@ -102,7 +101,7 @@ static func _seeds(h: Hands, tidy: Tidy, p: Base.Piece) -> bool:
 		return false
 	var n := mini(Save.count(item), Toys.SEEDS - Toys.seeds_in(p))
 	if n <= 0:
-		h.prompt = "It has enough seeds, %d\n%s" % [Toys.seeds_in(p), TidyWords.toy(tidy, p)]
+		h.prompt = "It has enough seeds, %d" % Toys.seeds_in(p)
 		return true
 	h.prompt = h.put_line("Give it %s" % Items.list_text({item: n})) + "\n" + TidyWords.toy(tidy, p)
 	if Controls.tapped("reel") and Save.take({item: n}):
@@ -116,13 +115,13 @@ static func _seeds(h: Hands, tidy: Tidy, p: Base.Piece) -> bool:
 static func _cradle(h: Hands, tidy: Tidy, p: Base.Piece, go: bool) -> void:
 	var out: Dictionary = p.data.get("out", {})
 	var fits := PackOrder.fit(Save.pack, out, Save.slots()) if not out.is_empty() else {}
+	var words := TidyWords.gatherer(tidy, p)
 	if not fits.is_empty():
-		h.prompt = "E  Take %s" % (Items.list_text(fits) if fits.size() < 4 else "%d things" % Tidy.held(fits))
+		h.prompt = "%s\nE  Take %s" % [words if words else "Wood cradle", Items.list_text(fits) if fits.size() < 4 else "%d things" % Tidy.held(fits)]
 		if go:
 			tidy.base.ask(p.id, "gather_take", {"items": fits})
 	else:
-		h.prompt = "Your pack is full" if not out.is_empty() else "Wood cradle, empty so far"
-	h.prompt += "\n" + TidyWords.gatherer(tidy, p)
+		h.prompt = "Your pack is full" if not out.is_empty() else "Wood cradle, empty so far. " + words
 
 
 ## A thing in your paws and a chest in front of you: one click hangs its picture over the
@@ -142,21 +141,22 @@ static func sign(h: Hands, p: Base.Piece) -> bool:
 	return true
 
 
-## Under a machine's own prompt: what it keeps making, and what a click would make of it.
-static func maker_words(h: Hands, p: Base.Piece) -> String:
-	var tidy := h.player.world.base.tidy
-	var text := ""
-	if p.data.has("wants"):
-		# It looks through the chests around, so not on every frame.
-		var now := Engine.get_physics_frames()
-		var about := "%d %s" % [p.id, p.data.wants]
-		if _made[1] != about or now > int(_made[0]) + LOOK_EVERY or now < int(_made[0]):
-			_made = [now, about, TidyWords.maker(tidy, p)]
-		text += "\n" + str(_made[2]) if _made[2] else ""
-	if h.player.held == "item":
-		var key := TidyWords.maker_key(p, h.player.held_item)
-		text += "\n" + key if key else ""
-	return text
+## For after a machine's name: "keeps making glass", or what it waits for. "" without a sign.
+static func maker_words(base: Base, p: Base.Piece) -> String:
+	if not p.data.has("wants"):
+		return ""
+	# It looks through the chests around, so not on every frame.
+	var now := Engine.get_physics_frames()
+	var about := "%d %s" % [p.id, p.data.wants]
+	if _made[1] != about or now > int(_made[0]) + LOOK_EVERY or now < int(_made[0]):
+		_made = [now, about, PowerWords._lower(TidyWords.maker(base.tidy, p))]
+	return _made[2]
+
+
+## The second line: what a click with this in your paws would make of the machine.
+static func maker_key(h: Hands, p: Base.Piece) -> String:
+	var key := TidyWords.maker_key(p, h.player.held_item) if h.player.held == "item" else ""
+	return "\n" + key if key else ""
 
 
 ## In a machine's window, beside Start: a switch that lets it go on by itself.
@@ -185,15 +185,17 @@ static func keep_button(panels: Panels, list: VBoxContainer, p: Base.Piece, reci
 ## Added under a chest's own prompt.
 static func store_words(h: Hands, p: Base.Piece) -> String:
 	var tidy := h.player.world.base.tidy
-	var text := ""
-	var waiting := _waiting(tidy, p.id)
-	if waiting:
-		text += "\nFull. %s wait on the line" % waiting
-	elif not tidy.leads_to(p.id).is_empty():
-		text += "\nWhat's in here rides on to the %s" % TidyWords.store_name(tidy.ends[tidy.leads_to(p.id)[0]]).to_lower()
 	if h.player.held == "item" and Tidy.carries(h.player.held_item):
-		text += "\n" + TidyWords.sign_key(p, h.player.held_item)
-	return text
+		return "\n" + TidyWords.sign_key(p, h.player.held_item)
+	if not waiting(h, p) and not tidy.leads_to(p.id).is_empty():
+		return "\nWhat's in here rides on to the %s" % TidyWords.store_name(tidy.ends[tidy.leads_to(p.id)[0]]).to_lower()
+	return ""
+
+
+## ", full, 3 planks wait on the line", which matters more than what's in it. "" when nothing waits.
+static func waiting(h: Hands, p: Base.Piece) -> String:
+	var items := _waiting(h.player.world.base.tidy, p.id)
+	return ", full, %s wait on the line" % items if items else ""
 
 
 static func _waiting(tidy: Tidy, id: int) -> String:

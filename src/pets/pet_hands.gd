@@ -88,7 +88,7 @@ func aimed(piece: Base.Piece) -> bool:
 		hands.keys = hands.keys.replace("    RMB  Rods", "")
 	if unhat:
 		hands.prompt += "    X  Take hat"
-	if target.x == PetTarget.SEA and owned and who.swimming and pet.animal.can_ride() and not take:
+	if target.x == PetTarget.SEA and owned and who.swimming and pet.animal.can_ride() and not take and not feed and not dress:
 		hands.prompt += "\nPet at its head or fins" if mount else "\nRide from its back"
 	if feed:
 		hands.keys = "LMB  Feed"

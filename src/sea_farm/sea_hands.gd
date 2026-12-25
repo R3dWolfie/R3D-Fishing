@@ -80,7 +80,7 @@ static func _names(p: Base.Piece) -> String:
 	return "%s, %s and %d more" % [names[0], names[1], names.size() - 2]
 
 
-## One line for what E does, one for how they are. The rest is in the keys below.
+## One line for how they are, one for the keys.
 static func _pen(hands: Hands, p: Base.Piece, go: bool, building: bool) -> void:
 	var d := p.data
 	var n: int = d.fish.size()
@@ -89,10 +89,10 @@ static func _pen(hands: Hands, p: Base.Piece, go: bool, building: bool) -> void:
 	var guests := _guests() if n < SeaAnimals.FISH_ROOM and not building else []
 	var how := ""
 	if n > 0:
-		how = _names(p) + (", fed today" if fed else ", hungry")
+		how = _names(p) + (", fed today" if fed else ", hungry for greens")
 		var friend := hands.player.world.base.farm.company(p, hands.player)
 		if not fed and friend != null:
-			how += "\nFed with %s here, they leave one more" % Net.name_of(friend.id)
+			how += ". Fed with %s here, they leave one more" % Net.name_of(friend.id)
 	var keys := PackedStringArray()
 	var greens := hands.player.held_item
 	var feeding := n > 0 and not fed and not building and greens in SeaAnimals.FEED and Save.count(greens) > 0
@@ -113,19 +113,19 @@ static func _pen(hands: Hands, p: Base.Piece, go: bool, building: bool) -> void:
 			_do(hands, p, "let_in", {"fish:%d" % int(fish.species): 1})
 			Sfx.play("plop", -4.0, 0.8)
 	else:
-		hands.prompt = "Round pen" if n > 0 else "Round pen. Bring a fish you caught"
-	if how:
-		hands.prompt += "\n" + how
+		hands.prompt = "" if n > 0 else "Round pen. Bring a fish you caught"
 	if n > 0 and not building:
 		if feeding:
 			keys.insert(0, "LMB  Feed the fish")
 			if Controls.tapped("reel"):
 				_do(hands, p, "feed", {greens: 1})
 				Sfx.play("plop", -7.0, 1.2)
-		elif not fed:
-			keys.insert(0, "Hold greens to feed them")
 		keys.append("X  Take %s out" % SeaAnimals.fish_name(p, d.fish[-1]))
 		if Controls.tapped("take_down"):
 			_do(hands, p, "let_out", {}, {"fish_id": int(d.fish[-1].id)})
-	if not keys.is_empty():
+	if n > 0:
+		keys = PackedStringArray([hands.prompt] if hands.prompt else []) + keys
+		hands.prompt = how + ("\n" + "    ".join(keys) if not keys.is_empty() else "")
+		hands.keys = ""
+	elif not keys.is_empty():
 		hands.keys = "    ".join(keys)

@@ -46,6 +46,9 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 				note = "%d%% filling left" % left
 				if not d.get("working", false) and fresh < Waterworks.CAPACITY[p.kind]:
 					note += ", needs sparks"
+	if not note.is_empty() and care.is_empty():
+		about += ", " + note.to_lower()                   # nothing to do about it here
+		note = ""
 	h.prompt = about
 	var thirsty := not holding and fresh > 0 and Save.drink < 92.0 and Rules.much("thirst") > 0.0
 	var draw := not thirsty and owns and not salty and fresh > 0 and player.can_water < player.can_room()
@@ -64,7 +67,7 @@ static func on_piece(h: Hands, p: Base.Piece, use: bool) -> bool:
 		h.prompt += "\nE  Fill can"
 		if click or use:
 			action = "draw"
-	if note and (tend or care.is_empty()) and (not holding or not salty):
+	if note and tend and (not holding or not salty):
 		h.prompt += "\n" + (h.put_line(note) if note.begins_with("Add") else note)
 	elif holding and not salty and not draw and care.is_empty():
 		h.prompt += "\nYour can is full" if player.can_water >= player.can_room() else "\nNo fresh water yet"

@@ -146,7 +146,7 @@ func _recipes() -> void:
 	_look_at(camp.pos)
 	_frame()
 	me().hands._use_piece(camp)
-	check(_shown(_look(camp), "Waiting") and me().hands.prompt == "E  Campfire, grilled fish, 2 more waiting",
+	check(_shown(_look(camp), "Waiting") and me().hands.prompt == "E  Campfire, grilled fish",
 		"the fire shows two waiting ingredients and names the job in the prompt")
 	b._set_data(camp.id, {"out": {"grilled_fish": 3}})
 	_frame()
