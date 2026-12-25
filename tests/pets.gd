@@ -384,6 +384,8 @@ func _fit_every_hat() -> void:
 				AnimalModels.duck(k, 0, young)
 			fits.append([k.commit(), PetLooks.land_hat(otter), "otter" if otter else ("duckling" if young else "duck")])
 	for fish in FishDB.LIST.size():
+		if FishDB.get_species(fish).has("legend"):
+			continue                                   # the old ones go home again, they're nobody's pet
 		fits.append([FishMesh.get_mesh(fish), PetLooks.fish_hat(fish), str(FishDB.get_species(fish).name)])
 	for fit: Array in fits:
 		var mount: Transform3D = fit[1]
