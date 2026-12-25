@@ -42,6 +42,14 @@ static func settle(c: Critter, ship: Ship, seat: int, yaw: float, pitch: float) 
 	c.head.rotation = Vector3(clampf(pitch, -nod, nod), clampf(angle_difference(ship.rotation.y, yaw), -turn, turn), 0.0)
 
 
+## In the open Acorn there's room for everything but a long tail: at the helm it went through the stern.
+static func in_acorn(c: Critter, seat: int) -> void:
+	if c.snug_for.is_empty() or c.snug_for[0] != Ship.ACORN or c.snug_for[1] != seat:
+		rise(c)
+		c.snug_for = [Ship.ACORN, seat]
+		c.get_snug({"tail": 0.5 if seat == 0 else 0.8})
+
+
 ## Out of the ship again: nothing stays folded or tipped.
 static func rise(c: Critter) -> void:
 	if c.snug_for.is_empty():

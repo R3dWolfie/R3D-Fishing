@@ -1406,6 +1406,8 @@ func _process(delta: float) -> void:
 			(ship as LittleRide).settle(_critter, ship.rider(id), yaw, pitch)
 		elif ship != null and ship.snug():
 			SubSnug.settle(_critter, ship, ship.rider(id), yaw, pitch)
+		elif ship != null and ship.kind == Ship.ACORN and _critter.sitting:
+			SubSnug.in_acorn(_critter, ship.rider(id))
 		else:
 			SubSnug.rise(_critter)
 			if ship is GreatRide:
@@ -1499,7 +1501,10 @@ func _stand(delta: float, ship: Ship) -> void:
 	for c: Critter in [_critter, _shadow]:
 		if ship != null and (ship.snug() or ship is LittleRide):
 			continue                     # settled below, once the rest is set
-		SubSnug.rise(c)
+		if ship != null and ship.kind == Ship.ACORN and c.sitting:
+			SubSnug.in_acorn(c, ship.rider(id))
+		else:
+			SubSnug.rise(c)
 		c.global_transform = Transform3D(turn, at)
 		c.pace = pace
 	if ship != null and _on_a_bench(ship):         # it may sink away under our eyes, but not come up at them
