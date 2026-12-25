@@ -246,6 +246,13 @@ static func roofed(at: Vector3) -> bool:
 	return open and at.y < HIGH and within(at.x, at.z) > 0.3
 
 
+static func in_hall(at: Vector3) -> bool:
+	if not open or at.y >= HIGH:
+		return false
+	var q := place().affine_inverse() * at
+	return q.x * q.x + q.z * q.z < WIDE * WIDE
+
+
 ## How much that spot belongs to the still water in there: 1 in the hall, 0 at sea.
 static func within(x: float, z: float) -> float:
 	var q := place().affine_inverse() * Vector3(x, 0, z)

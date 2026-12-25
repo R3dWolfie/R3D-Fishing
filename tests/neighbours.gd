@@ -139,7 +139,8 @@ func _mat_build(record: Dictionary) -> void:
 		check(n.check_room(id).why.is_empty() and not n.unclaimed(id, n.check_room(id)) and not n.invite(id, record.who),
 			"a second mat in the same bedroom cannot bring another resident")
 		world.base.take_down(id)
-		check(not world.base.pieces.has(id) and Save.count("fibre") == before, "taking a mat up returns its exact build cost")
+		var back := Save.count(PieceItems.id(NeighbourPeople.MAT)) == 1 if Controls.block() else Save.count("fibre") == before      # there the mat itself
+		check(not world.base.pieces.has(id) and back, "taking a mat up returns its exact build cost")
 	Net.set_rule("free_building", true)
 
 

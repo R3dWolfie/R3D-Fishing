@@ -92,6 +92,7 @@ func _the_way() -> void:
 	var p := _lane(100.0)
 	check(is_equal_approx(Ocean.height(p.x, p.y), GreatNest.LEVEL), "in there the water lies still")
 	check(Shipyard._in_map(Vector3(p.x, 0.4, p.y)), "and boats may be there")
+	check(GreatNest.in_hall(Vector3(p.x, 2, p.y)) and not GreatNest.in_hall(Vector3(0, 2, 0)), "deep in there one doesn't hear the rain")
 	check(world.sheltered(Vector3(p.x, -8, p.y)) and world.wind_sheltered(Vector3(p.x, 2, p.y)) and not world.weather.exposed(Vector3(p.x, 2, p.y)), "nothing hunts in there, and there's no wind and no rain")
 	check(world.cover_at(Vector3(p.x, -8, p.y)) > 0.9 and world.cover_at(Vector3(p.x, 3, p.y)) < 0.1 and world.cover_at(Vector3(0, -8, -70)) < 0.1, "the water is dark under the rock, and only there")
 	# A boat goes in by itself, straight ahead.
