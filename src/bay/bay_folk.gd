@@ -612,7 +612,7 @@ func hands(p: Player) -> String:
 		var actor: NeighbourActor = actors[slot]
 		if actor.critter == null or not crew.has(slot) or actor.position.distance_squared_to(p.global_position) > (REACH + 1.0) ** 2 or crew[slot].phase == "rowing" or slot == "tea":
 			continue
-		if not bay.world.isles.aimed(p, actor.position + Vector3.UP * (0.55 if actor.critter.sitting else 0.9), REACH, 0.90, false):
+		if not bay.world.isles.looks_at(p, actor.position, 0.9 if actor.critter.sitting else NeighbourTalk.TALL, REACH, NeighbourLead.ABOUT, false):
 			continue
 		if Controls.tapped("interact"):
 			_hello.rpc_id(1, slot)

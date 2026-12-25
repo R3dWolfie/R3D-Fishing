@@ -512,7 +512,12 @@ func _leave_from_mat(id: int) -> void:
 	var mat: Base.Piece = world.base.pieces[id]
 	await _point(mat.pos, Vector3(0, 0, 1.10))
 	await tap("pick_piece")
-	await _answer(_button("leave"))
+	var dialog := main.hud._root.get_node("IslandTalk") as IsleDialog
+	await wait(0.35)
+	var asked := dialog.number_of(_button("leave"))
+	dialog._buttons[_button("leave")].pressed.emit()
+	await wait(0.35)
+	check(dialog.number_of(_button("farewell")) != asked and _button("farewell") >= 0, "the same number twice sends nobody away")
 	await _answer(_button("farewell"))
 	check(n.homes.has(id) and n.homes[id].leaving, "farewell requires a second answer at the mat")
 	if n.homes.has(id):

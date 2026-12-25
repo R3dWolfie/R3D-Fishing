@@ -1395,6 +1395,9 @@ func _process(delta: float) -> void:
 		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard() and not world.trade.draw(self)
 		_critter.asleep = asleep
 		_bear(_critter, ship)
+		if world.me != null:
+			_name_tag.position = _critter.name_spot(world.me.eye(), 0.22).rotated(Vector3.UP, -rotation.y)
+			_name_tag.position.y = maxf(_name_tag.position.y, 2.0)
 		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		var inside := ship != null and ship.in_cabin(ship.rider(id))

@@ -27,6 +27,7 @@ var look := Wardrobe.plain()       # set before adding it, or call dress() later
 var dive_bits := 0
 var snug_for: Array = []        # for which ship, seat and look that was worked out
 var _made: Array[MeshInstance3D] = []
+var _crown := 0.7               # from the neck to the very top of the head: ears, hat and all
 
 static var _felt: ShaderMaterial
 
@@ -90,6 +91,18 @@ func _fold_in() -> void:
 	_tail.position = Vector3(0, 0.27, fig.girth(0.27).y - 0.04).lerp(behind, 1.0 - curl)
 
 
+## How far over their feet the top of them is right now.
+func top() -> float:
+	return head.global_position.y - global_position.y + _crown * head.global_basis.y.length()
+
+
+## Where their name goes, from their feet, so that no hat hides it from `eye`: over the top, and on
+## this side of a wide brim.
+func name_spot(eye: Vector3, above: float) -> Vector3:
+	var way := (eye - global_position).slide(Vector3.UP)
+	return Vector3.UP * (top() + above) + way.limit_length(minf(0.45, way.length() * 0.18))
+
+
 func dress_dive(bits: int) -> void:
 	if bits != dive_bits:
 		dive_bits = bits
@@ -109,6 +122,7 @@ func _build() -> void:
 	_loose_tail = null
 	_loose_trunk.clear()
 	_loose_cloth = false
+	_crown = 0.0
 	if moods != null:
 		moods.forget()
 	fig = Figure.new(look.body, HEADS.get(look.animal, Vector3.ONE))
@@ -138,6 +152,9 @@ func _build() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		homes[part].add_child(mi)
 		_made.append(mi)
+		if part in ["face", "ear0", "ear1"]:
+			var box := mi.mesh.get_aabb()
+			_crown = maxf(_crown, (box if part == "face" else homes[part].transform * box).end.y)
 		if hangs and seen != Seen.INSIDE:
 			match part:
 				"face": _loose_head = mi

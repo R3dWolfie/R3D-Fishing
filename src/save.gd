@@ -413,9 +413,18 @@ func buy_clothes(id: String, dye: int) -> bool:
 	return true
 
 
-func see_clothes() -> void:
-	if not unseen_clothes.is_empty():
-		unseen_clothes.clear()
+## The new pieces of one kind, or of all kinds, that nobody has looked at yet.
+func new_clothes(slot := "") -> Array:
+	var out := []
+	for id: Variant in unseen_clothes:
+		if Wardrobe.CLOTHES.has(id) and not id in out and slot in ["", Wardrobe.CLOTHES[id].slot]:
+			out.append(id)
+	return out
+
+
+func see_clothes(seen: Array) -> void:
+	if not seen.is_empty():
+		unseen_clothes = unseen_clothes.filter(func(id: Variant) -> bool: return not id in seen)
 		touch()
 
 

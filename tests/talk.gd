@@ -158,7 +158,56 @@ func _words() -> void:
 	check(Talk.phrase("hello", {"animal": "oops", "voice": "oops"}).animal == "otter", "a malformed look falls back to the otter")
 
 
+## Nobody gets half of a joke: a line stands there whole, on as few pages as it takes.
+func _pages(look: Dictionary) -> void:
+	var font := UiKit.FONT
+	var tall := 0
+	var split := 0
+	var lines := []
+	for more: Array in IsleBanter.LINES:
+		lines.append_array(more)
+	for of: Dictionary in NeighbourWords.LINES.values():
+		for said: Variant in of.values():
+			lines.append_array(said if said is Array else [said])
+	var kept := true
+	for line: String in lines:
+		var spoken := Talk.phrase(line, look)
+		kept = kept and " ".join(spoken.pages) == " ".join(Array(line.split(" ", false)))
+		split += int(spoken.pages.size() > 1)
+		for page in spoken.pages:
+			tall = maxi(tall, roundi(font.get_multiline_string_size(page, HORIZONTAL_ALIGNMENT_CENTER, SpeechBubble.WIDE, 21).y / font.get_height(21)))
+	check(kept and tall <= 3, "%d lines stand in their bubbles word for word, in %d rows at most, %d of them on two pages" % [lines.size(), tall, split])
+	var long := "One two three four five six seven eight nine ten. ".repeat(4).strip_edges()
+	var speech := Speech.new()
+	var at := Node3D.new()
+	add_child(at)
+	at.add_child(speech)
+	speech.head = at
+	Settings.now.bubbles = true
+	speech.say(long, look, -80.0)
+	speech.set_process(false)
+	var seen := {}
+	var turned := 0.0
+	var page := speech._page
+	for i in 60 * 30:
+		if speech._line == null:
+			break
+		speech._process(1.0 / 60.0)
+		if speech._line != null:
+			seen[speech.bubble.text] = true
+			if speech._page != page:
+				page = speech._page
+				turned = speech._time if turned == 0.0 else turned
+	var whole: Array[String] = Talk.phrase(long, look).pages
+	check(whole.size() > 1 and whole.all(func(p: String) -> bool: return seen.has(p)) and turned > 0.05 * whole[0].length() and speech._line == null,
+		"a longer one turns its page when the first can have been read (%.1f s for %d letters)" % [turned, whole[0].length()])
+	if speech.bubble != null:
+		speech.bubble.queue_free()
+	at.queue_free()
+
+
 func _host() -> void:
+	_pages({"animal": "cat"})
 	await _name_keys()
 	Save.player_name = "Talk Host"
 	Save.look_of_me = Wardrobe.tidy({"animal": "dragon", "voice": -2})
@@ -205,10 +254,11 @@ func _host() -> void:
 	var newer := await until(func() -> bool: return "new words" in _mail and speech.bubble.text == "new", 3.0)
 	check(newer and not speech.bubble.text.contains("hello"), "a replacement drops the old line and starts at the first new word")
 	if newer:
-		await wait(0.7)
-		check(speech.bubble.visible and speech.bubble.text == "new words" and other._critter.talking < 0.01, "the last words stay briefly after the mouth stops")
-		await wait(1.0)
-		check(not speech.bubble.visible and other._critter.talking == 0.0, "the bubble and animation clear after speech")
+		var said := speech._line.duration
+		await wait(said + 1.2)
+		check(speech.bubble.visible and speech.bubble.text == "new words" and other._critter.talking == 0.0 and not speech.voicing(), "all of it stays to be read after the mouth stops")
+		await wait(1.6)
+		check(not speech.bubble.visible, "and then the bubble goes")
 	Settings.set_person(Net.name_of(other.id), 0.0)
 	_capture.clear_buffer()
 	Chat._hear(other.id, Net.name_of(other.id), "muted letters")

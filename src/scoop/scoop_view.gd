@@ -148,7 +148,7 @@ func took(spot: int, item: String, words: String) -> void:
 	if spot > 0:
 		scoop.world.neighbours.actors[spot].speak(words)
 	else:
-		scoop.world.isles.sites[-1 - spot].actor.speech.say(words, c.look, -14.0)
+		scoop.world.isles.sites[-1 - spot].actor.say(words)
 	if item.is_empty():
 		return
 	if _given.has(spot) and is_instance_valid(_given[spot].node):
@@ -263,7 +263,7 @@ func _swim(id: int, actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: 
 		root.position = c.head.global_position + Vector3(0, tall + 0.02 * sin(Clock.now * 1.7 + id), 0)
 		var to := cam.global_position - root.position
 		root.rotation.y = atan2(to.x, to.z)
-		root.visible = to.length_squared() < 26.0 ** 2 and not Controls.clean and not (actor.speech != null and actor.speech.bubble != null and actor.speech.bubble.visible)
+		root.visible = to.length_squared() < 26.0 ** 2 and not Controls.clean and not (actor.speech != null and actor.speech.bubble != null and actor.speech.bubble.visible and actor.speech.voicing())
 		(root.get_meta("pic") as Node3D).rotation.z = 0.10 * sin(Clock.now * 1.9 + id)
 
 

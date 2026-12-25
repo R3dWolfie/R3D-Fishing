@@ -73,8 +73,10 @@ func show_near(near: bool) -> void:
 	critter.set_process(near)
 
 
-func speak(words: String) -> void:
+## `boxed`: the words are in our talk box already, so only the voice and the mouth.
+func speak(words: String, boxed := false) -> void:
 	if speech != null:
+		speech.wordless = boxed
 		speech.say(words, critter.look, -14.0)
 
 
@@ -246,5 +248,6 @@ func _chat_with_neighbour(job: String, moving: bool) -> void:
 		var slot := floori((Clock.now + (mine + theirs) * 3.1) / 6.5)
 		if slot != _chat_slot and (slot % 2 == 0) == (mine < theirs):
 			_chat_slot = slot
+			speech.wordless = false
 			speech.say(NeighbourWords.line(who, ["idle", "work", "day"][posmod(slot, 3)], "", slot / 3), critter.look, -21.0)
 		return

@@ -335,7 +335,7 @@ func _tea() -> void:
 	await wait(0.8)
 	bay._rates.clear()                           # that one is in real seconds, and here they fly by
 	await tap("interact")
-	var no := await until(func() -> bool: return bay.folk.actors.tea.speech._page_of.values().any(func(page: String) -> bool: return BayWords.TEA_AGAIN.begins_with(page)), 6.0)
+	var no := await until(func() -> bool: return bay.folk.actors.tea.speech._line != null and BayWords.TEA_AGAIN.begins_with(bay.folk.actors.tea.speech._line.pages[0]), 6.0)
 	check(Save.count(cup) == 1 and no, "one each, and Sol says so")
 	_clock(0.60, Clock.day() + 1)
 	await wait(1.0)

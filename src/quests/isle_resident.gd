@@ -48,8 +48,9 @@ func _ready() -> void:
 	speech.head = critter.head
 	speech.critter = critter
 	add_child(speech)
-	mark = _label("◆", 1.96, 34, Color("f7d89b"))
-	display_name = _label(person.name, 1.62, 26, Color("fff8df"))
+	mark = _label("!", 2.0, 62, UiKit.GOLD)               # beside the name: they've something to tell you
+	display_name = _label(person.name, 2.0, 50, Color("fff8df"))
+	mark.offset.x = UiKit.FONT.get_string_size(person.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 50).x * 0.5 + 24.0
 	mark.hide()
 	display_name.hide()
 	rod = Node3D.new()
@@ -83,9 +84,9 @@ func _label(text: String, y: float, height: int, color: Color) -> Label3D:
 	label.position.y = y
 	label.font = UiKit.FONT
 	label.font_size = height
-	label.pixel_size = 0.009
+	label.pixel_size = 0.006
 	label.modulate = color
-	label.outline_size = 5
+	label.outline_size = 16
 	label.outline_modulate = Color("403346")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
@@ -100,6 +101,11 @@ func schedule(at: float) -> Dictionary:
 		var face: Vector3 = pose.face
 		return {"at": pose.at, "move": face if pose.moving else Vector3.ZERO, "job": WALKING, "face": face}
 	return site.world.play.listeners.come_closer(site, day_pose(at))      # over to whoever plays
+
+
+## How high up they can be looked at: not over their heads when they sit or lie down.
+func tall(at_job: int) -> float:
+	return 0.7 if at_job == 4 else (1.1 if at_job in [2, 3] else 1.45)
 
 
 ## Where their own day has them, walking with nobody.
@@ -205,17 +211,35 @@ func _process(delta: float) -> void:
 	elif stick.visible:
 		stick.hide()
 		critter.talking = 0.0
-	display_name.visible = close and not Controls.clean
-	mark.visible = close and job != 4 and not Controls.clean and site.world.isles.quests.has_news(site.index)
-	mark.position.y = 1.99 + sin(Clock.now * 2.4) * 0.055
+	var quests := site.world.isles.quests
+	var free: bool = close and not Controls.clean and int(quests.panel.get("isle", -1)) != site.index      # in the talk box it says who it is
+	display_name.visible = free
+	mark.visible = free and job != 4 and quests.has_news(site.index)
+	if free:
+		_name_them(player.eye(), to.length(), delta)
 	var seconds := Clock.now - _wave
 	critter.wave = Vector2.ZERO
 	if close and seconds >= 0.0 and seconds < 0.2 and not critter.asleep:
 		critter.greet()
 
 
-func say(line: String) -> void:
+## The name clear of ears and hat, and as easy to read from close as from a few steps away.
+func _name_them(eye: Vector3, far: float, delta: float) -> void:
+	var size := clampf(far / 4.5, 0.36, 1.4)
+	var spot := critter.name_spot(eye, 0.04 + 0.14 * size).rotated(Vector3.UP, -rotation.y)
+	spot.y = lerpf(display_name.position.y, spot.y, 1.0 - exp(-7.0 * delta))
+	display_name.position = spot
+	display_name.scale = Vector3.ONE * size
+	mark.position = spot
+	mark.scale = Vector3.ONE * size
+	if speech.bubble != null:
+		speech.bubble.lift = maxf(2.25, spot.y + 0.17 * size)      # what they say goes over that
+
+
+## `boxed`: the words are in our talk box already, so only the voice and the mouth.
+func say(line: String, boxed := false) -> void:
 	if speech != null:
+		speech.wordless = boxed
 		speech.say(line, critter.look, -13.0)
 
 

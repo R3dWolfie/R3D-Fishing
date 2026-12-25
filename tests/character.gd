@@ -110,14 +110,26 @@ func _solo() -> void:
 		and Save.tally.money == cash + earned, "selling counts money earned and peak cash once")
 
 	await _glad_faces()
+	_names_over_hats()
 	await _build_progress()
 	await _explore_progress()
 	await _from_inside()
 
 	menu.open_pause()
 	page = _open_character()
-	check(Save.unseen_clothes.is_empty(), "opening Character clears the new clothes count")
+	var hats := Save.new_clothes("hat")
+	check(hats.has("bucket_hat") and page._dots.hat.visible and page._dots.hat.text == str(hats.size())
+		and page._dots.face.visible == not Save.new_clothes("face").is_empty(), "Character shows which clothes have something new")
 	page.select_tab("hat")
+	await wait(0.8)
+	var marked := page._cards.keys().filter(func(id: String) -> bool: return page._cards[id].button.get_children().any(func(c: Node) -> bool: return c is Label and c.text == "New"))
+	marked.sort()
+	hats.sort()
+	check(marked == hats and not Save.new_clothes("hat").has(marked[0]), "the new hats themselves are marked, and once in sight they aren't counted any more %s" % [marked])
+	for id: String in hats:
+		page._scroll.ensure_control_visible(page._cards[id].card)
+		await wait(0.1)
+	check(Save.new_clothes("hat").is_empty() and not page._dots.hat.visible, "and when all have been, the tab's own mark is gone")
 	page._cards.bucket_hat.button.pressed.emit()
 	check(Save.look_of_me.wear.hat[0] == "bucket_hat", "clicking the earned hat wears it")
 	page.select_tab("top")
@@ -145,6 +157,28 @@ func _solo() -> void:
 	menu.close()
 	Net.leave()
 	_pack_and_reload()
+
+
+## Whatever somebody wears, their name is clear of it.
+func _names_over_hats() -> void:
+	var c := Critter.new()
+	world.add_child(c)
+	c.set_process(false)
+	var hidden: Array[String] = []
+	var most := 0.0
+	for animal: String in Wardrobe.ANIMALS:
+		for hat: String in [""] + Wardrobe.CLOTHES.keys().filter(func(id: String) -> bool: return Wardrobe.CLOTHES[id].slot == "hat"):
+			var look := Wardrobe.of_animal(animal)
+			look.wear = {"hat": [hat, 1]} if hat else {}
+			c.dress(look)
+			var top := 0.0
+			for mesh in c._made:
+				top = maxf(top, (mesh.global_transform * mesh.get_aabb()).end.y)
+			most = maxf(most, top)
+			if c.name_spot(c.global_position + Vector3(0, 1.3, 2), 0.0).y + c.global_position.y < top - 0.01:
+				hidden.append("%s %s" % [animal, hat])
+	c.queue_free()
+	check(hidden.is_empty() and most > 2.0, "every name goes over every hat, the tallest is %.2f m up %s" % [most, hidden.slice(0, 6)])
 
 
 ## Everybody can beam, in anything they wear, and looks like before afterwards.

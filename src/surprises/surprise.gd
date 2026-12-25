@@ -196,8 +196,9 @@ func talk(h: Hands) -> bool:
 		var actor: NeighbourActor = actors[slot]
 		if actor.critter == null or not state.get("folk", {}).has(slot):
 			continue
-		var at := actor.position + Vector3.UP * (0.55 if actor.critter.sitting else 0.9)
-		if offer(h, at, "E  Talk to %s" % title(slot), REACH + 0.8, 0.90):
+		if world.isles.looks_at(h.player, actor.position, 0.9 if actor.critter.sitting else NeighbourTalk.TALL, REACH + 0.8, NeighbourLead.ABOUT, false):
+			h.prompt = "E  Talk to %s" % title(slot)
+			h.keys = ""
 			if Controls.tapped("interact"):
 				all.ask("talk", slot)
 			return true

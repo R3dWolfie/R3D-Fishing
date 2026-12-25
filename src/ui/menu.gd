@@ -237,22 +237,9 @@ func _character_button() -> Button:
 	b.add_theme_constant_override("icon_max_width", 40)
 	b.add_theme_constant_override("h_separation", 7)
 	b.pressed.connect(_character)
-	var dot := UiKit.label("", 16, UiKit.INK, false)
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var circle := UiKit.box(UiKit.GOLD, UiKit.INK, 0)
-	circle.set_border_width_all(2)
-	circle.set_corner_radius_all(12)
-	dot.add_theme_stylebox_override("normal", circle)
-	b.add_child(dot)
-	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	dot.offset_left = -23
-	dot.offset_top = -5
-	dot.offset_right = 1
-	dot.offset_bottom = 19
+	var dot := CharacterPage.new_dot(b)
 	var refresh := func() -> void:
-		var count := Save.unseen_clothes.size()
+		var count := Save.new_clothes().size()
 		dot.visible = count > 0
 		dot.text = str(count)
 	refresh.call()

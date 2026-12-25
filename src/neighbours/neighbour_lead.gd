@@ -6,7 +6,7 @@ extends RefCounted
 
 const CRUMB := 0.7                # metres between remembered steps
 const KEEP := 90                  # steps remembered for each player
-const GAP := 1.7                  # how far behind the player the first companion stops
+const GAP := 2.4                  # how far behind the player the first companion stops
 const SPACING := 1.25             # each further companion stops this much further back
 const TROT := 4.2                 # pace once they've fallen well behind
 const BEHIND := 5.5               # path left before they trot
@@ -14,6 +14,16 @@ const BRISK := 2.6                # pace when a few steps behind
 const REPLAN := 0.85              # the stop moved this far: plan again
 const OFF_TRAIL := 2.4            # further than this from the steps: find a way instead
 const HOP := 5.0                  # unless a straight step this long reaches them, clear of walls and water
+const ROOM := 2.0                 # nearer than this in front of a player's eyes, a companion is in the way
+const ELBOW := 0.8                # and nearer than this on any side
+const PATIENCE := 0.9             # seconds of that before they make way. When you walk at them they do at once
+const APART := 2.2                # then they stand this far off
+const BESIDE := 1.9               # and this far round from where you look, in radians: beside you, a little behind
+const FIRST_WORDS := 2.4          # seconds they stay where they are when you've asked them along
+## How far beside somebody a look still means them, in metres. Who walks along with you is always
+## somewhere near, so there you have to mean it, or they'd get every click meant for a flower.
+const ABOUT := 0.9
+const ALONG := 0.42
 
 var world: World
 var walk: NeighbourWalk
@@ -122,6 +132,61 @@ func follow(p: Player, from: Vector3, rank: int, current: Dictionary, job: Strin
 		return NeighbourPose.still(from, job, 0, face)
 	var pace := TROT if length > BEHIND else (BRISK if length > 2.4 else NeighbourWalk.SPEED)
 	return NeighbourPose.make(route, job, 0, face, pace)
+
+
+static func aim(plan: Dictionary, peer: int) -> float:
+	return ALONG if int(plan.get("lead", 0)) == peer else ABOUT
+
+
+## Out from under a player's nose: a few steps round to their side, the nearer one if there's room.
+## {} if they're not in the way, or have nowhere to go. `row` is the companion's own memory,
+## `near` how close is too close.
+func give_way(p: Player, from: Vector3, row: Dictionary, job: String, near := ROOM) -> Dictionary:
+	var you := world.isles.player_pos(p)
+	var before: Vector3 = row.get("you", you)
+	var step := clampf(Clock.now - float(row.get("seen", Clock.now)), 0.05, 1.0)
+	row.you = you
+	row.seen = Clock.now
+	var off := (from - you).slide(Vector3.UP)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, p.yaw)
+	var far := off.length()
+	var coming := (you - before).dot(off.normalized()) / step      # metres a second, at them
+	if far > near or far > ELBOW and off.dot(ahead) < far * 0.5 or absf(from.y - you.y) > 1.2 or coming < -0.4:
+		row.nose = 0.0
+		return {}
+	row.nose = float(row.get("nose", 0.0)) + step
+	if row.nose < PATIENCE and coming < 0.4:
+		return {}
+	var here := atan2(off.dot(ahead.rotated(Vector3.UP, -PI / 2.0)), off.dot(ahead))      # how far round they are, to the right
+	var side := 1.0 if here >= 0.0 else -1.0
+	for to: float in [side * maxf(BESIDE, absf(here)), -side * BESIDE, here]:
+		var points := _round(you, from, ahead, here, to)
+		if points.size() > 1:
+			row.nose = 0.0
+			var plan := NeighbourPose.make({"points": points, "doors": {}}, job, 0, (you - points[-1]).slide(Vector3.UP), TROT if coming > 0.4 else BRISK)
+			plan.aside = true
+			return plan
+	return {}
+
+
+## Still on the way out from under somebody's nose, who is still there.
+func making_way(plan: Dictionary, at: Vector3, p: Player) -> bool:
+	return plan.has("aside") and not NeighbourPose.finished(plan) and at.distance_to(world.isles.player_pos(p)) < GAP + 0.8
+
+
+## Steps round `you` from one bearing to another, or [] if something is in between.
+func _round(you: Vector3, from: Vector3, ahead: Vector3, here: float, to: float) -> PackedVector3Array:
+	var points := PackedVector3Array([from])
+	var many := maxi(1, ceili(absf(to - here) / 0.6))
+	var last := from
+	for i in range(1, many + 1):
+		var at := you + ahead.rotated(Vector3.UP, -lerpf(here, to, float(i) / many)) * APART
+		at.y = world.base._surface_under(Vector3(at.x, last.y, at.z))
+		if absf(at.y - last.y) > 0.8 or world.isles.blocks(at, Vector3.ONE * 0.5) or not _open_hop(last, at):
+			return PackedVector3Array()
+		points.append(at)
+		last = at
+	return points
 
 
 ## A straight step with nothing built in the way, no wall between cells and no water.

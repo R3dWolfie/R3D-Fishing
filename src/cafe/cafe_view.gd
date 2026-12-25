@@ -499,7 +499,7 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 		root.position = c.head.global_position + Vector3(0, (1.34 if CafePeople.look(v.who).get("animal", "") == "rabbit" else 1.10) + 0.02 * sin(t * 1.7), 0)      # over long ears too
 		var to := cam.global_position - root.position
 		root.rotation.y = atan2(to.x, to.z)
-		root.visible = to.length_squared() < 24.0 ** 2 and not Controls.clean and not (actor.speech != null and actor.speech.bubble != null and actor.speech.bubble.visible)
+		root.visible = to.length_squared() < 24.0 ** 2 and not Controls.clean and not (actor.speech != null and actor.speech.bubble != null and actor.speech.bubble.visible and actor.speech.voicing())
 		var dish: MeshInstance3D = root.get_meta("dish")
 		var box := dish.mesh.get_aabb()
 		var k := 0.36 / maxf(box.get_longest_axis_size(), 0.01)
