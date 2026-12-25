@@ -80,7 +80,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 # ------------------------------------------------------------------ shapes
 
 ## A board or slab with round corners seen from above and soft edges, unlike a bevelled box.
-static func _board(k: MeshKit, at: Vector3, size: Vector3, corner: float, bevel: float, col: Color, turn := Basis.IDENTITY) -> void:
+static func _board(k: MeshKit, at: Vector3, size: Vector3, corner: float, bevel: float, col: Color, turn := Basis.IDENTITY, whole := true) -> void:
 	var half := size * 0.5
 	corner = minf(corner, minf(half.x, half.z) * 0.98)
 	bevel = minf(bevel, minf(half.y, corner) * 0.98)
@@ -102,7 +102,7 @@ static func _board(k: MeshKit, at: Vector3, size: Vector3, corner: float, bevel:
 		for j in 20:
 			var n := (j + 1) % 20
 			k.quad_out(rings[r][j], rings[r][n], rings[r + 1][n], rings[r + 1][j], shade, at)
-	for j in 20:
+	for j in (20 if whole else 0):
 		var n := (j + 1) % 20
 		k.tri_out(at - turn.y * half.y, rings[0][j], rings[0][n], col.darkened(0.1), at)
 		k.tri_out(at + turn.y * half.y, rings[5][j], rings[5][n], col.lightened(0.05), at)
@@ -169,30 +169,42 @@ static func _rosette(k: MeshKit, at: Vector3, r: float, petal: Color, heart: Col
 
 ## The lid is a loaf, the body three chubby planks, copper straps over both.
 static func _chest(k: MeshKit) -> void:
+	chest_box(k)
+	chest_lid(k)
+
+
+## `whole`: closed on top. Without that it's only the outside: Openings makes the hollow.
+static func chest_box(k: MeshKit, whole := true) -> void:
 	for x: float in [-0.43, 0.43]:
 		for z: float in [-0.23, 0.23]:
 			_bun(k, Vector3(x, 0, z), 0.085, DARK)
 	for i in 3:
-		_board(k, Vector3(0, 0.135 + i * 0.16, 0), Vector3(1.02, 0.17, 0.62), 0.1, 0.06, WOOD.lightened(0.05 * (i % 2)))
-	_board(k, Vector3(0, 0.548, 0), Vector3(1.07, 0.05, 0.67), 0.12, 0.022, DARK.lightened(0.12))
+		_board(k, Vector3(0, 0.135 + i * 0.16, 0), Vector3(1.02, 0.17, 0.62), 0.1, 0.06, WOOD.lightened(0.05 * (i % 2)), Basis.IDENTITY, whole or i == 0)
+	_board(k, Vector3(0, 0.548, 0), Vector3(1.07, 0.05, 0.67), 0.12, 0.022, DARK.lightened(0.12), Basis.IDENTITY, whole)
+	for x: float in [-0.35, 0.35]:
+		for z: float in ([0.0] if whole else [-0.3, 0.3]):
+			_board(k, Vector3(x, 0.3, z), Vector3(0.1, 0.52, 0.66 if whole else 0.06), 0.045, 0.03, COPPER)
+		for y: float in [0.16, 0.42]:
+			Homely._pin(k, Vector3(x, y, 0.335), 0.022, BRASS)
+	# A round brass lock with a keyhole.
+	k.blob(Vector3(0, 0.46, 0.33), Vector3(0.095, 0.1, 0.04), BRASS, 7, 16)
+	k.blob(Vector3(0, 0.475, 0.365), Vector3(0.022, 0.026, 0.012), DARK.darkened(0.3), 3, 7)
+	k.rod(Vector3(0, 0.442, 0.37), Vector3(0, 0.41, 0.37), 0.011, 0.016, 6, DARK.darkened(0.3))
+	for s: float in [-1.0, 1.0]:
+		Homely._hoop(k, Vector3(s * 0.535, 0.37, 0), 0.07, 0.016, BRASS, Basis(Vector3.BACK, PI * 0.5), 14)
+		k.blob(Vector3(s * 0.52, 0.44, 0), Vector3(0.02, 0.035, 0.05), BRASS.darkened(0.1), 3, 7)
+
+
+## With the hasp that hangs from it.
+static func chest_lid(k: MeshKit) -> void:
 	_loaf(k, Vector3(0, 0.565, 0), Vector3(1.08, 0.22, 0.68), PALE)
 	for x: float in [-0.35, 0.35]:
-		_board(k, Vector3(x, 0.3, 0), Vector3(0.1, 0.52, 0.66), 0.045, 0.03, COPPER)
 		var band: Array[Vector3] = []
 		for i in 13:
 			var a := PI * i / 12.0
 			band.append(Vector3(x, 0.565 + pow(sin(a), 0.6) * 0.235, cos(a) * 0.355))
 		Homely._path(k, band, 0.042, COPPER)
-		for y: float in [0.16, 0.42]:
-			Homely._pin(k, Vector3(x, y, 0.335), 0.022, BRASS)
-	# A round brass lock with a keyhole, and a hasp hanging from the lid.
-	k.blob(Vector3(0, 0.46, 0.33), Vector3(0.095, 0.1, 0.04), BRASS, 7, 16)
-	k.blob(Vector3(0, 0.475, 0.365), Vector3(0.022, 0.026, 0.012), DARK.darkened(0.3), 3, 7)
-	k.rod(Vector3(0, 0.442, 0.37), Vector3(0, 0.41, 0.37), 0.011, 0.016, 6, DARK.darkened(0.3))
 	_board(k, Vector3(0, 0.6, 0.355), Vector3(0.09, 0.03, 0.12), 0.04, 0.012, BRASS.darkened(0.08), Basis(Vector3.RIGHT, PI * 0.5))
-	for s: float in [-1.0, 1.0]:
-		Homely._hoop(k, Vector3(s * 0.535, 0.37, 0), 0.07, 0.016, BRASS, Basis(Vector3.BACK, PI * 0.5), 14)
-		k.blob(Vector3(s * 0.52, 0.44, 0), Vector3(0.02, 0.035, 0.05), BRASS.darkened(0.1), 3, 7)
 
 
 ## The water sits in rounded glass on a chubby wooden stand. The fish swims around 0.87 high.

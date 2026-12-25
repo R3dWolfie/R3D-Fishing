@@ -17,13 +17,14 @@ const PATIENCE := 18.0             # a crab waits this long for a fuller shell
 const MOST_SHELLS := 160
 const FISH_ROOM := 20
 const TAKE_REACH := 6.0
+const NO_END := "Lines go between chests, crabs, moles, cradles, traps, machines and line posts"
 const AWAY_ROOM := 48              # stacks in one "put away", more than the biggest pack
 
 ## Kept with a player: what they sent off with "put away" until the host has answered.
 const FIELDS := ["tidy_away"]
-const ACTIONS := ["chest_sign", "gather_take", "gather_wind", "barrel_take"]
+const ACTIONS := ["chest_sign", "gather_take", "gather_wind", "barrel_take", "toy_pet", "toy_seeds"]
 
-enum Pace { FULL, SLOW, WOUND, SPARKS, AWAY }
+enum Pace { FULL, SLOW, WOUND, SPARKS, AWAY, ASLEEP }
 
 
 ## Everything joined by lines, and which chest in it wants what.
@@ -33,6 +34,7 @@ class Web:
 	var kinds := {}                  # kind of thing -> chests with that sign
 	var open: Array[int] = []        # chests without a sign take whatever has none
 	var barrels: Array[int] = []
+	var needy: Array[int] = []       # moles and machines: they get what they can use before any chest
 
 
 class Shell:
@@ -42,6 +44,7 @@ class Shell:
 	var born := 0.0
 	var ends := 0.0
 	var waits := false               # hangs at the end, the chest is full
+	var brought := {}                # what falls out of it at the end, for the eye only
 
 
 var base: Base
@@ -53,14 +56,21 @@ var loose: Array = []              # what no chest has room for yet: {"items", "
 var journal := {}                  # who -> the answer to their last "put away"
 var view: TidyView
 var finder: TidyFinder
+var work := ToyWork.new()
+var toys := ToyView.new()
+var _night := -1                   # whether it was night a moment ago: toys run down at dusk
+var _old_toys := false             # a world from before toys slept: they get one free winding
+var _ways := {}                    # piece ID -> where the lines that begin there lead
+var _on := {}                      # chest -> the chests at the end of the lines that begin there
 var _web_of := {}
 var _webs: Array[Web] = []
 var _near := {}                    # piece ID -> the pieces its lines go to
 var _trees := {}                   # piece ID -> how to get from there to everywhere
 var _nodes := {}                   # crab -> what it works at
-var _beds := {}                    # crab -> the garden bed or planted tree it tends
+var _beds := {}                    # toy -> the garden beds it looks after, or the planted tree
 var _makers: Array[Base.Piece] = []        # machines with a sign: they keep making that
 var _make_left := 2.0
+var _soonest := 0.0                # when the next shell gets to its end
 var _inbound := {}                 # chest -> what is on its way there
 var _wants := {}                   # chest -> its sign, to notice a new one
 var _links := {}
@@ -85,12 +95,22 @@ func _ready() -> void:
 	finder = TidyFinder.new()
 	finder.tidy = self
 	add_child(finder)
+	work.tidy = self
+	toys.tidy = self
+	add_child(toys)
+	for kind: String in BakeRules.MILLS:
+		Works.join(kind, MillFace.new())
 	base.piece_changed.connect(_changed)
 
 
 func clear() -> void:
-	for map: Dictionary in [lines, ends, gatherers, shells, journal, _web_of, _near, _trees, _nodes, _beds, _inbound, _wants, _links, _next_look, _since, _busy, _told, _asked]:
+	for map: Dictionary in [lines, ends, gatherers, shells, journal, _web_of, _near, _trees, _nodes, _beds, _inbound, _wants, _links, _next_look, _since, _busy, _told, _asked, _ways, _on, made, used]:
 		map.clear()
+	work.clear()
+	toys.clear()
+	_night = -1
+	_soonest = 0.0
+	_old_toys = false
 	_webs.clear()
 	_makers.clear()
 	loose.clear()
@@ -127,6 +147,8 @@ func rebuild() -> void:
 	_makers.clear()
 	_wants.clear()
 	_links.clear()
+	_ways.clear()
+	_on.clear()
 	var beds: Array[Base.Piece] = []
 	for p: Base.Piece in base.pieces.values():
 		if TidyData.has_end(p.kind):
@@ -143,11 +165,16 @@ func rebuild() -> void:
 				_nodes[p.id] = node_near(base.world.harvest, p.pos)
 		if tends(p.kind):
 			beds.append(p)
+	var taken := {}                      # kind of toy -> beds that have one already
 	for crab: Base.Piece in gatherers.values():
-		var bed := bed_near(beds, crab.pos) if crab.kind == TidyData.CRAB else null
-		if bed != null:
-			_beds[crab.id] = bed
+		if not Toys.is_one(crab.kind):
+			continue
+		var mine := Toys.beds_at(crab.kind, beds, crab.pos, taken.get_or_add(crab.kind, {}), _old_toys or crab.data.get("plants", false))
+		if not mine.is_empty():
+			_beds[crab.id] = mine
 			_nodes[crab.id] = -1
+			for bed in mine:
+				taken[crab.kind][bed.id] = true
 		if crab.node != null and crab.parts.get("tool", "") != work_of(crab).tool and crab.kind == TidyData.CRAB:
 			base._model.call_deferred(crab)           # a bed came or went: other scissors
 	lines.clear()
@@ -157,11 +184,14 @@ func rebuild() -> void:
 		for to: int in _links[id]:
 			if to <= id or not ends.has(to) or lines.size() >= TidyData.MOST_LINES or lines.has(Vector2i(id, to)):
 				continue
-			if line_count(id) >= TidyData.LINES_PER_END or line_count(to) >= TidyData.LINES_PER_END or not span_ok(ends[id], ends[to]):
+			if line_count(id) >= TidyData.LINES_PER_END or line_count(to) >= TidyData.LINES_PER_END or not span_ok(ends[id], ends[to], TidyData.MOVED):
 				continue
 			lines[Vector2i(id, to)] = lines.size()
 			_near.get_or_add(id, []).append(to)
 			_near.get_or_add(to, []).append(id)
+			var way := int(ends[id].data.get("line_ways", {}).get(to, 0))
+			if way != 0:
+				_ways.get_or_add(id if way > 0 else to, []).append(to if way > 0 else id)
 	for first: int in _near:
 		if _web_of.has(first):
 			continue
@@ -188,6 +218,8 @@ func _join(web: Web, p: Base.Piece) -> void:
 	web.members.append(p.id)
 	if p.kind == TidyData.BARREL:
 		web.barrels.append(p.id)
+	if p.kind == TidyData.MOLE or Works.has(p):
+		web.needy.append(p.id)
 	if not Base.is_store(p.kind):
 		return
 	var sign := str(p.data.get("wants", ""))
@@ -208,9 +240,9 @@ func line_count(id: int) -> int:
 	return _near.get(id, []).size()
 
 
-static func span_ok(a: Base.Piece, b: Base.Piece) -> bool:
+static func span_ok(a: Base.Piece, b: Base.Piece, more := 0.0) -> bool:
 	var gap := TidyData.pin(a).distance_squared_to(TidyData.pin(b))
-	return gap >= 0.2 and gap <= TidyData.SPAN * TidyData.SPAN
+	return gap >= (0.2 if more <= 0.0 else 0.0001) and gap <= (TidyData.SPAN + more) * (TidyData.SPAN + more)
 
 
 ## The thing in the world a crab at this spot works at, or -1 for the bare ground.
@@ -235,34 +267,24 @@ static func tends(kind: String) -> bool:
 	return Garden.bed(kind) or Trees.SECONDS.has(kind) or kind == "duck_house"
 
 
-## The garden bed or planted tree a crab at this spot tends: one it can nearly touch.
-static func bed_near(beds: Array[Base.Piece], at: Vector3) -> Base.Piece:
-	var best: Base.Piece = null
-	var best_gap := 0.95
-	for bed in beds:
-		if absf(bed.pos.y - at.y) > 0.8:
-			continue
-		var half: Vector3 = Pieces.LIST[bed.kind].size * 0.5
-		var local := (at - bed.pos).rotated(Vector3.UP, -bed.yaw)
-		var gap := Vector2(maxf(0.0, absf(local.x) - half.x), maxf(0.0, absf(local.z) - half.z)).length()
-		if gap < best_gap:
-			best = bed
-			best_gap = gap
-	return best
-
-
 func bed_of(p: Base.Piece) -> Base.Piece:
-	return _beds.get(p.id)
+	return _beds[p.id][0] if _beds.has(p.id) else null
+
+
+func beds_of(p: Base.Piece) -> Array:
+	return _beds.get(p.id, [])
 
 
 ## What this crab does where it stands.
 func work_of(p: Base.Piece) -> Dictionary:
-	return job_at(_beds[p.id]) if _beds.has(p.id) else TidyData.work_at(base.world.harvest, node_of(p))
+	return job_at(_beds[p.id][0]) if _beds.has(p.id) else TidyData.work_at(base.world.harvest, node_of(p))
 
 
-## Beds and fruit trees are picked when they're ripe. A palm or pine gives wood like a wild one.
+## Beds, nests and fruit trees are picked when they're ripe. A palm or pine gives wood like a wild one.
 static func job_at(bed: Base.Piece) -> Dictionary:
-	return TidyData.WORK[Trees.species(bed.kind)] if Trees.SECONDS.has(bed.kind) and not Orchard.is_tree(bed.kind) else TidyData.TEND
+	if Garden.bed(bed.kind):
+		return TidyData.TEND
+	return TidyData.WORK[Trees.species(bed.kind)] if Trees.SECONDS.has(bed.kind) and not Orchard.is_tree(bed.kind) else TidyData.REAPS
 
 
 func node_of(p: Base.Piece) -> int:
@@ -330,38 +352,107 @@ func space(p: Base.Piece, item: String, want: int) -> int:
 	return int(PackOrder.fit(after, {item: want}, Base.CHEST_SLOTS).get(item, 0))
 
 
-## The right chest along the lines for a thing from here: [chest, how many fit]. A chest of 0
-## means nobody takes it, or [0, the full one] when the right chest has no room.
+## How many more of a thing a mole or a machine can use, counting what is on its way there.
+func needs(p: Base.Piece, item: String) -> int:
+	var coming: Dictionary = _inbound.get(p.id, {})
+	if p.kind == TidyData.MOLE:
+		var seeds: Dictionary = p.data.get("seeds", {})
+		var seen: Array = p.parts.get("wishes", [-1.0, {}])       # it goes through its beds once a second, not for every thing in every chest
+		if absf(Clock.now - float(seen[0])) >= 1.0:
+			seen = [Clock.now, Toys.wishes(beds_of(p))]
+			p.parts["wishes"] = seen
+		var short := int(seen[1].get(item, 0)) - int(seeds.get(item, 0)) - int(coming.get(item, 0))
+		return maxi(0, mini(short, Toys.SEEDS - held(seeds) - held(coming)))
+	return maxi(0, Works.accepts(p, item) - held(coming))
+
+
+## Where a thing from here goes along the lines: [piece, how many fit]. Whoever can use it comes
+## first, then a chest with a sign for it, then one that has some already, else the emptiest.
+## A piece of 0 means nobody takes it, or [0, the full one] when the right chest has no room.
 func choose(from: int, item: String, n: int, above := -1) -> Array:
 	var web: Web = _web_of.get(from)
 	if web == null:
 		return [0, 0]
 	var tree := _tree(from)
+	var near := INF
+	var user := [0, 0]
+	for id: int in web.needy:
+		var fits := mini(n, needs(ends[id], item)) if id != from else 0
+		if fits > 0 and float(tree[id][1]) < near:
+			near = tree[id][1]
+			user = [id, fits]
+	if user[0] != 0:
+		return user
 	var full := 0
-	for tier: Array in [[3, web.exact.get(item, [])], [2, web.kinds.get(PackOrder.kind_of(item), [])], [0, web.open]]:
-		if int(tier[0]) <= above or tier[0] == 0 and full != 0:
-			break                      # a full chest with the right sign is worth waiting for
-		var best := 0
-		var best_n := 0
-		var best_far := INF
-		for id: int in tier[1]:
-			if id == from:
-				continue
-			var p: Base.Piece = ends[id]
-			var fits := space(p, item, n)
-			if fits <= 0:
-				full = id if full == 0 else full
-				continue
-			var far: float = tree[id][1]
-			if tier[0] == 0 and p.data.get("items", {}).has(item):
-				far -= 1000.0              # beside its own kind first
-			if far < best_far:
-				best = id
-				best_n = fits
-				best_far = far
-		if best != 0:
-			return [best, best_n]
-	return [0, full]
+	for tier: Array in [[3, web.exact.get(item, [])], [2, web.kinds.get(PackOrder.kind_of(item), [])]]:
+		if int(tier[0]) <= above:
+			return [0, full]
+		var best := _roomiest(tier[1], from, item, n, tree)
+		if best[0] != 0:
+			return best
+		full = int(best[1]) if full == 0 else full
+	if above >= 0 or full != 0:
+		return [0, full]               # a full chest with the right sign is worth waiting for
+	var last := web.open.filter(func(id: int) -> bool: return leads_to(id).is_empty())
+	var found := _roomiest(last, from, item, n, tree)
+	if found[0] == 0 and last.size() < web.open.size():
+		var between := _roomiest(web.open.filter(func(id: int) -> bool: return not id in last), from, item, n, tree)
+		return between if between[0] != 0 else found
+	return found
+
+
+## Among these chests the nearest that has some already, else the emptiest.
+func _roomiest(ids: Array, from: int, item: String, n: int, tree: Dictionary) -> Array:
+	var full := 0
+	var best := 0
+	var best_n := 0
+	var best_far := INF
+	for id: int in ids:
+		if id == from:
+			continue
+		var p: Base.Piece = ends[id]
+		var fits := space(p, item, n)
+		if fits <= 0:
+			full = id if full == 0 else full
+			continue
+		var inside: Dictionary = p.data.get("items", {})
+		var far: float = tree[id][1]
+		if not inside.has(item) and not _inbound.get(id, {}).has(item):
+			far += 1000.0 * (1 + Save.slots_used(inside))
+		if far < best_far:
+			best = id
+			best_n = fits
+			best_far = far
+	return [best, best_n] if best != 0 else [0, full]
+
+
+## A line from one chest to another takes everything along: the chests at its end. None when it
+## leads round in a circle.
+func leads_to(id: int) -> Array:
+	if not _on.has(id):
+		var ahead := _reach(id)
+		_on[id] = ahead.filter(func(to: int) -> bool: return Base.is_store(ends[to].kind) and not id in _reach(to))
+	return _on[id]
+
+
+func _reach(id: int) -> Array:
+	var seen: Array = []
+	var todo: Array = [id]
+	while not todo.is_empty():
+		for to: int in _ways.get(todo.pop_back(), []):
+			if not to in seen:
+				seen.append(to)
+				todo.append(to)
+	return seen
+
+
+## For things without a sign anywhere, out of a chest whose line leads on.
+func _onward(id: int, item: String, n: int) -> Array:
+	var ahead := leads_to(id)
+	if ahead.is_empty():
+		return [0, 0]
+	var last := ahead.filter(func(to: int) -> bool: return leads_to(to).is_empty() and wish(ends[to], item) >= 0)
+	return _roomiest(last, id, item, n, _tree(id))
 
 
 # ------------------------------------------------------------------ the host's slow tick
@@ -369,10 +460,13 @@ func choose(from: int, item: String, n: int, above := -1) -> Array:
 func tick(delta: float) -> void:
 	_elapsed += delta
 	_left -= delta
+	if Clock.now >= _soonest and not _dirty:
+		_arrivals()                      # right when a shell gets there, or the chest answers late
 	if _left > 0.0:
 		return
 	_left += STEP
 	fresh()
+	_dusk()
 	for p: Base.Piece in gatherers.values():
 		gather(p, STEP)
 	_arrivals()
@@ -388,7 +482,24 @@ func tick(delta: float) -> void:
 		_house_loose()
 
 
-## Everybody slept: the crabs worked on, and what they dug is where it belongs.
+## In the evening every toy runs down, and stays so until somebody winds it up.
+func _dusk() -> void:
+	if _old_toys:
+		_old_toys = false
+		for p: Base.Piece in gatherers.values():
+			if p.kind == TidyData.CRAB:
+				p.data["wound"] = Toys.until_evening()
+				if _beds.has(p.id):
+					p.data["plants"] = true
+	var night := int(Clock.is_night())
+	if night == 1 and _night == 0:
+		for p: Base.Piece in gatherers.values():
+			if Toys.is_one(p.kind) and Toys.wound(p):
+				p.data["wound"] = 0.0
+	_night = night
+
+
+## Everybody slept, and so did the toys. What sank into a cradle is where it belongs.
 func fast_forward(seconds: float) -> void:
 	fresh()
 	var left := seconds
@@ -396,7 +507,8 @@ func fast_forward(seconds: float) -> void:
 		var span := minf(left, 30.0)
 		left -= span
 		for p: Base.Piece in gatherers.values():
-			gather(p, span, true)
+			if not Toys.is_one(p.kind):
+				gather(p, span, true)
 		_departures(true)
 		_keep_making()
 
@@ -409,7 +521,7 @@ static func held(items: Dictionary) -> int:
 
 
 ## One gatherer, one stretch of time. Its pace is told so everyone sees it work or wait.
-func gather(p: Base.Piece, seconds: float, quiet := false) -> void:
+func gather(p: Base.Piece, seconds: float, _quiet := false) -> void:
 	var d := p.data
 	var out: Dictionary = d.get_or_add("out", {})
 	var room: int = TidyData.BASKET[p.kind] - held(out)
@@ -417,39 +529,39 @@ func gather(p: Base.Piece, seconds: float, quiet := false) -> void:
 	var speed := 1.0
 	var each := TidyData.CRADLE_SECONDS
 	var node := -1
-	var bed: Base.Piece = _beds.get(p.id)
-	var picks: bool = bed != null and job_at(bed) == TidyData.TEND
-	if p.kind == TidyData.CRAB:
+	var bed := bed_of(p)
+	if Toys.is_one(p.kind):
+		pace = _awake(p, seconds)
+		if pace == Pace.ASLEEP:
+			work.drop(p)
+			_pace(p, pace)
+			return
+		if p.kind != TidyData.CRAB or bed != null and Garden.bed(bed.kind):
+			work.step(p)
+			_pace(p, Pace.FULL if p.kind == TidyData.CRAB and held(out) >= TidyData.BASKET[p.kind] else pace)
+			return
 		node = node_of(p)
 		each = work_of(p).seconds
-	if room <= 0:
-		pace = Pace.FULL
-	elif node >= 0 and not base.world.harvest.is_there(node) or bed != null and not picks and Trees.stage(bed) < 3:
-		pace = Pace.AWAY                 # somebody took it by hand; it grows back
-	elif p.kind == TidyData.CRAB:
-		if float(d.get("wound", 0.0)) > 0.0:
-			d["wound"] = maxf(0.0, float(d.wound) - seconds)
-			pace = Pace.WOUND
-			speed = TidyData.FAST_WOUND
-		var want := float(TidyData.POWER.draw) * seconds
-		var share := 0.0 if quiet else Power.take(p.id, want) / want
-		if share > 0.4:
-			pace = Pace.SPARKS
-			speed = maxf(speed, 1.0 + (TidyData.FAST_SPARKS - 1.0) * share)
+		speed = TidyData.DIG_PACE
 	else:
 		speed = 1.0 + TidyData.RAIN * Weather.intensity(Clock.now)
-	var made := false
-	if picks and pace != Pace.FULL:
-		# A bed has its own pace: whatever is ripe now, one place at a time.
-		d["work"] = float(d.get("work", 0.0)) + seconds * speed / each
+	var reaps := bed != null and job_at(bed) == TidyData.REAPS
+	if room <= 0:
+		pace = Pace.FULL
+	elif node >= 0 and not base.world.harvest.is_there(node) or bed != null and not reaps and Trees.stage(bed) < 3:
+		pace = Pace.AWAY                 # somebody took it by hand; it grows back
+	var made_some := false
+	if reaps and pace != Pace.FULL:
+		# A nest or a fruit tree has its own pace: whatever is ripe now, one at a time.
+		d["work"] = float(d.get("work", 0.0)) + seconds / each
 		while float(d.work) >= 1.0:
 			d.work = float(d.work) - 1.0
-			if held(out) >= TidyData.BASKET[p.kind] or not _tend(bed, out):
+			if held(out) >= TidyData.BASKET[p.kind] or not _reap(bed, out):
 				d.work = 0.0
 				pace = Pace.AWAY
 				break
-			made = true
-		if not made and int(d.get("pace", Pace.AWAY)) == Pace.AWAY:
+			made_some = true
+		if not made_some and int(d.get("pace", Pace.AWAY)) == Pace.AWAY:
 			pace = Pace.AWAY              # nothing ripe yet
 	elif pace not in [Pace.FULL, Pace.AWAY]:
 		d["work"] = float(d.get("work", 0.0)) + seconds * speed * Rules.much("growth") / each
@@ -457,64 +569,65 @@ func gather(p: Base.Piece, seconds: float, quiet := false) -> void:
 			d.work = float(d.work) - 1.0
 			room -= 1
 			var item := _dug(p, node)
+			came({item: 1})
 			out[item] = int(out.get(item, 0)) + 1
-			made = true
+			made_some = true
 		if room <= 0:
 			d.work = 0.0
-	# A grid that flickers doesn't make the crab stutter, or the wire busy.
-	if made or int(d.get("pace", -1)) != pace and _elapsed - float(_told.get(p.id, -9.0)) > 2.5:
-		d["pace"] = pace
+	_pace(p, pace, made_some)
+
+
+## Whether a toy is awake, and what on: its spring or sparks. By day sparks save the winding.
+func _awake(p: Base.Piece, seconds: float) -> Pace:
+	if Clock.is_night():
+		return Pace.ASLEEP
+	var want := float(TidyData.POWER.draw) * seconds
+	if Power.take(p.id, want) > want * 0.4:
+		return Pace.SPARKS
+	if not Toys.wound(p):
+		return Pace.ASLEEP
+	p.data["wound"] = maxf(0.0, float(p.data.wound) - seconds)
+	return Pace.WOUND
+
+
+## A grid that flickers doesn't make a toy stutter, or the wire busy.
+func _pace(p: Base.Piece, pace: Pace, now := false) -> void:
+	if now or int(p.data.get("pace", -1)) != pace and _elapsed - float(_told.get(p.id, -9.0)) > 2.5:
+		p.data["pace"] = pace
 		_told[p.id] = _elapsed
 		base._tell(p)
 
 
-## Picks one ripe place in a bed and plants the same again, or pulls a weed. Giants and new
-## flowers that grew from two others are left standing for whoever lives here.
-func _tend(bed: Base.Piece, out: Dictionary) -> bool:
-	if bed.kind == "duck_house":
-		if int(bed.data.get("eggs", 0)) <= 0:
-			return false
+## An egg out of a nest, or an apple off a tree.
+func _reap(bed: Base.Piece, out: Dictionary) -> bool:
+	var item := ""
+	if bed.kind == "duck_house" and int(bed.data.get("eggs", 0)) > 0:
 		bed.data["eggs"] = int(bed.data.eggs) - 1
-		out["egg"] = int(out.get("egg", 0)) + 1
-		base._tell(bed)
-		return true
-	if Orchard.is_tree(bed.kind):
-		if Orchard.fruit_on(bed) <= 0:
-			return false
+		item = "egg"
+	elif Orchard.is_tree(bed.kind) and Orchard.fruit_on(bed) > 0:
 		bed.data["fruit"] = int(bed.data.fruit) - 1
-		var fruit: String = Orchard.FRUIT[bed.kind]
-		out[fruit] = int(out.get(fruit, 0)) + 1
-		base._tell(bed)
-		return true
-	for slot in Garden.PLACES:
-		var plot: Dictionary = bed.data.plots[slot]
-		var got := {}
-		var crop: String = plot.get("crop", "")
-		if plot.get("weed", false):
-			plot.weed = false
-			got = {"weed": 1}
-			base._garden_pop.rpc(bed.id, slot, 0)
-		elif Items.CROPS.has(crop) and float(plot.grown) >= 1.0 and not plot.has("giant") and not plot.get("crossed", false):
-			got = Garden.loot(plot)
-			base.animals.improve(Garden.at(bed, slot), got)
-			base._garden_pop.rpc(bed.id, slot, Garden.stars(plot))
-			Garden.harvest(bed, slot)
-			var seed := Items.seed_of(crop)
-			var after: Dictionary = bed.data.plots[slot]
-			if not after.has("crop") and int(got.get(seed, 0)) > 0:
-				got[seed] = int(got[seed]) - 1
-				bed.data.plots[slot] = Garden.plant(crop, int(after.rev) + 1)
-				bed.data.plots[slot]["sown_at"] = Clock.now
-				if after.get("weed", false):
-					bed.data.plots[slot]["weed"] = true
-		if got.is_empty():
-			continue
-		for item: String in got:
-			if int(got[item]) > 0:
-				out[item] = int(out.get(item, 0)) + int(got[item])
-		base._tell(bed)
-		return true
-	return false
+		item = Orchard.FRUIT[bed.kind]
+	if item.is_empty():
+		return false
+	came({item: 1})
+	out[item] = int(out.get(item, 0)) + 1
+	base._tell(bed)
+	return true
+
+
+## Everything the toys and the cradle ever took out of the world or put back into it, so a test
+## can count that nothing is lost or doubled on the way.
+var made := {}
+var used := {}
+
+func came(items: Dictionary) -> void:
+	for item: String in items:
+		made[item] = int(made.get(item, 0)) + int(items[item])
+
+
+func went(items: Dictionary) -> void:
+	for item: String in items:
+		used[item] = int(used.get(item, 0)) + int(items[item])
 
 
 func _dug(p: Base.Piece, node: int) -> String:
@@ -569,7 +682,8 @@ func _depart(p: Base.Piece, at_once: bool) -> bool:
 	if p.kind == "trap":
 		return _depart_fish(p, at_once)
 	var store := Base.is_store(p.kind)
-	var from: Dictionary = p.data.get("items" if store else "out", {})
+	var faced := not store and Works.has(p)          # the mill, a jam pot: they know themselves what's done
+	var from: Dictionary = Works.out(p) if faced else p.data.get("items" if store else "out", {})
 	if from.is_empty():
 		_since.erase(p.id)
 		return false
@@ -579,18 +693,30 @@ func _depart(p: Base.Piece, at_once: bool) -> bool:
 	for item: Variant in from:
 		if not carries(item):
 			continue
-		var found := choose(p.id, item, mini(LOAD, int(from[item])), maxi(wish(p, item), 0) if store else -1)
+		var n := mini(LOAD, int(from[item]))
+		var found := choose(p.id, item, n, maxi(wish(p, item), 0) if store else -1)
+		if store and found[0] == 0 and found[1] == 0 and wish(p, item) <= 0:
+			found = _onward(p.id, item, n)
+		if found[0] == 0 and found[1] != 0 and not at_once and (not store or not leads_to(p.id).is_empty()) and not _inbound.has(found[1]):
+			found = [found[1], n]          # one basket goes and waits at the full chest, where one sees it
 		if found[0] == 0:
 			continue
-		var n: int = found[1]
-		from[item] = int(from[item]) - n
-		if from[item] <= 0:
-			from.erase(item)
+		n = found[1]
+		if faced:
+			n = Works.take(p, item, n)
+			if n <= 0:
+				continue
+		else:
+			from[item] = int(from[item]) - n
+			if from[item] <= 0:
+				from.erase(item)
 		if store:
 			PackOrder.settle_chest(p)
 		_since.erase(p.id)
 		if at_once:
-			_put(ends[found[0]], {item: n})
+			var over := _put(ends[found[0]], {item: n})
+			if not over.is_empty():
+				loose.append({"items": over, "fish": [], "at": TidyData.pin(p), "to": found[0], "from": p.id})
 			base._tell(ends[found[0]])
 		else:
 			_send(p.id, found[0], {item: n}, [])
@@ -645,6 +771,7 @@ func _send(from: int, to: int, items: Dictionary, fish: Array) -> void:
 
 
 func _add_shell(shell: Shell) -> void:
+	_soonest = minf(_soonest, shell.ends)
 	var n := _number
 	_number += 1
 	shells[n] = shell
@@ -678,9 +805,11 @@ func _expect(shell: Shell, way: int) -> void:
 
 
 func _arrivals() -> void:
+	_soonest = INF
 	for n: int in shells.keys():
 		var shell: Shell = shells.get(n)
 		if shell == null or shell.ends > Clock.now:
+			_soonest = minf(_soonest, shell.ends) if shell != null else _soonest
 			continue
 		_expect(shell, -1)
 		var to: Base.Piece = base.pieces.get(shell.path[-1])
@@ -692,16 +821,19 @@ func _arrivals() -> void:
 			var fish: Array = to.data.get_or_add("fish", [])
 			while not shell.fish.is_empty() and fish.size() < FISH_ROOM:
 				fish.append(shell.fish.pop_front())
+		shell.brought = shell.items
 		shell.items = _put(to, shell.items)
 		base._tell(to)
 		if shell.items.is_empty() and shell.fish.is_empty():
-			shells.erase(n)
 			_arrived.rpc(n)
+			shells.erase(n)
 			continue
 		# Somebody filled the chest meanwhile: on to another, or wait here for room.
 		var moved := false
 		for item: String in shell.items.keys():
 			var found := choose(to.id, item, int(shell.items[item]), 1 if wish(to, item) > 0 else -1)
+			if found[0] == 0 and Base.is_store(to.kind) and wish(to, item) <= 0:
+				found = _onward(to.id, item, int(shell.items[item]))
 			if found[0] != 0:
 				_send(to.id, found[0], {item: found[1]}, [])
 				shell.items[item] = int(shell.items[item]) - int(found[1])
@@ -709,19 +841,34 @@ func _arrivals() -> void:
 					shell.items.erase(item)
 				moved = true
 		if shell.items.is_empty() and shell.fish.is_empty():
-			shells.erase(n)
 			_arrived.rpc(n)
+			shells.erase(n)
 			continue
 		shell.ends = Clock.now + 4.0
+		_soonest = minf(_soonest, shell.ends)
 		_expect(shell, 1)
 		if not shell.waits or moved:
 			shell.waits = true
 			_went.rpc(n, _card(shell))
 
 
-## Puts things in a chest and gives back what didn't fit.
+## Puts things in a chest, a machine or a mole's tub and gives back what didn't fit.
 func _put(p: Base.Piece, items: Dictionary) -> Dictionary:
-	if items.is_empty() or not Base.is_store(p.kind):
+	if items.is_empty():
+		return items
+	if p.kind == TidyData.MOLE or Works.has(p) and not Base.is_store(p.kind):
+		var over := {}
+		for item: String in items:
+			var n := mini(int(items[item]), needs(p, item))
+			if n > 0 and p.kind == TidyData.MOLE:
+				var seeds: Dictionary = p.data.get_or_add("seeds", {})
+				seeds[item] = int(seeds.get(item, 0)) + n
+			elif n > 0:
+				n = Works.put(p, item, n)
+			if int(items[item]) > n:
+				over[item] = int(items[item]) - n
+		return over
+	if not Base.is_store(p.kind):
 		return items
 	var inside: Dictionary = p.data.get_or_add("items", {})
 	var fits := PackOrder.fit(inside, items, Base.CHEST_SLOTS)
@@ -750,7 +897,7 @@ func _rescue(n: int) -> void:
 		if not shell.fish.is_empty() and from.kind == "trap":
 			from.data.get_or_add("fish", []).append_array(shell.fish)
 			shell.fish = []
-		elif not shell.items.is_empty() and from.kind != TidyData.POST:
+		elif not shell.items.is_empty() and from.kind != TidyData.POST and not Works.has(from):
 			var out: Dictionary = from.data.get_or_add("out", {})
 			for item: String in shell.items:
 				out[item] = int(out.get(item, 0)) + int(shell.items[item])
@@ -921,11 +1068,11 @@ func why_waits(p: Base.Piece, r: Dictionary) -> String:
 
 func request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictionary) -> void:
 	if p == null or who == null:
-		base._refund.rpc_id(peer, {}, "It's gone")
+		_no(peer, with, "It's gone")
 		return
 	base.world.deeds.acted(peer)
 	if not _close(who, p) or not who.local and base.power.limited(peer, what, 0.12):
-		base._refund.rpc_id(peer, {}, "Come closer" if not _close(who, p) else "Give it a moment")
+		_no(peer, with, "Come closer" if not _close(who, p) else "Give it a moment")
 		return
 	match what:
 		"chest_sign":
@@ -944,16 +1091,23 @@ func request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictiona
 			if not p.kind in TidyData.GATHERERS or not Shipyard._good_items(want, AWAY_ROOM):
 				return
 			var got := Base.store_take(p.data.get_or_add("out", {}), want)
-			if p.kind == TidyData.CRAB:
-				p.data["wound"] = TidyData.WOUND       # whoever empties the basket gives the key a turn
-				_wound_up.rpc(p.id)
+			if Toys.is_one(p.kind):
+				_wind(p, who)                   # whoever empties the basket gives the key a turn
 			if not got.is_empty():
 				base._give.rpc_id(peer, got)
 		"gather_wind":
-			if p.kind != TidyData.CRAB:
+			if not Toys.is_one(p.kind):
 				return
-			p.data["wound"] = TidyData.WOUND
-			_wound_up.rpc(p.id)
+			_wind(p, who)
+		"toy_pet":
+			if Toys.is_one(p.kind) and (who.local or not base.power.limited(peer, "pet a toy", 0.8)):
+				_petted.rpc(p.id, peer)
+			return
+		"toy_seeds":
+			var why := _feed(p, with)
+			base._use_answer.rpc_id(peer, int(with.receipt) if with.get("receipt") is int else 0, why)
+			if why:
+				return
 		"barrel_take":
 			var n: Variant = with.get("n")
 			if p.kind != TidyData.BARREL or n is not int:
@@ -968,6 +1122,33 @@ func request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictiona
 	base._tell(p)
 
 
+## Refused before anything happened: what somebody sent along goes back into their pack.
+func _no(peer: int, with: Dictionary, why: String) -> void:
+	if with.get("receipt") is int:
+		base._use_answer.rpc_id(peer, int(with.receipt), why)
+	else:
+		base._refund.rpc_id(peer, {}, why)
+
+
+func _wind(p: Base.Piece, who: Player) -> void:
+	p.data["wound"] = Toys.until_evening()
+	p.data["by"] = Net.name_of(who.id).left(16)
+	_wound_up.rpc(p.id, who.id)
+
+
+## Seeds into the mole's tub, out of somebody's paws. All of them or none.
+func _feed(p: Base.Piece, with: Dictionary) -> String:
+	var item: Variant = with.get("item")
+	var n: Variant = with.get("n")
+	if p.kind != TidyData.MOLE or item is not String or n is not int or n <= 0 or n > Toys.SEEDS or not Toys.is_seed(item):
+		return "It only takes seeds"
+	var seeds: Dictionary = p.data.get_or_add("seeds", {})
+	if held(seeds) + n > Toys.SEEDS:
+		return "There's no room for more seeds"
+	seeds[item] = int(seeds.get(item, 0)) + n
+	return ""
+
+
 static func _close(who: Player, p: Base.Piece) -> bool:
 	return not who.asleep and not who.frozen and who.eye().distance_squared_to(p.pos + Vector3.UP * 0.5) <= TAKE_REACH * TAKE_REACH
 
@@ -979,9 +1160,24 @@ static func good_sign(sign: String) -> bool:
 	return sign.is_empty() or sign.length() <= 64 and carries(sign)
 
 
+@rpc("authority", "reliable", "call_local")
+func _wound_up(id: int, by: int) -> void:
+	toys.wound(id, by)
+
+
 @rpc("authority", "unreliable", "call_local")
-func _wound_up(id: int) -> void:
-	view.wound(id)
+func _petted(id: int, by: int) -> void:
+	toys.petted(id, by)
+
+
+## Where a toy is off to, and what came of it.
+func tell_toy(id: int, act: ToyWork.Act, job: Dictionary) -> void:
+	_toy.rpc(id, act, job)
+
+
+@rpc("authority", "reliable", "call_local")
+func _toy(id: int, act: int, job: Dictionary) -> void:
+	toys.act(id, act, job)
 
 
 # Lines, hung like the spark cable: click one end, click the other
@@ -991,7 +1187,7 @@ func line_why(a: int, b: int) -> String:
 	var first: Base.Piece = ends.get(a)
 	var last: Base.Piece = ends.get(b)
 	if first == null or last == null:
-		return "Lines go between chests, crabs, cradles, traps, machines and line posts"
+		return NO_END
 	if a == b:
 		return "Pick a different end"
 	if not span_ok(first, last):
@@ -1022,14 +1218,14 @@ func hang(a: int, b: int) -> String:
 	if remove and not Save.room_for(cost):
 		return "Your pack is full"
 	Save.take(pay[0])
-	if rpc_id(1, &"_line", line.x, line.y, remove, pay[0], pay[1]) != OK:
+	if rpc_id(1, &"_line", line.x, line.y, remove, pay[0], pay[1], 1 if a < b else -1) != OK:
 		Save.give(pay[0])
 		return "Could not reach the host"
 	return ""
 
 
 @rpc("any_peer", "reliable", "call_local")
-func _line(a: int, b: int, remove: bool, paid: Dictionary, from: Dictionary) -> void:
+func _line(a: int, b: int, remove: bool, paid: Dictionary, from: Dictionary, way: int) -> void:
 	if not Net.active or not multiplayer.is_server():
 		return
 	var peer := Net.sender()
@@ -1068,13 +1264,16 @@ func _line(a: int, b: int, remove: bool, paid: Dictionary, from: Dictionary) -> 
 		return
 	var links: PackedInt32Array = first.data.get("line_links", PackedInt32Array())
 	var costs: Dictionary = first.data.get_or_add("line_costs", {})
+	var ways: Dictionary = first.data.get_or_add("line_ways", {})        # from the end that was clicked first
 	if remove:
 		cost = _line_cost(line)
 		links.remove_at(links.find(b))
 		costs.erase(b)
+		ways.erase(b)
 	else:
 		links.append(b)
 		costs[b] = cost
+		ways[b] = -1 if way < 0 else 1
 	first.data["line_links"] = links
 	base._tell(first)
 	_dirty = true
@@ -1090,6 +1289,8 @@ func _line_cost(line: Vector2i) -> Dictionary:
 
 ## Lines come down with the piece they hang on, and are paid back with it.
 func add_line_refunds(id: int, cost: Dictionary) -> void:
+	if base.pieces.has(id):
+		Toys.add_refund(base.pieces[id], cost)          # a mole's seeds come along too
 	fresh()
 	for line: Vector2i in lines:
 		if id == line.x or id == line.y:
@@ -1102,6 +1303,8 @@ func forget_piece(piece: Base.Piece) -> void:
 	_next_look.erase(piece.id)
 	_since.erase(piece.id)
 	_told.erase(piece.id)
+	work.forget(piece.id)
+	toys.forget(piece.id)
 	for id: int in _near.get(piece.id, []):
 		var p: Base.Piece = base.pieces.get(id)
 		var links: PackedInt32Array = p.data.get("line_links", PackedInt32Array()) if p != null else PackedInt32Array()
@@ -1109,8 +1312,9 @@ func forget_piece(piece: Base.Piece) -> void:
 		if i >= 0:
 			links.remove_at(i)
 			p.data["line_links"] = links
-			if p.data.has("line_costs"):
-				p.data.line_costs.erase(piece.id)
+			for about: String in ["line_costs", "line_ways"]:
+				if p.data.has(about):
+					p.data[about].erase(piece.id)
 	_dirty = true
 
 
@@ -1284,12 +1488,13 @@ func save() -> Dictionary:
 	for n: int in shells:
 		var s: Shell = shells[n]
 		list.append({"items": s.items, "fish": s.fish, "path": s.path, "gone": Clock.now - s.born, "left": s.ends - Clock.now, "waits": s.waits})
-	return {"shells": list, "loose": loose, "journal": journal}
+	return {"shells": list, "loose": loose, "journal": journal, "toys": true}
 
 
 ## After the pieces are in: whatever was on its way is on its way again.
 func load_saved(data: Dictionary) -> void:
 	journal = data.get("journal", {})
+	_old_toys = not data.get("toys", false)
 	loose = data.get("loose", [])
 	for row: Dictionary in data.get("shells", []):
 		var s := Shell.new()
@@ -1305,6 +1510,7 @@ func load_saved(data: Dictionary) -> void:
 		shells[_number] = s
 		_number += 1
 		_expect(s, 1)
+	_soonest = 0.0
 	_dirty = true
 
 
@@ -1313,4 +1519,6 @@ func shift_times(by: float) -> void:
 	for s: Shell in shells.values():
 		s.born += by
 		s.ends += by
+	work.shift(by)
+	_soonest = 0.0
 	view.shells_changed()

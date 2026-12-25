@@ -49,7 +49,7 @@ static var KINDS := {
 	"air_bell": {"draw": 2.5, "external": true, "port": 0.24},
 	"spark_mill": SparkMill.POWER,
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
-	TidyData.CRAB: TidyData.POWER,
+	TidyData.CRAB: TidyData.POWER, TidyData.SNAIL: TidyData.POWER, TidyData.MOLE: TidyData.POWER,
 	HazelDock.KIND: HazelDock.POWER,
 	CocoDock.KIND: HazelDock.POWER,
 	# A home on the sea floor: src/sea_power/.

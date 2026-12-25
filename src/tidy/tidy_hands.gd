@@ -45,8 +45,11 @@ static func tick(h: Hands, keys: String) -> String:
 static func use(h: Hands, p: Base.Piece, go: bool) -> bool:
 	var tidy := h.player.world.base.tidy
 	match p.kind:
-		TidyData.CRAB, TidyData.CRADLE:
-			_gatherer(h, tidy, p, go)
+		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE:
+			_toy(h, tidy, p, go)
+			return true
+		TidyData.CRADLE:
+			_cradle(h, tidy, p, go)
 			return true
 		TidyData.BARREL:
 			var n: int = p.data.get("fish", []).size()
@@ -63,25 +66,62 @@ static func use(h: Hands, p: Base.Piece, go: bool) -> bool:
 	return false
 
 
-static func _gatherer(h: Hands, tidy: Tidy, p: Base.Piece, go: bool) -> void:
+## E does what's next: empty its basket (which winds it up as well), wind it up, or pat it.
+## Seeds in your paws go into the mole's tub.
+static func _toy(h: Hands, tidy: Tidy, p: Base.Piece, go: bool) -> void:
 	var out: Dictionary = p.data.get("out", {})
-	var crab := p.kind == TidyData.CRAB
+	var fits := PackOrder.fit(Save.pack, out, Save.slots()) if not out.is_empty() else {}
+	var words := "\n" + TidyWords.toy(tidy, p)
+	if _seeds(h, tidy, p):
+		return
+	if not fits.is_empty():
+		h.prompt = "E  Take %s" % (Items.list_text(fits) if fits.size() < 4 else "%d things" % Tidy.held(fits))
+		if go:
+			tidy.base.ask(p.id, "gather_take", {"items": fits})
+			h.player.swing()
+	elif not Toys.wound(p) and not Toys.on_sparks(p):
+		h.prompt = "E  Wind it up"
+		if go:
+			tidy.base.ask(p.id, "gather_wind")
+			h.player.swing()
+	else:
+		h.prompt = "E  Pat it"
+		if go:
+			tidy.base.ask(p.id, "toy_pet")
+			h.player.swing()
+	h.prompt += words
+	if p.kind == TidyData.MOLE:
+		var seeds: Dictionary = p.data.get("seeds", {})
+		h.prompt += "\nIn its tub: %s" % (Items.list_text(seeds) if seeds.size() < 3 else "%d seeds" % Tidy.held(seeds)) if not seeds.is_empty() else ""
+
+
+## A click puts as many in as there's room for. True when that's what is on the screen.
+static func _seeds(h: Hands, tidy: Tidy, p: Base.Piece) -> bool:
+	var item := h.player.held_item
+	if p.kind != TidyData.MOLE or h.player.held != "item" or not Toys.is_seed(item):
+		return false
+	var n := mini(Save.count(item), Toys.SEEDS - Toys.seeds_in(p))
+	if n <= 0:
+		h.prompt = "It has enough seeds, %d\n%s" % [Toys.seeds_in(p), TidyWords.toy(tidy, p)]
+		return true
+	h.prompt = h.put_line("Give it %s" % Items.list_text({item: n})) + "\n" + TidyWords.toy(tidy, p)
+	if Controls.tapped("reel") and Save.take({item: n}):
+		var base := tidy.base
+		base._send_paid_use(p.id, "toy_seeds", {"item": item, "n": n}, base._hold_payment({item: n}, []))
+		h.player.swing()
+		Sfx.play("plop", -8.0, 1.2)
+	return true
+
+
+static func _cradle(h: Hands, tidy: Tidy, p: Base.Piece, go: bool) -> void:
+	var out: Dictionary = p.data.get("out", {})
 	var fits := PackOrder.fit(Save.pack, out, Save.slots()) if not out.is_empty() else {}
 	if not fits.is_empty():
 		h.prompt = "E  Take %s" % (Items.list_text(fits) if fits.size() < 4 else "%d things" % Tidy.held(fits))
 		if go:
 			tidy.base.ask(p.id, "gather_take", {"items": fits})
-			if crab:
-				Sfx.play("wind_key", -9.0, 1.15)
-	elif not out.is_empty():
-		h.prompt = "Your pack is full"
-	elif crab:
-		var fresh := float(p.data.get("wound", 0.0)) > TidyData.WOUND * 0.8
-		h.prompt = "Wind-up crab" if fresh else "E  Wind it up"
-		if go and not fresh:
-			tidy.base.ask(p.id, "gather_wind")
 	else:
-		h.prompt = "Wood cradle, empty so far"
+		h.prompt = "Your pack is full" if not out.is_empty() else "Wood cradle, empty so far"
 	h.prompt += "\n" + TidyWords.gatherer(tidy, p)
 
 
@@ -149,6 +189,8 @@ static func store_words(h: Hands, p: Base.Piece) -> String:
 	var waiting := _waiting(tidy, p.id)
 	if waiting:
 		text += "\nFull. %s wait on the line" % waiting
+	elif not tidy.leads_to(p.id).is_empty():
+		text += "\nWhat's in here rides on to the %s" % TidyWords.store_name(tidy.ends[tidy.leads_to(p.id)[0]]).to_lower()
 	if h.player.held == "item" and Tidy.carries(h.player.held_item):
 		text += "\n" + TidyWords.sign_key(p, h.player.held_item)
 	return text
@@ -193,7 +235,7 @@ static func line(h: Hands) -> void:
 	if not Controls.tapped("reel"):
 		return
 	if aimed == 0:
-		h._say("Lines go between chests, crabs, cradles, traps, machines and line posts")
+		h._say(Tidy.NO_END)
 	elif _from == 0:
 		_from = aimed
 		Sfx.play("click", -6.0)
@@ -234,17 +276,27 @@ static func let_go() -> void:
 		_preview.visible = false
 
 
-# ------------------------------------------------------------------ setting a crab down
+# ------------------------------------------------------------------ setting a toy down
 
-## Aim at or near a rock and the crab stands beside it by itself, facing it. R walks it round.
+## Aim at or near a rock or a bed and the toy stands beside it by itself, facing it. R walks it round.
 static func stand_by(b: Builder, at: Vector3) -> bool:
 	var base := b.player.world.base
 	var harvest := b.player.world.harvest
 	var eye := b.player.eye()
 	var aimed: Base.Piece = base.pieces.get(b.target)
-	if aimed != null and Tidy.tends(aimed.kind):
-		_stand_by_bed(b, aimed)
+	if aimed == null or not Toys.serves(b.kind, aimed):
+		aimed = null
+		for bed in _beds(base):
+			if Toys.serves(b.kind, bed) and Toys.gap(bed, at) < 0.9 and (aimed == null or Toys.gap(bed, at) < Toys.gap(aimed, at)):
+				aimed = bed
+	if aimed != null:
+		_stand_by_bed(b, aimed, at)
+		if b.why.is_empty():
+			var n := Toys.beds_at(b.kind, _beds(base), b._pos, _taken(base, b.kind)).size()
+			b.player.hands.prompt = "%s%s" % [Toys.SAYS[b.kind], " in %d beds" % n if n > 1 else ""] if Garden.bed(aimed.kind) else ""
 		return true
+	if b.kind != TidyData.CRAB:
+		return false
 	var node := harvest.aimed(eye, b.player.look_basis() * Vector3.FORWARD)
 	if node < 0 or not TidyData.WORK.has(harvest.kinds[node]):
 		node = -1
@@ -282,27 +334,45 @@ static func _beds(base: Base) -> Array[Base.Piece]:
 	return out
 
 
-## Aimed at a garden bed: beside the long side that is nearest, facing it.
-static func _stand_by_bed(b: Builder, bed: Base.Piece) -> void:
+## The beds that have a toy of this kind already.
+static func _taken(base: Base, kind: String) -> Dictionary:
+	var out := {}
+	for p: Base.Piece in base.tidy.gatherers.values():
+		if p.kind == kind and base.pieces.has(p.id):
+			for bed: Base.Piece in base.tidy.beds_of(p):
+				out[bed.id] = true
+	return out
+
+
+## Aimed at a garden bed: beside the side that is nearest. The crab and the mole face it, the
+## snail stands along it.
+static func _stand_by_bed(b: Builder, bed: Base.Piece, at: Vector3) -> void:
 	var base := b.player.world.base
 	var half: Vector3 = Pieces.LIST[bed.kind].size * 0.5
 	var eye := (b.player.eye() - bed.pos).rotated(Vector3.UP, -bed.yaw)
-	var first := (0 if eye.z > 0.0 else 2) + b._turns
+	var look := (at - bed.pos).rotated(Vector3.UP, -bed.yaw)
+	var first := (0 if eye.z > 0.0 else 2) if absf(eye.z) - half.z > absf(eye.x) - half.x else (1 if eye.x > 0.0 else 3)
+	var off: float = {TidyData.CRAB: ToyWays.AWAY, TidyData.MOLE: 0.5, TidyData.SNAIL: 0.5}[b.kind]
 	for i in 4:
-		var side := posmod(first + i, 4)
+		var side := posmod(first + b._turns + i, 4)
 		var out: Vector3 = [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][side]
-		var along := clampf(eye.x, -half.x, half.x) if side % 2 == 0 else clampf(eye.z, -half.z, half.z)
-		var local := out * ((half.z if side % 2 == 0 else half.x) + 0.52) + (Vector3(along, 0, 0) if side % 2 == 0 else Vector3(0, 0, along))
-		var pos := bed.pos + local.rotated(Vector3.UP, bed.yaw)
-		pos.y = base._surface_under(pos)
-		var yaw := bed.yaw + atan2(-out.x, -out.z)
-		var why := base.why_not(b.kind, Vector3i.ZERO, 0, pos, yaw)
-		if i == 0 or why.is_empty():
-			b._pos = pos
-			b._yaw = yaw
-			b.why = why
-		if why.is_empty():
-			return
+		var room := half.x - 0.35 if side % 2 == 0 else half.z - 0.35
+		var where := clampf(look.x if side % 2 == 0 else look.z, -room, room)
+		for step: float in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]:
+			var along := where + step
+			if absf(along) > room + 0.12:
+				continue
+			var local := out * ((half.z if side % 2 == 0 else half.x) + off) + (Vector3(along, 0, 0) if side % 2 == 0 else Vector3(0, 0, along))
+			var pos := bed.pos + local.rotated(Vector3.UP, bed.yaw)
+			pos.y = base._surface_under(pos)
+			var yaw := bed.yaw + atan2(-out.x, -out.z) + (PI / 2 if b.kind == TidyData.SNAIL else 0.0)
+			var why := base.why_not(b.kind, Vector3i.ZERO, 0, pos, yaw)
+			if i == 0 and step == 0.0 or why.is_empty():
+				b._pos = pos
+				b._yaw = yaw
+				b.why = why
+			if why.is_empty() or why.begins_with("Another"):
+				return
 
 
 static func _around(harvest: Harvest, at: Vector3) -> Array:
@@ -318,22 +388,26 @@ static func _around(harvest: Harvest, at: Vector3) -> Array:
 static func why_not(base: Base, kind: String, pos: Vector3) -> String:
 	base.tidy.fresh()                  # somebody may have set one down a moment ago
 	match kind:
-		TidyData.CRAB:
+		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE:
+			if Toys.count(base, pos) >= Toys.MOST:
+				return "Six toys are enough for one home"
+			var beds := _beds(base)
+			var mine := Toys.beds_at(kind, beds, pos, _taken(base, kind))
+			if not mine.is_empty():
+				return ""
+			if not Toys.beds_at(kind, beds, pos).is_empty():
+				return "Another %s works here already" % str(Pieces.LIST[kind].name).trim_prefix("Wind-up ")
+			if kind != TidyData.CRAB:
+				var glass := beds.any(func(bed: Base.Piece) -> bool: return bed.kind == Greenhouse.KIND and Toys.gap(bed, pos) < Toys.BESIDE)
+				return "A greenhouse is for paws" if glass else "Set it beside a garden bed"
 			var node := Tidy.node_near(base.world.harvest, pos)
-			var bed := Tidy.bed_near(_beds(base), pos)
 			for p: Base.Piece in base.tidy.gatherers.values():
-				if p.kind != kind or not base.pieces.has(p.id):
-					continue
-				if bed != null and base.tidy.bed_of(p) == bed:
-					return "Another crab works here already"
-				if bed != null:
+				if p.kind != kind or not base.pieces.has(p.id) or base.tidy.bed_of(p) != null:
 					continue
 				if node >= 0 and base.tidy.node_of(p) == node:
 					return "Another crab works here already"
 				if node < 0 and p.pos.distance_to(pos) < 3.0:
 					return "Leave 3 m to the next crab"
-			if bed != null:
-				return ""
 			var c := Pieces.cell_of(pos + Vector3(0, 0.2, 0))
 			if node < 0 and (base.is_room(c) or base.slots.has(Base.key(c, 0)) or absf(base.world.ground_at(pos + Vector3.UP * 0.6) - pos.y) > 0.3):
 				return "Set it beside a rock, ore, sand, kelp, a tree or a garden bed, or on open ground"

@@ -24,7 +24,7 @@ const IDEAS := {
 	# work, lines and sparks
 	"saw": ["bench", DONE], "zip": ["roof", DONE], "sewing": ["roof", DONE], "sun": ["roof", DONE], "wind": ["sparks", false], "lathe": ["sparks", DONE], "electronics": ["sparks", DONE],
 	"printing": ["sparks", DONE], "cnc": ["sparks", DONE],
-	"little_helpers": ["helper", false], "sinking_wood": ["helper", DONE], "fish_barrels": ["lines", DONE],
+	"little_helpers": ["helper", false], "tin_snail": ["cans", DONE], "tin_mole": ["gardener", DONE], "sinking_wood": ["helper", DONE], "fish_barrels": ["lines", DONE],
 	"first_sparks": ["sparks", false], "sun_sparks": ["sparks", DONE], "tide_sparks": ["sparks", DONE], "filter_water": ["sparks", DONE],
 	"scrap_sparks": ["reef", DONE], "sea_sun": ["reef", DONE], "spring_sparks": ["reef", DONE], "easy_breath": ["reef", DONE],
 	# the sea

@@ -60,7 +60,7 @@ func run(tidy: Tidy, from: int, aimed: int, eye: Vector3, look: Vector3) -> Stri
 		var metres := roundi(start.distance_to(end))
 		if why.is_empty():
 			tone = CablePreview.GOLD
-			said = "LMB  Take the line down" if tidy.lines.has(Power.pair(from, aimed)) else "LMB  Hang it on the %s, %d m" % [TidyWords.store_name(tidy.ends[aimed]).to_lower(), metres]
+			said = "LMB  Take the line down" if tidy.lines.has(Power.pair(from, aimed)) else "LMB  %s the %s, %d m" % ["Send everything on to" if Base.is_store(first.kind) and Base.is_store(tidy.ends[aimed].kind) else "Hang it on", TidyWords.store_name(tidy.ends[aimed]).to_lower(), metres]
 		else:
 			tone = CablePreview.ROSE
 			said = "Too far, %d m of %d" % [metres, roundi(TidyData.SPAN)] if why == "Those ends are too far apart" else why

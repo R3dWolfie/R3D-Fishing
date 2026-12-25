@@ -60,7 +60,10 @@ func _dug() -> int:
 	return n
 
 
+## Toys come wound up for a good while, unless the test says otherwise.
 func _row(id: int, kind: String, at: Vector3, data := {}, yaw := 0.0) -> Array:
+	if kind in TidyData.TOYS and not data.has("wound"):
+		data["wound"] = 9000.0
 	return [id, kind, Vector3i.ZERO, 0, at, yaw, data]
 
 
@@ -119,6 +122,8 @@ func _solo() -> void:
 	await _crab_work()
 	_cradle_work()
 	await _bed_work()
+	_evening()
+	Clock.now = Clock.DAY * 8.05
 	await _keep_making()
 	await _first_day()
 	await _signs()
@@ -132,10 +137,16 @@ func _solo() -> void:
 	_saved()
 	_asleep()
 	_fish()
+	_ways()
+	_home_farm()
+	_mill()
+	_thousand()
 	_from_chests()
 	await _fetching()
 	await _finding()
 	await _long_run()
+	_many_homes()
+	_worth()
 	await _windows()
 
 
@@ -222,30 +233,30 @@ func _placing() -> void:
 
 func _crab_work() -> void:
 	var b := world.base
+	Clock.now = Clock.DAY * 4.1
 	var node := _node("copper", Vector3(-20, -7, -60))
 	_load([_row(1, TidyData.CRAB, _beside(node), {"out": {}})])
 	var p := _piece(1)
-	var each: float = TidyData.WORK.copper.seconds
+	var each: float = TidyData.WORK.copper.seconds / TidyData.DIG_PACE
 	_run(each * 3.0 + 2.0)
-	check(_piece(1).data.out == {"copper_ore": 3}, "by itself one ore every %d s (%s)" % [each, _piece(1).data.out])
-	check(p.data.get("pace") == Tidy.Pace.SLOW and "Digs copper ore" in TidyWords.gatherer(_tidy(), p), "and says so: %s" % TidyWords.gatherer(_tidy(), p))
-	p.data["wound"] = TidyData.WOUND
+	check(_piece(1).data.out == {"copper_ore": 3}, "wound up, one ore every %.0f s (%s)" % [each, _piece(1).data.out])
+	check(p.data.get("pace") == Tidy.Pace.WOUND and TidyWords.gatherer(_tidy(), p) == "Digs copper ore, until evening", "and says so: %s" % TidyWords.gatherer(_tidy(), p))
+	# Run down it sleeps, and nothing happens.
+	p.data["wound"] = 0.0
 	p.data["out"] = {}
-	p.data["work"] = 0.0
-	_run(each * 2.0 + 1.0)
-	check(_piece(1).data.out == {"copper_ore": 3}, "wound up it digs half as fast again (%s)" % [_piece(1).data.out])
-	check("wound up" in TidyWords.gatherer(_tidy(), p), TidyWords.gatherer(_tidy(), p))
-	# Sparks from a jar within reach on the sea floor.
+	_run(each * 2.0 + 4.0)
+	check(_piece(1).data.out.is_empty() and p.data.pace == Tidy.Pace.ASLEEP and "Asleep. Wound up, it digs" in TidyWords.gatherer(_tidy(), p), "run down it sleeps: %s" % TidyWords.gatherer(_tidy(), p))
+	# Sparks from a jar within reach on the sea floor save the winding, and are no quicker.
 	var jar := p.pos + Vector3(1.8, 0, 1.6)
 	jar.y = world.ground_at(jar + Vector3.UP * 2.0)
-	_load([_row(1, TidyData.CRAB, _beside(node), {"out": {}}), _row(2, "spark_jar", jar, {"sparks": 180.0})])
-	for i in 72:
+	_load([_row(1, TidyData.CRAB, _beside(node), {"out": {}, "wound": 0.0}), _row(2, "spark_jar", jar, {"sparks": 180.0})])
+	for i in int(each * 3.0) + 3:
 		Clock.now += 1.0
 		b.power.step(1.0, Clock.now)
 		_tidy().tick(1.0)
 	p = _piece(1)
-	check(int(p.data.out.get("copper_ore", 0)) == 4 and p.data.get("pace") == Tidy.Pace.SPARKS, "on sparks twice as fast (%s, pace %s)" % [p.data.out, p.data.get("pace")])
-	check(float(_piece(2).data.sparks) < 115.0 and float(_piece(2).data.sparks) > 100.0, "for a spark a second (%.0f left of 180)" % float(_piece(2).data.sparks))
+	check(int(p.data.out.get("copper_ore", 0)) == 3 and p.data.get("pace") == Tidy.Pace.SPARKS, "on sparks it needs no winding and is no quicker (%s, pace %s)" % [p.data.out, p.data.get("pace")])
+	check(float(_piece(2).data.sparks) < 150.0 and float(_piece(2).data.sparks) > 135.0, "for half a spark a second (%.0f left of 180)" % float(_piece(2).data.sparks))
 	check("on sparks" in TidyWords.gatherer(_tidy(), p), TidyWords.gatherer(_tidy(), p))
 	_load([_row(1, TidyData.CRAB, _beside(node), {"out": {"copper_ore": 19}})])
 	_run(each * 4.0)
@@ -274,7 +285,7 @@ func _crab_work() -> void:
 	check(me().hands.prompt.begins_with("E  Take 7 stone"), "it says what's in the basket: %s" % me().hands.prompt.replace("\n", " / "))
 	await tap("interact")
 	await wait(0.3)
-	check(Save.count("stone") == 7 and _piece(1).data.out.is_empty() and float(_piece(1).data.get("wound", 0.0)) > TidyData.WOUND - 5.0, "E takes it all and winds the crab up (%d stone, %s)" % [Save.count("stone"), _piece(1).data])
+	check(Save.count("stone") == 7 and _piece(1).data.out.is_empty() and absf(float(_piece(1).data.get("wound", 0.0)) - Toys.until_evening()) < 5.0, "E takes it all and winds the crab up (%d stone, %s)" % [Save.count("stone"), _piece(1).data])
 	Save.pack = {"stone": Items.STACK * Save.slots()}
 	_piece(1).data["out"] = {"stone": 4}
 	await wait(0.2)
@@ -301,30 +312,61 @@ func _cradle_work() -> void:
 	check(_sum(_piece(1).data.out) == TidyData.BASKET[TidyData.CRADLE] and "full" in TidyWords.gatherer(_tidy(), _piece(1)), "and stops when it's full: %s" % TidyWords.gatherer(_tidy(), _piece(1)))
 
 
-## A crab beside a planter picks what's ripe and plants it again, and leaves the special ones.
+## The three toys at a bed: who does what, and what they leave to paws.
 func _bed_work() -> void:
+	Clock.now = Clock.DAY * 5.05
 	var at := PIER + Vector3(-0.6, -0.04, -2.0)
 	var plots: Array[Dictionary] = []
 	for i in 6:
-		plots.append(Garden.plant(["carrot", "carrot", "pea", "flax", "daisy", "pumpkin"][i], 3, 1.0 if i != 2 else 0.4, 0.95))
+		plots.append(Garden.plant(["carrot", "carrot", "pea", "flax", "daisy", "pumpkin"][i], 3, 1.0 if i != 2 else 0.4, 0.8 if i != 1 else 0.95))
 	plots[4]["crossed"] = true
 	plots[5]["giant"] = 4
 	plots[3]["weed"] = true
 	_load([_row(1, "planter", at, {"plots": plots, "moisture": 0.6, "rich": 0})])
-	var beside := at + Vector3(0, 0, 1.02)
+	var beside := at + Vector3(0, 0, 0.5 + ToyWays.AWAY)
 	check(world.base.why_not(TidyData.CRAB, Vector3i.ZERO, 0, beside, PI) == "", "a crab goes beside a planter, also on a floor (%s)" % world.base.why_not(TidyData.CRAB, Vector3i.ZERO, 0, beside, PI))
-	world.base._add(2, TidyData.CRAB, Vector3i.ZERO, 0, beside, PI, {"out": {}}, false)
+	world.base._add(2, TidyData.CRAB, Vector3i.ZERO, 0, beside, PI, {"out": {}, "wound": 9000.0}, false)
 	_tidy().fresh()
-	check(_tidy().bed_of(_piece(2)) == _piece(1) and world.base.why_not(TidyData.CRAB, Vector3i.ZERO, 0, at - Vector3(0, 0, 1.02)) == "Another crab works here already", "one crab to a bed")
-	_run(32.0)
+	check(_tidy().bed_of(_piece(2)) == _piece(1) and world.base.why_not(TidyData.CRAB, Vector3i.ZERO, 0, at - Vector3(0, 0, 1.2)) == "Another crab works here already", "one crab to a bed (%s)" % world.base.why_not(TidyData.CRAB, Vector3i.ZERO, 0, at - Vector3(0, 0, 1.2)))
+	_run(1.0)
+	check(_piece(1).data.plots[0].has("crop") and _tidy().work.jobs.has(2), "it walks there before anything comes off")
+	_run(20.0)
+	check(int(_piece(2).data.out.get("weed", 0)) == 1 and _piece(1).data.plots.filter(func(plot: Dictionary) -> bool: return plot.has("crop")).size() == 5, "it takes its time with plants, weeds go at once (%s)" % [_piece(2).data.out])
+	_run(Toys.PICK + 10.0)
 	var out: Dictionary = _piece(2).data.out
 	plots.assign(_piece(1).data.plots)
-	check(int(out.get("carrot", 0)) >= 8 and int(out.get("fibre", 0)) >= 6 and int(out.get("weed", 0)) == 1, "it picks carrots and flax and pulls the weed (%s)" % [out])
-	check(plots[0].get("crop") == "carrot" and float(plots[0].grown) < 0.1 and plots[3].get("crop") == "flax", "and plants the same again")
+	check(int(out.get("carrot", 0)) >= 3 and int(out.get("fibre", 0)) >= 3 and int(out.get("weed", 0)) == 1, "it picks carrots and flax and pulls the weed (%s)" % [out])
+	check(plots[1].get("crop") == "carrot" and Garden.stars(plots[1]) == 3, "a carrot with three stars is left for paws")
+	check(not plots[0].has("crop") and plots[0].get("was") == "carrot" and plots[0].get("firm", false), "planting isn't its job: the place remembers what stood there (%s)" % [plots[0]])
 	check(float(plots[2].grown) < 1.0 and plots[4].get("crossed", false) and plots[5].has("giant"), "what isn't ripe stays, and so do a new flower and a giant pumpkin")
 	_piece(2).data["out"] = {}
-	check("Tends the planter" in TidyWords.gatherer(_tidy(), _piece(2)), TidyWords.gatherer(_tidy(), _piece(2)))
+	check(TidyWords.gatherer(_tidy(), _piece(2)) == "Picks what's ripe, one by one, until evening", TidyWords.gatherer(_tidy(), _piece(2)))
+	# The mole at the same bed: the same again, with seeds from its tub.
+	var tub := at + Vector3(0.2, 0, -1.0)
+	check(world.base.why_not(TidyData.MOLE, Vector3i.ZERO, 0, tub) == "", "a mole goes there too (%s)" % world.base.why_not(TidyData.MOLE, Vector3i.ZERO, 0, tub))
+	world.base._add(3, TidyData.MOLE, Vector3i.ZERO, 0, tub, 0.0, {"out": {}, "wound": 9000.0}, false)
+	_run(10.0)
+	check(not _piece(1).data.plots[0].has("crop") and TidyWords.gatherer(_tidy(), _piece(3)) == "No carrot seeds", "without seeds it says what's missing: %s" % TidyWords.gatherer(_tidy(), _piece(3)))
+	_piece(3).data["seeds"] = {"seed_carrot": 2, "seed_flax": 1, "seed_tomato": 3}
+	_run(40.0)
+	plots.assign(_piece(1).data.plots)
+	check(plots[0].get("crop") == "carrot" and plots[3].get("crop") == "flax" and not plots[0].get("firm", false) and _piece(3).data.seeds == {"seed_carrot": 1, "seed_tomato": 3}, "it plants what stood there and nothing else (%s, left %s)" % [[plots[0].get("crop"), plots[3].get("crop")], _piece(3).data.seeds])
+	check(plots[0].get("toy", false) and not plots[1].get("toy", false), "and what it planted is marked")
+	plots[0]["grown"] = 1.0
+	plots[0]["care"] = 1.0
+	plots[0]["care_time"] = 1.0
+	plots[1]["grown"] = 1.0
+	check(Garden.stars(plots[0]) == Toys.STARS and Garden.stars({"care": 1.0, "care_time": 1.0}) == 3, "two stars at best, paws can have three")
+	# The crab hands the seeds it picks to the mole beside it.
+	_piece(3).data["seeds"] = {}
+	_piece(2).data["out"] = {}
+	_run(8.0)
+	check(int(_piece(3).data.seeds.get("seed_carrot", 0)) + int(_piece(1).data.plots[0].has("crop")) == 1 and not _piece(2).data.out.has("seed_carrot"), "the crab gives its seed to the mole (%s, %s)" % [_piece(3).data.seeds, _piece(2).data.out])
+	await _snail_work(at)
+	await _one_bed()
+	_no_new_plants(at)
 	# Planted trees: fruit when it's ripe, wood from a pine that stays standing.
+	Clock.now = Clock.DAY * 6.05
 	var soil := Vector3(-12.0, 0, 6.0)
 	soil.y = world.terrain.height(soil.x, soil.z)
 	var near := soil + Vector3(0.85, 0, 0)
@@ -336,21 +378,186 @@ func _bed_work() -> void:
 	_load([_row(1, "duck_house", at, {"pets": [], "hatching": [], "eggs": 4, "dawn": 1}), _row(2, TidyData.CRAB, at + Vector3(0, 0, 1.9), {"out": {}})])
 	_run(16.0)
 	check(int(_piece(2).data.out.get("egg", 0)) == 3 and int(_piece(1).data.eggs) == 1, "beside a duck house it collects eggs (%s, %s)" % [_piece(2).data.out, TidyWords.gatherer(_tidy(), _piece(2))])
+	await _by_paw(at)
+
+
+func _snail_work(at: Vector3) -> void:
+	var dry: Array[Dictionary] = []
+	for i in 6:
+		dry.append(Garden.plant("tomato", 1, 0.3, 0.2))
+	Clock.now = Clock.DAY * 5.1
+	_load([_row(1, "planter", at, {"plots": dry, "moisture": 0.35, "rich": 0}), _row(2, TidyData.SNAIL, at + Vector3(0, 0, 1.05), {"out": {}}, PI / 2)])
+	_run(20.0)
+	check(is_equal_approx(float(_piece(1).data.moisture), 0.35) and "No water" in TidyWords.gatherer(_tidy(), _piece(2)), "without water it says so: %s" % TidyWords.gatherer(_tidy(), _piece(2)))
+	_load([_row(1, "planter", at, {"plots": dry, "moisture": 0.2, "rich": 0}), _row(2, TidyData.SNAIL, at + Vector3(0, 0, 1.05), {"out": {}}, PI / 2), _row(3, "barrel", at + Vector3(4, 0, 0), {"water": 5})])
+	_run(60.0)
+	var span := Garden.liking(Items.CROPS.tomato)
+	var wet: float = _piece(1).data.moisture
+	check(wet > span.x and wet < span.y, "it waters as tomatoes like it (%.2f, between %.2f and %.2f)" % [wet, span.x, span.y])
+	check(int(_piece(3).data.water) == 3, "one fill of the barrel is four showers (%d left of 5)" % int(_piece(3).data.water))
+	check(_piece(1).data.plots.all(func(plot: Dictionary) -> bool: return plot.get("toy", false)), "nobody else watered today: it counts as looked after by a toy")
+	Toys.by_paw(_piece(1))
+	check(not _piece(1).data.plots.any(func(plot: Dictionary) -> bool: return plot.get("toy", false)), "a can of water by paw makes them somebody's own again")
+	_piece(1).data["moisture"] = 0.3
+	_run(40.0)
+	check(float(_piece(1).data.moisture) > 0.4 and not _piece(1).data.plots.any(func(plot: Dictionary) -> bool: return plot.get("toy", false)), "and that holds for the rest of the day, snail or not")
+	_piece(1).data["paw_day"] = 0
+	_piece(1).data["moisture"] = 0.3
+	_run(20.0)
+	check(_piece(1).data.plots[0].get("toy", false), "the next day without a can it counts as a toy's again")
+	# A plant of somebody's own that still waits for its name is left to them.
+	var ripe := {"crop": "tomato", "grown": 1.0, "care": 0.6, "care_time": 1.0, "rev": 1}
+	Toys.nameless = ["tomato"]
+	check(not Toys.may_pick(ripe) and Toys.may_pick(ripe.merged({"crop": "carrot"}, true)), "the crab leaves a plant that still wants a name")
+	Toys.nameless = []
+	check(Toys.may_pick(ripe), "and picks it once it has one")
+	_piece(3).data["water"] = 0
+	_piece(2).data["drops"] = 0
+	check(TidyWords.gatherer(_tidy(), _piece(2)) == "The rain barrel is empty", TidyWords.gatherer(_tidy(), _piece(2)))
+
+
+## One of each looks after one bed, and six in a home are enough.
+func _one_bed() -> void:
+	Clock.now = Clock.DAY * 5.1
+	var here := Vector3(-18.0, 0, 8.0)
+	var rows: Array = []
+	for i in 3:
+		var at := here + Vector3(0, 0, i * 2.4)
+		at.y = world.terrain.height(at.x, at.z)
+		var plots: Array[Dictionary] = []
+		for n in 6:
+			plots.append(Garden.plant("carrot", 1, 1.0, 0.7))
+		rows.append(_row(i + 1, "planter", at, {"plots": plots, "moisture": 0.5, "rich": 0}))
+	var middle := here + Vector3(0, 0, 1.2)
+	middle.y = world.terrain.height(middle.x, middle.z)
+	rows.append(_row(10, TidyData.CRAB, middle, {"out": {}}))
+	_load(rows)
+	_tidy().fresh()
+	check(_tidy().beds_of(_piece(10)).size() == 1, "between two beds a crab looks after one (%d)" % _tidy().beds_of(_piece(10)).size())
+	_run(70.0)
+	var left := [0, 0, 0]
+	for i in 3:
+		left[i] = _piece(i + 1).data.plots.filter(func(plot: Dictionary) -> bool: return plot.has("crop")).size()
+	check(mini(left[0], left[1]) < 6 and maxi(left[0], left[1]) == 6 and left[2] == 6, "and not after the others (%s, %d in its basket)" % [left, _sum(_piece(10).data.out)])
+	for i in 5:
+		var at := here + Vector3(4.0 + i * 3.2, 0, 0)
+		at.y = world.terrain.height(at.x, at.z)
+		world.base._add(20 + i, TidyData.CRAB, Vector3i.ZERO, 0, at, 0.0, {"out": {}, "wound": 9000.0}, false)
+	_tidy().fresh()
+	var spot := here + Vector3(1.7, 0, 0)
+	spot.y = world.terrain.height(spot.x, spot.z)
+	check(world.base.why_not(TidyData.MOLE, Vector3i.ZERO, 0, spot) == "Six toys are enough for one home", "a seventh is one too many (%s)" % world.base.why_not(TidyData.MOLE, Vector3i.ZERO, 0, spot))
+	world.base._remove(24)
+	check(world.base.why_not(TidyData.MOLE, Vector3i.ZERO, 0, spot) == "", "the sixth isn't (%s)" % world.base.why_not(TidyData.MOLE, Vector3i.ZERO, 0, spot))
+
+
+## Flowers side by side cross where paws planted them, and never where a toy did.
+func _no_new_plants(at: Vector3) -> void:
+	for toy: bool in [false, true]:
+		var got := 0
+		for turn in 60:
+			var plots: Array[Dictionary] = []
+			for i in 6:
+				plots.append(Garden.empty())
+			plots[0] = Garden.plant("daisy", 1, 1.0, 0.9)
+			plots[1] = Garden.plant("poppy", 1, 1.0, 0.9)
+			if toy:
+				plots[1]["toy"] = true
+			_load([_row(1, "planter", at, {"plots": plots, "moisture": 0.5, "rich": 0})])
+			Garden._pair(_piece(1), 0, 1, turn)
+			got += int(_piece(1).data.plots.any(func(plot: Dictionary) -> bool: return plot.get("crossed", false)))
+		check(got == 0 if toy else got > 8, "%s: %d new flowers in 60 tries" % ["planted by a toy" if toy else "planted by paw", got])
+
+
+## All of it through the player's own eyes and keys.
+func _by_paw(at: Vector3) -> void:
+	Clock.now = Clock.DAY * 7.05
+	var plots: Array[Dictionary] = []
+	for i in 6:
+		plots.append(Garden.plant("carrot", 1, 0.5, 0.4))
+	plots[0] = Garden.empty(1)
+	plots[0]["was"] = "carrot"
 	_load([_row(1, "planter", at, {"plots": plots, "moisture": 0.6, "rich": 0})])
-	# With the paws: look at the bed, click.
 	me().teleport(at + Vector3(0.2, 0, 2.6))
-	Save.hotbar = ["rod", "piece:windup_crab", "", "", "", "", "", "", ""]
+	Save.pack = {"piece:windup_crab": 1, "piece:windup_mole": 1, "piece:windup_snail": 1, "seed_carrot": 3}
+	Save.hotbar = ["rod", "piece:windup_crab", "piece:windup_mole", "piece:windup_snail", "seed_carrot", "", "", "", ""]
 	Save.hot = 0
 	await wait(0.3)
-	await tap("slot2")
-	face(at + Vector3.UP * 0.4)
+	var spots := {"slot2": Vector3(0.7, 0.4, 0.3), "slot3": Vector3(-0.6, 0.4, 0.3), "slot4": Vector3(0.0, 0.4, 0.2)}
+	for key: String in spots:
+		if key == "slot4":
+			me().teleport(at + Vector3(0.2, 0, -2.4))
+			await wait(0.2)
+		await tap(key)
+		face(at + (spots[key] as Vector3) * Vector3(1, 1, 1 if key != "slot4" else -1))
+		await wait(0.3)
+		check(me().hands.builder.why == "", "%s: aimed at the bed it fits (%s), it says: %s" % [me().hands.builder.kind, me().hands.builder.why, me().hands.prompt])
+		await tap("reel")
+		await wait(0.3)
+	_tidy().fresh()
+	var toys := {}
+	for p: Base.Piece in world.base.pieces.values():
+		if p.kind in TidyData.TOYS:
+			toys[p.kind] = p
+	check(toys.size() == 3 and _tidy()._beds.size() == 3, "one click each and all three look after the bed (%s)" % [toys.keys()])
+	if toys.size() < 3:
+		return
+	check(toys.values().all(func(p: Base.Piece) -> bool: return absf(float(p.data.wound) - Toys.until_evening()) < 5.0), "and come wound up until evening")
+	var mole: Base.Piece = toys[TidyData.MOLE]
+	me().teleport(mole.pos + (mole.pos - at).normalized() * 1.9 + Vector3.UP * 0.1)
+	await tap("slot5")
+	face(mole.pos + Vector3.UP * 0.4)
 	await wait(0.3)
-	check(me().hands.builder.why == "", "aimed at a bed it fits (%s)" % me().hands.builder.why)
+	check("Give it 3 carrot seeds" in me().hands.prompt, "seeds in your paws, a mole in front of you: %s" % me().hands.prompt.replace("\n", " / "))
 	await tap("reel")
 	await wait(0.3)
-	_tidy().fresh()
-	check(_tidy()._beds.size() == 1, "one click and it tends the bed")
+	check(_sum(mole.data.get("seeds", {})) + int(_piece(1).data.plots[0].has("crop")) == 3 and Save.count("seed_carrot") == 0, "one click and they're in its tub (%s, %s)" % [mole.data.get("seeds"), Save.pack])
 	await tap("slot1")
+	await wait(0.2)
+	check("Pat it" in me().hands.prompt, "wound up it wants a pat: %s" % me().hands.prompt.replace("\n", " / "))
+	await tap("interact")
+	mole.data["wound"] = 0.0
+	await wait(0.2)
+	check("Wind it up" in me().hands.prompt, "run down it wants winding: %s" % me().hands.prompt.replace("\n", " / "))
+	await tap("interact")
+	await wait(0.3)
+	check(Toys.wound(mole) and mole.data.get("by") == Save.player_name, "one press winds it up, and it knows who did (%s)" % mole.data.get("by"))
+	for odd: Dictionary in [{}, {"item": "stone", "n": 2}, {"item": "seed_carrot", "n": -2}, {"item": "seed_carrot", "n": 400}, {"item": 5, "n": "x"}, {"item": "no_seed", "n": 1}]:
+		world.base.ask(mole.id, "toy_seeds", odd)
+	await wait(0.2)
+	check(_sum(mole.data.get("seeds", {})) <= 3 and mole.data.seeds.keys().all(func(id: String) -> bool: return Toys.is_seed(id)), "nonsense in its tub is refused (%s)" % [mole.data.seeds])
+	# Taken down, it gives back what was in it.
+	mole.data["seeds"] = {"seed_pea": 4}
+	mole.data["out"] = {}
+	Save.pack = {}
+	world.base.take_down(mole.id)
+	await wait(0.3)
+	check(Save.count("seed_pea") == 4 and _piece(mole.id) == null, "taken down, its seeds come along (%s)" % [Save.pack])
+
+
+## In the evening they run down, in the morning somebody winds them up. Sleep doesn't make them work.
+func _evening() -> void:
+	var node := _node("copper", Vector3(-20, -7, -60))
+	Clock.now = Clock.DAY * 5.0 + Clock.DAY * (Clock.NIGHT_AT - 0.01)
+	_load([_row(1, TidyData.CRAB, _beside(node), {"out": {}})])
+	_run(4.0)
+	var p := _piece(1)
+	check(p.data.pace == Tidy.Pace.WOUND, "before evening it's awake")
+	_run(12.0)
+	check(Clock.is_night() and not Toys.wound(p) and p.data.pace == Tidy.Pace.ASLEEP and "Asleep" in TidyWords.gatherer(_tidy(), p), "at dusk it runs down: %s" % TidyWords.gatherer(_tidy(), p))
+	p.data["out"] = {}
+	_tidy()._wind(p, me())
+	_run(30.0)
+	check(p.data.out.is_empty() and TidyWords.gatherer(_tidy(), p) == "Asleep until morning, wound up", "wound up at night it sleeps on: %s" % TidyWords.gatherer(_tidy(), p))
+	var before := _dug()
+	_tidy().fast_forward(200.0)
+	check(_dug() == before, "a night's sleep brings nothing")
+	Clock.now = Clock.DAY * 6.0 + 5.0
+	_run(60.0)
+	check(p.data.pace == Tidy.Pace.WOUND and _dug() > before, "in the morning it gets up and works (%d dug)" % (_dug() - before))
+	Clock.now = Clock.DAY * 6.0 + Clock.DAY * (Clock.NIGHT_AT - 0.005)
+	_run(12.0)
+	check(not Toys.wound(p), "until that evening, and no longer")
 
 
 ## A kiln with a sign keeps going from the chests around until there's enough.
@@ -734,7 +941,7 @@ func _full_chest() -> void:
 	_village({3: full, 6: full})
 	var before := _all()
 	_run(40.0)
-	check(_all() == before + _dug() and _sum(_piece(1).data.out) >= 6, "the right chest is full: the crab keeps its ore (%s)" % [_piece(1).data.out])
+	check(_all() == before + _dug() and _tidy().shells.values().filter(func(s: Tidy.Shell) -> bool: return s.waits and s.path[-1] == 3).size() == 1, "the right chest is full: one basket waits there, the rest stays with the crab (%d of %d, %s)" % [_all(), before + _dug(), _piece(1).data.out])
 	check("is full" in TidyWords.gatherer(_tidy(), _piece(1)), "and says so: %s" % TidyWords.gatherer(_tidy(), _piece(1)))
 	# Filled by hand while a shell is on its way.
 	_village()
@@ -816,8 +1023,8 @@ func _asleep() -> void:
 	_village()
 	var before := _all()
 	_tidy().fast_forward(300.0)
-	check(_all() == before + _dug() and _dug() >= 3, "a night's sleep: %d ore more, nothing lost" % _dug())
-	check(int(_piece(3).data.items.get("copper_ore", 0)) >= 9 and _piece(5).data.items == {"seed_pea": 4}, "and you wake up to tidy chests (%s)" % [_piece(3).data.items])
+	check(_all() == before and _dug() == 0, "a night's sleep: nothing dug, nothing lost (%d of %d)" % [_all(), before])
+	check(int(_piece(3).data.items.get("copper_ore", 0)) == 6 and _piece(5).data.items == {"seed_pea": 4}, "and you wake up to tidy chests (%s)" % [_piece(3).data.items])
 
 
 func _fish() -> void:
@@ -843,6 +1050,259 @@ func _fish() -> void:
 	_piece(1).data["fish"] = fish.duplicate(true)
 	_run(20.0)
 	check(_piece(1).data.fish.size() == 3 and _piece(2).data.fish.size() == Tidy.FISH_ROOM, "a full barrel makes the trap wait")
+
+
+## From the first end to the second: a box sends everything on. And where things settle by themselves.
+func _ways() -> void:
+	Clock.now = Clock.DAY * 9.05
+	var at := Vector3(-18.0, 0, 8.0)
+	var spots: Array[Vector3] = []
+	for i in 5:
+		var to := at + Vector3((i % 3) * 3.0, 0, (i / 3) * 3.0)
+		to.y = world.terrain.height(to.x, to.z)
+		spots.append(to)
+	var way := func(ids: Array, there: Array) -> Dictionary:
+		var out := {"line_links": PackedInt32Array(ids), "line_ways": {}}
+		for i in ids.size():
+			out.line_ways[ids[i]] = there[i]
+		return out
+	_load([_row(1, "chest", spots[0], {"items": {"tomato": 14, "wood": 3}}.merged(way.call([2], [1]))), _row(2, "chest", spots[1], {"items": {}})])
+	_run(30.0)
+	check(_piece(1).data.items.is_empty() and _piece(2).data.items == {"tomato": 14, "wood": 3}, "a line from a box to a box takes everything along (%s)" % [_piece(2).data.items])
+	_load([_row(1, "chest", spots[0], {"items": {"tomato": 14}}.merged(way.call([2], [-1]))), _row(2, "chest", spots[1], {"items": {"wood": 5}})])
+	_run(30.0)
+	check(_piece(1).data.items == {"tomato": 14, "wood": 5}, "clicked the other way round it goes the other way (%s)" % [_piece(1).data.items])
+	_load([_row(1, "chest", spots[0], {"items": {"tomato": 4}}.merged(_links([2]))), _row(2, "chest", spots[1], {"items": {}})])
+	_run(30.0)
+	check(_piece(1).data.items == {"tomato": 4}, "lines of old worlds carry what they always did (%s)" % [_piece(1).data.items])
+	_load([_row(1, "chest", spots[0], {"items": {"tomato": 4}}.merged(way.call([2, 3], [1, -1]))), _row(2, "chest", spots[1], {"items": {}}.merged(way.call([3], [1]))), _row(3, "chest", spots[2], {"items": {}})])
+	_run(60.0)
+	check(_sum(_piece(1).data.items) + _sum(_piece(2).data.items) + _sum(_piece(3).data.items) == 4 and _tidy().shells.is_empty(), "in a circle nothing runs round for ever")
+	# A post with two lines out: whoever has some gets more, anything new goes where there's most room.
+	_village({3: {"wants": ""}, 4: {"items": {"copper_ore": 1, "stone": 2}}, 5: {"wants": ""}, 6: {"wants": "", "items": {"glass": 90}}})
+	for id: int in [3, 5, 6]:
+		_piece(id).data.erase("wants")
+	_piece(1).data["out"] = {"copper_ore": 6, "seed_pea": 5}
+	_tidy().invalidate()
+	_run(40.0)
+	check(int(_piece(4).data.items.get("copper_ore", 0)) >= 7, "ore goes to the chest that has some (%s)" % [_piece(4).data.items])
+	check(int(_piece(3).data.items.get("seed_pea", 0)) == 5 or int(_piece(5).data.items.get("seed_pea", 0)) == 5, "seeds to an empty one (%s, %s)" % [_piece(3).data.items, _piece(5).data.items])
+
+
+## A whole bed for a day: snail, mole and crab, one chest for both, and nobody touches a thing.
+func _home_farm() -> void:
+	Clock.now = Clock.DAY * 10.03
+	var at := Vector3(-18.0, 0, 8.0)
+	var spot := func(x: float, z: float) -> Vector3: return Vector3(at.x + x, world.terrain.height(at.x + x, at.z + z), at.z + z)
+	var plots: Array[Dictionary] = []
+	for i in 6:
+		plots.append(Garden.plant(["carrot", "radish", "carrot", "radish", "carrot", "radish"][i], 1, 0.3 + 0.1 * i, 0.2))
+	_load([
+		_row(1, "planter", spot.call(0, 0), {"plots": plots, "moisture": 0.4, "rich": 0}),
+		_row(2, TidyData.CRAB, spot.call(0.35, 1.2), {"out": {}, "wound": Toys.until_evening()}.merged({"line_links": PackedInt32Array([5]), "line_ways": {5: 1}}), PI),
+		_row(3, TidyData.MOLE, spot.call(-1.4, 0), {"out": {}, "wound": Toys.until_evening(), "seeds": {}}.merged({"line_links": PackedInt32Array([5]), "line_ways": {5: -1}}), PI / 2),
+		_row(4, TidyData.SNAIL, spot.call(0, -1.05), {"out": {}, "wound": Toys.until_evening()}, PI / 2),
+		_row(5, "chest", spot.call(2.6, 0.6), {"items": {"seed_carrot": 6, "seed_radish": 6}}),
+		_row(6, "barrel", spot.call(-2.2, -2.2), {"water": 12})])
+	Save.pack = {}
+	_tidy().made.clear()
+	_tidy().used.clear()
+	var began := _all_and_seeds()
+	var picked := 0
+	while not Clock.is_night():
+		Clock.now += 1.0
+		_tidy().tick(1.0)
+		if int(Clock.now) % 2 == 0:
+			world.base._run(2.0, false)
+	_run(3.0)
+	picked = int(_tidy().made.get("carrot", 0)) + int(_tidy().made.get("radish", 0))
+	var chest: Dictionary = _piece(5).data.items
+	var moisture: float = _piece(1).data.moisture
+	print("NOTE  a day of one bed alone: picked %s, planted %s, in the chest %s, damp %.2f, water left %d" % [_tidy().made, _tidy().used, chest, moisture, int(_piece(6).data.water)])
+	check(picked >= 6 and _sum(_tidy().used) >= 3, "by itself it was picked and planted again all day")
+	check(int(chest.get("carrot", 0)) + int(chest.get("radish", 0)) >= 6, "and the harvest is in the chest (%s)" % [chest])
+	var free: int = 6 - _piece(1).data.plots.filter(func(plot: Dictionary) -> bool: return plot.has("crop")).size()
+	check(free <= 1, "every place is planted again, but for what the crab picked last thing (%d free)" % free)
+	check(moisture > 0.3, "and damp (%.2f)" % moisture)
+	check(_all_and_seeds() == began + _sum(_tidy().made) - _sum(_tidy().used), "nothing lost, nothing doubled (%d of %d)" % [_all_and_seeds(), began + _sum(_tidy().made) - _sum(_tidy().used)])
+	for id: int in [2, 3, 4]:
+		check(_piece(id).data.pace == Tidy.Pace.ASLEEP, "%s is asleep in the evening" % _piece(id).kind)
+
+
+## Also what's in a mole's tub and in a mill.
+func _all_and_seeds() -> int:
+	var n := _all(false)
+	for p: Base.Piece in world.base.pieces.values():
+		n += _sum(p.data.get("seeds", {}))
+		var m: Dictionary = p.data.get("mill", {})
+		n += int(m.get("wheat", 0)) + int(m.get("flour", 0))
+	return n
+
+
+func _where() -> String:
+	var out := []
+	for p: Base.Piece in world.base.pieces.values():
+		for part: String in ["items", "out", "seeds"]:
+			if not p.data.get(part, {}).is_empty():
+				out.append("%d %s %s" % [p.id, part, p.data[part]])
+	for s: Tidy.Shell in _tidy().shells.values():
+		out.append("shell %s %s" % [s.items, s.path])
+	return "%s, waiting %s" % [out, _tidy().loose]
+
+
+## A line brings wheat to the mill and takes flour home, and never turns the stone. Anything with
+## the common face of src/trade/works.gd is served the same way.
+class Pot extends Works.Face:
+	func accepts(p: Base.Piece, item: String) -> int:
+		return 3 - Tidy.held(p.data.get("in", {})) if item == "tomato" else 0
+
+	func put(p: Base.Piece, item: String, n: int) -> int:
+		var inside: Dictionary = p.data.get_or_add("in", {})
+		inside[item] = int(inside.get(item, 0)) + n
+		return n
+
+
+func _mill() -> void:
+	var table := PIER + Vector3(0.0, -0.04, -2.2)
+	_load([
+		_row(1, "table", table, {}),
+		_row(2, SparkMill.KIND, table + Vector3.UP * Base.top_of(_table(table)), {}.merged(_links([3]))),
+		_row(3, "chest", PIER + Vector3(2.6, -0.04, -2.2), {"items": {"wheat": 14, "stone": 3}})])
+	_run(30.0)
+	check(int(BakeRules.mill(_piece(2)).get("wheat", 0)) == SparkMill.HOPPER and int(_piece(3).data.items.get("wheat", 0)) == 4, "a line fills the mill's hopper and no more (%s, %s)" % [BakeRules.mill(_piece(2)), _piece(3).data.items])
+	check(int(BakeRules.mill(_piece(2)).get("flour", 0)) == 0 and int(_piece(3).data.items.get("flour", 0)) == 0, "turning the stone is left to paws")
+	_piece(2).data.mill["flour"] = 6
+	_piece(2).data.mill["wheat"] = 4
+	_run(30.0)
+	check(int(_piece(3).data.items.get("flour", 0)) == 6 and int(BakeRules.mill(_piece(2)).get("wheat", 0)) == 8, "the flour rides home and wheat comes after it (%s, %s)" % [_piece(3).data.items, BakeRules.mill(_piece(2))])
+	Works.join("solder_bench", Pot.new())            # a stand-in for the pots of src/trade
+	_load([_row(1, "solder_bench", PIER + Vector3(0, -0.04, -2.2), {"out": {"glass": 2}}.merged(_links([2]))), _row(2, "chest", PIER + Vector3(2.6, -0.04, -2.2), {"items": {"tomato": 9}})])
+	_run(30.0)
+	check(_piece(1).data.get("in") == {"tomato": 3} and int(_piece(2).data.items.get("tomato", 0)) == 6 and int(_piece(2).data.items.get("glass", 0)) == 2, "any machine with the common face gets what it takes and gives what's done (%s, %s)" % [_piece(1).data, _piece(2).data.items])
+	Works._faces.erase("solder_bench")
+
+
+func _table(at: Vector3) -> Base.Piece:
+	var p := Base.Piece.new()
+	p.kind = "table"
+	p.pos = at
+	return p
+
+
+## Whatever happens in whatever order: lines hung and taken down, chests filled, emptied and removed,
+## toys wound up, moles fed, the world saved and loaded. Every single thing is counted each turn.
+func _thousand() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	Clock.now = Clock.DAY * 12.02
+	var at := Vector3(-18.0, 0, 8.0)
+	var rows: Array = []
+	var id := 1
+	var spot := func(x: float, z: float) -> Vector3: return Vector3(at.x + x, world.terrain.height(at.x + x, at.z + z), at.z + z)
+	for i in 3:
+		var plots: Array[Dictionary] = []
+		for n in 6:
+			plots.append(Garden.plant(["carrot", "radish", "tomato", "pea"][(i + n) % 4], 1, rng.randf_range(0.5, 1.0), 0.5))
+		rows.append(_row(id, "planter", spot.call(0, i * 3.4), {"plots": plots, "moisture": 0.5, "rich": 0}))
+		rows.append(_row(id + 1, TidyData.CRAB, spot.call(0.35, i * 3.4 + 1.2), {"out": {}}, PI))
+		rows.append(_row(id + 2, TidyData.MOLE, spot.call(-1.4, i * 3.4), {"out": {}, "seeds": {"seed_carrot": 2}}, PI / 2))
+		rows.append(_row(id + 3, "chest", spot.call(3.0, i * 3.4), {"items": {"seed_pea": 4, "seed_tomato": 3, "wood": 6}}))
+		rows.append(_row(id + 4, "chest", spot.call(5.0, i * 3.4), {"items": {"stone": 9}}))
+		rows.append(_row(id + 5, TidyData.POST, spot.call(4.0, i * 3.4 + 1.6), {}))
+		id += 6
+	rows.append(_row(id, SparkMill.KIND, spot.call(7.0, 0), {}))
+	rows.append(_row(id + 1, "barrel", spot.call(-3.0, -3.0), {"water": 20}))
+	_load(rows)
+	Save.pack = {}
+	me().teleport(spot.call(2.0, 3.4) + Vector3.UP * 0.2)
+	_tidy().made.clear()
+	_tidy().used.clear()
+	var count := _all_and_seeds() + _sum(Save.pack)
+	var added := 0
+	var next := 100
+	var through := 0
+	var done := {}
+	var wrong := ""
+	for turn in 1000:
+		var ends := _tidy().ends.keys()
+		var any: Base.Piece = _piece(ends[rng.randi() % ends.size()]) if not ends.is_empty() else null
+		var what: String = ["run", "run", "run", "run", "line", "line", "add", "take", "wind", "remove", "ripen", "save", "feed", "sleep", "sign"][rng.randi() % 15]
+		done[what] = int(done.get(what, 0)) + 1
+		match what:
+			"run":
+				_run(rng.randf_range(1.0, 14.0))
+			"line":
+				var other: Base.Piece = _piece(ends[rng.randi() % ends.size()])
+				if any == null or other == null or any == other or not Tidy.span_ok(any, other):
+					continue
+				var line := Power.pair(any.id, other.id)
+				var first := _piece(line.x)
+				var links: PackedInt32Array = first.data.get("line_links", PackedInt32Array())
+				if links.has(line.y):
+					links.remove_at(links.find(line.y))
+				else:
+					links.append(line.y)
+					first.data.get_or_add("line_ways", {})[line.y] = 1 if rng.randf() < 0.5 else -1
+				first.data["line_links"] = links
+				_tidy().invalidate()
+			"add":
+				if any != null and Base.is_store(any.kind):
+					var item: String = ["wheat", "seed_carrot", "seed_radish", "tomato", "stone", "wood", "glass"][rng.randi() % 7]
+					var n := int(PackOrder.fit(any.data.items, {item: rng.randi_range(1, 400)}, Base.CHEST_SLOTS).get(item, 0))
+					any.data.items[item] = int(any.data.items.get(item, 0)) + n
+					added += n
+			"take":
+				if any != null and Base.is_store(any.kind) and not any.data.items.is_empty():
+					var item: String = any.data.items.keys()[0]
+					added -= int(any.data.items[item])
+					any.data.items.erase(item)
+			"wind":
+				for p: Base.Piece in _tidy().gatherers.values():
+					_tidy()._wind(p, me())
+			"remove":
+				if any != null and any.kind in ["chest", TidyData.POST] and _tidy().ends.size() > 9:
+					added -= _sum(any.data.get("items", {}))          # what lies in it goes with whoever takes it down
+					world.base._remove(any.id)
+				else:
+					world.base._add(next, "chest", Vector3i.ZERO, 0, spot.call(rng.randf_range(2.0, 8.0), rng.randf_range(-1.0, 8.0)), 0.0, {"items": {}}, false)
+					next += 1
+			"ripen":
+				for p: Base.Piece in world.base.pieces.values():
+					if Garden.bed(p.kind):
+						for plot: Dictionary in p.data.plots:
+							if plot.has("crop"):
+								plot.grown = 1.0
+			"save":
+				if turn % 5 == 0:
+					added += _sum(_tidy().made) - _sum(_tidy().used)      # the counting begins anew
+					through += _sum(_tidy().made) + _sum(_tidy().used)
+					world.save_world()
+					world.load_world()
+			"feed":
+				for p: Base.Piece in _tidy().gatherers.values():
+					if p.kind == TidyData.MOLE and _tidy()._feed(p, {"item": "seed_pea", "n": 2}) == "":
+						added += 2
+			"sleep":
+				if Clock.is_night():
+					Clock.now = Clock.DAY * (floorf(Clock.now / Clock.DAY) + 1.04)
+					_tidy().fast_forward(200.0)
+			"sign":
+				if any != null and Base.is_store(any.kind):
+					any.data["wants"] = ["", "kind:2", "kind:3", "stone"][rng.randi() % 4]
+					if any.data.wants == "":
+						any.data.erase("wants")
+					_tidy().invalidate()
+		_tidy().fresh()
+		var now := _all_and_seeds()
+		var should := count + added + _sum(_tidy().made) - _sum(_tidy().used)
+		if now != should and wrong.is_empty():
+			wrong = "turn %d, %s: %d things, should be %d. %s" % [turn, what, now, should, _where()]
+			break
+	print("NOTE  a thousand turns: %s, %d things came and went" % [done, through + _sum(_tidy().made) + _sum(_tidy().used)])
+	check(through > 200, "with a lot going on (%d)" % through)
+	check(wrong.is_empty(), "a thousand turns in any order and every thing is still there once (%s)" % wrong)
+	var over := world.base.pieces.values().filter(func(p: Base.Piece) -> bool: return Base.is_store(p.kind) and Save.slots_used(p.data.items) > Base.CHEST_SLOTS or p.kind == TidyData.MOLE and Toys.seeds_in(p) > Toys.SEEDS)
+	check(over.is_empty(), "and nothing holds more than it can")
 
 
 ## Kettle and filter take what they need from a chest in reach, like crafting does.
@@ -962,6 +1422,8 @@ func _long_run() -> void:
 	_tidy().fresh()
 	print("NOTE  working out the lines again after building something: %.2f ms" % ((Time.get_ticks_usec() - r0) / 1000.0))
 	for minute in 30:
+		for p: Base.Piece in _tidy().gatherers.values():
+			p.data["wound"] = 9000.0
 		for second in 60:
 			Clock.now += 1.0
 			var t0 := Time.get_ticks_usec()
@@ -986,6 +1448,113 @@ func _long_run() -> void:
 		if Base.is_store(p.kind) and Save.slots_used(p.data.items) > Base.CHEST_SLOTS:
 			wrong.append(p.id)
 	check(wrong.is_empty(), "no chest holds more than it can (%s)" % [wrong])
+	_load([])
+
+
+## A server with many homes: a hundred toys at beds, digging and asleep, and two hundred lines. All
+## of them together may cost the host next to nothing.
+func _many_homes() -> void:
+	Clock.now = Clock.DAY * 40.05
+	var at := Vector3(-60, 0, 20)
+	var rows: Array = []
+	var id := 1
+	for home in 17:
+		var x := (home % 5) * 16.0
+		var z := (home / 5) * 12.0
+		var ids: Array = []
+		for i in 2:
+			var plots: Array[Dictionary] = []
+			for n in 6:
+				plots.append(Garden.plant(["carrot", "radish", "tomato"][(n + home) % 3], 1, 1.0, 0.7))
+			rows.append(_row(id, "planter", at + Vector3(x, 0, z + i * 4.0), {"plots": plots, "moisture": 0.5, "rich": 0}))
+			rows.append(_row(id + 1, TidyData.CRAB, at + Vector3(x + 0.3, 0, z + i * 4.0 + 1.2), {"out": {}}, PI))
+			rows.append(_row(id + 2, TidyData.MOLE, at + Vector3(x - 1.4, 0, z + i * 4.0), {"out": {}, "seeds": {"seed_carrot": 3}}, PI / 2))
+			rows.append(_row(id + 3, TidyData.SNAIL, at + Vector3(x, 0, z + i * 4.0 - 1.05), {"out": {}}, PI / 2))
+			ids.append_array([id + 1, id + 2])
+			id += 4
+		var before := id
+		for i in 9:
+			rows.append(_row(id, "chest", at + Vector3(x + 3.0 + (i % 3) * 1.8, 0, z + (i / 3) * 1.8), {"items": {["seed_carrot", "wood", "stone", "seed_tomato", "glass", "rope", "carrot", "fibre", "plank"][i]: 30}}.merged(_links([id + 1] if i < 8 else []))))
+			id += 1
+		rows.append(_row(id, "barrel", at + Vector3(x - 3.0, 0, z), {"water": 20}))
+		id += 1
+		for i in ids.size():
+			for row: Array in rows:
+				if row[0] == ids[i]:
+					row[6].merge(_links([before + i]))
+	_load(rows)
+	_tidy().fresh()
+	var toys := world.base.pieces.values().filter(func(p: Base.Piece) -> bool: return Toys.is_one(p.kind)).size()
+	check(toys >= 100 and _tidy().lines.size() >= 190, "%d toys and %d lines in 17 homes" % [toys, _tidy().lines.size()])
+	_tidy().made.clear()
+	_tidy().used.clear()
+	var before := _all_and_seeds()
+	var took := 0
+	var worst := 0
+	for second in 400:
+		Clock.now += 1.0
+		if second % 80 == 79:
+			for p: Base.Piece in world.base.pieces.values():
+				if Garden.bed(p.kind):
+					p.data["moisture"] = 0.35
+					for plot: Dictionary in p.data.plots:
+						if plot.has("crop"):
+							plot.grown = 1.0
+		var t0 := Time.get_ticks_usec()
+		_tidy().tick(1.0)
+		var t := Time.get_ticks_usec() - t0
+		took += t
+		worst = maxi(worst, t)
+	print("NOTE  slow tick with %d toys and %d lines: %.2f ms on average, %.2f ms at worst, once a second. %d things went through" % [toys, _tidy().lines.size(), took / 400.0 / 1000.0, worst / 1000.0, _sum(_tidy().made) + _sum(_tidy().used)])
+	check(took / 400.0 < 6000.0 and _sum(_tidy().made) > 200, "and it stays cheap")
+	check(_all_and_seeds() == before + _sum(_tidy().made) - _sum(_tidy().used), "nothing lost in all that (%d)" % _all_and_seeds())
+	_load([])
+
+
+## What a home with all six toys picks on a day somebody only winds them up, at the farm stand's
+## prices. None of it sells itself: stands sell a thing a minute or so, all else wants paws.
+func _worth() -> void:
+	var at := Vector3(-18.0, 0, 8.0)
+	var spot := func(x: float, z: float) -> Vector3: return Vector3(at.x + x, world.terrain.height(at.x + x, at.z + z), at.z + z)
+	for crop: String in ["tomato", "carrot", "pumpkin"]:
+		Clock.now = Clock.DAY * 41.0 + 2.0
+		var rows: Array = []
+		var id := 1
+		for pair in 2:
+			var plots: Array[Dictionary] = []
+			for n in 6:
+				plots.append(Garden.plant(crop, 1, 0.15 * n, 0.1 * n))
+			rows.append(_row(id, "planter", spot.call(pair * 7.0, 0), {"plots": plots, "moisture": 0.5, "rich": 0}))
+			id += 1
+			rows.append(_row(id, TidyData.CRAB, spot.call(pair * 7.0 + 0.35, 1.2), {"out": {}, "line_links": PackedInt32Array([id + 3]), "line_ways": {id + 3: 1}}, PI))
+			rows.append(_row(id + 1, TidyData.MOLE, spot.call(pair * 7.0 - 1.4, 0), {"out": {}, "seeds": {Items.seed_of(crop): 8}}, PI / 2))
+			rows.append(_row(id + 2, TidyData.SNAIL, spot.call(pair * 7.0, -1.05), {"out": {}}, PI / 2))
+			rows.append(_row(id + 3, "chest", spot.call(pair * 7.0 + 3.0, 1.2), {"items": {}}))
+			rows.append(_row(id + 4, "barrel", spot.call(pair * 7.0 - 2.4, -2.0), {"water": 20}))
+			id += 5
+		_load(rows)
+		_tidy().made.clear()
+		_tidy().used.clear()
+		for day in 2:                      # the second day counts, the first one gets it going
+			if day == 1:
+				_tidy().made.clear()
+				_tidy().used.clear()
+			for p: Base.Piece in _tidy().gatherers.values():
+				p.data["wound"] = Toys.until_evening()
+				p.data["out"] = {}
+			for second in int(Clock.DAY / 2.0):
+				Clock.now += 2.0
+				_tidy().tick(1.0)
+				_tidy().tick(1.0)
+				world.base._run(2.0, false)
+		var worth := 0.0
+		for item: String in _tidy().made:
+			worth += FarmStand.price_of(item) * (int(_tidy().made[item]) - int(_tidy().used.get(item, 0))) if FarmStand.sellable(item) else 0.0
+		print("NOTE  six toys, two beds of %s, a whole day: %s, worth $%.0f at a stand, that's $%.1f a minute" % [crop, _tidy().made, worth, worth / (Clock.DAY / 60.0)])
+		check(worth > 0.0 and worth / (Clock.DAY / 60.0) <= 20.0, "that's a help and no more, a quarter of what one brings who plays (%s)" % crop)
+		var paws := Tidy.held(Garden.loot({"crop": crop, "care": 1.0, "care_time": 1.0, "grown": 1.0}))
+		var toys := Tidy.held(Garden.loot({"crop": crop, "care": 1.0, "care_time": 1.0, "grown": 1.0, "toy": true}))
+		check(toys < paws, "from one plant paws get %d and a toy %d (%s)" % [paws, toys, crop])
 	_load([])
 
 
@@ -1089,6 +1658,7 @@ func _host() -> void:
 	_mark("rides")
 	check(await until(func() -> bool: return id > 0 and int(_piece(id).data.items.get("stone", 0)) >= 8, 25.0), "and arrives in the guest's chest (%s)" % [_piece(id).data.items if id > 0 else {}])
 	_mark("landed")
+	await _garden_for_two()
 	# The guest leaves in the middle of a press. Nothing is lost, nothing is there twice.
 	check(await until(func() -> bool: return world.players.size() == 1, 60.0), "guest leaves")
 	check(await until(func() -> bool: return world.players.size() == 2, 30.0), "and comes back")
@@ -1096,6 +1666,88 @@ func _host() -> void:
 	var here := int(_piece(2).data.items.get("stone", 0)) - 9
 	check(here + _read("back") == 10, "a press cut off by leaving: %d in the chest and %d with the guest, ten in all" % [here, _read("back")])
 	check(await until(func() -> bool: return world.players.size() == 1, 40.0), "guest leaves for good")
+
+
+const PLOT := Vector3(-18.0, 0, 8.0)
+
+
+## A bed of the host's with three toys asleep beside it. The guest winds them up and brings seeds.
+func _garden_for_two() -> void:
+	var at := func(x: float, z: float) -> Vector3: return Vector3(PLOT.x + x, world.terrain.height(PLOT.x + x, PLOT.z + z), PLOT.z + z)
+	Clock.now = Clock.DAY * 12.05
+	me().teleport(at.call(3.6, 2.5) + Vector3.UP * 0.1)
+	var plots: Array[Dictionary] = []
+	for i in 6:
+		plots.append(Garden.plant("tomato", 1, 0.5, 0.4))
+	plots[4] = Garden.plant("carrot", 1, 1.0, 0.6)
+	plots[5] = Garden.empty(1)
+	plots[5]["was"] = "carrot"
+	var rows := [
+		[21, "planter", at.call(0, 0), 0.0, {"plots": plots, "moisture": 0.3, "rich": 0}],
+		[22, TidyData.CRAB, at.call(0.35, 1.2), PI, {"out": {}, "wound": 0.0}],
+		[23, TidyData.MOLE, at.call(-1.4, 0), PI / 2, {"out": {}, "wound": 0.0, "seeds": {}}],
+		[24, TidyData.SNAIL, at.call(0, -1.05), PI / 2, {"out": {}, "wound": 0.0, "drops": 4}],
+		[25, "barrel", at.call(-2.4, -2.2), 0.0, {"water": 9}]]
+	for row: Array in rows:
+		world.base._add.rpc(row[0], row[1], Vector3i.ZERO, 0, row[2], row[3], row[4], false)
+	_tidy().invalidate()
+	_mark("garden")
+	await wait(2.0)
+	check(_piece(21).data.moisture <= 0.3 and _piece(21).data.plots[4].has("crop") and _tidy().work.jobs.is_empty(), "asleep they do nothing")
+	check(await _marked("wound"), "the guest wound them up")
+	check([22, 23, 24].all(func(id: int) -> bool: return Toys.wound(_piece(id)) and _piece(id).data.get("by") == "Moss"), "all three, for everybody")
+	check(TidyWords.gatherer(_tidy(), _piece(24)).ends_with("Moss wound it up"), TidyWords.gatherer(_tidy(), _piece(24)))
+	check(await until(func() -> bool: return int(_piece(23).data.get("seeds", {}).get("seed_carrot", 0)) >= 3, 6.0), "the guest's seeds are in the tub (%s)" % [_piece(23).data.get("seeds")])
+	check(await until(func() -> bool: return _piece(21).data.plots[5].get("crop", "") == "carrot", 25.0), "the mole plants one")
+	check(await until(func() -> bool: return int(_piece(22).data.out.get("carrot", 0)) > 0, 25.0), "the crab picks one (%s)" % [_piece(22).data.out])
+	check(await until(func() -> bool: return float(_piece(21).data.moisture) > 0.35, 25.0), "and the snail waters (%.2f)" % float(_piece(21).data.moisture))
+	var seeds: Dictionary = _piece(23).data.seeds
+	var in_all := int(seeds.get("seed_carrot", 0)) + int(_piece(22).data.out.get("seed_carrot", 0))
+	check(in_all == 3 + 1 - _piece(21).data.plots.slice(4).filter(func(plot: Dictionary) -> bool: return plot.has("crop")).size(), "every seed is somewhere, once (%d over)" % in_all)
+	_note("seeds", in_all)
+	_mark("garden_done")
+	check(await _marked("garden_seen"), "the guest saw it too")
+
+
+## As TidyHands does it when somebody clicks a mole with seeds.
+func _give_seeds(id: int, n: int) -> void:
+	check(Save.take({"seed_carrot": n}), "%d out of the pack" % n)
+	world.base._send_paid_use(id, "toy_seeds", {"item": "seed_carrot", "n": n}, world.base._hold_payment({"seed_carrot": n}, []))
+
+
+func _garden_as_guest() -> void:
+	check(await _marked("garden"), "the host has a garden")
+	var at := Vector3(PLOT.x + 1.5, world.terrain.height(PLOT.x + 1.5, PLOT.z + 0.1) + 0.1, PLOT.z + 0.1)
+	me().teleport(at)
+	check(await until(func() -> bool: return _piece(24) != null and _piece(25) != null, 6.0), "its toys are here too")
+	await wait(1.4)
+	check([22, 23, 24].all(func(id: int) -> bool: return Toys.asleep(_piece(id))), "all three asleep")
+	for id: int in [22, 23, 24]:
+		world.base.ask(id, "gather_wind")
+		await wait(0.3)
+	check(await until(func() -> bool: return [22, 23, 24].all(func(id: int) -> bool: return not Toys.asleep(_piece(id))), 5.0), "awake once I wound them up")
+	_mark("wound")
+	# Seeds that don't get there come back: a toy that's gone, two presses at once, somebody far away.
+	Save.pack = {"seed_carrot": 5}
+	_give_seeds(99, 1)
+	check(await until(func() -> bool: return Save.count("seed_carrot") == 5, 5.0), "a seed for a toy that's gone comes back (%d)" % Save.count("seed_carrot"))
+	me().teleport(PIER)
+	await wait(0.8)
+	_give_seeds(23, 1)
+	check(await until(func() -> bool: return Save.count("seed_carrot") == 5, 5.0), "and one from too far away (%d)" % Save.count("seed_carrot"))
+	me().teleport(at)
+	await wait(0.8)
+	_give_seeds(23, 3)
+	_give_seeds(23, 2)
+	check(await until(func() -> bool: return Save.count("seed_carrot") == 2 and int(_piece(23).data.get("seeds", {}).get("seed_carrot", 0)) >= 3, 6.0), "three seeds from my pack into its tub, two too quick ones back (%s, %d)" % [_piece(23).data.get("seeds"), Save.count("seed_carrot")])
+	check(await until(func() -> bool: return _piece(21).data.plots[5].get("crop", "") == "carrot", 30.0), "I see the mole plant one")
+	check(await until(func() -> bool: return int(_piece(22).data.out.get("carrot", 0)) > 0, 30.0), "and the crab pick one")
+	check(await _marked("garden_done"), "and the host is done")
+	await wait(0.6)
+	var seeds := int(_piece(23).data.seeds.get("seed_carrot", 0)) + int(_piece(22).data.out.get("seed_carrot", 0))
+	check(seeds == _read("seeds"), "the seeds are the same here (%d, %d)" % [seeds, _read("seeds")])
+	check(float(_piece(21).data.moisture) > 0.35 and _piece(21).data.plots.all(func(plot: Dictionary) -> bool: return not plot.has("crop") or plot.get("snail", false) or plot.get("toy", false)), "and so is the bed: damp, and marked as theirs")
+	_mark("garden_seen")
 
 
 func _guest() -> void:
@@ -1154,6 +1806,10 @@ func _guest() -> void:
 	Save.pack = {}
 	world.base.ask(3, "gather_take", {"items": {"stone": 3}})
 	check(await until(func() -> bool: return Save.count("stone") == 3 and _sum(crab.data.out) <= 6, 5.0), "a guest empties the crab's basket")
+	crab.data["by"] = ""
+	world.base.ask(3, "gather_wind")
+	check(await until(func() -> bool: return crab.data.get("by", "") == "Moss", 5.0), "a guest winds it up for everybody (%s)" % crab.data.get("by", ""))
+	world.base.ask(3, "toy_pet")
 	check(world.base.build("chest", Vector3i.ZERO, 0, at, 0.0) == "", "a chest beside it")
 	check(await until(func() -> bool: return world.base.pieces.size() == 4, 5.0), "stands")
 	var chest := 0
@@ -1170,6 +1826,7 @@ func _guest() -> void:
 	check(not t.shells.is_empty() or int(_piece(chest).data.items.get("stone", 0)) > 0, "seen here too (%d)" % t.shells.size())
 	check(await _marked("landed"), "it landed")
 	check(await until(func() -> bool: return t.shells.is_empty(), 5.0) and int(_piece(chest).data.items.get("stone", 0)) >= 8, "and is in the chest here too (%s)" % [_piece(chest).data.items])
+	await _garden_as_guest()
 	# From far away nothing works.
 	me().teleport(PIER + Vector3(30, 3, 30))
 	await wait(0.6)
@@ -1189,7 +1846,7 @@ func _guest() -> void:
 	check(Save.count("stone") == 0 and not Save.tidy_away.is_empty(), "gone before the answer: the ten are written down")
 	await wait(1.5)
 	Net.join("127.0.0.1:%d" % coop_port(PORT))
-	check(await until(func() -> bool: return Net.active and world.players.size() == 2 and world.base.pieces.size() == 4, 20.0), "back again")
+	check(await until(func() -> bool: return Net.active and world.players.size() == 2 and world.base.pieces.size() == 9, 20.0), "back again")
 	check(await until(func() -> bool: return Save.tidy_away.is_empty(), 8.0), "and it's settled")
 	await wait(0.4)
 	_note("back", Save.count("stone"))

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]|play[:name,name]|crumpet[:name,name]|table[:name,name]|afloat[:name,name]|join[:name,name]|scoop[:name,name]|bay[:name,name]|snug[:name,name]|sky[:name,name]|undersea[:name,name]|little[:name,name]|great[:name@second]|waves[:d.name@part,w.wake@seconds]]
+# Pictures of set scenes on a hidden software display: tools/shots.sh /folder [name,name|power|homely|water|making|garden[:name,name]|walls|cooking|smores[:name]|bees[:name]|baking[:name]|greenhouse[:name,name]|farming[:name,name]|grow[:name,name]|finds|animals[:name,name]|fish[:name,name]|seasons[:name,name]|shiplooks [group]|subtools[:arm,drill,bowl,cabin,dock]|deep[:name,name]|tidy[:name,name]|toys[:name,name]|willow [name,name]|coconut[:name,name]|tour[:float|beds|comforts|home|isles|<island>]|firsthour [name,name]|hookcam[:name,name]|deck[:name,name]|subs[:name,name]|seafarm[:name,name]|cafe[:name,name]|stock[:name,name]|reefhome[:name,name]|nights[:name,name]|gifts[:name,name]|play[:name,name]|crumpet[:name,name]|table[:name,name]|afloat[:name,name]|join[:name,name]|scoop[:name,name]|bay[:name,name]|snug[:name,name]|sky[:name,name]|undersea[:name,name]|little[:name,name]|great[:name@second]|waves[:d.name@part,w.wake@seconds]]
 set -e
 cd "$(dirname "$0")/.."
 export XDG_DATA_HOME="$PWD/.test_home"
@@ -236,16 +236,18 @@ if [ "${2%%:*}" = together ]; then
 	fi
 	exit 0
 fi
-if [ "${2%%:*}" = tidy ]; then
+if [ "${2%%:*}" = tidy ] || [ "${2%%:*}" = toys ]; then
 	# Wind-up crabs, cradles, basket lines, signs and putting away: tools/shots.sh /folder tidy[:crab,line]
+	# The three wind-up toys at a garden bed: tools/shots.sh /folder toys[:farm,asleep]
+	stage=${2%%:*}
 	while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
 	mkdir -p "$1"; out=$(realpath "$1")
 	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-	only=${2#tidy:}; if [ "$only" = tidy ]; then only=""; fi
+	only=${2#$stage:}; if [ "$only" = "$stage" ]; then only=""; fi
 	VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json WAYLAND_DISPLAY= \
 		xvfb-run -a -s "-screen 0 900x600x24 -extension GLX" timeout 420 nice -n 19 taskset -c 12-19 godot \
 		--path . --display-driver x11 --audio-driver Dummy --resolution 900x600 --windowed --fixed-fps 20 \
-		res://tests/tidy_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$only" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+		res://tests/${stage}_stage.tscn -- --out="$out" --save="$tmp/stage.json" --only="$only" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
 	grep -vE '^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system' "$tmp/log"
 	if grep -qE '^SCRIPT ERROR|^SHADER ERROR|Shader compilation failed|^FAIL' "$tmp/log"; then exit 1; fi
 	exit 0

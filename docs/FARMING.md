@@ -6,6 +6,8 @@ Fill the watering can at a rain barrel with a right click, then right click to w
 
 Right click to pull a weed or pick a ripe crop. Right click a weed, fibre or compost in the pack to hold it. Right click an edible crop to hold it for compost. Right click the compost bin with scraps in hand. Without any it takes a small fish from your tackle box.
 
+When the watering and planting gets to be a chore, there's [a snail and a mole](TOYS.md) for that.
+
 ## Compost
 
 The compost bin turns weeds, fibre, spare crops and small fish into compost. Look at it and it says what's inside and when the compost will be ready: "5 scraps in: 3 compost this evening". Two scraps start it warming and every two scraps make one compost, up to eight scraps at a time. You can see the heap rise when the lid opens. When it's ready the lid rests open on dark, crumbly compost with a little seedling in it. Take it with a right click.

@@ -22,11 +22,11 @@ const KINDS := {
 	"home": [-2.0, ["wood", "tool", "bench", "roof", "bed", "neighbour", "ten_days"]],
 	"fishing": [2.0, ["ten", "line", "kinds", "ribbon", "hundred", "big_one", "echo", "all_kinds", "twains", "grumpy", "gobs", "nightblooms", "seller", "rich"]],
 	"old ones": [4.2, ["old_mayor", "old_mother", "old_thief", "old_sunday", "old_kettle", "old_nobody"]],
-	"growing": [3.0, ["farm", "harvest", "gardener", "flower_cross", "giant"]],
+	"growing": [3.0, ["farm", "harvest", "cans", "gardener", "flower_cross", "giant"]],
 	"cooking": [3.2, ["cook", "cafe", "shells"]],
 	"boats": [4.0, ["boat", "islander", "crumpet", "balloon", "hazelnut", "deep", "coconut"]],
 	"water": [5.0, ["reef", "night", "friend", "treasure", "tide_cap"]],
-	"work": [4.6, ["helper", "lines", "sparks"]],
+	"work": [4.6, ["helper", "lines", "snail", "mole", "sparks"]],
 	"company": [6.0, ["animal", "bees", "present", "music"]],
 	"sand": [12.0, ["castles"]],
 }

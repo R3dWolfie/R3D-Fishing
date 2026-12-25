@@ -250,15 +250,23 @@ static func warmth() -> ArrayMesh:
 
 
 static func _icebox(k: MeshKit) -> void:
+	icebox_box(k)
+	icebox_lid(k)
+
+
+## A lid like a bun, its seam and a copper handle.
+static func icebox_lid(k: MeshKit) -> void:
+	RoundLooks._loaf(k, Vector3(0, 0.90, 0), Vector3(1.24, 0.27, 0.84), Color("a9d5dc"))
+	k.rod(Vector3(-0.58, 0.905, 0.40), Vector3(0.58, 0.905, 0.40), 0.018, 0.018, 8, COPPER)
+	Homely._path(k, [Vector3(-0.15, 0.97, 0.42), Vector3(-0.09, 0.95, 0.475), Vector3(0.09, 0.95, 0.475), Vector3(0.15, 0.97, 0.42)], 0.024, COPPER)
+
+
+static func icebox_box(k: MeshKit) -> void:
 	for x: float in [-0.44, 0.44]:
 		for z: float in [-0.26, 0.26]:
 			k.blob(Vector3(x, 0.06, z), Vector3(0.095, 0.07, 0.095), COPPER.darkened(0.15), 6, 11)
 	Homely._soft(k, Vector3(0, 0.50, 0), Vector3(1.18, 0.80, 0.76), 0.16, CREAM)
 	Homely._soft(k, Vector3(0, 0.55, 0.355), Vector3(0.94, 0.56, 0.07), 0.034, Color("a9d5dc"))
-	# A lid like a bun, its seam and a copper handle.
-	RoundLooks._loaf(k, Vector3(0, 0.90, 0), Vector3(1.24, 0.27, 0.84), Color("a9d5dc"))
-	k.rod(Vector3(-0.58, 0.905, 0.40), Vector3(0.58, 0.905, 0.40), 0.018, 0.018, 8, COPPER)
-	Homely._path(k, [Vector3(-0.15, 0.97, 0.42), Vector3(-0.09, 0.95, 0.475), Vector3(0.09, 0.95, 0.475), Vector3(0.15, 0.97, 0.42)], 0.024, COPPER)
 	# A fish asleep on the front, under a wave of frost.
 	var fish := Vector3(-0.04, 0.50, 0.402)
 	k.blob(fish, Vector3(0.23, 0.115, 0.03), Color("6fa9c4"), 8, 16)

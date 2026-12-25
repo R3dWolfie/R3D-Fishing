@@ -55,7 +55,9 @@ static func outlook(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 		return text
 	var stars := Garden.stars(plot)
 	text += ", %s so far" % Garden.STARS[stars]
-	if stars < 3 and p.data.rich <= 0:
+	if plot.get("toy", false):
+		text += ". Water it yourself for more" if plot.has("snail") else ". Two at best, a toy planted it"
+	elif stars < 3 and p.data.rich <= 0:
 		text += ". Compost for three"
 	return text
 

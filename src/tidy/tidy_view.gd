@@ -5,31 +5,42 @@ extends Node3D
 ## when a line or a shell comes or goes. The shaders move them from the shared clock.
 
 const MOST_FLYING := 26
+const FALLS := 0.42                # seconds out of a shell and into the chest
 
 var tidy: Tidy
 var _ropes := MultiMeshInstance3D.new()
 var _masts := MultiMeshInstance3D.new()
 var _wheels := MultiMeshInstance3D.new()
+var _hung := MultiMeshInstance3D.new()       # wheels at the end of an arm
+var _poles := MultiMeshInstance3D.new()      # and the poles with those arms
+var _stands := {}                  # end -> which of TidyData.poles it stands in
+var _ask: Array[int] = []          # ends whose pole still has to look for room
+var _ask_in := 0
 var _cups := MultiMeshInstance3D.new()
 var _rings := MultiMeshInstance3D.new()      # where a rope goes through the wall of a room
 var _goods := {}                   # what's in a shell -> its batch
 var _places := {}                  # end -> [batch, place], to turn its wheel
 var _stale := false
 var _flying := 0
+var openings := Openings.new()     # lids and drawers
 
 
 func _ready() -> void:
-	for pair: Array in [[_ropes, TidyLooks.line_material()], [_masts, TidyLooks.material(TidyLooks.Mode.WHEEL)], [_wheels, TidyLooks.material(TidyLooks.Mode.WHEEL)], [_cups, TidyLooks.shell_material()], [_rings, tidy.base._wood]]:
+	for pair: Array in [[_ropes, TidyLooks.line_material()], [_masts, TidyLooks.material(TidyLooks.Mode.WHEEL)], [_wheels, TidyLooks.material(TidyLooks.Mode.WHEEL)], [_hung, TidyLooks.material(TidyLooks.Mode.WHEEL)], [_poles, TidyLooks.material(TidyLooks.Mode.WHEEL)], [_cups, TidyLooks.shell_material()], [_rings, tidy.base._wood]]:
 		pair[0].material_override = pair[1]
 		pair[0].extra_cull_margin = 1.0
 		add_child(pair[0])
+	openings.tidy = tidy
+	add_child(openings)
 	_ropes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func clear() -> void:
-	for one: MultiMeshInstance3D in [_ropes, _masts, _wheels, _cups, _rings] + _goods.values():
+	for one: MultiMeshInstance3D in [_ropes, _masts, _wheels, _hung, _poles, _cups, _rings] + _goods.values():
 		one.multimesh = null
 	_places.clear()
+	_stands.clear()
+	_ask.clear()
 
 
 func lines_changed() -> void:
@@ -46,6 +57,8 @@ func shells_changed(_number := 0) -> void:
 func _process(_delta: float) -> void:
 	if tidy._dirty:
 		tidy.fresh()                     # guests have no slow tick of their own
+	if not _ask.is_empty():
+		_feel()
 	if _stale and not Net.dedicated:
 		_stale = false
 		_draw_shells()
@@ -66,6 +79,9 @@ func _draw_lines() -> void:
 		_ropes.multimesh = null
 		_masts.multimesh = null
 		_wheels.multimesh = null
+		_hung.multimesh = null
+		_poles.multimesh = null
+		_ask.clear()
 		_rings.multimesh = null
 		return
 	var ropes := _batch(TidyLooks.rope(), tidy.lines.size())
@@ -104,12 +120,15 @@ func _draw_lines() -> void:
 		_rings.multimesh = rings
 	var on_mast: Array[int] = []
 	var on_post: Array[int] = []
+	var on_arm: Array[int] = []
 	for id: int in tidy._near:
 		if tidy.ends[id].kind == TidyData.POST:
 			on_post.append(id)
+		elif not TidyData.poles(tidy.ends[id].kind).is_empty():
+			on_arm.append(id)
 		else:
 			on_mast.append(id)
-	for set_: Array in [[_masts, on_mast, TidyLooks.mast()], [_wheels, on_post, TidyLooks.wheel()]]:
+	for set_: Array in [[_masts, on_mast, TidyLooks.mast()], [_wheels, on_post, TidyLooks.wheel()], [_hung, on_arm, TidyLooks.hung()]]:
 		var ids: Array[int] = set_[1]
 		var mm := _batch(set_[2], ids.size())
 		for i in ids.size():
@@ -121,6 +140,66 @@ func _draw_lines() -> void:
 			mm.set_instance_custom_data(i, Color(-1.0, TidyData.mast_reach(p.kind), 0, 0))
 			_places[ids[i]] = [mm, i]
 		set_[0].multimesh = mm if not ids.is_empty() else null
+	_poles.multimesh = _batch(TidyLooks.crook(), on_arm.size()) if not on_arm.is_empty() else null
+	for i in on_arm.size():
+		_stand(i, on_arm[i])
+	_ask = on_arm
+	_ask_in = 6                        # what was just built has to be there before one can feel for it
+
+
+## Sets one pole up: from its foot on the floor to its arm over the middle.
+func _stand(i: int, id: int) -> void:
+	var p: Base.Piece = tidy.ends[id]
+	var places := TidyData.poles(p.kind)
+	var turn := p.node.basis.orthonormalized() if p.node != null else Basis(Vector3.UP, p.yaw)
+	var foot: Vector3 = p.pos + turn * (places[mini(int(_stands.get(id, 0)), places.size() - 1)] as Vector3)
+	var pin := TidyData.pin(p)
+	var way := Vector3(pin.x - foot.x, 0, pin.z - foot.z)
+	var floor_ := clampf(tidy.base._surface_under(foot + Vector3.UP * 0.2), p.pos.y - 1.5, p.pos.y + 0.6)
+	_poles.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-way.z, way.x)), Vector3(foot.x, pin.y, foot.z)))
+	_poles.multimesh.set_instance_custom_data(i, Color(0, pin.y - 0.65 - floor_, way.length() - TidyLooks.ARM.x, 0))
+
+
+## Is there room for a pole here, or a wall, a neighbour?
+func _room(p: Base.Piece, spot: Vector3) -> bool:
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.07
+	shape.height = TidyData.hook(p.kind).y - 0.3
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = shape
+	ask.transform = Transform3D(Basis.IDENTITY, p.node.global_transform * spot + Vector3.UP * (shape.height * 0.5 + 0.28))
+	ask.collision_mask = World.SOLID & ~World.ROCK      # the ground may be higher than a floor dug into it
+	for part: Node in p.node.find_children("*", "CollisionObject3D", true, false):
+		ask.exclude = ask.exclude + [(part as CollisionObject3D).get_rid()]
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(ask, 1).is_empty():
+		return false
+	# Nor may there be a wall in between.
+	var high := Vector3.UP * (TidyData.hook(p.kind).y - 0.25)
+	var ray := PhysicsRayQueryParameters3D.create(TidyData.pin(p) - Vector3.UP * 0.25, p.node.global_transform * spot + high, ask.collision_mask, ask.exclude)
+	return space.intersect_ray(ray).is_empty()
+
+
+## A few of them at a time feel for a free place.
+func _feel() -> void:
+	_ask_in -= 1
+	if _ask_in > 0 or _poles.multimesh == null:
+		return
+	for turn in mini(6, _ask.size()):
+		var i := _ask.size() - 1
+		var id: int = _ask.pop_back()
+		var p: Base.Piece = tidy.ends.get(id)
+		if p == null or p.node == null or i >= _poles.multimesh.instance_count:
+			continue
+		var places := TidyData.poles(p.kind)
+		var found := places.size() - 1
+		for n in places.size():
+			if _room(p, places[n]):
+				found = n
+				break
+		if found != int(_stands.get(id, 0)):
+			_stands[id] = found
+			_stand(i, id)
 
 
 func _draw_shells() -> void:
@@ -198,15 +277,86 @@ func _fill(on: MultiMeshInstance3D, mesh: Mesh, rows: Array) -> void:
 	on.custom_aabb = box.grow(1.2)       # they ride away from where they got on
 
 
-## A shell got to its end: a soft knock, and the chest or barrel gives a hop.
+## A shell got to its end: it tips over, what's in it drops into the chest, and the chest gives a hop.
 func landed(n: int) -> void:
 	var s: Tidy.Shell = tidy.shells.get(n)
 	if s == null or Net.dedicated or s.path.is_empty():
 		return
 	var p: Base.Piece = tidy.base.pieces.get(s.path[-1])
-	if p != null:
-		hop(p)
-		Sfx.play_at("nut_knock", TidyData.pin(p), -9.0, randf_range(0.92, 1.1), 16.0)
+	if p == null or not tidy.base.pieces.has(s.path[maxi(0, s.path.size() - 2)]):
+		return
+	var at := TidyData.pin(p)
+	var eye := get_viewport().get_camera_3d()
+	if s.ends > Clock.now + 0.3 or eye == null or eye.global_position.distance_to(at) > 26.0 or _flying >= MOST_FLYING:
+		return
+	var way := at - TidyData.pin(tidy.base.pieces[s.path[maxi(0, s.path.size() - 2)]])
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_transform = Transform3D(Basis(Vector3.UP, atan2(-way.z, way.x)), at)
+	var cup := MeshInstance3D.new()
+	cup.mesh = TidyLooks.nutshell()
+	cup.material_override = tidy.base._wood
+	holder.add_child(cup)
+	var t := holder.create_tween()
+	t.tween_property(cup, "rotation:x", 0.75, 0.22).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(0.24)
+	t.tween_property(cup, "rotation:x", 0.0, 0.16)
+	t.parallel().tween_property(cup, "scale", Vector3.ONE * 0.01, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t.tween_callback(holder.queue_free)
+	var wait := 0.16
+	var full := s.items if s.brought.is_empty() else s.brought
+	var spots := [Vector3(-0.075, -0.36, 0.02), Vector3(0.08, -0.36, -0.03), Vector3(0.0, -0.26, 0.01)]
+	var load: Array[Mesh] = []
+	for item: String in full:
+		if Items.LIST.has(item):
+			for i in clampi(int(full[item]), 1, 3):
+				load.append(Items.mesh_of(item))
+	if not s.fish.is_empty():
+		load.append(TidyLooks.goods("fish:%d" % int(s.fish[0].species), false))
+	load.resize(mini(load.size(), 3))
+	var to := openings.expect(p, wait + FALLS, wait + FALLS + 0.08 * load.size())
+	for i in load.size():
+		_drop(cup, spots[i] + Vector3(0, 0, TidyLooks.BESIDE), p, load[i], wait, to, i == 0)
+		wait += 0.08
+
+
+## It lies in the shell until that tips over, then falls in where this one is open.
+func _drop(cup: Node3D, spot: Vector3, p: Base.Piece, mesh: Mesh, wait: float, to: Vector3, first: bool) -> void:
+	_flying += 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = tidy.base._wood
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var box := mi.mesh.get_aabb()
+	var size := 0.21 / maxf(0.05, box.size[box.size.max_axis_index()])
+	mi.scale = Vector3.ONE * size
+	cup.add_child(mi)
+	mi.position = spot - box.get_center() * size
+	var deep := p.kind in Openings.DEEP
+	var from := [Vector3.ZERO]
+	var t := create_tween()
+	t.tween_interval(wait)
+	t.tween_callback(func() -> void:
+		mi.reparent(self)
+		from[0] = mi.global_position)
+	t.tween_method(func(u: float) -> void:
+		mi.global_position = Openings.way(p, from[0], to, u)
+		mi.rotation = Vector3(u * 3.0, u * 4.0, 0)
+		mi.scale = Vector3.ONE * size * (1.0 - (0.5 if deep else 0.3) * smoothstep(0.75, 1.0, u)), 0.0, 1.0, FALLS)
+	t.tween_callback(func() -> void:
+		if first:
+			hop(p)
+			Sfx.play_at("nut_knock", to, -9.0, randf_range(0.92, 1.1), 16.0))
+	if deep:
+		t.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.1)
+	else:
+		t.tween_property(mi, "position:y", 0.05, 0.08).as_relative()
+		t.tween_property(mi, "position:y", -0.05, 0.08).as_relative()
+		t.tween_interval(0.14)
+		t.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void:
+		_flying -= 1
+		mi.queue_free())
 
 
 static func hop(p: Base.Piece) -> void:
@@ -247,7 +397,8 @@ func _toss(from: Vector3, p: Base.Piece, item: String, wait: float, last: bool) 
 	mi.visible = false
 	mi.scale = Vector3.ONE * 0.05
 	add_child(mi)
-	var to := p.pos + Vector3.UP * float(Pieces.LIST[p.kind].get("size", Vector3.ONE).y) * 0.85
+	var lasts := 0.55 + from.distance_to(p.pos) * 0.025
+	var to := openings.expect(p, wait + lasts, wait + lasts)
 	var side := Vector3(randf_range(-0.35, 0.35), 0, randf_range(-0.35, 0.35))
 	from += (to - from).limit_length(0.7) - Vector3.UP * 0.15      # from in front of you, not out of your eyes
 	var high := clampf(from.distance_to(to) * 0.16, 0.35, 1.1)
@@ -260,38 +411,13 @@ func _toss(from: Vector3, p: Base.Piece, item: String, wait: float, last: bool) 
 	var tw := mi.create_tween()
 	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void: mi.visible = true)
-	tw.tween_method(ease_, 0.0, 1.0, 0.55 + from.distance_to(to) * 0.025).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(ease_, 0.0, 1.0, lasts).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func() -> void:
 		_flying -= 1
 		if last:
 			hop(p)
 			Sfx.play_at("nut_knock", to, -7.0, randf_range(1.0, 1.25), 18.0)
 		mi.queue_free())
-
-
-func wound(id: int) -> void:
-	var p: Base.Piece = tidy.base.pieces.get(id)
-	if p == null or Net.dedicated:
-		return
-	Sfx.play_at("wind_key", p.pos + Vector3.UP * 0.6, -4.0, 1.0, 18.0)
-	hop(p)
-	# It likes the attention.
-	for i in 3:
-		var mi := MeshInstance3D.new()
-		mi.mesh = TidyLooks.heart()
-		mi.material_override = tidy.base._wood
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var from := p.pos + Vector3(0, 0.75, 0) + Vector3(0.16 * (i - 1), 0, 0.16).rotated(Vector3.UP, p.yaw)
-		mi.position = from
-		mi.rotation.y = p.yaw
-		mi.scale = Vector3.ONE * 0.01
-		add_child(mi)
-		var t := mi.create_tween()
-		t.tween_interval(0.14 * i)
-		t.tween_property(mi, "scale", Vector3.ONE * (0.8 + 0.2 * (i % 2)), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		t.parallel().tween_property(mi, "position", from + Vector3(0.1 * (i - 1), 0.62, 0), 0.95).set_ease(Tween.EASE_OUT)
-		t.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.2)
-		t.tween_callback(mi.queue_free)
 
 
 ## One thing it just dug, from in front of it over its head into the basket.

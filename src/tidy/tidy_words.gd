@@ -22,43 +22,83 @@ static func brings(tidy: Tidy, p: Base.Piece) -> String:
 
 ## How it's doing, for the second line of the prompt.
 static func gatherer(tidy: Tidy, p: Base.Piece) -> String:
-	var d := p.data
-	var full := Tidy.held(d.get("out", {})) >= int(TidyData.BASKET[p.kind])
+	if Toys.is_one(p.kind):
+		return toy(tidy, p)
 	var line := chest_ahead(tidy, p)
-	if p.kind == TidyData.CRADLE:
-		if full:
-			return "It's full. " + (line if line else "Nothing gets lost, it just waits")
-		var rain := Weather.intensity(Clock.now)
-		return ("Rain washes more in" if rain > 0.15 else "Wood and other things sink in") + (". " + line if line else "")
-	if full:
-		return "Basket full, having a nap. " + (line if line else "A basket line would bring it to a chest")
-	var bed := tidy.bed_of(p)
-	if bed != null and bed.kind == "duck_house":
-		return "Collects the eggs every morning" + (". " + line if line else "")
-	if bed != null and Orchard.is_tree(bed.kind):
-		return "Picks the fruit as it ripens" + (". " + line if line else "")
-	if bed != null and Trees.SECONDS.has(bed.kind):
-		return "Snips wood from the tree, which stays" + (". " + line if line else "") if Trees.stage(bed) == 3 else "Waits for the tree to grow"
-	if bed != null:
-		return "Tends the %s: picks what's ripe and plants it again%s" % [str(Pieces.LIST[bed.kind].name).to_lower(), ". " + line if line else ""]
-	var node := tidy.node_of(p)
-	var harvest := tidy.base.world.harvest
-	if node >= 0 and not harvest.is_there(node):
-		return "Waits for the %s to grow back" % str(Harvest.KINDS[harvest.kinds[node]].name).to_lower()
-	var tool: String = TOOL_WORDS[TidyData.work_at(harvest, node).tool]
-	var text := "%s %s" % [tool, brings(tidy, p)]
-	var half := Tidy.held(d.get("out", {})) * 2 >= int(TidyData.BASKET[p.kind])
-	match int(d.get("pace", Tidy.Pace.SLOW)):
-		Tidy.Pace.SPARKS:
-			text += " on sparks, 2× as fast"
-		Tidy.Pace.WOUND:
-			text += ", wound up"
-		_:
-			if not half and float(d.get("wound", 0.0)) <= 0.0:
-				text += ". Quicker wound up or on sparks"
-	if line.is_empty() and half:
-		line = "A basket line would bring it to a chest"
-	return text + (". " + line if line else "")
+	if Tidy.held(p.data.get("out", {})) >= int(TidyData.BASKET[p.kind]):
+		return "It's full. " + (line if line else "Nothing gets lost, it just waits")
+	var rain := Weather.intensity(Clock.now)
+	return ("Rain washes more in" if rain > 0.15 else "Wood and other things sink in") + (". " + line if line else "")
+
+
+## What a toy does, or what it's missing. Asleep, what it would do.
+static func toy(tidy: Tidy, p: Base.Piece) -> String:
+	tidy.fresh()
+	var job := _job(tidy, p)
+	if Toys.asleep(p):
+		if Clock.is_night():
+			return "Asleep until morning, wound up" if Toys.wound(p) else "Asleep. Wound up now, it works tomorrow"
+		return "Asleep. Wound up, it %s until evening" % job.to_lower()
+	var short := _missing(tidy, p)
+	if short:
+		return short
+	var by: String = p.data.get("by", "")
+	var line := chest_ahead(tidy, p) if p.kind == TidyData.CRAB else ""
+	var text := "%s, %s" % [job, "on sparks" if Toys.on_sparks(p) else "until evening"]
+	if line:
+		return text + ". " + line
+	if by and by != Save.player_name and not Toys.on_sparks(p):
+		return "%s. %s wound it up" % [text, by]
+	return text
+
+
+static func _job(tidy: Tidy, p: Base.Piece) -> String:
+	var beds := tidy.beds_of(p)
+	if beds.is_empty():
+		if p.kind != TidyData.CRAB:
+			return "Stands idle"
+		var tool: String = TOOL_WORDS[TidyData.work_at(tidy.base.world.harvest, tidy.node_of(p)).tool]
+		return "%s %s" % [tool, brings(tidy, p)]
+	if Garden.bed(beds[0].kind):
+		return Toys.SAYS[p.kind]
+	if beds[0].kind == "duck_house":
+		return "Collects the eggs"
+	if Orchard.is_tree(beds[0].kind):
+		return "Picks the fruit"
+	return "Snips wood"
+
+
+## Why it doesn't work although it's awake, or "".
+static func _missing(tidy: Tidy, p: Base.Piece) -> String:
+	var beds := tidy.beds_of(p)
+	match p.kind:
+		TidyData.SNAIL:
+			if beds.is_empty():
+				return "There's no garden bed beside it"
+			if int(p.data.get("drops", 0)) <= 0:
+				if tidy.base.water._dirty:
+					tidy.base.water._rebuild()
+				var barrel := Toys.drink(tidy.base, p.pos)
+				if barrel[0] == null:
+					return "The rain barrel is empty" if barrel[1] else "No water. It needs a rain barrel within %d m" % int(Toys.DRINK)
+		TidyData.MOLE:
+			if beds.is_empty():
+				return "There's no garden bed beside it"
+			var place := Toys.empty(tidy.base, beds, p.data.get("seeds", {}))
+			if not place.is_empty() and not place[3]:
+				return "No %s" % Items.name_of(place[2]).to_lower()
+			if beds.all(func(bed: Base.Piece) -> bool: return bed.data.get("plots", []).all(func(plot: Dictionary) -> bool: return not plot.has("crop") and Toys.again(plot).is_empty())):
+				return "Plant something yourself first. It plants the same again"
+		TidyData.CRAB:
+			if Tidy.held(p.data.get("out", {})) >= int(TidyData.BASKET[p.kind]):
+				var line := chest_ahead(tidy, p)
+				return "Its basket is full. " + (line if line else "A basket line would bring it to a chest")
+			var node := tidy.node_of(p) if beds.is_empty() else -1
+			if node >= 0 and not tidy.base.world.harvest.is_there(node):
+				return "Waits for the %s to grow back" % str(Harvest.KINDS[tidy.base.world.harvest.kinds[node]].name).to_lower()
+			if not beds.is_empty() and Trees.SECONDS.has(beds[0].kind) and not Orchard.is_tree(beds[0].kind) and Trees.stage(beds[0]) < 3:
+				return "Waits for the tree to grow"
+	return ""
 
 
 ## Where its things go along the line, or what they wait for. "" without a line.
@@ -78,7 +118,7 @@ static func chest_ahead(tidy: Tidy, p: Base.Piece) -> String:
 	if item.is_empty() and p.kind == TidyData.CRAB:
 		item = str((tidy.work_of(p).gives + [""])[0])
 	if item.is_empty():
-		return "On a line" if web.exact.size() + web.kinds.size() + web.open.size() > 0 else "No chest on its line yet"
+		return "" if web.exact.size() + web.kinds.size() + web.open.size() > 0 else "No chest on its line yet"
 	var found := tidy.choose(p.id, item, 1)
 	if found[0] != 0:
 		return "It goes to the %s" % store_name(tidy.ends[found[0]]).to_lower()

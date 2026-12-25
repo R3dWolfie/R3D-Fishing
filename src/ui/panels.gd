@@ -1111,7 +1111,7 @@ func _idea_hint(key: String) -> void:
 			names.append(Items.name_of(item))
 		var need := Ideas.needs(key)
 		var after: String = "  |  Needs " + Ideas.LIST[need].name if not Ideas.has(need) and not Ideas.has(key) else ""
-		hint = _as_many_as_fit(idea.get("about", ""), names, after)
+		hint = _as_many_as_fit(Toys.reason(key, idea.get("about", "")), names, after)
 	_info.text = Controls.plain(hint)
 
 

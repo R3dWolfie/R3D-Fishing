@@ -17,7 +17,7 @@ void vertex() {
 	float span = length(INSTANCE_CUSTOM.ba);
 	float sag = min(0.6, span * 0.05) * 4.0 * u * (1.0 - u);
 	// It swings under its wheel, and settles when it stands still.
-	float a = sin(wave_time * 2.6 + on) * (u < 1.0 ? 0.16 : 0.05);
+	float a = sin(wave_time * 2.6 + on) * (u < 1.0 || stays ? 0.16 : 0.05);      // at a full chest it goes on rocking
 	VERTEX.xy = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy;
 	NORMAL.xy = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * NORMAL.xy;
 	VERTEX = here ? VERTEX + vec3(INSTANCE_CUSTOM.b * u, INSTANCE_CUSTOM.a * u - sag, 0.0) : vec3(0.0);

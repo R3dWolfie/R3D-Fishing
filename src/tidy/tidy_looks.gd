@@ -19,9 +19,10 @@ const KIND_RIMS := [Color("8d98a8"), Color("e58fb0"), Color("8cb45a"), Color("e8
 const KIND_PICTURES := ["hammer", "weed", "seed_carrot", "carrot", "fish_stew", "plank", "pot", "sea_glass_blue"]
 
 ## A shell hangs on an arm to the right of its rope, like a gondola: two that meet pass each other.
+const ARM := Vector3(0.7, 0.232, 0)        # the end of a pole's arm, before it's stretched
 const BESIDE := 0.27
 
-enum Mode { STILL, CRAB, CRADLE, WHEEL, SINKING, ORBIT }
+enum Mode { STILL, CRADLE, WHEEL, SINKING, ORBIT }
 
 static var _mats := {}
 static var _meshes := {}
@@ -66,11 +67,9 @@ static func mesh(key: String, build_it: Callable) -> ArrayMesh:
 
 ## Pieces.plain: icons and the ghost in your paws.
 static func build(k: MeshKit, kind: String) -> bool:
+	if ToyLooks.build(k, kind):
+		return true
 	match kind:
-		TidyData.CRAB:
-			k.parts = true
-			_crab(k)
-			_tool(k, "pick")
 		TidyData.CRADLE:
 			k.parts = true
 			_cradle(k)
@@ -89,17 +88,8 @@ static func build(k: MeshKit, kind: String) -> bool:
 ## In the world: the same shapes in their moving parts.
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	match p.kind:
-		TidyData.CRAB:
-			var tool := tool_for(base, p)
-			p.parts["tool"] = tool
-			var made := base._mesh(root, mesh("crab_" + tool, func(k: MeshKit) -> void:
-				k.parts = true
-				_crab(k)
-				_tool(k, tool)), material(Mode.CRAB))
-			made.extra_cull_margin = 0.5
-			Settings.draw_until(made, 85.0)
-			p.parts["moves"] = [made]
-			base._block(body, Vector3(0, 0.3, 0), Vector3(0.8, 0.6, 0.86))
+		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE:
+			base.tidy.toys.furnish(p, root, body)
 		TidyData.CRADLE:
 			var made := base._mesh(root, Pieces.plain(p.kind), material(Mode.CRADLE))
 			made.extra_cull_margin = 0.3
@@ -140,11 +130,11 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## What it holds: scissors for plants and beds, a pick for rock, a scoop for sand.
+## What it holds: scissors on a long arm for a bed, its claw for plants, a pick for rock, a scoop for sand.
 static func tool_for(base: Base, p: Base.Piece) -> String:
-	var bed := Tidy.bed_near(TidyHands._beds(base), p.pos)
-	if bed != null:
-		return Tidy.job_at(bed).tool
+	var beds := Toys.beds_at(p.kind, TidyHands._beds(base), p.pos, {}, p.data.get("plants", false))
+	if not beds.is_empty():
+		return Tidy.job_at(beds[0]).tool
 	return TidyData.work_at(base.world.harvest, Tidy.node_near(base.world.harvest, p.pos)).tool
 
 
@@ -163,81 +153,6 @@ static func _stick(s: Soft, a: Vector3, b: Vector3, r0: float, r1: float, c: Col
 	s.limb(a, b, r0, r1, c, false, 8)
 	s.ball(a, Vector3.ONE * r0, c, Basis.IDENTITY, 4)
 	s.ball(b, Vector3.ONE * r1, c, Basis.IDENTITY, 4)
-
-
-## A tin crab with a painted shell, a big brass key on top and a basket on its back.
-## Looks along +Z, at what it works on.
-static func _crab(k: MeshKit) -> void:
-	var up := Vector4(0, 0, 0, 1)
-	var s := Soft.new()
-	s.ball(Vector3(0, 0.33, 0.12), Vector3(0.37, 0.215, 0.29), RED, Basis.IDENTITY, 10)
-	s.ball(Vector3(0, 0.255, 0.14), Vector3(0.335, 0.15, 0.27), CREAM, Basis.IDENTITY, 9)
-	s.ring(Vector3(0, 0.3, 0.12), Vector2(0.372, 0.295), 0.022, BRASS)
-	# Painted freckles, the way tin toys have them.
-	for spot: Vector3 in [Vector3(-0.19, 0.47, 0.17), Vector3(0.2, 0.465, 0.12), Vector3(-0.26, 0.42, 0.02), Vector3(0.11, 0.51, 0.24), Vector3(0.27, 0.42, 0.22)]:
-		s.ball(spot, Vector3(0.046, 0.02, 0.046), CREAM, Basis(Vector3.BACK, -spot.x * 1.8) * Basis(Vector3.RIGHT, (spot.z - 0.12) * 1.8), 5)
-	for x: float in [-1.0, 1.0]:
-		_stick(s, Vector3(0.12 * x, 0.46, 0.3), Vector3(0.135 * x, 0.6, 0.35), 0.028, 0.025, RED)
-		s.ball(Vector3(0.135 * x, 0.645, 0.355), Vector3.ONE * 0.08, Color("fffaf0"), Basis.IDENTITY, 8)
-		# A hood in its own colour behind each eye, so it has a head from every side.
-		s.ball(Vector3(0.135 * x, 0.65, 0.332), Vector3(0.088, 0.09, 0.086), RED, Basis.IDENTITY, 8)
-		# The eyes follow whoever comes close, and close when it naps.
-		var pupil := Soft.new()
-		pupil.ball(Vector3(0.137 * x, 0.65, 0.412), Vector3(0.043, 0.05, 0.03), INK, Basis.IDENTITY, 6)
-		pupil.ball(Vector3(0.137 * x + 0.015, 0.672, 0.434), Vector3.ONE * 0.013, Color.WHITE, Basis.IDENTITY, 4)
-		join(k, pupil, Vector4(0.135 * x, 0.645, 0.355, 7))
-		var lid := Soft.new()
-		lid.ball(Vector3(0.135 * x, 0.647, 0.357), Vector3(0.09, 0.087, 0.092), RED.lightened(0.1), Basis.IDENTITY, 8)
-		for i in 5:
-			var a := -0.7 + 0.35 * i
-			lid.ball(Vector3(0.135 * x + sin(a) * 0.062, 0.645 - cos(a) * 0.03, 0.357 + cos(a * 0.7) * 0.083), Vector3(0.016, 0.01, 0.012), RED_DEEP.darkened(0.25), Basis.IDENTITY, 4)
-		join(k, lid, Vector4(0.135 * x, 0.647, 0.357, 6))
-		s.ball(Vector3(0.2 * x, 0.34, 0.375), Vector3(0.045, 0.03, 0.022), Color("f6a9b4"), Basis.IDENTITY, 5)
-	_stick(s, Vector3(-0.05, 0.325, 0.418), Vector3(0.0, 0.31, 0.425), 0.011, 0.011, RED_DEEP)
-	_stick(s, Vector3(0.0, 0.31, 0.425), Vector3(0.05, 0.325, 0.418), 0.011, 0.011, RED_DEEP)
-	# The small claw, held close.
-	_stick(s, Vector3(-0.32, 0.32, 0.24), Vector3(-0.42, 0.36, 0.38), 0.05, 0.05, RED)
-	s.ball(Vector3(-0.42, 0.42, 0.45), Vector3(0.095, 0.085, 0.11), RED.lightened(0.1), Basis.IDENTITY, 8)
-	s.drop(Vector3(-0.45, 0.45, 0.5), Vector3(-0.44, 0.5, 0.66), 0.045, 0.045, RED.lightened(0.16), true)
-	s.drop(Vector3(-0.38, 0.41, 0.5), Vector3(-0.37, 0.4, 0.64), 0.04, 0.04, RED.lightened(0.16), true)
-	join(k, s, up)
-	# A little glass bulb by the key. It glows when sparks do the work.
-	var bulb := Soft.new()
-	bulb.ball(Vector3(-0.17, 0.555, -0.02), Vector3.ONE * 0.052, MeshKit.glow(Color("ffdf8a"), 0.9), Basis.IDENTITY, 7)
-	join(k, bulb, Vector4(0, 0, 0, 5))
-	var cap := Soft.new()
-	cap.ball(Vector3(-0.165, 0.51, -0.015), Vector3(0.05, 0.03, 0.05), BRASS, Basis.IDENTITY, 6)
-	# A woven basket, strapped on behind.
-	var weave: Array = []
-	for i in 8:
-		var row: Array[Vector3] = []
-		for n in 18:
-			var a := TAU * n / 18.0
-			var r := 0.195 + 0.0115 * i + 0.008 * (1.0 if (i + n) % 2 else -1.0)
-			row.append(Vector3(cos(a) * r, 0.17 + i * 0.047, sin(a) * r - 0.26))
-		weave.append(row)
-	cap.sheet(weave, func(i: int, n: int) -> Color: return HONEY if (i + n) % 2 else OAK, Vector3(0, 0.3, -0.26), true, true)
-	cap.ring(Vector3(0, 0.51, -0.26), Vector2(0.28, 0.28), 0.036, HONEY.lightened(0.12))
-	cap.ball(Vector3(0, 0.2, -0.26), Vector3(0.18, 0.03, 0.18), BARK, Basis.IDENTITY, 7)
-	for x: float in [-0.16, 0.16]:
-		_stick(cap, Vector3(x, 0.5, -0.05), Vector3(x * 1.1, 0.47, -0.08), 0.022, 0.022, BARK)
-	join(k, cap, up)
-	for x: float in [-1.0, 1.0]:
-		for j in 3:
-			var leg := Soft.new()
-			var z := -0.1 + j * 0.17
-			_stick(leg, Vector3(0.28 * x, 0.25, z), Vector3(0.43 * x, 0.21, z * 1.2), 0.046, 0.04, RED_DEEP.lightened(0.08))
-			_stick(leg, Vector3(0.43 * x, 0.21, z * 1.2), Vector3(0.47 * x, 0.045, z * 1.35), 0.043, 0.036, RED_DEEP)       # the knees differ, or they flicker
-			leg.ball(Vector3(0.47 * x, 0.035, z * 1.35), Vector3(0.05, 0.035, 0.05), BRASS, Basis.IDENTITY, 6)
-			join(k, leg, Vector4(0, 0, 0, 2.02 + 0.12 * j + (0.5 if x > 0.0 else 0.0)))
-	# The key: a stem and two round ears, as big as its head.
-	var key := Soft.new()
-	var hub := Vector3(0, 0.0, 0.08)
-	_stick(key, hub + Vector3.UP * 0.5, hub + Vector3.UP * 0.7, 0.032, 0.03, BRASS.darkened(0.12))
-	for x: float in [-1.0, 1.0]:
-		key.ring(hub + Vector3(0.105 * x, 0.77, 0), Vector2(0.082, 0.082), 0.03, BRASS, Basis(Vector3.RIGHT, PI / 2))
-	key.ball(hub + Vector3.UP * 0.75, Vector3.ONE * 0.05, BRASS.lightened(0.1), Basis.IDENTITY, 7)
-	join(k, key, Vector4(hub.x, 0.6, hub.z, 4))
 
 
 ## The big claw and what it holds, all turning at the shoulder.
@@ -341,17 +256,54 @@ static func mast() -> ArrayMesh:
 		s.ball(Vector3(0, -0.18, 0), Vector3(0.045, 0.035, 0.08), BRASS.darkened(0.08), Basis.IDENTITY, 7)
 		s.ball(Vector3(0, -0.2, 0), Vector3.ONE * 0.034, OAK, Basis.IDENTITY, 4)
 		join(k, s)
-		# The stick is one long piece whose foot goes as far down as it has to.
-		for i in 9:
-			var a := TAU * i / 9.0
-			var b := TAU * (i + 1) / 9.0
-			var from := Vector3(cos(a), 0, sin(a))
-			var to := Vector3(cos(b), 0, sin(b))
-			for corner: Array in [[from, 0], [to, 1], [to, 0], [from, 0], [from, 1], [to, 1]]:
-				k.verts.append(corner[0] * (0.034 if corner[1] == 0 else 0.044) + Vector3(0, -0.2 if corner[1] == 0 else -0.65, 0))
-				k.norms.append(corner[0])
-				k.cols.append(OAK)
-				k._moves.append_array([0.0, 0.0, 0.0, 2.0 * corner[1]])
+		_long_stick(k, -0.2)
+		var foot := Soft.new()
+		foot.ball(Vector3(0, -0.64, 0), Vector3(0.085, 0.045, 0.085), BARK, Basis.IDENTITY, 6)
+		join(k, foot, Vector4(0, 0, 0, 2)))
+
+
+## One long piece whose foot goes as far down as it has to.
+static func _long_stick(k: MeshKit, top := 0.0) -> void:
+	for i in 9:
+		var a := TAU * i / 9.0
+		var b := TAU * (i + 1) / 9.0
+		var from := Vector3(cos(a), 0, sin(a))
+		var to := Vector3(cos(b), 0, sin(b))
+		for corner: Array in [[from, 0], [to, 1], [to, 0], [from, 0], [from, 1], [to, 1]]:
+			k.verts.append(corner[0] * (0.034 if corner[1] == 0 else 0.044) + Vector3(0, top if corner[1] == 0 else -0.65, 0))
+			k.norms.append(corner[0])
+			k.cols.append(OAK)
+			k._moves.append_array([0.0, 0.0, 0.0, 2.0 * corner[1]])
+
+
+## The wheel with its fork upwards, for the end of an arm.
+static func hung() -> ArrayMesh:
+	return mesh("hung", func(k: MeshKit) -> void:
+		k.parts = true
+		_wheel(k)
+		var s := Soft.new()
+		for z: float in [-0.062, 0.062]:
+			_stick(s, Vector3(0, -0.02, z), Vector3(0, 0.15, z), 0.018, 0.018, BRASS)
+		s.ball(Vector3(0, 0.16, 0), Vector3(0.045, 0.035, 0.08), BRASS.darkened(0.08), Basis.IDENTITY, 7)
+		s.limb(Vector3(0, 0.16, 0), Vector3(0, ARM.y, 0), 0.02, 0.02, BRASS, true, 7)
+		join(k, s))
+
+
+## A pole on its own foot with an arm that reaches over, like a shepherd's crook. The shader draws
+## the foot down to the floor and the arm out to where the wheel hangs.
+static func crook() -> ArrayMesh:
+	return mesh("crook", func(k: MeshKit) -> void:
+		k.parts = true
+		var s := Soft.new()
+		var bend := [Vector3.ZERO, Vector3(0.012, 0.08, 0), Vector3(0.05, 0.155, 0), Vector3(0.12, 0.21, 0), Vector3(0.23, 0.245, 0), Vector3(0.40, 0.258, 0), Vector3(0.56, 0.252, 0), ARM]
+		s.chain(bend, [0.034, 0.034, 0.033, 0.032, 0.031, 0.029, 0.027, 0.026], func(_n: int) -> Color: return OAK)
+		_stick(s, Vector3(0, -0.13, 0), Vector3(0.23, 0.225, 0), 0.02, 0.018, BARK)
+		s.ball(ARM, Vector3(0.042, 0.038, 0.042), BRASS, Basis.IDENTITY, 6)
+		s.ring(Vector3(0, -0.13, 0), Vector2(0.034, 0.034), 0.014, BRASS)
+		join(k, s, Vector4(0, 0, 0, 3))
+		for i in k.verts.size():
+			k._moves[i * 4] = clampf(k.verts[i].x / ARM.x, 0.0, 1.0)      # how much of the stretch it gets
+		_long_stick(k)
 		var foot := Soft.new()
 		foot.ball(Vector3(0, -0.64, 0), Vector3(0.085, 0.045, 0.085), BARK, Basis.IDENTITY, 6)
 		join(k, foot, Vector4(0, 0, 0, 2)))
@@ -482,7 +434,10 @@ static func dress(base: Base, p: Base.Piece) -> void:
 	if Base.is_store(p.kind) or Base.is_machine(p.kind):
 		_sign(base, p)
 	elif p.kind in TidyData.GATHERERS:
-		_pile(base, p)
+		if p.parts.has("pile_was") and p.parts.get("tool", "") == "arm" and Tidy.held(p.data.get("out", {})) > Tidy.held(p.parts.pile_was):
+			p.parts["pile_waits"] = true         # it's still in the claw: ToyView says when it has landed
+		elif p.kind in [TidyData.CRAB, TidyData.CRADLE]:
+			_pile(base, p)
 		for part: MeshInstance3D in p.parts.get("moves", []) + ([p.parts.pile] if p.parts.has("pile") else []):
 			part.set_instance_shader_parameter("pace", float(p.data.get("pace", 1)))
 	elif p.kind == TidyData.BARREL:
@@ -525,6 +480,8 @@ static func _sign(base: Base, p: Base.Piece) -> void:
 	p.node.add_child(holder)
 	p.parts["sign"] = holder
 	var tall := 0.42 if on_lid(p.kind) else snappedf(holder.position.y, 0.05)
+	if Openings.LIDS.has(p.kind):
+		tall = holder.position.y - float(Openings.LIDS[p.kind].top) + 0.05       # it lies down when the lid opens
 	var pole := base._mesh(holder, mesh("sign_pole:%.2f" % tall, func(k: MeshKit) -> void:
 		var s := Soft.new()
 		_stick(s, Vector3(0, -0.2, -0.03), Vector3(0, -tall, -0.03), 0.028, 0.034, BARK)
@@ -596,12 +553,13 @@ static func _pile(base: Base, p: Base.Piece) -> void:
 			shown.append(kinds[i % kinds.size()])
 	# Each new thing hops from the rock into the basket, in front of whoever is near.
 	var had: Dictionary = p.parts.get("pile_was", {})
-	if p.parts.has("pile_was") and p.kind == TidyData.CRAB:
+	if p.parts.has("pile_was") and p.kind == TidyData.CRAB and p.parts.get("tool", "") != "arm":
 		for item: Variant in kinds:
 			if int(out[item]) > int(had.get(item, 0)):
 				base.tidy.view.hop_in(p, item)
 				break
 	p.parts["pile_was"] = out.duplicate()
+	p.parts.erase("pile_waits")
 	if p.parts.get("pile_is", []) == shown:
 		return
 	p.parts["pile_is"] = shown
@@ -617,7 +575,7 @@ static func _pile(base: Base, p: Base.Piece) -> void:
 		_piles.append(key)
 		if _piles.size() > 32:
 			_meshes.erase(_piles.pop_front())
-	var pile := base._mesh(p.node, mesh(key, func(k: MeshKit) -> void:
+	var pile := base._mesh(p.parts.get("walker", p.node), mesh(key, func(k: MeshKit) -> void:
 		k.parts = true
 		for i in shown.size():
 			var from := Items.mesh_of(shown[i])
@@ -626,12 +584,12 @@ static func _pile(base: Base, p: Base.Piece) -> void:
 			var a := i * 2.4 + 0.5
 			var ring := (0.17 if cradle else 0.09) * (1.0 if i < 4 else 0.35)
 			# In the net everything lies above its belly, so nothing sticks out below.
-			var at := Vector3(cos(a) * ring, (0.88 if cradle else 0.44) + 0.055 * i, sin(a) * ring + (0.0 if cradle else -0.26))
+			var at := Vector3(cos(a) * ring, (0.88 if cradle else 0.44) + 0.055 * i, sin(a) * ring + (0.0 if cradle else -0.28))
 			var turn := Basis.from_euler(Vector3(0.4 * sin(a), a * 1.7, 0.3 * cos(a))).scaled(Vector3.ONE * size)
 			var was := k.verts.size()
 			bake(k, from, Transform3D(turn, at - turn * box.get_center()))
 			for n in k.verts.size() - was:
-				k._moves.append_array([0.0, 0.0, 0.0, 1.0])), material(Mode.CRADLE if cradle else Mode.CRAB))
+				k._moves.append_array([0.0, 0.0, 0.0, 1.0])), material(Mode.CRADLE) if cradle else ToyLooks.material(p.kind))
 	Settings.draw_until(pile, 60.0)
 	p.parts["pile"] = pile
 

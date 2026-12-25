@@ -120,7 +120,7 @@ static func wilt(plot: Dictionary, moisture: float) -> bool:
 
 static func stars(plot: Dictionary) -> int:
 	var care := float(plot.get("care", 0.0)) / maxf(0.001, plot.get("care_time", plot.get("grown", 0.0)))
-	return 3 if care >= 0.86 else (2 if care >= 0.56 else 1)
+	return (3 if not plot.get("toy", false) else Toys.STARS) if care >= 0.86 else (2 if care >= 0.56 else 1)
 
 
 static func loot(plot: Dictionary) -> Dictionary:
@@ -406,6 +406,8 @@ static func _pair(p: Base.Piece, i: int, j: int, turn: int) -> void:
 	var two: String = b.get("crop", "")
 	if one.is_empty() or two.is_empty() or a.has("giant") or b.has("giant") or a.get("weed", false) or b.get("weed", false):
 		return
+	if a.get("toy", false) or b.get("toy", false):
+		return                          # new plants only come where paws do the work
 	if one == "pumpkin" and two == "pumpkin" and a.grown >= 1.0 and b.grown >= 1.0 and stars(a) == 3 and stars(b) == 3:
 		if roll(p.id, i * PLACES + j, turn, 17) < 0.25:
 			a["giant"] = j
@@ -444,6 +446,7 @@ static func _gulls(base: Base, p: Base.Piece, open: bool, new_turn: bool) -> boo
 			if here and plot.rev == gull.rev and plot.grown < 0.25:
 				var next := empty(plot.rev + 1)
 				next["weed"] = plot.get("weed", false)
+				next["was"] = plot.crop
 				next["pecked"] = true                # a feather stays until something new is planted
 				d.plots[gull.slot] = next
 			return true
@@ -489,6 +492,12 @@ static func harvest(p: Base.Piece, slot: int, loose := false) -> void:
 		next.picked = plot.picked + 1
 		next["care"] = 0.53 * float(plot.care) / maxf(1.0, plot.get("care_time", 1.0))
 	next["weed"] = plot.get("weed", false)
+	if next.has("crop"):
+		for mark: String in ["toy", "snail"]:
+			if plot.has(mark):
+				next[mark] = plot[mark]
+	else:
+		next["was"] = plot.crop          # a wind-up mole plants the same again
 	p.data.plots[slot] = next
 	p.data.rich = maxi(0, p.data.rich - 1)
 
@@ -552,6 +561,8 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 			who.can_water -= 1
 			base.water._can.rpc_id(peer, who.can_water, false)
 			d.moisture = minf(1.0, d.moisture + CAN_WATER)
+			Toys.by_paw(p)
+			base._count_placement(peer, "watered")
 		"feed":
 			if item != "compost" or d.rich >= RICH_HARVESTS or base.is_wet(p.pos + WET_OFFSET) and not SeaCrops.tended(p):
 				return "The bed has enough"

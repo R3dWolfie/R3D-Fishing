@@ -1538,7 +1538,8 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon": data = {"grown": 0.0}
 		"trap": data = {"fish": [], "next": randf_range(FishTraps.EVERY.x, FishTraps.EVERY.y)}
 		FarmStand.KIND: data = FarmStand.fresh()
-		TidyData.CRAB, TidyData.CRADLE: data = {"out": {}}
+		TidyData.CRADLE: data = {"out": {}}
+		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE: data = Toys.fresh()
 		TidyData.BARREL: data = {"fish": []}
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()

@@ -6,7 +6,7 @@ class_name DeedList
 ## own: read from this player's save, so everybody has their own. The rest belong to the world.
 ## trophy: an achievement of the save that also brings something to wear, see Wardrobe.TROPHIES.
 ## next: one short sentence, what to do for it, two lines in the book at most. idea: what has to
-## be bought first, says itself.
+## be bought first, says itself. count and goal: how far it is, for one without a trophy.
 ##
 ## A new one is a line here, its place in BookPage.KINDS and, when it isn't a trophy, a line in `done`.
 
@@ -69,6 +69,7 @@ const LIST := [
 	# Growing
 	{"id": "farm", "up": "sell", "own": true, "pic": "seed_tomato", "name": "First seeds", "next": "Build a planter. The shop has seeds"},
 	{"id": "harvest", "up": "farm", "own": true, "pic": "tomato", "name": "First harvest", "next": "Water them and pick what's ripe"},
+	{"id": "cans", "up": "harvest", "own": true, "pic": "can", "count": "watered", "goal": Toys.CANS, "name": "Good with a can", "next": "Water your beds yourself, %d times" % Toys.CANS},
 	{"id": "gardener", "up": "harvest", "trophy": "gardener", "pic": "sapling_pine", "next": "Plant 15 trees or crops"},
 	{"id": "flower_cross", "up": "gardener", "trophy": "flower_cross", "pic": "tulip", "next": "Grow two kinds of flowers side by side"},
 	{"id": "giant", "up": "flower_cross", "trophy": "giant_grower", "pic": "pumpkin", "next": "Pumpkins in rich earth can grow very big"},
@@ -79,6 +80,8 @@ const LIST := [
 	# Things that work by themselves
 	{"id": "helper", "up": "roof", "idea": "little_helpers", "pic": "piece:windup_crab", "name": "A digging crab", "next": "Put a wind-up crab beside a rock"},
 	{"id": "lines", "up": "helper", "pic": "piece:chest", "name": "A basket line", "next": "Hang a line from the crab to a chest"},
+	{"id": "snail", "up": "cans", "idea": "tin_snail", "pic": "piece:windup_snail", "name": "A snail that waters", "next": "Put a wind-up snail beside a garden bed"},
+	{"id": "mole", "up": "gardener", "idea": "tin_mole", "pic": "piece:windup_mole", "name": "A mole that plants", "next": "Put a wind-up mole beside a garden bed"},
 	{"id": "castles", "up": "bench", "trophy": "castles", "pic": "sand", "next": "Build with 150 pieces of sand"},
 	{"id": "sparks", "up": "helper", "idea": "first_sparks", "pic": "piece:hand_crank", "name": "First sparks", "next": "Put a hand crank beside your kiln or saw"},
 	# Company
@@ -146,6 +149,9 @@ static func done(world: World, id: String) -> bool:
 		"shells": return world.cafe.best_shells() >= SHELLS
 		"helper": return not world.base.tidy.gatherers.is_empty()
 		"lines": return not world.base.tidy.lines.is_empty()
+		"cans": return int(Save.tally.get("watered", 0)) >= Toys.CANS
+		"snail": return _built(world, [TidyData.SNAIL])
+		"mole": return _built(world, [TidyData.MOLE])
 		"sparks": return _on_sparks(world)
 		"animal": return world.base.animals._sites.values().any(func(p: Base.Piece) -> bool: return not p.data.get("pets", []).is_empty() or not p.data.get("combs", []).is_empty())
 		"neighbour": return not world.neighbours.homes.is_empty()
@@ -195,6 +201,8 @@ static func words(one: Dictionary) -> String:
 		keys[action] = Controls.key("reel" if action == "use" else action)
 	var out := String(one.next).format(keys)
 	var trophy: Dictionary = Wardrobe.TROPHIES.get(one.get("trophy", ""), {})
+	if one.has("count"):
+		out += ". %d so far" % mini(int(Save.tally.get(one.count, 0)), int(one.goal))
 	if not trophy.is_empty() and int(trophy.goal) > 1:
 		out += ". %d so far" % mini(int(Save.tally.get(trophy.count, 0)), int(trophy.goal))
 	return out

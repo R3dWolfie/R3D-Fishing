@@ -134,9 +134,9 @@ Chop palms and pines for saplings. Take one in your paw and right click soil or 
 
 Everything sits on one grid: 3 m cells, 2.5 m storeys, in line with the pier. Pieces need support: legs reach 9 m down, floors hang 3 cells past that, pods further. Chests within 14 m are used automatically when you build or craft, and a kettle or water filter that runs out helps itself from them.
 
-The **Little helpers** idea ($20, Workshop) opens the **wind-up crab**. Set it beside a rock, ore, sand, kelp, a tree or a garden bed and it starts by itself, day and night, on land and on the sea floor. On open ground it rakes up pebbles. Right click it to empty its basket, which also winds it up: it works faster then, and twice as fast on [sparks](docs/POWER.md). It never uses a place up. Beside a bed it picks what's ripe and plants the same again, beside a fruit tree it takes the fruit, and beside a duck house the eggs.
+Three [wind-up toys](docs/TOYS.md) take over what's a chore, and nothing else. The **wind-up crab** (idea **Little helpers**, $20) digs beside a rock, ore, sand, kelp or a tree and picks what's ripe beside a garden bed. The **snail** waters, the **mole** plants the same again. Wind them up in the morning and they work until evening. A home has six at most, and what they looked after gets two stars at best: three stars, new plants and everything one makes or sells are for paws.
 
-A **basket line** brings its finds home: click the crab, then a chest up to 16 m away. Little nutshells carry things along the line to the chest whose sign asks for them, or else to one without a sign. Lines also go between chests, so what you drop in one without a sign rides on to where it belongs, and from fish traps to a **fish barrel**. Line posts take them further. A machine can keep going too: press **Keep on** in its window, or click it with the thing it should make, and it works from the chests around until there are 100.
+A **basket line** carries things: click where it begins, then where it should go, up to 16 m away. From a crab to a chest, from a chest to a mole or a machine, from one chest to another. Little nutshells bring everything to whoever can use it first, then to the chest whose sign asks for it, then to one that has some already, else to the emptiest. The chest opens its lid for them. At a full one the shell hangs there and rocks until there's room. Fish traps send their fish to a **fish barrel**, and line posts take lines round corners. A machine can keep going too: press **Keep on** in its window, or click it with the thing it should make, and it works from the chests around until there are 100.
 
 Under water, a **wood cradle** catches wood, and sometimes seeds and other things, as they sink from the waves.
 
@@ -279,6 +279,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh from_015         # a full pack, pieces on the hotbar and moved keys from 0.15.0
     tools/test.sh join             # an old world and an old pack after 0.15.0: money back, pieces that left the menus, sparks beside a sprinkler
     tools/test.sh seasons          # seasons, weather and festivals, alone and with a guest
+    tools/test.sh openings         # basket lines: lids and drawers that open for what comes, where the poles stand, lines from before
     tools/test.sh farming          # holding to work a bed, fruit trees, seasonal crops, the farm stand
     tools/coop_test.sh             # two copies over the network, including rod swaps
     tools/server_test.py           # a real server with several players, bans, voice, mods
