@@ -26,7 +26,7 @@ uniform float pupil = 0.17;
 uniform float foam_high = 11.0;   // how far up white water reaches round her where she comes out of the sea
 uniform float fan = 1.0;          // how far the fin at the end of her is spread
 uniform float gleam = 0.0;        // how much brighter than the rest they shine
-#ifdef MIRROR
+#if defined(MIRROR) && !defined(SOLID)
 global uniform mat4 sea_stir;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 #endif
@@ -39,9 +39,14 @@ varying vec3 at;
 varying vec3 wn;                  // which way the skin faces, in the world
 varying float bent;               // how much it's squeezed there, on the inside of a bend
 
-const vec3 MOON = vec3(0.557, 0.766, -0.321);
-const vec3 MOONLIGHT = vec3(0.58, 0.76, 1.0);
-const vec3 NIGHT = vec3(0.055, 0.082, 0.185);
+// That night they are what they are here; by day, or under another moon, GreatCompany says it.
+uniform vec3 MOON = vec3(0.557, 0.766, -0.321);
+uniform vec3 MOONLIGHT = vec3(0.58, 0.76, 1.0);
+uniform vec3 NIGHT = vec3(0.055, 0.082, 0.185);
+uniform vec3 BOUNCE = vec3(0.085, 0.125, 0.205);        // what comes back up at her from below
+uniform float cut = -5.0;         // below that height she isn't drawn when one looks from above
+uniform float level = 0.0;        // and there's the water that mirrors her
+uniform vec2 hall = vec2(0.0);    // stillest round here
 const vec4 EYES[6] = {vec4(1.205, 1.080, -3.519, 0.160), vec4(1.280, 0.980, -2.484, 0.245), vec4(2.085, 0.920, -1.352, 0.305), vec4(2.543, 0.980, -0.221, 0.240), vec4(2.791, 1.120, 0.582, 0.175), vec4(2.626, 1.320, 1.210, 0.125)};
 const vec3 ORANGE = vec3(0.86, 0.25, 0.030);
 const vec3 STRIPE = vec3(0.115, 0.032, 0.018);
@@ -70,7 +75,7 @@ float drift(vec2 p) {
 // Overlapping scales, one row over the next like tiles on a roof. `slope` is how the height of one
 // runs: domed across, rising to its free edge, turned down at the very rim. Gives how light it is
 // there: dark in the cracks, and where one lies in the shadow of the row above it.
-float scales(vec2 s, out vec2 slope, out float own) {
+float scales(vec2 s, out vec2 slope, out float own, float near_) {
 	float row = floor(s.y);
 	vec2 f = vec2(fract(s.x + 0.5 * mod(row, 2.0)) - 0.5, s.y - row);
 	vec2 o = vec2(f.x * 1.02, max(f.y - 0.42, 0.0) * 1.05);
@@ -84,8 +89,11 @@ float scales(vec2 s, out vec2 slope, out float own) {
 		return mix(0.18, 0.80, smoothstep(0.525, 0.72, d));
 	}
 	own = hash(vec2(floor(s.x + 0.5 * mod(row, 2.0)), row));
-	slope = vec2(-f.x * 1.7 + (own - 0.5) * 0.55, 0.42 + (fract(own * 7.3) - 0.5) * 0.45) - o / max(d, 0.001) * smoothstep(0.32, 0.52, d) * 1.5;
-	return mix(1.0, 0.55, smoothstep(0.46, 0.525, d)) * mix(0.72, 1.0, smoothstep(0.0, 0.35, f.y));
+	// Close by its upper half grows out of the skin, or there'd be a straight line between two that lie side by side.
+	float free_ = mix(1.0, smoothstep(0.02, 0.50, f.y), near_);
+	own = mix(0.5, own, free_);
+	slope = vec2(-f.x * 1.7 * free_ + (own - 0.5) * 0.55, 0.42 + (fract(own * 7.3) - 0.5) * 0.45 * free_) - o / max(d, 0.001) * smoothstep(0.32, 0.52, d) * 1.5 * free_;
+	return mix(1.0, 0.55, smoothstep(0.46, 0.525, d) * free_) * mix(0.72, 1.0, smoothstep(0.0, 0.35, f.y));
 }
 
 // Close by each scale has grown in rings, like a shell, and is grained like horn: the nearer one
@@ -104,8 +112,18 @@ vec2 horn(vec2 s, float own, float px, out float tone) {
 	float ring = d * 11.0 + 0.9 * rough;
 	float step_ = fract(ring);
 	float edge = smoothstep(0.80, 0.97, step_);
-	tone = 1.0 + seen * (0.10 * step_ - 0.24 * edge + 0.20 * (rough - 0.5));
-	vec2 slope = seen * o / max(d, 0.02) * (0.16 - 0.75 * edge);
+	tone = 1.0 + seen * (0.05 * step_ - 0.085 * edge + 0.16 * (rough - 0.5));
+	vec2 slope = seen * o / max(d, 0.02) * (0.07 - 0.26 * edge);
+	// So close that one could lay a paw on it they part into many finer ones that don't run quite round, or it
+	// would look like wood.
+	float close_ = 1.0 - smoothstep(0.004, 0.016, px);
+	if (close_ > 0.0) {
+		float bend = noise(s * vec2(9.0, 7.0) + own * 17.0);
+		float line = fract(d * 37.0 + 3.2 * bend + 1.3 * rough);
+		float hair_ = smoothstep(0.62, 0.92, line) * smoothstep(1.0, 0.95, line) * smoothstep(0.28, 0.62, noise(s * vec2(3.1, 2.3) + own * 5.0));
+		tone -= close_ * 0.10 * hair_;
+		slope -= close_ * o / max(d, 0.02) * 0.24 * hair_;
+	}
 	// Grain, in three sizes.
 	for (int i = 0; i < 3; i++) {
 		float size = i == 0 ? 24.0 : i == 1 ? 67.0 : 178.0;
@@ -314,8 +332,13 @@ void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 #ifdef MIRROR
-	w.y = -w.y;
+	w.y = 2.0 * level - w.y;
+#ifdef SOLID
+	float out_ = smoothstep(70.0, 170.0, distance(w.xz, hall));
+	w.xz += vec2(sin(w.y * 0.40 + now * 0.7), sin(w.y * 0.33 + now * 0.55)) * (0.016 + 0.060 * out_) * min(-w.y, 70.0);
+#else
 	w.xz += vec2(sin(w.y * 0.21 + now * 1.1), sin(w.y * 0.17 + now * 0.8)) * 0.035 * min(-w.y, 90.0);
+#endif
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 #endif
 }
@@ -410,7 +433,7 @@ void fragment() {
 	float streams = exp(-max(out_, 0.0) / 150.0) * step(0.0, out_);
 #ifndef MIRROR
 	// From above one sees her under water only as GreatSplash's band shows her.
-	if (eye_wet < 0.5 && w.y < -5.0 && part < 5) { discard; }
+	if (eye_wet < 0.5 && w.y < cut && part < 5) { discard; }
 #endif
 	if (part == 0) {
 		if (at.z > 5.0) {
@@ -428,7 +451,7 @@ void fragment() {
 		vec2 size = crown > 0.5 ? vec2(0.505) : snout > 0.5 ? vec2(0.80, 1.75) : vec2(0.92, 1.0);
 		vec2 slope;
 		float own;
-		float cover = scales(mid * size, slope, own);
+		float cover = scales(mid * size, slope, own, 1.0 - smoothstep(0.012, 0.045, max(length(mx * size), length(my * size))));
 		float seen = 1.0 - smoothstep(0.25, 0.75, max(length(mx * size), length(my * size)));
 		float pad;
 		own = mix(0.5, own, seen);
@@ -438,12 +461,21 @@ void fragment() {
 		seen *= (1.0 - pad) * smoothstep(0.0, 0.30, meet);
 		if (pad > 0.0) {
 			// The nose is grained like leather.
-			vec2 k = q.xy * 14.0;
+			vec2 k = vec2(abs(q.x), q.y) * 14.0;       // both halves the same, or there'd be a seam down the middle
 			slope = pad * 1.2 * vec2(noise(k + vec2(0.4, 0.0)) - noise(k - vec2(0.4, 0.0)), noise(k + vec2(0.0, 0.4)) - noise(k - vec2(0.0, 0.4)));
 			seen = 1.0 - smoothstep(0.10, 0.30, max(length(mx), length(my)));
+			// Little bumps and creases when it's right before us.
+			float near_ = 1.0 - smoothstep(0.012, 0.045, max(length(mx), length(my)));
+			if (near_ > 0.0) {
+				vec2 b = k * 3.4 + noise(k * 0.64) * 5.0;
+				slope += pad * near_ * 0.85 * vec2(noise(b + vec2(0.5, 0.0)) - noise(b - vec2(0.5, 0.0)), noise(b + vec2(0.0, 0.5)) - noise(b - vec2(0.0, 0.5)));
+			}
+			slope.x *= smoothstep(0.0, 0.16, abs(q.x));
 		}
 		float tone;
 		vec2 fine = horn(mid * size, own, plain || pad > 0.5 ? 1.0 : max(length(mx * size), length(my * size)), tone);
+		fine *= smoothstep(0.0, 0.30, meet);
+		tone = mix(1.0, tone, smoothstep(0.0, 0.30, meet));
 		n = tilted(n, px, py, mx * size, my * size, slope * 0.75 * seen + fine);
 		c *= mix(1.0, (0.40 + 0.60 * cover) * (0.80 + 0.40 * own), seen * (1.0 - pad)) * tone;
 		gloss = mix(0.45 + 0.75 * own, 1.3, pad);
@@ -469,7 +501,7 @@ void fragment() {
 		vec2 uy = dFdy(uv);
 		vec2 slope;
 		float own;
-		float cover = scales(uv, slope, own);
+		float cover = scales(uv, slope, own, 1.0 - smoothstep(0.012, 0.045, max(length(ux), length(uy))));
 		float seen = 1.0 - smoothstep(0.25, 0.75, max(length(ux), length(uy)));
 		own = mix(0.5, own, seen);
 		float ragged = (own - 0.5) * 0.10;
@@ -602,7 +634,7 @@ void fragment() {
 	} else {
 		vec2 slope;
 		float own;
-		float cover = scales(vec2(UV.y * 2.2, UV.x * 3.4), slope, own);
+		float cover = scales(vec2(UV.y * 2.2, UV.x * 3.4), slope, own, 0.0);
 		// Skin, creased where it folds, and dark along its edge.
 		c = mix(mix(CREAM, ORANGE, 0.72) * 0.80, STRIPE, smoothstep(0.80, 0.97, UV.x));
 		c *= (0.80 + 0.20 * cover) * (0.80 + 0.20 * sin(UV.x * 21.0)) * (0.55 + 0.45 * smoothstep(0.0, 0.5, UV.x));
@@ -615,7 +647,7 @@ void fragment() {
 	float light = clamp(faces * 0.94 + 0.06, 0.0, 1.0) * moon;
 	vec3 shade = c * NIGHT * (0.55 + 0.45 * n.y) * sky * 1.35;
 	// The white water below throws some of the moon back up at her.
-	shade += c * vec3(0.085, 0.125, 0.205) * clamp(-n.y, 0.0, 1.0) * mix(0.4, 1.0, sky) * exp(-max(w.y, 0.0) * 0.006);
+	shade += c * BOUNCE * clamp(-n.y, 0.0, 1.0) * mix(0.4, 1.0, sky) * exp(-max(w.y, 0.0) * 0.006);
 	shade += c * MOONLIGHT * light * light * mix(0.45, 1.0, sky) * 0.62;
 	shade += c * vec3(1.0, 0.60, 0.26) * through * 0.85;
 	shade += c * vec3(1.0, 0.66, 0.34) * warm * 1.25;
@@ -635,7 +667,11 @@ void fragment() {
 	vec3 glow = e + (GOLD * g * 1.9 + vec3(1.0, 0.85, 0.55) * g * 0.22) * shine;
 	float high = clamp(1.0 - pow(1.0 - clamp(asin(clamp(eye.y, 0.0, 1.0)) / 1.5708, 0.0, 1.0), 5.56), 0.0, 1.0);
 	float air = 1.0 - exp(-far * haze);
-#ifdef MIRROR
+#ifdef SOLID
+	if (w.y > level) { discard; }
+	ALBEDO = shade + glow;
+	FOG = vec4(mix(haze_low, haze_high, high), air * 0.86);
+#elif defined(MIRROR)
 	// Only the light of it, broken up by the ripples, and only where there's water in front.
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_tex, SCREEN_UV, 0.0).r, 1.0);
 	vec3 seen_ = (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).xyz;
@@ -657,6 +693,12 @@ void fragment() {
 	if (part < 3 && w.y < foam_high) {
 		float up_ = w.y / foam_high;
 		float strings = 0.6 * noise(vec2((w.x - w.z) * 0.75, w.y * 0.16 + now * 3.0)) + 0.4 * noise(vec2((w.x - w.z) * 2.1, w.y * 0.33 + now * 5.0));
+		// Right before one's eyes it's many thin runs and drops, not one white patch.
+		float close_ = smoothstep(46.0, 14.0, far);
+		if (close_ > 0.0) {
+			float thin = noise(vec2((w.x - w.z) * 6.3, w.y * 0.75 + now * 6.5)) * 0.6 + noise(vec2((w.x + w.z) * 14.0, w.y * 1.9 + now * 9.0)) * 0.4;
+			strings = mix(strings, strings * 0.45 + thin * 0.62 - 0.10, close_);
+		}
 		foam = smoothstep(0.30 + 0.62 * up_, 0.62 + 0.62 * up_, strings + 0.22) * (1.0 - up_);
 	}
 	shade = mix(shade, vec3(0.34, 0.45, 0.62) * (0.35 + 0.9 * light + 0.35 * noise(w.xz * 0.6 + now)), foam * 0.8);

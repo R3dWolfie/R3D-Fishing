@@ -16,12 +16,14 @@ const REMEMBER := 20               # days until somebody who doesn't come isn't 
 ## What the rest of the game asks for. All as usual unless it's that night.
 static var calm := 0.0             # 1: no rain, no wind, no clouds
 static var scare := 0.0            # 1: the small fish are gone
+static var fright := Vector4.ZERO  # on other days only the fish round a place far out are gone: x, z, how far, how much
 static var words := 1.0            # how much of the writing on the screen is there
 static var gust := 0.0             # the air she takes along
 static var wet := 0.0              # how hard it rains off her where we are
 
 static var sweeps: GreatMotion      # while she rushes low over the sea: her way, for aside()
 static var sweeps_t := 0.0
+static var guest: GreatVisit        # while she's beside somebody far out: aside() asks her, too
 const KEEP := 60.0                  # so far from the middle of her head nothing afloat is left
 const FLOWS := 1.4                  # so many seconds one act takes to flow into the next
 var world: World
@@ -65,11 +67,14 @@ var _far_before := 0.0
 var _task := -1
 var _told := {}                    # which lines were said on this night
 static var _carried := NAN
+var outside := GreatOutside.new()   # what happens far out, before that night and after it
 
 
 func _ready() -> void:
 	ride = GreatRide.new(self)
 	add_child(ride)
+	outside.great = self
+	add_child(outside)
 	Net.roster_changed.connect(_remember)
 	RenderingServer.global_shader_parameter_set("lamp_hush", Vector4.ZERO)
 	if Net.dedicated or DisplayServer.get_name() == "headless" and not OS.get_cmdline_user_args().has("--great-looks"):
@@ -115,16 +120,18 @@ func reset() -> void:
 	_known.clear()
 	_after.clear()
 	_asked_left = 0.0
+	outside.reset()
 	_hang(false)
 
 
 func save_state() -> Dictionary:
-	return {"done": done, "known": _known}
+	return {"done": done, "known": _known, "out": outside.save_state()}
 
 
 func load_state(data: Variant) -> void:
 	var state: Dictionary = data if data is Dictionary else {}
 	done = state.get("done") is bool and state.done
+	outside.load_state(state.get("out"))
 	var known: Variant = state.get("known")
 	if known is Dictionary:
 		for token: Variant in known:
@@ -133,7 +140,16 @@ func load_state(data: Variant) -> void:
 				_known[token] = [str(row[0]).left(24), int(row[1])]
 
 
+## What stands along her way, before anything is worked out.
+@rpc("authority", "reliable", "call_local")
+func _houses(list: PackedVector3Array) -> void:
+	if GreatFog.roofs_ok(list) and _task < 0:
+		GreatFog.use(list)
+
+
 func send_to(peer: int) -> void:
+	if showing():
+		_houses.rpc_id(peer, GreatFog.roofs)
 	_state.rpc_id(peer, act, began, done, _hangs)
 	if not _due.is_empty():
 		_state.rpc_id(peer, _due[0], _due[1], done, _hangs)
@@ -142,10 +158,12 @@ func send_to(peer: int) -> void:
 	if carry_since >= 0.0:
 		_carry.rpc_id(peer, carry_since)
 	ride.send_to(peer)
+	outside.send_to(peer)
 
 
 ## The host changed how long a day is.
 func shift(by: float) -> void:
+	outside.shift(by)
 	if began >= 0.0:
 		began += by
 
@@ -203,6 +221,8 @@ func _hang(on: bool) -> void:
 ## What E does at the bell, on one of the three, and by her face. True when it has the prompt.
 func hands(h: Hands) -> bool:
 	var who := h.player
+	if outside.hands(h):
+		return true
 	if world.shipyard.aboard(who.id) == ride:
 		return _on_top(h)
 	if act == T.Act.FACE and _by_her_face(h):
@@ -298,6 +318,7 @@ func start(peer := 1) -> void:
 	if showing() or done:
 		return
 	world.base.wake_sleepers()
+	_houses.rpc(GreatFog.survey(world))
 	_to(T.Act.CALL)
 	_join(peer, "bell")
 
@@ -603,8 +624,8 @@ func _prepare() -> void:
 		_task = WorkerThreadPool.add_task(func() -> void:
 			GreatRide.survey()
 			for which: int in [T.Act.LEAP, T.Act.FACE, T.Act.RIDE, T.Act.BYE]:
-				GreatMotion.made(which)
-			GreatMotion.made(T.Act.BYE, 1))
+				GreatFog.look_through(which, GreatMotion.made(which))
+			GreatFog.look_through(T.Act.BYE, GreatMotion.made(T.Act.BYE, 1)))
 	_take_motion()
 
 
@@ -982,7 +1003,7 @@ static func stir(air: Vector4) -> Vector4:
 ## and how fast, in metres a second. Nothing as long as she's high up or far off.
 static func aside(at: Vector3) -> Vector3:
 	if sweeps == null:
-		return Vector3.ZERO
+		return guest.shove(at) if guest != null else Vector3.ZERO
 	var spot := Vector2(at.x, at.z)
 	var most := 0.0
 	var way := Vector2.ZERO
@@ -1022,7 +1043,7 @@ static func aside(at: Vector3) -> Vector3:
 static func carry(p: Player) -> void:
 	if not p.local:
 		return
-	if sweeps != null and not p.world.great._fetch.has(p.id):
+	if (sweeps != null or guest != null) and not p.world.great._fetch.has(p.id):
 		p.move_and_collide(aside(p.global_position) * p.get_physics_process_delta_time())
 	var it := p.world.great
 	if it._fetch.has(p.id):
@@ -1060,9 +1081,20 @@ func _round_land(at: Vector3, to: Vector3) -> Vector3:
 	return way
 
 
+## How much the small fish at that place want to be somewhere else.
+static func flees(at: Vector3) -> float:
+	if scare > 0.0 or fright.w <= 0.0:
+		return scare
+	return fright.w * smoothstep(fright.z, fright.z * 0.75, Vector2(at.x - fright.x, at.z - fright.y).length())
+
+
 ## All the small fish turn away at once.
 static func scatter(at: Vector3) -> Vector3:
 	if scare <= 0.0:
-		return Vector3.ZERO
+		if flees(at) < 0.1:
+			return Vector3.ZERO
+		var off := Vector2(at.x - fright.x, at.z - fright.y)
+		off = off.normalized() if off.length() > 1.0 else Vector2.RIGHT
+		return Vector3(off.x, -0.12, off.y) * 90.0
 	var way := Vector2(at.x, at.z + 420.0).normalized()             # she comes from the north
 	return Vector3(way.x, -0.12, way.y) * 90.0

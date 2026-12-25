@@ -890,6 +890,8 @@ func show(delta: float, cam: Vector3) -> void:
 	if doing == Do.OUT:
 		little.way.show(self, delta)
 		return
+	if Great.guest != null and little.world.great.outside.show_rider(self, delta):
+		return                       # out at sea, on her head
 	LittleHabits.dress(self)
 	if doing == Do.CARRY:
 		return                       # LittleRide moves it, before anybody's eyes do

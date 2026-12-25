@@ -16,6 +16,8 @@ const LIGHT := 54.0
 const SPLASH := 57.2                 # she's in the sea again, up to her chin
 const LAND := 64.0
 const FREE := 24.0                   # so many metres are left between her belly and the roofs of the bay
+const BESIDE := 84.0                 # a house so far to the side of her way still counts
+const UNDER := 41.0                  # so much of her hangs below her way close behind the head
 const ARCH := 116.0                  # so high is the middle of her arch at the skim
 
 ## Home first, the islands and out to the gate; the climb in one wide turn; the dive and the round between the boats; west, and home.
@@ -31,6 +33,8 @@ var _phase := PackedFloat32Array()
 var _tour := Vector2.ZERO            # from where to where on the way she's among the islands
 var _skim := 0.0                     # where she's down again
 var _cross := 0.0                    # and where she passes below herself
+var _tops := PackedFloat32Array()    # every 8 m of her way: how high the houses there are,
+var _near := PackedFloat32Array()    # and how much she minds them: 1 over them, 0 far from any
 
 
 ## Where her way is `f` metres after she set off, and which way it goes there.
@@ -40,6 +44,47 @@ func on_way(f: float) -> Vector3:
 
 func way_there(f: float) -> Vector3:
 	return _way.way(_zero + f)
+
+
+## What players have built below her way. She rises well before it and comes down again behind it.
+func _mind_houses() -> void:
+	var many := int(_way.length() / 8.0) + 2
+	_tops.resize(many)
+	_near.resize(many)
+	if GreatFog.roofs.is_empty():
+		return
+	var gate := _zero + _knots[4][1] as float
+	var splash := _zero + _knots[10][1] as float
+	var touched: Array = []
+	for k in many:
+		var f := k * 8.0
+		if f < _zero + 60.0 or f > splash - 130.0:
+			continue
+		var p := _way.at(f)
+		if p.y > 100.0:
+			continue
+		var top := 0.0
+		for r in GreatFog.roofs:
+			if absf(p.x - r.x) < BESIDE and absf(p.z - r.y) < BESIDE and Vector2(p.x - r.x, p.z - r.y).length() < BESIDE:
+				top = maxf(top, r.z)
+		if top > 0.0:
+			touched.append([k, top])
+	for row: Array in touched:
+		for k in range(maxi(int(row[0]) - 24, 0), mini(int(row[0]) + 25, many)):
+			var much := 1.0 - smoothstep(5.0, 23.0, absf(k - int(row[0])))
+			# Not in the rock gate: there's no room above her.
+			much *= smoothstep(70.0, 150.0, absf(k * 8.0 - gate))
+			_tops[k] = maxf(_tops[k], row[1])
+			_near[k] = maxf(_near[k], much)
+
+
+## How high she has to be over that place of her way, if `below` metres of her hang under the middle; what she'd
+## have been there without a house is `usual`.
+func _raised(f: float, usual: float, below: float) -> float:
+	var x := clampf(f / 8.0, 0.0, _near.size() - 1.001)
+	var i := int(x)
+	var much := lerpf(_near[i], _near[i + 1], x - i)
+	return usual if much <= 0.0 else lerpf(usual, maxf(usual, maxf(_tops[i], _tops[i + 1]) + below + 5.0), much)
 
 
 func _nearest(at: Vector3, from: float, to: float) -> float:
@@ -70,6 +115,7 @@ func _plan() -> PackedFloat32Array:
 	_tour = Vector2(at[2] - _zero, at[17] - _zero)
 	_skim = at[43] - _zero
 	_cross = at[44] + 53.0 - _zero
+	_mind_houses()
 	var out := PackedFloat32Array()
 	var phase := 0.0
 	for n in int(LAST / STEP) + 1:
@@ -108,6 +154,10 @@ func _goal(t: float, d: float, fast_: float) -> Transform3D:
 	# She holds her head flatter than her way goes, for those who sit on her nose. Only when she
 	# tips over up there she really looks where it goes: down.
 	var falls := T.between(t, 35.0, 36.8, 39.6, 41.6)
+	var usual := here.y
+	here.y = _raised(_zero + d, here.y, UNDER)
+	var soon := _way.at(_zero + d + 30.0).y
+	way.y += ((_raised(_zero + d + 30.0, soon, UNDER) - soon) - (here.y - usual)) / 30.0 * 1.6
 	way.y *= lerpf(lerpf(0.25, 0.75, T.between(t, 18.4, 20.0, 26.5, 29.0)), 1.12, falls)
 	# In the quiet she looks down at all of it, and so can they.
 	way.y -= 0.42 * T.between(t, 28.6, 31.0, 35.0, 36.4)
@@ -144,7 +194,8 @@ func _piece(_i: int, s: float, t: float, d: float) -> Vector3:
 		p.y -= 150.0 * smoothstep(140.0, 420.0, s) * smoothstep(_skim, _skim + 120.0, g)
 	# But where she'll pass once more she arches her back out of the water, high enough for a head with friends on it.
 	var arch := exp(-pow((g - _cross) / 105.0, 2.0)) * smoothstep(210.0, 430.0, s) * T.between(t, 44.0, 46.8, 51.0, 55.0)
-	p.y = lerpf(p.y, ARCH, arch)
+	p.y = lerpf(p.y, ARCH + maxf(_raised(f, 0.0, UNDER) - 34.0, 0.0), arch)
+	p.y = _raised(f, p.y, lerpf(UNDER, r, smoothstep(30.0, 170.0, s)))
 	return p
 
 

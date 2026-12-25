@@ -206,7 +206,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if finds.run():
 		return
-	if player.world.great.showing() and player.world.great.hands(self):
+	if (player.world.great.showing() or Great.guest != null) and player.world.great.hands(self):
 		return
 	if CrumpetHands.hands(self):
 		return
@@ -775,6 +775,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return not player.building()
 	if p.kind in SeaAnimals.KINDS:
 		return SeaHands.use(self, p, go)
+	if p.kind == GreatThings.BUOY:
+		return player.world.great.outside.presents.ring(self, p, go)
 	if NightCards.ours(p.kind):
 		return NightCards.hands(self, p, go)
 	if p.kind == StarScope.KIND:

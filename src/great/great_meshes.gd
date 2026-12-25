@@ -26,7 +26,7 @@ static func all(long: float, thick: Array, coarse: bool) -> Dictionary:
 	if not _done.has(key):
 		_done[key] = {
 			0: _head(coarse), 1: _body(long, thick, 130 if coarse else 280, 24 if coarse else 44), 2: _crest(long, thick, 130 if coarse else 280),
-			3: _mane(18 if coarse else 36, 6 if coarse else 12), 4: _whiskers(), 5: _eyes(), 6: _gleams(),
+			3: _mane(18 if coarse else 36, 6 if coarse else 12), 4: _whiskers(), 5: _eyes(13, 21, 8) if coarse else _eyes(17, 31, 9), 6: _gleams(),
 		}
 	var parts: Dictionary = _done[key]
 	_one.unlock()
@@ -213,7 +213,7 @@ static func _gleams() -> ArrayMesh:
 
 
 ## Twelve balls with two lids each. The shader knows where they sit and how far each is shut.
-static func _eyes() -> ArrayMesh:
+static func _eyes(rings: int, around: int, lids: int) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -221,23 +221,23 @@ static func _eyes() -> ArrayMesh:
 	var index := PackedInt32Array()
 	for k in 12:
 		var start := verts.size()
-		for i in 13:
-			var th := PI * i / 12.0
-			for j in 21:
-				var a := TAU * j / 20.0
+		for i in rings:
+			var th := PI * i / (rings - 1)
+			for j in around:
+				var a := TAU * j / (around - 1)
 				var d := Vector3(sin(th) * cos(a), cos(th), sin(th) * sin(a))
 				verts.append(d)
 				norms.append(d)
 				uv.append(Vector2.ZERO)
 				uv2.append(Vector2(k, 0.0))
-		_fields(index, start, 13, 21)
+		_fields(index, start, rings, around)
 		for lid in 2:
 			start = verts.size()
-			for i in 8:
-				for j in 21:
-					verts.append(Vector3(i / 7.0, TAU * j / 20.0, 0.0))
+			for i in lids:
+				for j in around:
+					verts.append(Vector3(float(i) / (lids - 1), TAU * j / (around - 1), 0.0))
 					norms.append(Vector3.UP)
-					uv.append(Vector2(i / 7.0, TAU * j / 20.0))
+					uv.append(Vector2(float(i) / (lids - 1), TAU * j / (around - 1)))
 					uv2.append(Vector2(k, lid + 1.0))
-			_fields(index, start, 8, 21)
+			_fields(index, start, lids, around)
 	return _mesh(verts, norms, uv, uv2, index)
