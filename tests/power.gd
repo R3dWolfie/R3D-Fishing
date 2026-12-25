@@ -291,7 +291,7 @@ func _power_picker() -> void:
 	world.idea_message.connect(listen)
 	world._set_ideas(Ideas.bought.keys(), "first_sparks", Net.my_id())
 	world.idea_message.disconnect(listen)
-	check(heard.size() == 2 and heard[1].begins_with("Build a hand crank"), "buying First sparks says what to build first")
+	check(heard.size() == 2 and heard[1].begins_with("In your pack: ") and heard[1].contains("hand crank by your workbench"), "buying First sparks brings the first piece and says what to do with it (%s)" % [heard])
 	var panels: Panels = main.hud.panels
 	panels.open_idea("first_sparks")
 	await wait(0.15)

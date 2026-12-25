@@ -7,7 +7,7 @@ const FIRST := {"Home": "windows", "Garden": "flowers", "Workshop": "little_help
 
 # Each card has a column and a lane within its branch.
 static var LIST := {
-	"first_sparks": {"name": "First sparks", "about": "Machines work faster on sparks, and lamps light up", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp", "power_switch"], "tip": "Build a hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
+	"first_sparks": {"name": "First sparks", "about": "Machines work faster on sparks, and lamps light up", "price": 125, "branch": "Power", "card": Vector2i(0, 1), "pieces": ["hand_crank", "spark_jar", "wire_post", "power_cable", "shell_lamp", "power_switch"], "tip": "Put the hand crank by your workbench. Lamps and machines within 7.5 m use its sparks"},
 	"sun_sparks": {"name": "Sun flowers", "about": "Sparks from the sun by day, lamps that wait for dusk", "price": 250, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 0), "pieces": ["sunflower_panel", "dusk_sensor", "petal_lamp"], "tip": "Sun flowers fill your jars by day. A dusk sensor turns the lamps on at night"},
 	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide, and a jar for the whole night", "price": 490, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["tide_wheel", "granny_jar"], "tip": "Tide wheels go on the sea floor by your rooms. Deeper is better"},
 	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},

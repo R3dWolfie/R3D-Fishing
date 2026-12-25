@@ -4,6 +4,7 @@ class_name PowerWords
 ## is in its window. Only reads what every player has.
 
 const NO_GRID := "No sparks here yet. Put something that makes them close by"
+const UNUSED := "nothing uses its sparks yet"
 
 
 ## For pieces known by name: the name and the one thing that matters about it now.
@@ -30,9 +31,10 @@ static func title(power: Power, p: Base.Piece) -> String:
 		_:
 			if Power.KINDS.get(p.kind, {}).has("make"):
 				state = _making(power, p)
-				# Not turning is worse than having nothing to turn for.
-				if _row(power, p).x > 0 and _wrong(power, grid):
-					state = _wrong(power, grid)
+				# Not turning is worse than having nothing to turn for. Filling a jar is something.
+				var wrong := _wrong(power, grid)
+				if _row(power, p).x > 0 and wrong and not (wrong == UNUSED and not grid.jars.is_empty()):
+					state = wrong
 	return words + (", " + state if state else "")
 
 
@@ -68,7 +70,7 @@ static func _wrong(power: Power, grid: Power.Grid) -> String:
 	if s.x <= 0 and s.z <= 0:
 		return "out of sparks"
 	if grid.sinks.is_empty():
-		return "nothing uses its sparks yet"
+		return UNUSED
 	if s.y > s.x and s.z <= 0:
 		return "more is used than made"
 	return ""
