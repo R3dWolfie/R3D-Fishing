@@ -85,6 +85,7 @@ func _fit() -> void:
 	var size := _words.get_theme_font_size("font_size")
 	var wide := font.get_string_size(whole if whole else text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 6.0
 	_words.custom_minimum_size.x = clampf(wide, 24.0, WIDE)
+	_words.size = Vector2(_words.custom_minimum_size.x, 0)        # or its first picture is a tall empty box
 	_show_words()
 	_panel.reset_size()
 

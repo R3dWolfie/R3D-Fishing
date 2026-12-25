@@ -27,7 +27,7 @@ func _ready() -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
-	for n: String in NAMES + DawnView.SOUNDS:
+	for n: String in NAMES + DawnView.SOUNDS + Goods.SOUNDS:
 		_streams[n] = load("res://assets/sounds/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()

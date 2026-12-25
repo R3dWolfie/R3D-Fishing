@@ -54,6 +54,7 @@ var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
+var trade := Trade.new()          # goods, a label of your own, and who orders them
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var bay := Bay.new()                   # what stays at the pier because of what everybody does
@@ -161,6 +162,8 @@ func _ready() -> void:
 	add_child(cafe)
 	scoop.world = self
 	add_child(scoop)
+	trade.world = self
+	add_child(trade)
 	play.world = self
 	add_child(play)
 	bay.name = "Bay"
@@ -238,6 +241,7 @@ func _on_started() -> void:
 	nights.reset()
 	cafe.reset()
 	scoop.reset()
+	trade.reset()
 	play.reset()
 	crumpet.reset()
 	bay.reset()
@@ -273,6 +277,7 @@ func _on_started() -> void:
 		neighbours.talk.join(1, Save.neighbour_book)
 		together.send_to(1)
 		cafe.pay_out(1)
+		trade.send_to(1)
 		crumpet.put_back(1)
 		aloft.put_back(1)
 		stars.send_to(1)
@@ -343,6 +348,7 @@ func _on_ended(_reason: String) -> void:
 	post.reset()
 	crumpet.reset()
 	scoop.reset()
+	trade.reset()
 	little.reset()
 	cafe.reset()
 	play.reset()
@@ -482,6 +488,7 @@ func save_world() -> bool:
 	state["great"] = great.save_state()
 	state["deeds"] = deeds.save_state()
 	state["post"] = post.save_state()
+	state["trade"] = trade.save_state()
 	state["legends"] = shoal.legends.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
@@ -538,6 +545,7 @@ func load_world() -> void:
 			great.load_state(data.get("great", {}))
 			deeds.load_state(data.get("deeds"))
 			post.load_state(data.get("post"))
+			trade.load_state(data.get("trade"))
 			shoal.legends.load_state(data.get("legends"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
@@ -840,6 +848,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		together.send_to(peer)
 		cafe.send_to(peer)
 		scoop.send_to(peer)
+		trade.send_to(peer)
 		play.send_to(peer)
 		crumpet.send_to(peer)
 		bay.send_to(peer)

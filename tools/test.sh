@@ -273,6 +273,32 @@ if [ "$name" = sky ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = trade ]; then
+	# Goods, the label, orders and the company, part by part: tools/test.sh trade [--part=jam,label]. With
+	# --coop a host and a guest at one pot (use the co-op lock).
+	run_trade() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	if [ "${1:-}" = --coop ]; then
+		shift
+		roles="host guest"
+		run_trade host res://tests/trade.tscn -- --save="$tmp/host.json" --role=host --sync="$tmp" "$@" & host=$!
+		run_trade guest res://tests/trade.tscn -- --save="$tmp/guest.json" --role=guest --sync="$tmp" "$@" || bad=1
+		wait "$host" || bad=1
+	else
+		roles=solo
+		run_trade solo --fixed-fps 60 res://tests/trade.tscn -- --save="$tmp/solo.json" "$@" || bad=1
+	fi
+	for role in $roles; do
+		echo "== trade, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR|-- )|^ +at:' "$tmp/$role.log" | grep -vE 'still in use|leaked|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = scoop ]; then
 	# The ice cream counter and the dinner show, part by part. With --coop a host and a guest (use the co-op lock).
 	run_scoop() {

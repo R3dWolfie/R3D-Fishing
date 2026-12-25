@@ -779,6 +779,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 	var spring: Variant = SeaPower.why_not(self, kind, pos, yaw)      # null leaves it to the rules below
 	if spring != null:
 		return spring
+	var across := CompanyLooks.why_not(kind, pos, yaw)
+	if across:
+		return across
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
@@ -844,7 +847,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 			continue
 		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
-		if SeaPower.hangs_over(p.kind, size.y):
+		if SeaPower.hangs_over(p.kind, size.y) or Goods.roomy(kind, p.kind):
 			continue                   # a dial on the wall over a table
 		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5) and not DeckLife.under_sail(kind, pos, yaw, half, p):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
@@ -1499,11 +1502,14 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or kind in [ScoopData.BAR, CafeShow.KIND]:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or kind in [ScoopData.BAR, CafeShow.KIND] or kind in Goods.PIECES:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+		if world.trade.not_yet(world.trade.key(peer), kind):
+			_refund.rpc_id(peer, paid, world.trade.not_yet(world.trade.key(peer), kind))
 			return
 	if kind in Outings.KINDS:
 		if not Power.paid_for(cost, paid, from):
@@ -1540,6 +1546,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		FarmStand.KIND: data = FarmStand.fresh()
 		TidyData.CRAB, TidyData.CRADLE: data = {"out": {}}
 		TidyData.BARREL: data = {"fish": []}
+		Goods.SIGN, Goods.WORKSHOP, Goods.WAREHOUSE, Goods.GATE: data = world.trade.fresh_sign(peer)
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
 		"castle":
@@ -1622,7 +1629,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or p.kind in [ScoopData.BAR, CafeShow.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or p.kind in [ScoopData.BAR, CafeShow.KIND] or p.kind in Goods.PIECES or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and p.kind in Outings.KINDS and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -1679,6 +1686,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 	tidy.add_line_refunds(p.id, cost)
 	if p.kind == SeaPower.POT:
 		ScrapPot.add_meals(p, cost)
+	if p.kind in Goods.PIECES:
+		GoodsWork.add_refund(p, cost)           # fruit, bare jars and finished ones
 	if p.kind == ScoopData.BAR:
 		ScoopData.add_refund(p, cost)           # what's in it comes along in glasses and cones
 	if p.kind in Outings.KINDS:
@@ -1739,6 +1748,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if what.begins_with("sea_"):
 		sea.request(peer, p, who, what, with)
+		return
+	if what.begins_with("trade_"):
+		world.trade.request(peer, p, who, what, with)
 		return
 	if what.begins_with("stand_"):
 		stand.request(peer, p, who, what, with)
@@ -2168,6 +2180,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return stand.tick(p)
 	if p.kind == SparkMill.KIND:
 		return SparkMill.advance(p, seconds)
+	if p.kind in Goods.MACHINES:
+		return GoodsWork.advance(p)
 	if p.kind in SeaAnimals.KINDS:
 		return farm.advance(p, seconds)
 	if p.kind == ReefHome.FEEDER:
@@ -2357,6 +2371,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		Garden.prepare(p.data)
 	if data.has("queue"):
 		StationJobs.load_queue(data, kind)
+	if kind in Goods.PIECES:
+		GoodsWork.tidy(data, kind)
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	Present.meet(data.get("items"))
@@ -2854,6 +2870,11 @@ func _model(p: Piece) -> void:
 			if p.kind in [ScoopData.BAR, CafeShow.KIND]:
 				ScoopLooks.furnish(self, p, root, body)
 				ShowLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind in Goods.PIECES:
+				GoodsLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

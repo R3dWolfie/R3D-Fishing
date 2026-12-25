@@ -9,9 +9,9 @@ extends RefCounted
 const FIELDS := ["pack_slots"]          # kept with the player: Save.PART_FIELDS
 const LONGEST := 120                    # places read from a layout, the biggest pack is 40
 
-enum { TOOLS, BAIT, SEEDS, CROPS, FOOD, MATERIALS, HOME, FINDS }
+enum { TOOLS, BAIT, SEEDS, CROPS, FOOD, MATERIALS, HOME, FINDS, GOODS }
 ## What a whole kind is called in a line: "all seeds into the chest".
-const KIND_WORDS := ["tools", "bait", "seeds", "crops", "food", "materials", "home things", "finds"]
+const KIND_WORDS := ["tools", "bait", "seeds", "crops", "food", "materials", "home things", "finds", "goods"]
 const BAIT_IDS := ["glow_bait", "treat", "spoiled_fish", "weed"]
 const TOOL_IDS := ["paint_pot", "crab_pot", "drift_net", "prep_pan", "bee_suit_folded"]
 
@@ -26,6 +26,8 @@ static func kind_of(item: String) -> int:
 
 
 static func _work_out(item: String) -> int:
+	if Goods.is_one(item):
+		return GOODS
 	var info: Dictionary = Items.LIST.get(item, {})
 	if Items.TOOLS.has(item) or info.has("charm") or item in TOOL_IDS or item == AnimalHome.BASKET:
 		return TOOLS

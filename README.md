@@ -156,6 +156,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Presents and cosy corners](docs/PRESENTS.md) covers wrapping and giving, the winter tree, records, tea, lights on a string and soft places to sit.
 [Music, kites and skipping stones](docs/PLAY.md) covers four instruments that play together, paper kites, and the best stone of the day.
 
+[Your own company](docs/COMPANY.md) covers a label you draw, jam, pickles and candles made by paw, and letters that order them by the crate.
 [Ice cream, juice and a dinner show](docs/SCOOP.md) covers a counter on the beach where swimmers queue up, and a little stage where you play for your guests.
 [Snow, a barrel sauna and zip lines](docs/SNUG.md) covers snow animals, snowballs, a tray for the hill, steam for four, and ropes from the hill to the pier.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.

@@ -134,6 +134,7 @@ func _physics_process(delta: float) -> void:
 			_pending = -1
 	if player.frozen or Controls.menu_open:
 		cooking.pause()
+		player.world.trade.hands.pause()
 		return
 	if _race_hands(delta):
 		return
@@ -255,6 +256,8 @@ func _physics_process(delta: float) -> void:
 	if cafe.piece(self, piece):
 		return
 	if cooking.use(piece, delta):
+		return
+	if player.world.trade.hands.piece(self, piece, delta):          # making and selling: src/trade
 		return
 	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece") and (piece == null or piece.kind != Keepsakes.KIND):
 		wants_panel.emit("rod", 0)

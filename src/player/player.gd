@@ -422,7 +422,7 @@ func teleport(to: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not local or Controls.menu_open or event is not InputEventMouseMotion:
 		return
-	if hands.cooking.mouse(event.relative):
+	if hands.cooking.mouse(event.relative) or world.trade.hands.mouse(event.relative):
 		return
 	var k: float = (0.0006 + 0.0038 * Settings.now.sensitivity) * world.stars.slow()
 	var down := -1.0 if Settings.now.invert else 1.0
@@ -1342,7 +1342,7 @@ func _process(delta: float) -> void:
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_grip.scale = Vector3.ONE * _elbow_room
 		_camera(delta)
-		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and not world.trade.draw(self) and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)
@@ -1375,7 +1375,7 @@ func _process(delta: float) -> void:
 		# Lying down to swim takes the body a moment, and the head comes up just as fast.
 		_neck = lerpf(_neck, 1.15 if _critter.swimming else 0.0, 1.0 - exp(-8.0 * delta))
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + _neck
-		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
+		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard() and not world.trade.draw(self)
 		_critter.asleep = asleep
 		_bear(_critter, ship)
 		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5
@@ -1544,7 +1544,7 @@ func _show_tool(delta: float) -> void:
 			var box := mi.mesh.get_aabb()
 			var fit := 0.30 / maxf(box.get_longest_axis_size(), 0.01)
 			mi.scale = Vector3.ONE * fit
-			mi.rotation_degrees = Vector3(4 - s * 30, 28, 0)
+			mi.rotation_degrees = Vector3(4 - s * 30, 28 if not Goods.is_one(held_item) else -27, 0)        # a label looks at us
 			mi.position = Vector3(0.40 - s * 0.12, -0.27 + s * 0.05, -0.70 - s * 0.10) - mi.basis * box.get_center()
 			if held_item.begins_with("piece:"):
 				mi.position.y -= maxf(0.0, 0.085 - box.size.y * fit * 0.5)      # a flat one lies in the paw, not over it
@@ -1557,7 +1557,7 @@ func _show_tool(delta: float) -> void:
 		mi.visible = false
 	if world.play.draw(self):
 		mi.visible = false
-	if world.outings.draw(self):
+	if world.outings.draw(self) or world.trade.draw(self):
 		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false
