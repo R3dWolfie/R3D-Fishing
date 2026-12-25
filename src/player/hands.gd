@@ -41,6 +41,8 @@ var apart := TakeApart.new()     # holding the left button takes down what we lo
 var own_keys := ""              # the line about what we hold, before anything was looked at
 var opens := false              # we look at something that has a window
 var held_line := ""             # the keys of what we hold. The screen leaves them out when a thing has two lines of its own
+var _said := ""                 # the line on the screen when this step began
+var _folk := ""                 # and the part of it that was somebody to talk to
 var _named := ["", ""]          # what a piece said with the hammer in the paw, and its name
 
 
@@ -118,6 +120,7 @@ func _physics_process(delta: float) -> void:
 	opens = false
 	held_line = ""
 	_named = ["", ""]
+	_said = prompt
 	prompt = ""
 	power_hint = ""
 	keys = ""
@@ -237,8 +240,12 @@ func _physics_process(delta: float) -> void:
 		prompt = festive
 		if Controls.tapped("interact") or festive.begins_with("LMB") and Controls.tapped("reel"):
 			return
-	var island := player.world.isles.hands(player)
+	# A press does what the screen said: with "Take 2 eggs" on it, whoever stands beside the nest waits.
+	var theirs := not Controls.tapped("interact") or _said.is_empty() or not _folk.is_empty() and _said.begins_with(_folk)
+	_folk = ""
+	var island := player.world.isles.hands(player) if theirs else ""
 	if island:
+		_folk = island
 		prompt = island
 		if Controls.tapped("interact"):
 			return
@@ -246,13 +253,14 @@ func _physics_process(delta: float) -> void:
 	if cafe.people(self):
 		return
 	var neighbours := player.world.neighbours.talk
-	var hello := neighbours.hands(player)
-	if hello.is_empty():
+	var hello := neighbours.hands(player) if theirs else ""
+	if hello.is_empty() and theirs:
 		hello = player.world.neighbours.visits.hands(player)
-	if hello.is_empty():
+	if hello.is_empty() and theirs:
 		hello = player.world.bay.hands(player)        # who sits on the pier, and the tea stall
 	if not hello.is_empty():
 		prompt = hello + cafe.tail
+		_folk = hello
 		if Controls.tapped("interact"):
 			return
 	if piece != null and piece.kind == NeighbourPeople.MAT:
