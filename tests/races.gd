@@ -128,6 +128,18 @@ func _contests() -> void:
 	var early := FishingContest.islander(FishingContest.event_for(1), 0.40, 1)
 	var late := FishingContest.islander(FishingContest.event_for(1), 1.00, 1)
 	check(early.is_empty() and late.has("score"), "islanders add results as the day goes on")
+	# The ones that come along on the same line count too, and everybody finds their own line on the board.
+	_day(0)
+	await wait(0.2)
+	var event := FishingContest.event_for(world.contest.contest_day, world)
+	var kind := FishDB.ids().find(event.fish)
+	world.contest.records.erase(event.fish)
+	world.contest.entries.erase(share)
+	world.contest.record(1, kind, 0.12, 4.0, 8.0, 0, 0.0, world.contest.contest_day, PackedFloat32Array([0.10, 0.18]))
+	check(event.kind == 0 and is_equal_approx(world.contest.entries[share].weight, 0.18) and is_equal_approx(world.contest.records[event.fish].kg, 0.18), "the heaviest of a whole catch counts")
+	world.contest.recent = {}            # last night's prizes stand there for a moment
+	world.contest._publish(world.contest._rank(event, 1.0))
+	check(world.contest.words.text.contains("  You  180 g"), "below the first three we find our own line (%s)" % world.contest.words.text.replace("\n", " / "))
 
 
 func _cast(species: int, depth: float) -> Shoal.Fish:

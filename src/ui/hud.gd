@@ -344,7 +344,7 @@ func feed(text: String, color := UiKit.FOAM) -> void:
 func _refresh() -> void:
 	_money.text = "$%d" % Save.money
 	_bag.visible = not Save.bag.is_empty()
-	_bag.text = "" if Save.bag.is_empty() else "%d/%d fish, $%d" % [Save.bag.size(), Save.gear_value("box"), Save.bag_value() + ShopDay.extra(world, Save.bag)]
+	_bag.text = "" if Save.bag.is_empty() else "Fish bag %d/%d, $%d" % [Save.bag.size(), Save.gear_value("box"), Save.bag_value() + ShopDay.extra(world, Save.bag)]
 
 
 func _on_surfaced(haul: int) -> void:

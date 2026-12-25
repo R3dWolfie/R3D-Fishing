@@ -15,7 +15,7 @@ const LIST := [
 	{"id": "fish", "up": "", "own": true, "pic": "@sprat", "name": "First fish", "next": "Hold {use} to cast. Press it again when the float goes under"},
 	{"id": "sell", "up": "fish", "own": true, "pic": "piece:farm_stand", "name": "First sale", "next": "The shop on the beach buys fish"},
 	{"id": "idea", "up": "sell", "pic": "piece:window", "name": "First idea", "next": "Buy one at the shop. It lets you make new things"},
-	{"id": "tank", "up": "idea", "own": true, "pic": "air_bottle", "name": "A longer breath", "next": "Buy a bigger tank at the shop, under Gear"},
+	{"id": "tank", "up": "idea", "own": true, "pic": "air_bottle", "name": "A longer breath", "next": "Walk into the sea. The shop has bigger air tanks, under Gear"},
 	{"id": "lens", "up": "tank", "pic": "lens", "name": "First lens piece", "next": "Dive for it. The map has a ring round it"},
 	{"id": "lens2", "up": "lens", "pic": "lens", "name": "Second lens piece", "next": "The map has a ring round this one, too"},
 	{"id": "walnut", "up": "lens2", "idea": "walnut", "pic": "ship:walnut", "name": "The Walnut", "next": "Build its dock by the pier. It goes far down"},

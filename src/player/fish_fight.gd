@@ -91,6 +91,11 @@ func rest(seconds: float) -> void:
 	drift = Vector3.ZERO
 
 
+## A little fish needs nothing but reeling: no brake to set, no rod to lift, and nothing on the screen about them.
+func easy() -> bool:
+	return mode == 0 or power < LITTLE
+
+
 ## How fast our rod winds, 1 for a plain one.
 func reel_speed() -> float:
 	return _reel

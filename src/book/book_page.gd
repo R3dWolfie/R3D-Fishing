@@ -133,12 +133,12 @@ func _left() -> void:
 		pic.position = Vector2(26, y - 6.0)
 		pic.size = Vector2(92, 86)
 		add_child(pic)
-		_write(DeedList.title(one), Vector2(128, y), 27, INK)
+		_write(DeedList.title(one), Vector2(128, y), 27, TEAL if one.id in TRUNK else INK)          # the one that paints a stripe
 		_write(DeedList.words(one), Vector2(128, y + 32.0), 20, SOFT, 284.0, 2)
 	if list.is_empty():
 		_write("Everything on the list is done", Vector2(32, TOP + 96), 25, INK, 370.0, 2)
 	var done := trunk_done(world)
-	_write("The lighthouse", Vector2(32, TOP + 402), 25, TEAL)
+	_write("Way to the lighthouse", Vector2(32, TOP + 402), 25, TEAL)
 	var count := _write("%d of %d" % [done, TRUNK.size()], Vector2(280, TOP + 402), 25, TEAL)
 	count.custom_minimum_size.x = 130
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

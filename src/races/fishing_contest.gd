@@ -151,7 +151,8 @@ static func token(peer: int) -> String:
 	return Save.token.sha256_text() if peer == 1 else str(Net.people.get(peer, {}).get("token", ""))
 
 
-func record(peer: int, species: int, weight: float, depth: float, fight: float, bait: int, hooked_at: float, hooked_day: int) -> void:
+## others: what the ones weigh that came along on the same line. The best of them all counts.
+func record(peer: int, species: int, weight: float, depth: float, fight: float, bait: int, hooked_at: float, hooked_day: int, others := PackedFloat32Array()) -> void:
 	if not multiplayer.is_server():
 		return
 	_roll()
@@ -160,7 +161,13 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 	var id := token(peer)
 	if id.is_empty():
 		return
+	var lightest := weight
+	for one: float in others:
+		weight = maxf(weight, one)
+		lightest = minf(lightest, one)
 	_note_record(peer, str(spec.id), weight)
+	if event.kind == 4:
+		weight = lightest
 	var entry := note_hook(peer)
 	var score := weight
 	var fish: String = spec.id
@@ -192,7 +199,7 @@ func record(peer: int, species: int, weight: float, depth: float, fight: float, 
 	_publish(top)
 	for i in mini(top.size(), 3):
 		if top[i].id == id:
-			_note.rpc_id(peer, "On the fishing board, place %d" % (i + 1))
+			_note.rpc_id(peer, "Place %d on the fishing board by the pier" % (i + 1))
 			break
 
 
@@ -290,11 +297,11 @@ static func islander(event: Dictionary, progress: float, i: int) -> Dictionary:
 
 static func result(kind: int, row: Dictionary) -> String:
 	match kind:
-		1: return "%d %s  %.2f kg" % [row.score, "kind" if int(row.score) == 1 else "kinds", row.weight]
+		1: return "%d %s  %s" % [row.score, "kind" if int(row.score) == 1 else "kinds", Hud.kilos(row.weight)]
 		FLOWERS: return "%d %s" % [row.score, "kind" if int(row.score) == 1 else "kinds"]
-		2: return "%.1f s  %.2f kg" % [row.score, row.weight]
-		3: return "%.1f m  %.2f kg" % [row.score, row.weight]
-	return "%.2f kg" % row.weight
+		2: return "%.1f s  %s" % [row.score, Hud.kilos(row.weight)]
+		3: return "%.1f m  %s" % [row.score, Hud.kilos(row.weight)]
+	return Hud.kilos(row.weight)
 
 
 func _award() -> void:
@@ -312,6 +319,7 @@ func _award() -> void:
 			ledger.ribbons.append([ledger.count, rank, contest_day, title(event)])
 	recent = event
 	recent["top"] = _public_rows(list)
+	recent["below"] = _below(list)
 	recent["lantern_at"] = Clock.now
 	_until = CELEBRATION
 	_prize_due = true
@@ -343,7 +351,7 @@ func _prize(key: String, count: int, cash: int, ribbons: Array) -> void:
 		Save.tally["ribbons"] = float(Save.tally.get("ribbons", 0)) + 1      # kept after the ribbon is hung up
 	Save.contest_receipts[key] = [count, cash]
 	Save.store()
-	said.emit("Fishing prize, $%d" % gift)
+	said.emit("$%d from the fishing board" % gift)
 
 
 ## Host: a heavier fish of its kind than anyone has landed here before.
@@ -387,9 +395,19 @@ static func _public_rows(list: Array) -> Array:
 		return {"name": row.name, "score": row.score, "weight": row.weight})
 
 
+## Players who aren't among the three, so that everybody finds their own line on the board.
+func _below(list: Array) -> Array:
+	var rows := []
+	for i in range(3, list.size()):
+		if entries.has(list[i].id):
+			rows.append({"place": i + 1, "name": list[i].name, "score": list[i].score, "weight": list[i].weight})
+	return rows
+
+
 func _publish(top: Array) -> void:
 	var update := event_for(contest_day, world)
 	update["top"] = _public_rows(top)
+	update["below"] = _below(top)
 	update["records"] = records.duplicate(true)          # a copy, so a new record shows as a change; older guests read past it
 	if update != card:
 		_board.rpc(update, recent, _until)
@@ -433,6 +451,10 @@ func _draw() -> void:
 	for i in showing.top.size():
 		var row: Dictionary = showing.top[i]
 		lines.append("%d  %s  %s" % [i + 1, str(row.name).left(16), result(showing.kind, row)])
+	for row: Dictionary in showing.get("below", []):
+		if row.name == Net.name_of(multiplayer.get_unique_id()):
+			lines.append("%d  You  %s" % [row.place, result(showing.kind, row)])
+			break
 	if showing.top.is_empty():
 		lines.append("Waiting for the first catch")
 	lines.append("Sunset prizes" if showing == recent else about_fish(world, showing))

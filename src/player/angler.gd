@@ -303,7 +303,7 @@ func _begin_fight() -> void:
 	_bite_left = 0.0
 	fight = FishFight.new()
 	fight.begin(species, weight, fish, _rod, Settings.now.fishing)
-	fight.drag = drag
+	fight.drag = FishFight.START_DRAG if fight.easy() else drag
 	if player.world.dawn.running():
 		fight.trick = null              # the very first one is only a fish
 	if fight.trick != null:
@@ -354,7 +354,7 @@ func _fight(delta: float) -> void:
 		_tapped_on = not _tapped_on
 	var reeling := (_tapped_on and not Controls.menu_open) if Settings.now.reel_tap else Controls.held("reel")
 	var raising := Controls.held("lift")
-	if fight.mode != 0:
+	if not fight.easy():
 		var notch := int(Controls.tapped("line_up")) - int(Controls.tapped("line_down"))
 		if notch and clampi(drag + notch, 0, FishFight.CLICKS - 1) != drag:
 			drag += notch
@@ -488,6 +488,8 @@ func can_scoop() -> bool:
 
 
 func landed() -> void:
+	if fight != null and not fight.easy():
+		Save.tally_up("fought")
 	Sfx.play("splash", -4.0)
 	_reset()
 

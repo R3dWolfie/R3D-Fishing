@@ -941,7 +941,7 @@ func request_land(id: int, tier := 0) -> void:
 		return
 	var with := tricks.bring_friends(f)
 	_take(f)
-	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day)
+	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day, with)
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
 	tricks.came_along(f, landed_for, with)
 	_tell_catch.rpc(landed_for, f.species, f.weight)

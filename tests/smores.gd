@@ -94,7 +94,7 @@ func _cocoa() -> void:
 	await wait(0.2)
 	face(Garden.at(p, 4))
 	await wait(0.1)
-	check(me().hands.keys.contains("Plant"), "beans in the paw say they can be planted")
+	check(me().hands.keys.contains("planter"), "beans in the paw say where they go (%s)" % me().hands.keys)
 	await tap("reel")
 	await wait(0.1)
 	check(p.data.plots[4].get("crop", "") == Smores.CROP and Save.count(Smores.BEANS) == 0, "a bean planted in loose earth grows cocoa")

@@ -50,7 +50,7 @@ func _fight(p: Player) -> void:
 	way = 0
 	pal = p.world.shoal.views.get(a.fish)
 	aside = pal.trick.glass_way() if pal != null and pal.trick != null else 0.0
-	words = "Close to the rocks" if a._rock > 0.62 else ""
+	words = "Close to the rocks" if a._rock > 0.62 and a.fight != null and not a.fight.easy() else ""
 
 
 func _wait(p: Player, since: float) -> void:

@@ -21,7 +21,7 @@ const SETS := [["Block game", "block"], ["Classic", "classic"]]
 ## action: [what it's called, the keys it starts with]. Order is the order in the menu.
 const BLOCK := {
 	"forward": ["Forward, twice to run", ["W"]], "back": ["Back", ["S"]], "left": ["Left", ["A"]], "right": ["Right", ["D"]],
-	"up": ["Jump, up", ["Space"]], "down": ["Down, or use what you hold", ["Shift"]], "sprint": ["Faster", ["Ctrl"]],
+	"up": ["Jump, up", ["Space"]], "down": ["Down", ["Shift"]], "sprint": ["Faster", ["Ctrl"]],
 	"hit": ["Hit, dig, take away", ["Mouse1"]], "use": ["Use, place", ["Mouse2"]], "choose": ["Turn, choices", ["R"]],
 	"log": ["Pack, crafting", ["E"]], "friends": ["What's next, friends", ["Tab"]],
 	"line_up": ["Hotbar back, hook up", ["WheelUp"]], "line_down": ["Hotbar on, hook down", ["WheelDown"]],

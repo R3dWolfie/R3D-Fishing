@@ -251,6 +251,10 @@ func _summary() -> void:
 	check(BedWords.line(b, p, 0) == "Potato, ripe" and BedWords.line(b, p, 3) == "A weed", "each place speaks for itself: %s, %s" % [BedWords.line(b, p, 0), BedWords.line(b, p, 3)])
 	p.data = bed(["potato", "", "", "", "", ""], 0.4)
 	check(BedWords.line(b, p, 0).begins_with("Potato, ripe "), "a happy one only says when it's ripe: %s" % BedWords.line(b, p, 0))
+	var wet_was: float = p.data.moisture
+	p.data.moisture = 0.40
+	check(BedWords.line(b, p, 0).ends_with(" if it gets water"), "one that will run dry before that says so: %s" % BedWords.line(b, p, 0))
+	p.data.moisture = wet_was
 
 
 # ------------------------------------------------------------------ crops for the seasons
@@ -339,6 +343,8 @@ func _shake() -> void:
 	apple.data.fruit = 5
 	b._tell(apple)
 	await wait(0.2)
+	for flower: String in ["daisy", "poppy", "tulip", "lavender", "weed"]:
+		Save.pack.erase(flower)                # what the beds were cleared of fills the pack
 	me().hold("hoe")
 	me().teleport(apple.pos + Vector3(0, 0.1, 2.0))
 	await wait(0.3)

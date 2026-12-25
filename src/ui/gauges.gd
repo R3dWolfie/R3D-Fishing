@@ -7,6 +7,9 @@ var _font := preload("res://assets/fonts/Jersey15.ttf")
 const LEFT_WORDS := 300.0        # where the bars' words end, "Starving" included
 var _sizes := {}                 # words -> how much room they take, measured once
 var _soft := StyleBoxFlat.new()
+var _tip := ""
+var _tip_until := 0.0
+var _tip_fight: FishFight
 
 
 func _ready() -> void:
@@ -119,7 +122,7 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 	draw_rect(Rect2(edge + Vector2(width * 0.26, 0), Vector2(width * 0.47, 14)), calm)
 	draw_rect(Rect2(edge + Vector2(width * 0.84, 0), Vector2(width * 0.16, 14)), Color("9b5045"))
 	draw_rect(Rect2(edge, Vector2(width * tension, 14)), Color("b9e9d6") if tension < 0.75 else UiKit.GOLD if tension < FishFight.CLEAN_MARK else UiKit.alarm())
-	if fight.mode != 0:
+	if not fight.easy():
 		var drag_x := edge.x + width * (0.10 + 0.80 * fight.drag / float(FishFight.CLICKS - 1))
 		draw_colored_polygon(PackedVector2Array([Vector2(drag_x - 8, edge.y - 12), Vector2(drag_x + 8, edge.y - 12), Vector2(drag_x, edge.y - 2)]), UiKit.INK)
 		draw_colored_polygon(PackedVector2Array([Vector2(drag_x - 5, edge.y - 10), Vector2(drag_x + 5, edge.y - 10), Vector2(drag_x, edge.y - 4)]), UiKit.GOLD)
@@ -128,14 +131,14 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 	draw_circle(tail, 7.0, Color("465b70"), true, -1.0, true)
 	if fight.stamina > 0.0:
 		draw_arc(tail, 6.8, -PI / 2.0, -PI / 2.0 + TAU * fight.stamina, 24, Color("c2e5d8"), 3.0, true)
-	var keys := Controls.say("LMB  Reel    LIFT  Lift    Wheel  Drag") if fight.mode != 0 else Controls.say("LMB  Reel")
+	var keys := Controls.say("LMB  Reel    LIFT  Lift    Wheel  Drag") if not fight.easy() else Controls.say("LMB  Reel")
 	if a.can_scoop():
 		keys = Controls.say("LMB  Scoop" if Controls.block() else "E  Scoop    LMB  Scoop")
 	_text(at + Vector2(-230, 43), keys, 19, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 460)
 	var trick := a.trick_words()
 	if trick:
 		_text(at + Vector2(-230, -22), trick, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 460)
-	elif Settings.now.tips and (fight.trick == null or fight.trick.stage == FishTrick.Stage.OFF) and Save.tally.get("caught", 0) < 4 and fight.mode != 0 and not a.can_scoop():
+	elif Settings.now.tips and (fight.trick == null or fight.trick.stage == FishTrick.Stage.OFF) and Save.tally.get("fought", 0) < 3 and Save.tally.get("caught", 0) < 60 and not fight.easy() and not a.can_scoop():
 		var tip := "Lift, then reel as you lower the rod"
 		if fight.tension > 0.70:
 			tip = "Give it line when the rod bends hard"
@@ -145,6 +148,12 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 			tip = "A quick lift gets it moving"
 		elif fight.elapsed > 6.0:
 			tip = "Lean the rod away from the run"
+		# One tip stays long enough to be read. Only a rod about to break may cut in.
+		if tip != _tip and (Clock.now > _tip_until or fight.tension > 0.70 or _tip_fight != fight):
+			_tip = tip
+			_tip_fight = fight
+			_tip_until = Clock.now + 3.0
+		tip = _tip
 		_text(at + Vector2(-230, -22), tip, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 460)
 
 

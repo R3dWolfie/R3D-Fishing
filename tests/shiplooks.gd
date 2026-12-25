@@ -125,7 +125,7 @@ func _full_dress(ship: Ship) -> void:
 	for part: String in looks:
 		await _change(ship, part, looks[part])
 	check(ship.looks == looks, "the %s wears everything at once" % ship.kind)
-	var limit := 14000 if ship.kind == Ship.ACORN else 6000
+	var limit := 14000 if ship.kind == Ship.ACORN else 6300          # the name board on its nose is part of it
 	var n := _triangles(ship)
 	check(n <= limit, "a fully dressed %s has %d triangles" % [ship.kind, n])
 	ship.lamp = true

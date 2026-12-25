@@ -4,6 +4,8 @@ class_name BedWords
 
 ## How high the sun is over a whole day, on average, for guessing how fast a crop grows.
 const SUN := 0.43
+## What an open bed loses in a whole day, on average, see Garden.advance.
+const DRIES := 0.42
 
 
 ## Seconds until a growing crop is ripe at today's pace, or INF if it isn't growing.
@@ -118,7 +120,17 @@ static func state(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 	if lamps:
 		return lamps
 	var left := left_seconds(base, p, plot)
-	return "ripe " + GrowWords.when(left) if left < INF else "it won't grow here"
+	if left == INF:
+		return "it won't grow here"
+	return "ripe " + GrowWords.when(left) + (" if it gets water" if runs_dry(base, p, crop, left) else "")
+
+
+## The bed will be too dry before it's ripe, unless somebody or something waters it.
+static func runs_dry(base: Base, p: Base.Piece, crop: Dictionary, left: float) -> bool:
+	if Garden.simple(crop) or p.kind == GrowShelf.KIND or near(base, p, ["sprinkler", TidyData.SNAIL], 9.0) > 0:
+		return false
+	var a_day := DRIES * (1.0 if Garden.outdoors(base, p) else 0.54)
+	return p.data.moisture - a_day * left / Clock.DAY < Garden.liking(crop).x - 0.06
 
 
 ## Would another can of water do this bed good? Not when it's only getting too wet from it.

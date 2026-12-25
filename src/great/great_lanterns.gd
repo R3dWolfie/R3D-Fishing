@@ -77,24 +77,29 @@ func _put(land: Terrain, at: Vector2, size: float) -> void:
 
 
 func _make() -> void:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_custom_data = true
-	many.mesh = _lantern()
-	many.instance_count = _spots.size()
+	# The paper and its light are two of the same: filled side by side, a copy may lose where they stand.
+	var both: Array[MultiMesh] = []
+	for mesh: Mesh in [_lantern(), _light()]:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.use_custom_data = true
+		many.mesh = mesh
+		many.instance_count = _spots.size()
+		both.append(many)
 	for i in _spots.size():
 		var s := _spots[i]
-		many.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(s.x, maxf(s.y, 0.0), s.z)))
-		many.set_instance_custom_data(i, Color(_rng.randf(), (FROM + Vector2(s.x, s.z).distance_to(PIER) / PACE + _rng.randf_range(0.0, 0.8)) / 20.0, float(s.y < -50.0), s.w))
+		var at := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(s.x, maxf(s.y, 0.0), s.z))
+		var look := Color(_rng.randf(), (FROM + Vector2(s.x, s.z).distance_to(PIER) / PACE + _rng.randf_range(0.0, 0.8)) / 20.0, float(s.y < -50.0), s.w)
+		for many in both:
+			many.set_instance_transform(i, at)
+			many.set_instance_custom_data(i, look)
 	for part in 2:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/great_lantern.gdshader") if part == 0 else preload("res://shaders/great_lantern_light.gdshader")
 		m.render_priority = part * 4
 		_mats.append(m)
 		var node := MultiMeshInstance3D.new()
-		node.multimesh = many if part == 0 else many.duplicate()
-		if part == 1:
-			node.multimesh.mesh = _light()
+		node.multimesh = both[part]
 		node.material_override = m
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.custom_aabb = AABB(Vector3(-700, -20, -700), Vector3(1400, 60, 1400))

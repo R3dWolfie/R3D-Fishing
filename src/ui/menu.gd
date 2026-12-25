@@ -156,6 +156,7 @@ func _wide(text: String, act: Callable, color := UiKit.SEA) -> Button:
 ## Once, for whoever played with the old keys. New players never see it.
 func _new_keys() -> void:
 	var col := _frame("keys", "New controls")
+	col.get_parent().custom_minimum_size.y = 0.0
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 14)
 	var keys := GridContainer.new()
@@ -186,7 +187,9 @@ func _title() -> void:
 	if Settings.ask_keys:
 		_new_keys()
 		return
-	var both := UiKit.row(_frame("title", AppName.NAME), 30)
+	var page := _frame("title", AppName.NAME)
+	page.get_parent().custom_minimum_size.y = 0.0          # only as high as what's in it, the bay is behind it
+	var both := UiKit.row(page, 30)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 410
@@ -222,8 +225,8 @@ func _title() -> void:
 			b.add_theme_stylebox_override(state, box)
 	_update_button(left)
 	left.add_child(_wide("Play", _play))
-	left.add_child(_wide("Mods", _mods))
 	left.add_child(_wide("Settings", _settings))
+	left.add_child(_wide("Mods", _mods))
 	left.add_child(_wide("Quit", func() -> void: get_tree().quit(), Color("8a6a5c")))
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL

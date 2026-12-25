@@ -221,18 +221,18 @@ const NOTICE_FACE := 0.185
 
 ## An oval board whose face is really flat, at `front`, with a soft edge. On a round one
 ## the words are only right in the middle. `corners` under 1 makes it squarer.
-static func oval(k: MeshKit, at: Vector2, half: Vector2, back: float, front: float, color: Color, corners := 1.0) -> void:
+static func oval(k: MeshKit, at: Vector2, half: Vector2, back: float, front: float, color: Color, corners := 1.0, steps := 40, round_edge := true) -> void:
 	var inside := Vector3(at.x, at.y, (back + front) * 0.5)
 	var way := signf(front - back)
 	var soft := minf(0.035, absf(front - back) * 0.6)
 	var ring := func(i: int, less: float, z: float) -> Vector3:
-		var a := TAU * i / 40.0
+		var a := TAU * i / float(steps)
 		var out := Vector2(signf(cos(a)) * pow(absf(cos(a)), corners), signf(sin(a)) * pow(absf(sin(a)), corners))
 		return Vector3(at.x + out.x * (half.x - less), at.y + out.y * (half.y - less), z)
-	for i in 40:
-		var rows: Array = [[soft, front], [soft * 0.3, front - way * soft * 0.3], [0.0, front - way * soft], [0.0, back]]
-		k.tri_out(Vector3(at.x, at.y, front), ring.call(i, soft, front), ring.call(i + 1, soft, front), color, inside)
-		for n in 3:
+	var rows: Array = [[soft, front], [soft * 0.3, front - way * soft * 0.3], [0.0, front - way * soft], [0.0, back]] if round_edge else [[0.0, front], [0.0, back]]
+	for i in steps:
+		k.tri_out(Vector3(at.x, at.y, front), ring.call(i, rows[0][0], front), ring.call(i + 1, rows[0][0], front), color, inside)
+		for n in rows.size() - 1:
 			k.quad_out(ring.call(i, rows[n][0], rows[n][1]), ring.call(i + 1, rows[n][0], rows[n][1]), ring.call(i + 1, rows[n + 1][0], rows[n + 1][1]), ring.call(i, rows[n + 1][0], rows[n + 1][1]), color, inside)
 
 
@@ -242,8 +242,8 @@ static func name_board(root: Node3D, at: Transform3D, size: Vector2, thick: floa
 	holder.transform = at
 	root.add_child(holder)
 	mesh(holder, _model("name_board %v %.2f" % [size, thick], func(k: MeshKit) -> void:
-		oval(k, Vector2.ZERO, size * 0.5 + Vector2.ONE * 0.022, -thick, -0.010, HONEY, 0.45)
-		oval(k, Vector2.ZERO, size * 0.5, -0.03, 0.0, WALNUT, 0.45)))
+		oval(k, Vector2.ZERO, size * 0.5 + Vector2.ONE * 0.022, -thick, -0.010, HONEY, 0.45, 24, false)
+		oval(k, Vector2.ZERO, size * 0.5, -0.03, 0.0, WALNUT, 0.45, 24)))
 	var l := text(holder, Vector3(0, 0, ON), 0.0036, CREAM, font_size)
 	l.set_meta("room", [size.x * 0.88, font_size])
 	return l
