@@ -39,7 +39,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", "write_letter", "read_letter", "drawing", CompanyPage.KIND]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -166,6 +166,11 @@ func _process(_delta: float) -> void:
 			_bar.value = 1.0 - ship.build_left / float(ship.spec.seconds)
 
 
+func _own_plants_changed() -> void:
+	if kind == OwnPlantPage.KIND:
+		_stale = true
+
+
 func _show() -> void:
 	var at := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	_scroll = null
@@ -219,6 +224,7 @@ func _show() -> void:
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
 		OwnPage.KIND: OwnPage.fill(self)
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
+		OwnPlantPage.KIND: OwnPlantPage.fill(self)
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)
 		"letter": Aloft.page(self)

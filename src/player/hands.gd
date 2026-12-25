@@ -207,7 +207,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if finds.run():
 		return
-	if player.world.great.showing() and player.world.great.hands(self):
+	if (player.world.great.showing() or Great.guest != null or GreatNest.open) and player.world.great.hands(self):
 		return
 	if CrumpetHands.hands(self):
 		return
@@ -690,6 +690,9 @@ func _brush(piece: Base.Piece) -> void:
 func get_up() -> void:
 	player.asleep = false
 	player.world.together.snug.stood()
+	if player.bed_id == GreatHome.BED:
+		player.world.great.den.rise()
+		return
 	player.world.base.ask(player.bed_id, "get_up")
 
 
@@ -778,6 +781,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return not player.building()
 	if p.kind in SeaAnimals.KINDS:
 		return SeaHands.use(self, p, go)
+	if p.kind == GreatThings.BUOY:
+		return player.world.great.outside.presents.ring(self, p, go)
 	if NightCards.ours(p.kind):
 		return NightCards.hands(self, p, go)
 	if p.kind == StarScope.KIND:
@@ -882,6 +887,10 @@ func _use_piece(p: Base.Piece) -> bool:
 				_say("Soft")
 		Keepsakes.KIND:
 			Keepsakes.use(self, p, go)
+		OwnSeat.KIND:
+			prompt = OwnSeat.words(p)
+			if go:
+				player.sit(p)
 		CoupleThings.HEARTS:
 			player.world.together.pairs.jar_hands(self, p, go)
 		"tall_clock":

@@ -221,7 +221,7 @@ func hull_at(at: Vector3, heading := INF) -> PhysicsShapeQueryParameters3D:
 
 ## Between the sea floor and the waves, and inside the map.
 func limits(at: Vector3, air := false) -> Vector3:
-	var flat := Vector2(at.x, at.z).limit_length(SeaMap.EDGE - 3.0)
+	var flat := SeaMap.hold(Vector2(at.x, at.z), 3.0)
 	var line := waterline(at)
 	var high := line + (4.0 if air else rides_at())
 	var low := maxf(line - depth_limit(), yard.world.terrain.height(flat.x, flat.y) + one().shape.h * 0.95 if one() != null else -900.0)

@@ -115,6 +115,8 @@ func _process(delta: float) -> void:
 	if great.showing():
 		_follow()
 		_room.volume_db = linear_to_db(under if float(Settings.now.music) > 0.01 else 1.0)
+	elif great.den.near() > 0.0:
+		_on(ROUND, Clock.now, 4.0, 0.55 * great.den.near() * (1.0 if great.den.she else 0.5))      # very quietly, where she lives
 	for tune: String in _players:
 		var p: AudioStreamPlayer = _players[tune]
 		_level[tune] = move_toward(_level[tune], _want[tune][0], delta * _want[tune][1])

@@ -215,7 +215,7 @@ static func nightcap(s: Soft, at: Vector3, wide: float, c: Color, turn := Basis.
 
 ## A Butterbelly who has never said no: a tall hat, a moustache and a chain that only just meets.
 static func _mayor(k: FishKit, top: Color, belly: Color, fin: Color) -> void:
-	BayFish._butterbelly(k, top, belly, fin)
+	BayFish._butterbelly(k, top, belly, fin, true)
 	var s := Soft.new()
 	var felt := Color("3b3346")
 	var hat := Transform3D(Basis(Vector3.RIGHT, -0.10) * Basis(Vector3.BACK, 0.12), Vector3(0.012, 0.300, -0.245))
@@ -302,7 +302,7 @@ static func trim(named: String, c: Color, fig: Figure, kits: Dictionary) -> void
 			var y := Figure.HEAD.y + fig.skull.y + 0.055
 			s.ring(Vector3(0, y, 0.01), Vector2(0.205, 0.205), 0.024, c)
 			s.bow(Vector3(0.105, y + 0.004, -0.190), 0.085, c.lightened(0.12), Basis(Vector3.UP, -0.5))
-			s.drop(Vector3(-0.150, y - 0.02, -0.135), Vector3(-0.270, y + 0.330, -0.060), 0.085, 0.014, Color("fff6e4"), true, Vector3(-0.4, 0, -1).normalized())
+			s.drop(Vector3(-0.150, y - 0.02, -0.135), Vector3(-0.215, y + 0.230, -0.025), 0.078, 0.014, Color("fff6e4"), true, Vector3(-0.4, 0, -1).normalized())
 			s.limb(Vector3(0.195, y - 0.005, -0.08), Vector3(0.262, y - 0.085, -0.130), 0.0055, 0.0055, Color("f3e6c8"), true, 5)
 			s.box(Vector3(0.264, y - 0.135, -0.132), Vector3(0.080, 0.105, 0.012), Color("fff6e4"))
 			s.box(Vector3(0.264, y - 0.135, -0.139), Vector3(0.046, 0.012, 0.004), Color("c4493f"))
@@ -384,11 +384,11 @@ class Wet extends MultiMeshInstance3D:
 			many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.015, 0.030)), best))
 		multimesh = many
 		var clear := StandardMaterial3D.new()
-		clear.albedo_color = Color("bfe6ee")
+		clear.albedo_color = Color("7cc3dc")
 		clear.roughness = 0.12
 		clear.emission_enabled = true
 		clear.emission = Color("dff6fa")
-		clear.emission_energy_multiplier = 0.25
+		clear.emission_energy_multiplier = 0.06
 		material_override = clear
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		top_level = true

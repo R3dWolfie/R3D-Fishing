@@ -8,13 +8,13 @@ Right click to pull a weed or pick a ripe crop. Right click a weed, fibre or com
 
 ## Compost
 
-The compost bin turns weeds, fibre, spare crops and small fish into compost. Look at it and it says what's inside and when the compost will be ready: "5 scraps in: 3 compost this evening". Two scraps start it warming and every two scraps make one compost, up to eight scraps at a time. You can see the heap rise when the lid opens. When it's ready the lid rests open on dark, crumbly compost with a little seedling in it. Take it with a right click.
+The compost bin turns weeds, fibre, spare crops and small fish into compost. Look at it and it says what's inside and when the compost will be ready: "Compost bin, 5 scraps in: 3 compost this evening". Two scraps start it warming and every two scraps make one compost, up to eight scraps at a time. You can see the heap rise when the lid opens. When it's ready the lid rests open on dark, crumbly compost with a little seedling in it. Take it with a right click.
 
-Hold compost and right click a bed for rich earth. It lasts four harvests in that bed, and the bed's last line counts them down. Rich earth grows a bit faster, and it's the only way to three stars: a growing crop says how many stars it's heading for and, in plain earth, "Compost for three". Three-star crops give the most, and two three-star pumpkins side by side may grow into a giant.
+Hold compost and right click a bed for rich earth. It's darker than the rest and lasts four harvests in that bed. Rich earth grows a bit faster, and it's the only way to three stars. A ripe crop with three stars has a small gold one over it. It gives the most, and two such pumpkins side by side may grow into a giant.
 
-Crops grow while you do other things and while you sleep. Light, good moisture, rich soil and clear beds make better harvests. Looking at a growing crop says when it will be ripe at today's pace, "Ripe this evening" or "tomorrow morning", and how many stars it has earned so far. Tomatoes fruit three times. Give flowering neighbours a free patch of loose soil. Different flowers can set a new colour there, and a flower next to one it can cross with says so. Two well-tended pumpkins can grow into one giant pumpkin for your axe.
+Crops grow while you do other things and while you sleep. Light, good moisture, rich soil and clear beds make better harvests. Look at a place and one line says what grows there and the one thing that matters now: "Carrot, thirsty", "Carrot, a weed is in the way" or "Carrot, ripe this evening". The line below has the keys. Tomatoes fruit three times. Give flowering neighbours a free patch of loose soil. Different flowers can set a new colour there. Two well-tended pumpkins can grow into one giant pumpkin for your axe.
 
-Gulls come down for fresh seedlings when nobody is near. Where one ate, a feather lies on the earth and the place says a gull took it. A scarecrow keeps gulls away within 12 metres, and looking at it says how many beds it guards. When a thirsty bed has no sprinkler near, its last line suggests one.
+Gulls come down for fresh seedlings when nobody is near. Where one ate, a feather lies on the earth and the place says a gull took it. A scarecrow keeps gulls away within 12 metres, and looking at it says how many beds it guards.
 
 Glow bait grows under water. Glowcaps grow in the dark. Switch off a crop's mod and its plants sleep at their current age until you put it back.
 
@@ -30,8 +30,6 @@ A quick press still does one place. Keep the key down and it carries on through 
 
 Let go to stop. If a place can't be done, it is left as it was, the seed comes back to your pack and the rest carry on.
 
-Looking at a bed, the last line says what the whole bed needs right now: how many crops are ripe, weeds, water, or that it is waiting for warmer days.
-
 ## Crops for the seasons
 
 Each season has a crop that loves it. It grows about a third faster in the season it loves, and its seed packet in the shop says which one.
@@ -40,12 +38,36 @@ Each season has a crop that loves it. It grows about a third faster in the seaso
 |---|---|---|
 | Radish | Spring | Very quick, low round leaves and pink roots |
 | Sweetcorn | Summer | Tall and swaying. Slow outside in winter, like tomatoes |
+| Melon | Summer | Thirsty, and slow outside in winter. Food and drink in one |
 | Kale | Winter | Keeps growing in the cold, even outside |
 | Pumpkin | Autumn | Already in the shop. Slow outside in winter |
 
-Looking at a growing crop says when it is loving its season, or when it is waiting for warmer days. A roof, a skylight or a greenhouse keeps the cold off.
+A crop that hates the cold says so in winter: "Melon, it's too cold out here". A roof, a skylight or a greenhouse keeps the cold off.
 
 ![Sweetcorn, radishes and kale](garden/new-crops.webp)
+
+## Plants of your own
+
+![A square melon in a bed, a round one and a potato behind it](garden/own-melon.webp)
+
+Let two different crops ripen side by side and leave them there, with loose, free earth beside them. In the morning something new stands in it. What it is shows when it's ripe.
+
+- It's one of the two, in the other's shape or colour. A melon beside a potato turns square, a carrot beside a bluebell turns blue, a tomato beside a pumpkin gets as big as a chair.
+- What stands within three metres of the bed rubs off as well. A lamp makes it glow, a beehive or music box makes it hum, a frog pond makes it hop, a bird house lets it float on a string, a fire makes it purr when you water it, a scarecrow gives it a hat. Try the compost bin, too.
+- Now and then something comes up that nobody could have guessed.
+
+When the first one is ripe a small sign stands beside it. Pick a name for it. From then on it's in the plant book, the **Plants** ribbon in the book behind Tab, and its seeds are seeds like any others, for everybody in the world. The better you looked after a plant, the more seeds it gives, up to three. Sixty kinds fit in a world. In another world it's called what one sees until somebody names it there.
+
+![The plant book with thirteen kinds](garden/own-book.webp)
+
+They go into dishes of your own, with their colour. One that glows still glows there. The farm stand takes them and their seeds: the odder the plant, the more people pay, and less for a while when everybody has just bought one. Sold seeds come up in the islanders' own beds. Ask them what they think it is.
+
+One as big as a chair can be set down like a chair, and sat on.
+
+![A tomato, a melon, a carrot and a pumpkin to sit on](garden/own-seats.webp)
+![Six that glow, at night](garden/own-night.webp)
+
+Run `tools/test.sh own_plants` for all of this alone and with a host and a guest. `tools/shots.sh docs/garden own_plants` takes the pictures.
 
 ## Fruit trees
 
@@ -86,7 +108,7 @@ Inside are two warm beds, three places down each side. They work like a planter:
 
 No rain falls inside, so water the beds with the can or put a sprinkler nearby, as for any dry bed.
 
-Cocoa wants the warmth of glass. In a greenhouse, or in a bed under a skylight, it grows at its normal pace. Out in the open it creeps along at about a quarter of that, and looking at it says so. Cocoa already growing outside keeps growing, just slowly.
+Cocoa wants the warmth of glass. In a greenhouse, or in a bed under a skylight, it grows at its normal pace. Out in the open it creeps along at about a quarter of that, and says it wants a greenhouse. Cocoa already growing outside keeps growing, just slowly.
 
 Taking a greenhouse down by holding the left button gives back all its materials. Ripe plants in its beds come back as a harvest and young ones as their seeds, so nothing planted is lost.
 

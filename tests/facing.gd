@@ -53,8 +53,11 @@ func _ready() -> void:
 		if node.multimesh != null:
 			n += seen_one(node, node.multimesh.mesh)
 	print("%d shapes looked at" % n)
+	# Plants people grow themselves: every crop in every shape, in the bed, in the paw, as a seat.
+	for title: String in OwnPlantLooks.shapes():
+		n += look(title, OwnPlantLooks.shapes()[title])
 	# What the fish do on a line: knots, wheels, halves, stars, hats on the water.
-	for kind: Array in [["knot", TrickLooks.knot()], ["dizzy stars", TrickLooks.stars()], ["puff", TrickLooks.puff()], ["hole", TrickLooks.hole()], ["left half", TrickLooks.half(-1.0)], ["right half", TrickLooks.half(1.0)], ["wheel", TrickLooks.wheel()], ["sleepy eye", LegendView._eye()]]:
+	for kind: Array in [["knot", TrickLooks.knot()], ["dizzy stars", TrickLooks.stars()], ["puff", TrickLooks.puff()], ["hole", TrickLooks.hole()], ["left half", TrickLooks.half(-1.0)], ["right half", TrickLooks.half(1.0)], ["wheel", TrickLooks.wheel()], ["cord", TrickLooks.cord()], ["letter of a snore", TrickLooks.zed()], ["sleepy eye", LegendView._eye()]]:
 		n += look("trick " + kind[0], kind[1])
 	for i in LegendLooks.HATS:
 		n += look("stolen hat %d" % i, LegendLooks.hat_mesh(i))

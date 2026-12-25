@@ -346,6 +346,7 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 	if trick != null:
 		wind += trick.along
 		motion.y += trick.floats
+		motion += trick.tow
 	wind = (wind * (1.0 - lift * 0.67) + winding / delta * 4.2) if reeling else 0.0
 	wind += raising_now * (1.35 + lift * 0.72)
 	if _heave > 0.0 and move != Move.JUMP:

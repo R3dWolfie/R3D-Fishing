@@ -71,6 +71,7 @@ const LIST := [
 	{"id": "harvest", "up": "farm", "own": true, "pic": "tomato", "name": "First harvest", "next": "Water them and pick what's ripe"},
 	{"id": "gardener", "up": "harvest", "trophy": "gardener", "pic": "sapling_pine", "next": "Plant 15 trees or crops"},
 	{"id": "flower_cross", "up": "gardener", "trophy": "flower_cross", "pic": "tulip", "next": "Grow two kinds of flowers side by side"},
+	{"id": "own_plant", "up": "harvest", "pic": "melon", "name": "A plant of your own", "next": "Let two different crops ripen beside a free place"},
 	{"id": "giant", "up": "flower_cross", "trophy": "giant_grower", "pic": "pumpkin", "next": "Pumpkins in rich earth can grow very big"},
 	# Cooking and guests
 	{"id": "cook", "up": "idea", "pic": "piece:campfire", "name": "A campfire", "next": "Build a campfire. It grills fish"},
@@ -154,6 +155,7 @@ static func done(world: World, id: String) -> bool:
 		"helper": return not world.base.tidy.gatherers.is_empty()
 		"lines": return not world.base.tidy.lines.is_empty()
 		"sparks": return _on_sparks(world)
+		"own_plant": return not OwnPlants.known.is_empty()
 		"animal": return world.base.animals._sites.values().any(func(p: Base.Piece) -> bool: return not p.data.get("pets", []).is_empty() or not p.data.get("combs", []).is_empty())
 		"neighbour": return not world.neighbours.homes.is_empty()
 		"present": return float(Save.tally.get("wrapped", 0)) > 0.0

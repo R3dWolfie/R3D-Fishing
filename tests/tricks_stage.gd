@@ -2,14 +2,18 @@ extends Bot
 ## The tricks of the fish, played with real casts and keys, from the angler's eyes and from beside
 ## the pier. tricks_stage.tscn -- --out=/folder --show=sprat,butterbelly@out,grumpfish --every=1
 ## Saves every n-th picture. @out is a friend on the pier who does what we do, seen from outside.
-## --part=... shows the old ones, --day=0.3 is the time of day.
+## --part=... shows the old ones, --day=0.3 is the time of day. --clumsy=1 just winds. --check=1 looks for one thing in another
+## in every picture, with the check the trailer has.
 
 const PIER := Vector3(0, Scenery.DECK + 0.1, -59)
 const HAZEL := 2
+const POST := Vector3(Scenery.PIER_HALF - 0.1, 1.6, -59.5)
 ## Weight, how deep the hook hangs, how hard to cast.
 const PLANS := {"sprat": [0.4, 5.0, 0.72], "butterbelly": [1.7, 5.0, 0.62], "grumpfish": [5.4, 8.0, 0.62], "noodle_eel": [7.5, 7.0, 0.66], "lantern_gob": [15.0, 14.0, 0.8], "moonjaw": [52.0, 9.0, 0.9],
 	"blind_loach": [3.5, 6.0, 0.4], "twain": [1.8, 5.0, 0.66], "nightbloom": [2.2, 5.0, 0.62], "prismit": [9.0, 7.0, 0.7], "beadle": [3.0, 8.0, 0.62], "lampion": [0.6, 4.0, 0.72], "echo": [40.0, 14.0, 0.8]}
 
+const Clip := preload("res://tests/trailer/clip.gd")
+var clip: RefCounted
 var opts := {}
 var out := ""
 var cam := Camera3D.new()
@@ -67,7 +71,10 @@ func _ready() -> void:
 	Save.tally["caught"] = 40
 	for i in 13:
 		Save.log_book[str(i)] = {"count": 2, "best": 0.1}
-	main.hud.steps.set_process(false)
+	for tale: Node in [main.hud.first_line, main.hud.deeds, main.hud.moments]:
+		tale.process_mode = Node.PROCESS_MODE_DISABLED
+		if tale is CanvasItem:
+			tale.modulate.a = 0.0
 	Save.changed.emit()
 	world.add_child(cam)
 	cam.far = 900.0
@@ -80,14 +87,20 @@ func _ready() -> void:
 	title.add_theme_constant_override("outline_size", 12)
 	title.position = Vector2(30, get_window().size.y - 92)
 	_fine_day(float(opts.get("day", "0.30")))
-	main.hud._feed.visible = false
 	await wait(0.4)
 	if opts.has("pages"):
 		await _pages()
-	for each: String in String(opts.get("show", "butterbelly" if not opts.has("pages") else "")).split(",", false):
+	if opts.has("holding"):
+		await _holding()
+	for each: String in String(opts.get("show", "butterbelly" if not opts.has("pages") and not opts.has("holding") else "")).split(",", false):
 		_row = "@row" in each
 		_post = "@post" in each
+		if opts.has("check"):
+			clip = Clip.new(self, each)
 		await _show(each.get_slice("@", 0), "out" in each or _row)
+		if clip != null:
+			clip.tell()
+			clip = null
 	Net.leave()
 	await get_tree().process_frame
 	finish()
@@ -147,6 +160,31 @@ func _pages() -> void:
 	await wait(0.3)
 
 
+## Everybody with a rod in the paw and no fish on it, from in front and from the side.
+func _holding() -> void:
+	title.text = ""
+	main.hud._root.visible = false
+	var who := Wardrobe.ANIMALS.keys()
+	for i in who.size():
+		_friend(11 + i, ["Hazel", "Moss", "Clover"][i % 3], who[i])
+	Net.roster_changed.emit()
+	await wait(0.4)
+	me().teleport(PIER + Vector3(0, 0, -30.0))
+	for turn: float in [0.0, 0.9]:
+		for part in 5:
+			for i in who.size():
+				var p: Player = world.players[11 + i]
+				p.visible = i / 3 == part
+				p.global_position = PIER + Vector3(-1.2 + 1.2 * (i % 3), 0.0, 1.0)
+				p.net_position = p.global_position
+				p.held = "rod"
+				p.yaw = PI + turn
+			cam.make_current()
+			cam.look_at_from_position(PIER + Vector3(0, 1.35, 4.2), PIER + Vector3(0, 0.85, 1.0))
+			await wait(1.4)
+			await _still("holds_%d_%d" % [part, roundi(turn)])
+
+
 func _still(called: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out.path_join(called + ".png"))
@@ -183,6 +221,12 @@ func _show(kind: String, from_outside: bool) -> void:
 			Net.people.erase(id)
 		Net.roster_changed.emit()
 		await wait(0.2)
+	if not _row and world.players.has(3):
+		for id: int in [3, 4]:
+			Net.roster.erase(id)
+			Net.people.erase(id)
+		Net.roster_changed.emit()
+		await wait(0.2)
 	world.shoal.clear()
 	world.shoal.landings.clear()
 	me().angler.cancel()
@@ -214,10 +258,17 @@ func _show(kind: String, from_outside: bool) -> void:
 	else:
 		await until(func() -> bool: return -me().hook.y > minf(plan[1] - 0.3, me().bobber.y - world.ground_at(me().bobber) - 0.8), 12.0)
 	_bite(kind, plan[0])
+	if _row:
+		me().teleport(PIER + Vector3(0, 0, 2.2))
+	if _post:
+		me().teleport(_round_at(0.0))
+		_friend(3, "Moss", "rabbit")            # looks on, with a rod in the paw
 	_filming = true
 	await wait(0.35)
 	await tap("reel")
 	me().angler.fight._energy *= float(opts.get("breath", "1.0"))
+	if _row or _post:
+		me().angler.fight.trick.turns = 0      # the row and the post are what we want to see
 	_hands = TrickPlayer.new()
 	var done := [false]
 	var on_catch := func(_s: int, _w: float) -> void: done[0] = true
@@ -254,7 +305,7 @@ func _old_one(id: String) -> void:
 		if Legends.hour(id, now) and Weather.intensity(now) <= 0.0 and Weather.intensity(now + 90.0) <= 0.0 and (id == "nobody" or Seasons.fog_bank(now, 1.0) <= 0.0):
 			Clock.now = now
 			break
-	old._spots[id] = Vector3(-4.6, -1.8 if id != "sunday" else -0.9, -72.0) if id != "mayor" else Vector3(3.4, -1.9, -60.5)
+	old._spots[id] = Vector3(-4.6, -1.8 if id != "sunday" else -0.9, -72.0) if id != "mayor" else Vector3(5.6, -1.9, -48.6)
 	if opts.has("known"):
 		old._of(id).who[Legends._token(1)] = 1
 	if id == "thief":
@@ -265,9 +316,9 @@ func _old_one(id: String) -> void:
 	Save.give({"marshmallow": 3, "kettle_mint": 3, "slice_honey_cake_2": 3})
 	Save.tools.append_array(["moon_moth", "bread_bead"])
 	Save.pick_bait({"mother": "bread_bead", "thief": "", "sunday": "marshmallow", "mayor": "slice_honey_cake_2", "nobody": "moon_moth", "kettle": "kettle_mint"}[id])
-	me().teleport(PIER + (Vector3(1.1, 0, 0) if id == "mayor" else Vector3.ZERO))
+	me().teleport(PIER + (Vector3(1.1, 0, 9.0) if id == "mayor" else Vector3.ZERO))
 	me().hold("rod")
-	_yaw = 0.42 if id != "mayor" else -0.9
+	_yaw = 0.42 if id != "mayor" else -1.45
 	_pitch = -0.12
 	me().yaw = _yaw
 	me().pitch = _pitch
@@ -391,14 +442,21 @@ func _walk_round(delta: float) -> void:
 	var f := me().angler.fight
 	if f == null or f.elapsed < 4.0:
 		return
-	if _round < 0.0:
-		_round = 0.0
-	_round = minf(_round + delta / 1.7, 1.0)
-	var a := lerpf(-1.75, -4.45, smoothstep(0.0, 1.0, _round))
-	var at := Vector3(Scenery.PIER_HALF - 0.1, PIER.y, -59.5) + Vector3(cos(a), 0, sin(a)) * 0.95
-	at.x = minf(at.x, 1.3)
 	if _round < 1.0:
-		me().global_position = Vector3(at.x, me().global_position.y, at.z)
+		_round = minf(maxf(_round, 0.0) + delta / 1.9, 1.0)
+		var at := _round_at(_round)
+		var from := me().global_position
+		me().global_position = from.move_toward(Vector3(at.x, from.y, at.z), 4.0 * delta)
+		if world.together.heavy.tied.has(1) or _round >= 1.0:
+			print("NOTE  the post has it: %s, at picture %d" % [world.together.heavy.tied.has(1), shot])
+			_round = 1.0
+
+
+func _round_at(part: float) -> Vector3:
+	var a := lerpf(-2.1, -4.85, smoothstep(0.0, 1.0, part))
+	var at := Vector3(POST.x, PIER.y, POST.z) + Vector3(cos(a), 0, sin(a)) * lerpf(1.2, 0.95, part)
+	at.x = minf(at.x, 1.42)
+	return at
 
 
 ## One step of a good fight, with a calm hand on the view.
@@ -421,6 +479,8 @@ func _play() -> void:
 	var drag := 1 if jump or me().tension > 0.78 else 3
 	var still := false
 	var does := _hands.answer(fight, dt)
+	if opts.has("clumsy"):
+		does = {"reel": true, "drag": 4}       # hears nothing
 	if fight.trick != null and fight.trick.stage != _stage:
 		_stage = fight.trick.stage
 		print("STAGE  %s %s at picture %d, %.1f s" % [_name, ["over", "coming", "on", "good", "bad"][_stage], shot, fight.elapsed])
@@ -461,9 +521,11 @@ func _process(_delta: float) -> void:
 			heavy._show_tied(HAZEL, heavy.tied[1][0], heavy.tied[1][1], heavy.tied[1][2], heavy.tied[1][3])
 		else:
 			heavy._free(HAZEL, true)
+	if clip != null and _filming:
+		clip.step(_count, get_viewport().get_camera_3d())
 	if _filming:
 		_count += 1
-		if _count % every == 0:
+		if _count % every == 0 and not out.is_empty():
 			_save()
 
 
@@ -480,9 +542,19 @@ func _watch(delta: float) -> void:
 	stand.y = maxf(stand.y, 1.4)
 	if _row or _post:
 		# Close enough to see their faces.
-		stand = at + beside * 3.6 + along * 1.6 + Vector3.UP * 0.8
-		mid = at + along * 0.7
+		beside = Vector3.LEFT if _row else Vector3.RIGHT       # the lamp is on the other side, the post on this one
+		stand = at + beside * 4.1 + along * 1.2 + Vector3.UP * 0.55
+		mid = at - along * 0.5
 	var to := Vector3(mid.x, clampf((at.y + maxf(fish.y, -0.6)) * 0.5, 0.6, 4.5), mid.z)
+	if _post:
+		stand = POST + Vector3(2.9, 0.75, -0.75)
+		to = POST + Vector3(-0.60, 0.22, 0.25)
+		if world.players.has(3):
+			var moss: Player = world.players[3]
+			moss.global_position = Vector3(PIER.x - 0.9, Scenery.DECK, PIER.z + 3.3)
+			moss.net_position = moss.global_position
+			moss.held = "rod"
+			moss.yaw = -1.0
 	if not _filming:
 		cam.look_at_from_position(stand, to)
 		_eye_to = to

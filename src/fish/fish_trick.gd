@@ -20,6 +20,7 @@ var cost := 1.0                  # an old one has more breath than one trick can
 var extra := 0.0                 # what it adds to the load while the fight goes on beside it
 var along := 0.0                 # and how much faster it lets itself be wound in meanwhile
 var floats := 0.0                # and up, metres a second
+var tow := Vector3.ZERO          # and to a place of its own choice
 var jolt := 0.0                  # a tug to feel in the rod; the angler takes it from here
 var words := ""                  # what to do about it, in a few words
 var angler: Angler               # null when a test plays it without a world
@@ -36,6 +37,8 @@ var raising := false
 var tug := false                 # the rod went up just now
 var can_jump := true
 
+var _edge := 0.0                 # how far out the sea begins that the angler can see
+var _edge_for := Vector3.INF
 var _next_at := 0.86             # how tired it is when it does it
 var _rng := RandomNumberGenerator.new()
 
@@ -103,6 +106,38 @@ func holder() -> Vector3:
 func in_front(far: float) -> Vector3:
 	var p := holder() + bearing() * far
 	return Vector3(p.x, top, p.z)
+
+
+## Standing on a pier you don't see the water at its foot. How far out it begins, looking over there.
+static func sea_from(p: Player, way: Vector3, level: float) -> float:
+	var here := p.global_position
+	var high := here.y - level
+	if high < 0.25 or p.boat() != null or not p.is_inside_tree():
+		return 0.0
+	var space := p.get_world_3d().direct_space_state
+	var planks := 0.0
+	for i in range(1, 15):
+		var at_ := here + way * i * 0.45
+		var ray := PhysicsRayQueryParameters3D.create(at_ + Vector3.UP * 0.5, at_ - Vector3.UP * 0.7, World.SOLID, [p.get_rid()])
+		if space.intersect_ray(ray).is_empty():
+			break
+		planks = i * 0.45
+	return minf(planks * (high + Player.EYE) / Player.EYE, 9.0)
+
+
+func over_the_edge() -> float:
+	if angler == null:
+		return 0.0
+	var mark := holder() + bearing() * 3.0
+	if not _edge_for.is_finite() or _edge_for.distance_squared_to(mark) > 0.2:
+		_edge_for = mark
+		_edge = sea_from(angler.player, bearing(), top)
+	return _edge
+
+
+## So far out in front, but never behind the edge of what the angler stands on.
+func in_sight(far: float, half: float) -> float:
+	return maxf(far, over_the_edge() + half)
 
 
 ## One step on its way up and over to that place, quicker from further off.

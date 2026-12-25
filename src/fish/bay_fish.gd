@@ -102,10 +102,11 @@ static func stars(k: FishKit, light: Color) -> void:
 
 
 ## A round golden plate with wings like a butterfly, held up by streamers.
-static func _butterbelly(k: FishKit, top: Color, belly: Color, fin: Color) -> void:
-	var r := FishMesh.smooth([[-0.475, 0.05, 0.05, -0.035], [-0.425, 0.125, 0.1, -0.02], [-0.28, 0.275, 0.17, 0.0], [-0.06, 0.345, 0.2, 0.0], [0.13, 0.265, 0.145, 0.0], [0.26, 0.11, 0.062, 0.0], [0.325, 0.062, 0.03, 0.0]], 3)
+## `round_` is for one that blows itself up as big as a room: then you'd see the corners.
+static func _butterbelly(k: FishKit, top: Color, belly: Color, fin: Color, round_ := false) -> void:
+	var r := FishMesh.smooth([[-0.475, 0.05, 0.05, -0.035], [-0.425, 0.125, 0.1, -0.02], [-0.28, 0.275, 0.17, 0.0], [-0.06, 0.345, 0.2, 0.0], [0.13, 0.265, 0.145, 0.0], [0.26, 0.11, 0.062, 0.0], [0.325, 0.062, 0.03, 0.0]], 5 if round_ else 3)
 	var stripe := fin.darkened(0.16)
-	k.skin(r, 22, func(t: float, h: float) -> Color:
+	k.skin(r, 44 if round_ else 22, func(t: float, h: float) -> Color:
 		var c := shade(top, belly, h, -0.32)
 		# Two stripes that bend with the round of the body, and a blush on the belly.
 		var bent := t - 0.05 * (1.0 - h * h)

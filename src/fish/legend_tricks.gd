@@ -16,15 +16,17 @@ static func make(kind: String) -> FishTrick:
 	return null
 
 
-## Old Mother Sprat: everybody takes hold of the line and pulls, all together. In between they
-## have to breathe as well.
+## Old Mother Sprat: the small ones are in harness, two by two, and pull her along the top of the
+## water like a sleigh, right past in front of you. All together, and in between they have to breathe.
 class Heave extends FishTrick:
 	const PULL := 1.15
 	const REST := 1.15
 	const BEATS := 4
 	const LANDS := 1.35
+	const FAR := 8.0
 	var _good := 0.0
 	var _bad := 0.0
+	var _speed := 0.0
 	var _from := Vector3.ZERO
 
 	func begin(id: int, size: float, setting: int) -> void:
@@ -37,27 +39,36 @@ class Heave extends FishTrick:
 	func flies() -> bool:
 		return stage == Stage.GOOD
 
+	## Which way the team goes: across in front of us.
+	func along_here() -> Vector3:
+		return bearing().cross(Vector3.UP) * side
+
 	func play(f: FishFight, delta: float) -> Variant:
 		words = "They all pull. Reel when they stop"
+		var out := in_sight(FAR, 2.4)
 		match stage:
 			Stage.TELL:
 				f.bear(0.40, delta)
-				var next := comes(6.0, delta)
-				if age > 1.0 and next.distance_to(in_front(6.0)) < 0.4 or age > 2.0:
+				spot = at + along_here() * 6.0
+				var next := comes(out, delta)
+				if age > 1.0 and next.distance_to(in_front(out)) < 0.4 or age > 2.0:
 					go(Stage.ON)
 					_good = 0.0
 					_bad = 0.0
+					_speed = 0.0
 				return next
 			Stage.ON:
 				var t := fposmod(age, PULL + REST)
 				var pulls := t < PULL
 				amount = sin(PI * t / PULL) if pulls else 0.0
+				# Which way they go, for everybody who draws them.
+				spot = at + along_here() * 6.0
 				if reeling:
 					if pulls:
 						_bad += delta
 					else:
 						_good += delta
-				f.direction = away
+				f.direction = along_here()
 				f.paying = pulls
 				f.bear((0.96 if reeling and not relaxed else 0.60) if pulls else (0.46 if reeling else 0.18), delta)
 				if age > (PULL + REST) * BEATS or _good > REST * 1.9 and not pulls:
@@ -67,15 +78,20 @@ class Heave extends FishTrick:
 						jolt = 1.0
 					else:
 						go(Stage.BAD)
-				var next := at + (bearing() * 1.9 * amount if pulls else -bearing() * (3.6 * f.reel_speed() if reeling and distance() > 5.2 else 0.0)) * delta
-				next.y = top - 0.15
-				return next
+				# She glides on for a while when they stop.
+				_speed = lerpf(_speed, 3.4 if pulls else 0.35, 1.0 - exp(-(3.2 if pulls else 1.9) * delta))
+				var next := at + along_here() * _speed * delta
+				var far := distance() + (1.1 * amount if pulls else -(3.2 * f.reel_speed() if reeling else 0.0)) * delta
+				far = clampf(far, out - 0.9, out + 2.6)
+				var flat := Vector3(next.x - holder().x, 0, next.z - holder().z).normalized() * far
+				return Vector3(holder().x + flat.x, top - 0.15, holder().z + flat.z)
 			Stage.GOOD:
 				# They have all let go at once.
 				f.bear(0.10, delta)
 				var s := clampf(age / LANDS, 0.0, 1.0)
-				var next := _from.lerp(in_front(3.6) if angler != null else goal + away * 2.0, s)
-				next.y = top + 2.1 * 4.0 * s * (1.0 - s) - 0.1
+				var down := in_front(in_sight(4.6, 1.8)) if angler != null else goal + away * 2.0
+				var next := _from.lerp(down - along_here() * 1.6, s)
+				next.y = top + 2.3 * 4.0 * s * (1.0 - s) - 0.1
 				if age > LANDS:
 					over(f, 0.34, 2.5)
 				return next
@@ -84,7 +100,7 @@ class Heave extends FishTrick:
 				f.paying = true
 				if age > 0.8:
 					over(f, 0.10)
-				return at + bearing() * 3.0 * delta
+				return at + (bearing() + along_here()) * 2.4 * delta
 
 
 ## The Hat Thief: three hats on the water, and it's under one of them. That one wobbles.
@@ -102,12 +118,15 @@ class Hats extends BayTricks.Three:
 ## Sunday: asleep the whole time. Pull hard or long and it stirs; let it be and it snores on.
 class Doze extends FishTrick:
 	const STIRS := 3
+	const LIES := 1.25               # so far behind the edge its middle stays, where one can see it sleep
+	var _swell := 0.0
 	var _hold := 0.0
 	var _woken := 0
 
 	func step(f: FishFight, delta: float) -> Variant:
 		words = "Shh. Reel a little, then wait"
 		age += delta
+		_swell += delta
 		if stage == Stage.OFF:
 			go(Stage.ON)
 			f.rest(999.0)
@@ -137,8 +156,10 @@ class Doze extends FishTrick:
 			go(Stage.BAD)
 			jolt = 0.6
 			return at
-		var there := in_front(2.7) if angler != null else goal
-		var next := at + (there - at).limit_length(1.0) * (1.7 * f.reel_speed() if reeling else 0.0) * delta
+		var there := in_front(in_sight(3.4, LIES)) if angler != null else goal
+		var next := at + (there - at).limit_length(1.0) * ((1.5 if at.distance_to(there) < 3.0 else 2.4) * f.reel_speed() if reeling else 0.0) * delta
+		# The swell has it, a little this way and a little that way.
+		next += bearing().cross(Vector3.UP) * 0.30 * sin(_swell * 0.55) * delta
 		next.y = lerpf(at.y, top - 0.05, 1.0 - exp(-1.2 * delta))
 		if Vector2(next.x - there.x, next.z - there.z).length() < 0.9:
 			amount = 0.0
@@ -185,6 +206,10 @@ class Cork extends BayTricks.Ball:
 		var now: Variant = super(f, delta)
 		if stage == Stage.TELL:
 			words = "He's stuck. Tug, tug, tug"
+			if angler != null and now != null:
+				# Between his posts, but where one can see him.
+				var there := in_front(in_sight(4.4, 0.7))
+				now = Vector3(there.x, now.y, there.z).lerp(now, exp(-4.0 * delta))
 		return now
 
 
@@ -277,7 +302,10 @@ class Boil extends FishTrick:
 		var pull := smoothstep(0.30, 0.75, f.tension) * (1.0 if reeling else 0.35)
 		amount = clampf(amount + (0.42 * pull if reeling and f.drag > 1 else -0.50 - 0.35 * float(f.drag <= 1)) * delta * (0.6 if relaxed else 1.0), 0.0, 1.0)
 		words = "It's whistling. Let it cool" if amount > HOT else ""
-		floats = 7.0 * smoothstep(0.30, HOT, amount) if can_jump else 0.0      # up where everybody can hear it
+		# Up and over to where everybody can see it whistle.
+		var up := smoothstep(0.26, HOT, amount) if can_jump else 0.0
+		floats = 7.0 * up
+		tow = ((in_front(in_sight(4.0, 1.1)) - at) * Vector3(1, 0, 1) * 2.2).limit_length(6.0) * up if angler != null else Vector3.ZERO
 		if amount > HOT:
 			_was_hot = true
 		elif _was_hot and amount < 0.12:

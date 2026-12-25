@@ -304,6 +304,8 @@ func _begin_fight() -> void:
 	fight = FishFight.new()
 	fight.begin(species, weight, fish, _rod, Settings.now.fishing)
 	fight.drag = drag
+	if player.world.dawn.running():
+		fight.trick = null              # the very first one is only a fish
 	if fight.trick != null:
 		fight.trick.angler = self
 	fight.help = player.world.together.landing.strong(player.id)

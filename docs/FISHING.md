@@ -42,7 +42,7 @@ When one is landed everybody nearby gets a look at it and is in the picture. The
 
 ## A fish for several pairs of paws
 
-Over 30 kilos a fish pulls you along the planks. Friends who look at you and hold **E** hold on, up to three, one behind the other. **Left mouse** heaves, best while the line isn't hot, and two heaves at the same moment count for more. When it's landed, or gone, everybody falls over.
+Over 30 kilos a fish pulls you along the planks. Friends who look at you and hold **E** hold on, up to three, one behind the other. **Left mouse** heaves, best while the line isn't hot, and two heaves at the same moment count for more. When it's landed, or gone, everybody sits down with a bump.
 
 Alone, walk round a post with the line: one of the pier, its lamp, a tree on the shore, a lamp or cable post of your own, or the twigs that hold up the Acorn's sail when you stand on board. The post has the fish then, for about seven seconds. It gets tired out there while you breathe, and the post creaks more and more until the line slips off.
 

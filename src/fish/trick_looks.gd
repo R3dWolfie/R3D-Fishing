@@ -49,6 +49,43 @@ static func puff() -> Mesh:
 		return s.commit())
 
 
+## A bit of cord, one metre along -Z, to be stretched between two mouths.
+static func cord() -> Mesh:
+	return _keep("cord", func() -> Mesh:
+		var s := Soft.new()
+		s.limb(Vector3.ZERO, Vector3(0, 0, -1), 0.013, 0.013, Color("f3e6c8"), false, 6)
+		return s.commit())
+
+
+## A fat letter Z, one metre high, to be read from both sides.
+static func zed() -> Mesh:
+	return _keep("zed", func() -> Mesh:
+		var s := Soft.new()
+		var c := Color("9fb2f0")
+		for bar: Array in [[Vector3(-0.32, 0.42, 0), Vector3(0.32, 0.42, 0)], [Vector3(0.32, 0.42, 0), Vector3(-0.32, -0.42, 0)], [Vector3(-0.32, -0.42, 0), Vector3(0.32, -0.42, 0)]]:
+			s.limb(bar[0], bar[1], 0.135, 0.135, c, true, 10)
+		return s.commit())
+
+
+static var _film: StandardMaterial3D
+
+## What a soap bubble is made of.
+static func film() -> StandardMaterial3D:
+	if _film == null:
+		_film = StandardMaterial3D.new()
+		_film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_film.albedo_color = Color(0.86, 0.95, 1.0, 0.42)
+		_film.render_priority = 20             # after the sea, or the sea lies over it
+		_film.roughness = 0.05
+		_film.rim_enabled = true
+		_film.rim = 1.0
+		_film.rim_tint = 0.2
+		_film.emission_enabled = true
+		_film.emission = Color("cfe8ff")
+		_film.emission_energy_multiplier = 0.12
+	return _film
+
+
 ## A dark round hole with smooth stones round it, looking along -Z.
 static func hole() -> Mesh:
 	return _keep("hole", func() -> Mesh:
@@ -125,15 +162,16 @@ static func light_paint() -> StandardMaterial3D:
 ## A handful of puffs, drops or bits of light that fly for a moment. Few enough to move by hand,
 ## and only there while a fish is up to something.
 class Bits extends MultiMeshInstance3D:
-	const MOST := 40
-	var _all: Array = []         # [at, way, size, age, life, colour, falls]
+	var _most := 40
+	var _all: Array = []         # [at, way, size, age, life, colour, falls, grows]
 
-	func _init() -> void:
+	func _init(most := 40) -> void:
+		_most = most
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.use_colors = true
 		many.mesh = TrickLooks.puff()
-		many.instance_count = MOST
+		many.instance_count = _most
 		many.visible_instance_count = 0
 		multimesh = many
 		material_override = TrickLooks.soft_paint()
@@ -143,10 +181,11 @@ class Bits extends MultiMeshInstance3D:
 		custom_aabb = AABB(Vector3.ONE * -60.0, Vector3.ONE * 120.0)
 
 	## `falls`: metres a second faster every second, below zero it rises.
-	func add(at: Vector3, way: Vector3, size: float, life: float, c: Color, falls := 0.0) -> void:
-		if _all.size() >= MOST:
+	## One that `grows` comes out small and is a cloud by the time it's gone.
+	func add(at: Vector3, way: Vector3, size: float, life: float, c: Color, falls := 0.0, grows := false) -> void:
+		if _all.size() >= _most:
 			_all.pop_front()
-		_all.append([at, way, size, 0.0, life, c, falls])
+		_all.append([at, way, size, 0.0, life, c, falls, grows])
 
 	func step(delta: float) -> void:
 		if not _all.is_empty():
@@ -161,6 +200,8 @@ class Bits extends MultiMeshInstance3D:
 			b[0] += (b[1] as Vector3) * delta
 			var t: float = b[3] / b[4]
 			var big: float = b[2] * (1.0 - t if b[6] > 0.0 else sin(PI * pow(t, 0.55)))
+			if b[7]:
+				big = b[2] * (0.30 + 1.0 * sqrt(t)) * (1.0 - smoothstep(0.55, 1.0, t))
 			multimesh.set_instance_transform(n, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(big, 0.001)), (b[0] as Vector3) - global_position))
 			multimesh.set_instance_color(n, b[5])
 			n += 1

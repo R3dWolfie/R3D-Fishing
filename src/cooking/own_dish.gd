@@ -31,6 +31,7 @@ const FOOD := {
 	"potato": [55, [0, 0, 0, 0, 2], "Homely", "potato"],
 	"noodle_kelp": [54, [1, 0, 0, 0, 1], "Tangled", "noodle"],
 	"sweetcorn": [52, [0, 2, 0, 0, 1], "Corny", "corn"],
+	"melon": [51, [0, 2, 0, 1, 0], "Juicy", "melon"],
 	"kale": [50, [0, 0, 0, 2, 0], "Leafy", "kale"],
 	"tomato": [48, [0, 1, 1, 1, 0], "Rosy", "tomato"],
 	"pea": [46, [0, 1, 0, 2, 0], "Springy", "pea"],
@@ -98,7 +99,7 @@ static func is_key(key: Variant) -> bool:
 
 ## Can it go in a dish at all? Everything the kitchen knows, some sweets, and food from mods.
 static func eatable(id: String) -> bool:
-	if Cookbook.FOODS.has(id) or EXTRA.has(id):
+	if Cookbook.FOODS.has(id) or EXTRA.has(id) or OwnPlants.is_own(id):
 		return true
 	if id.begins_with("catch:"):
 		return Cookbook.fish_index(id) >= 0
@@ -214,6 +215,8 @@ static func info(id: String) -> Array:
 		return [FISH[0], FISH[1], FISH[2], (name_ if name_.length() <= 11 else name_.get_slice(" ", name_.get_slice_count(" ") - 1)).to_lower()]
 	if FOOD.has(id):
 		return FOOD[id]
+	if OwnPlants.is_own(id):
+		return OwnPlants.as_food(id)
 	var called := Items.name_of(id)
 	return [47, [0, 1, 0, 0, 1], called, called.to_lower()]
 
@@ -364,7 +367,7 @@ static func pull(key: String) -> float:
 static func _buff(ids: Array) -> String:
 	var sum := [0, 0, 0, 0, 0]
 	for id: String in ids:
-		if id == "glowcap" or id.begins_with("catch:") and FishDB.get_species(Cookbook.fish_index(id)).get("glow", false):
+		if id == "glowcap" or OwnPlants.glows(id) or id.begins_with("catch:") and FishDB.get_species(Cookbook.fish_index(id)).get("glow", false):
 			return "eyes"
 		var t: Array = info(id)[1]
 		for i in 5:
@@ -409,6 +412,8 @@ static func key_in(item: Variant) -> String:
 ## Whether a name is such a dish, and if so the game knows it from now on. Present.learn asks
 ## here too, so every place that takes things from a save, a chest or a friend does.
 static func learn(item: Variant) -> bool:
+	if OwnPlants.learn(item):
+		return true                    # not a dish, but a plant of somebody's own
 	var key := key_in(item)
 	if key.is_empty():
 		return false
@@ -466,6 +471,7 @@ static func rename(key: String) -> void:
 
 ## For whatever a piece of the base holds: plates on it, on the pass, in the oven, on a belt.
 static func meet(data: Dictionary) -> void:
+	OwnPlants.meet(data)
 	for item: Variant in data.get("plates", {}).values():
 		learn(item)
 	for key: String in ["hot", "ride", "cold"]:
@@ -478,6 +484,7 @@ static func meet(data: Dictionary) -> void:
 
 ## Other mods, other food.
 static func forget() -> void:
+	OwnPlants.forget()
 	_rows.clear()
 	_codes.clear()
 	_met.clear()

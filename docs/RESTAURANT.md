@@ -241,6 +241,7 @@ Measured with the tests' bots. The restaurant rows are one whole day of 14 minut
 | Fishing at 42 m | $160 | | the $320 line and glow bait |
 | Fishing at 55 m | $209 | | the $320 line and glow bait |
 | All farm stands together, three star dishes | up to $27 | | by themselves, a sale a minute or so |
+| The same with plants of your own, one kind to six | $6 to $11 | | by themselves. Crops from the shop bring $5 |
 | A fish trap in the best spot | $7 | | by itself, twice that with a fish feeder near |
 | The first day, only grilled fish | $46 | $8 | 17 guests |
 | A new restaurant, dishes from a stove | $75 | $21 | 17 guests |
