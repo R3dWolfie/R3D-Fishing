@@ -37,6 +37,14 @@ func _ready() -> void:
 
 func _locked() -> void:
 	check(Ideas.has("") and Ideas.LIST.keys().all(func(id: String) -> bool: return not Ideas.has(id)), "basic pieces and pack placements are open, every paid idea starts locked")
+	var taken := {}
+	var bad: Array = []
+	for id: String in Ideas.LIST:
+		var at := "%s %s" % [Ideas.LIST[id].branch, Ideas.LIST[id].card]
+		if taken.has(at) or Ideas.LIST[id].card.x > 3 or Ideas.LIST[id].card.x < 0:       # the window is four cards wide and only goes down
+			bad.append(id)
+		taken[at] = true
+	check(bad.is_empty(), "every idea has a card of its own that can be seen and bought %s" % [bad])
 	check(Ideas.for_piece("floor") == "" and Ideas.for_piece("pot") == "" and Ideas.for_recipe("can") == "", "basics and pack placements have no idea requirement")
 	var cell := Vector3i(0, 0, -14)
 	check(b.why_not("window", cell, 0) == "Idea: Windows, $15", "why_not names the idea and price")

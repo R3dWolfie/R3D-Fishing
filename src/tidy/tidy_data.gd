@@ -34,9 +34,9 @@ const PIECES := {
 const IDEAS := {
 	"little_helpers": {"name": "Little helpers", "about": "A crab that digs for you, and a line that brings it home", "price": 20, "branch": "Workshop", "card": Vector2i(0, 0), "pieces": [CRAB, LINE, POST],
 		"tip": "Set a wind-up crab beside a rock, ore, sand or kelp. Wind it up again every morning"},
-	"tin_snail": {"name": "A snail that waters", "about": "For whoever has carried enough cans to the garden", "price": 40, "branch": "Workshop", "card": Vector2i(4, 0), "pieces": [SNAIL],
+	"tin_snail": {"name": "A snail that waters", "about": "For whoever has carried enough cans to the garden", "price": 40, "branch": "Workshop", "card": Vector2i(0, 3), "pieces": [SNAIL],
 		"tip": "Set a wind-up snail beside a garden bed, with a rain barrel close by"},
-	"tin_mole": {"name": "A mole that plants", "about": "For whoever has planted enough by paw", "price": 40, "branch": "Workshop", "card": Vector2i(4, 1), "pieces": [MOLE],
+	"tin_mole": {"name": "A mole that plants", "about": "For whoever has planted enough by paw", "price": 40, "branch": "Workshop", "card": Vector2i(1, 3), "pieces": [MOLE],
 		"tip": "Set a wind-up mole beside a garden bed. It plants what stood there before, with seeds you give it"},
 	"sinking_wood": {"name": "Wood cradle", "about": "Wood and other things sink into a cradle on the sea floor", "price": 30, "branch": "Workshop", "card": Vector2i(0, 2), "pieces": [CRADLE],
 		"tip": "Set a wood cradle on the sea floor under open water. It fills by itself, faster in the rain"},

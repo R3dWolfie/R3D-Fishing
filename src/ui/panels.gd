@@ -184,7 +184,7 @@ func _show() -> void:
 		"pack": _pack_and("Pack" if Controls.block() else "Make by hand", func(col: VBoxContainer) -> void: _recipes(col, "hand"))
 		"workbench": _pack_and("Workbench", func(col: VBoxContainer) -> void: _recipes(col, "workbench"))
 		"station": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name, _station)
-		"chest": _pack_and("Chest", _chest)
+		"chest": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name if world.base.pieces.has(id) else "Chest", _chest)
 		"boat_chest":
 			if Houseboat.chest(world, id) == null:
 				close()
@@ -710,11 +710,12 @@ func _chest(col: VBoxContainer) -> void:
 	var ship: Ship = world.shipyard.ships.get(id) if kind == "basket" else null
 	_pw.caption(col, "chest")
 	_pw.chest_grid(_list(col))
-	var all := UiKit.button("Put in everything but food")
+	var ice: bool = kind == "chest" and world.base.pieces.has(id) and world.base.pieces[id].kind == CafeData.ICEBOX
+	var all := UiKit.button("Put in all you can cook with" if ice else "Put in everything but food")
 	all.pressed.connect(func() -> void:
 		var put := {}
 		for item: String in Save.pack:
-			if not Items.LIST[item].has("food"):
+			if (Cookbook.fresh(item) or item.begins_with("chopped_")) if ice else not Items.LIST[item].has("food"):
 				put[item] = Save.pack[item]
 		_pw.put(put))
 	col.add_child(all)
@@ -1066,6 +1067,8 @@ func _idea_card(tree: Control, key: String, at: Vector2) -> void:
 	b.add_theme_stylebox_override("pressed", UiKit.box(fill.darkened(0.1), rim))
 	b.add_theme_stylebox_override("focus", UiKit.box(Color.TRANSPARENT, UiKit.INK))
 	tree.add_child(b)
+	if key == _idea_focus:
+		_bring_up.call_deferred(b, _scroll)         # whoever comes from a grey piece sees what opens it
 	var parts: Array = idea.get("pieces", [])
 	var recipes: Array = idea.get("recipes", [])
 	if parts or recipes:
