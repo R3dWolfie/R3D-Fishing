@@ -335,14 +335,19 @@ func _make_room(me: Player) -> void:
 
 
 ## Seen places on the map: a small moon.
-func draw_on(chart: Control) -> void:
+func draw_on(chart: MapPage.Chart) -> void:
 	for i in NightPlaces.size():
 		if not Save.nights.seen.has(NightPlaces.LIST[i].id):
 			continue
 		var at := Vector2(spot(i).x + 500.0, spot(i).z + 500.0) / 1000.0 * chart.size
-		chart.draw_circle(at, 7.0, UiKit.INK)
-		chart.draw_circle(at, 5.2, Color("fff0bd"))
-		chart.draw_circle(at + Vector2(2.6, -1.6), 4.2, Color("4d5f92"))
+		moon(chart, at)
+		chart.mark(at, 7.0, NightPlaces.LIST[i].name)
+
+
+static func moon(on: Control, at: Vector2) -> void:
+	on.draw_circle(at, 7.0, UiKit.INK)
+	on.draw_circle(at, 5.2, Color("fff0bd"))
+	on.draw_circle(at + Vector2(2.6, -1.6), 4.2, Color("4d5f92"))
 
 
 # ------------------------------------------------------------------ all the time, on this player's computer

@@ -163,12 +163,12 @@ img = np.stack([np.interp(H, [s[0] for s in stops], [s[1][c] for s in stops]) fo
 gx, gz = np.gradient(H)
 img = np.clip(img * (1 + np.clip((gx + gz) * 0.12, -0.3, 0.3))[..., None], 0, 255).astype(np.uint8)
 im = Image.fromarray(img).resize((1203, 1203), Image.NEAREST)
+im.save(ROOT / "assets" / "map" / "chart.png")             # no names on this one: the game writes them, as large as they have to be (src/book/map_page.gd)
 d = ImageDraw.Draw(im)
 font = ImageFont.truetype(str(ROOT / "assets/fonts/Jersey15.ttf"), 30)
 for name, x, z in [("Home", 0, 4), ("Lantern Trench", 0, -105), ("Kelp Shelf", 10, 175), ("Coral Steps", 215, -10), ("Lighthouse", -285, -35), ("Ferry Flats", -165, -250), ("Smoker Field", 245, -285), ("The Well", 10, -395)]:
     d.text(((x + HALF) / (2 * HALF) * 1203, (z + HALF) / (2 * HALF) * 1203), name, font=font, fill="white", stroke_width=3, stroke_fill="#0d2b45", anchor="mm")
 im.save(ROOT / "docs" / "map.png")
-im.save(ROOT / "assets" / "map" / "chart.png")
 
 
 def at(x, z): return round(float(H[int(round((z + HALF) / CELL)), int(round((x + HALF) / CELL))]), 1)

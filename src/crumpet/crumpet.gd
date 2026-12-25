@@ -1102,7 +1102,7 @@ func load_state(data: Variant) -> void:
 # ------------------------------------------------------------------ on the map
 
 ## Its place once we've been aboard, and its way round once it knows this world.
-func draw_on(chart_: Control) -> void:
+func draw_on(chart_: MapPage.Chart) -> void:
 	if not Save.crumpet.met:
 		return
 	var spot := func(p: Vector2) -> Vector2: return (p + Vector2(500, 500)) / 1000.0 * chart_.size
@@ -1130,9 +1130,8 @@ func draw_on(chart_: Control) -> void:
 			chart_.draw_circle(at + fin * 7.5, 2.0 + grow, c)
 		chart_.draw_circle(at + ahead * 9.0, 3.0 + grow, c)
 		chart_.draw_circle(at, 6.0 + grow, c)
-	var font := UiKit.FONT
-	chart_.draw_string_outline(font, at + Vector2(13, 6), "Crumpet", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
-	chart_.draw_string(font, at + Vector2(13, 6), "Crumpet", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, green)
+	chart_.mark(at, 11.0, "Crumpet")
+	chart_.word(at, 11.0, "Crumpet", 18, green)
 
 
 # ------------------------------------------------------------------ on screen

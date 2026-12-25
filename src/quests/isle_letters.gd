@@ -70,7 +70,7 @@ static func _names(row: BoxContainer) -> VBoxContainer:
 	return out
 
 
-static func chart(isles: Isles, chart_node: TextureRect) -> void:
+static func chart(isles: Isles, chart_node: MapPage.Chart) -> void:
 	var book := isles.quests.local_book()
 	for site: IsleSite in isles.sites.values():
 		var person: Dictionary = IsleStories.PEOPLE[site.index]
@@ -79,15 +79,10 @@ static func chart(isles: Isles, chart_node: TextureRect) -> void:
 		var at := (site.center + Vector2.ONE * 500.0) / 1000.0 * chart_node.size
 		chart_node.draw_circle(at, 6.0, UiKit.INK)
 		chart_node.draw_circle(at, 4.0, person.color)
-		var width := UiKit.FONT.get_string_size(person.isle, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var end := at + Vector2(9 if at.x + width + 12.0 < chart_node.size.x else -width - 9.0, 5)
-		chart_node.draw_string_outline(UiKit.FONT, end, person.isle, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
-		chart_node.draw_string(UiKit.FONT, end, person.isle, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
+		chart_node.mark(at, 6.0, person.isle)
+		chart_node.word(at, 6.0, person.isle, 18, Color("ffe9b0"))
 		if IsleBook.has_letter(book, site.index, 3):
 			var secret := (Vector2(site.secret.x, site.secret.z) + Vector2.ONE * 500.0) / 1000.0 * chart_node.size
 			chart_node.draw_circle(secret, 4.4, UiKit.INK)
 			chart_node.draw_circle(secret, 2.8, Color("9ce9da"))
-	var target := isles.quests.tracked_at
-	if target.is_finite():
-		var mark := (Vector2(target.x, target.z) + Vector2.ONE * 500.0) / 1000.0 * chart_node.size
-		chart_node.draw_arc(mark, 9.0, 0.0, TAU, 20, Color("fff0bb"), 2.0)
+			chart_node.mark(secret, 4.4)

@@ -136,19 +136,13 @@ static func compass(g: Gauges, at: Vector2, half: float, me: Player) -> void:
 # ------------------------------------------------------------------ the map
 
 ## Names beside the marks. The marks themselves are drawn by the map.
-static func chart(world: World, chart_: Control, spot: Callable) -> void:
+static func chart(world: World, chart_: MapPage.Chart) -> void:
 	for p: Player in others(world):
-		var at: Vector2 = spot.call(p.global_position)
-		var title := Net.name_of(p.id)
-		var wide := UiKit.FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var at := chart_.spot(p.global_position.x, p.global_position.z)
 		if world.together.pairs.are(Net.my_id(), p.id):
 			heart(chart_, at + Vector2(0, -17), 9.0, UiKit.INK)
 			heart(chart_, at + Vector2(0, -17), 6.0, HEART)
-		var by := at + Vector2(14, 6)
-		if by.x + wide > chart_.size.x - 6.0:
-			by.x = at.x - 14.0 - wide
-		chart_.draw_string_outline(UiKit.FONT, by, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, UiKit.INK)
-		chart_.draw_string(UiKit.FONT, by, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color(p.id).lerp(UiKit.FOAM, 0.62))
+		chart_.word(at, 10.0, Net.name_of(p.id), 19, color(p.id).lerp(UiKit.FOAM, 0.62), 0)
 
 
 ## Who's here, what they're up to and how far they are.

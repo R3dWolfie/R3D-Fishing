@@ -1,7 +1,8 @@
 class_name BookPage
 extends Control
-## The little book behind Tab, one double page. On the left three things to try and how far the
-## lighthouse is, on the right drawings of what you and your friends did, taped in.
+## The little book: what's next, the map, the fish, the letters and your own plants, a double page each,
+## and a ribbon for each at the top. On the first page three things to try and how far the lighthouse
+## is, and beside them drawings of what you and your friends did, taped in.
 
 const SIZE := Vector2(872, 572)
 const TOP := 30.0                # above the pages, where the ribbons come out
@@ -13,7 +14,8 @@ const TEAL := Color("2f8a88")
 const RED := Color("df7a63")
 const TAPE := Color(0.957, 0.839, 0.510, 0.74)
 const SHOWN := 4
-const PAGES := ["tree", "drawing", "letters", "read_letter", "write_letter"]
+const BOOK := ["tree", "map", "log", "letters", OwnPlantPage.KIND]       # what one can turn to with a ribbon
+const PAGES := BOOK + ["drawing", "read_letter", "write_letter"]
 const SPOTS := [[Vector2(548, 142), 186.0, -4.0], [Vector2(751, 196), 176.0, 6.0], [Vector2(552, 342), 186.0, 4.0], [Vector2(748, 406), 182.0, -5.0]]
 const TRUNK := ["fish", "sell", "idea", "tank", "lens", "lens2", "walnut", "lens4", "lamp"]
 ## What kind of thing each one is, so that three of a kind never stand beside each other. A kind
@@ -34,7 +36,7 @@ const KINDS := {
 
 static var page := 0             # how many pages back in the drawings
 
-var what := "tree"               # or "letters": the same book, opened at the envelopes
+var what := "tree"               # one of BOOK: the same book, opened at another page
 var panels: Panels
 var world: World
 
@@ -96,7 +98,11 @@ func _ready() -> void:
 	if what == "letters":
 		LetterPage.envelopes(self)
 		LetterPage.islands(self)
-	elif what == "plants":
+	elif what == "map":
+		MapPage.fill(self)
+	elif what == "log":
+		FishPage.fill(self)
+	elif what == OwnPlantPage.KIND:
 		OwnPlantPage.left(self)
 		OwnPlantPage.right(self)
 	else:
@@ -193,26 +199,14 @@ func _corner(older: bool) -> void:
 
 # ------------------------------------------------------------------ the ribbons
 
+## The same ones in the same places on every page, whichever key the book was opened with.
 func _ribbons() -> void:
-	var x := SIZE.x * 0.5 + 18.0
-	for row: Array in [["Map", Color("5a9f6e"), panels.open.bind("map")], ["Fish", Color("4a8fb0"), panels.open.bind("log")], [_letters_word(), Color("cf6f5a"), panels.open.bind("letters")] if what == "tree" else ["What's next", Color("cf6f5a"), panels.open.bind("tree")]] + (OwnPlantPage.ribbon(panels) if what == "tree" else []):
-		x += _ribbon(row[0], x, row[1], row[2]) + 8.0
-	x = 28.0
-	var me := world.me
-	var calls := TabPage.who_comes(world)
-	if calls:
-		x += _ribbon("Call %s" % calls, x, Color("b98a4a"), func() -> void:
-			panels.close()
-			me.call_all()) + 8.0
-	if world.players.size() > 1:
-		x += _ribbon("Wave", x, Color("8a7bb0"), func() -> void:
-			panels.close()
-			world.together.gestures.ask(Gestures.WAVE)) + 8.0
-		if Net.rule("voice") == true and Settings.now.voice_mode > 0:
-			var on: bool = Settings.now.voice_mode == 2
-			_ribbon("Mic: %s" % ("on" if on else "with %s" % Controls.key("voice")), x, Color("8f8f8f"), func() -> void:
-				Settings.put("voice_mode", 1 if on else 2)
-				panels._stale = true)
+	var x := 28.0
+	var rows: Array = [["What's next", Color("b98a4a"), "tree"], ["Map", Color("5a9f6e"), "map"], ["Fish", Color("4a8fb0"), "log"], [_letters_word(), Color("cf6f5a"), "letters"]] + OwnPlantPage.ribbon(panels)
+	for row: Array in rows:
+		x += _ribbon(row[0], x, row[1], panels.open.bind(row[2]), row[2] == what) + 6.0
+	if what == "tree":
+		_company(x + 14.0)
 	var close := UiKit.button("X", Color("8a6a5c"))
 	close.custom_minimum_size = Vector2(38, 30)
 	close.add_theme_font_size_override("font_size", 22)
@@ -223,20 +217,61 @@ func _ribbons() -> void:
 	add_child(close)
 
 
+## What can be done from here with friends and whoever comes when you call: on the first page only.
+func _company(from: float) -> void:
+	var rows: Array = []
+	var me := world.me
+	var calls := TabPage.who_comes(world)
+	if calls:
+		rows.append(["Call %s" % calls, func() -> void:
+			panels.close()
+			me.call_all()])
+	if world.players.size() > 1:
+		rows.append(["Wave", func() -> void:
+			panels.close()
+			world.together.gestures.ask(Gestures.WAVE)])
+		if Net.rule("voice") == true and Settings.now.voice_mode > 0:
+			var on: bool = Settings.now.voice_mode == 2
+			rows.append(["Mic: %s" % ("on" if on else "with %s" % Controls.key("voice")), func() -> void:
+				Settings.put("voice_mode", 1 if on else 2)
+				panels._stale = true])
+	var wide := func() -> float: return rows.reduce(func(sum: float, row: Array) -> float: return sum + UiKit.FONT.get_string_size(row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 26.0, 0.0)
+	var room := SIZE.x - 50.0 - from
+	if calls and wide.call() > room:
+		rows[0][0] = "Call"                      # a ship can have a very long name
+	var x: float = SIZE.x - 50.0 - wide.call()
+	for row: Array in rows:
+		var b := UiKit.button(row[0], Color("5f4633"))
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 20)
+		for state: String in ["normal", "hover", "pressed"]:
+			var box := UiKit.box(Color("5f4633") if state == "normal" else Color("8a6a5c"), Color.TRANSPARENT, 0)
+			box.set_corner_radius_all(8)
+			box.content_margin_left = 9
+			box.content_margin_right = 9
+			b.add_theme_stylebox_override(state, box)
+		b.custom_minimum_size.y = 24
+		b.position = Vector2(x, 0)
+		b.pressed.connect(row[1])
+		add_child(b)
+		x += b.get_combined_minimum_size().x + 8.0
+
+
 func _letters_word() -> String:
 	var new_ones := Post.unread()
 	return "Letters, %d new" % new_ones if new_ones > 0 else "Letters"
 
 
-func _ribbon(text: String, x: float, color: Color, act: Callable) -> float:
+## A coloured one leads to its page. The one of this page is made of the page's own paper.
+func _ribbon(text: String, x: float, color: Color, act: Callable, here := false) -> float:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 23)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(state, UiKit.FOAM)
+		b.add_theme_color_override(state, INK if here else UiKit.FOAM)
 	for state: String in ["normal", "hover", "pressed"]:
-		var box := UiKit.box(color if state == "normal" else color.lightened(0.15), UiKit.INK, 0)
+		var box := UiKit.box(SHEET if here else (color if state == "normal" else color.lightened(0.15)), UiKit.INK, 0)
 		box.set_border_width_all(3)
 		box.border_width_bottom = 0
 		box.corner_radius_top_left = 9
@@ -249,10 +284,14 @@ func _ribbon(text: String, x: float, color: Color, act: Callable) -> float:
 		b.add_theme_stylebox_override(state, box)
 	b.position = Vector2(x, 0)
 	b.size.y = TOP + 3.0
-	b.pressed.connect(act)
+	if here:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.set_meta("here", true)
+	else:
+		b.pressed.connect(act)
 	add_child(b)
 	move_child(b, 0)
-	b.show_behind_parent = true
+	b.show_behind_parent = not here          # the page's own has no line under it
 	b.reset_size()
 	b.size.y = TOP + 3.0
 	return b.get_combined_minimum_size().x

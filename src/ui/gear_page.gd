@@ -1,27 +1,82 @@
 class_name GearPage
 ## Small shop cards with room for the whole page at once.
 
+const FEW := 6                       # on the page of somebody new, besides what they can pay
+const NEW_MONEY := 150.0            # who never had this much at once is new here
+const TOOLS := ["can", "axe", "pick"]
+
+
 static func fill(col: VBoxContainer, panels: Panels) -> void:
-	var tabs := UiKit.row(col, 8)
-	for title: String in GearSteps.GROUPS:
-		var tab := UiKit.button(title, UiKit.SEA if title == panels.gear_group else Color("8a6a5c"))
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.pressed.connect(func() -> void:
-			panels.gear_group = title
-			panels._show())
-		tabs.add_child(tab)
+	# How it was when the window was opened, and it stays like that: after buying one the next click must not hit another.
+	var kept := panels._gear_order
+	if not kept.has("new"):
+		kept["new"] = _is_new()
+	var one_page: bool = kept["new"]
+	if not one_page:
+		var tabs := UiKit.row(col, 8)
+		for title: String in GearSteps.GROUPS:
+			var tab := UiKit.button(title, UiKit.SEA if title == panels.gear_group else Color("8a6a5c"))
+			tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tab.pressed.connect(func() -> void:
+				panels.gear_group = title
+				panels._show())
+			tabs.add_child(tab)
+	var page := "new things" if one_page else panels.gear_group
+	if not kept.has(page):
+		kept[page] = first() if one_page else _sorted(useful().filter(func(id: String) -> bool: return GearSteps.LIST[id][0] == page))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
-	for id: String in GearSteps.LIST:
-		if GearSteps.LIST[id][0] == panels.gear_group:
-			grid.add_child(_upgrade(panels, id))
-	if panels._ideas_shop:
-		panels._tell("Upgrades travel with your pack")
-	else:
+	for id: String in kept[page]:
+		grid.add_child(_upgrade(panels, id))
+	if not panels._ideas_shop:
 		panels._tell("Buy gear at the shop")
+	elif one_page:
+		panels._tell("There's more here once you've earned a little more")
+	elif useful().size() < GearSteps.LIST.size():
+		panels._tell("Upgrades travel with your pack. Those for a tool come once you have the tool")
+	else:
+		panels._tell("Upgrades travel with your pack")
+
+
+## Not much money yet and hardly anything bought: one page with a few things will do.
+static func _is_new() -> bool:
+	if Topics.everything() or maxf(Save.money, float(Save.tally.get("money", 0))) >= NEW_MONEY:
+		return false
+	return GearSteps.LIST.keys().reduce(func(sum: int, id: String) -> int: return sum + Save.gear_level(id), 0) < 3
+
+
+## A better axe is for whoever has an axe. What was bought always shows.
+static func useful() -> Array:
+	return GearSteps.LIST.keys().filter(func(id: String) -> bool:
+		return id not in TOOLS or Topics.everything() or Save.gear_level(id) > 0 or not Save.tool_for(id).is_empty())
+
+
+## All that was bought or can be paid, and the next cheapest.
+static func first() -> Array:
+	var out: Array = []
+	for id: String in _sorted(useful()):
+		# Nobody new knows what glow bait is, so its net doesn't take a place before it can be paid.
+		if Save.gear_level(id) > 0 or price(id) <= Save.money or out.size() < FEW and id != "dive_bag":
+			out.append(id)
+	return out
+
+
+static func price(id: String) -> int:
+	var steps := GearSteps.steps(id)
+	var level := Save.gear_level(id) + 1
+	return int(steps[level][1]) if level < steps.size() else 1 << 20
+
+
+## Cheapest first, so what can be paid comes before the rest. What's fully fitted stands at the end.
+static func _sorted(ids: Array) -> Array:
+	var order := GearSteps.LIST.keys()
+	var out := ids.duplicate()
+	out.sort_custom(func(a: String, b: String) -> bool:
+		return price(a) < price(b) if price(a) != price(b) else order.find(a) < order.find(b))
+	return out
 
 
 static func _card(color: Color) -> PanelContainer:
@@ -80,10 +135,19 @@ static func _upgrade(panels: Panels, id: String) -> Control:
 			var parts := UiKit.row(buy, 2)
 			parts.alignment = BoxContainer.ALIGNMENT_CENTER
 			for item: String in cost:
-				parts.add_child(panels.icons.rect(item, 22))
+				var pic := panels.icons.rect(item, 22)
+				pic.mouse_filter = Control.MOUSE_FILTER_PASS
+				NameTip.give(panels, pic, Items.name_of(item))
+				parts.add_child(pic)
 				parts.add_child(UiKit.label(str(cost[item]), 15, UiKit.INK, false))
 			card.mouse_entered.connect(func() -> void: panels._tell(Items.list_text(cost)))
 	return card
+
+
+## The lures one has, and those there's a way to by now: no 3D printer before there's one in the ideas.
+static func lures(world: World) -> Array:
+	return Baits.LIST.keys().filter(func(id: String) -> bool:
+		return Save.tools.has(id) or Save.fishing_bait == id or Topics.recipe(world, id) and Topics.piece(world, Baits.LIST[id][2]))
 
 
 static func fill_baits(col: VBoxContainer, panels: Panels) -> void:
@@ -93,11 +157,12 @@ static func fill_baits(col: VBoxContainer, panels: Panels) -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	col.add_child(grid)
 	grid.add_child(_bait(panels, ""))
-	for id: String in Baits.LIST:
+	for id: String in lures(panels.world):
 		grid.add_child(_bait(panels, id))
 	for id: String in Legends.treats(12 - grid.get_child_count()):
 		grid.add_child(_bait(panels, id))
-	panels._tell("Lures last. Glow bait can still be added with %s" % Controls.key("bait"))
+	var on: Array = Controls.keys_of("bait")          # its own key: with the block set key() would name the one for casting
+	panels._tell("Lures last" + (". Glow bait can still be added with %s" % Controls.short(on[0]) if not on.is_empty() else ""))
 
 
 static func _bait(panels: Panels, id: String) -> Control:

@@ -21,14 +21,14 @@ static func all(world: World) -> Array:
 
 ## The ribbon in the book, once there is one.
 static func ribbon(panels: Panels) -> Array:
-	return [["Plants", Color("7f9a45"), panels.open.bind(KIND)]] if not OwnPlants.known.is_empty() else []
+	return [["Plants", Color("7f9a45"), KIND]] if not OwnPlants.known.is_empty() or panels.kind == KIND else []
 
 
 static func fill(panels: Panels) -> void:
 	var garden := panels.world.base.own_plants
 	if not garden.changed.is_connected(panels._own_plants_changed):
 		garden.changed.connect(panels._own_plants_changed)
-	BookPage.fill(panels, "plants")
+	BookPage.fill(panels, KIND)
 
 
 static func left(book: BookPage) -> void:

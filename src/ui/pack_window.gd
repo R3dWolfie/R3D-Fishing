@@ -481,6 +481,8 @@ func hot_row(col: Control) -> void:
 		slot.mouse_filter = Control.MOUSE_FILTER_STOP
 		slot.set_meta("hot", i)
 		slot.set_drag_forwarding(_lift_hot.bind(i, slot), _can_drop.bind("hot", i, slot), _drop.bind("hot", i))
+		if entry:
+			NameTip.give(panels, slot, Hotbar.title(entry))
 		slot.mouse_entered.connect(func() -> void:
 			panels._tell("%s. Drag it, or right click to put it away" % Hotbar.title(entry) if entry else "Drag something here to have it at hand"))
 		slot.gui_input.connect(func(event: InputEvent) -> void:

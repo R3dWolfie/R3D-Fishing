@@ -67,28 +67,38 @@ static func kinds_text() -> String:
 	return "%d of %d kinds" % [seen, FishDB.LIST.size()]
 
 
-## The words beside a fish in the log: today's wish, where, how many and what for.
-static func log_words(world: World, i: int, seen: Dictionary, wanted: bool) -> Control:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", -2)
+## How deep, in the room there is under a small picture.
+static func depth(i: int) -> String:
+	var s := FishDB.get_species(i)
+	if s.has("legend"):
+		return ""
+	if s.get("cave", false):
+		return "caves"
+	if s.get("festival", false):
+		return "festival"
+	return "islands" if s.has("isle") else "%d to %d m" % [s.depth.x, s.depth.y]
+
+
+## The words for a fish in the log: today's wish, where, how many and what for. [words, colour] each.
+static func log_words(world: World, i: int, seen: Dictionary, wanted: bool) -> Array:
+	var out: Array = []
 	if wanted:
-		col.add_child(UiKit.label("Today's fish. The shop pays half again", 17, UiKit.CORAL.darkened(0.3), false))
+		out.append(["Today's fish. The shop pays half again", UiKit.CORAL.darkened(0.3)])
 	if world != null and world.cafe.stock.on_a_note(i):
-		col.add_child(UiKit.label("Your kitchen needs this", 17, UiKit.SEA.darkened(0.45), false))
+		out.append(["Your kitchen needs this", UiKit.SEA.darkened(0.45)])
 	var asked := IsleWishes.log_line(world.isles.quests.local_book(), i) if world != null else ""
 	if asked:
-		col.add_child(UiKit.label(asked, 17, Color("8f5063"), false))
+		out.append([asked, Color("8f5063")])
 	var lines := PackedStringArray([where(world, i)])
 	if not seen.is_empty():
 		lines.append("%d caught, best %s" % [seen.count, Hud.kilos(seen.best)])
 		lines.append_array(uses(i))
-	col.add_child(UiKit.label("\n".join(lines), 17, UiKit.INK.lightened(0.15), false))
+	for line: String in lines:
+		out.append([line, UiKit.INK.lightened(0.15)])
 	var held := record_words(world, i)
 	if not held.is_empty():
-		col.add_child(UiKit.label(held, 17, UiKit.SEA.darkened(0.4), false))
-	return col
+		out.append([held, UiKit.SEA.darkened(0.4)])
+	return out
 
 
 ## The heaviest of this kind landed in the world, when there are others to share it with.

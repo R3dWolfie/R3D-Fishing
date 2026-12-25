@@ -9,6 +9,10 @@ const BIG_FISH := 8.0
 const LEAF_AT := 8
 const FLOWER_AT := 25
 
+## What the bars can't show: [trait, how much more, for what]. The pocket rod is made for little fish
+## (FishFight.begin), and the lamp calls at night (Shoal).
+const ALSO := {"small": ["reel", 1.32, "with little fish"], "night": ["bite", 1.6, "at night"]}
+
 static var LIST := {
 	FIRST: {
 		"name": "Old faithful", "about": "A steady red and white rod for any day.",
@@ -28,7 +32,7 @@ static var LIST := {
 		"cast": 0.88, "reel": 0.9, "hold": 1.1, "give": 1.29, "bite": 0.94,
 	},
 	"pocket": {
-		"name": "Pocket rod", "about": "Reels little fish in fast.",
+		"name": "Pocket rod", "about": "Fast with little fish, slow with big ones.",
 		"trophy": "first_ten", "special": "small",
 		"look": {"shape": "pocket", "length": 1.17, "shaft": Color("ffbf59"), "trim": Color("61b6af"), "grip": Color("386b71")},
 		"cast": 0.68, "reel": 0.94, "hold": 0.7, "give": 1.16, "bite": 1.08,
@@ -40,7 +44,7 @@ static var LIST := {
 		"cast": 0.83, "reel": 0.92, "hold": 0.95, "give": 1.12, "bite": 1.27,
 	},
 	"lantern": {
-		"name": "Lamplight", "about": "A lit tip calls fish at night.",
+		"name": "Lamplight", "about": "Quick bites at night, slow ones by day.",
 		"cost": {"copper": 6, "glass": 5, "glow_bait": 8}, "special": "night",
 		"look": {"shape": "lantern", "length": 1.87, "shaft": Color("476b81"), "trim": Color("d28f51"), "grip": Color("443b4b")},
 		"cast": 1.03, "reel": 0.91, "hold": 1.08, "give": 1.05, "bite": 0.82,
@@ -52,7 +56,7 @@ static var LIST := {
 		"cast": 0.9, "reel": 0.94, "hold": 1.12, "give": 0.92, "bite": 1.02,
 	},
 	"glass": {
-		"name": "Prism glass", "about": "Takes on fish colours and draws fish that split.",
+		"name": "Prism glass", "about": "Takes on fish colours. Calls fish that split.",
 		"catch": "prismit", "special": "prism",
 		"look": {"shape": "glass", "length": 2.0, "shaft": Color("86e3dc"), "trim": Color("ba9be2"), "grip": Color("506084")},
 		"cast": 1.15, "reel": 1.07, "hold": 0.75, "give": 0.79, "bite": 0.96,
@@ -70,3 +74,32 @@ static var LIST := {
 		"cast": 0.98, "reel": 0.81, "hold": 1.3, "give": 0.9, "bite": 0.89,
 	},
 }
+
+
+## How one gets a rod, and how one got it.
+static func how(id: String, owned: bool) -> String:
+	var spec: Dictionary = LIST[id]
+	if spec.has("price"):
+		return "From the shop" if owned else "$%d at the shop" % spec.price
+	if spec.has("cost"):
+		return "Made at a workbench" if owned else "Make at a workbench"
+	if spec.has("trophy"):
+		var about: String = Wardrobe.TROPHIES[spec.trophy].about
+		return about.replace("Catch ", "Caught ") if owned else about
+	if spec.has("catch"):
+		var at := FishDB.ids().find(spec.catch)
+		if at >= 0:
+			return ("Caught a %s" if owned else "Catch a %s") % FishDB.get_species(at).name
+	return "Your first rod"
+
+
+## All five in numbers, for whoever wants to know.
+static func numbers(id: String) -> String:
+	var spec: Dictionary = LIST[id]
+	var also: Array = ALSO.get(spec.get("special", ""), [])
+	var out := PackedStringArray()
+	for stat: String in TRAITS:
+		out.append("%s %d%%" % [TRAITS[stat], roundi(spec[stat] * 100.0)])
+		if not also.is_empty() and also[0] == stat:
+			out[-1] += " (%d%% %s)" % [roundi(spec[stat] * also[1] * 100.0), also[2]]
+	return "  ".join(out)

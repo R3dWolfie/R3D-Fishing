@@ -68,7 +68,7 @@ func begin(species: int, weight: float, id: int, rod: Dictionary, setting: int) 
 	if Save.tools.has("turned_rod"):
 		_reel *= 1.2
 	if rod.get("special", "") == "small" and weight <= Rods.SMALL_FISH:
-		_reel *= 1.32
+		_reel *= float(Rods.ALSO.small[1])
 	_damping = Save.gear_value("drag") * 0.01
 	_net = Save.gear_value("net")
 	_side = -1.0 if _rng.randf() < 0.5 else 1.0

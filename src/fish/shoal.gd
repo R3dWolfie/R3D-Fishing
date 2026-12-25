@@ -399,7 +399,7 @@ func _lure(p: Player) -> void:
 	rate *= world.base.deck.bite_rate(p.hook)          # bait huts, and lamps at night
 	rate *= world.crumpet.bite_rate(p.hook)            # fish like the shade under a big turtle
 	if special == "night" and Clock.is_night():
-		rate *= 1.6
+		rate *= float(Rods.ALSO.night[1])
 	_waits[p.id] = _waits.get(p.id, 0.0) + (1.4 if p.lure else 0.5) * rate
 	# The longer the hook hangs there, the further away fish notice it.
 	var reach: float = 5.0 + _waits[p.id] * 2.2
