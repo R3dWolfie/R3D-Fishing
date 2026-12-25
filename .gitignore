@@ -3,3 +3,6 @@
 build/
 *.tmp
 __pycache__/
+
+# The trailer is copied to the website, not kept here
+site/*.mp4
