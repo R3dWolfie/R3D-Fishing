@@ -3,6 +3,7 @@ extends "res://tests/trailer/shot.gd"
 ## carried by somebody too, with water on its glass. The camera follows `aim` like a head turns.
 
 const Lens := preload("res://tests/trailer/lens.gd")
+const Actor := preload("res://tests/trailer/actor.gd")
 
 ## The game poses who listens, leans or sits late in a frame. What a shot puts in here comes later.
 class Last:
@@ -27,13 +28,14 @@ var turns := 11.0                # and how fast it turns
 var hand := 1.0                  # how unsteady it's held
 var tilt := 0.0                  # the head on one side
 var lens := Lens.new()
+var cast := {}                   # name -> Actor
 var _at := Vector3.INF
 var _aim := Vector3.INF
 var _zoom := 58.0
 var _tilt := 0.0
 var _bump := Vector3.ZERO
 var _speed := Vector3.ZERO
-var _t := 0.0
+var _t := 0.0                    # the second it is
 
 
 func _init() -> void:
@@ -114,6 +116,11 @@ func look(t: float) -> Array:
 	return [_at + sway + _bump, _aim + shake + _bump * 1.6, _zoom, _tilt + 0.012 * hand * sin(t * 2.1 + 0.5) + _bump.x * 0.10]
 
 
+## What to hang things on that somebody carries: the part of them that sways, if there is one.
+static func trunk(c: Critter) -> Node3D:
+	return c.get("sway") as Node3D if "sway" in c else c
+
+
 ## A fish in somebody's arms, as big as it really is.
 func fish(on: Node3D, id: String, weight := -1.0) -> MeshInstance3D:
 	var kind := FishDB.ids().find(id)
@@ -126,6 +133,50 @@ func fish(on: Node3D, id: String, weight := -1.0) -> MeshInstance3D:
 	FishMesh.animate(node, kind)
 	node.scale = Vector3.ONE * float(row.length) * FishDB.scale_of(kind, row.weight.y if weight < 0.0 else weight)
 	return node
+
+
+## Somebody of the cast with feet and a will of their own, see actor.gd.
+func act(name_: String, start: Vector3, turned := 0.0, item := "", quick := 1.0) -> Actor:
+	var p: Player = s.friend(name_, start, turned, item)
+	var a := Actor.new(p, start, turned, quick)
+	cast[name_] = a
+	return a
+
+
+## The same for somebody who sits already: they are thrown about by the seat, and look round.
+func rider(name_: String, p: Player, seat: float, quick := 1.0) -> Actor:
+	var a := Actor.new(p, p.global_position, seat, quick)
+	a.rides = true
+	a.seat = seat
+	cast[name_] = a
+	return a
+
+
+## Hops in time with the music, up and down like a ball. No two are the same height.
+static func hops(t: float, every: float, high: float, mine := 0.0) -> float:
+	var n := floorf(t / every)
+	var k := fposmod(t, every) / every
+	var how := 0.45 + 0.55 * absf(sin(n * 2.4 + mine * 1.7))
+	return high * how * 4.0 * minf(k / 0.86, 1.0) * (1.0 - minf(k / 0.86, 1.0))
+
+
+func steps(t: float, delta: float) -> void:
+	for a: Actor in cast.values():
+		a.step(t, delta)
+
+
+## Takes single plants or stones out of the way for this shot. The stage puts them back.
+func clear_away(spot: Vector3, wide: float) -> void:
+	for many: MultiMeshInstance3D in world.find_children("*", "MultiMeshInstance3D", true, false):
+		var mm := many.multimesh
+		if mm == null or mm.mesh == null or mm.mesh.get_aabb().size.y < 1.0:
+			continue
+		for i in mm.instance_count:
+			var at_ := mm.get_instance_transform(i)
+			if (many.global_transform * at_.origin).distance_to(spot) < wide:
+				print("NOTE  out of the way: ", many.global_transform * at_.origin)
+				s.moved.append([mm, i, at_])
+				mm.set_instance_transform(i, at_.scaled_local(Vector3.ONE * 0.001))
 
 
 func who(id: int) -> Player:
@@ -141,6 +192,13 @@ func puff(at_: Vector3) -> void:
 	if _t <= 0.0:                     # not in the run-up, or there are twenty of them
 		return
 	base.reef.ways.life.puff(at_)
+
+
+## What somebody brings along who comes in from above: a whole cloud, white at first, that rises off them.
+func cloud(at_: Vector3, wide := 0.45) -> void:
+	for i in 7:
+		var a := i * 2.4
+		puff(at_ + Vector3(cos(a) * wide, 0.22 * i - 0.2, sin(a) * wide))
 
 
 ## Leads one of the silver shoals: `way` says where its head is at a second of this shot.

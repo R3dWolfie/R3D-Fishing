@@ -2,7 +2,9 @@ extends "res://tests/trailer/shots/s01.gd"
 ## Bar 1. Your own eyes: the line is tight, the big one leaps and throws water at you.
 
 const Lens := preload("res://tests/trailer/lens.gd")
+const Film := preload("res://tests/trailer/film_shot.gd")
 const LEAP := 0.10
+var film := Film.new()
 var lens := Lens.new()
 
 
@@ -17,6 +19,19 @@ func build() -> void:
 	s.add_child(lens)
 	await super()
 	s.me().hook = Vector3(1.35, -0.6, -66.2)
+	# Three in the other boat: they see it come, duck, and then look at you.
+	film.s = s
+	film.world = world
+	var n := 0
+	for id: int in [3, 5, 4]:
+		var p: Player = world.players[id]
+		var a: Film.Actor = film.rider(str(id), p, s.toward(p.global_position, s.me().global_position), 1.1 - 0.12 * n)
+		a.loose = 0.55
+		a.eyes = func() -> Vector3: return s.me().hook + Vector3.UP * 0.6
+		a.when(LEAP + 0.18 + 0.13 * n, func() -> void: a.bow = -0.32)
+		a.when(LEAP + 0.62 + 0.15 * n, func() -> void: a.bow = 0.16; a.eyes = s.me())
+		a.when(LEAP + 1.0 + 0.2 * n, func() -> void: a.bow = 0.0)
+		n += 1
 
 
 func play(t: float, delta: float) -> void:
@@ -35,8 +50,8 @@ func play(t: float, delta: float) -> void:
 	me.kick.x = 0.020 * sin(t * 24.0)
 	me.shake = maxf(me.shake, 0.30 if t < 1.2 else 0.12)
 	s.press("reel", a.fight.move != FishFight.Move.JUMP and me.tension < 0.85)
+	film.steps(t, delta)
 	for id in [3, 4, 5]:
-		var p: Player = world.players[id]
-		p.yaw = s.toward(p.global_position, me.global_position)
-		CritterMoods.of(p._critter).fall = 0.95 if t > LEAP + 0.25 and t < 1.5 else 0.0
-		CritterMoods.of(p._critter).be_glad(0.2 if t > 0.8 else 0.0)
+		var moods := CritterMoods.of(world.players[id]._critter)
+		moods.fall = 0.95 if t > LEAP + 0.14 + 0.05 * id and t < 1.1 + 0.1 * id else 0.0
+		moods.be_glad(0.2 if t > 0.62 + 0.08 * id else 0.0)

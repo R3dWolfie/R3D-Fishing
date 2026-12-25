@@ -2,8 +2,8 @@ extends "res://tests/trailer/film_shot.gd"
 ## Bar 3, first half: four casts, four plops on the eighths. The last one lands on the lens.
 
 const DECK := 1.31
-const WHO := {"fox": [Vector3(-1.05, DECK, -60.6), Vector3(-3.1, 0, -66.2)], "sheep": [Vector3(0.25, DECK, -61.2), Vector3(0.6, 0, -67.0)],
-	"otter": [Vector3(-0.35, DECK, -60.2), Vector3(-1.6, 0, -67.9)], "dragon": [Vector3(1.05, DECK, -60.8), Vector3(-0.35, 0, -69.35)]}
+const WHO := {"fox": [Vector3(-0.90, DECK, -61.0), Vector3(-3.1, 0, -66.2)], "sheep": [Vector3(0.62, DECK, -61.1), Vector3(0.6, 0, -67.0)],
+	"otter": [Vector3(-0.35, DECK, -59.2), Vector3(-1.6, 0, -67.9)], "dragon": [Vector3(0.85, DECK, -59.0), Vector3(-0.35, 0, -69.35)]}
 const FLY := 0.36
 const PLOPS := [0.24, 0.53, 0.82, 1.08]
 
@@ -18,11 +18,27 @@ func _init() -> void:
 func build() -> void:
 	super()
 	s.bay(2)
+	var i := 0
 	for name_: String in WHO:
-		s.friend(name_, WHO[name_][0], s.toward(WHO[name_][0], WHO[name_][1]), "rod")
+		var from: Vector3 = WHO[name_][0]
+		var to_: Vector3 = WHO[name_][1]
+		var a := act(name_, from, s.toward(from, to_), "rod", [1.1, 0.9, 1.0, 0.95][i])
+		var go_: float = PLOPS[i] - FLY
+		a.eyes = to_
+		a.bow = -0.34 if go_ < 0.25 else -0.05
+		if go_ > 0.22:
+			a.when(go_ - 0.24, func() -> void: a.bow = -0.36)
+		a.when(maxf(go_ - 0.03, 0.0), func() -> void: a.bow = [0.42, 0.30, 0.50, 0.55][WHO.keys().find(name_)]; if name_ != "sheep": a.jump([1.7, 0.0, 1.2, 2.4][WHO.keys().find(name_)]))
+		a.when(PLOPS[i] + 0.12, func() -> void: a.bow = 0.0)
+		# Whoever is done looks how the next one does.
+		var next: String = WHO.keys()[mini(i + 1, 3)]
+		a.when(PLOPS[i] + 0.20, func() -> void: a.eyes = (func() -> Vector3: return who(int(s.CAST[next][0])).bobber) if next != name_ else at)
+		i += 1
 
 
-func play(t: float, _delta: float) -> void:
+func play(t: float, delta: float) -> void:
+	_t = t
+	steps(t, delta)
 	var i := 0
 	for name_: String in WHO:
 		var p := who(int(s.CAST[name_][0]))
@@ -31,10 +47,6 @@ func play(t: float, _delta: float) -> void:
 		to.y = Ocean.height(to.x, to.z)
 		var down: float = PLOPS[i]
 		var let_go := down - FLY
-		# Back with the whole body, forward with a hop, and after it with the nose.
-		var back: float = key(t, [[let_go - 0.22, 0.10], [let_go - 0.04, 0.46], [let_go + 0.10, -0.34], [down + 0.1, -0.12]])
-		var hop := maxf(0.0, sin(clampf((t - let_go + 0.06) / 0.24, 0.0, 1.0) * PI)) * 0.16
-		go(p, from + Vector3(0, hop, 0), s.toward(from, to), back)
 		if t >= let_go:
 			var k := clampf((t - let_go) / FLY, 0.0, 1.0)
 			p.line = Player.Line.OUT
@@ -46,7 +58,7 @@ func play(t: float, _delta: float) -> void:
 			if i == 3:
 				lens.splash(0.8)
 				bump(Vector3(0, 1.4, -0.6))
-		if t > down:
+		if t > down + 0.1:
 			moods(p).be_glad(0.15)
 		i += 1
 	# From one float to the next, always a bit late, like somebody who watches.

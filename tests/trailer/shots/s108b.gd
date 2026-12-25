@@ -5,7 +5,7 @@ const FEET := Vector2(-9.4, -29.5)
 const LENS_AT := Vector3(-10.9, 0.0, -45.4)
 const TIMES := [0.0, 0.24, 0.42, 0.58, 0.72, 0.85, 0.97, 1.09]
 var points := PackedVector3Array()
-var hops := 0
+var skips := 0
 var stone := MeshInstance3D.new()
 
 
@@ -20,9 +20,21 @@ func build() -> void:
 	super()
 	s.bay(1)
 	var feet: Vector3 = s.ground(FEET.x, FEET.y)
-	s.friend("fox", feet, s.toward(feet, LENS_AT))
-	s.friend("sheep", s.ground(-7.7, -29.3), 0.35)
-	s.friend("dragon", s.ground(-11.2, -28.7), -0.05)
+	var hazel := act("fox", feet, s.toward(feet, LENS_AT) + 0.6, "", 1.1)
+	var clover := act("sheep", s.ground(-7.5, -29.0), 0.6, "", 1.05)
+	var moss := act("dragon", s.ground(-11.6, -28.4), -0.4, "", 0.9)
+	hazel.eyes = LENS_AT
+	hazel.bow = -0.22
+	hazel.when(0.05, func() -> void: hazel.bow = 0.45; hazel.hit(Vector3(-0.2, 0, -1.6)))
+	hazel.when(0.34, func() -> void: hazel.bow = 0.12)
+	for a: Actor in [clover, moss]:
+		a.eyes = func() -> Vector3: return stone.global_position
+	# She runs down to the water with it, he counts on his toes.
+	clover.when(0.20, func() -> void: clover.to(s.ground(-8.5, -31.0), Player.RUN))
+	clover.when(0.66, func() -> void: clover.jump(3.4))
+	moss.when(0.42, func() -> void: moss.jump(2.3))
+	moss.when(0.80, func() -> void: moss.jump(2.9))
+	hazel.when(0.72, func() -> void: hazel.jump(3.6); hazel.bow = 0.0)
 	var from := feet + Vector3(0.1, 1.1, -0.6)
 	points.append(from)
 	for i in 6:
@@ -51,21 +63,19 @@ func play(t: float, _delta: float) -> void:
 		b.y = Ocean.height(b.x, b.z) + 0.05
 	stone.global_position = a.lerp(b, k) + Vector3.UP * (0.0 if i == 0 else 4.0 * (0.62 - 0.06 * i) * k * (1.0 - k))
 	stone.rotation = Vector3(0.25, t * 30.0, 0.1)
-	if i > hops:
-		hops = i
+	if i > skips:
+		skips = i
 		if i < 7:
 			world.together.plunge.splash(Vector3(a.x, Ocean.height(a.x, a.z), a.z), 0.30 + 0.05 * i)
 	# A throw with everything it has, and it keeps turning.
-	go(fox, feet, s.toward(feet, LENS_AT) + key(t, [[0.0, 0.5], [0.18, -0.7], [0.6, -0.2]]), key(t, [[0.0, 0.05], [0.15, -0.35], [0.5, 0.0]]))
+	_t = t
+	steps(t, _delta)
 	fox._critter.working = key(t, [[0.0, -1.2], [0.14, 1.2], [0.5, 0.2]])
-	for p: Player in [who(5), who(4)]:
-		var hop := absf(sin(t * 10.0 + p.id)) * 0.22 * smoothstep(0.3, 0.6, t)
-		var g: Vector3 = s.ground(p.global_position.x, p.global_position.z)
-		go(p, Vector3(g.x, g.y + hop, g.z), s.toward(g, LENS_AT), 0.0)
-		moods(p).be_glad(0.2 if t > 0.3 else 0.0)
-		moods(p).fall = 0.85 if t > 0.55 else 0.0
-	if t > 0.5:
-		moods(fox).be_glad(0.2)
+	for one: Actor in cast.values():
+		one.moods().fall = 0.95 if one.air else 0.0
+		one.moods().oops = false
+		if t > 0.35 + 0.1 * (one.p.id % 3):
+			one.moods().be_glad(0.2)
 	if now(t, 0.98):
 		bump(Vector3(-4.6, -2.0, 0.0))            # jumps out of the way
 	if now(t, 1.0):

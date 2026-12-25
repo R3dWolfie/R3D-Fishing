@@ -5,8 +5,6 @@ extends "res://tests/trailer/film_shot.gd"
 const DECK := 1.31
 const LOOKS := 0.50                  # it runs until here, looks, and jumps here:
 const JUMPS := 0.90
-const RUNS := 8.5
-var wet := false
 var catch: MeshInstance3D            # what the dragon came with is on its way home
 
 
@@ -20,68 +18,71 @@ func _init() -> void:
 func build() -> void:
 	super()
 	s.bay(1)
-	s.friend("fox", Vector3(-0.95, DECK, -61.55), 0.1)
-	s.friend("otter", Vector3(1.0, DECK, -61.3), 0.25)
-	s.friend("sheep", Vector3(0.0, DECK, -55.0), 0.0)
-	var dragon: Player = s.friend("dragon", Vector3(0.35, -1.0, -65.2), PI)
-	dragon.swimming = true
+	var hazel := act("fox", Vector3(-1.36, DECK, -61.45), 0.1, "", 1.1)
+	var olive := act("otter", Vector3(0.94, DECK, -61.36), 0.25, "", 0.95)
+	var clover := act("sheep", Vector3(-0.24, DECK, -55.6), 0.0, "", 1.05)
+	var moss: Player = s.friend("dragon", Vector3(0.35, -1.0, -65.2), PI)
+	moss.swimming = true
 	catch = fish(world, "lantern_gob")
-	for p: Player in [who(3), who(2)]:
-		CritterMoods.of(p._critter).laugh(3.0)
+	hazel.eyes = moss
+	olive.eyes = moss
+	# One doubles over, the other throws his head back; then they see her come.
+	hazel.moods().laugh(1.5)
+	olive.moods().laugh(1.9)
+	hazel.bow = 0.42
+	olive.bow = -0.13
+	hazel.when(0.34, func() -> void: hazel.bow = 0.10)
+	hazel.when(0.46, func() -> void: hazel.eyes = clover.p; hazel.to(hazel.at + Vector3(-0.05, 0, 0.55), 2.0))
+	olive.when(0.60, func() -> void: olive.bow = 0.22; olive.eyes = clover.p)
+	olive.when(1.10, func() -> void: olive.jump(2.6); olive.eyes = clover.p)
+	hazel.when(1.32, func() -> void: hazel.bow = 0.0; hazel.moods().laugh(1.4); hazel.jump(2.3))
+	# At a run, on the brakes, one look down where he went, into the knees, and off.
+	clover.vel = Vector3(0, 0, -Player.RUN)
+	clover.to(Vector3(-0.24, DECK, -61.30), Player.RUN)
+	clover.eyes = Vector3(0.2, 0.6, -66.0)
+	clover.when(LOOKS, func() -> void: clover.bow = 0.34; clover.eyes = moss)
+	clover.when(JUMPS - 0.12, func() -> void: clover.bow = 0.55)
+	clover.when(JUMPS, func() -> void: clover.stay(); clover.bow = 0.0; clover.jump(6.6, Vector3(0.10, 0, -3.3)); clover.p.sitting = true)
+	clover.falls_in = _splash
 
 
-func play(t: float, _delta: float) -> void:
-	var fox := who(3)
-	var otter := who(2)
-	var sheep := who(5)
-	var dragon := who(4)
-	var ha := absf(sin(t * 12.5))
-	go(fox, Vector3(-0.95, DECK + 0.05 * ha, -61.5), 0.05 + 0.10 * sin(t * 4.0), -0.30 + 0.16 * sin(t * 6.2))
-	go(otter, Vector3(1.0, DECK + 0.05 * absf(sin(t * 12.5 + 1.0)), -61.25), 0.30 + 0.1 * sin(t * 3.5 + 1.0), 0.22 + 0.18 * sin(t * 5.4 + 1.0))
-	for p: Player in [fox, otter]:
-		if not moods(p).laughs():
-			moods(p).laugh(2.0)
+func _splash() -> void:
+	var clover: Actor = cast.sheep
+	var top := Ocean.height(clover.at.x, clover.at.z)
+	for k in 3:
+		world.together.plunge.splash(Vector3(clover.at.x + 0.35 * (k - 1), top, clover.at.z), 1.7 - 0.35 * absf(k - 1))
+	lens.splash(0.9, 0.16)
+	bump(Vector3(0.0, 2.6, -1.4))
+	clover.p.sitting = false
+	clover.spin = 0.0
+	clover.dives = 1.2
+
+
+func play(t: float, delta: float) -> void:
+	_t = t
+	var clover: Actor = cast.sheep
+	var moss := who(4)
+	if clover.air and t > JUMPS:
+		clover.spin = minf(clover.spin + (8.6 - 2.5 * (t - JUMPS)) * delta, TAU)          # rolled up like a ball
+	steps(t, delta)
+	clover.moods().fall = 0.9 if clover.air else (0.7 if t > LOOKS - 0.12 and t < LOOKS + 0.08 else 0.0)
+	clover.moods().oops = false
+	clover.moods().be_glad(0.2 if t > JUMPS else 0.0)
+	# Moss in the water shakes his head, looks up, and sees what's coming.
 	var top := Ocean.height(0.35, -65.2)
-	dragon.swimming = true
-	go(dragon, Vector3(0.35 + 0.1 * sin(t * 2.0), top - 1.0 + 0.08 * sin(t * 5.0), -65.0 - 0.3 * smoothstep(1.4, 1.9, t)), PI + 0.3 * sin(t * 2.0))
+	moss.swimming = true
+	var away := smoothstep(JUMPS + 0.35, JUMPS + 0.85, t)
+	go(moss, Vector3(0.45 + 0.9 * away, top - 1.0 + 0.07 * sin(t * 4.3) - 0.35 * away, -65.0 - 0.6 * away), PI + 0.25 * sin(t * 1.7) + 0.5 * away)
+	moss.pitch = 0.15 + 0.5 * smoothstep(JUMPS, JUMPS + 0.3, t)
 	if now(t, 0.02):
-		moods(dragon).shake_off()
+		moods(moss).shake_off()
+	moods(moss).oops = true
+	moods(moss).fall = away
 	var home := Vector3(-1.3 - 1.7 * t, 0.0, -65.3 - 0.5 * t)
 	home.y = Ocean.height(home.x, home.z) - 0.28 + 0.10 * sin(t * 7.0)
 	catch.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.3 + 0.22 * sin(t * 9.0)) * Basis(Vector3.RIGHT, 0.10 * sin(t * 6.0)), home).scaled_local(catch.scale)
 	catch.set_instance_shader_parameter("swim_phase", t * 16.0)
-	if t < LOOKS:
-		var z := -61.75 + RUNS * maxf(LOOKS - 0.16 - t, 0.0) + 0.5 * pow(clampf((LOOKS - t) / 0.16, 0.0, 1.0), 2.0) * float(t > LOOKS - 0.16)
-		go(sheep, Vector3(0.0, DECK, z), 0.0, -0.2 if t < LOOKS - 0.16 else 0.55 * sin((t - LOOKS + 0.16) / 0.16 * PI))
-		moods(sheep).fall = 0.8 if t > LOOKS - 0.14 else 0.0
-	elif t < JUMPS:
-		var u := (t - LOOKS) / (JUMPS - LOOKS)
-		moods(sheep).fall = 0.0
-		sheep.pitch = -0.9 * smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.6, 0.8, u))
-		# A little look over the edge, down into the knees.
-		go(sheep, Vector3(0.0, DECK - 0.10 * smoothstep(0.7, 1.0, u), -61.75 - 0.12 * smoothstep(0.0, 0.3, u)), 0.0, -0.30 * smoothstep(0.0, 0.3, u))
-	else:
-		var u := t - JUMPS
-		var y := DECK + 7.0 * u - 8.0 * u * u
-		var to := Vector3(0.15, y, -61.87 - 3.6 * u)
-		var sea := Ocean.height(to.x, to.z)
-		if y < sea - 0.4 or wet:
-			if not wet:
-				wet = true
-				for k in 3:
-					world.together.plunge.splash(Vector3(to.x + 0.35 * (k - 1), sea, to.z), 1.9 - 0.35 * absf(k - 1))
-				lens.splash(0.9, 0.16)
-				bump(Vector3(0.0, 2.6, -1.4))
-				moods(dragon).fall = 1.0
-			sheep.sitting = false
-			sheep.swimming = true
-			go(sheep, Vector3(0.15, maxf(sheep.global_position.y - 0.05, sea - 1.6), to.z), 0.0, 0.0)
-		else:
-			sheep.sitting = true                # legs in front, arms up: a ball
-			moods(sheep).be_glad(0.3)
-			moods(sheep).fall = 0.7
-			go(sheep, to, 0.0, minf(9.5 * u, TAU))
-	_film(t, sheep)
+	_film(t, clover.p)
 
 
 func _film(t: float, sheep: Player) -> void:

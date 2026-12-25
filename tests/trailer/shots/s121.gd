@@ -18,6 +18,7 @@ func _init() -> void:
 	part = 0.650
 	runs_up = 24
 	warm = 40
+	holds = [["Olive", "Crumpet"], ["Clover", "Crumpet"], ["Olive", "Clover"]]
 
 
 func build() -> void:
@@ -35,16 +36,30 @@ func build() -> void:
 		g.add_to_group("trailer")
 		world.add_child(g)
 		gulls.append(g)
+	var seat := atan2(-SUN.x, -SUN.z)
+	var olive := film.rider("otter", world.players[2], seat, 0.9) as Film.Actor
+	var clover := film.rider("sheep", world.players[5], seat, 1.05) as Film.Actor
+	# The gulls first. Then the sea, then each other, then only the sun.
+	olive.eyes = from + SUN * 40.0 + Vector3.UP * 3.0
+	clover.eyes = olive.eyes
+	clover.when(0.15, func() -> void: clover.eyes = gulls[0]; clover.bow = -0.10)
+	olive.when(0.52, func() -> void: olive.eyes = gulls[1])
+	clover.when(1.16, func() -> void: clover.bow = 0.22; clover.eyes = null)
+	olive.when(1.24, func() -> void: olive.bow = -0.16; olive.eyes = null)
+	clover.when(1.62, func() -> void: clover.bow = -0.06; clover.eyes = olive.p)
+	olive.when(1.86, func() -> void: olive.bow = 0.05; olive.eyes = clover.p)
+	olive.when(2.45, func() -> void: olive.eyes = from + SUN * 60.0 + Vector3.UP * 1.5; olive.bow = 0.0)
+	clover.when(2.25, func() -> void: clover.eyes = from + SUN * 60.0 + Vector3.UP * 1.0; clover.bow = 0.0)
 	last.calls.append(_lean)
 	s.add_child(last)
 
 
 func play(t: float, delta: float) -> void:
 	now_ = t
-	Clock.now = Clock.DAY * (day + (film.key(t, [[0.0, 0.648], [3.9, 0.674]]) as float))
+	Clock.now = Clock.DAY * (day + (film.key(t, [[0.0, 0.649], [3.9, 0.672]]) as float))
 	for i in gulls.size():
 		var k := t * 0.42 - 0.10 - 0.09 * i
-		var line := SUN * lerpf(-13.0, 46.0, k) + SUN.cross(Vector3.UP).normalized() * (-3.2 + 2.3 * i + 3.0 * k)
+		var line := SUN * lerpf(-13.0, 32.0, k) + SUN.cross(Vector3.UP).normalized() * (-8.2 + 1.7 * i + 2.0 * k)
 		var way_ := SUN + SUN.cross(Vector3.UP).normalized() * 0.05
 		gulls[i].global_position = from + line + Vector3.UP * (5.6 + 0.7 * i + 2.2 * k + 0.25 * sin(t * 5.0 + i))
 		gulls[i].global_basis = Basis.looking_at(way_.normalized()) * Basis(Vector3.BACK, 0.38 * sin(t * 8.5 + i * 1.7))
@@ -57,6 +72,7 @@ func play(t: float, delta: float) -> void:
 		c.rotation.z = 0.035 * sin(t * 1.1)
 		c.motion = way * 2.6
 	super(t, delta)
+	film.steps(t, delta)
 	for i in 2:
 		var p: Player = world.players[[2, 5][i]]
 		var m := CritterMoods.of(p._critter)
@@ -88,12 +104,12 @@ func _lean() -> void:
 func look(t: float) -> Array:
 	var mid := c.global_transform * ((spots[0] + spots[1]) * 0.5)
 	var side := SUN.cross(Vector3.UP).normalized()
-	# From in front of the old head, where you see their faces, round to where they look.
-	var a: float = film.key(t, [[0.0, 0.62], [3.9, 2.95]])
-	var far: float = film.key(t, [[0.0, 8.6], [1.9, 6.6], [3.9, 4.2]])
-	film.at = mid + SUN * cos(a) * far - side * sin(a) * far + Vector3.UP * film.key(t, [[0.0, 0.9], [1.9, 1.25], [3.9, 1.6]])
+	# From their side, where you see their faces, and soon round to where they look.
+	var a: float = film.key(t, [[0.0, 1.42], [1.20, 2.42], [3.9, 2.74]])
+	var far: float = film.key(t, [[0.0, 6.4], [1.2, 5.3], [3.9, 4.1]])
+	film.at = mid + SUN * cos(a) * far - side * sin(a) * far + Vector3.UP * film.key(t, [[0.0, 1.15], [1.9, 1.35], [3.9, 1.6]])
 	film.at.y = maxf(film.at.y, Ocean.height(film.at.x, film.at.z) + 0.40)
-	film.aim = mid + Vector3.UP * film.key(t, [[0.0, 0.75], [3.9, 1.15]]) + SUN * film.key(t, [[1.9, 0.0], [3.9, 2.6]])
+	film.aim = mid + Vector3.UP * film.key(t, [[0.0, 0.75], [3.9, 1.15]]) + SUN * film.key(t, [[0.0, 0.3], [1.3, 1.9], [3.9, 2.6]])
 	if t <= 0.0:
 		film.cut()
 	film.zoom = 50.0

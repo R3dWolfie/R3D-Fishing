@@ -8,6 +8,7 @@ extends Bot
 
 const Shot := preload("res://tests/trailer/shot.gd")
 const FPS := 60.0
+const Clip := preload("res://tests/trailer/clip.gd")
 ## The same four friends all the way through. The otter is you.
 const CAST := {
 	"otter": [2, "Olive", {"eyes": 13, "body": "ball", "wear": {"hat": ["bucket_hat", 3], "neck": ["scarf", 1]}}],
@@ -18,6 +19,7 @@ const CAST := {
 
 var out := ""
 var pixels := 600
+var checks := false                  # --check: nothing is drawn, every frame is searched for clipping
 var cam := Camera3D.new()
 var base: Base
 var draws := DisplayServer.get_name() != "headless"
@@ -33,6 +35,8 @@ func _ready() -> void:
 			plan = arg.trim_prefix("--only=")
 		elif arg.begins_with("--pixels="):
 			pixels = arg.trim_prefix("--pixels=").to_int()
+		elif arg == "--check":
+			checks = true
 		elif arg.begins_with("--views="):
 			views = arg.trim_prefix("--views=")
 	_drawing(false)
@@ -76,11 +80,30 @@ func _open() -> void:
 		if secret in world:
 			world.get(secret).process_mode = Node.PROCESS_MODE_DISABLED
 			world.get(secret).set("visible", false)
+	# No cards for things done for the first time, and no line for beginners: not in the middle of a fight.
+	for extra: String in ["deeds", "first_line"]:
+		if extra in main.hud:
+			(main.hud.get(extra) as CanvasItem).process_mode = Node.PROCESS_MODE_DISABLED
+			(main.hud.get(extra) as CanvasItem).hide()
+	# The rock arch far out belongs to the big night as well, so it isn't in the film either.
+	var gate := world.get_node_or_null("SeaGate") as Node3D
+	if gate != null:
+		gate.hide()
+	world.neighbours.visits.process_mode = Node.PROCESS_MODE_DISABLED      # no guests while hours fly by
 	world.racing.hide()                  # its notice floats beside the pier, right where the cameras look
+
+
+var moved: Array = []                  # plants a shot took out of the way: [which, number, where]
 
 
 func _shut() -> void:
 	let_go()
+	for one: Array in moved:
+		(one[0] as MultiMesh).set_instance_transform(one[1], one[2])
+	moved.clear()
+	# Rings and drops of this shot run out before the next one, or they lie in its sea.
+	for i in 140 if draws or checks else 0:
+		await get_tree().process_frame
 	for thing: Node in get_tree().get_nodes_in_group("trailer"):       # fish, stones and cups a shot brought along
 		thing.queue_free()
 	for page: Node in find_children("*", "CanvasLayer", false, false):
@@ -123,15 +146,17 @@ func _run(one: String, views: String) -> void:
 	var scouting: Array = JSON.parse_string(FileAccess.get_file_as_string(views)).get(name_, []) if views else []
 	print("NOTE  shot %s, frames %d to %d, ready after %.0f s" % [name_, first, last, Time.get_ticks_msec() / 1000.0])
 	# A run-up on the spot, or the first picture has no light and no legs yet.
-	if shot.runs_up > 0 and draws:
-		_drawing(true)
-		get_viewport().scaling_3d_scale = 0.25
+	if shot.runs_up > 0 and (draws or checks):
+		if draws:
+			_drawing(true)
+			get_viewport().scaling_3d_scale = 0.25
 		for i in shot.runs_up:
 			shot.play(0.0, 0.0)
 			if not shot.eyes:
 				var at := shot.look(0.0)
 				see(at[0], at[1], at[2], at[3] if at.size() > 3 else 0.0)
 			await get_tree().process_frame
+	var clip: RefCounted = Clip.new(self, name_, shot.holds) if checks else null
 	for frame in last + 1:
 		var t := frame / FPS
 		shot.play(t, 1.0 / FPS)
@@ -139,6 +164,11 @@ func _run(one: String, views: String) -> void:
 			var at := shot.look(t)
 			see(at[0], at[1], at[2], at[3] if at.size() > 3 else 0.0)
 		var keep := frame >= first and (frame - first) % every == 0
+		if checks:
+			await get_tree().process_frame
+			if frame >= first:
+				clip.step(frame, get_viewport().get_camera_3d())
+			continue
 		# Drops, bubbles and foam only fly while something is drawn, so shots with those want a second before.
 		var warm := frame >= first - shot.warm
 		if warm and not keep:
@@ -156,6 +186,8 @@ func _run(one: String, views: String) -> void:
 			_who_is_where()
 		if keep and scouting.is_empty():
 			await _keep(name_)
+	if checks:
+		clip.tell()
 	for v: Array in scouting:
 		see(Vector3(v[1], v[2], v[3]), Vector3(v[4], v[5], v[6]), v[7])
 		cam.make_current()

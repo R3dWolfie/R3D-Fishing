@@ -13,6 +13,7 @@ var part := 0.3                  # share of the day: 0 sunrise, 0.68 sunset
 var path: Array = []             # [second, from, to, field of view], smooth in between
 var warm := 2                    # frames drawn small before the first one that counts
 var runs_up := 0                 # frames that stand still before the first one
+var holds: Array = []            # who holds on to whom: those may touch
 var eyes := false                # through the player's own eyes, with the game's screen on
 var fov := 60.0
 

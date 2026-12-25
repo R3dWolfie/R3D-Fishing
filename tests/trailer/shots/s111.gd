@@ -9,6 +9,10 @@ var ship: Ship
 var other: Ship
 var heading := atan2(0.875, 0.485) + 0.16
 var way := Vector3.ZERO
+const Film := preload("res://tests/trailer/film_shot.gd")
+var film := Film.new()
+var eye := Vector3.INF                   # where we look, and how fast that goes
+var eye_v := Vector3.ZERO
 
 
 func _init() -> void:
@@ -35,6 +39,19 @@ func build() -> void:
 	other.lamp = true
 	other.look_finished()
 	s.crew(other, {"fox": 0, "dragon": 3})
+	film.s = s
+	film.world = world
+	var hazel := film.rider("fox", world.players[3], heading + PI, 1.1) as Film.Actor
+	var moss := film.rider("dragon", world.players[4], heading + PI, 0.85) as Film.Actor
+	hazel.seat = INF
+	moss.seat = INF
+	hazel.eyes = other.global_position - way * 30.0
+	moss.eyes = hazel.eyes
+	# She has seen us; he only sees that she waves.
+	hazel.when(0.06, func() -> void: hazel.eyes = s.me(); s.gesture(hazel.p, Gestures.WAVE))
+	moss.when(0.30, func() -> void: moss.eyes = hazel.p)
+	moss.when(0.58, func() -> void: moss.eyes = s.me())
+	moss.when(0.72, func() -> void: s.gesture(moss.p, Gestures.WAVE); moss.bow = -0.12)
 	var me: Player = s.me()
 	await s.own_eyes(ship.global_position + Vector3.UP * 2.0, ship.global_position + way * 20.0)
 	ship.crew[0] = me.id
@@ -44,7 +61,7 @@ func build() -> void:
 	UiKit.clear(s.main.hud._feed)
 
 
-func play(t: float, _delta: float) -> void:
+func play(t: float, delta: float) -> void:
 	var me: Player = s.me()
 	var side := way.cross(Vector3.UP)
 	var here := FROM + way * 3.6 * t
@@ -57,14 +74,15 @@ func play(t: float, _delta: float) -> void:
 	other.global_position = there
 	other.motion = -way * 4.6
 	other.rotation = Vector3(0.06 * sin(t * 2.6), heading + PI, 0.07 * sin(t * 2.1))
+	film.steps(t, delta)
 	for id in [3, 4]:
-		var p: Player = world.players[id]
-		p.yaw = s.toward(p.global_position, me.global_position)
-		CritterMoods.of(p._critter).be_glad(0.2)
-	if t >= 0.10 and t < 0.1166:
-		s.gesture(world.players[3], Gestures.WAVE)
-		s.gesture(world.players[4], Gestures.WAVE)
+		CritterMoods.of(world.players[id]._critter).be_glad(0.2 if t > (0.1 if id == 3 else 0.6) else 0.0)
 	# Over the bow into the sun, then along with them as they go by.
 	var ahead := here + way * 12.0 + Vector3.UP * 2.4
 	var them := there + Vector3.UP * 1.3
-	s.face(ahead.lerp(them, smoothstep(0.15, 0.80, t) * 0.92))
+	var see := ahead.lerp(them, 0.92 * float(t > 0.30))
+	if not eye.is_finite():
+		eye = see
+	eye_v += ((see - eye) * 34.0 - eye_v * 10.5) * delta
+	eye += eye_v * delta
+	s.face(eye)

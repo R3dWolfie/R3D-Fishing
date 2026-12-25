@@ -6,6 +6,8 @@ var palm := -1
 var nut := MeshInstance3D.new()
 var fly := Vector3.ZERO
 var hopped := false
+var eye := Vector3.INF                   # where they look, and how fast that goes
+var eye_v := Vector3.ZERO
 
 
 func _init() -> void:
@@ -71,11 +73,15 @@ func play(t: float, delta: float) -> void:
 		if nut.global_position.y < ground and fly.y < 0.0:
 			nut.global_position.y = ground
 			fly.y = 2.6 if hopped else 7.6
-			fly += (me.eye() - nut.global_position) * Vector3(1.0, 0.0, 1.0) * 1.9
+			fly += (me.eye() - nut.global_position) * Vector3(1.0, 0.0, 1.0) * 1.15
 			hopped = true
 	# After the tree with your eyes, then the nut, and back a step.
 	var up := smoothstep(HIT + 0.05, 0.6, t)
 	var see := (spot + Vector3.UP * lerpf(1.5, 3.4, up)).lerp(nut.global_position, smoothstep(0.45, 0.85, t) if nut.visible else 0.0)
-	s.face(see)
+	if not eye.is_finite():
+		eye = see
+	eye_v += ((see - eye) * 190.0 - eye_v * 19.0) * delta
+	eye += eye_v * delta
+	s.face(eye)
 	if t > 0.85:
 		me.shake = maxf(me.shake, 0.25)

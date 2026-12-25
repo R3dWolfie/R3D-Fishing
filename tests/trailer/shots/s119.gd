@@ -29,7 +29,7 @@ func look(t: float) -> Array:
 	# Outside, where the shells open, against the way they go.
 	var here := CafeBelt.place_at(CafeBelt.KIND, 0.30 - 0.16 * t, 0.0)
 	var ahead := CafeBelt.place_at(CafeBelt.KIND, 0.36 - 0.13 * t, 0.0)
-	film.at = BELT + here.origin * Vector3(1.0, 0, 1.0) + here.origin.normalized() * Vector3(1, 0, 1) * 1.05 + Vector3.UP * 1.62
+	film.at = BELT + here.origin * Vector3(1.0, 0, 1.0) + here.origin.normalized() * Vector3(1, 0, 1) * 0.42 + Vector3.UP * 1.72
 	film.aim = BELT + ahead.origin * Vector3(0.96, 1, 0.96) + Vector3.UP * 0.10
 	if t <= 0.0:
 		film.cut()

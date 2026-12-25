@@ -16,6 +16,8 @@ var flying := false
 var up_at := -1.0
 var landed := -9.0
 var heading := HEADING
+var last := Last.new()
+var d := 0.0
 
 
 func _init() -> void:
@@ -38,6 +40,18 @@ func build() -> void:
 	world.shipyard.set_physics_process(false)
 	world.play.kites._hang([91, 0, 0, 4.6, "x".sha256_text(), "Hazel", 0, 40, Kites.stern(ship)])
 	s.crew(ship, {"fox": 0, "otter": 1, "dragon": 3})
+	last.calls.append(_crew)
+	s.add_child(last)
+	var hazel := rider("fox", who(3), HEADING, 1.1)
+	var olive := rider("otter", who(2), HEADING, 0.95)
+	var moss := rider("dragon", who(4), HEADING, 0.85)
+	for a: Actor in cast.values():
+		a.eyes = func() -> Vector3: return ship.global_position + way * 9.0 + Vector3.UP * (1.2 + 3.0 * nose)
+	olive.bow = -0.10
+	moss.bow = -0.05                      # under the sail
+	hazel.loose = 0.75
+	olive.loose = 0.75
+	moss.loose = 0.45
 
 
 ## The sea under bow, middle and stern.
@@ -131,9 +145,10 @@ func play(t: float, delta: float) -> void:
 	ship.global_position = Vector3(spot.x, high, spot.z)
 	ship.rotation = Vector3(nose, heading, 0.10 * sin(t * 2.7))
 	ship.motion = way * PACE
+	d = delta
+	_t = t
 	for id in [2, 3, 4]:
 		var p := who(id)
-		p.yaw = heading
 		moods(p).fall = move_toward(moods(p).fall, 1.0 if flying or t - landed < 0.35 else 0.0, 0.12)
 		moods(p).oops = id == 4 and t < landed + 0.4
 		if id != 4 or t > landed + 0.4 and landed > 0.0:
@@ -141,8 +156,22 @@ func play(t: float, delta: float) -> void:
 	_film(t)
 
 
+## After the boat has put them in their seats.
+func _crew() -> void:
+	steps(_t, d)
+
+
 func _lands(t: float) -> void:
 	print("NOTE  lands at %.2f with %.1f m/s, %.2f s in the air" % [t, rise, t - up_at])
+	# One after the other they find out that they're still there.
+	var hazel: Actor = cast.fox
+	var olive: Actor = cast.otter
+	var moss: Actor = cast.dragon
+	hazel.when(t + 0.22, func() -> void: hazel.eyes = olive.p; hazel.bow = -0.10)
+	hazel.when(t + 0.40, func() -> void: hazel.moods().laugh(1.4))
+	olive.when(t + 0.34, func() -> void: olive.eyes = hazel.p; olive.bow = 0.10)
+	olive.when(t + 0.55, func() -> void: olive.moods().laugh(1.2))
+	moss.when(t + 0.30, func() -> void: moss.moods().shake_off(); moss.bow = -0.08)
 	rise = 0.0
 	var side := way.cross(Vector3.UP)
 	for k: float in [-1.0, 1.0]:
