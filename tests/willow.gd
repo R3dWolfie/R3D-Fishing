@@ -56,7 +56,7 @@ func _dock_and_boat(free: bool) -> bool:
 	check(Ideas.LIST.has("houseboat") and Ideas.LIST.houseboat.needs == "acorn" and Ideas.LIST.houseboat.card == Vector2i(3, 0) and Ideas.for_piece(ShipDock.HOUSEBOAT) == "houseboat", "the houseboat idea comes after the sailing boat")
 	if not free:
 		Ideas.bought.erase("houseboat")
-		check(world.base.why_not(ShipDock.HOUSEBOAT, Vector3i(-1, 0, -13), 0).begins_with("Idea: Willow, $420"), "the dock needs the idea first")
+		check(world.base.why_not(ShipDock.HOUSEBOAT, Vector3i(-1, 0, -13), 0).begins_with("Idea: Willow houseboat, $420"), "the dock needs the idea first")
 		Net.set_rule("free_ideas", true)
 	var cell := Vector3i.ZERO
 	var dir := 0

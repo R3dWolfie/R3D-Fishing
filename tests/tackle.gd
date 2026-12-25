@@ -93,6 +93,7 @@ func _miss_then_land() -> void:
 	await tap("reel")
 	world.shoal.request_land.rpc_id(1, f.id)
 	check(world.shoal.fish.has(f.id), "host refuses a scoop before the landing pass")
+	me().angler.fight.power = FishFight.LITTLE          # one that wants a click of its own at the net
 	press("reel")
 	var first := await until(func() -> bool: return me().angler.can_scoop(), 16.0)
 	var second := await until(func() -> bool:
@@ -116,6 +117,11 @@ func _miss_then_land() -> void:
 	check(FishFlight.turn(from, to, 1.0, turned).is_equal_approx(turned), "and it lands the way it will be held")
 	Clock.now += FishFlight.FRESH + 1.0
 	check(not FishFlight.start(me().id).is_finite(), "the next fish doesn't start from there")
+	f = await _bite_for(0, 0.25, 4.0)
+	await tap("reel")
+	press("reel")
+	check(f != null and await until(func() -> bool: return not world.shoal.fish.has(f.id), 20.0) and me().angler.state != Angler.State.FIGHT, "a little one goes into the net while you just keep reeling")
+	press("reel", false)
 
 
 func _bite_for(kind: int, weight: float, depth: float) -> Shoal.Fish:

@@ -173,7 +173,7 @@ func _looks() -> Array:
 func _dock_and_ship(free: bool) -> bool:
 	if not free:
 		Ideas.bought.erase("coconut")
-		check(world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0).begins_with("Idea: Coconut, $1800"), "the dock needs the idea first (%s)" % world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0))
+		check(world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0).begins_with("Idea: Coconut submarine, $1800"), "the dock needs the idea first (%s)" % world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -17), 0))
 	Net.set_rule("free_ideas", true)
 	check(world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -13), 0).begins_with("Too shallow"), "close to the beach it's too shallow (%s)" % world.base.why_not(CocoDock.KIND, Vector3i(-1, 0, -13), 0))
 	var cell := Vector3i.ZERO

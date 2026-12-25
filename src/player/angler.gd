@@ -436,7 +436,8 @@ func _fight(delta: float) -> void:
 		_shoal().request_net.rpc_id(1, fish, fight.passes, Save.gear_level("net"))
 	_last_scoop -= delta
 	# A little one goes into the net by itself while you reel, only a big one wants a click of its own.
-	if can_scoop() and _last_scoop <= 0.0 and (click or Controls.tapped("interact") or (fight.mode == 0 or fight.power < FishFight.LITTLE) and reeling):
+	# With a friend beside us it waits: theirs is the other net.
+	if can_scoop() and _last_scoop <= 0.0 and (click or Controls.tapped("interact") or (fight.mode == 0 or fight.power < FishFight.LITTLE and not _friend_near()) and reeling):
 		_last_scoop = 0.28
 		_shoal().request_land.rpc_id(1, fish, Save.gear_level("net"))
 
@@ -476,6 +477,10 @@ func _feedback(delta: float, previous: FishFight.Move, reeling: bool, top: float
 	player.shake = maxf(player.shake, maxf(0.0, player.tension - 0.65) * 0.6)
 	if followed:
 		player.shake = maxf(player.shake, 0.28 + 0.12 * sin(Clock.now * 9.0))
+
+
+func _friend_near() -> bool:
+	return player.world.players.values().any(func(p: Player) -> bool: return p != player and p.global_position.distance_to(player.global_position) < 9.0)
 
 
 func can_scoop() -> bool:

@@ -128,7 +128,7 @@ func _measure() -> void:
 func _ideas() -> void:
 	var idea: Dictionary = Ideas.LIST.hazelnut
 	check(int(idea.price) < int(Ideas.LIST.walnut.price) / 2 and not idea.has("needs"), "the Hazelnut's idea costs $%d and needs nothing first" % idea.price)
-	check(world.base.why_not(ShipDock.HAZEL, CELL, 2) == "Idea: Hazelnut, $95", "the branch waits for its idea")
+	check(world.base.why_not(ShipDock.HAZEL, CELL, 2) == "Idea: Hazelnut submarine, $95", "the branch waits for its idea")
 	check(SubFittings.ORDER.size() <= 12, "%d fittings, each with one thing to say" % SubFittings.ORDER.size())
 	for id: String in SubFittings.ORDER:
 		check(SubFittings.sentence(id).length() < 36, "%s: %s" % [SubFittings.spec(id).name, SubFittings.sentence(id)])
