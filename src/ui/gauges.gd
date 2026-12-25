@@ -4,6 +4,8 @@ extends Control
 
 var hud: Hud
 var _font := preload("res://assets/fonts/Jersey15.ttf")
+const QUEST := Color("9ce9da")   # the square of what an islander asked for
+const SHIP := Color("f3c98d")    # and of our ship
 const LEFT_WORDS := 300.0        # where the bars' words end, "Starving" included
 var _sizes := {}                 # words -> how much room they take, measured once
 var _soft := StyleBoxFlat.new()
@@ -157,6 +159,28 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 		_text(at + Vector2(-230, -22), tip, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 460)
 
 
+## The little squares: [where, colour, name, whether the map has a picture of it]. The compass and the
+## map show the same ones, so whoever wondered about a yellow one up there finds its name on the map.
+static func marks(world: World, me: Player) -> Array:
+	var out := [[world._spawn_point(me.id), UiKit.GOLD, "Home", false], [Scenery.LIGHTHOUSE, UiKit.alarm(), "Lighthouse", false]]
+	var ship: Ship = world.shipyard.latest
+	if not is_instance_valid(ship):
+		ship = world.shipyard.left_out(me)
+	if ship != null and ship.rider(me.id) < 0:
+		out.append([ship.global_position, SHIP, ship.title, true])
+	if world.deeds.is_done("fish") and not world.deeds.is_done("sell") and Settings.now.tips:
+		out.append([Scenery.SHOP, UiKit.FOAM, "Shop", false])
+	var door := world.base.reef.mark(me)
+	if door.is_finite():
+		out.append([door, Color("7fe0c8"), "Home below", false])          # home under the sea
+	if Save.crumpet.met and world.shipyard.aboard(me.id) != world.crumpet:
+		out.append([world.crumpet.global_position, Color("9fd06a"), "Crumpet", true])
+	var quests := world.isles.quests
+	if quests.tracked_at.is_finite():
+		out.append([quests.tracked_at, QUEST, quests.tracked_line, false])
+	return out
+
+
 ## Compass letters plus the places worth finding: home (or your bed), the light and your ship.
 func _compass(at: Vector2, me: Player) -> void:
 	var half := 230.0
@@ -164,27 +188,11 @@ func _compass(at: Vector2, me: Player) -> void:
 		var off := wrapf(me.yaw + i * PI / 4, -PI, PI)
 		if absf(off) < 1.1:
 			_text(at + Vector2(off / 1.1 * half - 20, 0), ["N", "ne", "E", "se", "S", "sw", "W", "nw"][i], 24 if i % 2 == 0 else 16, Color(UiKit.FOAM, 1.0 - absf(off) / 1.3), HORIZONTAL_ALIGNMENT_CENTER, 40)
-	var marks := [[hud.world._spawn_point(me.id), UiKit.GOLD, "Home"], [Scenery.LIGHTHOUSE, UiKit.alarm(), "Lighthouse"]]
-	var ship: Ship = hud.world.shipyard.latest
-	if not is_instance_valid(ship):
-		ship = hud.world.shipyard.left_out(me)
-	if ship != null and ship.rider(me.id) < 0:
-		marks.append([ship.global_position, Color("f3c98d"), ship.title])
-	if hud.world.deeds.is_done("fish") and not hud.world.deeds.is_done("sell") and Settings.now.tips:
-		marks.append([Scenery.SHOP, UiKit.FOAM, "Shop"])
-	var door := hud.world.base.reef.mark(me)
-	if door.is_finite():
-		marks.append([door, Color("7fe0c8"), "Home below"])          # home under the sea
-	if Save.crumpet.met and hud.world.shipyard.aboard(me.id) != hud.world.crumpet:
-		marks.append([hud.world.crumpet.global_position, Color("9fd06a"), "Crumpet"])
-	var quest := hud.world.isles.quests.tracked_at
-	if quest.is_finite():
-		marks.append([quest, Color("9ce9da"), ""])
 	var ahead := 0.13                          # the one we look at says what it is
 	var word := ""
-	for m: Array in marks:
+	for m: Array in marks(hud.world, me):
 		var to: Vector3 = m[0] - me.global_position
-		if Vector2(to.x, to.z).length() < (0.5 if m[0] == quest else 12.0):
+		if Vector2(to.x, to.z).length() < (0.5 if m[1] == QUEST else 12.0):
 			continue
 		var off := wrapf(me.yaw - atan2(-to.x, -to.z), -PI, PI)
 		var x := clampf(off / 1.1, -1.08, 1.08) * half
@@ -192,7 +200,7 @@ func _compass(at: Vector2, me: Player) -> void:
 		draw_rect(Rect2(at + Vector2(x - 4, 13), Vector2(8, 8)), m[1])
 		if absf(off) < ahead:
 			ahead = absf(off)
-			word = m[2]
+			word = m[2] if m[1] != QUEST else ""      # that one's line stands at the left all the time
 	if word:
 		_text(at + Vector2(-100, 46), word, 17, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 200)
 	FriendView.compass(self, at, half, me)

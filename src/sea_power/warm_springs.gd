@@ -16,6 +16,7 @@ const LIST := [
 	["The Oven", Vector2(224, -269), 3, 1.2], ["The Cauldron", Vector2(302, -280), 3, 1.25], ["Hearthstone", Vector2(260, -280), 3, 1.2],
 ]
 const WARMTH := ["lukewarm", "warm", "hot", "very hot"]
+const TONES := [Color("ffd9a0"), Color("ffbf7a"), Color("ff9a5c"), Color("ff7d4a")]
 const SPARKS := [5.0, 8.0, 12.0, 18.0]
 const HIGH := 20.0                   # how far up its bubbles go
 const WIDE := 2.0                    # where the water is warm enough to feel
@@ -142,18 +143,20 @@ func hands(h: Hands) -> bool:
 	if to.length() > 6.0 or to.normalized().dot(h.player.look_basis() * Vector3.FORWARD) < 0.86:
 		return false
 	h.prompt = "%s, a %s spring" % [title(i), WARMTH[LIST[i][2]]]
-	h.power_hint = SeaWords.WARM[LIST[i][2]] if Power.available() else ""
+	# A cap means nothing before there's a home below to light: until then a spring is only a warm, pretty place.
+	h.power_hint = SeaWords.WARM[LIST[i][2]] if Power.available() and Topics.idea(world, "spring_sparks") else ""
 	return true
 
 
-func draw_on(chart: Control) -> void:
+func draw_on(chart: MapPage.Chart) -> void:
 	for found: String in Save.springs_found:
 		for i in LIST.size():
 			if LIST[i][0] != found:
 				continue
 			var at: Vector2 = (LIST[i][1] + Vector2(500, 500)) / 1000.0 * chart.size
 			chart.draw_circle(at, 5.5, UiKit.INK)
-			chart.draw_circle(at, 3.8, [Color("ffd9a0"), Color("ffbf7a"), Color("ff9a5c"), Color("ff7d4a")][LIST[i][2]])
+			chart.draw_circle(at, 3.8, TONES[LIST[i][2]])
+			chart.mark(at, 5.5, LIST[i][0])
 
 
 func _process(delta: float) -> void:

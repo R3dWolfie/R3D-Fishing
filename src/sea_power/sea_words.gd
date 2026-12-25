@@ -4,7 +4,7 @@ class_name SeaWords
 
 const SUN := ["Too dark here for a leaf", "Hardly any sun here. Shallower is better", "A little sun here", "Good sun here", "Full sun here"]
 const SUNNY := ["", "hardly any sun", "a little sun", "good sun", "full sun"]
-const WARM := ["A cap here lights a small home, day and night", "A cap here lights a good home, day and night", "A cap here runs a big home, day and night", "A cap here runs anything, day and night"]
+const WARM := ["A spring cap here lights a small home, day and night", "A spring cap here lights a good home, day and night", "A spring cap here runs a big home, day and night", "A spring cap here runs anything, day and night"]
 
 static var _promised := []           # [kind, place, pieces in the base, words, how good]
 

@@ -8,7 +8,7 @@ const OLD := {
 	"caves.json": "3f5e285addd5327c762d7e4e735ccf51e618601d9ec9ade714598260c2294d88",
 	"cave_field.bin": "09a94bec1108bf796e533267771a26456e826819eaa9c446fe49f603831508ab",
 	"cave_rock.bin": "5c2daba18fe372d925854681e81484ac2cefb1c17e114761541a254cce424d25",
-	"chart.png": "03ebbd6f3d23eb07138e1397e4470b81d54e2e3ed6ae726d668a0e67012d299d",
+	"chart.png": "1383c38f5f0f80b0ce55536264ca18ded939adfd06bcb4c15891f329e4ac5ab4",          # the picture under the map page. Without its names since December 2026, the rest is as it was
 }
 const STOCK := {"wood": 40, "fibre": 30, "stone": 19, "plank": 30, "rope": 4, "glass": 8}
 var _role := "solo"

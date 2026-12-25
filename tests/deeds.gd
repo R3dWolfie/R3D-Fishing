@@ -167,6 +167,65 @@ func _look_at_book(what: String) -> void:
 	hud.panels.close()
 
 
+## The same ribbons in the same places on every page, the map's key works in the open book, and no name
+## on the map lies on another.
+func _one_book() -> void:
+	var first: Array = []
+	var bad := PackedStringArray()
+	for page: String in ["tree", "map", "log", "letters"]:
+		hud.panels.open(page)
+		await wait(0.15)
+		var book: BookPage = hud.panels.find_children("*", "BookPage", true, false)[0]
+		var row := book.get_children().filter(func(n: Node) -> bool: return n is Button and n.position.y == 0.0 and n.position.x < 420.0)
+		row.sort_custom(func(a: Button, c: Button) -> bool: return a.position.x < c.position.x)
+		var now := row.map(func(b: Button) -> Array: return [b.text, b.position])
+		if first.is_empty():
+			first = now
+		var here := row.filter(func(b: Button) -> bool: return b.has_meta("here")).map(func(b: Button) -> String: return b.text)
+		if now != first or here != [{"tree": "What's next", "map": "Map", "log": "Fish", "letters": "Letters"}[page]]:
+			bad.append("%s: %s %s" % [page, now, here])
+		var window: Control = hud.panels.get_child(0).get_child(0)
+		if window.size.x > 901 or window.size.y > 601:
+			bad.append("%s is too large" % page)
+	check(bad.is_empty() and first.size() == 4, "one book, the same ribbons on all of its pages %s" % bad)
+	for step: Array in [["log", "map"], ["map", ""]]:
+		if hud.panels.kind != step[0]:
+			hud.panels.open(step[0])
+		while Time.get_ticks_msec() - hud.panels._opened_at < 140:
+			await get_tree().process_frame
+		var key := Controls.event_for("M") as InputEventKey
+		key.keycode = KEY_M
+		key.pressed = true
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+		await wait(0.1)
+		key.pressed = false
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+		check(hud.panels.kind == step[1], "M on the page %s goes to \"%s\"" % step)
+	hud.panels.close()
+	var kept := [Save.halls, Save.springs_found, Save.crumpet.met]
+	Save.halls = world.caves.halls.map(func(h: Dictionary) -> String: return h.name)
+	Save.springs_found = WarmSprings.LIST.map(func(r: Array) -> String: return r[0])
+	Save.crumpet.met = true
+	for person: Dictionary in IsleStories.PEOPLE:
+		world.isles.quests.local_book().seen[person.id] = true
+	hud.panels.open("map")
+	await wait(0.2)
+	var chart: MapPage.Chart = hud.panels.find_children("*", "Control", true, false).filter(func(n: Node) -> bool: return n is MapPage.Chart)[0]
+	var over := PackedStringArray()
+	for a: String in chart.names:
+		for c: String in chart.names:
+			if a < c and (chart.names[a] as Rect2).intersects(chart.names[c]):
+				over.append("%s over %s" % [a, c])
+	check(over.is_empty() and ["Home", "Lighthouse", "Coral Steps", "Smoker Field", "The Well"].all(func(n: String) -> bool: return chart.names.has(n)), "%d names on a full map, none on another %s" % [chart.names.size(), over])
+	hud.panels.close()
+	Save.halls = kept[0]
+	Save.springs_found = kept[1]
+	Save.crumpet.met = kept[2]
+	world.isles.quests.local_book().seen.clear()
+
+
 func _page() -> void:
 	var kept := world.deeds._done.duplicate()
 	world.deeds.set_physics_process(false)
@@ -215,6 +274,7 @@ func _page() -> void:
 		await wait(0.4)
 		if Controls.block():
 			check(hud.panels.kind == ("tree" if i == 0 else ""), "Tab %s the book (%s)" % ["opens" if i == 0 else "closes", hud.panels.kind])
+	await _one_book()
 	hud.panels.open("tree")
 	await wait(0.2)
 	check(hud.panels.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("gets drawn here")), "and a line that says how it fills")

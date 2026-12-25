@@ -408,6 +408,7 @@ func _pages() -> void:
 	var page: Panels = main.hud.panels
 	me().teleport(world.scenery.shop_spot + Vector3.UP * 0.15)
 	await wait(0.25)
+	await _first_visit(page)
 	page.open_idea()
 	page._ideas_tab = "Gear"
 	var fits := true
@@ -423,6 +424,53 @@ func _pages() -> void:
 	await wait(0.05)
 	check(fits and _fits(page), "all three gear groups and the bait page fit 900 by 600")
 	page.close()
+
+
+## Somebody new sees one page with a few things. All that can be paid is always there, what was
+## bought stays, and a better axe waits for an axe.
+func _first_visit(page: Panels) -> void:
+	var kept := [Save.money, Save.tally.duplicate(), Save.gear.duplicate(), Save.line_level, Save.tank_level, Save.tools.duplicate(), Settings.now.show_all]
+	Settings.now.show_all = false
+	Save.gear = {}
+	Save.line_level = 0
+	Save.tank_level = 0
+	Save.tools = ["rod"]
+	Save.tally = {}
+	Save.money = 43
+	page.open_idea()
+	page._ideas_tab = "Gear"
+	page._show()
+	await wait(0.05)
+	var words := page.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+	check(page._gear_order["new things"] == ["pack", "fins", "line", "sinker", "tank", "boots"] and not words.has("Tackle") and _fits(page), "with $43 there are six things on one page: %s" % page._gear_order)
+	var before := page._gear_order.duplicate(true)
+	Save.buy_gear("pack")
+	page._show()
+	await wait(0.05)
+	check(page._gear_order == before and Save.gear_level("pack") == 1, "buying one moves nothing")
+	Save.money = 149
+	var pays := GearPage.useful().filter(func(id: String) -> bool: return GearPage.price(id) <= 149)
+	check(pays.all(func(id: String) -> bool: return id in GearPage.first()) and "pack" in GearPage.first(), "all that can be paid is there, and what was bought")
+	page.open_idea()
+	page._ideas_tab = "Gear"
+	page._show()
+	await wait(0.05)
+	check(_fits(page), "and it fits (%d)" % page._gear_order["new things"].size())
+	Save.money = 5000
+	check(not GearPage._is_new() and not GearPage.useful().has("axe") and GearPage.useful().has("suit"), "with more money everything has its page, but the axe")
+	Save.tools = ["rod", "axe"]
+	check(GearPage.useful().has("axe") and not GearPage.useful().has("can"), "and that comes with the first axe")
+	Save.tools = ["rod"]
+	Save.gear = {"can": 1}
+	check(GearPage.useful().has("can"), "a can that was made better stays")
+	page.close()
+	Save.money = kept[0]
+	Save.tally = kept[1]
+	Save.gear = kept[2]
+	Save.line_level = kept[3]
+	Save.tank_level = kept[4]
+	Save.tools = kept[5]
+	Settings.now.show_all = kept[6]
 
 
 func _fits(page: Panels) -> bool:

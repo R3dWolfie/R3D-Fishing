@@ -345,6 +345,13 @@ func _layout() -> void:
 				spill.append(label.text)
 	check(spill.is_empty(), "locked rod requirements fit their cards %s" % [spill])
 	Save.rods = all_owned
+	var ways := Rods.LIST.keys().filter(func(id: String) -> bool: return Rods.how(id, true).is_empty() or Rods.how(id, false).is_empty() or id != Rods.FIRST and Rods.how(id, true) == Rods.how(id, false))
+	check(ways.is_empty() and Rods.how("pocket", true) == "Caught 10 fish" and Rods.how("coral", true) == "Caught a Beadle", "every rod says how to get it, and how one got it %s" % [ways])
+	check(Rods.numbers("pocket").contains("Reel 94% (124% with little fish)"), "and the pocket rod is fast with little fish only: %s" % Rods.numbers("pocket"))
+	check(Panels.whole_sentences("One. " + "Two and more ".repeat(20) + ". Three", 850.0) == "One" and Panels.whole_sentences("Short. And whole", 850.0) == "Short. And whole", "what doesn't fit at the foot of a window goes as a whole sentence")
+	Save.pack["daisy"] = 1
+	page._show()
+	await wait(0.05)
 	_button(page, "Charms and paint").pressed.emit()
 	await wait(0.1)
 	frame = page.get_child(0).get_child(0)

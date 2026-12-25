@@ -5,6 +5,8 @@ extends Control
 
 const SIZE := Vector2(900, 600)      # every window, always
 const PACK_WIDE := 374
+const INFO_SIZES := [23, 21, 20, 19, 18, 17]       # the letters of the line at the foot
+const SHOP_PAGES := ["Shop", "Ideas", "Gear"]
 const IDEA_SIZE := Vector2(174, 46)
 const IDEA_STEP := Vector2(186, 51)
 const IDEA_LEFT := 99
@@ -30,6 +32,7 @@ var _ideas_shop := false
 var _rod_tab := "Rods"
 var _ideas_tab := "Ideas"
 var gear_group := "Tackle"
+var _gear_order := {}            # what stands where on the gear pages, from when the window was opened
 var _pw: PackWindow              # dragging, tidying and quick moves for the pack and chests
 var _fresh: Array = []           # pieces an idea or a shell just brought: the hammer's window opens on them
 var _fresh_made: Array = []      # and what can be made since then stands first at the workbench, once
@@ -85,6 +88,19 @@ func open(what: String, piece := 0) -> void:
 	_open(what, piece)
 
 
+## The shop is one window with three pages. Away from it there are only the last two.
+func _shop_page(t: String) -> void:
+	if t == "Shop":
+		open("shop")
+		return
+	if kind == "shop":
+		open_idea()
+	_scroll = null
+	_gear_order = {}
+	_ideas_tab = t
+	_show()
+
+
 func open_idea(idea := "") -> void:
 	_ideas_tab = "Ideas"
 	_idea_focus = idea
@@ -95,6 +111,9 @@ func open_idea(idea := "") -> void:
 
 
 func _open(what: String, piece: int) -> void:
+	if what != kind:
+		_scroll = null               # another page starts at its top
+	_gear_order = {}
 	if what == "rod":
 		Save.tally_most("rods_seen", Save.rods.size())
 		if kind != "rod":
@@ -143,6 +162,10 @@ func _input(event: InputEvent) -> void:
 				return
 	if event is InputEventMouseButton and not picker:
 		return                      # someone can put "use" on a mouse button, but here clicks are clicks
+	if event.is_action_pressed("map") and not typing and kind in BookPage.BOOK and kind != "map":
+		open("map")                  # the book is open already: its key turns to the map
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("menu") or not typing and (event.is_action_pressed("interact") or event.is_action_pressed("log") or event.is_action_pressed("friends") or event.is_action_pressed("map") or picker):
 		close()
 		get_viewport().set_input_as_handled()
@@ -202,9 +225,8 @@ func _show() -> void:
 		"build": _build()
 		"shop": _shop()
 		"ideas": _ideas()
-		"log": _log()
 		"goal": _goal()
-		"tree": BookPage.fill(self)
+		"tree", "map", "log", "letters": BookPage.fill(self, kind)
 		"drawing": DrawingPage.fill(self)
 		"write_letter": LetterPage.write(self)
 		"read_letter": LetterPage.read(self)
@@ -217,7 +239,6 @@ func _show() -> void:
 		"rod": _rod()
 		"companion": _companion()
 		"sand": _sand_shapes()
-		"map": _map()
 		"give": GivePage.fill(self)
 		"wrap": WrapPage.fill(self)
 		"kite": KitePage.fill(self)
@@ -229,8 +250,6 @@ func _show() -> void:
 		"note": LoveNotes.page(self)
 		"letter": Aloft.page(self)
 		"star": StarSky.page(self)
-		"letters":
-			BookPage.fill(self, "letters")
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
 	if kind:
@@ -264,9 +283,9 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 			elif kind == "paper":
 				world.me.hands.room.page = t
 				world.me.hands.room.palette_slot = -1
-			elif kind == "ideas":
-				_ideas_tab = t
-				_scroll = null
+			elif kind in ["shop", "ideas"]:
+				_shop_page(t)
+				return
 			elif kind in ["dock", "ship_looks"]:
 				kind = "ship_looks" if t == "Looks" else "dock"
 				_scroll = null
@@ -292,16 +311,27 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 	return middle
 
 
-## The line at the foot of a window gets smaller letters when it's long, so its end isn't cut off.
+## The line at the foot of a window gets smaller letters when it's long. What doesn't fit even then
+## is left out, whole sentences from the end.
 func _fit_info() -> void:
 	if _info == null or not is_instance_valid(_info) or _info.text == _fitted:
 		return
-	_fitted = _info.text
-	var font := _info.get_theme_font("font")
-	for size: int in [23, 21, 20, 19, 18, 17]:
+	for size: int in INFO_SIZES:
 		_info.add_theme_font_size_override("font_size", size)
-		if font.get_string_size(_fitted, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= _info.custom_minimum_size.x - 2.0:
+		if _info_wide(_info.text, size) <= _info.custom_minimum_size.x - 2.0:
 			break
+	_info.text = whole_sentences(_info.text, _info.custom_minimum_size.x - 2.0)
+	_fitted = _info.text
+
+
+static func _info_wide(text: String, size: int) -> float:
+	return UiKit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+static func whole_sentences(text: String, wide := SIZE.x - 46.0) -> String:
+	while _info_wide(text, INFO_SIZES[-1]) > wide and text.contains(". "):
+		text = text.left(text.rfind(". "))
+	return text
 
 
 ## Something that would be written over the world, while a window is open: at its foot, for a while.
@@ -393,6 +423,7 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		l.offset_bottom = 0
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
+	NameTip.give(self, b, Items.name_of(item))
 	b.mouse_entered.connect(func() -> void: _tell(describe(item)))
 	b.pressed.connect(act)
 	if kind == "pack" and _holdable(item) and Items.LIST[item].has("food"):
@@ -456,6 +487,7 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 		pic.mouse_filter = Control.MOUSE_FILTER_PASS
 		pic.mouse_entered.connect(world.base.tidy.finder.seek.bind(item))        # shows which chests have it
 		pic.mouse_entered.connect(func() -> void: _tell(describe(item)))         # what it is and where to get it
+		NameTip.give(self, pic, Items.name_of(item))
 		pair.add_child(pic)
 		pair.add_child(UiKit.label("%d/%d" % [mini(have, 99), cost[item]], 17, UiKit.good() if ok else UiKit.bad(), false))
 	return enough
@@ -847,19 +879,13 @@ func _bring_up(card: Control, scroll: ScrollContainer) -> void:
 
 
 func _shop() -> void:
-	var col := _window("Shop", "$%d" % Save.money)
+	var col := _window("Shop", "$%d" % Save.money, SHOP_PAGES)
 	var sell := UiKit.button("Sell %d fish for $%d" % [Save.bag.size(), Save.bag_value() + ShopDay.extra(world, Save.bag)] if Save.bag.size() else "No fish to sell", UiKit.CORAL)
 	sell.disabled = Save.bag.is_empty()
 	sell.pressed.connect(func() -> void:
 		Save.sell_all(ShopDay.extra(world, Save.bag))
 		Sfx.play("coin"))
-	var actions := UiKit.row(col)
-	sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	actions.add_child(sell)
-	var ideas := UiKit.button("Ideas")
-	ideas.custom_minimum_size.x = 160
-	ideas.pressed.connect(func() -> void: open_idea())
-	actions.add_child(ideas)
+	col.add_child(sell)
 	ShopDay.fill(col, world)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -928,7 +954,7 @@ func _idea_lock(parent: Control, idea: String) -> void:
 
 func _ideas() -> void:
 	_ideas_shop = world.at_shop(world.me)
-	var col := _window(_ideas_tab, "$%d" % Save.money, ["Ideas", "Gear"])
+	var col := _window(_ideas_tab, "$%d" % Save.money, SHOP_PAGES if _ideas_shop else SHOP_PAGES.slice(1))
 	if _ideas_tab == "Gear":
 		GearPage.fill(col, self)
 		return
@@ -978,11 +1004,7 @@ func _ideas() -> void:
 	tree.draw.connect(_draw_idea_tree.bind(tree, stripes, positions))
 	for key: String in positions:
 		_idea_card(tree, key, positions[key])
-	if _ideas_shop:
-		var shop := UiKit.button("Shop", Color("8a6a5c"))
-		shop.pressed.connect(open.bind("shop"))
-		col.add_child(shop)
-	else:
+	if not _ideas_shop:
 		col.add_child(UiKit.label("Buy these at the shop", 18, UiKit.INK, false))
 	if _idea_notice:
 		_tell(_idea_notice)
@@ -1139,94 +1161,6 @@ func _as_many_as_fit(about: String, names: PackedStringArray, after: String) -> 
 		if font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= _info.custom_minimum_size.x - 6.0:
 			return line
 	return about + after if about else line
-
-
-func _log() -> void:
-	var col := _list(_window("Fish log", FishNotes.kinds_text()))
-	var wanted := ShopDay.wanted(world)
-	for i in FishDB.LIST.size():
-		var s := FishDB.get_species(i)
-		var seen: Dictionary = Save.log_book.get(str(i), {})
-		var r := UiKit.row(col)
-		r.add_child(Hud.portrait(i, Vector2(110, 56), false, not seen.is_empty()))
-		var l := UiKit.label(s.name if seen else "???", 26, UiKit.INK, false)
-		l.custom_minimum_size.x = 180
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		r.add_child(l)
-		r.add_child(FishNotes.log_words(world, i, seen, i == wanted))
-		if Save.count("fish:%d" % i) > 0:
-			var hold := UiKit.button("Hold fish")
-			hold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var ingredient := "catch:" + str(s.id)
-			hold.pressed.connect(func() -> void:
-				if world.me.hold_item(ingredient):
-					close())
-			r.add_child(hold)
-
-
-func _map() -> void:
-	var row := UiKit.row(_window("Map", world.zone), 20)
-	var chart := TextureRect.new()
-	chart.texture = preload("res://assets/map/chart.png")
-	chart.custom_minimum_size = Vector2(450, 450)
-	chart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	chart.draw.connect(_draw_marks.bind(chart))
-	chart.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseMotion:
-			chart.queue_redraw())
-	row.add_child(chart)
-	var side := VBoxContainer.new()
-	row.add_child(side)
-	FriendView.fill(world, side)
-	side.add_child(UiKit.label("Caves found %d/%d" % [Save.halls.size(), world.caves.halls.size()], 22, UiKit.INK, false))
-	for h: String in Save.halls:
-		side.add_child(UiKit.label(h, 18, UiKit.INK.lightened(0.15), false))
-	world.goal.map_note(side)
-
-
-func _draw_marks(chart: TextureRect) -> void:
-	var font := UiKit.FONT
-	var spot := func(p: Vector3) -> Vector2: return Vector2(p.x + 500.0, p.z + 500.0) / 1000.0 * chart.size
-	for h: Dictionary in world.caves.halls:
-		if Save.halls.has(h.name):
-			var at: Vector2 = spot.call(h.at)
-			chart.draw_circle(at, 7.0, UiKit.INK)
-			chart.draw_circle(at, 4.5, Color("ffe9b0"))
-			if at.distance_to(chart.get_local_mouse_position()) > 16.0:
-				continue                    # their names lay across those of the places. The list beside the map has them
-			chart.draw_string_outline(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
-			chart.draw_string(font, at + Vector2(11, 6), h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe9b0"))
-	IsleLetters.chart(world.isles, chart)
-	world.goal.draw_on(chart)
-	world.springs.draw_on(chart)
-	world.nights.draw_on(chart)
-	world.crumpet.draw_on(chart)
-	for p: Base.Piece in world.base.pieces.values():
-		if Pieces.LIST[p.kind].slot in ["plane", "volume"]:
-			chart.draw_rect(Rect2(spot.call(p.at()) - Vector2(1.5, 1.5), Vector2(3, 3)), UiKit.GOLD)
-	for ship: Ship in world.shipyard.ships.values():
-		# A little hull with the bow where it points.
-		var at: Vector2 = spot.call(ship.global_position)
-		var bow := Vector2(-sin(ship.rotation.y), -cos(ship.rotation.y))
-		var beam := bow.orthogonal()
-		if ship is Balloon:                      # seen from above it's round
-			chart.draw_circle(at, 9.0, UiKit.INK)
-			chart.draw_circle(at, 6.0, UiKit.CORAL)
-			chart.draw_circle(at, 2.5, Color("f8ecd2"))
-		for size: float in ([] if ship is Balloon else [1.0, 0.62]):
-			var hull := PackedVector2Array([at + bow * 11.0 * size, at + beam * 5.5 * size + bow * 2.0 * size, at + beam * 4.5 * size - bow * 8.0 * size, at - beam * 4.5 * size - bow * 8.0 * size, at - beam * 5.5 * size + bow * 2.0 * size])
-			chart.draw_colored_polygon(hull, UiKit.INK if size == 1.0 else (Color("f3c98d") if ship.kind == Ship.ACORN else Color("8fd0c8")))
-		chart.draw_string_outline(font, at + Vector2(11, 6), ship.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
-		chart.draw_string(font, at + Vector2(11, 6), ship.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f3c98d"))
-	for id: int in world.players:
-		var p: Player = world.players[id]
-		var at: Vector2 = spot.call(p.global_position)
-		var ahead := Vector2(-sin(p.yaw), -cos(p.yaw))
-		var side := ahead.orthogonal()
-		var color := UiKit.CORAL if p.local else Wardrobe.color(int(Net.roster.get(id, {}).get("color", 0)))
-		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 14.0, at - ahead * 8.0 + side * 9.0, at - ahead * 8.0 - side * 9.0]), UiKit.INK)
-		chart.draw_colored_polygon(PackedVector2Array([at + ahead * 9.0, at - ahead * 5.0 + side * 5.5, at - ahead * 5.0 - side * 5.5]), color)
-	FriendView.chart(world, chart, spot)
 
 
 func _goal() -> void:
@@ -1418,8 +1352,9 @@ func _ship_dock() -> void:
 	var swatches: HFlowContainer = col.get_child(-1)
 	for i in Items.FLOWERS.size():
 		var swatch: Button = swatches.get_child(i + 1)
-		swatch.tooltip_text = Items.name_of(Items.FLOWERS[i])
-		swatch.accessibility_name = "%s, %d in pack" % [swatch.tooltip_text, Save.count(Items.FLOWERS[i])]
+		var flower := Items.name_of(Items.FLOWERS[i])
+		NameTip.give(self, swatch, flower)
+		swatch.accessibility_name = "%s, %d in pack" % [flower, Save.count(Items.FLOWERS[i])]
 	if ship.dives():
 		_ship_state(col, ship)
 		_info.text = "A dock mends scuffs while the ship is in it"
@@ -1456,6 +1391,7 @@ func _ship_purchase(col: Control, title: String, detail: String, cost: Dictionar
 	row.add_child(button)
 	var note := UiKit.label(detail, 20, UiKit.INK, false)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART       # five materials beside a long sentence pushed the X off the screen
 	row.add_child(note)
 	button.disabled = not _costs(row, cost, 22.0)
 	button.pressed.connect(func() -> void: _try(world.shipyard.buy(target, action, cost, more)))
@@ -1608,15 +1544,30 @@ func _change_companion(value: Variant, key: String, field: LineEdit = null) -> v
 	_show()
 
 
+## A page comes once there's something on it for you. On the first evening nobody has a charm, a
+## flower to paint with or a way to make a lure.
+func _rod_pages() -> Array:
+	var out := ["Rods"]
+	var dressed := Save.rods.values().any(func(style: Dictionary) -> bool: return style.charms != [] or style.paint != ["", ""])
+	if Topics.everything() or dressed or Items.LIST.keys().any(func(item: String) -> bool: return (Items.LIST[item].has("charm") or item in Items.FLOWERS) and Save.count(item) > 0):
+		out.append("Charms and paint")
+	if not GearPage.lures(world).is_empty() or not Legends.treats(1).is_empty():
+		out.append("Bait")
+	return out
+
+
 func _rod() -> void:
-	var col := _window(_rod_tab, "", ["Rods", "Charms and paint", "Bait"])
+	var pages := _rod_pages()
+	if not _rod_tab in pages:
+		_rod_tab = "Rods"
+	var col := _window(_rod_tab, "", pages if pages.size() > 1 else [])
 	if _rod_tab == "Bait":
 		GearPage.fill_baits(col, self)
 		return
 	if _rod_tab == "Charms and paint":
 		_rod_style(_list(col))
 		return
-	_tell("The marks on the bars show Old faithful's traits")
+	_tell("The line across the bars is Old faithful")
 	var grid := GridContainer.new()
 	grid.name = "RodCards"
 	grid.columns = 5
@@ -1665,18 +1616,13 @@ func _rod_card(rod: String) -> Button:
 	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	words.add_child(about)
 	_rod_bars(words, spec, ink, owned)
-	var status := UiKit.label("In hand" if selected else ("Use this rod" if owned else _rod_unlock(spec)), 14, ink, false)
+	var status := UiKit.label(Rods.how(rod, owned) + ("\nIn hand" if selected else "\nUse this rod" if owned else ""), 14, ink, false)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.custom_minimum_size.y = 30
 	words.add_child(status)
-	var detail: String = _rod_unlock(spec, true) if not owned else spec.about
-	var stats := PackedStringArray()
-	for stat: String in Rods.TRAITS:
-		stats.append("%s %d%%" % [Rods.TRAITS[stat], roundi(spec[stat] * 100.0)])
-	card.tooltip_text = detail + "
-" + "  ".join(stats)
-	card.mouse_entered.connect(func() -> void: _tell(detail))
+	var detail := _rod_cost(spec) if not owned and spec.has("cost") else Rods.how(rod, owned)
+	card.mouse_entered.connect(func() -> void: _tell(detail + ". " + Rods.numbers(rod)))
 	card.pressed.connect(func() -> void:
 		if not owned:
 			_tell(detail)
@@ -1722,23 +1668,11 @@ func _rod_bars(words: VBoxContainer, spec: Dictionary, ink: Color, owned: bool) 
 		col.add_child(label)
 
 
-func _rod_unlock(spec: Dictionary, full := false) -> String:
-	if spec.has("price"):
-		return "$%d at the shop" % spec.price
-	if spec.has("cost"):
-		if full:
-			var words := PackedStringArray()
-			for item: String in spec.cost:
-				words.append("%d %s" % [spec.cost[item], Items.name_of(item).to_lower()])
-			return "Workbench · " + ", ".join(words)
-		return "Make at a workbench"
-	if spec.has("trophy"):
-		return Wardrobe.TROPHIES[spec.trophy].about
-	if spec.has("catch"):
-		for fish: Dictionary in FishDB.LIST:
-			if fish.id == spec.catch:
-				return "Catch a %s" % fish.name
-	return "Your first rod"
+func _rod_cost(spec: Dictionary) -> String:
+	var words := PackedStringArray()
+	for item: String in spec.cost:
+		words.append("%d %s" % [spec.cost[item], Items.name_of(item).to_lower()])
+	return "Workbench: " + ", ".join(words)
 
 
 func _rod_listing(list: VBoxContainer, rod: String) -> void:
@@ -1773,7 +1707,10 @@ func _rod_listing(list: VBoxContainer, rod: String) -> void:
 		for item: String in spec.cost:
 			var have := Save.count(item)
 			var pair := UiKit.row(cost, 2)
-			pair.add_child(icons.rect(item, 25))
+			var pic := icons.rect(item, 25)
+			pic.mouse_filter = Control.MOUSE_FILTER_PASS
+			NameTip.give(self, pic, Items.name_of(item))
+			pair.add_child(pic)
 			pair.add_child(UiKit.label("%d/%d" % [have, spec.cost[item]], 16, UiKit.good() if have >= spec.cost[item] else UiKit.bad(), false))
 		var make := UiKit.button("Make")
 		make.disabled = owned or not Save.has_all(spec.cost)
@@ -1782,8 +1719,7 @@ func _rod_listing(list: VBoxContainer, rod: String) -> void:
 			if bench != null and bench.kind == "workbench" and world.me.eye().distance_to(bench.pos) < Hands.ARM + 1.5:
 				_try("" if Save.craft_rod(rod) else "You need the materials in your pack"))
 		row.add_child(make)
-		panel.tooltip_text = _rod_unlock(spec, true) + "
-Use materials from your pack"
+		panel.mouse_entered.connect(func() -> void: _tell("%s. Made from what's in your pack" % spec.about.trim_suffix(".")))
 
 
 func _rod_style(col: VBoxContainer) -> void:
@@ -1822,7 +1758,8 @@ func _rod_style(col: VBoxContainer) -> void:
 					Save.charms.append(item)
 					_redress()))
 	if not any:
-		col.add_child(UiKit.label("Make a shell charm by hand from sand and fibre. The 3D printer and the sewing table make more", 19, UiKit.INK.lightened(0.15), false))
+		var more := ". The 3D printer and the sewing table make more" if Topics.idea(world, "printing") else ""
+		col.add_child(UiKit.label("Make a shell charm by hand from sand and fibre" + more, 19, UiKit.INK.lightened(0.15), false))
 	for half in 2:
 		col.add_child(UiKit.label(["First colour", "Second colour"][half] + ", one flower each", 22, UiKit.INK, false))
 		var names := ["Plain"]
@@ -1839,6 +1776,8 @@ func _rod_style(col: VBoxContainer) -> void:
 				return
 			Save.rod_paint[half] = f
 			_redress(), colors)
+		for i in Items.FLOWERS.size():
+			NameTip.give(self, col.get_child(-1).get_child(i + 1), Items.name_of(Items.FLOWERS[i]))
 
 
 func _redress() -> void:

@@ -61,7 +61,7 @@ func next_piece() -> int:
 
 
 ## A ring on the map round the next piece, so the hint has somewhere to start.
-func draw_on(chart: Control) -> void:
+func draw_on(chart: MapPage.Chart) -> void:
 	var i := next_piece()
 	if i < 0 or i >= SeaMap.LENS.size():
 		return
@@ -74,29 +74,22 @@ func draw_on(chart: Control) -> void:
 		chart.draw_arc(at, ring, a, a + TAU / 24.0, 4, Color("fff0b8"), 2.5, true)
 	chart.draw_circle(at, 3.5, UiKit.INK)
 	chart.draw_circle(at, 2.0, Color("fff0b8"))
-	var words := "Lens piece %d" % (i + 1)
-	var font := UiKit.FONT
-	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	var end := Vector2(clampf(at.x - width * 0.5, 2.0, chart.size.x - width - 2.0), at.y + ring + 15.0)
-	chart.draw_string_outline(font, end, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, UiKit.INK)
-	chart.draw_string(font, end, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff0b8"))
+	chart.mark(at, ring, "Lens piece %d" % (i + 1))
+	chart.word(at, ring, "Lens piece %d" % (i + 1), 19, Color("fff0b8"), 0)
 
 
-## Beside the map: how many pieces are back and where the next one went.
+## Beside the map: how many pieces are back, and under it where the next one went.
 func map_note(side: Control) -> void:
-	side.add_child(UiKit.label("Lens pieces %d/4" % count(), 22, UiKit.INK, false))
+	MapPage.sign_row(side, func(on: Control) -> void:
+		for k in 6:
+			on.draw_arc(Vector2(11, 14), 8.0, TAU * k / 6.0, TAU * k / 6.0 + TAU / 12.0, 4, UiKit.INK, 5.0, true)
+			on.draw_arc(Vector2(11, 14), 8.0, TAU * k / 6.0, TAU * k / 6.0 + TAU / 12.0, 4, Color("fff0b8"), 2.5, true), "Lens pieces", "%d of 4" % count())
 	var i := next_piece()
 	if i < 0 or i >= SeaMap.LENS.size():
 		return
 	var at: Vector2 = SeaMap.LENS[i].at
-	var hint := UiKit.label("Next: %s, about %d m down" % [String(SeaMap.LENS[i].hint).to_lower(), roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10], 18, UiKit.INK.lightened(0.15), false)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = 250
-	side.add_child(hint)
-	var way := UiKit.label(DepthWords.way_there(world, i), 18, UiKit.SEA.darkened(0.4), false)
-	way.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	way.custom_minimum_size.x = 250
-	side.add_child(way)
+	MapPage.under(side, "%s, about %d m down" % [SeaMap.LENS[i].hint, roundi(-world.terrain.height(at.x, at.y) / 10.0) * 10], BookPage.SOFT)
+	MapPage.under(side, DepthWords.way_there(world, i), BookPage.TEAL)
 
 
 func reset() -> void:

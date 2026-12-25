@@ -167,7 +167,8 @@ func _ready() -> void:
 	Save.changed.connect(_refresh)
 	Save.rod_earned.connect(func(id: String) -> void:
 		if Net.active:
-			feed("%s is in your rod collection" % Rods.LIST[id].name, UiKit.GOLD))
+			var how := Rods.how(id, true)
+			feed("New rod: %s. You %s" % [Rods.LIST[id].name, how.left(1).to_lower() + how.substr(1)], UiKit.GOLD))
 	Sfx.captioned.connect(func(t: String) -> void: feed("[%s]" % t))
 	Controls.photo_taken.connect(func(_path: String) -> void: feed("Picture saved"))
 	world.shoal.caught.connect(_on_caught)

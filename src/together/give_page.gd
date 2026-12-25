@@ -28,7 +28,7 @@ static func fill(panel: Panels) -> void:
 	list.add_child(grid)
 	for item: String in things:
 		grid.add_child(_slot(panel, item))
-	panel._tell("Click what you'd like to hold out. %s takes it with %s" % [who, Controls.key("interact")])
+	panel._tell("Click what you'd like to hold out. %s takes it with E" % who)          # _tell puts the real key in
 
 
 ## What's in the pack and the tackle box, one of each kind.
@@ -72,6 +72,7 @@ static func _slot(panel: Panels, item: String, act := Callable()) -> Button:
 	if item.begins_with("catch:"):
 		about += ", %s" % Hud.kilos(HandOver._weight(item))
 	b.mouse_entered.connect(panel._tell.bind(about))
+	NameTip.give(panel, b, Items.name_of(item))
 	b.pressed.connect(act if act.is_valid() else func() -> void:
 		panel.close()
 		panel.world.together.hand_over.offer(panel.world.me, item, 1))
