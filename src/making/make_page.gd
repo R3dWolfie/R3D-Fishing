@@ -153,7 +153,7 @@ func _in_order(some: Array) -> Array:
 	if some.size() <= COLUMNS * 3:
 		# All of it shows at once: then everything keeps its place, and nobody clicks what has just moved there.
 		out = some.filter(func(one: Dictionary) -> bool: return not one.locked)
-		return out + some.filter(func(one: Dictionary) -> bool: return one.locked)
+		return out + some.filter(func(one: Dictionary) -> bool: return not String(one.locked).is_empty())
 	for pass_: Callable in [func(one: Dictionary) -> bool: return one.id == "plank" and (one.can > 0 or station == "workbench"), func(one: Dictionary) -> bool: return one.can > 0, func(one: Dictionary) -> bool: return not one.locked, func(_one: Dictionary) -> bool: return true]:
 		for one: Dictionary in some:
 			if one not in out and pass_.call(one):

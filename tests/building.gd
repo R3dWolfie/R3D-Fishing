@@ -183,6 +183,13 @@ func _button(item: String) -> Button:
 	return null
 
 
+func _in_group(which: String) -> Array:
+	MakePage.search = ""
+	MakePage.group = which
+	hud.panels._show()
+	return _buttons()
+
+
 func _window() -> void:
 	_clean({"plank": 12, "wood": 6})
 	MakePage.group = "All"
@@ -225,6 +232,21 @@ func _window() -> void:
 	await wait(0.3)
 	check(_buttons().has("piece:bed") and not _buttons().has("piece:wall") and _buttons().all(func(item: String) -> bool: return Items.name_of(item).to_lower().contains("bed")), "searching looks everywhere (%s)" % [_buttons()])
 	check(get_viewport().gui_get_focus_owner() is LineEdit, "and typing goes on")
+	field = hud.panels.find_children("*", "LineEdit", true, false)[0]
+	Ideas.bought["goggles_snorkel"] = true
+	field.text_changed.emit("snorkel")
+	await wait(0.3)
+	check(_buttons().has("snorkel") and str(_button("snorkel").get_meta("locked")) == "Made at: Workbench", "what's made somewhere else says where (%s, %s)" % [_buttons(), _button("snorkel").get_meta("locked")])
+	Ideas.bought.erase("goggles_snorkel")
+	var in_place := _in_group("Tools")
+	Save.give({"stone": 10, "fibre": 10, "wood": 10})      # now a dozen of them can be made
+	check(in_place.size() < 19 and in_place == _in_group("Tools"), "a list that shows as a whole keeps its order, whatever can be made (%d)" % in_place.size())
+	Save.take({"stone": 10, "fibre": 10, "wood": 10})
+	MakePage.group = "All"
+	MakePage.search = "bed"
+	hud.panels._show()
+	await wait(0.2)
+	hud.panels.find_children("*", "LineEdit", true, false)[0].grab_focus()
 	var e := InputEventKey.new()
 	e.physical_keycode = KEY_E
 	e.keycode = KEY_E

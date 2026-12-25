@@ -133,6 +133,15 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_on_focus.bind(false))
 	for key: String in now:
 		_apply(key)
+	_first_time.call_deferred()
+
+
+## Somebody new, and no older save has said otherwise by now. Written down at once: with a save and
+## no settings the next start would take them for somebody who knew the old keys, and ask.
+func _first_time() -> void:
+	if fresh:
+		fresh = false
+		_left = 0.5
 
 
 func _process(delta: float) -> void:
