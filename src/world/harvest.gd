@@ -458,7 +458,12 @@ static func _mesh(kind: String) -> ArrayMesh:
 			for i in 11:
 				var a := i * 2.4
 				var b := Vector3(cos(a), 0, sin(a)) * 0.05 * sqrt(i)
-				k.fin(b + Vector3(0.05, 0, 0), b * 3.0 + Vector3(0, 0.5 + 0.2 * (i % 3), 0), b - Vector3(0.05, 0, 0), Color("a9c95a").lerp(Color("d9cf74"), rng.randf()))
+				# Dry and golden, with a heavy ear on every other blade: it has to stand out in a green meadow.
+				var tip := b * 3.4 + Vector3(0, 0.58 + 0.2 * (i % 3), 0)
+				var straw := Color("cf9c3a").lerp(Color("efcb63"), rng.randf())
+				k.fin(b + Vector3(0.05, 0, 0), tip, b - Vector3(0.05, 0, 0), straw)
+				if i % 2 == 0:
+					k.blob(tip - Vector3(0, 0.05, 0), Vector3(0.042, 0.10, 0.042), straw.lightened(0.14), 4, 6)
 		"kelp":
 			# Fuller and brighter than the wild kelp round it, with golden floats: worth a cut.
 			for i in 4:

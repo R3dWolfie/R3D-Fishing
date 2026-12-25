@@ -116,12 +116,12 @@ func _show(rows: Array) -> void:
 			l.fixed_size = true
 			l.pixel_size = 0.0013
 			l.font = UiKit.FONT
-			l.font_size = 52
+			l.font_size = 34
 			l.outline_size = 16
 			l.outline_modulate = Color(UiKit.INK, 0.85)
 			l.modulate = Color("ffe9b0")
 			add_child(l)
 			_counts.append(l)
 		_counts[i].visible = true
-		_counts[i].text = str(rows[i][1])
+		_counts[i].text = "%s more in here" % rows[i][1]
 		_counts[i].global_position = p.pos + Vector3.UP * (float(Pieces.LIST[p.kind].get("size", Vector3.ONE).y) + 0.75)

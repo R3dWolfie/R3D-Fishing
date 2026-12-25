@@ -5,7 +5,8 @@ extends RefCounted
 ## has, so nothing new goes over the network.
 
 const BUFF := "rested"
-const PER_COMFORT := 0.09          # share of a day you stay rested, for each comfort
+const FIRST := 0.25                # share of a day you stay rested for the very first comfort: till noon, or a first house is worth a minute
+const PER_COMFORT := 0.07          # and how much more for each of them
 const SLOWER := 0.6                # hunger and thirst while rested
 const LONGER := 1.5                # what you eat, while rested
 const REFRESH := 900               # ms a bed's answer is kept while you look at it
@@ -150,6 +151,10 @@ static func line(answer: Dictionary) -> String:
 	return ""
 
 
+static func lasts(comforts: float) -> float:
+	return Clock.DAY * (FIRST + PER_COMFORT * comforts)
+
+
 ## After a night in bed: rested for longer the cosier the room was.
 static func woke(player: Player) -> void:
 	morning = ""
@@ -159,7 +164,7 @@ static func woke(player: Player) -> void:
 	var n := count(answer)
 	if n <= 0:
 		return
-	var seconds := Clock.DAY * PER_COMFORT * n
+	var seconds := lasts(n)
 	Save.buffs[BUFF] = maxf(float(Save.buffs.get(BUFF, 0.0)), seconds)
 	morning = "Well rested, cosy %d of %d\nWhat you eat lasts half again as long" % [n, COMFORTS.size()]
 

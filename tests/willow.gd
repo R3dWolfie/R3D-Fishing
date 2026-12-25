@@ -342,7 +342,7 @@ func _home_things() -> void:
 	await tap("interact")
 	await wait(0.4)
 	check(Clock.day() == day + 1 and not Clock.is_night() and not me().asleep, "slept till morning on the boat, day %d" % Clock.day())
-	check(absf(float(Save.buffs.get(Cosy.BUFF, 0.0)) - Clock.DAY * Cosy.PER_COMFORT * 4.0) < 2.0, "and woke up a little rested in the cosy cabin (%.0f s)" % float(Save.buffs.get(Cosy.BUFF, 0.0)))
+	check(absf(float(Save.buffs.get(Cosy.BUFF, 0.0)) - Cosy.lasts(4.0)) < 2.0, "and woke up a little rested in the cosy cabin (%.0f s)" % float(Save.buffs.get(Cosy.BUFF, 0.0)))
 	await wait(0.2)
 	check(not me().deck.resting and me().deck.up, "and got up")
 	# Rain stays off under the roof, not out on deck.

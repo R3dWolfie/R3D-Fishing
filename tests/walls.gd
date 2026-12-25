@@ -412,7 +412,7 @@ func _cosy() -> void:
 	me().bed_id = bed.id
 	me().teleport(bed.pos + Vector3.UP * 0.5)
 	b.woke_up.emit()
-	check(not me().asleep and is_equal_approx(float(Save.buffs.get(Cosy.BUFF, 0.0)), Clock.DAY * Cosy.PER_COMFORT * 8.0) and Cosy.pace() < 1.0,
+	check(not me().asleep and is_equal_approx(float(Save.buffs.get(Cosy.BUFF, 0.0)), Cosy.lasts(8.0)) and Cosy.pace() < 1.0,
 		"a night in a cosy room leaves you well rested")
 	var food := Save.food
 	await wait(1.0)

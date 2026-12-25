@@ -717,7 +717,7 @@ func _chest(col: VBoxContainer) -> void:
 	all.pressed.connect(func() -> void:
 		var put := {}
 		for item: String in Save.pack:
-			if (Cookbook.fresh(item) or item.begins_with("chopped_")) if ice else not Items.LIST[item].has("food"):
+			if (Cookbook.fresh(item) or item.begins_with("chopped_")) if ice else not Items.LIST[item].has("food") and not FindData.is_chart(item):          # a chart is on its way somewhere
 				put[item] = Save.pack[item]
 		_pw.put(put))
 	col.add_child(all)
