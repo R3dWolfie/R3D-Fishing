@@ -23,6 +23,9 @@ var _sync := ""
 var _caught: Array = []          # [species, weight]
 var _saw: Array = []             # stages of the fish on our line, in order
 var _said: Array = []            # lines in the middle of the screen
+var _nearest := INF              # the eye of the hook glass to the skin of the fish
+var _eye := Vector3.INF
+var _aside := 0.0                # how far the rod went out of the way
 
 
 func _ready() -> void:
@@ -58,7 +61,7 @@ func _alone() -> void:
 	Net.play_solo()
 	await wait(0.25)
 	_quiet()
-	for each: String in ["kinds", "friends", "hints", "wrong", "clock", "old", "hat", "kept", "said", "asks", "post", "slide", "boat"]:
+	for each: String in ["kinds", "friends", "hints", "wrong", "clock", "old", "hat", "kept", "said", "asks", "post", "edge", "row", "slide", "boat"]:
 		if part.is_empty() or part == each:
 			print("NOTE  part " + each)
 			await call("_p_" + each)
@@ -128,6 +131,22 @@ func _watch() -> void:
 	var t := a.fight.trick if a.fight != null else null
 	if t != null and (_saw.is_empty() or _saw[-1] != t.stage):
 		_saw.append(t.stage)
+	_aside = maxf(_aside, me()._rod_aside)
+	var glass: HookView = main.hud.hook_glass.view
+	var v: FishView = world.shoal.views.get(a.fish)
+	# Only when it has just moved: it's a picture every few frames, and nobody sees what's in between.
+	if a.fight != null and a.fight.elapsed > 1.0 and glass != null and v != null and is_instance_valid(v) and glass.cam.global_position != _eye:
+		var eye := glass.cam.global_position
+		_eye = eye
+		if v.trick != null and v.trick._full > 0.4:
+			_nearest = minf(_nearest, eye.distance_to(v.position) - v.trick.glass_round() + 0.45)
+		else:
+			var box := v.mesh.get_aabb()
+			var to := v.global_transform
+			var off := eye.distance_to(to * (to.affine_inverse() * eye).clamp(box.position, box.end))
+			if off < 0.15:
+				print("NOTE  near, %.1f s, %.2f m, eye %v in it, level %.2f, trick %s, fish %v" % [a.fight.elapsed, off, to.affine_inverse() * eye, eye.y, t.stage, v.position])
+			_nearest = minf(_nearest, off)
 
 
 ## Fights it the way a person would who has read the line of help.
@@ -287,6 +306,7 @@ func _get_ready(id: String) -> void:
 	me().angler.cancel()
 	world.shoal.clear()
 	_old_day(id)
+	old._told.clear()            # another one's hook may have told us already today
 	old._spots[id] = Vector3(-4.6, -1.8 if id != "sunday" else -0.9, -72.0) if id != "mayor" else Vector3(3.4, -1.9, -60.5)
 	Save.tools.append_array(["moon_moth", "bread_bead"])
 	Save.owned.append("straw_hat")
@@ -340,9 +360,14 @@ func _p_old() -> void:
 		await wait(0.4)
 		await tap("reel")
 		_saw.clear()
+		_nearest = INF
+		_aside = 0.0
 		get_tree().physics_frame.connect(_watch)
 		await play_fish(func() -> bool: return true, true, 150.0)
 		get_tree().physics_frame.disconnect(_watch)
+		check(_nearest > 0.05, "the glass stays outside of %s, %.2f m at its closest" % [id, _nearest])
+		if id in ["mayor", "kettle", "thief"]:
+			check(_aside > 0.5, "the rod makes room for %s, %.2f" % [id, _aside])
 		await wait(0.5)
 		var row: Dictionary = Save.log_book.get(key, {})
 		check(bit and int(row.get("count", 0)) == 1, "%s takes %s and is landed %s" % [id, food if food else "a hat", _saw])
@@ -505,6 +530,107 @@ func _p_post() -> void:
 	await wait(0.4)
 	check(a.trick_words() != "Walk round the post, line and all" and heavy._swept.is_empty(), "nobody needs a post for a sprat")
 	a.cancel()
+
+
+## The line goes over the edge of the planks, not through them.
+func _p_edge() -> void:
+	var tip := Vector3(0.6, 3.0, -58.0)
+	var top := Scenery.DECK + 0.02
+	check(not Player.pier_edge(tip, Vector3(9.0, -1.0, -58.0)).is_finite() and not Player.pier_edge(tip, Vector3(0.6, -1.0, -75.0)).is_finite(), "a fish further off has a straight line")
+	var side := Player.pier_edge(tip, Vector3(2.2, -2.0, -57.0))
+	var below := Player.pier_edge(tip, Vector3(-0.4, -2.0, -57.0))
+	var end := Player.pier_edge(Vector3(0.2, 3.0, -61.0), Vector3(0.3, -4.0, -62.2))
+	check(is_equal_approx(side.x, Scenery.PIER_HALF + 0.09) and is_equal_approx(side.y, top), "beside the pier it bends over the side")
+	check(is_equal_approx(below.x, -Scenery.PIER_HALF - 0.09), "below the pier it comes out on that side")
+	check(is_equal_approx(end.z, Scenery.PIER_END - 0.1), "and at the end over the end")
+	# No jump when the fish swims from the one into the other.
+	var most := 0.0
+	var was := Vector3.INF
+	for i in 400:
+		var fish := Vector3(9.0 - i * 0.02, -2.0, -57.0)
+		var at := Player.pier_edge(tip, fish)
+		if at.is_finite() and not was.is_finite():
+			most = maxf(most, Geometry3D.get_closest_point_to_segment(at, tip, fish).distance_to(at))
+		was = at
+	check(most < 0.05, "and it bends little by little, %.3f m" % most)
+
+
+## Two friends hold on. Nobody plays them, so they stand where their own computers would put them.
+func _p_row() -> void:
+	for id: int in [2, 3]:
+		var look := Wardrobe.of_animal(["fox", "rabbit"][id - 2])
+		Net.roster[id] = {"name": ["Hazel", "Moss"][id - 2], "color": look.fur, "look": {"character": look, "rod": Rods.FIRST, "charms": [], "paint": ["", ""], "growth": 0}}
+		Net.people[id] = {"token": str(id).sha256_text()}
+	Net.roster_changed.emit()
+	await _on_the_line("moonjaw", 50.0)
+	me().teleport(PIER + Vector3(0, 0, 2.2))
+	var a := me().angler
+	var heavy := world.together.heavy
+	var land := world.together.landing
+	var friends: Array[Player] = [world.players[2], world.players[3]]
+	for p in friends:
+		p.held = "rod"
+		p.global_position = me().global_position + Vector3(0, 0, 1.0 + 0.9 * friends.find(p))
+		p.net_position = p.global_position
+	await wait(0.6)
+	# A rod nobody fishes with stands beside its owner, not in front of a face.
+	var clear := INF
+	for p in friends:
+		var foot := p._rod.global_position
+		var tip := p.rod_tip()
+		var face_ := p.global_position + Vector3.UP * 0.95 + Basis(Vector3.UP, p.yaw) * Vector3.FORWARD * 0.35
+		clear = minf(clear, Geometry3D.get_closest_point_to_segment(face_, foot, tip).distance_to(face_))
+	check(clear > 0.22, "a rod that isn't fishing stays %.2f m off the face behind it" % clear)
+	a.fight.trick.turns = 0
+	a.fight._energy *= 9.0
+	var least := INF
+	var most := 0.0
+	var paws := 0.0
+	var off := 0
+	var fast := 0.0
+	var t := 0.0
+	while t < 12.0 and a.fight != null:
+		var dt := get_physics_process_delta_time()
+		t += dt
+		a.fight._hurt = 0.0
+		face(me().hook)
+		press("reel", me().tension < 0.80)
+		for p in friends:
+			land._held[p.id] = [1, land._clock + 0.5]
+			var at := heavy._place(p, me())
+			if at.is_finite():
+				var was := p.global_position
+				p.global_position = p.global_position.move_toward(at, 3.2 * dt)
+				p.net_position = p.global_position
+				fast = maxf(fast, was.distance_to(at) if t > 3.0 else 0.0)
+			elif t > 1.0:
+				off += 1
+		await get_tree().process_frame
+		if t > 3.0 and heavy.row_of(3) == 1:
+			for i in 2:
+				var front: Player = me() if i == 0 else friends[0]
+				var apart := Vector2(friends[i].global_position.x - front.global_position.x, friends[i].global_position.z - front.global_position.z).length()
+				least = minf(least, apart)
+				most = maxf(most, apart)
+				var c := HeavyPull._body_of(friends[i])
+				for side in 2:
+					paws = maxf(paws, (c._body.global_transform * (c._arms[side].transform * (c.fig.hands[side] * 1.06))).distance_to(HeavyPull.waist(front, side, c)))
+		await get_tree().physics_frame
+	press("reel", false)
+	check(least > 0.98 and most < 1.75, "they stand a body apart, %.2f to %.2f m" % [least, most])
+	check(paws < 0.30, "with their paws on the waist in front, %.2f m off at most" % paws)
+	check(off == 0 and fast < 1.2, "there's always a place for them on the planks, and it never jumps, %.2f m" % fast)
+	heavy.over(1, [2, 3])
+	await wait(0.6)
+	check([1, 2, 3].all(func(id: int) -> bool: return heavy._sat(id) > 0.5), "at the end all three sit down")
+	await wait(2.2)
+	check([1, 2, 3].all(func(id: int) -> bool: return heavy._sat(id) == 0.0), "and get up again")
+	a.cancel()
+	for id: int in [2, 3]:
+		Net.roster.erase(id)
+		Net.people.erase(id)
+	Net.roster_changed.emit()
+	await wait(0.3)
 
 
 ## Pulled along the planks, and never off them.

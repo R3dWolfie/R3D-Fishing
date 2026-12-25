@@ -6,7 +6,11 @@ extends Node
 ## the line takes a turn. Then the post has the fish, and creaks, and you can breathe.
 
 const HEAVY := 30.0                # kilos
-const APART := 0.76                # from one to the next in a row
+const APART := 1.06                # from one to the next in a row: a head is nearly that deep
+const SWINGS := 1.5                # radians a second it comes round when the fish goes over to the other side
+const WAIST := 0.95                # radians from the middle of the back to where a paw lies
+const ARMS := 3.2                  # times as long as they are, or they don't get round anybody who leans back
+const TAILS := 0.42                # a tail with somebody behind it is kept this small
 const GRABS := 1.75                # this close to a post you're going round it
 const TIP := 2.8                   # and this close we say so
 const SAYS := 14.0                 # seconds into a fight, after that you know there's a post
@@ -16,7 +20,7 @@ const PAST := 1.6                  # on a boat there's only room to go past
 const LEAVES := 3.4                # further off and the line comes free
 const HOLDS := 7.0                 # seconds a post is good for
 const AGAIN := 7.0                 # and until the next one
-const FALLS := 1.35                # lying down and getting up again
+const FALLS := 1.7                 # sitting down hard and getting up again
 const EDGE := 0.75                 # nobody is pulled closer than this to where the planks end
 const THICK := [0.165, 0.08, 0.17, 0.05]       # a post of the pier, a lamp, a tree, a twig of the Acorn
 
@@ -36,16 +40,20 @@ var _hinted: FishFight             # the fight in which we said how
 var _hint := false
 var _near := false
 var _leans := {}
-var _fell := {}                    # peer -> when they went over, and 1 for backwards, -1 where that's the sea
+var _fell := {}                    # peer -> when they sat down
+var _ways := {}                    # angler -> which way the row stands
+var _turns := {}                   # peer -> how far round the corner they stood last
+var _gaps := {}                    # two looks -> how far apart they have to stand
+var _curled := {}                  # peer -> how far their tail is out of the way
 var _when := {}                    # host: peer -> when they last tied
 
 
 func _ready() -> void:
-	process_priority = 1             # after whoever moved
+	process_priority = 21            # after whoever moved, and after their bodies: paws go last
 	Net.ended.connect(func(_why: String) -> void:
 		for peer: int in tied.keys():
 			_forget(peer)
-		for list: Dictionary in [_swept, _leans, _fell, _when]:
+		for list: Dictionary in [_swept, _leans, _fell, _when, _curled]:
 			list.clear())
 	Net.left.connect(func(peer: int, _who: String) -> void: _forget(peer))
 
@@ -185,8 +193,27 @@ func row_of(peer: int) -> int:
 	return 0
 
 
-## Away from the fish, flat.
+## Away from the fish, flat. A row can't be on the other side in one moment: it swings round like a tail.
 func _backwards(angler: Player) -> Vector3:
+	return _ways.get(angler.id, _straight(angler))
+
+
+func _swing_round(delta: float) -> void:
+	for id: int in _ways.keys():
+		if not together.landing.helpers.has(id):
+			_ways.erase(id)
+	for id: int in together.landing.helpers:
+		var angler: Player = together.world.players.get(id)
+		if angler == null:
+			continue
+		var to := _straight(angler)
+		if not _ways.has(id):
+			_ways[id] = to
+		var was: Vector3 = _ways[id]
+		_ways[id] = was.rotated(Vector3.UP, clampf(was.signed_angle_to(to, Vector3.UP), -SWINGS * delta, SWINGS * delta))
+
+
+func _straight(angler: Player) -> Vector3:
 	var back := Vector3(angler.global_position.x - angler.hook.x, 0, angler.global_position.z - angler.hook.z)
 	return back.normalized() if back.length_squared() > 0.04 else Basis(Vector3.UP, angler.yaw) * Vector3.BACK
 
@@ -194,6 +221,38 @@ func _backwards(angler: Player) -> Vector3:
 func _floor(at: Vector3, high: float) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, high + 0.7, at.z), Vector3(at.x, high - 0.6, at.z), World.SOLID)
 	return not together.world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+## Belly to back without one being in the other, whoever they are and whatever they have on their heads.
+func _gap(front: Player, back: Player) -> float:
+	var a := _body_of(front)
+	var c := _body_of(back)
+	if a == null or c == null or a.fig == null or c.fig == null:
+		return APART
+	var key := hash([a.look, c.look])
+	if not _gaps.has(key):
+		var lean_ := Vector3(-0.42, 0, 0)
+		var ta := ClosePose.head_place(lean_, Vector3.ZERO)
+		var tc := ClosePose.head_place(lean_, Vector3.ZERO)
+		tc.origin.z += 0.9
+		var heads := 0.9 + ClosePose.room_for(c, tc, a, ta, Vector3.BACK, 0.0)
+		var round_ := (a.fig.girth(0.40).y + c.fig.girth(0.40).y) * ClosePose.SCALE + 0.10
+		_gaps[key] = clampf(maxf(heads, round_) + 0.03, APART, 1.45)
+	return _gaps[key]
+
+
+static func _body_of(p: Player) -> Critter:
+	return p._shadow if p.local else p._critter
+
+
+## Who has whom in front of them.
+func _front_of(p: Player) -> Player:
+	var angler := row_of(p.id)
+	if angler == 0:
+		return null
+	var all: Array = together.landing.helpers.get(angler, [])
+	var i := all.find(p.id)
+	return together.world.players.get(all[i - 1] if i > 0 else angler)
 
 
 ## Where we stand if we hold on: behind the last one, round the corner where the planks end.
@@ -205,12 +264,41 @@ func _place(p: Player, angler: Player) -> Vector3:
 		front = together.world.players[all[i - 1]]
 	if i < 0 or front.boat() != null or p.boat() != null:
 		return Vector3.INF
-	var back := _backwards(angler)
-	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5]:
-		var at := front.global_position + back.rotated(Vector3.UP, turn) * APART
-		if _floor(at, front.global_position.y):
-			return at
-	return Vector3.INF
+	var back := _backwards(angler) * _gap(front, p)
+	var before: Array[Player] = []        # nobody folds back into the row
+	for n in i:
+		var who: Player = angler if n == 0 else together.world.players.get(all[n - 1])
+		if who != null and who != front:
+			before.append(who)
+	# Straight behind if there's room, else as little round the corner as will do, and on the side it was before.
+	var last: float = _turns.get(p.id, 0.0)
+	var best := Vector3.INF
+	var least := INF
+	for step in range(-8, 9):
+		var turn := step * 0.22
+		var worth := absf(turn) + 0.45 * absf(turn - last)
+		if worth >= least:
+			continue
+		var at := front.global_position + back.rotated(Vector3.UP, turn)
+		if _in_a_post(at) or before.any(func(who: Player) -> bool: return who.global_position.distance_to(at) < 0.96) or not _floor(at, front.global_position.y):
+			continue
+		least = worth
+		best = at
+		_turns[p.id] = turn
+	return best
+
+
+## The pier has a post every few steps, along both sides, and two ladders that stick up.
+func _in_a_post(at: Vector3) -> bool:
+	if absf(at.y - Scenery.DECK) > 0.5 or at.z > Scenery.PIER_START or at.z < Scenery.PIER_END - 0.5:
+		return false
+	for ladder: Array in Scenery.LADDERS:
+		if (ladder[0] as Vector2).distance_to(Vector2(at.x, at.z)) < 0.72:
+			return true
+	if absf(at.x) < 0.85:
+		return false
+	var z := fposmod(Scenery.PIER_START - 1.0 - at.z + 3.0, 6.0) - 3.0
+	return absf(at.x) > 1.25 or Vector2(absf(at.x) - (Scenery.PIER_HALF - 0.1), z).length() < 0.80
 
 
 ## Added to where our feet want to go.
@@ -241,21 +329,21 @@ func over(angler: int, row: Array) -> void:
 	var all := row.duplicate()
 	if not together.gestures.fish.has(angler):
 		all.push_front(angler)       # with a fish in the paws one stays on one's feet
-	var back := _backwards(who)
 	for i in all.size():
 		var p: Player = together.world.players.get(all[i])
 		if p != null and p.boat() == null and not p.swimming:
-			_fell[all[i]] = [Clock.now + 0.13 * i, 1.0 if _floor(p.global_position + back * 0.9, p.global_position.y) else -1.0]
+			_fell[all[i]] = Clock.now + 0.16 * i
 
 
-func _tumble(peer: int) -> float:
-	var t := Clock.now - float(_fell.get(peer, [-99.0])[0])
+## How far they have sat down: there with a bump, a while to think about it, and up again.
+func _sat(peer: int) -> float:
+	var t := Clock.now - float(_fell.get(peer, -99.0))
 	if t < 0.0 or t > FALLS:
 		return 0.0
-	return pow(clampf(t / 0.30, 0.0, 1.0), 2.0) * (1.0 - smoothstep(0.80, FALLS, t)) + 0.10 * sin(PI * clampf((t - 0.30) / 0.22, 0.0, 1.0))
+	return pow(clampf(t / 0.24, 0.0, 1.0), 2.0) * (1.0 - smoothstep(FALLS - 0.45, FALLS, t))
 
 
-## The body, after everything else has had its say about it.
+## The body, after everything else has had its say about it. The arms come in _process, later.
 func pose(p: Player, critter: Critter, delta: float) -> void:
 	var angler := row_of(p.id)
 	var first: bool = together.landing.helpers.has(p.id) and p.line == Player.Line.FIGHT
@@ -263,7 +351,8 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 	if angler != 0 or first:
 		var who: Player = together.world.players.get(p.id if first else angler)
 		var tight := who.tension if who != null else 0.4
-		want = 0.24 + 0.40 * tight + 0.20 * together.landing.tug(p.id)
+		# Nobody holds that still.
+		want = 0.20 + 0.34 * tight + 0.18 * together.landing.tug(p.id) + 0.05 * sin(Clock.now * 2.1 + p.id * 1.9) + 0.02 * tight * sin(Clock.now * 23.0 + p.id)
 	elif tied.has(p.id):
 		want = -0.06
 	var lean: float = lerpf(_leans.get(p.id, 0.0), want, 1.0 - exp(-9.0 * delta))
@@ -272,17 +361,83 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 		lean = 0.0
 	else:
 		_leans[p.id] = lean
-	var falls := _tumble(p.id)
-	if lean == 0.0 and falls == 0.0:
+	var sat := _sat(p.id)
+	_tuck(p, critter, first or angler != 0, delta)
+	if lean == 0.0 and sat == 0.0:
 		return
 	var body: Critter = p._shadow if p.local else critter
-	if angler != 0 and together.world.players.has(angler) and p.boat() == null:
-		var back := _backwards(together.world.players[angler])
-		body.global_rotation = Vector3(0, atan2(back.x, back.z), 0)
-	var side: float = _fell[p.id][1] if falls > 0.0 else 1.0
-	body.rotation.x = lean * (1.0 - falls) + 1.30 * falls * side
-	if falls > 0.0:
-		body.position.y += 0.13 * falls
+	var front := _front_of(p)
+	if front != null and p.boat() == null:
+		# At whoever's in front, or their paws miss them where the row has to go round a corner.
+		var back := Vector3(p.global_position.x - front.global_position.x, 0, p.global_position.z - front.global_position.z)
+		if back.length_squared() > 0.04:
+			body.global_rotation = Vector3(0, atan2(back.x, back.z), 0)
+	# All together, or the one behind leans into the one in front.
+	body.rotation.x = lean * (1.0 - sat) + 0.16 * sat * (1.0 - sat) * 4.0
+	body.be_still(0.6)
+	if sat > 0.0:
+		body.sitting = sat > 0.35
+		body.position.y -= 0.20 * sat
+
+
+## With somebody behind us a big tail is kept small.
+func _tuck(p: Player, critter: Critter, held: bool, delta: float) -> void:
+	if held:
+		var angler := row_of(p.id)
+		var all: Array = together.landing.helpers.get(angler if angler != 0 else p.id, [])
+		held = not all.is_empty() and all[-1] != p.id
+	held = held or _sat(p.id) > 0.0
+	var was: float = _curled.get(p.id, 0.0)
+	if not held and was == 0.0:
+		return
+	var now := move_toward(was, 1.0 if held else 0.0, delta * 4.0)
+	if now == 0.0:
+		_curled.erase(p.id)
+	else:
+		_curled[p.id] = now
+	for body: Critter in [critter, p._shadow]:
+		if body != null and body.snug.is_empty():
+			body._tail.scale = Vector3.ONE * lerpf(1.0, TAILS, now)
+
+
+## Paws on the waist of the one in front, a little behind the middle, from both sides.
+func _hold_waists() -> void:
+	for angler: int in together.landing.helpers:
+		for peer: int in together.landing.helpers[angler]:
+			var p: Player = together.world.players.get(peer)
+			var front := _front_of(p) if p != null else null
+			if front == null or p.boat() != null or _body_of(p) == null or _body_of(front) == null:
+				continue
+			var body := _body_of(p)
+			if front.global_position.distance_to(p.global_position) > 2.2:
+				continue
+			var on := clampf(float(_leans.get(peer, 0.0)) / 0.10, 0.0, 1.0) * (1.0 - _sat(peer))
+			for i in 2:
+				ClosePose.arm_to(body, i, waist(front, i, body), on, ARMS)
+
+
+## The place for a paw on somebody's waist, 0 their left and 1 their right. As far round as the
+## arm of whoever holds them reaches, so it always lies on them and never ends in the air.
+static func waist(of: Player, i: int, by: Critter = null) -> Vector3:
+	var far := WAIST
+	if by != null:
+		var from := ClosePose.shoulder(by, i)
+		var reach: float = by.fig.hands[i].length() * 1.06 * (ARMS - 0.05) * by._body.global_basis.get_scale().x
+		if _hip(of, i, far).distance_to(from) > reach:
+			var near := 0.15
+			for n in 6:
+				var mid := (near + far) * 0.5
+				if _hip(of, i, mid).distance_to(from) > reach:
+					far = mid
+				else:
+					near = mid
+			far = near
+	return _hip(of, i, far)
+
+
+static func _hip(of: Player, i: int, round_: float) -> Vector3:
+	var c := _body_of(of)
+	return c._body.global_transform * c.fig.body_at((PI - round_) * (-1.0 if i == 0 else 1.0), lerpf(0.50, 0.36, round_ / WAIST), 0.085)
 
 
 # ------------------------------------------------------------------ the post, for everybody
@@ -379,15 +534,19 @@ func strain_of(peer: int) -> float:
 
 
 func _process(delta: float) -> void:
+	_swing_round(delta)
+	_hold_waists()
 	for peer: int in _fell.keys():
-		var t := Clock.now - float(_fell[peer][0])
+		var t := Clock.now - float(_fell[peer])
 		if t > FALLS + 0.2:
 			_fell.erase(peer)
 		elif t >= 0.22 and t - delta < 0.22 and together.world.players.has(peer):
 			var p: Player = together.world.players[peer]
 			Sfx.play_at("trick_thump", p.global_position, -5.0, randf_range(0.9, 1.25), 22.0)
+			CritterMoods.of(_body_of(p)).laugh(1.3, 0.25)
+			_body_of(p).jolt(1.4)
 			if p.local:
-				p.kick.x += 0.42 * float(_fell[peer][1])
+				p.kick.x += 0.30
 	for peer: int in tied.keys():
 		var p: Player = together.world.players.get(peer)
 		_since[peer] += delta
@@ -424,6 +583,10 @@ func way(p: Player, tip: Vector3, end: Vector3) -> PackedVector3Array:
 		var a := from + side * turns * t
 		out.append(at + Vector3(cos(a) * r, 0.05 - 0.09 * t, sin(a) * r))
 	var last := out[out.size() - 1]
+	var edge := Player.pier_edge(last, end)
+	if edge.is_finite():
+		out.append(edge)
+		last = edge
 	for i in range(1, 11):
 		var t := i / 10.0
 		out.append(last.lerp(end, t) + Vector3(0, sin(PI * t) * 0.02 * sin(Clock.now * 38.0), 0))

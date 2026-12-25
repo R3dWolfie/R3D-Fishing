@@ -159,8 +159,9 @@ static func _own(c: Critter, i: int) -> Basis:
 	return c.own_arm(i)
 
 
-## Turns and stretches an arm until the paw is at a place in the world. `on` blends it in.
-static func arm_to(c: Critter, i: int, to: Vector3, on: float) -> void:
+## Turns and stretches an arm until the paw is at a place in the world. `on` blends it in, and
+## it gets no longer than `most` times what it is.
+static func arm_to(c: Critter, i: int, to: Vector3, on: float, most := 2.6) -> void:
 	var arm := c._arms[i]
 	if on < 0.004:
 		return
@@ -172,7 +173,7 @@ static func arm_to(c: Critter, i: int, to: Vector3, on: float) -> void:
 	var own := _own(c, i)
 	var turn := Quaternion((own * rest).normalized(), way.normalized())
 	var now := Basis(Quaternion.IDENTITY.slerp(turn, on)) * own
-	var long := lerpf(1.0, clampf(way.length() / rest.length(), 0.4, 2.6), on)
+	var long := lerpf(1.0, clampf(way.length() / rest.length(), 0.4, most), on)
 	var fat := lerpf(1.0, clampf(sqrt(long), 0.95, 1.22), on)
 	arm.basis = now * _stretch(rest.normalized(), long, fat)
 

@@ -224,3 +224,26 @@ func line_end(p: Player) -> Vector3:
 		if show is TrickView and show.angler == p:
 			return show.line_end(p.hook)
 	return p.hook
+
+
+## How much somebody big needs the middle of our picture just now, 0 to 1: the rod makes room then.
+func close_up(p: Player) -> float:
+	var into := p.camera.global_transform.affine_inverse()
+	var most := 0.0
+	var mine: FishView = shoal.views.get(p.angler.fish) if p.line == Player.Line.FIGHT else null
+	if mine != null and is_instance_valid(mine):
+		var half := mine.trick.glass_round() - 0.45 if mine.trick != null else mine._size.z * 0.42
+		if mine.trick.sticks_out() if mine.trick != null else mine.position.y + half * 0.5 > Ocean.height(mine.position.x, mine.position.z):
+			most = _fills(into * mine.position, half)
+	for show: Node in shoal.get_children():
+		if show is LegendShow:
+			most = maxf(most, _fills(into * (show as LegendShow)._fish.global_position, (show as LegendShow)._size * 0.45))
+	return most
+
+
+static func _fills(at: Vector3, half: float) -> float:
+	if at.z > -0.6:
+		return 0.0
+	var big := half / -at.z
+	var off := Vector2(at.x, at.y).length() / -at.z
+	return smoothstep(0.07, 0.17, big) * (1.0 - smoothstep(0.55, 1.0, off - big))
