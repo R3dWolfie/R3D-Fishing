@@ -16,6 +16,12 @@ func coop_port(fallback: int) -> int:
 	return override.to_int() if override.is_valid_int() else fallback
 
 
+## Host: what stands here now, for whoever was quick and came in before all of it was built.
+func show_home() -> void:
+	for peer: int in multiplayer.get_peers():
+		world.base.send_to(peer)
+
+
 func me() -> Player:
 	return world.me
 

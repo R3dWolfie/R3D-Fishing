@@ -641,6 +641,7 @@ func _host() -> void:
 		list.append([10 + x * 2, "floor", ROOM + Vector3i(x, 0, 0), 0, Vector3.ZERO, 0.0, {}])
 		list.append([11 + x * 2, "wall", ROOM + Vector3i(x, 0, 0), 3, Vector3.ZERO, 0.0, {}])
 	b.load_state(list)
+	show_home()
 	_by(0, Vector3(3.0, 2.0, 1.0))
 	check(await until(func() -> bool: return world.players.size() == 2, 30.0), "the guest comes")
 	var card := NightCards.KIND + "snow"

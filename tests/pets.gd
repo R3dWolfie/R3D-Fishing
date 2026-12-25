@@ -417,6 +417,7 @@ func _host() -> void:
 	await wait(0.18)
 	_ready_world()
 	world.base.load_state(_home_rows())
+	show_home()
 	_mark("world")
 	check(await until(func() -> bool: return _phase >= 1, 17.0), "guest completes friend interactions")
 	var duck := Vector3i(PetTarget.HOME, 1, 39)

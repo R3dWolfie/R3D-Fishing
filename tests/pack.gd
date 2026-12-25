@@ -345,6 +345,7 @@ func _host() -> void:
 	world.lurker.set_physics_process(false)
 	me().teleport(SPOT + Vector3(-2, 0, 0))
 	world.base.load_state([[1, "chest", Vector3i.ZERO, 0, CHEST_AT, 0.0, {"items": {"plank": 30, "seed_pea": 5}}]])
+	show_home()
 	await wait(0.2)
 	var chest := _chest()
 	check(chest != null, "a chest stands by the pier")

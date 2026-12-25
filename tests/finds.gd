@@ -473,6 +473,7 @@ func _host() -> void:
 		[94, "workbench", Pieces.cell_of(bench), 0, bench, 0.0, {}],
 		[95, "chest", Pieces.cell_of(box), 0, box, 0.0, {"items": {"wood": 3, "rope": 2}}],
 	])
+	show_home()
 	_flag("host_ready")
 	check(await until(func() -> bool: return _flagged("guest_took"), 12.0), "guest made a local pickup")
 	check(not sea.records.has(id), "host removed the shared bottle")

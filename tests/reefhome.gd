@@ -855,6 +855,7 @@ func _host() -> void:
 	open_test_ideas()
 	world.lurker.set_physics_process(false)
 	b.load_state([[1, "big_dome", C, 0, Vector3.ZERO, 0.0, {}], [2, "sea_door", C + Vector3i(0, 0, 1), 1, Vector3.ZERO, 0.0, {}]])
+	show_home()
 	me().teleport(Pieces.center(C) + Vector3(0, 0.1, -1))
 	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "guest joins")
 	var guest: Player = world.players.values().filter(func(p: Player) -> bool: return not p.local)[0]

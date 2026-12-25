@@ -376,6 +376,7 @@ func _pair() -> void:
 		Net.set_rule("free_ideas", true)
 		check(await until(func() -> bool: return world.players.size() == 2, 60.0), "the guest comes")
 		b.load_state([])
+		show_home()
 		await wait(1.0)
 		Save.pack = {}
 		# The guest builds a floor and a wall. We look at the same wall and both take it down.

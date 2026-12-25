@@ -347,6 +347,7 @@ func _host() -> void:
 	var house := AnimalHome.fresh(BeeHouse.KIND)
 	house.combs = [1]
 	b.load_state([row(1, "bee_hive", SKEP, hive), row(2, BeeHouse.KIND, HOUSE, house)])
+	show_home()
 	animals.set_physics_process(false)
 	check(await until(func() -> bool: return world.players.size() == 2, 12.0), "guest joins the bee world")
 	if world.players.size() != 2:

@@ -58,6 +58,7 @@ func _home_and_sea() -> void:
 			fixture.put("floor", Vector3i(1 + x, 0, -15 + z))
 	fixture.prop("campfire", Vector3(9.0, 1.3, -38.0))
 	world.base.load_state(fixture.rows)
+	show_home()
 	world.neighbours.rooms.index()
 	if _role == "host":
 		_mark("ready")

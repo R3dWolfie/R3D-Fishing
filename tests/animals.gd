@@ -386,6 +386,7 @@ func _host() -> void:
 	var hive := AnimalHome.fresh("bee_hive")
 	hive.combs = [2, 0]
 	b.load_state([_row(1, "duck_house", HOUSE, larder), _row(2, "otter_den", DEN), _row(3, "bee_hive", HIVE, hive)])
+	show_home()
 	animals.set_physics_process(false)
 	check(await until(func() -> bool: return world.players.size() == 2, 12.0), "guest joins the animal world")
 	if world.players.size() != 2:

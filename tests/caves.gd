@@ -364,10 +364,8 @@ func _long_dark() -> void:
 
 func _cave_life() -> void:
 	var f := world.shoal.fish.values().filter(func(x: Shoal.Fish) -> bool: return x.species == 6)
-	var out := 0
-	for x: Shoal.Fish in f:
-		out += int(not world.caves.is_inside(x.pos))
-	check(f.size() >= 12 and out == 0, "%d blind loaches, all in caves" % f.size())
+	var out: Array = f.filter(func(x: Shoal.Fish) -> bool: return not world.caves.is_inside(x.pos)).map(func(x: Shoal.Fish) -> Vector3: return x.pos)
+	check(f.size() >= 12 and out.is_empty(), "%d blind loaches, all in caves %s" % [f.size(), out if not out.is_empty() else ""])
 	check(not world.shoal.wants(6, 10.0, false, false) and world.shoal.wants(6, 10.0, false, true) and not world.shoal.wants(2, 15.0, false, true), "they only bite in caves, and others don't")
 	# Fish the pool in the first hall.
 	Save.line_level = 1

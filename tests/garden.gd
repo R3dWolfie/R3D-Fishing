@@ -406,6 +406,7 @@ func _host() -> void:
 	await wait(0.3)
 	world.lurker.set_physics_process(false)
 	b.load_state([row(1, "planter", BED, {"crop": "potato", "grown": 1.0, "water": 200.0})])
+	show_home()
 	var p: Base.Piece = b.pieces[1]
 	await _look(p)
 	check(await until(func() -> bool: return world.players.size() == 2, 40.0), "guest joins the garden")
