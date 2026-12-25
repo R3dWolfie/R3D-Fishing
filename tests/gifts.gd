@@ -308,6 +308,7 @@ func _opening() -> void:
 	await wait(0.2)
 	check(Save.count("plush") == 1 and not b.pieces.has(p.id), "holding E opens it")
 	# And one that isn't.
+	me().rest_paws()                              # not the plush in them, a click would put that down
 	p = _put(Present.KIND, PIER + Vector3(0, -0.05, -1.5), PI, {"present": _wrapped("plush", 1, "Hazel"), "for": moss, "for_name": "Moss", "by": "Hazel".sha256_text(), "by_name": "Hazel"})
 	await _prompt("For Moss, from Hazel")
 	await _hold("interact", 1.4)
@@ -848,7 +849,10 @@ func _presents_on(ship: Ship, feet: Vector3, spot: Vector3) -> void:
 	for saved: Dictionary in state:
 		if saved.id == ship.id:
 			other.load_rows(saved.rooms)
-	check(other.rooms.has(room.id) and other.rooms[room.id].row() == row, "%s: it's in the save as it stands here" % where)
+	var there: Array = other.rooms[room.id].row() if other.rooms.has(room.id) else []
+	if there.size() > 4 and is_equal_approx(there[4], row[4]):
+		there[4] = row[4]                                       # the way it looks is written with 15 digits
+	check(there == row, "%s: it's in the save as it stands here" % where)
 	other._root.get_parent().free()
 	await tap("interact")
 	check(await until(func() -> bool: return Save.count(mine) == 1, 2.0) and _rooms(ship, Present.KIND).is_empty() and g.parcels.is_empty(), "%s: E takes it back, once" % where)

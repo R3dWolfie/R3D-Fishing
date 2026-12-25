@@ -369,7 +369,7 @@ func hands(h: Hands, p: Base.Piece) -> void:
 			h.prompt += "\nCloser to the pass it fetches them by itself"
 	if not dish.is_empty():
 		var free := nearest(p, hit, 9.0, 0)
-		h.keys = "LMB  Send %s round" % Cookbook.name_of(put).to_lower() if free >= 0 else "Every nutshell has a plate"
+		h.keys = ("LMB  Send %s round" if tray.is_empty() else "LMB  Put back %s") % Cookbook.name_of(put).to_lower() if free >= 0 else "Every nutshell has a plate"
 		if free >= 0 and Controls.tapped("reel"):
 			cafe.world.base.kitchen.exchange(p, "serve", LANE, put, free)
 			if not tray.is_empty():

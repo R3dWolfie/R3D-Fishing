@@ -306,7 +306,7 @@ func _take_down() -> void:
 	check(b.take_down(p.id).is_empty(), "X takes the greenhouse down")
 	check(await until(func() -> bool: return _house() == null, 2.0), "it is gone")
 	await wait(0.2)
-	check(Save.count("plank") == planks + 6 and Save.count("glass") == glass + 10, "all the materials come back")
+	check(Save.count(PieceItems.id(Greenhouse.KIND)) == 1 if Controls.block() else Save.count("plank") == planks + 6 and Save.count("glass") == glass + 10, "all of it comes back")
 	check(Save.count(Smores.BEANS) >= beans + 2 and Save.count("seed_tomato") >= tomato_seeds + 1 and Save.count("seed_pea") >= 1, "ripe plants come back as a harvest, young ones as seeds (%d beans)" % (Save.count(Smores.BEANS) - beans))
 
 

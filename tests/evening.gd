@@ -55,7 +55,8 @@ func _titles() -> Array:
 		out.append(["Workbench", true])
 		for n: Node in hud.panels.find_children("*", "Button", true, false):
 			if n.has_meta("makes"):
-				out.append([Items.name_of(n.get_meta("makes")), String(n.get_meta("locked")).is_empty()])
+				var makes: String = n.get_meta("makes")
+				out.append([makes if makes.begins_with("rod:") else Items.name_of(makes), String(n.get_meta("locked")).is_empty()])
 		return out
 	for n: Node in hud.panels.find_children("*", "Label", true, false):
 		var words: String = n.text

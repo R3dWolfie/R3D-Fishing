@@ -238,6 +238,8 @@ func _newcomer() -> void:
 			await wait(0.3)
 		else:
 			await _number(crop)
+			me().pitch = 0.3                          # off the bed: the new keys would open its seeds
+			await wait(0.2)
 		await _key("reel")
 		check(Save.food > had, "and a click eats it (%d to %d)" % [had, Save.food])
 		check(keys == (6 if crop == "noodle_kelp" else 5), "from a seed to eating %s: %d presses, no window" % ["the first bowl of noodles" if crop == "noodle_kelp" else "the first sea grapes", keys])

@@ -124,7 +124,7 @@ if [ "$name" = pack ]; then
 	fi
 	for role in $roles; do
 		echo "== pack, $role"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done
 	exit "$bad"
@@ -153,7 +153,7 @@ if [ "$name" = cafe ]; then
 	fi
 	for log in $logs; do
 		echo "== cafe, $log"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$log.log" | grep -vE 'still in use|leaked'
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$log.log" | grep -vE 'still in use|leaked'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
 	done
 	exit "$bad"
@@ -182,7 +182,7 @@ if [ "$name" = stock ]; then
 	fi
 	for log in $logs; do
 		echo "== stock, $log"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$log.log" | grep -vE 'still in use|leaked'
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$log.log" | grep -vE 'still in use|leaked'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
 	done
 	exit "$bad"
@@ -234,7 +234,7 @@ if [ "$name" = afloat ]; then
 	fi
 	for log in $logs; do
 		echo "== afloat, $log"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
 	done
 	exit "$bad"
@@ -332,7 +332,7 @@ if [ "$name" = scoop ]; then
 	fi
 	for log in $logs; do
 		echo "== scoop, $log"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
 	done
 	exit "$bad"
@@ -418,7 +418,7 @@ if [ "$name" = snug ]; then
 	fi
 	for log in $logs; do
 		echo "== snug, $log"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
 	done
 	exit "$bad"
@@ -606,7 +606,7 @@ if [ "$name" = from_012 ] || [ "$name" = from_013 ] || [ "$name" = from_015 ] ||
 	if [ "$name" = from_015 ]; then unset R3D_KEYS; fi          # the first start after an update decides about the keys itself
 	cp tests/"$from"/* "$tmp"/
 	timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/"$name".tscn -- --save="$tmp/s.json" >"$tmp/log" 2>&1
-	grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|SHADER ERROR| )' "$tmp/log" | grep -v 'at: '
+	grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR| )' "$tmp/log" | grep -v 'at: '
 	if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/log" || ! grep -q '^RESULT ok' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
@@ -880,7 +880,7 @@ if [ "$name" = fixes ]; then
 	wait "$host" || bad=1
 	for role in solo profile_host profile_guest; do
 		echo "== fixes, $role"
-		grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR)' "$tmp/$role.log"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR)' "$tmp/$role.log"
 		if grep -qE '^(FAIL|SCRIPT ERROR)' "$tmp/$role.log"; then bad=1; fi
 	done
 	mkdir "$tmp/server"
@@ -909,7 +909,7 @@ if [ "$name" = garden ]; then
 		wait "$host" || bad=1
 		for role in host guest; do
 			echo "== garden, $role"
-			grep -E '^(PASS|FAIL|RESULT|SCRIPT ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+			grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
 		done
 	else
 		timeout ${LIMIT:-120} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . --fixed-fps 60 res://tests/garden.tscn -- --save="$tmp/solo.json" "$@" >"$tmp/solo.log" 2>&1 || bad=1

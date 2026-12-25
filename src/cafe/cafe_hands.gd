@@ -461,7 +461,7 @@ func _pass(h: Hands, p: Base.Piece) -> void:
 		if CafePass.spot_for(p, cut, Cafe.my_key()) < 0 and int(row.get("n", 0)) <= 0:
 			h.prompt = "The pass is full"
 		else:
-			h.keys = "LMB  Put %s on the pass" % Cookbook.name_of(put).to_lower()
+			h.keys = ("LMB  Put %s on the pass" if tray.is_empty() else "LMB  Put back %s") % Cookbook.name_of(put).to_lower()
 			if h.prompt.is_empty():
 				h.prompt = h.keys
 				h.keys = ""

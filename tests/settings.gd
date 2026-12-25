@@ -144,6 +144,8 @@ func _new_set() -> void:
 		["LMB  Put out honey, $4 each    E  Take $12", "", "", false, "reel", "", "interact", "", "", ""],
 		["Tomato, ripe    E  Pick\nHold E  Whole bed", "LMB  Water", "", false, "reel", "", "interact", "", "", ""],
 		["Tomato, ripe    E  Pick", "", "", false, "interact", "", "interact", "", "", ""],
+		["E  Take crab cakes", "LMB  Put back crab cakes", "", false, "interact", "", "reel", "", "", ""],
+		["LMB  Put back crab cakes", "", "", false, "", "", "reel", "", "", ""],
 		["HIT  Chop", "", "", false, "reel", "", "hit", "", "", ""],
 		["E  Change the price    RMB  Name it", "R  Make it today's special    X  Wipe it off", "", false, "interact", "", "hit", "take_down", "turn", "pick_piece"],
 		["E  Sit on the edge", "LMB  Cast    RMB  Rods", "LMB  Cast    RMB  Rods", false, "reel", "interact", "hit", "", "pick_piece", ""],

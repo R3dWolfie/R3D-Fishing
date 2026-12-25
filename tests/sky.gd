@@ -301,7 +301,7 @@ func _fly() -> void:
 	if not await _build():
 		return
 	me().teleport(ship.global_position + Vector3(2.6, 1.0, 1.2))
-	await wait(0.3)
+	await wait(1.0)                              # down on our feet first
 	face(ship.global_position + Vector3.UP * 0.6)
 	await wait(0.15)
 	check(me().hands.prompt.begins_with("E  Climb into Dandelion"), "looking at it offers to climb in (%s)" % me().hands.prompt)
@@ -518,7 +518,8 @@ func _over_the_side() -> void:
 	check(ship.global_position.y > before + 0.8 and ship.global_position.y < before + 5.0, "and lighter by one the balloon hops up %.1f m" % (ship.global_position.y - before))
 	check(await until(func() -> bool: return world.aloft._falls.is_empty(), 10.0), "it lands")
 	for i in 7:
-		await tap("interact")
+		if ship.bags > 0 or not Controls.block():    # there the same click would cast
+			await tap("interact")
 		await wait(0.6)
 	check(ship.bags == 0 and me().hands.prompt.begins_with("The sandbags are gone"), "six and no more (%s)" % me().hands.prompt)
 	# Off we hop.

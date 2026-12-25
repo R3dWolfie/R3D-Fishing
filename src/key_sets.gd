@@ -13,6 +13,7 @@ extends RefCounted
 ## - what you hold goes into what you look at (feed, add, put in): that comes first
 ## - but a chest, a machine or anything else with a window opens first
 ## - "E  Take ..." beside something to put in goes to the left button: right puts in, left takes out
+## - what only goes back where it came from is the left button's too, so filling a tray never empties it
 ## - the other one gets Shift and the right button, and the line says so
 
 const SETS := [["Block game", "block"], ["Classic", "classic"]]
@@ -50,6 +51,8 @@ const TAKES := ["Take ", "Pick", "Slide", "Scoop", "Clear ", "Harvest", "Cut", "
 const HELD := ["Take ", "Pour", "Wipe", "Bring in"]
 ## Words after E that only want to be there when nothing better is: with a rod in the paw a click at the edge of a pier casts.
 const LAST := ["Sit on the edge"]
+## Words after LMB that undo what E does there.
+const RETURNS := ["Put back"]
 const APART := "Take away"       # the whole piece you look at, see TakeApart
 const HOLD := 0.35
 
@@ -111,7 +114,8 @@ static func plan(prompt: String, keys := "", own := "", opens := false, firm := 
 	var out_left := false
 	if said.has("E"):
 		line.append("E")
-	if said.has("LMB"):
+	var returns: bool = said.has("LMB") and _starts(said.LMB[0], RETURNS)
+	if said.has("LMB") and not returns:
 		if said.has("E") and said.LMB[1] and not opens:
 			if _starts(said.E[0], TAKES):
 				line = ["LMB"]
@@ -145,6 +149,12 @@ static func plan(prompt: String, keys := "", own := "", opens := false, firm := 
 		out.hit = "lift"
 		out.says["LIFT"] = ["hit", ""]
 		out.piece = false
+	if returns:
+		if line.is_empty():
+			out.use = ""                     # nothing left to take: one click too many does nothing
+		out.hit = "reel"
+		out.piece = false
+		out.says["LMB"] = ["hit", ""]
 	if out_left:
 		out.hit = "interact"
 		out.piece = false

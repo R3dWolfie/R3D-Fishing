@@ -355,9 +355,10 @@ func _animal() -> void:
 	await tap("reel")
 	await wait(0.3)
 	check(row.nose and Save.count("carrot") == 1 and is_equal_approx(Save.food, Save.food), "it has a nose now, and one carrot is gone")
-	await tap("reel")
+	if "LMB" in me().hands.prompt or not Controls.block():       # there the same click would lend it the scarf now
+		await tap("reel")
 	await wait(0.2)
-	check(Save.count("carrot") == 1, "a second one stays in the pack")
+	check(Save.count("carrot") == 1 and not "carrot" in me().hands.prompt, "a second one stays in the pack")
 	me().hold_item("wood")
 	await wait(0.2)
 	await tap("reel")
@@ -751,7 +752,8 @@ func _sauna() -> void:
 		await wait(0.4)
 	check(Sauna.burns_for(p.data) > 230.0 and Save.count("wood") == 9, "three logs burn for %d s" % roundi(Sauna.burns_for(p.data)))
 	for n in 5:
-		await tap("reel")
+		if "LMB" in me().hands.prompt or not Controls.block():   # there the same click sits down once it's full
+			await tap("reel")
 		await wait(0.4)
 	check(Save.count("wood") == 6 and "The stove is full" in me().hands.prompt, "and when it's full it takes no more, %d logs left" % Save.count("wood"))
 	# Water on cold stones does nothing.

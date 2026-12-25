@@ -232,8 +232,12 @@ func _remove_piece(p: Base.Piece) -> void:
 	var has_solid := not p.node.find_children("*", "CollisionShape3D", true, false).is_empty()
 	var has_model := Pieces.sample(p.kind).get_surface_count() == 1
 	var expected := Save.pack.duplicate()
-	for item in Pieces.LIST[p.kind].cost:
-		expected[item] = expected.get(item, 0) + Pieces.LIST[p.kind].cost[item]
+	if Controls.block() and PieceItems.fits(p.kind):            # there the piece itself comes back
+		var whole := PieceItems.id(PieceItems.one_of(p.kind))
+		expected[whole] = expected.get(whole, 0) + 1
+	else:
+		for item in Pieces.LIST[p.kind].cost:
+			expected[item] = expected.get(item, 0) + Pieces.LIST[p.kind].cost[item]
 	me().teleport(p.node.global_position + Vector3(0, 0.13, 1.8))
 	var why := b.take_down(p.id)
 	await get_tree().physics_frame
