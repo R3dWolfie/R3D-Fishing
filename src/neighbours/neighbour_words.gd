@@ -269,7 +269,7 @@ const LINES := {
 		"stove": ["I brought nothing home. Is there enough for me?", "Is that fish? Who caught it? How big was it, then?"],
 		"otter_den": ["The otter's caught nine. It hasn't even got a rod. It's not proper fishing.", "I asked the otter what bait it uses. It bit me."],
 		"work": ["Don't pull yet. Not yet. You should have pulled.", "I keep the big worms for Sundays."],
-		"idle": ["It was this long. My arms aren't long enough. Give me yours.", "I know a good spot. I'm not saying where. It's under the lamp."],
+		"idle": ["It was this long. My arms aren't long enough. Give me yours.", "I know a good spot. I'm not saying where. It's under the lamp.", "I had the Mayor on for an hour. Then I ran out of cake."],
 		"thanks": ["That's good of you. I'd give you a fish. I had one just now.", "Thank you. I'll keep it with the lures. I'll keep it with the lunch."],
 	},
 	"wisp": {

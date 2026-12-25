@@ -274,6 +274,14 @@ func _taken(id: int, photo: String, peers: Array) -> void:
 	together.told.emit("Press E at a picture frame to hang it up")
 
 
+## A picture somebody else took of us: src/fish/legends.gd.
+func give(photo: String) -> void:
+	keep(photo)
+	Save.tally_up("pictures")
+	_show_card(photo)
+	together.told.emit("Press E at a picture frame to hang it up")
+
+
 static func keep(photo: String) -> void:
 	if unpack(photo).is_empty():
 		return
@@ -415,6 +423,8 @@ static func caption(photo: Dictionary) -> String:
 	if photo.has("for"):
 		return "%s, day %d" % [photo["for"], int(photo.get("day", 1))]
 	var names: Array = photo.get("who", []).map(func(w: Dictionary) -> String: return w.name)
+	if photo.has("old"):
+		names.append(Legends.title_of(Legends.ORDER[int(photo.old) - 1]))
 	var line: String = names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + str(names[-1])
 	return "%s, day %d" % [line, int(photo.get("day", 1))]
 
@@ -444,6 +454,8 @@ static func tidy(raw: Variant) -> Dictionary:
 		"season": int(_number(raw.get("season"), 0, 3, 1.0)), "back": int(_number(raw.get("back"), 0, 2, 1.0))}
 	if not title_.is_empty():
 		out["for"] = title_
+	if raw.get("old") is int or raw.get("old") is float:
+		out["old"] = int(_number(raw.old, 1, Legends.ORDER.size(), 1.0))
 	return out
 
 

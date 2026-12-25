@@ -17,6 +17,7 @@ var world: World
 var hand_over := HandOver.new()
 var gestures := Gestures.new()
 var landing := LandingHelp.new()
+var heavy := HeavyPull.new()        # the row that makes, and the line round a post
 var signs := BusySigns.new()
 var pictures := PictureBox.new()
 var sweet := Sweet.new()           # paw in paw, a kiss, a dance: two people who are fond of each other
@@ -38,6 +39,7 @@ func _ready() -> void:
 	hand_over.name = "HandOver"
 	gestures.name = "Gestures"
 	landing.name = "Landing"
+	heavy.name = "Heavy"
 	signs.name = "Signs"
 	pictures.name = "Pictures"
 	sweet.name = "Sweet"
@@ -47,7 +49,7 @@ func _ready() -> void:
 	carvings.name = "Carvings"
 	lanterns.name = "Lanterns"
 	gifts.name = "Gifts"
-	for part: Node in [hand_over, gestures, landing, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns, gifts]:
+	for part: Node in [hand_over, gestures, landing, heavy, signs, pictures, sweet, snug, pairs, notes, carvings, lanterns, gifts]:
 		part.set("together", self)
 		add_child(part)
 
@@ -78,6 +80,7 @@ func send_to(peer: int) -> void:
 	hand_over.send_to(peer)
 	gestures.send_to(peer)
 	landing.send_to(peer)
+	heavy.send_to(peer)
 	snug.send_to(peer)
 	sweet.send_to(peer)
 	pairs.send_to(peer)
@@ -294,6 +297,7 @@ func draw(p: Player, critter: Critter, delta: float) -> bool:
 	if Net.dedicated:
 		return false
 	gestures.pose(p, critter, delta)
+	heavy.pose(p, critter, delta)
 	gifts.pose(p)
 	var full := hand_over.draw(p, critter, delta) or gestures.full(p.id) or sweet.full(p)
 	if full:

@@ -33,6 +33,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 		NeighbourPeople.trim(named, c, fig, kits)
 		BeeWear.trim(named, c, fig, kits, look)
 		CoupleLooks.trim(named, c, fig, kits)
+		LegendLooks.trim(named, c, fig, kits)
 
 
 ## Cloth around the body between two heights, `out` away from it, wider below with `flare`.

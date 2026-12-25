@@ -9,6 +9,8 @@ const POT_BAIT := ["sprat", "lampion"]        # FindData.is_small_fish
 ## Where to look, and anything that matters on the hook.
 static func where(world: World, i: int) -> String:
 	var s := FishDB.get_species(i)
+	if s.has("legend"):
+		return Legends.log_line(i)
 	var text := "%d to %d m" % [s.depth.x, s.depth.y]
 	if s.get("cave", false):
 		text = "Only in the caves under the sea"

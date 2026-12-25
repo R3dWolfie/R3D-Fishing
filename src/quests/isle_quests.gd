@@ -281,6 +281,9 @@ func _line(peer: int, isle: int, caught: String) -> String:
 	if seen.get(topic, 0) != today:
 		seen[topic] = today
 		return IsleBanter.contest_line(isle, isles.world.contest.card)
+	var old := isles.world.shoal.legends.rumour(peer, isle, seen)
+	if old:
+		return old
 	var count: int = seen.get(isle, int(Clock.day() + isle * 7) % 34)
 	seen[isle] = count + 1
 	var lines: Array = IsleBanter.LINES[isle]

@@ -1006,6 +1006,7 @@ func _swim(move: Vector2, sunk: float, delta: float) -> void:
 
 func _walk(move: Vector2, delta: float) -> void:
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * (RUN if can_rush() else WALK) * speed_up() * Save.gear_value("boots") * 0.01
+	wish = world.together.heavy.steer(self, wish)
 	var grip := 12.0 if is_on_floor() else 3.0
 	var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish, 1.0 - exp(-grip * delta))
 	velocity.x = flat.x
@@ -1555,7 +1556,8 @@ func _draw_line() -> void:
 		_wake.visible = false
 	if not out:
 		return
-	_hook_node.global_position = hook
+	var end := world.shoal.tricks.line_end(self) if line == Line.FIGHT else hook
+	_hook_node.global_position = end
 	var bait := angler.cast_bait if local else fishing_bait
 	var shown := -1 if bait == 0 and glow_bait else bait      # glow bait looks like glow bait
 	if shown != _shown_bait:
@@ -1579,11 +1581,14 @@ func _draw_line() -> void:
 	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	if line == Line.FIGHT:
 		var slack := 1.0 - smoothstep(0.12, 0.52, tension)
-		var sag := minf(1.8, tip.distance_to(hook) * 0.065) * slack
-		for i in 13:
+		var sag := minf(1.8, tip.distance_to(end) * 0.065) * slack
+		var round_ := world.together.heavy.way(self, tip, end)
+		for at in round_:
+			_line_mesh.surface_add_vertex(at)
+		for i in 13 if round_.is_empty() else 0:
 			var t := i / 12.0
 			var twitch := sin(Clock.now * 18.0 - t * 23.0) * tension * 0.034
-			_line_mesh.surface_add_vertex(tip.lerp(hook, t) + Vector3(twitch, -sag, 0) * sin(PI * t))
+			_line_mesh.surface_add_vertex(tip.lerp(end, t) + Vector3(twitch, -sag, 0) * sin(PI * t))
 		if _wake != null:
 			var window: Array = world.shoal.landings.get(id, [])
 			var ready: bool = angler.can_scoop() if local else not window.is_empty() and Clock.now <= window[1]

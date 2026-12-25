@@ -185,7 +185,9 @@ static func _build(species: int, rough := false) -> ArrayMesh:
 		return ModModel.build(s.model)
 	var kit := FishKit.new()
 	kit.rough = rough
-	if s.has("isle"):
+	if s.has("legend"):
+		LegendLooks.shape(kit, s)
+	elif s.has("isle"):
 		IsleFish.shape(kit, s)
 	elif s.has("zone"):
 		DeepFish.shape(kit, s)

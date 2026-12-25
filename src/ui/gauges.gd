@@ -125,7 +125,10 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 	if a.can_scoop():
 		keys = Controls.say("E  Scoop    LMB  Scoop")
 	_text(at + Vector2(-230, 43), keys, 19, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 460)
-	if Settings.now.tips and Save.tally.get("caught", 0) < 4 and fight.mode != 0 and not a.can_scoop():
+	var trick := a.trick_words()
+	if trick:
+		_text(at + Vector2(-230, -22), trick, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 460)
+	elif Settings.now.tips and (fight.trick == null or fight.trick.stage == FishTrick.Stage.OFF) and Save.tally.get("caught", 0) < 4 and fight.mode != 0 and not a.can_scoop():
 		var tip := "Lift, then reel as you lower the rod"
 		if fight.tension > 0.70:
 			tip = "Give it line when the rod bends hard"

@@ -162,6 +162,8 @@ func _ready() -> void:
 		Save.add_fish(species, weight)
 		Sfx.play("jingle", -10.0, 1.3)
 		note("Landed in two halves, so now you have two of them", 4.0))
+	world.shoal.came_along.connect(func(species: int, many: int) -> void:
+		note("%s friend%s came along" % ["One" if many == 1 else ["Two", "Three", "Four"][many - 2], "" if many == 1 else "s"], 3.0))
 	world.shoal.stolen_from_me.connect(func() -> void: note(Lurker.name_first() + (" took it" if Rules.on("scary") else " took the fish and left you a present"), 4.5))
 	world.shoal.followed.connect(func() -> void:
 		if Rules.on("scary"):
@@ -465,6 +467,7 @@ func _process(delta: float) -> void:
 		if _card_left <= 0.0:
 			_card.queue_free()
 			_card = null
+	_build_hint.modulate.a = 1.0 if _card == null else 0.0      # the catch lies where the keys are
 	_feed.offset_top = 60.0 if Settings.now.compass else 18.0       # a long line ran over the marks of the compass
 	SpeechBubble.taken = _corners() if visible else ([] as Array[Rect2])
 	_prompts()

@@ -10,6 +10,42 @@ What you land you hold up for a moment before it goes in the box. It wriggles an
 
 **Settings → Game → Fishing** has Relaxed, Normal and Tricky. In Relaxed, left mouse can reel and scoop on its own. **Tap to reel** under Comfort lets a click start winding and a second click stop it.
 
+## Every kind has its own trick
+
+Each fish does one thing on the line that no other does, once or twice in a fight. You see it coming, and the answer is something your hands do already: reel, roll the wheel, lift, look aside or wait. A line of help says which, the first three times with each kind. **Settings → Game → Tips** switches that off too.
+
+| On the line | What it does | What helps |
+|---|---|---|
+| Puddle Sprat | Its friends hang on behind it, each with the tail of the next in its mouth | Slow and steady brings in all of them |
+| Butterbelly | Blows itself up and floats off into the air | Let line out until the air is gone |
+| Grumpfish | Sits down with its back to you | Tug, tug, tug. It comes up to tell you what it thinks of that |
+| Noodle Eel | Ties a knot in your line | Look the way it goes round and the knot comes undone |
+| Lantern Gob | Puts its light out | Wait for the tug, then lift |
+| Moonjaw | Jumps right over your head | Turn round with it |
+| Blind Loach | Hides in a hole and listens | Do nothing until it looks out |
+| Twain | Goes left and goes right | Look down the middle until it's one fish again |
+| Nightbloom | Opens like an umbrella, and that pulls | Reel only while it's shut |
+| Prismit | Is suddenly there three times | Look at the one that glitters |
+| Beadle | Rolls itself up and rolls away | Let it roll, then reel |
+| Lampion | Comes straight at you | Wind, quickly |
+| Echo | Does what you did two seconds ago | Do nothing |
+
+Done well it costs the fish a good part of its breath. Done wrong it's still on the line, a bit less tired. In Relaxed the tricks are softer and most of them pass by themselves. Friends on the pier and in boats see all of it.
+
+## Six old ones
+
+There are six fish of which there is only one each. Every one has a place, an hour and one thing it wants on the hook, or on your head. Somebody on the islands has seen it and will tell you, and has one thing about it wrong. The last six lines of the fish log say who to ask.
+
+Food can go on a hook for them: hold the rod, open **Bait** with right mouse, and what you have in the pack is on the last cards. It's eaten when they bite.
+
+When one is landed everybody nearby gets a look at it and is in the picture. Then it goes home. It leaves something to wear that nobody sells, and its name in your log. A few days later it's back, and it knows you. If one gets away nothing is lost: it comes again on its next day.
+
+## A fish for several pairs of paws
+
+Over 30 kilos a fish pulls you along the planks. Friends who look at you and hold **E** hold on, up to three, one behind the other. **Left mouse** heaves, best while the line isn't hot, and two heaves at the same moment count for more. When it's landed, or gone, everybody falls over.
+
+Alone, walk round a post with the line: one of the pier, its lamp, a tree on the shore, a lamp or cable post of your own, or the twigs that hold up the Acorn's sail when you stand on board. The post has the fish then, for about seven seconds. It gets tired out there while you breathe, and the post creaks more and more until the line slips off.
+
 ## The hook glass
 
 A glass float hangs at the right side of the screen while your line is in the water. It shows what is around your hook: the bait turning, the light from above, the sea floor, and the fish. It opens by itself when the hook goes under and closes when the line is in. Everybody has it from the first cast.
@@ -57,6 +93,6 @@ Open **Ideas → Gear** at the shop for Tackle, Diving and Life upgrades. Flippe
 
 Make reusable lures at a workbench, lathe or printer. With the rod in hand and the line in, open **Bait** with right mouse. The cards show the fish, depths or times each lure favours. Lures can be used with glow bait.
 
-Fish mods can supply a `stamina` multiplier and a `habits` list. The moves are `rest`, `run`, `left`, `right`, `dive`, `sulk`, `circle`, `shake` and `jump`. Repeating a move in the list makes it more likely. Fish also use their existing strength, speed and weight.
+Fish mods can supply a `stamina` multiplier and a `habits` list. The moves are `rest`, `run`, `left`, `right`, `dive`, `sulk`, `circle`, `shake` and `jump`. Repeating a move in the list makes it more likely. `trick` gives a fish the trick of another, by its id: `"trick": "butterbelly"`. Fish also use their existing strength, speed and weight.
 
 [Pictures from the pier and shop](tackle/)

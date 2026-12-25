@@ -112,10 +112,26 @@ func play_fish(still_on: Callable, scoop := true, limit := 195.0, tap_reel := fa
 	var drag_wait := false
 	var scoop_wait := false
 	var left := limit
+	var hands := TrickPlayer.new()
 	while a.state == Angler.State.FIGHT and still_on.call() and left > 0.0:
 		var fight := a.fight
 		var dt := get_physics_process_delta_time()
 		left -= dt
+		var does := hands.answer(fight, dt) if fight.move < FishFight.Move.LAST_RUN else {}
+		if not does.is_empty():
+			if not does.has("still"):
+				face(me().hook)
+				me().yaw -= float(does.get("look", 0.0))
+			press("pick_piece", does.get("lift", false) and fight.mode != 0)
+			var wind: bool = does.get("reel", true) or fight.mode == 0
+			press("reel", wind if not tap_reel else not Input.is_action_pressed("reel") and wind != a._tapped_on)
+			var want: int = does.get("drag", a.drag)
+			press("line_down", not drag_wait and a.drag > want and fight.mode != 0)
+			press("line_up", not drag_wait and a.drag < want and fight.mode != 0)
+			drag_wait = not drag_wait
+			await get_tree().physics_frame
+			tapped = a._tapped_on
+			continue
 		face(me().hook)
 		if fight.mode != 0 and fight.move < FishFight.Move.LAST_RUN:
 			var left_aim := Basis(Vector3.UP, me().yaw + 0.68) * Vector3.FORWARD

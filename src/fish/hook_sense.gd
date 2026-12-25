@@ -16,6 +16,7 @@ var pal: FishView                # the one worth looking at
 var feel := Feel.QUIET
 var words := ""
 var way := 0                     # 1 when more fish live further down, -1 further up
+var aside := 0.0                 # 1 when there's something to look at on the right, -1 on the left
 var _was := {}                   # fish -> how far from the hook at the last look
 var _closing := {}               # fish -> how fast it comes nearer, evened out
 var _left := 0.0
@@ -48,10 +49,12 @@ func _fight(p: Player) -> void:
 	feel = Feel.FIGHT
 	way = 0
 	pal = p.world.shoal.views.get(a.fish)
+	aside = pal.trick.glass_way() if pal != null and pal.trick != null else 0.0
 	words = "Close to the rocks" if a._rock > 0.62 else ""
 
 
 func _wait(p: Player, since: float) -> void:
+	aside = 0.0
 	var a := p.angler
 	var shoal := p.world.shoal
 	var deep := -p.hook.y
@@ -87,7 +90,7 @@ func _wait(p: Player, since: float) -> void:
 		var s := FishDB.get_species(v.species)
 		if s.get("cave", false) != caved:
 			continue
-		if s.has("isle") and not p.world.isles.quests.allows_hook(p.id, int(s.isle)):
+		if s.has("isle") and int(s.isle) < Legends.ISLE and not p.world.isles.quests.allows_hook(p.id, int(s.isle)):
 			continue
 		var eats: bool = glow or not s.glow
 		var band: Vector2 = s.depth
@@ -177,7 +180,7 @@ func _say(p: Player, about: int, shy: FishView, too_deep: int) -> String:
 ## Why the lure on the hook isn't helping, or "".
 static func lure_words(code: int, deep: float) -> String:
 	var id := Baits.item(code)
-	if id.is_empty() or id == DeepData.LURE or not Baits.targets(code, deep).is_empty():
+	if not Baits.LIST.has(id) or id == DeepData.LURE or not Baits.targets(code, deep).is_empty():
 		return ""
 	var bait: Array = Baits.LIST[id]
 	var band: Vector2 = bait[6]

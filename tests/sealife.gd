@@ -44,17 +44,19 @@ func _fish_shapes() -> void:
 		var paint: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		for what: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
 			seen[int(what.x)] = true
-		if not seen.has(FishKit.Is.SKIN) or not s.id in ["dozeling", "nightbloom", "blind_loach"] and not seen.has(FishKit.Is.EYE):
+		if s.id == "old_nobody":
+			continue                                # there's nothing to see
+		if not seen.has(FishKit.Is.SKIN) or not s.id in ["dozeling", "nightbloom", "blind_loach", "old_sunday"] and not seen.has(FishKit.Is.EYE):
 			bare += " " + s.id
 		var box := mesh.get_aabb()
-		if s.get("body", -1) != 0:                  # the star minnow is a sprat in its best clothes
+		if s.get("body", -1) != 0 and not s.has("legend"):      # the star minnow is a sprat in its best clothes, the old ones are somebody we know, only much bigger
 			outlines[(box.size * 40.0).round()] = s.id
 		# Seen in a kitchen, where nobody paints the eyes afterwards.
 		if seen.has(FishKit.Is.EYE) and not Array(paint).any(func(c: Color) -> bool: return c.get_luminance() < 0.1):
 			bare += " %s (no pupils)" % s.id
 	check(heavy.is_empty(), "each fish is one mesh, the biggest %d triangles%s" % [most, heavy])
 	check(bare.is_empty(), "each has a skin, and eyes unless they're shut%s" % bare)
-	check(outlines.size() == FishDB.LIST.size() - 1, "no two kinds have the same outline")
+	check(outlines.size() == FishDB.LIST.size() - 1 - Legends.ORDER.size(), "no two kinds have the same outline")
 	check(LandedFish.is_special(0, true, false) and LandedFish.is_special(0, false, true) and not LandedFish.is_special(0, false, false)
 		and LandedFish.is_special(FishDB.ids().find("moonjaw"), false, false), "a first one, a best one and a dear one are held up with stars")
 

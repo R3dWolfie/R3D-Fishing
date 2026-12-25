@@ -450,6 +450,7 @@ func save_world() -> bool:
 	state["stars"] = stars.save_state()
 	state["little"] = little.save_state()
 	state["great"] = great.save_state()
+	state["legends"] = shoal.legends.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -502,6 +503,7 @@ func load_world() -> void:
 			stars.load_state(data.get("stars"))
 			little.load_state(data.get("little", {}))
 			great.load_state(data.get("great", {}))
+			shoal.legends.load_state(data.get("legends"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -761,7 +763,7 @@ func _see_player(p: Player, at: Vector3, yaw: float, pitch: float, flags: int, l
 	p.bobber = bobber
 	p.hook = hook
 	p.tension = clampf(tension, 0.0, 1.25)
-	p.fishing_bait = fishing_bait if fishing_bait > 0 and fishing_bait <= Baits.LIST.size() else 0
+	p.fishing_bait = fishing_bait if not Baits.item(fishing_bait).is_empty() else 0
 	p.last_heard = Time.get_ticks_msec()
 
 

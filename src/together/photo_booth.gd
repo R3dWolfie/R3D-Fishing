@@ -136,6 +136,10 @@ static func stage(photo: Dictionary) -> SubViewport:
 	view.add_child(_painted(photo, night, warm))
 	for who: Dictionary in photo.who:
 		view.add_child(_person(who))
+	if photo.has("old"):
+		view.add_child(LegendLooks.behind(Legends.ORDER[int(photo.old) - 1]))
+		cam.position += Vector3(0, 0.25, -0.9)           # room for it over everybody's head
+		cam.rotation.x += 0.09
 	if photo.has("for"):
 		_garlands(view, cam)
 	return view

@@ -51,6 +51,8 @@ var _tapped_on := false          # with tap to reel
 var in_two := false              # our fish has come apart just now
 var _caved := false
 var _entry := Vector3.ZERO
+var _counted: FishFight          # whose trick we have had a word about
+var _told_before := false
 var parked := 0               # the rod holder our rod stands in: src/deck/deck_hands.gd
 var pool: Variant = null      # middle of the moon pool we're fishing through, if any
 var well: Ship                # the Coconut whose pool that is
@@ -302,6 +304,8 @@ func _begin_fight() -> void:
 	fight = FishFight.new()
 	fight.begin(species, weight, fish, _rod, Settings.now.fishing)
 	fight.drag = drag
+	if fight.trick != null:
+		fight.trick.angler = self
 	fight.help = player.world.together.landing.strong(player.id)
 	_ground_left = 0.0
 	_rock = 0.0
@@ -311,6 +315,9 @@ func _begin_fight() -> void:
 	_jumping = false
 	if want_glow:
 		Save.change_bait(-1)
+	var eaten := Baits.item(cast_bait)
+	if not Baits.LIST.has(eaten) and Legends.treat_for(eaten) == Legends.id_of(species) and Save.take({eaten: 1}) and Save.count(eaten) == 0:
+		Save.pick_bait("")
 	Sfx.play_at("splash", _entry, -8.0)
 
 
@@ -363,13 +370,16 @@ func _fight(delta: float) -> void:
 	var previous := fight.move
 	var aim := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
 	var can_jump := not _caved and pool == null and player.world.cover_at(at) <= 0.0
+	player.world.together.heavy.pull(self, delta)
 	var next := fight.step(delta, at, goal, aim, _floor_y, top, _rock, reeling, raising,
 		raising and not _was_lifting, followed, max_depth() + 26.0, can_jump)
 	_was_lifting = raising
+	var flies := fight.trick != null and fight.trick.flies()
+	_shoal().tricks.tell(self, delta)
 	if fight.move >= FishFight.Move.LAST_RUN and pool != null:
 		var flat := Vector3(next.x - pool.x, 0.0, next.z - pool.z).limit_length(0.46)
 		next = Vector3(pool.x + flat.x, next.y, pool.z + flat.z)
-	elif _rock_normal != Vector3.ZERO:
+	elif _rock_normal != Vector3.ZERO and not flies:
 		var shift := next - at
 		if shift.dot(_rock_normal) < 0.0:
 			next -= _rock_normal * shift.dot(_rock_normal) * clampf(_rock * 2.0, 0.0, 1.0)
@@ -378,7 +388,9 @@ func _fight(delta: float) -> void:
 	next.x = from.x + flat_reach.x
 	next.z = from.z + flat_reach.y
 	var high := top + (2.4 if can_jump and (fight.move == FishFight.Move.JUMP or at.y > top + 0.10) else 0.0)
-	if _caved:
+	if flies:
+		pass                         # up there nothing is in its way
+	elif _caved:
 		if player.world.caves.value(next) > -0.33:
 			var toward_shaft := Vector3(_entry.x, next.y, _entry.z)
 			var side := at.move_toward(toward_shaft, at.distance_to(next))
@@ -390,17 +402,21 @@ func _fight(delta: float) -> void:
 			next = at
 		else:
 			next.y = clampf(next.y, floor_here, high)
-	if at.y > top + 0.10 and fight.move != FishFight.Move.JUMP:
+	if at.y > top + 0.10 and fight.move != FishFight.Move.JUMP and not flies:
 		next.y = move_toward(at.y, top, delta * 5.2)
-	if not CocoHull.afloat.is_empty():
+	if not CocoHull.afloat.is_empty() and not flies:
 		next = CocoHull.push(next) if well == null else CocoPool.round_hull(well, next)
-	if well == null:
+	if well == null and not flies:
 		next = player.world.crumpet.beside(next)
 	player.hook = next
 	line_out = player.rod_tip().distance_to(next)
 	player.tension = fight.tension
 	_feedback(delta, previous, reeling, top)
 
+	if fight.leaves:
+		message.emit(fight.leaves)
+		cancel()
+		return
 	if fight.snapped:
 		Sfx.play("snap")
 		player.kick.x += 0.10
@@ -439,6 +455,11 @@ func _feedback(delta: float, previous: FishFight.Move, reeling: bool, top: float
 		player.kick += Vector2(-0.012 * fight.power, 0.018 * signf(fight.direction.x))
 		if fight.move in [FishFight.Move.RUN, FishFight.Move.DIVE, FishFight.Move.SHAKE] and player.tension > 0.50:
 			Sfx.play("creak", -11.0, 1.1 - minf(0.25, fight.power * 0.08))
+	if fight.trick != null and fight.trick.jolt > 0.0:
+		player.kick.x -= 0.035 * fight.trick.jolt
+		player.shake = maxf(player.shake, 0.55 * fight.trick.jolt)
+		Sfx.play("tick", -5.0, 0.55)
+		fight.trick.jolt = 0.0
 	var jumping := player.hook.y > top + 0.26
 	if jumping != _jumping:
 		Sfx.play_at("splash", Vector3(player.hook.x, top, player.hook.z), -7.0 if jumping else -3.0)
@@ -479,3 +500,35 @@ func lost() -> void:
 		_bite_left = 0.0
 		fish = -1
 		player.line = Player.Line.OUT
+
+
+## The fish is behind us now, and that's where it comes in from here on, if there's water at our feet.
+func turn_round(there: Vector3) -> void:
+	var was := _cast_dir
+	var to := there - player.global_position
+	var world := player.world
+	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]:
+		_cast_dir = Vector3(to.x, 0, to.z).normalized().rotated(Vector3.UP, turn)
+		var feet := surfacing_point()
+		if world.terrain.height(feet.x, feet.z) < feet.y - 0.6 and world.base.water_level(feet - Vector3.UP * 0.2) > feet.y - 0.6 and not _under_floor(feet):
+			return
+	_cast_dir = was
+
+
+## Planks over that spot: nothing could be scooped out through them.
+func _under_floor(at: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.6, at + Vector3.UP * 0.1, World.SOLID, [player.get_rid()])
+	return not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+## What to do about what it's up to. Said the first three times with each kind.
+func trick_words() -> String:
+	var t := fight.trick if fight != null else null
+	if t == null or t.stage not in [FishTrick.Stage.TELL, FishTrick.Stage.ON] or not Settings.now.tips:
+		return player.world.together.heavy.words(self)
+	if _counted != fight:
+		_counted = fight
+		_told_before = int(Save.tally.get("trick_" + t.kind, 0)) >= 3
+		if not _told_before:
+			Save.tally_up("trick_" + t.kind)
+	return "" if _told_before else t.words

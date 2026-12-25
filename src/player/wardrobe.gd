@@ -136,6 +136,8 @@ static func _static_init() -> void:
 	NeighbourPeople.add_clothes(CLOTHES)
 	BeeWear.dress_up(CLOTHES, TROPHIES)
 	CLOTHES.merge(CoupleThings.CLOTHES)
+	CLOTHES.merge(Legends.CLOTHES)
+	TROPHIES.merge(Legends.TROPHIES)
 
 
 static func color(i: int) -> Color:

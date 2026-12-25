@@ -25,6 +25,7 @@ func _enter_tree() -> void:
 	FestivalLooks.install()          # the winter festival fish, after the islanders' own
 	DeepData.install_fish()
 	CrumpetData.install_fish()
+	Legends.install_fish()
 	Wardrobe.CLOTHES.merge(IsleCraft.CLOTHES)
 	_plain = {"items": Items.LIST.duplicate(true), "recipes": Items.RECIPES.duplicate(true), "pieces": Pieces.LIST.duplicate(true), "fish": FishDB.LIST.duplicate(true), "crops": Items.CROPS.duplicate(true), "seeds": Items.SEED_PRICES.duplicate(true)}
 	StationJobs.index()
@@ -199,6 +200,9 @@ static func _fish(raw: Dictionary) -> Dictionary:
 		"top": color.call(0, "5fa8c9"), "belly": color.call(1, "e6f5f2"), "fin": color.call(2, "3f7fa8"), "body": int(ModModel.num(raw.get("body"), 1, 0, 6)),
 	}
 	out["stamina"] = ModModel.num(raw.get("stamina"), 1.0, 0.40, 1.60)
+	var trick := str(raw.get("trick", ""))         # what it does on the line, borrowed from one of ours
+	if BayTricks.has(trick) and trick not in LegendTricks.KINDS:
+		out["trick"] = trick
 	if raw.get("habits") is Array:
 		var habits: Array = raw.habits.slice(0, 24).filter(func(habit: Variant) -> bool:
 			return habit is String and habit in ["rest", "run", "left", "right", "dive", "sulk", "circle", "shake", "jump"])

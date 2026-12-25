@@ -168,7 +168,7 @@ Look at a friend who stands close and press **E**.
 
 - With something in your hand you hold it out, and **E** again adds one more. Hold **E** for all of it. They look at you and press **E** to take it. **Right mouse** shows everything in your pack and tackle box you could give, planks and fish too. **X** puts it away.
 - With empty paws, or a tool, you hold up a paw. They press **E** for a high five, or hold it for a hug.
-- When they have a big fish on, hold **E** to hold on to them. The line bears more and the fish tires sooner. **Left mouse** heaves together: do it while the line isn't hot. Everybody sees what was caught held up.
+- When they have a big fish on, hold **E** to hold on to them. You stand in a row, everybody leans back, the line bears more and the fish tires sooner. **Left mouse** heaves together: do it while the line isn't hot. Alone, walk round a post with the line and the post holds the fish while you breathe. [Every kind has its own trick](docs/FISHING.md#every-kind-has-its-own-trick)
 
 **Z** waves when you look at a friend and points when you look at anything else. The others see a drop hanging over the spot and a mark on their compass. Friends are on the compass too, with their name and how far they are when you turn to them, and the map says what each of them is doing. A little book or cloud over somebody means they're in their pack or writing.
 

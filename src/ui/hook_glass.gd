@@ -200,6 +200,7 @@ func _live(delta: float) -> void:
 	_measure()
 	var top := me.angler._surface(me.hook)
 	view.follow(minf(since, 0.25), me.hook, top, pal, sense.feel)
+	view.hush = pal.trick.glass_dark() if pal != null and pal.trick != null else 0.0
 	view.shoot(top)
 
 
@@ -246,7 +247,7 @@ func _draw() -> void:
 		center += Vector2(sin(Clock.now * 41.0), cos(Clock.now * 33.0)) * 1.4 * _bite * shake
 	var much := _open
 	var looks := {"view": view.get_texture(), "grid": grid, "mid": mid, "radius": _count * 0.5, "rim": rim, "pitch": view.pitch,
-		"light": view.brightness, "call": _call, "bite": _bite, "ripple": _ripple, "way": float(sense.way), "turn": _swing.value.x,
+		"light": view.brightness, "call": _call, "bite": _bite, "ripple": _ripple, "way": float(sense.way), "aside": sense.aside, "turn": _swing.value.x,
 		"beat": Clock.now if Settings.now.flashes else 0.0}
 	for key: String in looks:
 		_skin.set_shader_parameter(key, looks[key])

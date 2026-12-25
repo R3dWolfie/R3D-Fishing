@@ -16,16 +16,20 @@ static var _ids := LIST.keys()
 
 
 static func code(id: String) -> int:
+	if not LIST.has(id) and id in Legends.edible():
+		return Legends.TREATS + Legends.edible().find(id)
 	return _ids.find(id) + 1
 
 
 static func item(code_value: int) -> String:
+	if code_value >= Legends.TREATS:
+		return Legends.edible()[code_value - Legends.TREATS] if code_value < Legends.TREATS + Legends.edible().size() else ""
 	return _ids[code_value - 1] if code_value > 0 and code_value <= _ids.size() else ""
 
 
 static func targets(code_value: int, depth: float) -> Array:
 	var id := item(code_value)
-	if id.is_empty():
+	if not LIST.has(id):
 		return []
 	var bait: Array = LIST[id]
 	var band: Vector2 = bait[6]

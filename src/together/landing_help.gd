@@ -11,6 +11,7 @@ const HEAVE := 1.0                 # seconds between two heaves
 const MOST := 3                    # more than this only cheer
 const HOT := 0.80                  # tension a heave makes worse
 const EASY := 0.58
+const SAME := 0.45                 # heaves this close together are one
 
 var together: Together
 var mine := 0                      # who we hold on to
@@ -109,7 +110,12 @@ func _heave() -> void:
 	if not _held.has(peer) or _clock < float(_heaved.get(peer, -9.0)) + HEAVE * 0.8:
 		return
 	_heaved[peer] = _clock
-	_tug.rpc(_held[peer][0], peer)
+	# Two or three at the same moment move it a good deal further.
+	var many := 0
+	for other: int in _held:
+		if _held[other][0] == _held[peer][0] and _clock - float(_heaved.get(other, -9.0)) < SAME:
+			many += 1
+	_tug.rpc(_held[peer][0], peer, many)
 
 
 func _physics_process(delta: float) -> void:
@@ -117,44 +123,51 @@ func _physics_process(delta: float) -> void:
 	if not Net.active or not multiplayer.is_server() or _held.is_empty() and helpers.is_empty():
 		return
 	var now := {}
+	var over: Array[int] = []        # whose fish is landed, or gone
 	for peer: int in _held.keys():
 		var angler: Player = together.world.players.get(_held[peer][0])
 		if _clock > float(_held[peer][1]) or angler == null or angler.line != Player.Line.FIGHT or not together.world.players.has(peer):
+			if angler != null and angler.line != Player.Line.FIGHT and angler.id not in over:
+				over.append(angler.id)
 			_held.erase(peer)
 		else:
 			now.get_or_add(angler.id, []).append(peer)
 	if now != helpers:
-		_helpers.rpc(now)
+		_helpers.rpc(now, over)
 
 
 func send_to(peer: int) -> void:
 	if not helpers.is_empty():
-		_helpers.rpc_id(peer, helpers)
+		_helpers.rpc_id(peer, helpers, [])
 
 
 # ------------------------------------------------------------------ everyone
 
 @rpc("authority", "reliable", "call_local")
-func _helpers(all: Dictionary) -> void:
+func _helpers(all: Dictionary, over: Array) -> void:
 	var me := together.world.me
 	if me != null:
 		for peer: int in all.get(me.id, []):
 			if not helpers.get(me.id, []).has(peer):
 				together.noted.emit("%s is holding on to you" % Net.name_of(peer))
 				Sfx.play("creak", -14.0, 1.25)
+	var before := helpers
 	helpers = all
+	for angler: int in over:
+		together.heavy.over(angler, before.get(angler, []))
 	if me != null and me.angler.fight != null:
 		me.angler.fight.help = helpers.get(me.id, []).size()
 
 
 @rpc("authority", "reliable", "call_local")
-func _tug(angler: int, peer: int) -> void:
+func _tug(angler: int, peer: int, many: int) -> void:
 	_tugs[peer] = Clock.now
 	var me := together.world.me
 	if me == null:
 		return
 	if angler == me.id and me.angler.fight != null:
-		me.angler.fight.heave()
+		me.angler.fight.heave(many)
+		together.heavy.heaved()
 		me.kick.x -= 0.03
 		_tugs[me.id] = Clock.now
 	if peer == me.id:
@@ -162,6 +175,8 @@ func _tug(angler: int, peer: int) -> void:
 	var p: Player = together.world.players.get(peer)
 	if p != null:
 		Sfx.play_at("creak", p.global_position + Vector3.UP, -9.0, 1.15, 16.0)
+		if many > 1:
+			Sfx.play_at("old_heave", p.global_position + Vector3.UP, -8.0, 1.7, 20.0)
 
 
 ## The angler asks at the start of a fight: they may be holding on already.
