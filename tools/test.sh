@@ -1162,6 +1162,33 @@ if [ "$name" = smores ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = own_plants ]; then
+	# Plants people grow themselves, alone, then a host and a guest: tools/test.sh own_plants [--solo]
+	wait_memory() {
+		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+	}
+	run_own_plants() {
+		role=$1; shift
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/own_plants.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	roles="solo"
+	wait_memory
+	run_own_plants solo --fixed-fps 60 || bad=1
+	if [ "${1:-}" != --solo ]; then
+		roles="solo host guest"
+		wait_memory
+		run_own_plants host & host=$!
+		run_own_plants guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== own_plants, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = farming ]; then
 	# Holding to work a whole bed, fruit trees, seasonal crops and the farm stand, alone, then a host and a guest.
 	wait_memory() {

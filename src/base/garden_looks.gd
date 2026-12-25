@@ -31,7 +31,7 @@ static func mesh(kind: String) -> ArrayMesh:
 	return _meshes[kind]
 
 
-static func harvest_stars(count: int) -> MeshInstance3D:
+static func star_mesh(count: int) -> ArrayMesh:
 	var key := "harvest_stars%d" % count
 	if not _meshes.has(key):
 		var soft := Soft.new()
@@ -40,6 +40,10 @@ static func harvest_stars(count: int) -> MeshInstance3D:
 			soft.star(at_, 0.068, Color("f7bb5f"))
 			soft.star(at_ + Vector3(0.0, 0.005, 0.021), 0.050, Color("ffe6a1"))
 		_meshes[key] = soft.commit()
+	return _meshes[key]
+
+
+static func harvest_stars(count: int) -> MeshInstance3D:
 	if _gold == null:
 		_gold = StandardMaterial3D.new()
 		_gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -48,7 +52,7 @@ static func harvest_stars(count: int) -> MeshInstance3D:
 		_gold.vertex_color_use_as_albedo = true
 		_gold.no_depth_test = true
 	var node := MeshInstance3D.new()
-	node.mesh = _meshes[key]
+	node.mesh = star_mesh(count)
 	node.material_override = _gold
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
@@ -142,6 +146,8 @@ static func soil(moisture: float, rich: bool, firm: bool) -> ArrayMesh:
 
 
 static func crop(id: String, step: int) -> ArrayMesh:
+	if OwnPlants.is_own(id):
+		return OwnPlantLooks.plant(id, step)
 	var info: Dictionary = Items.CROPS.get(id, {})
 	var looks: String = info.get("looks", id)
 	var key := "crop/%s/%d" % [looks, step]
@@ -629,6 +635,8 @@ static func dress(base: Base, p: Base.Piece) -> void:
 		_dress_weed(base, p, plot, i)
 		_dress_plant(base, p, plot, i, wet)
 		GrowLooks.feather(base, p, plot, i)
+		GrowLooks.best(base, p, plot, i)
+	OwnPlantDress.bed(base, p)
 
 
 static func _dress_gull(base: Base, p: Base.Piece) -> void:
@@ -673,6 +681,7 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 	var node: MeshInstance3D = p.parts.garden_plants.get(i)
 	var pick: CollisionShape3D = p.parts.garden_pick.get_child(i)
 	var id: String = plot.get("crop", "")
+	OwnPlants.learn(id)
 	var mate: int = plot.get("giant", -1)
 	if not Items.CROPS.has(id) or (mate >= 0 and mate < i):
 		pick.set_deferred("disabled", true)
@@ -701,6 +710,8 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 	node.mesh = mesh("giant_pumpkin") if mate >= 0 else Pieces.crop(id, step)
 	node.position = (Garden.center(i, p.kind) + Garden.center(mate, p.kind)) * 0.5 if mate >= 0 else Garden.center(i, p.kind)
 	node.rotation.y = 0.41 * i
+	if OwnPlants.is_own(id):
+		OwnPlantDress.plant(node, p, i)
 	var rest := Vector3(1.05, 0.57, 1.05) if droop else Vector3.ONE
 	if p.kind == GrowShelf.KIND:
 		rest *= GrowShelf.SMALL

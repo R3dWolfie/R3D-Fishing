@@ -138,7 +138,7 @@ func _hands() -> void:
 			_step(Clock.DAY * 0.1)
 		await _look(p)
 		var plot: Dictionary = p.data.plots[4]
-		check(plot.grown == 1.0 and Garden.stars(plot) == 3 and me().hands.prompt.contains("three stars"), "tomato harvest %d ripens with three stars" % (harvest + 1))
+		check(plot.grown == 1.0 and Garden.stars(plot) == 3 and me().hands.prompt.begins_with("Tomato, ripe") and p.parts.garden_best.has(4), "tomato harvest %d ripens with three stars, and a gold one stands over it (%s, %s)" % [harvest + 1, me().hands.prompt.replace("\n", " / "), p.parts.garden_best.keys()])
 		await tap("interact")
 		await wait(0.20)
 		if harvest < 2:
@@ -266,7 +266,7 @@ func _gulls() -> void:
 	check(Garden._gulls(b, p, true, false) and not p.data.plots[5].has("crop"), "an unattended gull takes only the newly planted seed")
 	GardenLooks.dress(b, p)
 	check(p.data.plots[5].get("pecked", false) and p.parts.get("garden_feathers", {}).has(5), "a feather stays where the gull ate")
-	check(BedWords.note(p, 5).contains("A gull took"), "the place says a gull took the seedling")
+	check(BedWords.line(b, p, 5).contains("A gull took"), "the place says a gull took the seedling")
 	p.data.plots[5] = Garden.plant("pea", p.data.plots[5].rev + 1)
 	GardenLooks.dress(b, p)
 	check(not p.parts.garden_feathers.has(5), "planting again clears the feather")
@@ -305,22 +305,27 @@ func _words() -> void:
 		check(Items.LIST.has(Cookbook.meal(dish, 3)), "the kitchen knows %s" % Cookbook.DISHES[dish][0])
 	check(Cookbook.pick("pot", [{"id": "lemon"}, {"id": "lavender_honey"}]) == "lemon_tea" and Items.LIST[Cookbook.meal("lemon_tea", 2)].drink > 30, "honey lemon tea is mostly drink, with any honey")
 	var bed: Base.Piece = b.pieces[1]
-	var rain := Garden.outdoors(b, bed) and Weather.rain_at(bed.pos + Garden.WET_OFFSET, world, Clock.now) > 0.0
-	var thirsty := BedWords.bed_line("needs water", bed, b)
-	check(thirsty.contains("the rain is watering it") if rain else thirsty.contains("A sprinkler by a rain barrel"), "a thirsty bed points to the rain or a sprinkler: " + thirsty)
-	b._add(22, "sprinkler", Vector3i.ZERO, 0, bed.pos + Vector3(1.5, 0, 0), 0.0, {}, false)
-	bed.parts.erase("grow_near_sprinkler_garden_pump")
-	check(not BedWords.bed_line("needs water", bed, b).contains("A sprinkler"), "a bed with a sprinkler near doesn't ask for one")
-	b._remove(22)
-	bed.data.rich = 2
-	check(BedWords.bed_line("", bed) == "rich earth for 2 more harvests", "rich earth counts down its harvests")
+	# A place says what it is and the one thing that matters now, the most pressing first.
 	bed.data.plots[0] = Garden.plant("carrot", bed.data.plots[0].rev + 1, 0.5, 0.36)
 	bed.data.moisture = 0.6
-	bed.data.rich = 0
-	var outlook := BedWords.outlook(b, bed, bed.data.plots[0])
-	check(outlook.begins_with("Ripe ") and outlook.contains("Compost for three"), "a growing crop in plain earth says when it's ripe and points to compost: " + outlook)
-	bed.data.rich = 3
-	check(not BedWords.outlook(b, bed, bed.data.plots[0]).contains("Compost"), "in rich earth it doesn't ask for compost")
+	check(BedWords.line(b, bed, 0).begins_with("Carrot, ripe "), "a growing one says when it's ripe: " + BedWords.line(b, bed, 0))
+	check(not BedWords.drinks(bed), "it has enough water, so nothing asks for more")
+	var rain := Garden.outdoors(b, bed) and Weather.rain_at(bed.pos + Garden.WET_OFFSET, world, Clock.now) > 0.0
+	bed.data.moisture = 0.2
+	check(rain or BedWords.line(b, bed, 0) == "Carrot, thirsty" and BedWords.drinks(bed), "a dry one is thirsty: " + BedWords.line(b, bed, 0))
+	bed.data.moisture = 0.95
+	check(BedWords.line(b, bed, 0) == "Carrot, too wet", BedWords.line(b, bed, 0))
+	bed.data.plots[0]["weed"] = true
+	check(BedWords.line(b, bed, 0) == "Carrot, a weed is in the way", "a weed comes before everything else: " + BedWords.line(b, bed, 0))
+	var longest := 0
+	for crop: String in Items.CROPS:
+		for grown: float in [0.0, 0.5, 1.0]:
+			for damp: float in [0.1, 0.6, 1.0]:
+				bed.data.moisture = damp
+				bed.data.plots[0] = Garden.plant(crop, 90, grown, grown * 0.9)
+				longest = maxi(longest, BedWords.line(b, bed, 0).length())
+	check(longest <= 46, "one short line, whatever grows there (%d)" % longest)
+	bed.data.moisture = 0.6
 
 
 func _legacy() -> void:

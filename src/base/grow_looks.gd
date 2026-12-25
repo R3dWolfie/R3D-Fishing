@@ -51,3 +51,31 @@ static func feather(base: Base, p: Base.Piece, plot: Dictionary, i: int) -> void
 	node.rotation.y = 0.9 + 1.3 * i
 	node.scale = Vector3.ONE * 1.4
 	all[i] = node
+
+
+static var _gold: ShaderMaterial
+
+
+## A small gold star over a ripe one that was looked after best. That's all a bed says about stars.
+static func best(base: Base, p: Base.Piece, plot: Dictionary, i: int) -> void:
+	var stars: Dictionary = p.parts.get_or_add("garden_best", {})
+	var node: MeshInstance3D = stars.get(i)
+	var plant: MeshInstance3D = p.parts.garden_plants.get(i)
+	var crop: Dictionary = Items.CROPS.get(plot.get("crop", ""), {})
+	var is_best := plant != null and plant.mesh != null and not crop.is_empty() and OwnGarden.ripe(plot) and Garden.stars(plot) == 3 and (not Garden.simple(crop) or SeaCrops.is_sea(crop))
+	if not is_best:
+		if node != null:
+			node.queue_free()
+			stars.erase(i)
+		return
+	if node == null:
+		if _gold == null:
+			_gold = ShaderMaterial.new()
+			_gold.shader = preload("res://shaders/best_star.gdshader")
+		node = base._mesh(p.node, GardenLooks.star_mesh(1), _gold)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.extra_cull_margin = 0.2
+		Settings.draw_until(node, 26.0)
+		stars[i] = node
+	node.position = Garden.center(i, p.kind) + Vector3.UP * (plant.mesh.get_aabb().end.y * (GrowShelf.SMALL if p.kind == GrowShelf.KIND else 1.0) + 0.08)
+	node.scale = Vector3.ONE * 0.58

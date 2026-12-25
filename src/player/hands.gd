@@ -879,6 +879,10 @@ func _use_piece(p: Base.Piece) -> bool:
 				_say("Soft")
 		Keepsakes.KIND:
 			Keepsakes.use(self, p, go)
+		OwnSeat.KIND:
+			prompt = OwnSeat.words(p)
+			if go:
+				player.sit(p)
 		CoupleThings.HEARTS:
 			player.world.together.pairs.jar_hands(self, p, go)
 		"tall_clock":
