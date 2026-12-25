@@ -13,7 +13,7 @@ const MOST := 132.0
 const OPENS := 0.35              # the hook is this far under
 const LIVELY := 1.0 / 24.0       # seconds between pictures when something happens
 const CALM := 1.0 / 15.0
-const TIP := "The glass shows the water around your hook. %s"
+const TIP := "The glass shows your hook. %s"
 
 static var looking := false      # open right now: fish by our hook are looked at up close
 

@@ -253,7 +253,7 @@ func _summary() -> void:
 	check(BedWords.line(b, p, 0).begins_with("Potato, ripe "), "a happy one only says when it's ripe: %s" % BedWords.line(b, p, 0))
 	var wet_was: float = p.data.moisture
 	p.data.moisture = 0.40
-	check(BedWords.line(b, p, 0).ends_with(" if it gets water"), "one that will run dry before that says so: %s" % BedWords.line(b, p, 0))
+	check(BedWords.line(b, p, 0).ends_with(", with water"), "one that will run dry before that says so: %s" % BedWords.line(b, p, 0))
 	p.data.moisture = wet_was
 
 

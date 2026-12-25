@@ -834,8 +834,8 @@ func _plan_doors(plan: Dictionary, at: Vector3) -> void:
 		if p.data.get("open", false):
 			continue
 		p.data.open = true
+		p.data.swing_side = -1.0 if p.node.to_local(at).z < 0.0 else 1.0
 		if p.kind == "gate":
-			p.data.swing_side = -1.0 if p.node.to_local(at).z < 0.0 else 1.0
 			p.data.swing_at = Clock.now
 		world.base._tell(p)
 

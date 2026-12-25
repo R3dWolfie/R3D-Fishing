@@ -111,7 +111,7 @@ static func state(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 		if p.data.moisture < span.x and not (out and Weather.rain_at(p.pos + Garden.WET_OFFSET, base.world, Clock.now) > 0.0):
 			return "thirsty"
 		if p.data.moisture > span.y:
-			return "too wet, it grows slowly"
+			return "too wet, so it's slow"
 		if not Greenhouse.note(base, p, id).is_empty():
 			return "it wants a greenhouse"
 		if Seasons.crop_pace(id, out) < 0.99:
@@ -122,7 +122,7 @@ static func state(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 	var left := left_seconds(base, p, plot)
 	if left == INF:
 		return "it won't grow here"
-	return "ripe " + GrowWords.when(left) + (" if it gets water" if runs_dry(base, p, crop, left) else "")
+	return "ripe " + GrowWords.when(left) + (", with water" if runs_dry(base, p, crop, left) else "")
 
 
 ## The bed will be too dry before it's ripe, unless somebody or something waters it.

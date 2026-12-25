@@ -49,7 +49,7 @@ func _calendar() -> void:
 		"spring, summer, autumn, winter, then spring again")
 	check(Seasons.festival(4) == Seasons.SPRING and Seasons.festival(11) == Seasons.SUMMER and Seasons.festival(18) == Seasons.AUTUMN
 		and Seasons.festival(25) == Seasons.WINTER and Seasons.festival(5) == -1 and Seasons.festival(32) == Seasons.SPRING, "a festival on the fourth day of each season")
-	check(Seasons.corner_text(9) == "Summer, Long light in 2 days" and Seasons.corner_text(18) == "Autumn, Lantern night"
+	check(Seasons.corner_text(9) == "Summer, Long light in 2 days" and Seasons.corner_text(18) == "Lantern night\nSoup by the fire at the pier"
 		and Seasons.corner_text(17) == "Autumn, Lantern night tomorrow" and Seasons.corner_text(20) == "Autumn, day 6 of 7",
 		"the corner line says the season and the next festival")
 	var sums := true

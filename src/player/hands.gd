@@ -473,6 +473,8 @@ func _piece_keys(kind: String) -> String:
 func _ship_keys(ship: Ship) -> String:
 	var seat := ship.rider(player.id)
 	var out := PackedStringArray()
+	if player.held == "rod" and ship.can_fish(seat) and player.angler.state in [Angler.State.WAIT, Angler.State.FIGHT]:
+		return "LMB  Reel in    Wheel  Hook" if player.angler.state == Angler.State.WAIT else "LMB  Hold to reel"          # the rest can wait
 	if player.deck.up:
 		out.append("Space  Hop")
 	elif seat == 0:
@@ -494,7 +496,7 @@ func _ship_keys(ship: Ship) -> String:
 		out.append("Space  Stand up")
 	out.append("RMB  Basket")
 	if player.held == "rod" and ship.can_fish(seat):
-		out.append("LMB  Reel in    Wheel  Hook" if player.angler.state == Angler.State.WAIT else ("LMB  Hold to reel" if player.angler.state == Angler.State.FIGHT else "LMB  Cast"))
+		out.insert(0, "LMB  Cast")
 	return "    ".join(out)
 
 
@@ -1035,6 +1037,13 @@ func _beside_building() -> void:
 		prompt = site + ("\n" if site.contains("\n") else "    ") + prompt
 
 
+## Is that place in front of us, or are we standing right on it? With our back to the shop there's no shop.
+func _towards(place: Vector3, on_it: float) -> bool:
+	var to := place - player.global_position
+	to.y = 0.0
+	return to.length() < on_it or to.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP, player.yaw)) > 0.0
+
+
 func _place_things() -> void:
 	var w := player.world
 	var plant := w.beds.nearest_ready(player.eye())
@@ -1053,7 +1062,7 @@ func _place_things() -> void:
 		return
 	if player.swimming:
 		return
-	if w.at_shop(player):
+	if w.at_shop(player) and _towards(Scenery.SHOP, 0.5):
 		prompt = "E  Shop"
 		if Controls.tapped("interact"):
 			wants_panel.emit("shop", 0)

@@ -12,6 +12,9 @@ signal nodded_off(asleep: int, needed: int)
 
 const MAX_LEG := 9.0
 const MAX_POD_LEG := 11.0
+const DOOR_WIDE := 1.75               # how far a door swings
+const LEG := 0.17                     # half a leg, and a little air
+const PLANTS := 1.25                  # as high as anything in a bed grows
 const MAX_CUT := 1.4             # ground this far above a floor gets dug away for it
 const DOORSTEP := 0.8            # rock cleared in front of an opening
 const DUG_STONE := 4              # rock you get out of every room
@@ -66,6 +69,8 @@ class Progress extends Node:
 
 var world: World
 var pieces := {}                  # id -> Piece
+var _free_by_cell := {}           # Vector2i -> what stands free there, see _standing
+var _free_stale := true
 var strangers: Array = []         # saved pieces this copy cannot load
 var slots := {}                   # Vector4i(cell, slot) -> id. 0 plane, 1 volume, 2 +x edge, 3 +z edge
 var rooms := {}                   # cell -> kind of the closed, dry room in it
@@ -184,6 +189,7 @@ func reset() -> void:
 		if p.node != null:
 			p.node.queue_free()
 	pieces.clear()
+	_free_stale = true
 	strangers.clear()
 	for tile: MultiMeshInstance3D in _smoke_tiles.values():
 		tile.queue_free()
@@ -590,6 +596,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 			if world.harvest.covers(at, 1.9):
 				return "Something is growing here"
 			for p: Piece in pieces.values():
+				if Garden.bed(p.kind) and absf(p.pos.x - at.x) < 2.1 and absf(p.pos.z - at.z) < 2.1 and _too_low(p, at.y):
+					return "The %s right under it needs air" % Pieces.LIST[p.kind].name.to_lower()
 				if Trees.SECONDS.has(p.kind) and Trees.blocks_floor(p, at):
 					return "A tree is in the way"
 				if p.kind == ReefHome.LIFT and p.pos.y < at.y and absf(p.pos.x - at.x) < 2.4 and absf(p.pos.z - at.z) < 2.4:
@@ -793,6 +801,13 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		var tidy_why := TidyHands.why_not(self, kind, pos)
 		if tidy_why:
 			return tidy_why
+	if Garden.bed(kind) and kind not in [Greenhouse.KIND, GrowShelf.KIND, SeaCrops.BED]:
+		var here := Pieces.cell_of(pos)
+		for l in range(0, 2):
+			var over := piece_in(key(here + Vector3i(0, l, 0), 0))
+			var high := Pieces.level_y(here.y + l)
+			if over != null and high > pos.y + 0.2 and high - 0.16 < pos.y + Garden.SOIL + PLANTS:
+				return "The floor above is too low for plants"
 	if info.get("small", false):
 		var table := table_at(pos)
 		if kind == "chopping_board":
@@ -1830,9 +1845,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 			d[flag] = not d.get(flag, p.kind == "wall_lantern")
 			if flag == "open":
 				world.neighbours.door_used(p.id)
+			if flag == "open" and d.open:            # away from whoever opens it, or it pins them to the wall
+				d["swing_side"] = -1.0 if p.node.to_local(who.global_position).z < 0.0 else 1.0
 			if p.kind == "gate":
-				if d.open:
-					d["swing_side"] = -1.0 if p.node.to_local(who.global_position).z < 0.0 else 1.0
 				d["swing_at"] = Clock.now
 		"collect":
 			var out: Dictionary = d.get("out", {})
@@ -2385,6 +2400,7 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	Present.meet(data.get("items"))
 	OwnDish.meet(data)
 	pieces[id] = p
+	_free_stale = true
 	reef.placed(p)
 	if DiveGear.PIECES.has(kind):
 		world.diving.add_station(p)
@@ -2430,6 +2446,7 @@ func _remove(id: int) -> void:
 	if p.node != null:
 		p.node.queue_free()
 	pieces.erase(id)
+	_free_stale = true
 	reef.taken(p)
 	if world != null:
 		world.neighbours.layout_changed()
@@ -2444,6 +2461,8 @@ func _remove(id: int) -> void:
 			reef.room_removed(p)
 		_measure()
 		_refresh_around(p)
+	else:
+		_legs_over(p)
 	_measure_power()
 	piece_changed.emit(id)
 
@@ -2555,6 +2574,7 @@ func load_state(list: Array) -> void:
 
 func _refresh_around(p: Piece) -> void:
 	if Pieces.LIST[p.kind].slot == "free":
+		_legs_over(p)
 		return
 	var seen := {p.id: true}
 	var wall: bool = Pieces.LIST[p.kind].slot == "edge"
@@ -2760,7 +2780,7 @@ func _model(p: Piece) -> void:
 			_mesh(hinge, Pieces.plain("door_leaf"))
 			_block(hinge, Vector3(0.62, 1.08, 0), Vector3(1.24, 2.16, 0.1))
 			p.parts["leaf"] = hinge
-			hinge.rotation.y = 1.75 if p.data.get("open", false) else 0.0
+			hinge.rotation.y = DOOR_WIDE * float(p.data.get("swing_side", 1.0)) if p.data.get("open", false) else 0.0
 		"rail":
 			DeckSkin.put(self, root, DeckSkin.rail(root.rotation.y > 0.1))
 			_block(body, Vector3(0, 0.5, 0), Vector3(3, 1.0, 0.14))
@@ -3015,11 +3035,82 @@ func _carried(c: Vector3i) -> bool:
 	return false
 
 
+## What stands free on the ground or a floor, by cell, so that a big base needn't be walked for every leg.
+func _standing(x: int, z: int) -> Array:
+	if _free_stale:
+		_free_stale = false
+		_free_by_cell.clear()
+		for p: Piece in pieces.values():
+			var info: Dictionary = Pieces.LIST[p.kind]
+			if info.slot != "free" or info.get("flat", false) or info.get("small", false) or RoomFurniture.mounted(p.kind) or Trees.SECONDS.has(p.kind):
+				continue
+			var c := Pieces.cell_of(p.pos)
+			_free_by_cell.get_or_add(Vector2i(c.x, c.z), []).append(p)
+	return _free_by_cell.get(Vector2i(x, z), [])
+
+
+## Is this spot in what stands there, between these heights?
+static func _covers_spot(p: Piece, spot: Vector2, low: float, high: float, room := LEG) -> bool:
+	if p.pos.y > high or top_of(p) < low:
+		return false
+	var d := (Vector3(spot.x, 0, spot.y) - Vector3(p.pos.x, 0, p.pos.z)).rotated(Vector3.UP, -p.yaw)
+	var size := size_of(p.kind, p.data)
+	return absf(d.x) < size.x * 0.5 + room and absf(d.z) < size.z * 0.5 + room
+
+
+func _taken_at(spot: Vector2, low: float, high: float) -> bool:
+	var c := Pieces.cell_of(Vector3(spot.x, high, spot.y))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for p: Piece in _standing(c.x + x, c.z + z):
+				if _covers_spot(p, spot, low, high):
+					return true
+	return false
+
+
+## A leg that would stand in a bed or a stove moves along under the floor to the next free spot.
+## Vector2.INF when there's none: the other three hold it.
+func _leg_spot(at: Vector3, spot: Vector2) -> Vector2:
+	var ground := world.ground_at(Vector3(at.x + spot.x, at.y + 0.3, at.z + spot.y))
+	if not _taken_at(Vector2(at.x, at.z) + spot, ground, at.y - 0.2):
+		return spot
+	for step in range(1, 11):
+		for way: Vector2 in [Vector2(-signf(spot.x), 0), Vector2(0, -signf(spot.y)), Vector2(-signf(spot.x), -signf(spot.y))]:
+			var there := spot + way * step * 0.25
+			ground = world.ground_at(Vector3(at.x + there.x, at.y + 0.3, at.z + there.y))
+			if not _taken_at(Vector2(at.x, at.z) + there, ground, at.y - 0.2):
+				return there
+	return Vector2.INF
+
+
+## Something was put under a floor or taken away from there: do its legs still stand right?
+func _legs_over(p: Piece) -> void:
+	var here := Pieces.cell_of(p.pos)
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for l in range(0, 4):
+				var deck_ := piece_in(key(here + Vector3i(x, l, z), 0))
+				if deck_ == null or not deck_.parts.has("legs") or Pieces.center(deck_.cell).y < p.pos.y + 0.2:
+					continue
+				var at := Pieces.center(deck_.cell)
+				if deck_.parts.has("legs_aside") or deck_.parts.legs.any(func(s: Vector2) -> bool: return _covers_spot(p, Vector2(at.x, at.z) + s, -INF, INF)):
+					_model(deck_)
+
+
+## Plants need air: how low a floor may be over a bed.
+static func _too_low(bed: Piece, floor_y: float) -> bool:
+	return floor_y > bed.pos.y + 0.2 and floor_y - 0.16 < bed.pos.y + Garden.SOIL + PLANTS
+
+
 ## Legs down to the ground, unless something below already carries this piece.
 func _legs(p: Piece, root: Node3D, longest: float, spread := 1.36) -> void:
 	var at := Pieces.center(p.cell)
+	p.parts.erase("legs_aside")
+	p.parts.erase("legs")
 	if _carried(p.cell) or at.y - world.ground_at(at + Vector3(0, 0.6, 0)) > longest:
 		return
+	var stand: Array[Vector2] = []
+	p.parts["legs"] = stand
 	for x: int in [-1, 1]:
 		for z: int in [-1, 1]:
 			var spot := Vector2(x, z) * spread
@@ -3037,6 +3128,13 @@ func _legs(p: Piece, root: Node3D, longest: float, spread := 1.36) -> void:
 				if behind or across:
 					spot.y = z * 1.5
 				stout = 1.22 if beside or behind else 1.0
+			stand.append(spot)
+			var free := _leg_spot(at, spot)
+			if free != spot:
+				p.parts["legs_aside"] = true
+				if free == Vector2.INF:
+					continue
+				spot = free
 			var ground := world.ground_at(Vector3(at.x + spot.x, at.y + 0.3, at.z + spot.y))
 			var tall := at.y - ground + 0.3
 			if tall > 0.35:
@@ -3065,8 +3163,8 @@ func _banks(p: Piece, root: Node3D, body: StaticBody3D) -> void:
 				var a := maxf(last, -0.1) + 0.1
 				var b := maxf(tall, -0.1) + 0.1
 				var top := maxf(a, b)
-				kit.box(turn * Vector3(x - 0.25, top * 0.5 - 0.12, -1.47), Vector3(0.5, top + 0.1, 0.16), [Color("a39a8e"), Color("958b80"), Color("b0a698")][(i + d) % 3], turn)
-				_block(body, turn * Vector3(x - 0.25, top * 0.5 - 0.12, -1.47), Vector3(0.5, top + 0.1, 0.16), turn)
+				kit.box(turn * Vector3(x - 0.25, top * 0.5 - 0.12, -1.585), Vector3(0.5, top + 0.1, 0.16), [Color("a39a8e"), Color("958b80"), Color("b0a698")][(i + d) % 3], turn)
+				_block(body, turn * Vector3(x - 0.25, top * 0.5 - 0.12, -1.585), Vector3(0.5, top + 0.1, 0.16), turn)
 			last = tall
 	if not kit.verts.is_empty():
 		_mesh(root, kit.commit())
@@ -3398,7 +3496,7 @@ func _dress(p: Piece) -> void:
 			var open: bool = d.get("open", false)
 			if was.get("open", open) != open:
 				Sfx.play_at("door", p.node.global_position, 0.0, 1.0 if open else 0.85)
-			leaf.create_tween().tween_property(leaf, "rotation:y", 1.75 if open else 0.0, 0.25)
+			leaf.create_tween().tween_property(leaf, "rotation:y", DOOR_WIDE * float(d.get("swing_side", 1.0)) if open else 0.0, 0.25)
 		"lamp":
 			p.parts.glow.visible = d.get("on", true) and not d.get("neighbour_dark", false)
 			p.parts.light.visible = p.parts.glow.visible

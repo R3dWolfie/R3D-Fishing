@@ -32,7 +32,7 @@ const CAVES := [
 ]
 # Places between ribs inside the tilted wrecks.
 const WRECK := [
-	Vector3(-0.32, 0.325, -0.6), Vector3(0.28, 0.325, 1.12),
+	Vector3(0.05, 0.325, -0.6), Vector3(0.28, 0.325, 1.12),
 	Vector3(-0.6, 1.5, -3.2), Vector3(0.75, 1.5, 3.0),
 	Vector3(-1.6, 3.0, -8.5), Vector3(1.7, 3.0, 1.2),
 ]

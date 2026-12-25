@@ -187,6 +187,15 @@ func _house() -> void:
 	await wait(0.4)
 	var inside := await walk_to(Vector3(5.2, 1.4, -39.5), 8.0)
 	check(inside, "walked in through the door (%v)" % me().global_position)
+	# From in here it swings out, or it would pin us between itself and the wall.
+	var door: Base.Piece = b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "door")[0]
+	var outwards: float = door.parts.leaf.rotation.y
+	me().teleport(Vector3(4.6, 1.4, -39))
+	for twice in 2:
+		await wait(0.3)
+		b.ask(door.id, "toggle")
+	await wait(0.5)
+	check(door.data.open and absf(outwards) > 1.5 and signf(door.parts.leaf.rotation.y) == -signf(outwards), "a door swings away from whoever opens it (%.2f, then %.2f)" % [outwards, door.parts.leaf.rotation.y])
 	await walk_to(Vector3(7.1, 1.4, -42.0), 6.0)
 	print('  at the foot of the stairs: %v' % me().global_position)
 	var up := await walk_to(Vector3(3.0, 3.9, -42.0), 8.0)
