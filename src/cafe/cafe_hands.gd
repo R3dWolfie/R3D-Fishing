@@ -189,7 +189,7 @@ func _card(h: Hands, v: Dictionary) -> bool:
 		_short_at = Time.get_ticks_msec() + 600
 		_short = CafeMenu.short_of(v.dish, stock(h.player))
 	if not _short.is_empty():
-		h.prompt += "\nYou still need %s" % _short
+		h.prompt = "You still need %s" % _short
 	var cook: String = v.get("cook", "")
 	if not cook.is_empty() and cook != Save.player_name.left(16):
 		h.keys = "%s is cooking this" % cook
@@ -219,7 +219,8 @@ func _hiring(h: Hands) -> bool:
 		var row := cafe.staff.row_of(home)
 		var works := cafe.staff.place_of(home)
 		if not row.is_empty():
-			tail = "\n%s here, %s, $%d a day" % [CafeWords.JOB_NAMES[row.job], CafeStaff.LEVEL_WORDS[CafeStaff.level(row)], CafeStaff.wage(row)] + cafe.stock.hands.about(home)
+			var now := cafe.stock.hands.about(home)
+			tail = "\n" + (now if now else "%s here, %s, $%d a day" % [CafeWords.JOB_NAMES[row.job], CafeStaff.LEVEL_WORDS[CafeStaff.level(row)], CafeStaff.wage(row)] + cafe.stock.hands.bucket(home))
 		if job.is_empty() or row.get("tool", "") == p.held_item:
 			return false
 		var id := works if works > 0 else _nearest(actor.position)
@@ -229,8 +230,8 @@ func _hiring(h: Hands) -> bool:
 			return false
 		# E still talks, the click is the question.
 		var hello := n.talk.hands(p)
-		h.prompt = (hello if not hello.is_empty() else CafePeople.name_of(who)) + tail
-		h.prompt += "\nLMB  Ask %s to %s here" % [CafePeople.name_of(who), ASKS[job]]
+		h.prompt = (tail.strip_edges() + "\n" if tail else "") + (hello if not hello.is_empty() else CafePeople.name_of(who))
+		h.prompt += ("    " if tail else "\n") + "LMB  Ask %s to %s here" % [CafePeople.name_of(who), ASKS[job]]
 		if Controls.tapped("reel"):
 			_exchange(id, "serve", "hire", p.held_item, home)
 		return true
@@ -317,22 +318,31 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 	if not need.is_empty():
 		h.prompt = need
 		return
-	h.prompt = "E  Close for today" if rec.open else "E  Open"
-	if not String(rec.shut).is_empty():
-		h.prompt += "\n" + str(rec.shut)
-	elif p.id < 0 and at_sea(p.id, rec):
-		h.prompt += "\n" + at_sea(p.id, rec)
-	elif rec.open and not cafe.guests.open_now() and int(rec.served) > 0:
-		h.prompt += "\n" + CafeGuests.ASLEEP
-	elif int(rec.served) > 0:
-		var booked := cafe.party.sign_words(p.id)
-		h.prompt += "\n" + (booked if not booked.is_empty() else standing(rec) + cafe.stock.hands.sign_line(p.id, rec, s))
+	var words := _matters(p, rec, s)
+	h.prompt = "%s%s\nE  %s" % ["Open" if rec.open else "Closed", ". " + words if words else "", "Close for today" if rec.open else "Open"]
 	if int(rec.served) > 0:
-		h.keys = "RMB  Give it a name"
+		h.prompt += "    RMB  Give it a name"
 		if Controls.tapped("pick_piece"):
 			h.wants_panel.emit("cafe_name", p.id)
 	if Controls.tapped("interact"):
 		cafe.ask(p.id, "close" if rec.open else "open")
+
+
+## The one thing that matters most at the sign: why nobody can come, a party, what the kitchen is
+## short of, or what the next shell brings. "" for a new place.
+func _matters(p: Base.Piece, rec: Dictionary, s: CafeSite) -> String:
+	if not String(rec.shut).is_empty():
+		return rec.shut
+	if p.id < 0 and at_sea(p.id, rec):
+		return at_sea(p.id, rec)
+	if int(rec.served) <= 0:
+		return ""
+	if rec.open and not cafe.guests.open_now():
+		return CafeGuests.ASLEEP
+	for words: String in [cafe.party.sign_words(p.id), cafe.stock.hands.sign_line(p.id, rec, s)]:
+		if words:
+			return words
+	return standing(rec)
 
 
 ## What a sign on the Willow says about where she lies, "" when there's nothing new.
@@ -388,8 +398,12 @@ func _board(h: Hands, p: Base.Piece) -> void:
 			cafe.ask(id, "chalk", {"dish": held, "at": at} if at < menu.size() else {"dish": held})
 		return
 	if at < menu.size():
-		h.prompt = "E  Change the price    RMB  Name it" + cafe.caught.board_words(menu[at].dish)
+		h.prompt = "E  Change the price    RMB  Name it"
 		h.keys = "X  Wipe it off" if at == 0 else "R  Make it today's special    X  Wipe it off"
+		var caught := cafe.caught.board_words(menu[at].dish).strip_edges()
+		if caught:
+			h.prompt = "%s\n%s    %s" % [caught, h.prompt, h.keys]
+			h.keys = ""
 		for key: Array in [["interact", "price"], ["turn", "special"], ["take_down", "wipe"]]:
 			if Controls.tapped(key[0]) and (key[1] != "special" or at > 0):
 				cafe.ask(id, key[1], {"at": at})
@@ -438,17 +452,16 @@ func _pass(h: Hands, p: Base.Piece) -> void:
 	var spot := CafePass.spot_at(p, hit)
 	var list := CafePass.hot(p)
 	var row: Dictionary = list[spot] if spot >= 0 else {}
+	var news := ""
 	if int(row.get("n", 0)) > 0:
 		var for_who := _waiting_for(id, CafeMenu.key_of(row.item))
+		news = "\n%s is waiting for this" % for_who if not for_who.is_empty() else ""
+		if news.is_empty() and not String(cafe.caught.on_pass(p)[spot]).is_empty():
+			news = "\n" + _first_big(cafe.caught.on_pass(p)[spot])
 		var full := item == CafeData.TRAY and tray.size() >= tray_room()
 		h.prompt = "The tray is full" if full else "E  Take %s  %s" % [Cookbook.name_of(row.item).to_lower(), STARS.repeat(CafeMenu.stars(row.item))]
-		if not for_who.is_empty():
-			h.prompt += "\n%s is waiting for this" % for_who
-		var today: Array = cafe.caught.on_pass(p)
-		if not String(today[spot]).is_empty():
-			h.prompt += "\n" + _first_big(today[spot])
 		if item in CafeData.TRIMS and String(row.trim).is_empty():
-			h.keys = "LMB  Dress it with %s" % Items.name_of(item).to_lower()
+			h.prompt += "    LMB  Dress it with %s" % Items.name_of(item).to_lower()
 			if Controls.tapped("reel"):
 				_exchange(p.id, "serve", "trim", item, spot)
 				return
@@ -461,16 +474,14 @@ func _pass(h: Hands, p: Base.Piece) -> void:
 		if CafePass.spot_for(p, cut, Cafe.my_key()) < 0 and int(row.get("n", 0)) <= 0:
 			h.prompt = "The pass is full"
 		else:
-			h.keys = "LMB  Put %s on the pass" % Cookbook.name_of(put).to_lower()
-			if h.prompt.is_empty():
-				h.prompt = h.keys
-				h.keys = ""
+			h.prompt += ("    " if h.prompt else "") + "LMB  Put %s on the pass" % Cookbook.name_of(put).to_lower()
 			if Controls.tapped("reel"):
 				_exchange(p.id, "serve", "pass", put, spot)
 				if not tray.is_empty():
 					_off_tray(put)
 	elif h.prompt.is_empty():
 		h.prompt = "Plates stay warm here"
+	h.prompt += news
 
 
 static func _first_big(words: String) -> String:
@@ -492,13 +503,13 @@ func _till(h: Hands, id: int, rec: Dictionary) -> void:
 		return
 	var mine := int(rec.share.get(Cafe.my_key(), 0))
 	h.prompt = "E  Take $%d" % mine if mine > 0 else ("The till is empty" if Cafe.in_till(rec) == 0 else "$%d for the others" % Cafe.in_till(rec))
-	if int(rec.today.guests) > 0:
-		h.prompt += "\n%d guest%s today" % [rec.today.guests, "" if int(rec.today.guests) == 1 else "s"]
-	if not rec.staff.is_empty() and mine > 0:
-		h.prompt += "\nYour helpers are paid from it at night"
 	var things: bool = not rec.returns.is_empty()
 	if things:
-		h.keys = "RMB  Take what guests left for you"
+		h.prompt += "    RMB  Take what guests left for you"
+	if not rec.staff.is_empty() and mine > 0:
+		h.prompt += "\nYour helpers are paid from it at night"
+	elif int(rec.today.guests) > 0:
+		h.prompt += "\n%d guest%s today" % [rec.today.guests, "" if int(rec.today.guests) == 1 else "s"]
 	if Controls.tapped("interact") and mine > 0:
 		cafe.ask(id, "till")
 	elif things and Controls.tapped("pick_piece"):
@@ -522,7 +533,7 @@ func _book(h: Hands, rec: Dictionary) -> void:
 	var row: Array = rec.book[one]
 	h.prompt = "%s likes %s" % [CafePeople.name_of(one), CafePeople.likes(one)]
 	if int(row[1]) >= 4 or int(row[0]) >= 3:
-		h.prompt += "\nLoves %s" % CafeMenu.title(CafePeople.taste(one).best).to_lower()
+		h.prompt += ", and loves %s" % CafeMenu.title(CafePeople.taste(one).best).to_lower()
 
 
 ## Cold plates: fresh things on ice, with no fire at all.

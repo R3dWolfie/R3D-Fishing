@@ -3,6 +3,7 @@ extends RefCounted
 ## What gatherers, signs and lines say about themselves, worked out from what everybody
 ## already has. Short, and always with the reason when something waits.
 
+const IDLE := "Stands idle"
 const TOOL_WORDS := {"pick": "Digs", "scoop": "Scoops", "snip": "Snips"}
 
 
@@ -38,11 +39,16 @@ static func toy(tidy: Tidy, p: Base.Piece) -> String:
 	if Toys.asleep(p):
 		if Clock.is_night():
 			return "Asleep until morning, wound up" if Toys.wound(p) else "Asleep. Wound up now, it works tomorrow"
+		if job == IDLE:
+			return _missing(tidy, p)
 		return "Asleep. Wound up, it %s until evening" % job.to_lower()
 	var short := _missing(tidy, p)
 	if short:
 		return short
 	var by: String = p.data.get("by", "")
+	var seeds := Toys.seeds_in(p) if p.kind == TidyData.MOLE else 0
+	if seeds > 0:
+		return "%s, %d seeds in its tub" % [job, seeds]
 	var line := chest_ahead(tidy, p) if p.kind == TidyData.CRAB else ""
 	var text := "%s, %s" % [job, "on sparks" if Toys.on_sparks(p) else "until evening"]
 	if line:
@@ -56,7 +62,7 @@ static func _job(tidy: Tidy, p: Base.Piece) -> String:
 	var beds := tidy.beds_of(p)
 	if beds.is_empty():
 		if p.kind != TidyData.CRAB:
-			return "Stands idle"
+			return IDLE
 		var tool: String = TOOL_WORDS[TidyData.work_at(tidy.base.world.harvest, tidy.node_of(p)).tool]
 		return "%s %s" % [tool, brings(tidy, p)]
 	if Garden.bed(beds[0].kind):

@@ -92,24 +92,21 @@ static func advance(p: Base.Piece, seconds: float) -> bool:
 
 # ---------------------------------------------------------------- what it says
 
-## By hand or on sparks, and why not, in the words the workshop stations use.
+## After its name: by hand or on sparks, or why it stands still.
 static func words(power: Power, p: Base.Piece) -> String:
 	var m := BakeRules.mill(p)
 	if m.get("motor", false):
-		return "Grinding on sparks, a flour every %d s, even with nobody here" % ceili(SECONDS / Rules.much("growth"))
+		return "grinding on sparks"
 	if int(m.get("flour", 0)) >= SACK:
-		return "The sack is full"
-	if not Power.available():
-		return "By hand"
-	if not Ideas.has("first_sparks"):
-		return "By hand. The First sparks idea lets it grind by itself"
-	var grid: Power.Grid = power._grid_of.get(p.id)
+		return "the sack is full"
+	var grid: Power.Grid = power._grid_of.get(p.id) if Power.available() else null
 	if grid == null or not PowerWords.supplied(grid):
-		return "By hand. A crank or jar within 7.5 m would grind it by itself"
-	var why := PowerWords._why_dark(power, grid)
-	if why:
-		return "By hand. " + why
-	return "On a grid: grinds by itself while it has sparks"
+		if not Power.available():
+			return "by hand"
+		return "by hand. " + ("A crank or jar close by runs it by itself" if Ideas.has("first_sparks") else "The First sparks idea lets it run by itself")       # it has no window to say it
+	if PowerWords._switched_off(power, grid):
+		return "switched off"
+	return "out of sparks" if PowerWords._why_dark(power, grid) else "on sparks"
 
 
 ## The look-at line and keys, from BakeHands.
@@ -120,13 +117,10 @@ static func use(bake: BakeHands, p: Base.Piece, item: String, left: bool, take: 
 	var flour := int(m.get("flour", 0))
 	var can_pour := item == "wheat" and wheat < HOPPER
 	var can_turn := wheat > 0 and flour < SACK
-	var title := "Spark mill"
-	if flour > 0:
-		title = "E  Take %d flour" % flour + (", %d wheat still in" % wheat if wheat > 0 else "")
-	elif wheat > 0:
-		title = "Spark mill, %d wheat in" % wheat
-	hands.prompt = "%s\n%s" % [title, words(kitchen.base.power, p)]
+	hands.prompt = "Spark mill, %s%s" % ["%d wheat in, " % wheat if wheat > 0 else "", words(kitchen.base.power, p)]
 	var keys := PackedStringArray()
+	if flour > 0:
+		keys.append("E  Take %d flour" % flour)
 	if can_pour:
 		keys.append("LMB  Pour in wheat, %d of %d" % [wheat, HOPPER])
 	if can_turn and not m.get("motor", false):

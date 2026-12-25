@@ -198,7 +198,7 @@ func _pot() -> void:
 	face(pot.pos + Vector3.UP * 0.7)
 	await wait(0.2)
 	var said := me().hands.prompt
-	check(said == "Scrap pot, hungry\nLMB  Feed it weed" and me().hands.power_hint == "Eats weeds, spare crops, leftovers and small fish", "the pot says it's hungry, and what a click gives it: %s" % said.replace("\n", " | "))
+	check(said == "Scrap pot, hungry for weeds, spare crops and small fish\nLMB  Feed it weed" and me().hands.power_hint.is_empty(), "the pot says it's hungry, and what a click gives it: %s" % said.replace("\n", " | "))
 	await tap("reel")
 	await wait(0.2)
 	check(ScrapPot.belly(pot) == ["weed"] and Save.count("weed") == 2 and b._use_pending.is_empty(), "a click feeds it one weed")
@@ -397,9 +397,9 @@ func _dial() -> void:
 	grid.step(1.0, Clock.now)
 	HomeDial.forget()
 	var dial: Base.Piece = b.pieces[3]
-	check(grid.title(dial) == HomeDial.SAYS[HomeDial.HAPPY] and grid.hint(dial).is_empty(), "with sparks for the night the dial is happy, and says no more: %s" % grid.title(dial))
+	check(grid.title(dial) == HomeDial.SAYS[HomeDial.HAPPY] and HomeDial.table(grid, dial, grid._grid_of[3]).is_empty(), "with sparks for the night the dial is happy, and says no more: %s" % grid.title(dial))
 	HomeDial._looked = [3, Time.get_ticks_msec() - 5000, Time.get_ticks_msec()]
-	var said := grid.hint(dial)
+	var said := HomeDial.table(grid, dial, grid._grid_of[3])
 	check(said == "Makes 0 sparks a second\nUses 2.2: petal lamp 1.2, shell lamp 0.8, 2 pods 0.2", "whoever keeps looking gets the sums: %s" % said.replace("\n", " | "))
 	b.pieces[4].data.sparks = 900.0
 	grid.step(1.0, Clock.now)
@@ -568,7 +568,7 @@ func _air() -> void:
 	me().teleport(Vector3(0, 2, -34))
 	await wait(0.2)
 	grid.step(1.0, _night())
-	check(grid._rate[4] == 0.0 and grid.hint(b.pieces[4]).begins_with("Sleeps till somebody swims by"), "the bubble fish sleeps while nobody is near")
+	check(grid._rate[4] == 0.0 and grid.trouble(b.pieces[4]).begins_with("Sleeps till somebody swims by"), "the bubble fish sleeps while nobody is near")
 	me().teleport(fish + Vector3(2.0, 1.0, 2.0))
 	me().oxygen = 12.0
 	await wait(0.3)
@@ -752,7 +752,7 @@ func _words_fit() -> void:
 		if font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x > 700.0:
 			long.append(head)
 		var side: Label = main.hud._side
-		side.text = grid.hint(b.pieces[id])
+		side.text = HomeDial.table(grid, b.pieces[id], grid._grid_of[id]) if b.pieces[id].kind == "home_dial" else grid.trouble(b.pieces[id])
 		await get_tree().process_frame
 		if side.get_line_count() * side.get_line_height() > 230 or side.get_global_rect().position.y < 170.0:
 			long.append("%d lines on %s" % [side.get_line_count(), b.pieces[id].kind])

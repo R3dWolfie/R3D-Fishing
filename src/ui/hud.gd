@@ -538,7 +538,7 @@ func _prompts() -> void:
 		return
 	if world.nights.quiet():
 		return
-	_prompt.text = Controls.say_now(me.hands.prompt)
+	_prompt.text = Controls.say_now(me.hands.shown())
 	_side.text = me.hands.power_hint if _pickup_box.get_child_count() == 0 else ""      # what you just got goes there
 	_make_room(me.swimming)
 	var lines := PackedStringArray()
@@ -562,7 +562,7 @@ func _prompts() -> void:
 	# Not twice when the same words just came up as a note.
 	if me.building() and b.kind and b.why and _prompt.text.is_empty() and world.shipyard.aboard(me.id) == null and not (_note.text == b.why and _note_left > 0.0):
 		_prompt.text = b.why
-	var keys := me.hands.keys
+	var keys := me.hands.shown_keys()
 	if me.hands.prompt.begins_with("LMB") or me.hands.prompt.contains("\nLMB") or Controls.block() and me.hands.prompt.contains("LMB  "):
 		# The click is spoken for, so not "Eat" as well.
 		keys = "    ".join(Array(keys.split("    ", false)).filter(func(k: String) -> bool: return not k.strip_edges().begins_with("LMB")))

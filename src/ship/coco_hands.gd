@@ -249,7 +249,7 @@ static func ride(h: Hands, ship: Ship) -> bool:
 		h._say(who.deck.why)
 		who.deck.why = ""
 	if steers:
-		h.prompt += who.world.little.tow.words(ship)
+		h.prompt += who.world.little.tow.words(ship).replace("\n", "    ")
 		if Controls.tapped("lamp"):
 			yard.order(ship.id, "lamp")
 		elif held and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and h._cooldown <= 0.0:

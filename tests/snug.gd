@@ -415,7 +415,7 @@ func _clothes() -> void:
 	await tap("interact")
 	await wait(0.4)
 	# Take it apart.
-	check("X  Take it apart" in me().hands.keys, "whoever made it can take it apart")
+	check("X  Take it apart" in me().hands.prompt, "whoever made it can take it apart")
 	await tap("take_down")
 	await wait(0.4)
 	check(snow.balls.is_empty() and Save.count("carrot") == 1 and Save.count("wood") == 2 and Save.count("stone") == 3, "and has everything back: %s" % Save.pack)
@@ -742,7 +742,7 @@ func _sauna() -> void:
 	face(p.pos + Vector3(0, 1.0, 0.4))
 	me().pick(7)
 	await wait(0.3)
-	check(me().hands.prompt == "Barrel sauna, cold, no fire\nIt wants wood in the stove\nE  Sit down", "cold it says: %s" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt == "Barrel sauna, cold, no fire. It wants wood in the stove\nE  Sit down", "cold it says: %s" % me().hands.prompt.replace("\n", " / "))
 	me().hold_item("wood")
 	await wait(0.3)
 	check("LMB  Put wood in the stove" in me().hands.prompt, "with wood: %s" % me().hands.prompt.get_slice("\n", 1))

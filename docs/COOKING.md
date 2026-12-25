@@ -38,7 +38,7 @@ Five plates are made for guests, and taste just as good at home: **Shoreline pla
 
 Throw any two to four things that can be eaten in a pan or a pot, in a mixing bowl or on the ice of a restaurant's pass, and see what comes out. Where it's cooked gives its form: a plate, a soup, four little tarts, a shell on ice. You can tell what's in it by looking at it.
 
-It gets a name by itself, like Lemony mussel pot, and a page in the world's cookbook that says who thought of it. With the dish in your paws the **R** opens its page, and there you can give it a name of your own. From then on everybody in that world can cook it from the card over a stove, and it can go on a menu. A right click at that card shows all of them.
+It gets a name by itself, like Lemony mussel pot, and a page in the world's cookbook that says who thought of it. With the dish in your paws the **R** opens its page, and there you can give it a name of your own. From then on everybody in that world can cook it from the card over a stove, and it can go on a menu. A right click at that card opens the cookbook with all of them, and at its foot it says how many recipes you've found.
 
 ![The cookbook](cooking/cookbook.webp)
 
@@ -110,7 +110,7 @@ The **Baking** idea in Home costs $150 once you have Kitchen craft. It opens a c
 
 ### The spark mill
 
-The **Spark kitchen** idea ($140, after Baking) opens the spark mill, the kitchen's step from paws to sparks. It stands on a table or counter like the hand mill. Its glass hopper takes a whole harvest, ten wheat, and its sack holds twelve flour. By hand it turns the same way, in circles. Put a crank or a spark jar within 7.5 m and it grinds by itself, a flour every 4 seconds, even while you're out fishing: the stone spins, the little porthole glows and the bulb on its motor lights up. It uses 2.5 sparks a second while it works. Look at it and it says which: "By hand. A crank or jar within 7.5 m would grind it by itself", "Grinding on sparks", or why not, such as "The grid is out of sparks".
+The **Spark kitchen** idea ($140, after Baking) opens the spark mill, the kitchen's step from paws to sparks. It stands on a table or counter like the hand mill. Its glass hopper takes a whole harvest, ten wheat, and its sack holds twelve flour. By hand it turns the same way, in circles. Put a crank or a spark jar within 7.5 m and it grinds by itself, a flour every 4 seconds, even while you're out fishing: the stone spins, the little porthole glows and the bulb on its motor lights up. It uses 2.5 sparks a second while it works. Look at it and it says which: "by hand. A crank or jar close by runs it by itself", "grinding on sparks", or why not, such as "out of sparks".
 
 ![A spark mill grinding on a jar's sparks beside a hand mill](cooking/spark-mill.webp)
 

@@ -154,7 +154,7 @@ func _sparks() -> void:
 	ship.global_position += Vector3(12, 4, 0)
 	ship.jar = 0.4
 	await t.wait(0.2)
-	t.check(CocoSparks.spring(ship) == 0.0 and (await _at(CocoSparks.GLASS, Vector3(0.0, FLOOR, -0.9))) == "Sparks, 40 of 100\nPark on a warm spring to fill it", "away from it, it says what helps (%s)" % me.hands.prompt)
+	t.check(CocoSparks.spring(ship) == 0.0 and (await _at(CocoSparks.GLASS, Vector3(0.0, FLOOR, -0.9))) == "Sparks, 40 of 100. Park on a warm spring to fill it", "away from it, it says what helps (%s)" % me.hands.prompt)
 	_run_for(20.0)
 	t.check(is_equal_approx(ship.jar, 0.4), "with everything off nothing is used")
 	# What runs on it.
@@ -397,7 +397,7 @@ func _cradle() -> void:
 	await t.wait(0.5)
 	t.check(ship.rider(me.id) > 0 and nut.rider(me.id) < 0 and me.deck.up and me.deck.at.distance_to(CocoWalk.AT_POOL) < 0.3 and not me.under, "E, and we stand by the pool (%v)" % me.deck.at)
 	var words := await _at(Vector3(0, FLOOR - 0.1, 2.35), Vector3(0.0, FLOOR, 0.95))
-	t.check(words == "E  Dive out\nCtrl  Into Pip", "the pool leads to both (%s)" % words.replace("\n", ", "))
+	t.check(words == "E  Dive out    Ctrl  Into Pip", "the pool leads to both (%s)" % words.replace("\n", ", "))
 	await t.tap("down")
 	await t.wait(0.5)
 	t.check(nut.crew[0] == me.id and ship.rider(me.id) < 0 and not me.deck.up and not me.under and not me.swimming and nut.berth == Ship.Berth.HUNG, "straight into its seat, dry")

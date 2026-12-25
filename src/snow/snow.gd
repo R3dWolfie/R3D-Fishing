@@ -383,8 +383,18 @@ func _with(h: Hands, id: int, mine: int) -> bool:
 				_ask_push.rpc_id(1, id)
 		return go
 	var line := _line(p, row, mine)
-	h.prompt = "%s%s" % [_title(row), "\n" + line[0] if line[0] else ""]
-	h.keys = "X  Take it apart" if mine == 0 and _made_it(p, row) and _melted < SnowAnimal.FLAT else ""
+	var ours := mine == 0 and _made_it(p, row) and _melted < SnowAnimal.FLAT
+	var says: String = line[0]
+	h.prompt = _title(row)
+	if says.begins_with("It's melting"):
+		h.prompt += ". It's melting"
+		says = says.trim_prefix("It's melting").strip_edges()
+	var ways := PackedStringArray([says] if says else [])
+	if ours:
+		ways.append("X  Take it apart")
+	if not ways.is_empty():
+		h.prompt += "\n" + "    ".join(ways)
+	h.keys = ""
 	if (line[1] as String).is_empty():
 		pass
 	elif line[2] and Controls.tapped("reel") or not line[2] and go:
@@ -392,7 +402,7 @@ func _with(h: Hands, id: int, mine: int) -> bool:
 		return true
 	if line[2]:
 		h.cooking.using_kitchen = true
-	if h.keys and Controls.tapped("take_down"):
+	if ours and Controls.tapped("take_down"):
 		_ask_apart.rpc_id(1, id)
 		return true
 	return true

@@ -11,6 +11,9 @@ static var _promised := []           # [kind, place, pieces in the base, words, 
 
 static func title(power: Power, p: Base.Piece) -> String:
 	var words: String = Pieces.LIST[p.kind].name
+	var grid: Power.Grid = power._grid_of.get(p.id)
+	if p.kind in [SeaPower.LEAF, SeaPower.CAP] and grid != null and grid.sinks.is_empty():
+		return "%s, too far from a room to light it" % words
 	match p.kind:
 		SeaPower.POT:
 			return ScrapPot.title(power, p)
@@ -93,22 +96,9 @@ static func glance() -> Color:
 	return Color(0.42, 0.68, 1.0).lerp(Color(1.0, 0.82, 0.30), _promised[4] if _promised.size() == 5 else 1.0)
 
 
-## The card at the side: only when there's something to do or to know.
-static func own(power: Power, p: Base.Piece, grid: Power.Grid) -> String:
-	match p.kind:
-		SeaPower.POT:
-			return ScrapPot.state(power, p)
-		SeaPower.DIAL:
-			return HomeDial.table(power, p, grid)
-		SeaPower.LEAF, SeaPower.CAP:
-			return "Too far from a room to light it" if grid.sinks.is_empty() else ""
-		SeaPower.FISH, SeaPower.BASKET, SeaPower.JELLY:
-			return _use(power, p, grid)
-	return ""
-
-
-static func _use(power: Power, p: Base.Piece, grid: Power.Grid) -> String:
-	if not p.data.get("power_on", true):
+## Why something here doesn't run, over its key. "" when it does, or when it's switched off.
+static func trouble(power: Power, p: Base.Piece, grid: Power.Grid) -> String:
+	if not p.kind in [SeaPower.FISH, SeaPower.BASKET, SeaPower.JELLY] or not p.data.get("power_on", true):
 		return ""
 	if not PowerWords.supplied(grid):
 		return PowerWords.NO_GRID

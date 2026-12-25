@@ -136,16 +136,10 @@ static func minutes(seconds: float) -> String:
 ## "Scrap pot, eating for 4 min more"
 static func title(power: Power, p: Base.Piece) -> String:
 	if belly(p).is_empty():
-		return "Scrap pot, hungry"
+		return "Scrap pot, hungry for weeds, spare crops and small fish"
 	if (power._meters.get(p.id, Vector4i.ZERO) as Vector4i).x > 0:
 		return "Scrap pot, eating for %s more" % minutes(rest(p, true).x)
-	return "Scrap pot, napping"
-
-
-static func state(power: Power, p: Base.Piece) -> String:
-	if belly(p).is_empty():
-		return "Eats weeds, spare crops, leftovers and small fish"
-	return "" if (power._meters.get(p.id, Vector4i.ZERO) as Vector4i).x > 0 else "It eats when the home needs sparks"
+	return "Scrap pot, napping till the home needs sparks"
 
 
 ## What it gets without anything for it in your paws.

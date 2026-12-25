@@ -213,6 +213,6 @@ const PIECES := {
 		"about": "It goes across the pier, with your name on it. With it people write from far away"},
 }
 const IDEAS := {
-	"company": {"name": "Your own company", "about": "A name, a label you draw, and letters that order jam, pickles and candles", "price": 45, "branch": "Workshop", "card": Vector2i(2, 2), "pieces": [SIGN, POT, BARREL, WORKSHOP, WAREHOUSE, GATE],
+	"company": {"name": "Your own company", "about": "A name, a label you draw, and letters that order jam, pickles and candles", "price": 45, "branch": "Workshop", "card": Vector2i(4, 2), "pieces": [SIGN, POT, BARREL, WORKSHOP, WAREHOUSE, GATE],
 		"tip": "Put the company sign down and look at it. It wants a name and a label"},
 }

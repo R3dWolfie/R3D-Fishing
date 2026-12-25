@@ -1115,9 +1115,9 @@ func _bulb(p: Base.Piece) -> void:
 	PowerLooks.bulb(p, grid != null and PowerWords.supplied(grid), _meters.get(p.id, Vector4i.ZERO))
 
 
-## The lines under the prompt: how this piece is doing and its grid at a glance.
-func hint(p: Base.Piece) -> String:
-	return PowerWords.hint(self, p)
+## What's wrong with this one, over its key, or "".
+func trouble(p: Base.Piece) -> String:
+	return PowerWords.trouble(self, p)
 
 
 ## The prompt for pieces known by name, with how they're doing.

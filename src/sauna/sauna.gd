@@ -168,9 +168,9 @@ func hands(h: Hands, _delta: float) -> bool:
 		return true
 	var free := _free_seat(at, h)
 	if free < 0:
-		h.prompt += "\nIt's full"
+		h.prompt = h.prompt.get_slice("\n", 0) + ". Every seat is taken" + h.prompt.trim_prefix(h.prompt.get_slice("\n", 0))
 	else:
-		h.prompt += "\nE  Sit down"
+		h.prompt += ("    " if h.prompt.contains("\n") else "\n") + "E  Sit down"
 		if Controls.tapped("interact"):
 			_ask_sit.rpc_id(1, at.id, free)
 	return true
@@ -200,7 +200,7 @@ func _tend(h: Hands, p: Base.Piece) -> bool:
 	var click := Controls.tapped("reel")
 	if who.held == "item" and FUEL.has(who.held_item):
 		if burns_for(p.data) > FUEL_MOST - 20.0:
-			h.prompt += "\nThe stove is full"
+			h.prompt += ". The stove is full"
 			return false
 		h.prompt += "\nLMB  Put %s in the stove" % Items.name_of(who.held_item).to_lower()
 		h.cooking.using_kitchen = true
@@ -211,9 +211,9 @@ func _tend(h: Hands, p: Base.Piece) -> bool:
 	if who.held == "can":
 		h.cooking.using_kitchen = true
 		if who.can_water <= 0:
-			h.prompt += "\nThe can is empty. The sea will do"
+			h.prompt += ". The can is empty, the sea will do"
 		elif heat(p.data) < STONES_HOT:
-			h.prompt += "\nThe stones aren't hot enough yet"
+			h.prompt += ". The stones aren't hot enough yet"
 		else:
 			h.prompt += "\nLMB  Pour water on the stones"
 			if click:
@@ -221,7 +221,7 @@ func _tend(h: Hands, p: Base.Piece) -> bool:
 				_ask_pour.rpc_id(1, p.id)
 		return click
 	if burns_for(p.data) <= 0.0 and heat(p.data) < HOT:
-		h.prompt += "\nIt wants wood in the stove"
+		h.prompt += ". It wants wood in the stove"
 	return false
 
 
@@ -247,7 +247,7 @@ func _inside(h: Hands, p: Base.Piece) -> bool:
 	h.prompt = SaunaWords.state(p)
 	if _tend(h, p):
 		return true
-	h.prompt += "\nE  Get up" + (", and into the sea" if rosy(me.id) > 0.95 else "")
+	h.prompt += ("    " if h.prompt.contains("\n") else "\n") + "E  Get up" + (", and into the sea" if rosy(me.id) > 0.95 else "")
 	if Controls.tapped("interact") or Controls.tapped("up") or Controls.move_vector() != Vector2.ZERO:
 		_leave()
 	return true
@@ -628,6 +628,7 @@ func pose(delta: float) -> void:
 
 ## Grass and flowers don't come up through the boards: shaders/plant.gdshader.
 func _clear_grass(near: Array) -> void:
+	near = near.filter(func(id: int) -> bool: return world.base.pieces.has(id))
 	near.sort()
 	var now := near.slice(0, 8).map(func(id: int) -> Vector4:
 		var at: Vector3 = world.base.pieces[id].pos

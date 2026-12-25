@@ -298,6 +298,16 @@ func _bushes() -> void:
 	b.load_state([])
 	bushes.settle()
 	check(bushes._aside.is_empty(), "and is back when the stool is gone")
+	# The same for the meadow: no daisy grows through a bed.
+	var blades: Array = bushes._meadow.values().reduce(func(all: Array, more: Array) -> Array: return all + more, [])
+	var here: Vector3 = blades[0][2].origin
+	b.load_state([[1, "planter", Vector3i.ZERO, 0, here + Vector3(0.4, 0.02, 0.2), 0.4, {}]])
+	bushes.settle()
+	var through: Array = blades.filter(func(one: Array) -> bool: return one[2].origin.distance_to(here + Vector3(0.4, 0.02, 0.2)) < 0.5 and not one in bushes._aside)
+	check(blades.size() > 2000 and bushes._aside.size() >= 1 and through.is_empty(), "nothing of the meadow grows through a bed (%d of %d step aside)" % [bushes._aside.size(), blades.size()])
+	b.load_state([])
+	bushes.settle()
+	check(bushes._aside.is_empty(), "and it's back when the bed is gone")
 
 
 ## A counter near the pier, with the bay at its fullest: nobody swims through a boat or queues in the tea stall.

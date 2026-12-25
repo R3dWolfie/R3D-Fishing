@@ -342,7 +342,7 @@ static func press(h: Hands, ship: Ship, helm: bool) -> bool:
 static func at_pool(h: Hands, ship: Ship) -> void:
 	if ship.tows == null or ship.tows.crew[0] != 0 or float(ship.tows.slung.get("t", 0.0)) < 1.0:
 		return
-	h.prompt += "\nCtrl  Into %s" % ship.tows.title
+	h.prompt += ("    " if h.prompt else "") + "Ctrl  Into %s" % ship.tows.title
 	if Controls.tapped("down") and h._cooldown <= 0.0:
 		h._cooldown = 0.5
 		ship.yard.order(ship.id, "hop", {"to": ship.tows.id})

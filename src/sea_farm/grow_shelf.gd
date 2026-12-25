@@ -61,15 +61,15 @@ static func sip(base: Base, p: Base.Piece) -> void:
 			return
 
 
-## What PowerWords says about the lamps.
-static func lamp_words(p: Base.Piece, supplied: bool, served: int, why: String) -> String:
-	if served >= 95:
-		return "Lamps on: it grows half as fast again, day and night"
-	if served > 0:
-		return "The lamps are dim, the grid is short of sparks"
-	if not supplied:
-		return "Sparks would light its lamps: half as fast again. Put a jar or cable post beside it"
-	return why if why or growing(p) else "The lamps rest till something grows"
+## What's wrong with its lamps, for BedWords. Without a jar or a post beside it there's nothing
+## wrong: it only grows slower then, and the hammer's window says what sparks would do.
+static func lamp_words(base: Base, p: Base.Piece) -> String:
+	var grid: Power.Grid = base.power._grid_of.get(p.id) if p.kind == KIND and Power.available() else null
+	if grid == null or not PowerWords.supplied(grid) or served(base, p) > 0.94:
+		return ""
+	if served(base, p) > 0.0:
+		return "its lamps are short of sparks"
+	return "its lamps have no sparks" if PowerWords._why_dark(base.power, grid) else ""
 
 
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:

@@ -114,6 +114,9 @@ static func state(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 			return "it wants a greenhouse"
 		if Seasons.crop_pace(id, out) < 0.99:
 			return "it's too cold out here"
+	var lamps := GrowShelf.lamp_words(base, p)
+	if lamps:
+		return lamps
 	var left := left_seconds(base, p, plot)
 	return "ripe " + GrowWords.when(left) if left < INF else "it won't grow here"
 

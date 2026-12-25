@@ -247,6 +247,8 @@ static func hangs_over(kind: String, tall: float) -> bool:
 func hands(h: Hands, p: Base.Piece, go: bool) -> bool:
 	var grid := base.power
 	h.prompt = grid.title(p) if Power.available() else str(PIECES[p.kind].name)
+	if p.kind == DIAL and Power.available() and grid._grid_of.has(p.id):
+		h.power_hint = HomeDial.table(grid, p, grid._grid_of[p.id])       # this is where the sums are, for whoever keeps looking
 	match p.kind:
 		POT:
 			ScrapPot.use(self, h, p, go)

@@ -121,17 +121,15 @@ func use(p: Base.Piece, delta: float) -> bool:
 				elif not Cookbook.FUEL.has(item):
 					TidyHands.fetch(hands, Cookbook.FUEL.keys(), take)       # out of the pack or a chest close by
 			"card":
-				hands.prompt = p.parts.card_text.text.replace("\n", "  ·  ")
-				var found := Cookbook.on_stove().filter(func(key: String) -> bool: return Save.kitchen_learned.has(key)).size()
-				hands.prompt += "\n%d of %d recipes found" % [found, Cookbook.on_stove().size()]       # always one more to look for
-				hands.keys = "RMB  Next known recipe"
+				var card: String = p.data.get("card", "")
+				var goes_in := OwnDish.made_of(card) if OwnDish.pages.has(card) else (CafeMenu.needs_text(card) if Cookbook.DISHES.has(card) else "")
+				hands.prompt = "The recipe of what you cook hangs here"
+				if goes_in or Cookbook.DISHES.has(card):
+					hands.prompt = p.parts.card_text.text.get_slice("\n", 0) + ": " + (goes_in if goes_in else "whatever you have")
+				hands.keys = "RMB  Next known recipe    E  Cookbook"
 				_guide = p.id
-				if OwnDish.pages.is_empty():
-					hands.prompt += "\nAny other mix is a dish of your own"
-				else:
-					hands.keys += "    E  Your own dishes"
-					if take:
-						kitchen.own.open_at(hands, p)
+				if take:
+					kitchen.own.open_at(hands, p)
 			"pan", "pot", "pan2", "pot2":
 				_vessel(p, item, raw, left, take, kitchen)
 		return true

@@ -363,7 +363,10 @@ func _shelf() -> void:
 	b.power.rebuild()
 	b.power.step(1.0, Clock.now)
 	check(GrowShelf.light(b, p).x > 0.9 and GrowShelf.served(b, p) > 0.9 and p.parts.grow_light.visible, "a jar lights its lamps")
-	check(b.power.hint(p).contains("Lamps on"), "and it says so: %s" % b.power.hint(p).replace("\n", " / "))
+	check(GrowShelf.lamp_words(b, p).is_empty(), "and there's nothing to say about them")
+	b.pieces[3].data.sparks = 0.0
+	b.power.step(1.0, Clock.now)
+	check(BedWords.line(b, p, 1).ends_with("its lamps have no sparks"), "until the jar is empty: %s" % BedWords.line(b, p, 1))
 	Clock.now = Clock.DAY * 23.72
 	for plot: Dictionary in p.data.plots:
 		plot.grown = 0.05
@@ -454,7 +457,7 @@ func _pen() -> void:
 	check(b.why_keep(p.id).contains("Take the fish out first"), "a pen with fish in it stays up")
 	me().hold_item("weed")
 	await _hover(at, to)
-	check(me().hands.prompt.contains("hungry") and me().hands.keys.begins_with("LMB  Feed the fish"), "hungry fish and a weed in hand (%s)" % me().hands.keys)
+	check(me().hands.prompt.contains("hungry for greens\n") and me().hands.prompt.contains("LMB  Feed the fish"), "hungry fish and a weed in hand (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("reel")
 	check(await until(func() -> bool: return int(p.data.fed) == SeaAnimals.today(), 1.0) and Save.count("weed") == 1, "one weed feeds them all")
 	await wait(0.3)
@@ -464,7 +467,7 @@ func _pen() -> void:
 	_days(1.0)
 	check(int(p.data.out.get("roe", 0)) == 2, "by morning each left one roe (%s)" % str(p.data.out))
 	await _hover(at, to)
-	check(me().hands.prompt.begins_with("E  Take 2 roe"), "it says so (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("E  Take 2 roe"), "it says so (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("interact")
 	check(await until(func() -> bool: return Save.count("roe") == 2, 1.0) and p.data.out.is_empty(), "E takes what they left")
 	await wait(0.3)

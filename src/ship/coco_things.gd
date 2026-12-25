@@ -391,12 +391,15 @@ func use(h: Hands, ship: Ship, room: Cabin.Room, hit: Array) -> bool:
 			h.wants_panel.emit("vase", p.id)
 		return true
 	var running := CocoSparks.on(p)
+	var dry := running and ship.jar <= 0.0
 	if p.kind == "music_box":
 		h.prompt = "E  Stop music" if running else "E  Play music"
 	else:
-		h.prompt = "%s\nE  %s" % [info, "Turn off" if running else "Turn on"]
-	if running and ship.jar <= 0.0:
-		h.prompt += "\nNo sparks. Park on a warm spring"
+		h.prompt = "E  Turn off" if running else "E  Turn on"
+	if dry:
+		h.prompt = "No sparks. Park on a warm spring\n" + h.prompt
+	elif p.kind != "music_box":
+		h.prompt = "%s\n%s" % [info, h.prompt]
 	if go:
 		yard.order(ship.id, "cabin", {"piece": room.id, "what": "toggle"})
 		Sfx.play("click", -9.0, 0.9)

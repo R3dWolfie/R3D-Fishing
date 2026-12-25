@@ -167,7 +167,7 @@ func _sprinkler() -> void:
 	face(b.pieces[1].pos + Vector3.UP * 0.3)
 	await wait(0.15)
 	var alone := me().hands.prompt
-	check(alone.contains("With sparks beside it, 9 m"), "it says what sparks would do: %s" % alone)
+	check(alone.contains("or 9 m with sparks"), "it says what sparks would do: %s" % alone)
 	b.load_state(rows.duplicate(true) + [_row(6, "spark_jar", 1.2, {"sparks": 100.0})])
 	b.power.rebuild()
 	for i in 4:
@@ -179,7 +179,7 @@ func _sprinkler() -> void:
 	check(PowerWords.sprinkler(b, b.pieces[1]) == "Sprinkler on sparks, reaches 9 m", "and says so: %s" % PowerWords.sprinkler(b, b.pieces[1]))
 	b._remove(2)
 	await wait(0.05)
-	check(PowerWords.sprinkler(b, b.pieces[1]).contains("needs a barrel"), "without water it says what it needs")
+	check(PowerWords.sprinkler(b, b.pieces[1]).contains("needs a barrel or a still within 9 m"), "without water it says what it needs")
 
 
 ## One wind piece, two looks.

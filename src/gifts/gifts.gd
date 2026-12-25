@@ -559,8 +559,8 @@ func _at_one(h: Hands, data: Dictionary, ship: int, id: int, box: Node3D) -> boo
 		return true
 	match can:
 		"back":
-			h.prompt += "\nE  Take it back"
-			h.keys = "R  For somebody else" if choices().size() > 1 else ""
+			h.prompt += "\nE  Take it back" + ("    R  For somebody else" if choices().size() > 1 else "")
+			h.keys = ""
 			if Controls.tapped("interact"):
 				if Save.room_for({"present": 1}):
 					_sent[on] = _clock + 1.5
@@ -573,7 +573,8 @@ func _at_one(h: Hands, data: Dictionary, ship: int, id: int, box: Node3D) -> boo
 			return true
 		"open":
 			h.prompt += "\nHold E  Open it"
-	h.keys = "R  Shake it"
+	h.prompt += ("    " if h.prompt.contains("\n") else "\n") + "R  Shake it"
+	h.keys = ""
 	if Controls.tapped("turn"):
 		shake(data.present)
 		_wiggle(box, 0.35)

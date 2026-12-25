@@ -66,24 +66,24 @@ func _swimmer(h: Hands, v: Dictionary, held: String) -> void:
 			_exchange(p, "serve", "swim", held, v.id)
 		return
 	else:
-		h.prompt = "%s would like %s" % [name_, ScoopData.one(v.want)]
-		h.keys = _how(v)
+		h.prompt = "%s would like %s, %s" % [name_, ScoopData.one(v.want), _how(v)]
+		h.keys = ""
 	h.prompt += "\nE  Say hello"
 	if Controls.tapped("interact"):
 		scoop.greet(v.id)
 
 
-## What to do for it, in a few words.
+## Where it's made, in a few words.
 func _how(v: Dictionary) -> String:
 	var parts := ScoopData.parts(v.want)
 	match ScoopData.kind_of(v.want):
 		"juice":
-			return Controls.plain("E at the press makes it")
+			return "from the press"
 		"warm":
-			return Controls.plain("E at the press, then warm it on the copper plate")
+			return "from the press and then the copper plate"
 	if parts.size() == 1:
-		return Controls.plain("E at the tub makes it")
-	return Controls.plain("E at the tub, twice" if parts[0] == parts[1] else "E at one tub, then at the other")
+		return "from the tub"
+	return "twice from the tub" if parts[0] == parts[1] else "from one tub and then the other"
 
 
 ## A cone or a glass for a neighbour, or for an islander on their island.
@@ -139,7 +139,9 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 		0: _press(h, p)
 		3: _warm(h, p)
 		_: _tub(h, p, at)
-	var news := why_nobody(p)
+	if h.keys:
+		h.prompt = h.prompt.get_slice("\n", 0)       # how much is in it can be seen
+	var news := why_nobody(p) if h.keys.is_empty() else ""
 	if not news.is_empty() and not h.prompt.contains("\n"):
 		h.prompt += "\n" + news
 	if hammer and not Controls.tapped("interact"):

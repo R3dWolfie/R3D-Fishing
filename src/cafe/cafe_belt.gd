@@ -355,9 +355,8 @@ func hands(h: Hands, p: Base.Piece) -> void:
 		var for_who := cafe.hands._waiting_for(cafe.place_of(p), CafeMenu.key_of(row.item))
 		if not for_who.is_empty():
 			h.prompt += "\n%s is waiting for this" % for_who
-		var today := said(p, on)
-		if not today.is_empty():
-			h.prompt += "\n" + today
+		elif not said(p, on).is_empty():
+			h.prompt += "\n" + said(p, on)
 	else:
 		h.prompt = "Nutshells carry plates past whoever sits here" if loaded(p) else "Put a plate in a nutshell. Guests take what they like"
 		var s := cafe.site(cafe.place_of(p))
@@ -366,7 +365,7 @@ func hands(h: Hands, p: Base.Piece) -> void:
 		elif serves(s) and not loaded(p):
 			h.prompt = "It fetches plates from the pass by itself"
 		elif s.counter != null and not serves(s):
-			h.prompt += "\nCloser to the pass it fetches them by itself"
+			h.prompt = "Closer to the pass it fetches plates by itself"
 	if not dish.is_empty():
 		var free := nearest(p, hit, 9.0, 0)
 		h.keys = "LMB  Send %s round" % Cookbook.name_of(put).to_lower() if free >= 0 else "Every nutshell has a plate"

@@ -282,7 +282,7 @@ func _crab_work() -> void:
 	await wait(0.4)
 	face(p.pos + Vector3.UP * 0.35)
 	await wait(0.2)
-	check(me().hands.prompt.begins_with("E  Take 7 stone"), "it says what's in the basket: %s" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("E  Take 7 stone"), "it says what's in the basket: %s" % me().hands.prompt.replace("\n", " / "))
 	await tap("interact")
 	await wait(0.3)
 	check(Save.count("stone") == 7 and _piece(1).data.out.is_empty() and absf(float(_piece(1).data.get("wound", 0.0)) - Toys.until_evening()) < 5.0, "E takes it all and winds the crab up (%d stone, %s)" % [Save.count("stone"), _piece(1).data])

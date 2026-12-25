@@ -106,13 +106,13 @@ static func home(hands: Hands, p: Base.Piece, use: bool) -> bool:
 						_say(hands, animals.order(p.id, "paint"))
 						return true
 			if suited and d.combs.size() > 0:
-				hands.prompt += "\nYour suit keeps the bees calm"
+				pass                               # they're calm, and you see what you wear
 			elif Clock.now < float(d.get("grumpy", -1.0)) and AnimalHome.can_fly(Clock.now):
 				hands.prompt = "The bees need a moment"
 			elif Clock.is_night():
-				hands.prompt += "\nBees are asleep"
+				hands.prompt = hands.prompt.replace("\n", ", the bees are asleep\n") if d.combs.is_empty() else hands.prompt
 			elif Weather.intensity(Clock.now) > 0.12:
-				hands.prompt += "\nBees are in from the rain"
+				hands.prompt = hands.prompt.replace("\n", ", they're in from the rain\n") if d.combs.is_empty() else hands.prompt
 			if item == "smoke_pot":
 				hands.keys = "LMB  Calm the bees"
 				if Controls.tapped("reel"):
@@ -121,6 +121,11 @@ static func home(hands: Hands, p: Base.Piece, use: bool) -> bool:
 			hands.prompt = "E  Put out" if d.get("on", true) else "E  Light"
 			if use:
 				_say(hands, animals.order(p.id, "light"))
+	if hands.keys != hands.held_line and hands.prompt.contains("\n"):
+		# What a click does with this is the second line. The rest is said to empty paws.
+		var paint := hands.prompt.find("RMB  ")
+		hands.keys += "    " + hands.prompt.substr(paint) if paint >= 0 else ""
+		hands.prompt = hands.prompt.get_slice("\n", 0)
 	if use and not goods.is_empty():
 		_say(hands, animals.collect(p))
 	return not who.building() or use

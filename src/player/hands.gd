@@ -40,6 +40,8 @@ var putting := false              # a click puts something into what we look at,
 var apart := TakeApart.new()     # holding the left button takes down what we look at, in the block set
 var own_keys := ""              # the line about what we hold, before anything was looked at
 var opens := false              # we look at something that has a window
+var held_line := ""             # the keys of what we hold. The screen leaves them out when a thing has two lines of its own
+var _named := ["", ""]          # what a piece said with the hammer in the paw, and its name
 
 
 func _ready() -> void:
@@ -82,7 +84,10 @@ func put_line(words: String, held_goes := false) -> String:
 	putting = not player.building() or held_goes and player.held == "item"
 	if putting:
 		cooking.using_kitchen = true             # the same click doesn't cast the rod
+		var ours := keys == held_line
 		keys = "    ".join(Array(keys.split("    ", false)).filter(func(k: String) -> bool: return not k.begins_with("LMB")))
+		if ours:
+			held_line = keys
 	return ("LMB  " if putting else "E  ") + words
 
 
@@ -111,6 +116,8 @@ func _physics_process(delta: float) -> void:
 	apart.begin()
 	own_keys = ""
 	opens = false
+	held_line = ""
+	_named = ["", ""]
 	prompt = ""
 	power_hint = ""
 	keys = ""
@@ -190,6 +197,7 @@ func _physics_process(delta: float) -> void:
 		return
 	keys = TidyHands.tick(self, _held_keys())       # P puts things away
 	own_keys = keys
+	held_line = keys
 	if player.angler.state == Angler.State.FIGHT:
 		keys = ""                    # they stand under the line's own bar then
 		return
@@ -273,8 +281,6 @@ func _physics_process(delta: float) -> void:
 	if player.building() and builder.kind == TidyData.LINE:
 		TidyHands.line(self)
 		return
-	if piece != null and Power.available():
-		power_hint = player.world.base.power.hint(piece)
 	if player.held == "bucket" and not player.swimming:
 		_sand()
 		return
@@ -290,9 +296,13 @@ func _physics_process(delta: float) -> void:
 	if player.held == "can" and (piece == null or not Garden.bed(piece.kind) and not Waterworks.CAPACITY.has(piece.kind)):
 		# Sets the hints too, but whatever can be used here still gets its turn.
 		WaterHands.in_world(self)
+		held_line = keys
 		if Controls.tapped("reel") or Controls.tapped("take_down"):
 			return
-	if piece != null and (_use_tree(piece) if tree else _use_piece(piece)):
+	var used: bool = piece != null and (_use_tree(piece) if tree else _use_piece(piece))
+	if piece != null:
+		_say_wrong(piece)
+	if used:
 		if piece.kind in ["campfire", "fireplace"] and player.held == "item" and Controls.tapped("reel"):
 			player.eat_held()              # what you just made there, without turning away from the fire
 		return
@@ -350,6 +360,30 @@ func _no_water_here() -> bool:
 			if base.is_room(c) and base.has_hatch(c):
 				_dry = false
 	return _dry
+
+
+## What's wrong with a lamp or a pump goes over its key.
+func _say_wrong(piece: Base.Piece) -> void:
+	var wrong := player.world.base.power.trouble(piece) if Power.available() else ""
+	if wrong:
+		prompt = wrong + ("\n" + prompt if prompt else "")
+	if player.held == "hammer":
+		_named = [prompt, str(Pieces.LIST.get(piece.kind, {}).get("name", ""))]
+
+
+## What the screen shows of the prompt. With the hammer in the paw a piece only says its name:
+## the keys on the screen are the hammer's then, though E still does what it does.
+func shown() -> String:
+	return _named[1] if prompt and prompt == _named[0] else prompt
+
+
+## The line of keys on the screen. A thing with two lines of its own has said its keys.
+func shown_keys() -> String:
+	var lines := shown().count("\n") + (2 if power_hint else 1)
+	if prompt.is_empty() or lines < 2:
+		return keys
+	var held := held_line.split("    ", false)
+	return "" if Array(keys.split("    ", false)).all(func(k: String) -> bool: return k in held) else keys
 
 
 ## The line above the hotbar. Left mouse uses what you hold, right mouse has choices for it.
@@ -509,7 +543,7 @@ func _ship() -> bool:
 			else:
 				prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
 		if helm:
-			prompt += player.world.little.tow.words(ship)
+			prompt += player.world.little.tow.words(ship).replace("\n", "    ")
 			if Controls.tapped("lamp"):
 				yard.order(ship.id, "lamp")
 			elif ship.berth in [Ship.Berth.HELD, Ship.Berth.HUNG] and (Controls.move_vector().y != 0.0 or Controls.tapped("down")) and _cooldown <= 0.0:
@@ -861,7 +895,8 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				base.ask(p.id, "toggle")
 		"chest", "parts_shelf", "workbench":
-			prompt = "E  %s%s" % [TidyWords.store_name(p), PackOrder.chest_words(p)]       # what for, and how full
+			var waits := TidyHands.waiting(self, p) if p.kind != "workbench" else ""
+			prompt = "E  %s%s" % [TidyWords.store_name(p), waits if waits else PackOrder.chest_words(p)]       # what for, and how full
 			if p.kind != "workbench":
 				prompt += TidyHands.store_words(self, p)
 			if go:
@@ -902,7 +937,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			if go:
 				player.sit(p)
 		"campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing":
-			prompt = "E  %s" % Making.prompt(p, base) + TidyHands.maker_words(self, p)      # what it keeps making
+			prompt = "E  %s" % Making.prompt(p, base) + TidyHands.maker_key(self, p)
 			if go:
 				wants_panel.emit("station", p.id)
 		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
@@ -993,7 +1028,7 @@ func _beside_building() -> void:
 	var site := prompt                 # what a room says about its place stays above it
 	_harvest()
 	if site:
-		prompt = site + "\n" + prompt
+		prompt = site + ("\n" if site.contains("\n") else "    ") + prompt
 
 
 func _place_things() -> void:

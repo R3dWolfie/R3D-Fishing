@@ -247,6 +247,14 @@ func _ratings() -> void:
 	await tap("pick_piece")
 	await wait(0.17)
 	check(stove.data.card != old_card and Save.kitchen_learned.has(stove.data.card), "right mouse turns the in-world card to a known recipe")
+	await wait(0.1)
+	var goes_in := CafeMenu.needs_text(stove.data.card)
+	check(me().hands.prompt == "%s: %s" % [Cookbook.DISHES[stove.data.card][0], goes_in if goes_in else "whatever you have"], "it says the dish and what goes in (%s)" % me().hands.prompt)
+	await tap("interact")
+	await wait(0.2)
+	check(main.hud.panels.kind == OwnPage.KIND, "E opens the cookbook, with or without a dish of your own in it")
+	main.hud.panels.close()
+	await wait(0.1)
 
 
 func _packed_pan() -> void:

@@ -1,71 +1,98 @@
 class_name PowerWords
-## What a spark piece or a station says when you look at it: running by hand or on
-## sparks, why it isn't, and its grid at a glance. Only reads what every player has.
+## What a spark piece or a station says when you look at it: its name and how it's doing, and when
+## something is wrong, that instead. The sums of a grid are on the home dial, how a machine runs
+## is in its window. Only reads what every player has.
 
 const NO_GRID := "No sparks here yet. Put something that makes them close by"
-const HUB := ["hand_crank", "sunflower_panel", "sail_wheel", "tide_wheel", "turbine", "spark_jar", "spark_bank", "wire_post", "power_switch", "dusk_sensor", DeepData.KETTLE]
 
 
-## For pieces known by name: the name and how it's doing.
+## For pieces known by name: the name and the one thing that matters about it now.
 static func title(power: Power, p: Base.Piece) -> String:
 	if SeaPower.PIECES.has(p.kind):
 		return SeaWords.title(power, p)
 	var words: String = Pieces.LIST[p.kind].name
+	var grid: Power.Grid = power._grid_of.get(p.id)
 	var state := ""
 	match p.kind:
 		"spark_jar", "spark_bank":
-			var cap: float = Power.KINDS[p.kind].store
-			var held := float(p.data.get("sparks", 0.0)) if power.multiplayer.is_server() else _row(power, p).z * cap * 0.01
-			state = "%d of %d sparks" % [roundi(held), roundi(cap)]
+			state = _wrong(power, grid)
+			if state.is_empty():
+				var cap: float = Power.KINDS[p.kind].store
+				var held := float(p.data.get("sparks", 0.0)) if power.multiplayer.is_server() else _row(power, p).z * cap * 0.01
+				state = "%d of %d sparks" % [roundi(held), roundi(cap)]
+				var left := _lasts(power, grid)
+				state += ", %s left" % left if left else ""
 		"wire_post":
-			state = "%d of %d cables" % [power.wire_count(p.id), Power.WIRES_PER_POST]
+			var cables := power.wire_count(p.id)
+			state = "no cable on it yet" if cables == 0 else "%d of %d cables" % [cables, Power.WIRES_PER_POST]
+			if cables > 0 and _why_dark(power, grid):
+				state = _wrong(power, grid)
 		_:
 			if Power.KINDS.get(p.kind, {}).has("make"):
 				state = _making(power, p)
+				# Not turning is worse than having nothing to turn for.
+				if _row(power, p).x > 0 and _wrong(power, grid):
+					state = _wrong(power, grid)
 	return words + (", " + state if state else "")
 
 
-static func hint(power: Power, p: Base.Piece) -> String:
+## What's wrong with a lamp, a pump or a tank, or "". It stands over the key then.
+static func trouble(power: Power, p: Base.Piece) -> String:
 	var grid: Power.Grid = power._grid_of.get(p.id)
-	if grid == null:
-		return ""
 	var spec: Dictionary = Power.KINDS.get(p.kind, {})
-	var lines := PackedStringArray()
-	var own := ""
-	if spec.get("room", false):
+	if grid == null or spec.get("room", false):
 		return ""                     # you look at walls all day
 	if SeaPower.PIECES.has(p.kind):
-		return SeaWords.own(power, p, grid)
-	if spec.has("speed"):
-		own = station(power, p)
-	elif p.kind == "hand_crank":
+		return SeaWords.trouble(power, p, grid)
+	if p.kind == "hand_crank":
 		var made := _row(power, p).x
-		own = "Making %s sparks a second" % Power._number(made) if made > 0 else "6 sparks a second while you hold it, 12 with a friend"
-	elif p.kind in ["tank", "aquarium"]:
-		if _row(power, p).y < 5:
-			return "No sparks for the lamp. The fish don't mind"
-	elif spec.has("draw") and not spec.get("external", false):
-		own = _appliance(power, p, grid)
-	if own:
-		lines.append(own)
-	if supplied(grid):
-		var sums := _sums(power, grid)
-		if sums:
-			lines.append(sums)
-		if p.kind in HUB:
-			lines.append(_feeds(power, grid))
-	return "\n".join(lines)
+		var wrong := _wrong(power, grid)
+		return "%s sparks a second" % Power._number(made) if made > 0 else ("Nothing uses its sparks yet" if grid.sinks.is_empty() and grid.jars.is_empty() else ("Switched off" if wrong == "switched off" else ""))
+	if p.kind in ["tank", "aquarium"]:
+		return ""                     # only its lamp is off, and the fish don't mind
+	if spec.has("draw") and not spec.has("speed") and not spec.get("external", false):
+		return _appliance(power, p, grid)
+	return ""
+
+
+## What holds the whole grid up, in the words after a name: switched off, out of sparks, nothing
+## connected yet, or more used than made. "" when all is well.
+static func _wrong(power: Power, grid: Power.Grid) -> String:
+	if grid == null:
+		return ""
+	if _switched_off(power, grid):
+		return "switched off"
+	var s: Vector4i = power._totals.get(grid.id, Vector4i.ZERO)
+	if grid.sources.is_empty() and s.z <= 0:
+		return "nothing makes sparks close by yet"
+	if s.x <= 0 and s.z <= 0:
+		return "out of sparks"
+	if grid.sinks.is_empty():
+		return "nothing uses its sparks yet"
+	if s.y > s.x and s.z <= 0:
+		return "more is used than made"
+	return ""
+
+
+## How long the jars last while more is used than made: "4 min", or "".
+static func _lasts(power: Power, grid: Power.Grid) -> String:
+	var s: Vector4i = power._totals.get(grid.id, Vector4i.ZERO) if grid != null else Vector4i.ZERO
+	if s.y <= s.x or s.z <= 0:
+		return ""
+	var left := s.z * 10.0 / (s.y - s.x)
+	return "%d min" % roundi(left / 60.0) if left >= 60.0 else "%d s" % roundi(left)
 
 
 ## The sprinkler says how far it reaches, and what it's waiting for.
 static func sprinkler(base: Base, p: Base.Piece) -> String:
 	var grid: Power.Grid = base.power._grid_of.get(p.id)
 	var far := grid != null and supplied(grid) and _why_dark(base.power, grid).is_empty()
-	var words := "Sprinkler on sparks, reaches 9 m" if far else "Sprinkler, reaches 4.5 m. With sparks beside it, 9 m"
 	var from := base.water.sprinkler_sources(p)
 	if from.is_empty():
-		return words + "\nIt needs a barrel or a still within 9 m"
-	return words + ("" if from.any(func(b: Base.Piece) -> bool: return Waterworks.fills(b) > 0) else "\nThe water it takes from has run out")
+		return "Sprinkler, needs a barrel or a still within 9 m"
+	if not from.any(func(b: Base.Piece) -> bool: return Waterworks.fills(b) > 0):
+		return "Sprinkler, its barrel is empty"
+	return "Sprinkler on sparks, reaches 9 m" if far else "Sprinkler, reaches 4.5 m, or 9 m with sparks"
 
 
 ## A station: by hand or on sparks, how much faster sparks make it, and why not.
@@ -96,6 +123,33 @@ static func station(power: Power, p: Base.Piece) -> String:
 	if not Ideas.has("first_sparks"):
 		return "%s. The First sparks idea %s%s as fast" % [hand, "lets it run alone, " if alone else "makes it ", fast]
 	return "%s. Sparks would %s%s as fast" % [hand, "run it by itself, " if alone else "make it ", fast]
+
+
+## The same in a few words, for after a machine's name: "by hand", "on sparks, 2× as fast", or why
+## it stands still. Its window has the whole sentence.
+static func pace(power: Power, p: Base.Piece) -> String:
+	var spec: Dictionary = Power.KINDS.get(p.kind, {})
+	if not spec.has("speed"):
+		return ""
+	var grid: Power.Grid = power._grid_of.get(p.id)
+	var supply := grid != null and supplied(grid)
+	var alone: bool = Pieces.LIST[p.kind].get("power", false)
+	var row := _row(power, p)
+	var busy: bool = not p.data.get("queue", []).is_empty()
+	var why := _why_dark(power, grid) if supply else ""
+	if busy and row.y >= 95 or supply and not busy and why.is_empty():
+		return "on sparks, %s as fast" % times(spec.speed)
+	if busy and row.y > 0:
+		return "short of sparks, %s as fast" % times(maxf(row.w * 0.01, 1.0))
+	if supply and _switched_off(power, grid):
+		return "switched off"
+	if why:
+		return "out of sparks"
+	if busy and supply and row.y <= 0:
+		return "resting so the lamps last"
+	if busy and alone and row.w <= 0:
+		return "paused till someone comes close"
+	return "by hand, or on sparks by itself" if alone and not supply and Ideas.has("first_sparks") else "by hand"
 
 
 ## Seconds for one job at the speed it runs at now.
@@ -150,14 +204,11 @@ static func _appliance(power: Power, p: Base.Piece, grid: Power.Grid) -> String:
 	if not p.data.get("power_on", p.kind != "music_box"):
 		return ""
 	if p.kind == GrowShelf.KIND:
-		return GrowShelf.lamp_words(p, supplied(grid), _row(power, p).y, _why_dark(power, grid))
+		return ""                     # BedWords says it, with the plants
 	if not supplied(grid):
 		return NO_GRID
 	var served := _row(power, p).y
 	if served >= 95:
-		match p.kind:
-			"garden_pump": return "Watering dry crops"
-			"music_box": return "Playing"
 		return ""
 	if served > 0:
 		return "Dim, the grid is short of sparks"
@@ -173,14 +224,20 @@ static func _appliance(power: Power, p: Base.Piece, grid: Power.Grid) -> String:
 
 ## Why a grid with pieces on it has nothing to give, or "".
 static func _why_dark(power: Power, grid: Power.Grid) -> String:
-	for id: int in grid.controls:
-		var c: Base.Piece = power.devices.get(id)
-		if c != null and c.kind == "power_switch" and not c.data.get("power_on", true):
-			return "The switch has this grid off"
+	if _switched_off(power, grid):
+		return "The switch has this grid off"
 	var s: Vector4i = power._totals.get(grid.id, Vector4i.ZERO)
 	if s.x <= 0 and s.z <= 0:
 		return "The grid is out of sparks"
 	return ""
+
+
+static func _switched_off(power: Power, grid: Power.Grid) -> bool:
+	for id: int in grid.controls:
+		var c: Base.Piece = power.devices.get(id)
+		if c != null and c.kind == "power_switch" and not c.data.get("power_on", true):
+			return true
+	return false
 
 
 static func _dusk(power: Power, grid: Power.Grid) -> bool:
@@ -189,43 +246,6 @@ static func _dusk(power: Power, grid: Power.Grid) -> bool:
 		if c != null and c.kind == "dusk_sensor" and c.data.get("power_on", true):
 			return true
 	return false
-
-
-static func _sums(power: Power, grid: Power.Grid) -> String:
-	if not power._totals.has(grid.id):
-		return ""
-	var s: Vector4i = power._totals[grid.id]
-	var text := "Grid: makes %s, uses %s sparks a second" % [Power._number(s.x), Power._number(s.y)]
-	if s.w > 0:
-		text += ", jars %d%% full" % roundi(s.z * 100.0 / s.w)
-		if s.y > s.x and s.z > 0:
-			var left := s.z * 10.0 / (s.y - s.x)
-			text += ", %s left" % ("%d min" % roundi(left / 60.0) if left >= 60.0 else "%d s" % roundi(left))
-	elif s.x > s.y:
-		text += ", a jar would keep the rest"
-	return text
-
-
-## What the grid's sparks go to: "Feeds a kiln, 2 shell lamps and a pump".
-static func _feeds(power: Power, grid: Power.Grid) -> String:
-	var counts := {}
-	for id: int in grid.sinks:
-		var p: Base.Piece = power.devices.get(id)
-		if p != null:
-			counts[p.kind] = counts.get(p.kind, 0) + 1
-	if counts.is_empty():
-		return "Nothing on this grid uses sparks yet"
-	var kinds := counts.keys()
-	kinds.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b] or counts[a] == counts[b] and a < b)
-	var bits := PackedStringArray()
-	var room := 4 if kinds.size() == 4 else 3
-	for kind: String in kinds.slice(0, room):
-		bits.append(_some(counts[kind], _lower(Pieces.LIST.get(kind, {}).get("name", kind))))
-	if kinds.size() > room:
-		bits.append("%d more" % (kinds.size() - room))
-	if bits.size() == 1:
-		return "Feeds " + bits[0]
-	return "Feeds %s and %s" % [", ".join(bits.slice(0, -1)), bits[-1]]
 
 
 static func _some(n: int, thing: String) -> String:
