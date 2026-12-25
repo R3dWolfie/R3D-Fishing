@@ -28,6 +28,13 @@ const LIST := [
 	{"id": "ribbon", "up": "sell", "own": true, "pic": "piece:gold_ribbon", "name": "First ribbon", "next": "There's a contest by the shop every evening"},
 	{"id": "hundred", "up": "ribbon", "trophy": "hundred", "pic": "@lampion", "next": "Catch 100 fish"},
 	{"id": "big_one", "up": "hundred", "trophy": "big_one", "pic": "@moonjaw", "next": "Catch a fish of 40 kg"},
+	# The old ones: somebody on an island always knows a bit about each
+	{"id": "old_mayor", "up": "line", "trophy": "old_mayor", "pic": "@old_mayor", "next": "Marm on Kettle Bank is missing a cake. Go and ask"},
+	{"id": "old_mother", "up": "old_mayor", "trophy": "old_mother", "pic": "@old_mother", "next": "Tuck on Bobbin Hill has measured something. Go and ask"},
+	{"id": "old_thief", "up": "islander", "trophy": "old_thief", "pic": "@old_thief", "next": "Purl on Threadwind keeps losing hats. Go and ask"},
+	{"id": "old_sunday", "up": "old_thief", "trophy": "old_sunday", "pic": "@old_sunday", "next": "Wicket on Wickwater rowed into something soft. Go and ask"},
+	{"id": "old_kettle", "up": "old_sunday", "trophy": "old_kettle", "pic": "@old_kettle", "next": "Marm on Kettle Bank wants her kettle back. Go and ask"},
+	{"id": "old_nobody", "up": "old_kettle", "trophy": "old_nobody", "pic": "@old_nobody", "next": "Moth on Velvet Brim has seen nobody. Go and ask"},
 	# Boats and submarines
 	{"id": "boat", "up": "idea", "idea": "acorn", "pic": "ship:acorn", "name": "First boat", "next": "Build a boat dock on the water by the pier"},
 	{"id": "islander", "up": "boat", "own": true, "pic": "charm_heart", "name": "An islander", "next": "Sail to one of the islands and say hello"},
@@ -64,6 +71,7 @@ const LIST := [
 	{"id": "harvest", "up": "farm", "own": true, "pic": "tomato", "name": "First harvest", "next": "Water them and pick what's ripe"},
 	{"id": "gardener", "up": "harvest", "trophy": "gardener", "pic": "sapling_pine", "next": "Plant 15 trees or crops"},
 	{"id": "flower_cross", "up": "gardener", "trophy": "flower_cross", "pic": "tulip", "next": "Grow two kinds of flowers side by side"},
+	{"id": "own_plant", "up": "harvest", "pic": "melon", "name": "A plant of your own", "next": "Let two different crops ripen beside a free place"},
 	{"id": "giant", "up": "flower_cross", "trophy": "giant_grower", "pic": "pumpkin", "next": "Pumpkins in rich earth can grow very big"},
 	# Cooking and guests
 	{"id": "cook", "up": "idea", "pic": "piece:campfire", "name": "A campfire", "next": "Build a campfire. It grills fish"},
@@ -140,6 +148,7 @@ static func done(world: World, id: String) -> bool:
 		"helper": return not world.base.tidy.gatherers.is_empty()
 		"lines": return not world.base.tidy.lines.is_empty()
 		"sparks": return _on_sparks(world)
+		"own_plant": return not OwnPlants.known.is_empty()
 		"animal": return world.base.animals._sites.values().any(func(p: Base.Piece) -> bool: return not p.data.get("pets", []).is_empty() or not p.data.get("combs", []).is_empty())
 		"neighbour": return not world.neighbours.homes.is_empty()
 		"present": return float(Save.tally.get("wrapped", 0)) > 0.0

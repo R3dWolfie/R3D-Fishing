@@ -111,6 +111,7 @@ var room_surfaces := RoomSurfaces.new()
 var deck := DeckLife.new()        # decks and piers: src/deck
 var reef := ReefLife.new()        # what lives in and around the rooms under water
 var bundles := Bundles.new()      # what somebody put down: src/player/bundles.gd
+var own_plants := OwnGarden.new() # plants people grew themselves: src/own_plants
 
 
 func _ready() -> void:
@@ -145,6 +146,9 @@ func _ready() -> void:
 	add_child(sea)
 	bundles.base = self
 	add_child(bundles)
+	own_plants.name = "OwnPlants"
+	own_plants.base = self
+	add_child(own_plants)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -223,7 +227,7 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 
 ## Free building still uses the sapling that goes in the ground.
 static func price(kind: String, level: int) -> Dictionary:
-	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) else Pieces.cost_of(kind, level)
+	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) and not GreatThings.ours(kind) and not GreatHoard.ours(kind) else Pieces.cost_of(kind, level)
 
 
 ## Every slot a piece takes. Only a dome takes more than one.
@@ -1221,6 +1225,8 @@ func _build_now(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -
 		return "Stand close to where you want to build"
 	if AnimalHome.managed(kind):
 		return animals.build(kind, pos, yaw)
+	if kind == OwnSeat.KIND:
+		return own_plants.set_down(pos, yaw)
 	if ShipDock.is_dock(kind):
 		return world.shipyard.place(kind, c, dir)
 	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
@@ -2489,6 +2495,7 @@ func send_to(peer: int) -> void:
 		state = state.filter(func(row: Array) -> bool: return not ShipDock.is_dock(row[1]))
 	_load.rpc_id(peer, state)
 	power.send_to(peer)
+	own_plants.send_to(peer)
 
 
 # ------------------------------------------------------------------ saving
@@ -2656,6 +2663,11 @@ func _model(p: Piece) -> void:
 			_legs(p, root, MAX_LEG, 0.6)
 		add_child(root)
 		_dress(p)
+		return
+	if p.kind == OwnSeat.KIND:
+		OwnSeat.model(self, p, root)
+		OwnSeat.solid(body)
+		add_child(root)
 		return
 	if GiftThings.has(p.kind):
 		GiftThings.furnish(self, p, root, body)
@@ -2870,6 +2882,14 @@ func _model(p: Piece) -> void:
 				return
 			if DeepData.PIECES.has(p.kind):
 				DeepLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if GreatThings.ours(p.kind) or GreatHoard.ours(p.kind):
+				if GreatThings.ours(p.kind):
+					GreatThings.furnish(self, p, root, body)
+				else:
+					GreatHoard.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

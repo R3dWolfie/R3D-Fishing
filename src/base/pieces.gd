@@ -166,8 +166,11 @@ static func _static_init() -> void:
 	LIST.merge(ReefHome.PIECES)
 	LIST.merge(NightCards.pieces())
 	LIST.merge(GiftThings.pieces())
+	LIST.merge(GreatThings.PIECES.duplicate(true))
+	LIST.merge(GreatHoard.pieces())
 	LIST.merge(LittleCare.PIECES)
 	LIST.merge(Bundles.PIECES)
+	LIST.merge(OwnSeat.PIECES)
 	for kind: String in OLD:
 		LIST[kind].erase("tab")
 	Cosy.add_about(LIST)
@@ -250,6 +253,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 
 ## A piece on its own, for icons and for the one you're about to place.
 static func sample(kind: String) -> ArrayMesh:
+	if kind == OwnSeat.KIND:
+		return OwnSeat.sample()
 	if GiftThings.has(kind):
 		return plain(kind)
 	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
@@ -294,7 +299,7 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
-	if NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind) or LittleNest.build(k, kind) or Bundles.build(k, kind):
+	if NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind) or LittleNest.build(k, kind) or Bundles.build(k, kind) or GreatThings.build(k, kind) or GreatHoard.build(k, kind):
 		return
 	if DiveGear.PIECES.has(kind):
 		DiveLooks.piece(k, kind)

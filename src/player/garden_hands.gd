@@ -12,6 +12,8 @@ var shell := false                # looking at a greenhouse's glass or door, not
 var _bed := 0
 var _serial := 0
 var _pending := {}
+var _telling := []               # the bed that just said what may come up in it, and its places
+var _told_at := []
 var _ring := MeshInstance3D.new()
 var _hold_ring := HoldRing.new()
 ## Holding E or LMB on a bed: which bed, for how long, what it does, and how far it got.
@@ -113,50 +115,79 @@ func use(p: Base.Piece, go: bool) -> void:
 	var tool := who.held if item.is_empty() else ""
 	var base := who.world.base
 	var wet := base.is_wet(p.pos + Garden.WET_OFFSET)
-	hands.prompt = Garden.hint(plot, d.moisture, Garden.season_word(base, p, plot))
-	if float(plot.get("grown", 1.0)) < 1.0:
-		hands.prompt += Greenhouse.note(base, p, plot.get("crop", ""))
-	for line: String in [BedWords.outlook(base, p, plot), BedWords.note(p, i)]:
-		hands.prompt += "\n" + line if line else ""
-	if not is_empty and base.animals.pollinated(Garden.at(p, i)):
-		hands.prompt += "\nBees visit here, a little more at harvest"
+	var line := BedWords.line(base, p, i)
+	var keys := PackedStringArray()
+	if not OwnGarden.wants_name(plot.get("crop")) and _tells(p, i):
+		line += ". By morning something new may stand beside it"
+	var ripe := _left(p, "pick", "")
 	var action := ""
 	var paid := ""
+	# What E does.
+	var picks := _can(p, i, "pick", "")
+	if plot.get("weed", false):
+		keys.append("E  Pull weed")
+		if go:
+			collect(p, i, "weed", {"weed": 1})
+	elif OwnGarden.ripe(plot) and OwnGarden.wants_name(plot.get("crop")):
+		keys.append("E  Pick a name for it")
+		if go:
+			base.own_plants.open(hands, plot.crop)
+			return
+	elif picks:
+		var cuts := int(Items.CROPS[plot.crop].get("cuts", 0)) - int(plot.get("picked", 0)) - 1
+		keys.append("E  Pick" if cuts <= 0 else "E  Cut, it grows back")
+		if go:
+			collect(p, i, "pick", Garden.loot(plot))
+	# What's in the hand.
 	if tool == "axe" and plot.has("giant"):
 		action = "chop"
+		keys.append("HIT  Chop")
+	elif plot.has("giant"):
+		line += ". It takes an axe"
 	elif tool == "can" and not wet:
 		if who.can_salt and who.can_water > 0:
-			hands.prompt += "\nPlants need fresh water"
+			line = "Plants need fresh water"
 		elif who.can_water > 0 and d.moisture < 0.99:
 			action = "water"
-			hands.prompt += "    LMB  Water"
+			if BedWords.drinks(p):
+				keys.append("LMB  Water")
 		elif who.can_water == 0:
-			hands.prompt += "\nYour can is empty. Fill it at a rain barrel"
+			line = "Your can is empty. Fill it at a rain barrel"
 	elif tool == "hoe" and is_empty and plot.get("firm", false):
 		action = "hoe"
-		hands.prompt += "    LMB  Loosen"
+		line = "Firm earth"
+		keys.append("LMB  Loosen")
 	elif item == "compost" and (not wet or SeaCrops.tended(p)):
 		if d.rich < Garden.RICH_HARVESTS:
 			action = "feed"
 			paid = item
-		hands.prompt += BedWords.compost_keys(p)
+			keys.append("LMB  Add compost")
+		elif not picks:
+			line = "The earth is rich already"
 	elif loose and not crop.is_empty() and Save.count(item) > 0:
-		var why := Garden.can_plant(who.world.base, p, Items.CROPS.get(crop, {}))
+		var why := Garden.can_plant(base, p, Items.CROPS.get(crop, {}))
 		if why.is_empty():
 			action = "plant"
 			paid = item
-			hands.prompt = "LMB  Plant %s" % Items.name_of(item).to_lower() + Greenhouse.note(who.world.base, p, crop) + SeaCrops.note(who.world.base, p, crop)
+			keys.append("LMB  Plant %s" % Items.name_of(item).to_lower())
+			var warning := (Greenhouse.note(base, p, crop) + SeaCrops.note(base, p, crop)).strip_edges()
+			line = warning if warning else line
 		else:
-			hands.prompt = why
+			line = why
 	if loose and tool != "hammer" and Controls.tapped("pick_piece") and not item.is_empty():
 		hands.wants_panel.emit("planter", p.id)
 		return
+	if loose and action != "plant":
+		keys.append("E  Seeds")
+		if go:
+			hands.wants_panel.emit("planter", p.id)
 	# A whole bed at once: hold the key after the first click.
-	var holds := PackedStringArray()
 	var sweep := "plant" if not crop.is_empty() and Save.count(item) > 0 else ("hoe" if tool == "hoe" else "")
 	var more := _left(p, sweep, item) if not sweep.is_empty() else 0
 	if more >= 2 or more >= 1 and action != sweep:
-		holds.append("Hold LMB  %s" % ("Plant the free places" if sweep == "plant" else "Loosen the bed"))
+		keys.append("Hold LMB  %s" % ("All free places" if sweep == "plant" else "Whole bed"))
+	if picks and ripe >= 2:
+		keys.append("Hold E  Whole bed")
 	if Controls.tapped("hit" if action == "chop" else "reel"):
 		if not action.is_empty():
 			order(p, i, action, paid)
@@ -164,34 +195,24 @@ func use(p: Base.Piece, go: bool) -> void:
 			who.eat_held()                 # the key line says so, also right beside a bed
 		if more >= 1 and (action.is_empty() or action == sweep):
 			_begin(p, sweep, item, i)
-	var ripe := _left(p, "pick", "")
-	if plot.get("weed", false):
-		hands.prompt += "\nE  Pull weed. Weeds slow the bed and cost stars"
-		if go:
-			collect(p, i, "weed", {"weed": 1})
-	elif not is_empty and Items.CROPS.has(plot.crop) and plot.grown >= 1.0 and not plot.has("giant"):
-		if go:
-			collect(p, i, "pick", Garden.loot(plot))
-	elif loose and action != "plant":
-		hands.prompt += "    E  Seeds"
-		if go:
-			hands.wants_panel.emit("planter", p.id)
-	if ripe - int(_can(p, i, "pick", "")) >= 1:
-		holds.insert(0, "Hold E  Whole bed")
-	if go and ripe >= 1:
+	if go and picks:
 		_begin(p, "pick", "", i)
-	if not holds.is_empty():
-		hands.prompt += "\n" + "    ".join(holds)
-	var summary := BedWords.bed_line(Garden.summary(base, p), p, base)
-	if wet and action != "plant" and SeaGuests.here(base, p):
-		summary += (", " if summary else "") + "a seahorse gives one more"
-	if not summary.is_empty():
-		hands.prompt += "\nBed: " + summary
-	# What the water is like, while there's a place to fill. Plants say it for themselves.
-	if wet and is_empty and (p.kind == SeaCrops.BED or SeaCrops.in_bed(d)) and action != "plant":
-		hands.prompt += "\n" + SeaPlaces.words(SeaPlaces.sunny(base, p))
-	elif p.kind == GrowShelf.KIND and (is_empty or d.moisture < Garden.AUTO_LOW):
-		hands.prompt += "\n" + GrowShelf.words(base, p)
+	hands.prompt = line + ("\n" + "    ".join(keys) if not keys.is_empty() else "")
+
+
+## Two that go together say so the first three times one looks at such a bed, never again.
+func _tells(p: Base.Piece, i: int) -> bool:
+	var now := [p.id, Clock.day()]
+	if _telling == now:
+		return i in _told_at
+	if not hands.player.world.base.own_plants.hint(p, i):
+		return false
+	_telling = now
+	_told_at = [i]
+	for way: Array in OwnGarden.couples(p.data.plots):
+		_told_at.append_array([way[0], way[1]])
+	Save.tally_up("told_cross")
+	return true
 
 
 ## Starts counting how long the key stays down. Past HOLD_START it works the whole bed.
@@ -251,7 +272,7 @@ func _can(p: Base.Piece, i: int, mode: String, item: String) -> bool:
 	var plot: Dictionary = p.data.plots[i]
 	match mode:
 		"pick":
-			return plot.get("weed", false) or Items.CROPS.has(plot.get("crop", "")) and float(plot.get("grown", 0.0)) >= 1.0 and not plot.has("giant")
+			return plot.get("weed", false) or Items.CROPS.has(plot.get("crop", "")) and float(plot.get("grown", 0.0)) >= 1.0 and not plot.has("giant") and not OwnGarden.wants_name(plot.crop)
 		"plant":
 			if plot.has("crop") or plot.get("firm", false) or plot.get("weed", false) or Save.count(item) <= 0:
 				return false
@@ -415,6 +436,7 @@ static func pop(base: Base, p: Base.Piece, i: int, count: int) -> void:
 	if base.world.me == null or base.world.me.eye().distance_squared_to(point) > 30.0 * 30.0:
 		return
 	Sfx.play_at("plop" if count == 0 else "jingle", point, -8.0, 1.1, 18.0)
+	OwnPlantDress.picked(p, i, point)
 	if count == 0:
 		base.world.harvest.chips(point, Color("a9b35d"), 5)
 		return

@@ -302,7 +302,7 @@ static func trim(named: String, c: Color, fig: Figure, kits: Dictionary) -> void
 			var y := Figure.HEAD.y + fig.skull.y + 0.055
 			s.ring(Vector3(0, y, 0.01), Vector2(0.205, 0.205), 0.024, c)
 			s.bow(Vector3(0.105, y + 0.004, -0.190), 0.085, c.lightened(0.12), Basis(Vector3.UP, -0.5))
-			s.drop(Vector3(-0.150, y - 0.02, -0.135), Vector3(-0.270, y + 0.330, -0.060), 0.085, 0.014, Color("fff6e4"), true, Vector3(-0.4, 0, -1).normalized())
+			s.drop(Vector3(-0.150, y - 0.02, -0.135), Vector3(-0.215, y + 0.230, -0.025), 0.078, 0.014, Color("fff6e4"), true, Vector3(-0.4, 0, -1).normalized())
 			s.limb(Vector3(0.195, y - 0.005, -0.08), Vector3(0.262, y - 0.085, -0.130), 0.0055, 0.0055, Color("f3e6c8"), true, 5)
 			s.box(Vector3(0.264, y - 0.135, -0.132), Vector3(0.080, 0.105, 0.012), Color("fff6e4"))
 			s.box(Vector3(0.264, y - 0.135, -0.139), Vector3(0.046, 0.012, 0.004), Color("c4493f"))

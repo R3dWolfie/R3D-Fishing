@@ -22,6 +22,8 @@ static func crop(k: MeshKit, id: String, step: int) -> bool:
 			_radish(k, step)
 		"kale":
 			_kale(k, step)
+		"melon":
+			_melon(k, step)
 		_:
 			return false
 	return true
@@ -135,6 +137,26 @@ static func _kale(k: MeshKit, step: int) -> void:
 		k.rod(foot, tip, 0.006, 0.003, 4, KALE_VEIN.lightened(0.2))
 
 
+## Broad leaves on a creeping stalk, and one big striped melon among them.
+static func _melon(k: MeshKit, step: int) -> void:
+	var s: float = [0.24, 0.5, 0.78, 0.94, 1.0][step]
+	OwnPlantLooks._leaves(k, "melon", s, 0.0 if step < 3 else 0.14)
+	if step == 2:
+		GardenLooks._bloom(k, Vector3(0.05, 0.11, 0.05), 0.05, Color("f6d35e"), Color("e0a23c"), 5)
+	elif step >= 3:
+		var r := 0.105 if step == 3 else 0.18
+		var heap := OwnPlantLooks.Heap.new()
+		var g := {"base": "melon", "shape": 0, "color": 0, "color2": 0, "pattern": 0, "quirk": 0}
+		var at := Vector3(0.02, r * 0.86, 0.02)
+		var ends := OwnPlantLooks._body(heap, g, at, r, Basis(Vector3.BACK, -0.12), 0.45 if step == 3 else 1.0)
+		var soft := Soft.new()
+		OwnPlantLooks._crown(k, soft, g, ends[0], r, ends[1])
+		GardenLooks._merge(k, soft)
+		k.verts.append_array(heap.verts)
+		k.norms.append_array(heap.norms)
+		k.cols.append_array(heap.cols)
+
+
 ## Pack and hand: false for items that aren't ours.
 static func item(k: MeshKit, id: String) -> bool:
 	match id:
@@ -173,11 +195,47 @@ static func item(k: MeshKit, id: String) -> bool:
 					shell.ball(out * (0.12 + j * 0.09) + Vector3.UP * (0.13 + j * 0.06), Vector3.ONE * 0.06, KALE.lightened(0.12), Basis.IDENTITY, 4)
 			shell.ball(Vector3(0, -0.12, 0), Vector3(0.07, 0.2, 0.07), KALE.lightened(0.3), Basis.IDENTITY, 6)
 			GardenLooks._merge(k, shell)
-		"seed_sweetcorn", "seed_radish", "seed_kale":
-			var c: Color = {"seed_sweetcorn": KERNEL, "seed_radish": RADISH, "seed_kale": KALE}[id]
+		"melon":
+			# One whole, and a slice of the inside in front of it.
+			var heap := OwnPlantLooks.Heap.new()
+			var g := {"base": "melon", "shape": 0, "color": 0, "color2": 0, "pattern": 0, "quirk": 0}
+			var ends := OwnPlantLooks._body(heap, g, Vector3(-0.06, 0.02, -0.08), 0.40)
+			var shell := Soft.new()
+			OwnPlantLooks._crown(k, shell, g, ends[0], 0.34, ends[1])
+			GardenLooks._merge(k, shell)
+			k.verts.append_array(heap.verts)
+			k.norms.append_array(heap.norms)
+			k.cols.append_array(heap.cols)
+			_slice(k, Vector3(0.17, -0.20, 0.30), 0.25)
+		"seed_sweetcorn", "seed_radish", "seed_kale", "seed_melon":
+			var c: Color = {"seed_sweetcorn": KERNEL, "seed_radish": RADISH, "seed_kale": KALE, "seed_melon": Color("e8586a")}[id]
 			k.blob(Vector3(0, -0.05, 0), Vector3(0.29, 0.38, 0.125), Color("e1c79e"), 7, 10)
 			k.rod(Vector3(0, 0.22, 0), Vector3(0, 0.27, 0), 0.20, 0.182, 9, Color("ba935f"))
 			GardenLooks._bloom(k, Vector3(0, 0, 0.13), 0.12, c, c.darkened(0.2), 5)
 		_:
 			return false
 	return true
+
+
+## A slice standing on its rind: green, a pale line, red with a few dark seeds.
+static func _slice(k: MeshKit, at: Vector3, r: float) -> void:
+	var turn := Basis(Vector3.UP, 0.35)
+	for layer: Array in [[1.0, 0.060, Color("4f9a45")], [0.93, 0.0625, Color("e9f3c8")], [0.86, 0.065, Color("ee5a68")]]:
+		for i in 12:
+			var a := PI + PI * i / 12.0
+			var b := PI + PI * (i + 1) / 12.0
+			var p := Vector3(cos(a), sin(a), 0) * r * float(layer[0])
+			var q := Vector3(cos(b), sin(b), 0) * r * float(layer[0])
+			var deep := Vector3(0, 0, r * float(layer[1]) * 4.0)
+			var inside := at + turn * Vector3(0, -r * 0.3, 0)
+			k.tri_out(at + turn * deep, at + turn * (p + deep), at + turn * (q + deep), layer[2], inside)
+			k.tri_out(at - turn * deep, at + turn * (p - deep), at + turn * (q - deep), layer[2], inside)
+			k.quad_out(at + turn * (p + deep), at + turn * (q + deep), at + turn * (q - deep), at + turn * (p - deep), layer[2], inside)
+		var end := r * float(layer[0])
+		var deep := Vector3(0, r * (1.0 - float(layer[0])) * 0.03, r * float(layer[1]) * 4.0)
+		var back := Vector3(0, deep.y * 2.0, 0) - deep
+		k.quad_out(at + turn * (Vector3(-end, 0, 0) + deep), at + turn * (Vector3(end, 0, 0) + deep), at + turn * (Vector3(end, 0, 0) + back), at + turn * (Vector3(-end, 0, 0) + back), layer[2], at + turn * Vector3(0, -r * 0.3, 0))
+	for i in 5:
+		var a := PI * (1.16 + 0.17 * i)
+		for side: float in [-1.0, 1.0]:
+			k.blob(at + turn * Vector3(cos(a) * r * 0.58, sin(a) * r * 0.58, side * r * 0.275), Vector3(0.10, 0.14, 0.04) * r * 0.55, Color("3a2430"), 4, 7)

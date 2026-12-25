@@ -61,16 +61,6 @@ static func sip(base: Base, p: Base.Piece) -> void:
 			return
 
 
-## Under the bed's own words: what waters it. The lamps speak through the power line.
-static func words(base: Base, p: Base.Piece) -> String:
-	if p.id < 0:
-		return "Water it by hand" if served(base, p) > 0.0 or not growing(p) else "Water it by hand. Sparks would light its lamps"
-	for source: Base.Piece in base.water.sprinkler_sources(p):
-		if Waterworks.fills(source) > 0:
-			return "It drinks through its hose"
-	return "Water it by hand, or stand a tank or filter within 9 m"
-
-
 ## What PowerWords says about the lamps.
 static func lamp_words(p: Base.Piece, supplied: bool, served: int, why: String) -> String:
 	if served >= 95:

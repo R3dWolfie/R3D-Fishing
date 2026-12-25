@@ -45,7 +45,9 @@ vec3 sea_sun_path(vec2 at, vec2 lean, vec2 all_, vec3 to_eye, float far, float d
 	// Sparks as wide as a dot of the picture, for a tenth of a second.
 	float grain = max(0.085, dot_ * 1.25);
 	vec2 cell = floor(at / grain);
-	float beat = floor(time * 9.0 + sea_hash(cell) * 9.0);
+	// Wrapped, or far out and on later days the numbers get too big for sea_hash and it draws a sieve.
+	cell = mod(cell, 509.0);
+	float beat = mod(floor(time * 9.0 + sea_hash(cell) * 9.0), 61.0);
 	float spark = step(1.0 - 0.34 * path * path, sea_hash(cell * 1.31 + beat * 0.77));
 	// A thin veil of warm light on blue water looks like mud. Under a high sun the sheen has the
 	// colour of the sky, and only what really glitters that of the sun; a low sun colours all of it.

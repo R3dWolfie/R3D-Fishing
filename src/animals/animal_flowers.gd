@@ -27,7 +27,9 @@ static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3
 			for i in plots.size():
 				var plot: Dictionary = plots[i]
 				var flower: String = plot.get("crop", "")
-				if plot.get("grown", 0.0) >= 0.68 and (Items.LIST.get(flower, {}).has("flower") or flower == "glowcap"):
+				if OwnPlants.quirk(flower) == OwnPlants.Quirk.HUMS and OwnGarden.ripe(plot):
+					_add(out, kinds, "daisy", Garden.at(p, i) + Vector3.UP * 0.32, origin)       # bees come to listen
+				elif plot.get("grown", 0.0) >= 0.68 and (Items.LIST.get(flower, {}).has("flower") or flower == "glowcap"):
 					_add(out, kinds, flower, Garden.at(p, i) + Vector3.UP * 0.32, origin)
 				elif not flower.is_empty() and plot.get("grown", 0.0) >= 0.2 and crops.size() < 4 and Garden.at(p, i).distance_squared_to(origin) <= REACH * REACH:
 					crops.append(Garden.at(p, i) + Vector3.UP * 0.42)

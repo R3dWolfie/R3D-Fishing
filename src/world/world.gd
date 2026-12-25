@@ -222,6 +222,7 @@ func _on_started() -> void:
 	shipyard.reset()
 	base.reset()
 	base.animals.new_world()
+	base.own_plants.reset()
 	harvest.reset()
 	beds.reset()
 	goal.reset()
@@ -363,6 +364,7 @@ func _on_ended(_reason: String) -> void:
 	shoal.clear()
 	shipyard.reset()
 	base.reset()
+	base.own_plants.reset()
 	harvest.reset()
 	beds.reset()
 	goal.reset()
@@ -464,6 +466,7 @@ func save_world() -> bool:
 	state["pets"] = pets.save()
 	state["kitchen_receipts"] = base.kitchen.journal
 	state["own_dishes"] = base.kitchen.own.save_state()
+	state["own_plants"] = base.own_plants.save_state()
 	state["tidy"] = base.tidy.save()
 	state["finds"] = finds.save()
 	state["neighbours"] = neighbours.save_state()
@@ -522,7 +525,9 @@ func load_world() -> void:
 			pets.shift_homes(Clock.now - float(data.now))
 			base.kitchen.journal = data.get("kitchen_receipts", {})
 			base.kitchen.own.load_state(data.get("own_dishes"))
+			base.own_plants.load_state(data.get("own_plants"))
 			neighbours.load_state(data.get("neighbours", {}))
+			GreatHome.before_the_boats(data.get("great"))
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
@@ -578,16 +583,18 @@ func ground_at(p: Vector3) -> float:
 func cover_at(p: Vector3) -> float:
 	if base.is_dug(Pieces.cell_of(p)):
 		return clampf((terrain.height(p.x, p.z) - p.y + 0.6) / 3.0, 0.0, 1.0)
+	if GreatNest.open and p.y < GreatNest.LEVEL and p.y < Ocean.height(p.x, p.z) and GreatNest.within(p.x, p.z) > 0.0:
+		return GreatNest.within(p.x, p.z)               # dark water under the rock
 	return caves.cover(p)
 
 
 ## Somewhere the thing in the trench can't follow.
 func sheltered(p: Vector3) -> bool:
-	return caves.is_inside(p) or base.in_air(Pieces.cell_of(p), p) or not CocoHull.afloat.is_empty() and CocoHull.dry(p)
+	return caves.is_inside(p) or GreatNest.roofed(p) or base.in_air(Pieces.cell_of(p), p) or not CocoHull.afloat.is_empty() and CocoHull.dry(p)
 
 
 func wind_sheltered(at: Vector3) -> bool:
-	return base.wind_room(at) or caves.is_inside(at) or Houseboat.roofed(self, at)
+	return GreatNest.roofed(at) or base.wind_room(at) or caves.is_inside(at) or Houseboat.roofed(self, at)
 
 
 func wind_at(at: Vector3) -> Vector2:
@@ -700,7 +707,7 @@ func _process(delta: float) -> void:
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
-		Sfx.music("" if great.showing() or dawn.bare or CalmPatch.near > 0.3 or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if great.showing() or great.outside.near_us() or great.den.near() > 0.0 or dawn.bare or CalmPatch.near > 0.3 or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -1016,7 +1023,7 @@ func _companion_motion(at: Vector3, forward: Vector3, lean: float, mounted: bool
 
 
 static func _sane_companion(at: Vector3, forward: Vector3) -> bool:
-	return at.is_finite() and Vector2(at.x, at.z).length() < SeaMap.EDGE + 65.0 and absf(at.y) < 500.0 and forward.is_finite() and forward.length_squared() > 0.5 and forward.length_squared() < 1.5
+	return at.is_finite() and SeaMap.inside(Vector2(at.x, at.z), -65.0) and absf(at.y) < 500.0 and forward.is_finite() and forward.length_squared() > 0.5 and forward.length_squared() < 1.5
 
 
 func at_shop(p: Player) -> bool:

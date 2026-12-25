@@ -1200,7 +1200,7 @@ func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
 
 
 static func _in_map(at: Vector3, kind := "") -> bool:
-	return Vector2(at.x, at.z).length_squared() <= SeaMap.EDGE * SeaMap.EDGE and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < (Balloon.MOST + 2.0 if kind == Ship.BALLOON else 6.0)
+	return SeaMap.inside(Vector2(at.x, at.z)) and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < (Balloon.MOST + 2.0 if kind == Ship.BALLOON else 6.0)
 
 
 func _snap(ship: Ship, at: Vector3, yaw: float) -> void:

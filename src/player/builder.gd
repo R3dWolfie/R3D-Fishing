@@ -341,6 +341,9 @@ static func stand(kind: String, cell: Vector3i, dir: int, pos: Vector3, yaw: flo
 
 func _draw() -> void:
 	var look := "%s%d" % [kind, _door] if ReefHome.is_room(kind) else kind
+	if kind == OwnSeat.KIND:
+		OwnSeat.held = player.held_item
+		look = player.held_item
 	if _ghost_kind != look:
 		_ghost_kind = look
 		_ghost_mesh.mesh = ReefFittings.ghost(kind, _door) if ReefHome.is_room(kind) else Pieces.sample(kind)
