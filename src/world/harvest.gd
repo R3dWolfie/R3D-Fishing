@@ -7,12 +7,12 @@ signal got(items: Dictionary)          # this player
 
 ## tool "" means picked up by hand. `again` is seconds until it grows back.
 const KINDS := {
-	"palm": {"name": "Palm", "tool": "axe", "hp": 5, "gives": {"wood": 4, "coconut": 1, "sapling_palm": 1}, "again": 600.0, "reach": 2.8, "tall": 1.2, "range": 260.0},
-	"pine": {"name": "Pine", "tool": "axe", "hp": 8, "gives": {"wood": 8, "sapling_pine": 1}, "again": 700.0, "reach": 2.8, "tall": 1.2, "range": 420.0},
-	"boulder": {"name": "Boulder", "tool": "pick", "hp": 5, "gives": {"stone": 6}, "again": 600.0, "reach": 3.0, "tall": 0.5, "range": 130.0},
-	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 3}, "again": 600.0, "reach": 3.2, "tall": 0.4, "range": 75.0},
-	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.2, "tall": 0.3, "range": 75.0},
-	"crystal": {"name": "Crystal", "tool": "pick", "hp": 5, "gives": {"crystal": 2}, "again": 900.0, "reach": 3.2, "tall": 0.5, "range": 90.0},
+	"palm": {"name": "Palm", "tool": "axe", "hp": 5, "gives": {"wood": 4, "coconut": 1, "sapling_palm": 1}, "again": 600.0, "reach": 3.5, "tall": 1.2, "range": 260.0},
+	"pine": {"name": "Pine", "tool": "axe", "hp": 8, "gives": {"wood": 8, "sapling_pine": 1}, "again": 700.0, "reach": 3.5, "tall": 1.2, "range": 420.0},
+	"boulder": {"name": "Boulder", "tool": "pick", "hp": 5, "gives": {"stone": 6}, "again": 600.0, "reach": 3.5, "tall": 0.5, "range": 130.0},
+	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 3}, "again": 600.0, "reach": 3.5, "tall": 0.4, "range": 75.0},
+	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.5, "tall": 0.3, "range": 75.0},
+	"crystal": {"name": "Crystal", "tool": "pick", "hp": 5, "gives": {"crystal": 2}, "again": 900.0, "reach": 3.5, "tall": 0.5, "range": 90.0},
 	"glowcap": {"name": "Glowcaps", "tool": "", "hp": 1, "gives": {"glowcap": 2}, "again": 300.0, "reach": 3.0, "tall": 0.2, "range": 80.0},
 	"daisy": {"name": "Daisies", "tool": "", "hp": 1, "gives": {"daisy": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
 	"poppy": {"name": "Poppies", "tool": "", "hp": 1, "gives": {"poppy": 2}, "again": 300.0, "reach": 3.0, "tall": 0.25, "range": 90.0},
@@ -124,6 +124,9 @@ func middle(i: int) -> Vector3:
 	return spots[i] + Vector3(0, KINDS[kinds[i]].tall, 0)
 
 
+const TALL := {"kelp": 5.0, "palm": 2.6, "pine": 2.6}
+
+
 ## What the player is looking at and can reach, or -1.
 func aimed(eye: Vector3, look: Vector3) -> int:
 	var best := -1
@@ -136,8 +139,8 @@ func aimed(eye: Vector3, look: Vector3) -> int:
 					continue
 				var to := middle(i) - eye
 				var d := to.length()
-				if kinds[i] == "kelp":          # tall: any height along it counts
-					to.y = clampf(eye.y, spots[i].y, spots[i].y + 5.0) - eye.y
+				if kinds[i] in TALL:             # any height along it counts, uphill and downhill
+					to.y = clampf(eye.y, spots[i].y, spots[i].y + float(TALL[kinds[i]])) - eye.y
 					d = to.length()
 				if d > KINDS[kinds[i]].reach:
 					continue

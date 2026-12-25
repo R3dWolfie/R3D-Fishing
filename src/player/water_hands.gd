@@ -104,7 +104,7 @@ static func in_world(h: Hands) -> void:
 	if n > 0:
 		keys.append("X  Pour out %s" % ("salt water" if salty else "fresh water"))
 	elif action.is_empty():
-		h.prompt = "The can is empty. Fill it at the sea or a barrel"
+		h.prompt = "The can is empty. A rain barrel has fresh water"
 	h.keys = "    ".join(keys)
 	if Controls.tapped("take_down") and n > 0:
 		action = "spill"

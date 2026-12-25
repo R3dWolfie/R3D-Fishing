@@ -645,7 +645,7 @@ func _dock_site(kind: String, c: Vector3i, dir: int) -> String:
 		return "Too far out to build a dock"
 	if ShipDock.on_surface(kind):
 		if c.y != 0 or slots.has(key(c, 0)):
-			return "Docks go on open water, level with the pier"
+			return "Put it on the water, right beside the pier or a floor"
 		var behind := c + Pieces.DIRS[dir]
 		if Pieces.role(kind_in(key(behind, 0))) != "floor":
 			return "Put it right beside a floor or the pier"

@@ -36,7 +36,7 @@ const LIST := [
 	{"id": "old_kettle", "up": "old_sunday", "trophy": "old_kettle", "pic": "@old_kettle", "next": "Marm on Kettle Bank wants her kettle back. Go and ask"},
 	{"id": "old_nobody", "up": "old_kettle", "trophy": "old_nobody", "pic": "@old_nobody", "next": "Moth on Velvet Brim has seen nobody. Go and ask"},
 	# Boats and submarines
-	{"id": "boat", "up": "idea", "idea": "acorn", "pic": "ship:acorn", "name": "First boat", "next": "Build a boat dock on the water by the pier"},
+	{"id": "boat", "up": "idea", "idea": "acorn", "pic": "ship:acorn", "name": "First boat", "next": "Put a boat dock at the pier and build the boat there"},
 	{"id": "islander", "up": "boat", "own": true, "pic": "charm_heart", "name": "An islander", "next": "Sail to one of the islands and say hello"},
 	{"id": "crumpet", "up": "islander", "own": true, "pic": "honey_apple", "name": "The old turtle", "next": "That green hill in the water is a turtle"},
 	{"id": "hazelnut", "up": "boat", "idea": "hazelnut", "pic": "ship:hazelnut", "name": "First submarine", "next": "Build a Hazel branch on the water by the pier"},

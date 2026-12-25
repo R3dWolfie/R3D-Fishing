@@ -347,6 +347,8 @@ static func _dinner(item: String) -> bool:
 
 
 static func describe(item: String) -> String:
+	if item == "hammer":
+		return "Takes things apart in half the time" if Controls.block() else "For building, and for taking things apart"
 	var text := Items.name_of(item)
 	var info: Dictionary = Items.TOOLS.get(item, Items.LIST.get(item, {}))
 	if _dinner(item):

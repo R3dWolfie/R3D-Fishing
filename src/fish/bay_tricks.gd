@@ -146,7 +146,7 @@ class Ball extends FishTrick:
 		return stage in [Stage.ON, Stage.GOOD, Stage.BAD] or stage == Stage.TELL and at.y > top - 0.3
 
 	func play(f: FishFight, delta: float) -> Variant:
-		words = "Let line out until it's empty"
+		words = "Full of air. Let go until it's flat"
 		match stage:
 			Stage.TELL:
 				amount = minf(1.0, age / 0.9)

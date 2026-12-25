@@ -46,6 +46,7 @@ var first_line := FirstLine.new()      # what somebody new reads first
 var deeds := DeedCard.new()            # little achievements slide in at the top right
 var moments := Moments.new()           # and are drawn for the book
 var hook_glass := HookGlass.new()
+var emotes := Emotes.new()
 var _stock := {}                # what nearby chests hold, for the cost line, looked up now and then
 var _stock_at := -1000
 
@@ -108,6 +109,9 @@ func _ready() -> void:
 	_build_hint = _centered(UiKit.label("", 20), 0.872)
 	_build_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN       # a second line goes up, not over the hotbar
 	_hot_name = _centered(UiKit.label("", 22, UiKit.GOLD), 0.785)
+	emotes.world = world
+	world.together.gestures.wheel = emotes
+	_root.add_child(emotes)
 	_hot_name.modulate.a = 0.0
 	_pickup_box.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_pickup_box.offset_left = -260

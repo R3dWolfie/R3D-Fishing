@@ -7,7 +7,7 @@ const SIZE := Vector2(900, 600)
 ## The keys worth knowing on day one. The rest is under Settings, Controls.
 const KEYS := ["reel", "interact", "log", "pick_piece", "take_down", "turn", "put_away", "map", "lamp", "bait", "call", "point", "up", "down", "sprint", "chat", "voice"]
 ## All there is to know in the other set.
-const BLOCK_KEYS := ["use", "hit", "log", "choose", "friends", "up", "down", "sprint", "lamp", "map", "chat"]
+const BLOCK_KEYS := ["use", "hit", "log", "choose", "friends", "up", "down", "sprint", "lamp", "map", "point", "chat"]
 
 var shop := ModShop.new()
 var _root := Control.new()

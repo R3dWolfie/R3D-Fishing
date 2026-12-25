@@ -7,6 +7,8 @@ enum { SPRING, SUMMER, AUTUMN, WINTER }
 const NAMES := ["spring", "summer", "autumn", "winter"]
 const LENGTH := 7
 const FESTIVAL_DAY := 4
+## What there is to do on it, for the corner of the screen.
+const TODAY := ["Flower show at the pier's board", "Swimming race at the pier, lanterns tonight", "Soup by the fire at the pier", "Gifts at the pier, star fish tonight"]
 const FESTIVALS := ["Blossom day", "Long light", "Lantern night", "Star fishing"]
 const ABOUT := [
 	"petals in the air and a flower show at the board",
@@ -85,7 +87,7 @@ static func corner_text(day: int) -> String:
 	var season: String = NAMES[of(day)].capitalize()
 	var fest := festival(day)
 	if fest >= 0:
-		return "%s, %s" % [season, FESTIVALS[fest]]
+		return "%s\n%s" % [FESTIVALS[fest], TODAY[fest]]
 	var wait := days_to_festival(day)
 	if wait == 1:
 		return "%s, %s tomorrow" % [season, FESTIVALS[of(day + 1)]]

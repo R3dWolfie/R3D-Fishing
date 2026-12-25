@@ -314,7 +314,7 @@ func _words() -> void:
 	bed.data.moisture = 0.2
 	check(rain or BedWords.line(b, bed, 0) == "Carrot, thirsty" and BedWords.drinks(bed), "a dry one is thirsty: " + BedWords.line(b, bed, 0))
 	bed.data.moisture = 0.95
-	check(BedWords.line(b, bed, 0) == "Carrot, too wet", BedWords.line(b, bed, 0))
+	check(BedWords.line(b, bed, 0) == "Carrot, too wet, it grows slowly", BedWords.line(b, bed, 0))
 	bed.data.plots[0]["weed"] = true
 	check(BedWords.line(b, bed, 0) == "Carrot, a weed is in the way", "a weed comes before everything else: " + BedWords.line(b, bed, 0))
 	var longest := 0

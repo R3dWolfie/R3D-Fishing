@@ -310,7 +310,7 @@ func _festival_days() -> void:
 		await _set_time(at_day(day, 0.2))
 		var dressed := world.festivals.showing == fest and world.festivals._decor != null and world.festivals._decor.get_child_count() > 2
 		check(dressed, "%s is dressed on day %d (%d things)" % [Seasons.FESTIVALS[fest], day, world.festivals._decor.get_child_count() if world.festivals._decor != null else 0])
-		check(Seasons.corner_text(Clock.day()) == "%s, %s" % [Seasons.NAMES[fest].capitalize(), Seasons.FESTIVALS[fest]], "the corner names %s" % Seasons.FESTIVALS[fest])
+		check(Seasons.corner_text(Clock.day()) == "%s\n%s" % [Seasons.FESTIVALS[fest], Seasons.TODAY[fest]], "the corner names %s" % Seasons.FESTIVALS[fest])
 		var note: Node3D = world.festivals._note
 		check(note != null and is_instance_valid(note) and str(note.get_node("Words").text).begins_with(Seasons.FESTIVALS[fest]), "the notice board has a note for %s" % Seasons.FESTIVALS[fest])
 		if fest == Seasons.SPRING:

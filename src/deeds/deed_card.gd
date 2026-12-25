@@ -128,7 +128,7 @@ func _under(one: Dictionary, who: String) -> String:
 	if one.has("trophy"):
 		var wear := Wardrobe.rewards(one.trophy)
 		if not wear.is_empty():
-			return "You can wear the %s" % Wardrobe.CLOTHES[wear[0]].name.to_lower()
+			return "To wear: %s" % Wardrobe.CLOTHES[wear[0]].name.to_lower()
 	if who:
 		return who
 	if float(Save.tally.get("deeds_seen", 0)) < 3.0:

@@ -68,9 +68,8 @@ func _wreck(i: int) -> Vector3:
 	var at := Vector3.ZERO
 	var turn := Basis.IDENTITY
 	if i < 2:
-		at = Vector3(15, world.terrain.height(15, -29) - 0.1, -29)
-		turn = Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, 0.16)
-	elif i < 4:
+		return world.scenery._beached(Scenery.ROWBOAT, 0.9) * local          # on its floor, as it lies there
+	if i < 4:
 		at = Vector3(26, world.terrain.height(26, -102) - 1.0, -102)
 		turn = Basis(Vector3.UP, 2.2) * Basis(Vector3.BACK, 0.42) * Basis(Vector3.RIGHT, 0.12)
 	else:

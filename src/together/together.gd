@@ -156,8 +156,13 @@ func hands(h: Hands, delta: float) -> bool:
 	var p := h.player
 	if p.frozen or p.asleep:
 		_pressed = -1.0
+		gestures.let_go()
 		return false
-	gestures.keys(p)
+	gestures.keys(p, delta)
+	if gestures.busy(p):
+		h.prompt = ""
+		h.keys = "Move to stop" if gestures.kind_of(p.id) == Gestures.DANCE else ""
+		return true
 	var other := p.angler.state in [Angler.State.FIGHT, Angler.State.CHARGE, Angler.State.FLY]
 	if other:
 		_pressed = -1.0

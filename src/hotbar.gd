@@ -74,6 +74,17 @@ static func add(entry: String) -> int:
 	return at
 
 
+## Where something goes that's wanted in the paw while every place is taken: instead of what's out
+## now, but never instead of a tool as long as there's a seed or a flower to go.
+static func gives_way() -> int:
+	if not Save.hotbar[Save.hot] in Items.HOTBAR:
+		return Save.hot
+	for i in range(SIZE - 1, -1, -1):
+		if not Save.hotbar[i] in Items.HOTBAR:
+			return i
+	return Save.hot
+
+
 ## A tool always gets a place, if need be instead of something that's still in the pack.
 static func add_tool(gear: String) -> void:
 	var tool: String = Items.TOOLS[gear].get("better", gear)

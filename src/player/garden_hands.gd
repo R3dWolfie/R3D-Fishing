@@ -146,7 +146,7 @@ func use(p: Base.Piece, go: bool) -> void:
 		line += ". It takes an axe"
 	elif tool == "can" and not wet:
 		if who.can_salt and who.can_water > 0:
-			line = "Plants need fresh water"
+			line = "Plants need fresh water, from a rain barrel"
 		elif who.can_water > 0 and d.moisture < 0.99:
 			action = "water"
 			if BedWords.drinks(p):

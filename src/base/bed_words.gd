@@ -111,7 +111,7 @@ static func state(base: Base, p: Base.Piece, plot: Dictionary) -> String:
 		if p.data.moisture < span.x and not (out and Weather.rain_at(p.pos + Garden.WET_OFFSET, base.world, Clock.now) > 0.0):
 			return "thirsty"
 		if p.data.moisture > span.y:
-			return "too wet"
+			return "too wet, it grows slowly"
 		if not Greenhouse.note(base, p, id).is_empty():
 			return "it wants a greenhouse"
 		if Seasons.crop_pace(id, out) < 0.99:

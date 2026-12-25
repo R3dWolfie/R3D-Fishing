@@ -36,7 +36,7 @@ func _draw() -> void:
 	var mid := size.x * 0.5
 	var low := size.y
 	var a := me.angler
-	if not Controls.menu_open and not (hud.world.dawn.bare and hud.world.dawn.step not in [Dawn.Step.ROW, Dawn.Step.FISH]):
+	if not Controls.menu_open and not hud.emotes.open and not hud.emotes.watching() and not (hud.world.dawn.bare and hud.world.dawn.step not in [Dawn.Step.ROW, Dawn.Step.FISH]):
 		_aim(Vector2(mid, low * 0.5).round())
 	_plates(Settings.now.plates)
 	if hud.world.dawn.bare:

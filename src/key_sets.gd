@@ -28,7 +28,7 @@ const BLOCK := {
 	"slot1": ["Hotbar 1", ["1"]], "slot2": ["Hotbar 2", ["2"]], "slot3": ["Hotbar 3", ["3"]], "slot4": ["Hotbar 4", ["4"]], "slot5": ["Hotbar 5", ["5"]], "slot6": ["Hotbar 6", ["6"]], "slot7": ["Hotbar 7", ["7"]], "slot8": ["Hotbar 8", ["8"]], "slot9": ["Hotbar 9", ["9"]],
 	"lamp": ["Lamp", ["F"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]],
 	"pick": ["Take in hand what you look at", ["Mouse3"]], "drop": ["Put one down", ["Q"]],
-	"put_away": ["Put things away", ["P"]], "call": ["Call your pet or submarine", ["H"]], "point": ["Wave, point", ["Z"]], "bait": ["Glow bait", ["B"]],
+	"put_away": ["Put things away", ["P"]], "call": ["Call your pet or submarine", ["H"]], "point": ["Wave, hold for more", ["Z"]], "bait": ["Glow bait", ["B"]],
 	"voice": ["Talk", ["V"]], "photo": ["Take a picture", ["F12"]], "hide": ["Hide everything on screen", ["F10"]], "fullscreen": ["Fullscreen", ["F11"]],
 }
 ## The part of the list nobody has to know: all of it is also in the pack, on the Tab page or in the settings.
@@ -51,6 +51,9 @@ const TAKES := ["Take ", "Pick", "Slide", "Scoop", "Clear ", "Harvest", "Cut", "
 const HELD := ["Take ", "Pour", "Wipe", "Bring in"]
 ## Words after E that only want to be there when nothing better is: with a rod in the paw a click at the edge of a pier casts.
 const LAST := ["Sit on the edge"]
+## In a boat with a rod in the paw the right button fishes. It used to throw you overboard.
+const LEAVES := ["Get out", "Step out"]
+const FISHES := ["Cast", "Reel in", "Hold to reel"]
 ## Words after LMB that undo what E does there.
 const RETURNS := ["Put back"]
 const APART := "Take away"       # the whole piece you look at, see TakeApart
@@ -124,7 +127,7 @@ static func plan(prompt: String, keys := "", own := "", opens := false, firm := 
 				line = ["LMB", "E"]
 		elif not said.has("E") or firm or said.LMB[1]:
 			line.append("LMB")
-	if line == ["E", "LMB"] and _starts(said.E[0], LAST):
+	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES)):
 		line = ["LMB", "E"]
 	if said.has("B"):
 		line.append("B")

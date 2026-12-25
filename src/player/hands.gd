@@ -281,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	if player.building() and builder.kind == TidyData.LINE:
 		TidyHands.line(self)
 		return
-	if player.held == "bucket" and not player.swimming:
+	if player.held == "bucket" and not player.swimming and prompt.is_empty():       # somebody to talk to or a chest comes before more sand
 		_sand()
 		return
 	if player.held == "paper_roller":

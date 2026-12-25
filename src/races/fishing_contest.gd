@@ -61,7 +61,7 @@ static func subject(event: Dictionary) -> String:
 	if event.kind == 6:
 		return Baits.LIST[LURE][0]
 	if event.kind == FLOWERS:
-		return "Every kind of flower counts"
+		return "Bring one of each flower here"
 	return "Any fish"
 
 

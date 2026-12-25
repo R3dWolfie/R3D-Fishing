@@ -921,14 +921,19 @@ func _climb(move: Vector2) -> bool:
 	var standing := is_on_floor() and not swimming
 	for ladder: Array in Scenery.LADDERS:
 		var at: Vector2 = ladder[0]
-		var near := Vector2(global_position.x, global_position.z).distance_to(at) < 1.2
+		var near := Vector2(global_position.x, global_position.z).distance_to(at) < 1.6
 		if not near or global_position.y > Scenery.DECK + 0.1 or global_position.y < -3.5 or (standing and global_position.y > Scenery.DECK - 0.1):
 			continue
 		var inward: Vector3 = ladder[1]
 		if _stepped_off(at, inward, Scenery.DECK):
 			continue
 		if move.y < -0.1 or Controls.held("up"):
-			velocity = Vector3(0, 3.4, 0) + inward * (3.0 if global_position.y > Scenery.DECK - 0.1 else 0.3)
+			if global_position.y > Scenery.DECK - 0.1:
+				velocity = Vector3(0, 3.4, 0) + inward * 3.0
+			else:
+				# From under the pier first out to the rungs, or the planks are in the way.
+				var to := at - Vector2(inward.x, inward.z) * 0.34 - Vector2(global_position.x, global_position.z)
+				velocity = Vector3(to.x * 5.0, 3.4 if to.length() < 0.5 else 0.5, to.y * 5.0)
 			return true
 	for ladder: Array in world.base.ladders_near(global_position):
 		var to: Vector2 = ladder[0] - Vector2(global_position.x, global_position.z)
@@ -1191,8 +1196,7 @@ func hold_item(item: String) -> bool:
 func _hold(entry: String) -> bool:
 	var at := Hotbar.add(entry)
 	if at < 0:
-		# No room: it takes the place of what's out now.
-		at = Save.hot
+		at = Hotbar.gives_way()
 		Save.hotbar[at] = entry
 	Save.touch()
 	if at != Save.hot or _slot != entry:

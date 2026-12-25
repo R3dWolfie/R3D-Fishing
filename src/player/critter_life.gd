@@ -485,6 +485,8 @@ func _process(delta: float) -> void:
 		return
 	if d > 0.3:                            # after a pause, or for a photo
 		_fresh = true
+	if moods != null:
+		moods.before(self)
 	_live(minf(d, 0.6), frame)
 	if moods != null:
 		moods.play(self, d)

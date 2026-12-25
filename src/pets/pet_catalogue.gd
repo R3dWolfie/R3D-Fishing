@@ -22,7 +22,7 @@ static func register(items: Dictionary) -> void:
 	items["kelp"] = {"name": "Kelp", "hold": true, "about": "Burns in a stove. Cook it with fish to make a pet treat"}
 	items[TREAT] = {"name": "Pet treat", "hold": true, "about": "Take it in hand to feed a pet"}
 	for i in HATS.size():
-		items[HATS[i]] = {"name": NAMES[i], "hold": true, "about": "Take it in hand to put it on your pet"}
+		items[HATS[i]] = {"name": "Pet's %s" % NAMES[i].to_lower(), "hold": true, "about": "Take it in hand to put it on your pet"}
 
 
 static func recipes() -> Array:

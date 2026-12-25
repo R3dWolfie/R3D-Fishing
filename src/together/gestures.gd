@@ -4,8 +4,11 @@ extends Node3D
 ## The left paw does it, so whatever is in the right one stays there. The host passes on who does
 ## what and when it began, and every computer works the movement out from the shared world time.
 
-enum { NONE, WAVE, POINT, PAW, CLAP, HUG, CHEER }
-const TIMES := {WAVE: 2.3, POINT: 6.0, PAW: 8.0, CLAP: 0.8, HUG: 2.8, CHEER: 3.4}
+enum { NONE, WAVE, POINT, PAW, CLAP, HUG, CHEER, HOORAY, DANCE, SIT, HEART, LAUGH }
+const TIMES := {WAVE: 2.3, POINT: 6.0, PAW: 8.0, CLAP: 0.8, HUG: 2.8, CHEER: 3.4, HOORAY: 2.6, DANCE: 30.0, SIT: 2.8, HEART: 2.4, LAUGH: 2.8}
+const EMOTES := [HOORAY, DANCE, SIT, HEART, LAUGH]      # the wheel's own, see Emotes. CritterMoods moves the body
+const HOLD := 0.22                 # seconds a press may last and still be a short one
+const JOIN := 9.0                  # islanders and guests this near do it too
 const SIGHT := 45.0                # as far as you can point, and see somebody to wave at
 const ARM := 1.68                  # what Critter.wave.x makes of 1
 const CLOSE := 3.4                 # for a high five or a hug, on the host
@@ -21,6 +24,9 @@ var _when := {}                    # host: peer -> when they last did something
 var _clock := 0.0
 var _key_wait := 0.0
 var _tip_wait := 6.0
+var _down := -1.0                  # how long the key has been held, -1 when it's up
+var wheel: Emotes                  # the HUD has it
+var _joined := {}                  # body of an islander or a guest -> [who began it, what, when, for how long]
 
 static var _drop_mesh: ArrayMesh
 static var _heart_mesh: ArrayMesh
@@ -66,10 +72,42 @@ static func age(act: Dictionary) -> float:
 
 # ------------------------------------------------------------------ asking
 
-## One key: at a friend it waves, at anything else it points there, at the sky it waves to everyone.
-func keys(p: Player) -> void:
-	if not Controls.tapped("point") or _key_wait > 0.0:
+## One key. A short press waves or points, holding it opens the wheel.
+func keys(p: Player, delta: float) -> void:
+	if Controls.tapped("point") and _key_wait <= 0.0:
+		_down = 0.0
+	if _down < 0.0:
 		return
+	if Controls.menu_open:
+		let_go()
+	elif Controls.held("point"):
+		_down += delta
+		if wheel != null and not wheel.open and _down > HOLD and wheel.fits(p):
+			wheel.show_wheel()
+	else:
+		_down = -1.0
+		if wheel != null and wheel.open:
+			wheel.choose()
+		elif kind_of(p.id) in EMOTES and kind_of(p.id) != SIT:
+			ask(NONE)
+		else:
+			_wave_or_point(p)
+
+
+## Nothing comes of the key any more: asleep, in a film, in a window.
+func let_go() -> void:
+	_down = -1.0
+	if wheel != null and wheel.open:
+		wheel.shut()
+
+
+## Our paws are in use, or the mouse is.
+func busy(p: Player) -> bool:
+	return kind_of(p.id) in EMOTES and not (kind_of(p.id) == SIT) or wheel != null and (wheel.open or wheel.watching())
+
+
+## At a friend it waves, at anything else it points there, at the sky it waves to everyone.
+func _wave_or_point(p: Player) -> void:
 	_key_wait = 0.5
 	var eye := p.eye()
 	var look := p.look_basis() * Vector3.FORWARD
@@ -110,13 +148,17 @@ func ask(kind: int, other := 0, at := Vector3.ZERO) -> void:
 
 @rpc("any_peer", "reliable", "call_local")
 func _ask(kind: int, other: int, at: Vector3) -> void:
-	if not multiplayer.is_server() or not Net.active or kind not in [WAVE, POINT, PAW, CLAP, HUG]:
+	if not multiplayer.is_server() or not Net.active or kind not in [NONE, WAVE, POINT, PAW, CLAP, HUG] and kind not in EMOTES:
 		return
 	var peer := Net.sender()
 	var p: Player = together.world.players.get(peer)
 	if p == null or p.asleep or p.frozen or _clock < float(_when.get(peer, -1.0)) + 0.3:
 		return
 	var friend: Player = together.world.players.get(other)
+	if kind == NONE:
+		if kind_of(peer) in EMOTES:
+			_show.rpc(peer, NONE, 0, Vector3.ZERO, Clock.now)
+		return
 	match kind:
 		POINT:
 			if not at.is_finite() or Together.where(p).distance_to(at) > SIGHT + 3.0:
@@ -145,7 +187,7 @@ func lower(peer: int) -> void:
 
 func send_to(peer: int) -> void:
 	for other: int in acts:
-		if kind_of(other) in [PAW, POINT]:
+		if kind_of(other) in [PAW, POINT, DANCE]:
 			_show.rpc_id(peer, other, acts[other].kind, acts[other].other, acts[other].at, acts[other].began)
 
 
@@ -157,14 +199,17 @@ func _show(peer: int, kind: int, other: int, at: Vector3, began: float) -> void:
 	acts[peer] = {"kind": kind, "other": other, "at": at, "began": began}
 	var p: Player = together.world.players.get(peer)
 	var me := together.world.me
-	if p != null and not Net.dedicated and kind in [WAVE, POINT]:
+	if p != null and not Net.dedicated and (kind in [WAVE, POINT] or kind in EMOTES):
 		CritterLife.look_there(at if kind == POINT else p.global_position + Vector3.UP * 1.3, 2.2, 10.0)
 	if p != null and kind == POINT:
 		_mark(peer, at)
+	if p != null and not Net.dedicated:
+		_join(p, kind, began)
 	if p == null or me == null or Clock.now - began > 2.0:
 		return                          # somebody who just came sees it, without the words
 	var who := Net.name_of(peer)
 	var for_me := other == me.id
+	var near := p.global_position.distance_to(me.global_position) < 30.0
 	match kind:
 		WAVE:
 			if p == me:
@@ -174,6 +219,15 @@ func _show(peer: int, kind: int, other: int, at: Vector3, began: float) -> void:
 				together.noted.emit("%s waves back" % who if back else "%s waves at you" % who)
 			if p.global_position.distance_to(me.global_position) < 30.0:
 				p.speak("Hello" if (hash(peer) + int(began)) % 2 else "Hi there")
+		HOORAY, LAUGH:
+			if near:
+				p.speak("Yay yay" if kind == HOORAY else "Ha ha ha", true)
+		HEART:
+			get_tree().create_timer(0.62, false).timeout.connect(func() -> void:
+				if is_instance_valid(p) and kind_of(peer) == HEART and DisplayServer.get_name() != "headless":
+					var mouth := p.global_position + Vector3.UP * (1.25 if not p.sitting else 0.95) + Vector3(0, 0, -0.75).rotated(Vector3.UP, p.yaw)
+					Sfx.play_at("kiss", mouth, -6.0, 1.0, 16.0)
+					burst(mouth, true))
 		POINT:
 			if p == me:
 				Save.tally_up("waved")
@@ -285,8 +339,58 @@ func _mark(peer: int, at: Vector3) -> void:
 	_marks[peer].global_position = at
 
 
+## Whoever stands near and has their paws free waves back, laughs along or dances with us.
+func _join(p: Player, kind: int, began: float) -> void:
+	if kind == SIT or kind not in EMOTES and kind != WAVE:
+		return
+	var players := {}
+	for q: Player in together.world.players.values():
+		players[q._critter] = true
+		if q._shadow != null:
+			players[q._shadow] = true
+	if wheel != null and wheel.body != null:
+		players[wheel.body] = true
+	var many := 0
+	for c in CritterLife.everybody:
+		if players.has(c) or c is not Critter or c.seen != Critter.Seen.WHOLE or not c.is_visible_in_tree() or c.asleep or c.dozing or c.swimming \
+				or c.global_position.distance_to(p.global_position) > JOIN or c.get_viewport() != get_viewport():
+			continue
+		many += 1
+		if many > 8:
+			break
+		var wait := 0.35 + 0.18 * (many % 4)
+		_joined[c] = [p.id, kind, began + wait, float(TIMES[kind]) - wait]
+
+
+func _dance_along() -> void:
+	for c: Variant in _joined.keys():
+		if not is_instance_valid(c):
+			_joined.erase(c)
+			continue
+		var row: Array = _joined[c]
+		var t := Clock.now - float(row[2])
+		var over: bool = t > float(row[3]) or row[1] == DANCE and kind_of(row[0]) != DANCE
+		if over or (c as Critter).asleep or (c as Critter).pace > 0.3:
+			_joined.erase(c)
+			continue
+		if t < 0.0:
+			continue
+		var moods := CritterMoods.of(c)
+		if row[1] == WAVE:
+			(c as Critter).greet()
+			_joined.erase(c)
+		elif row[1] == HEART:
+			moods.be_glad(1.6)
+			_joined.erase(c)
+		elif c.working != 0.0 or c.holding > 0.0 or c.gripping:
+			moods.be_glad(0.2)                # their paws are full, they enjoy it all the same
+		else:
+			moods.perform(row[1], t)
+
+
 func _process(delta: float) -> void:
 	_clock += delta
+	_dance_along()
 	_key_wait -= delta
 	for peer: int in acts.keys():
 		if kind_of(peer) == NONE:
@@ -326,7 +430,7 @@ func _tip(delta: float, me: Player) -> void:
 	var others := FriendView.others(together.world)
 	if not others.is_empty() and others[0].global_position.distance_to(me.global_position) < 14.0 and me.angler.state == Angler.State.IDLE and not me.frozen:
 		_tip_wait = 600.0
-		together.noted.emit("Z  Wave to a friend, or point at something")
+		together.noted.emit("Z  Wave to a friend, hold it for more")
 
 
 func _physics_process(delta: float) -> void:
@@ -335,6 +439,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_tip(delta, me)
 	var act: Dictionary = acts.get(me.id, {})
+	if not act.is_empty() and act.kind in EMOTES and act.kind != SIT and age(act) > 0.3 and not Controls.menu_open \
+			and (["forward", "back", "left", "right", "up"].any(func(way: String) -> bool: return Controls.held(way)) or me.swimming):
+		ask(NONE)
+		acts.erase(me.id)
+		act = {}
 	if act.is_empty() or act.kind not in [CLAP, HUG] or age(act) > 0.9 or me.frozen:
 		return
 	var q: Player = together.world.players.get(act.other)
@@ -455,6 +564,12 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
 			p._name_tag.scale = Vector3.ONE * clampf(cam.global_position.distance_to(p._name_tag.global_position) / 5.0, 0.42, 1.0)
+	var does := kind_of(p.id)
+	var ours: Critter = wheel.body if p.local and wheel != null and is_instance_valid(wheel.body) else null
+	if does in EMOTES:
+		for one: Critter in [p._shadow if p.local else critter, ours]:
+			if one != null:
+				CritterMoods.of(one).perform(does, age(acts[p.id]))
 	if not _eased.has(p.id) and not acts.has(p.id) and not fish.has(p.id) and together.idle(p.id):
 		return
 	var want := _want(p)
@@ -473,6 +588,10 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 	# Of ourselves only the shadow has arms and a head.
 	var body: Critter = p._shadow if p.local else critter
 	apply(body, now)
+	if ours != null:
+		apply(ours, now)
+		if does == WAVE:
+			CritterMoods.of(ours).be_glad(0.12)
 	if fish.has(p.id) or kind_of(p.id) in [CLAP, HUG]:
 		body.sure_paws()
 	if fish.has(p.id) or kind_of(p.id) in [WAVE, CLAP, HUG]:
@@ -485,7 +604,7 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 
 ## Both paws are busy, so the rod waits.
 func full(peer: int) -> bool:
-	return fish.has(peer) or kind_of(peer) == HUG or together.landing.pulling(peer) or peer == Net.my_id() and together.landing.mine != 0
+	return fish.has(peer) or kind_of(peer) in [HUG, HOORAY, DANCE, LAUGH, HEART] or together.landing.pulling(peer) or peer == Net.my_id() and together.landing.mine != 0
 
 
 ## Our own left paw, or both for a hug.

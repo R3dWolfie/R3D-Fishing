@@ -718,7 +718,7 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 	var tilt := 0.43 if droop else 0.0
 	var height := node.mesh.get_aabb().end.y * rest.y
 	var box: BoxShape3D = pick.shape
-	box.set_deferred("size", Vector3(0.53, height, 0.48) if mate >= 0 else Vector3(0.17, height, 0.17))
+	box.set_deferred("size", Vector3(0.53, height, 0.48) if mate >= 0 else Vector3(0.30, height, 0.26))
 	pick.set_deferred("position", node.position + Vector3.UP * (height * 0.5))
 	pick.set_deferred("disabled", step < 2)
 	if before.is_empty():

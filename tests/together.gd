@@ -103,6 +103,7 @@ func _solo() -> void:
 	await wait(0.7)
 	await tap("point")
 	check(t.gestures.kind_of(1) == Gestures.WAVE, "and waves when you look at the sky")
+	await _wheel()
 	_books()
 	await _box_alone()
 	_fight_helps()
@@ -145,6 +146,74 @@ func _books() -> void:
 	var clean := HandOver.tidy(raw)
 	check(clean.keys() == [key] and clean[key].out.keys() == ["c".repeat(24)] and clean[key].had == ["f".repeat(24)] and clean[key].out["c".repeat(24)].n is int, "a damaged book keeps only its good pages")
 	check(HandOver.tidy(null).is_empty() and Save.PROFILE.has("hand_over"), "old saves have no book, and servers keep it with the pack")
+
+
+## The mouse goes that way, as far as it takes.
+func _mouse(way: Vector2) -> void:
+	for i in 6:
+		var ev := InputEventMouseMotion.new()
+		ev.relative = way * 10.0
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+
+## Holds the key, goes that way and lets go.
+func _pick(way: Vector2) -> void:
+	press("point")
+	await wait(0.4)
+	await _mouse(way)
+	press("point", false)
+	await wait(0.15)
+
+
+func _wheel() -> void:
+	var g := t.gestures
+	var wheel := g.wheel
+	me().pitch = -0.4
+	await wait(1.0)
+	g.acts.clear()
+	press("point")
+	await wait(0.4)
+	check(wheel.open and g.kind_of(1) == Gestures.NONE and me().hands.prompt.is_empty(), "holding the key opens the wheel and does nothing yet")
+	var yaw := me().yaw
+	await _mouse(Vector2(0.87, 0.5))
+	check(wheel.picked == 2 and is_equal_approx(me().yaw, yaw), "the mouse picks one and doesn't turn us (%d)" % wheel.picked)
+	press("point", false)
+	await wait(0.15)
+	check(not wheel.open and g.kind_of(1) == Gestures.DANCE and g.full(1), "letting go dances, with nothing in the paws")
+	await wait(1.0)
+	press("forward")
+	await wait(0.2)
+	press("forward", false)
+	await wait(0.2)
+	check(g.kind_of(1) == Gestures.NONE and not g.full(1), "a step ends it")
+	await _pick(Vector2(0.87, 0.5))
+	await wait(0.6)
+	await _pick(Vector2(-0.87, -0.5))
+	check(g.kind_of(1) == Gestures.LAUGH, "from one straight into the next")
+	await wait(0.6)
+	await tap("point")
+	check(g.kind_of(1) == Gestures.NONE, "and a short press ends it as well")
+	for row: Array in [[Vector2(0.87, -0.5), Gestures.HOORAY, "cheers"], [Vector2(-0.87, 0.5), Gestures.HEART, "sends a heart"], [Vector2(-0.87, -0.5), Gestures.LAUGH, "laughs"], [Vector2(0, -1), Gestures.WAVE, "waves"]]:
+		await wait(0.6)
+		await _pick(row[0])
+		check(g.kind_of(1) == row[1], "the wheel %s" % row[2])
+		g.acts.clear()
+	await wait(0.6)
+	var stood := me().global_position
+	await _pick(Vector2(0, 1))
+	check(me().sitting and me().global_position.y < stood.y, "and sits down right there")
+	await wait(0.5)
+	await _pick(Vector2(0.87, -0.5))
+	check(g.kind_of(1) == Gestures.HOORAY and me().sitting, "cheering goes sitting down, too")
+	g.acts.clear()
+	await tap("up")
+	await wait(0.4)
+	check(not me().sitting and me().global_position.distance_to(stood) < 0.5, "up again on the same spot (%.2f m off)" % me().global_position.distance_to(stood))
+	await _pick(Vector2.ZERO)
+	check(g.kind_of(1) == Gestures.NONE, "the middle of the wheel is nothing")
+	me().teleport(PIER)
+	await wait(0.3)
 
 
 func _box_alone() -> void:
@@ -278,6 +347,13 @@ func _host() -> void:
 	_mark("offer_one")
 	check(await until(func() -> bool: return Save.count("carrot") == 4, 8.0), "Hazel takes it and one is gone here")
 	check(await until(func() -> bool: return h.journal.is_empty() and Save.hand_over[_key()].out.is_empty(), 3.0) and h.offers.is_empty(), "the ticket is settled and crossed off on both sides")
+
+	# A dance, and a heart for it.
+	t.gestures.ask(Gestures.DANCE)
+	_mark("dancing")
+	await _until_mark("heart")
+	check(t.gestures.kind_of(hazel.id) == Gestures.HEART, "Hazel sends a heart")
+	t.gestures.ask(Gestures.NONE)
 
 	# All of them, by holding the key.
 	await _until_mark("one_done")
@@ -470,6 +546,12 @@ func _guest() -> void:
 	check(await until(func() -> bool: return Save.count("carrot") == 1, 4.0), "guest has the carrot")
 	await wait(0.5)
 	check(Save.count("carrot") == 1 and noted.has("Carrot from Red"), "exactly one")
+	await _until_mark("dancing")
+	check(await until(func() -> bool: return t.gestures.kind_of(1) == Gestures.DANCE and t.gestures.full(1), 3.0), "guest sees Red dance")
+	t.gestures.ask(Gestures.HEART)
+	check(await until(func() -> bool: return t.gestures.kind_of(me().id) == Gestures.HEART, 3.0), "and sends a heart back")
+	_mark("heart")
+	check(await until(func() -> bool: return t.gestures.kind_of(1) == Gestures.NONE, 5.0), "guest sees it end, too")
 	_mark("one_done")
 
 	await _until_mark("offer_all")

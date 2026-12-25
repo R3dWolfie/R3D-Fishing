@@ -19,6 +19,12 @@ var _shake := 0.0
 var _joy := 0.0
 var _up := 0.0                      # the paws, eased
 var _t := 0.0
+var _does := 0                      # what the wheel has us do, set each frame like the fall, see Gestures.EMOTES
+var _asks := false
+var _since := 0.0
+var _much := 0.0                    # how much of it, eased
+var _bare_sway := Transform3D.IDENTITY
+var _swayed := false
 var _face: Node3D                   # the eyes and the mouth, made the first time they're wanted
 var _smile: Node3D
 var _on := {}                       # what we laid on which part last frame
@@ -43,6 +49,27 @@ func laugh(seconds: float, wait := 0.0) -> void:
 
 func shake_off() -> void:
 	_shake = SHAKES
+
+
+## This frame we're `t` seconds into one of Gestures.EMOTES.
+func perform(kind: int, t: float) -> void:
+	if kind != Gestures.NONE and kind in Gestures.EMOTES:
+		if kind != _does:
+			_much = 0.0
+		_does = kind
+		_since = t
+		_asks = true
+		if kind != Gestures.SIT:
+			be_glad(0.12)
+		if kind == Gestures.LAUGH and t < float(Gestures.TIMES[kind]) - 0.6:
+			_laugh = maxf(_laugh, 0.3)
+
+
+## Before the body works out how it stands: our hop and our twirl come off again.
+func before(c: Critter) -> void:
+	if _swayed:
+		_swayed = false
+		c.sway.transform = _bare_sway
 
 
 func laughs() -> bool:
@@ -90,7 +117,11 @@ func play(c: Critter, delta: float) -> void:
 	_up = lerpf(_up, fall, 1.0 - exp(-(14.0 if fall > _up else 7.0) * delta))
 	if _up < 0.004:
 		_up = 0.0
-	if _joy <= 0.0 and _up <= 0.0 and _shake <= 0.0 and _on.is_empty() and (_face == null or not _face.visible):
+	_much = move_toward(_much, 1.0 if _asks and awake else 0.0, delta * 5.0)
+	_asks = false
+	if _much <= 0.0:
+		_does = 0
+	if _joy <= 0.0 and _up <= 0.0 and _shake <= 0.0 and _does == 0 and _on.is_empty() and (_face == null or not _face.visible):
 		return
 	_beam(c)
 	_bodily(c)
@@ -196,7 +227,7 @@ func _bodily(c: Critter) -> void:
 	if _up > 0.0:
 		for i in 2:
 			var s := -1.0 if i == 0 else 1.0
-			_toward(was, c._arms[i], Vector3(-0.12, 0.0, s * (2.28 + 0.20 * sin(kick + i * 1.3))), _up)
+			_raise(was, c, i, Vector3(-0.12, 0.0, s * (2.28 + 0.20 * sin(kick + i * 1.3))), _up)
 			_grow(was, c._arms[i], Vector3(1.40, 1.85, 1.40), _up)
 			_toward(was, c._legs[i], Vector3(0.70 * sin(kick * 0.9 + PI * i), 0.0, s * 0.20), _up)
 	var head := Vector3.ZERO
@@ -215,6 +246,8 @@ func _bodily(c: Critter) -> void:
 		head.z += 0.13 * sin(_t * 31.0 + 0.8) * on
 		for i in 2:
 			_add(was, c._ears[i], Vector3(0, 0, 0.45 * sin(_t * 31.0 - 0.9) * on))
+	if _does != 0:
+		head += _perform(was, c)
 	if head != Vector3.ZERO:
 		_add(was, c.head, head)
 	# What we no longer hold goes back to where it was.
@@ -224,6 +257,69 @@ func _bodily(c: Critter) -> void:
 			_on.erase(node)
 			if was[node].has("scale"):
 				node.scale = was[node].plain
+
+
+## Cheering, dancing, a heart, a paw on the belly from laughing. Gives back how the head goes along.
+## Everybody dances to the same clock, so friends and islanders are in step.
+func _perform(was: Dictionary, c: Critter) -> Vector3:
+	var on := smoothstep(0.0, 1.0, _much)
+	var t := _since
+	var head := Vector3.ZERO
+	var up := 0.0
+	var turn := 0.0
+	var tip := 0.0
+	var aside := 0.0
+	var free := 0.0 if c.sitting or c.riding or c.swimming else 1.0        # in a chair only the upper half joins in
+	match _does:
+		Gestures.HOORAY:
+			var leap := maxf(0.0, sin(t * 7.6)) * (1.0 - smoothstep(1.9, 2.3, t))
+			up = 0.24 * leap
+			for i in 2:
+				var s := -1.0 if i == 0 else 1.0
+				_raise(was, c, i, Vector3(-0.12, 0.0, s * (2.22 + 0.16 * sin(t * 15.2 + i))), on)
+				_grow(was, c._arms[i], Vector3(1.40, 1.85, 1.40), on)
+				_add(was, c._legs[i], Vector3(0.0, 0.0, s * 0.34 * leap * on * free))
+			head.x = 0.16
+		Gestures.DANCE:
+			var beat := Clock.now * TAU * 0.95
+			var swing := sin(beat)
+			aside = 0.055 * swing
+			tip = -0.11 * swing
+			up = 0.065 * absf(cos(beat))
+			# Every eighth step once round.
+			var part := fposmod(Clock.now * 0.95, 8.0)
+			turn = TAU * smoothstep(7.0, 7.9, part) + 0.22 * sin(beat * 0.5) * (1.0 - smoothstep(6.6, 7.0, part))
+			for i in 2:
+				var s := -1.0 if i == 0 else 1.0
+				var lift := 0.5 + 0.5 * swing * s
+				_raise(was, c, i, Vector3(0.35 * (1.0 - lift), 0.0, s * lerpf(0.55, 2.05, lift)), on)
+				_grow(was, c._arms[i], Vector3(1.30, 1.6, 1.30), on)
+				_add(was, c._legs[i], Vector3(0.10, 0.0, s * 0.30 * maxf(0.0, -swing * s)) * on * free)
+			head.z = 0.16 * swing
+			head.x = 0.05 * cos(beat * 2.0)
+		Gestures.HEART:
+			# To the mouth, and off it goes.
+			var there := smoothstep(0.05, 0.32, t) * (1.0 - smoothstep(0.48, 0.66, t))
+			var gone := smoothstep(0.48, 0.68, t) * (1.0 - smoothstep(1.7, 2.3, t))
+			var arm := c._arms[0]
+			var paw := Vector3(1.95, 0.0, 0.62) * there + Vector3(1.60, 0.0, -0.18) * gone
+			_raise(was, c, 0, paw / maxf(there + gone, 0.001), minf(there + gone, 1.0) * on)
+			_grow(was, arm, Vector3(1.35, 1.6, 1.35), maxf(there, gone) * on)
+			head.x = -0.10 * there + 0.08 * gone
+			head.z = 0.16 * gone
+			tip = 0.05 * gone
+		Gestures.LAUGH:
+			var hold := smoothstep(0.1, 0.4, t) * (1.0 - smoothstep(2.3, 2.7, t))
+			for i in 2:
+				var s := -1.0 if i == 0 else 1.0
+				_raise(was, c, i, Vector3(0.80, 0.0, -s * 0.62), hold * on)
+				_grow(was, c._arms[i], Vector3(1.2, 1.35, 1.2), hold * on)
+			tip = 0.05 * sin(t * 6.0) * hold
+			up = 0.02 * absf(sin(t * 12.5)) * hold
+	_bare_sway = c.sway.transform
+	_swayed = true
+	c.sway.transform = Transform3D(Basis(Vector3.UP, turn * on * free) * Basis(Vector3.BACK, tip * on), Vector3(aside, up * free, 0.0) * on) * _bare_sway
+	return head * on
 
 
 ## Somebody else may set a part each frame, or only now and then. What's still as we left it has
@@ -247,6 +343,14 @@ func _add(was: Dictionary, node: Node3D, more: Vector3) -> void:
 
 func _toward(was: Dictionary, node: Node3D, want: Vector3, much: float) -> void:
 	_add(was, node, (want - _bare(was, node)) * much)
+
+
+## An arm goes there from hanging. The right one is made to hold something, so it's turned to hang first.
+func _raise(was: Dictionary, c: Critter, i: int, want: Vector3, much: float) -> void:
+	var to := Basis.from_euler(want) * (c._limp_all if i == 1 else Basis.IDENTITY)
+	var bare := _bare(was, c._arms[i])
+	var now := Quaternion.from_euler(bare).slerp(to.get_rotation_quaternion(), clampf(much, 0.0, 1.0))
+	_add(was, c._arms[i], now.get_euler() - bare)
 
 
 func _grow(was: Dictionary, node: Node3D, by: Vector3, much: float) -> void:

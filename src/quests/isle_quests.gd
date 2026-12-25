@@ -651,13 +651,14 @@ func objectives(book: Dictionary) -> Array:
 			continue
 		var site: IsleSite = isles.sites.get(i)
 		var at := Vector3.INF
+		var stands: bool = s.kind == "build" and isles.built(i, s.piece)          # done, only they don't know yet
 		if site != null:
 			at = site.home if site.actor.dining else site.actor.schedule(Clock.now).at
 			match str(s.kind):
 				"find": at = site.marks.get(s.mark, at)
 				"photo": at = site.ground(Vector2(-2, -4)) if s.fish == "wickflash" and i == 2 else site.secret
-				"build": at = site.plot
-		list.append({"id": story.id, "name": story.name, "label": s.get("label", "Talk to %s" % IsleStories.PEOPLE[i].name),
+				"build": at = at if stands else site.plot
+		list.append({"id": story.id, "name": story.name, "label": "It's there. Tell %s" % IsleStories.PEOPLE[i].name if stands else s.get("label", "Talk to %s" % IsleStories.PEOPLE[i].name),
 			"isle": i, "at": at, "kind": s.kind})
 	for who: String in book.wishes:
 		var i := IsleBook.person(who)
