@@ -237,8 +237,10 @@ func _whose(node: Node) -> int:
 func _body(frame: int, body: Dictionary) -> void:
 	var me := _bodies.find(body)
 	for part: Array in body.parts:
+		if not is_instance_valid(part[0]):
+			continue                               # red cheeks and the like come and go
 		var m: MeshInstance3D = part[0]
-		if not is_instance_valid(m) or not m.is_visible_in_tree():
+		if not m.is_visible_in_tree():
 			continue
 		var at := m.global_transform
 		var middle: Vector3 = at * (part[2] as Vector3)
