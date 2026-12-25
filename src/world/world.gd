@@ -59,6 +59,7 @@ var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var bay := Bay.new()                   # what stays at the pier because of what everybody does
 var outings := Outings.new()           # snow, the barrel sauna and zip lines
+var whereabouts := Whereabouts.new()   # who left where
 var aloft := Aloft.new()               # what comes down from a balloon, and who floats down
 var stars := StarSky.new()             # star pictures, and stars with a name
 var little := Little.new()             # three small orange fish
@@ -181,6 +182,8 @@ func _ready() -> void:
 	add_child(outings)
 	aloft.world = self
 	add_child(aloft)
+	whereabouts.world = self
+	add_child(whereabouts)
 	stars.world = self
 	add_child(stars)
 	little.world = self
@@ -251,6 +254,7 @@ func _on_started() -> void:
 	bay.reset()
 	outings.reset()
 	aloft.reset()
+	whereabouts.reset()
 	stars.reset()
 	little.reset()
 	calm.reset()
@@ -286,6 +290,7 @@ func _on_started() -> void:
 		trade.send_to(1)
 		crumpet.put_back(1)
 		aloft.put_back(1)
+		whereabouts.put_back(1)
 		stars.send_to(1)
 	if hosting:
 		dawn.begin()
@@ -349,6 +354,7 @@ func _on_ended(_reason: String) -> void:
 	outings.reset()
 	bay.reset()
 	aloft.reset()
+	whereabouts.reset()
 	stars.reset()
 	deeds.reset()
 	post.reset()
@@ -500,6 +506,7 @@ func save_world() -> bool:
 	state["trade"] = trade.save_state()
 	state["legends"] = shoal.legends.save_state()
 	state["surprises"] = surprises.save_state()
+	state["whereabouts"] = whereabouts.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -560,6 +567,7 @@ func load_world() -> void:
 			trade.load_state(data.get("trade"))
 			shoal.legends.load_state(data.get("legends"))
 			surprises.load_state(data.get("surprises"))
+			whereabouts.load_state(data.get("whereabouts"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -869,6 +877,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		bay.send_to(peer)
 		outings.send_to(peer)
 		aloft.send_to(peer)
+		whereabouts.send_to(peer)
 		stars.send_to(peer)
 		little.send_to(peer)
 		calm.send_to(peer)
