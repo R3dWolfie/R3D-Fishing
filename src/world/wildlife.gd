@@ -106,6 +106,7 @@ func _process(delta: float) -> void:
 			var s := _t * 0.6 + i * 2.1
 			var p := home + Vector3(sin(s) * 1.6 + sin(s * 2.3) * 0.5, 0.55 + sin(s * 3.1) * 0.25, cos(s * 0.8) * 1.6)
 			p.y = maxf(p.y, world.terrain.height(p.x, p.z) + 0.3)
+			p = _shy(p, eye, 2.6)
 			var way := p - _wings[i].position
 			_wings[i].position = p
 			if Vector2(way.x, way.z).length() > 0.001:
@@ -116,7 +117,7 @@ func _process(delta: float) -> void:
 	for i in _sparks.size():
 		if _sparks[i].visible:
 			var s := _t * 0.35 + i * 1.7
-			_sparks[i].position = _homes[_sparks[i]] + Vector3(sin(s) * 1.2, 0.8 + sin(s * 1.7) * 0.5, cos(s * 1.3) * 1.2)
+			_sparks[i].position = _shy(_homes[_sparks[i]] + Vector3(sin(s) * 1.2, 0.8 + sin(s * 1.7) * 0.5, cos(s * 1.3) * 1.2), eye, 1.5)
 			_sparks[i].scale = Vector3.ONE * clampf(sin(_t * 1.6 + i * 2.4) * 1.6, 0.0, 1.0)
 	for i in _crabs.size():
 		if _crabs[i].visible:
@@ -134,6 +135,12 @@ func _process(delta: float) -> void:
 		var flap := sin(_t * 4.0 + i * 1.3) * 0.35 * smoothstep(-0.2, 0.5, sin(_t * 0.35 + i))
 		_gulls[i].get_child(1).rotation.z = -flap
 		_gulls[i].get_child(2).rotation.z = flap
+
+
+## They fly round our head, never through it: right in front of the eyes a wing is only a big splinter.
+static func _shy(p: Vector3, eye: Vector3, room: float) -> Vector3:
+	var away := p - eye
+	return p if away.length() > room else eye + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * room
 
 
 func _settle(list: Array, eye: Vector3, wanted: bool, far: float, low: float, high: float) -> void:
