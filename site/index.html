@@ -7,7 +7,7 @@
 <meta name="description" content="Fish from the pier, dive under it, build in between. Alone or with friends.">
 <meta property="og:title" content="R3D Fishing">
 <meta property="og:description" content="Fish from the pier, dive under it, build in between. Alone or with friends.">
-<meta property="og:image" content="https://fishing.r3dwolfie.com/pier.webp">
+<meta property="og:image" content="https://fishing.r3dwolfie.com/evening.webp">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 @font-face { font-family: Jersey; src: url(Jersey15.ttf); font-display: swap }
@@ -15,7 +15,7 @@
 * { box-sizing: border-box }
 body { margin: 0; background: var(--deep); color: var(--foam); font: 24px/1.35 Jersey, sans-serif }
 header { position: relative; min-height: min(92vh, 760px); display: grid; align-items: end; overflow: hidden }
-header img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated }
+header img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50% }
 .card { position: relative; width: min(560px, calc(100% - 32px)); margin: 32px auto 48px clamp(16px, 7vw, 110px); padding: 24px 28px 22px; background: var(--paper); color: var(--ink); border: 5px solid var(--ink) }
 h1 { margin: 0; font-size: clamp(46px, 8vw, 68px); line-height: .95; font-weight: 400 }
 h2 { margin: 0 0 6px; font-size: 34px; font-weight: 400 }
@@ -29,20 +29,23 @@ main { width: min(1080px, calc(100% - 32px)); margin: 56px auto 72px; display: g
 section { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: center }
 section:nth-child(even) img { order: 2 }
 @media (min-width: 761px) { section:nth-child(even) { grid-template-columns: 1fr 1.35fr } }
-section img { width: 100%; height: auto; border: 5px solid var(--ink); image-rendering: pixelated }
+section img { width: 100%; height: auto; border: 5px solid var(--ink) }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); border: 5px solid var(--ink) }
+.film p { font-size: 20px; color: #b9dfe6 }
 .wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
 .wall a { display: block; line-height: 0 }
-.wall img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border: 4px solid var(--ink); image-rendering: pixelated }
+.wall img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border: 4px solid var(--ink) }
 .wall a:hover img { border-color: var(--sea) }
 footer { padding: 0 16px 40px; text-align: center; font-size: 20px }
 footer a { color: #9fe3e4 }
-@media (max-width: 760px) { header { display: block; min-height: 0 } header img { position: static; height: auto; aspect-ratio: 1; object-position: 80% 50% } .card { margin-top: -28px } section { grid-template-columns: 1fr } section:nth-child(even) img { order: 0 } .card { margin-inline: auto } .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } .wall a:first-child { grid-column: span 2 } }
+@media (max-width: 1100px) { header { display: block; min-height: 0 } header img { position: static; height: auto; aspect-ratio: 16 / 9; object-position: 82% 50% } .card { margin: -28px auto 32px } }
+@media (max-width: 760px) { header { display: block; min-height: 0 } header img { position: static; height: auto; aspect-ratio: 1; object-position: 82% 50% } .card { margin-top: -28px } section { grid-template-columns: 1fr } section:nth-child(even) img { order: 0 } .card { margin-inline: auto } .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } .wall a:first-child { grid-column: span 2 } }
 @media (max-width: 460px) { .card { padding-inline: 14px } }
 </style>
 </head>
 <body>
 <header>
-<img src="pier.webp" width="1280" height="720" alt="A fox and a rabbit on a cushion at the end of a pier at night, under string lights, with a little tree and a present">
+<img src="evening.webp" width="1600" height="900" alt="An otter and a fox sit under a lantern at the end of a pier at night, with a basket between them">
 <div class="card">
 <h1>R3D Fishing</h1>
 <p>Fish from the pier, dive under it, build in between. Alone or with friends.</p>
@@ -55,44 +58,61 @@ footer a { color: #9fe3e4 }
 </div>
 </header>
 <main>
+<div class="film">
+<video controls playsinline preload="none" poster="trailer.webp" width="1920" height="1080" aria-label="The trailer, one minute">
+<source src="trailer_small.mp4" type="video/mp4" media="(max-width: 900px)">
+<source src="trailer.mp4" type="video/mp4">
+</video>
+<p>The trailer and some of the pictures are from the next version. It isn't out yet, the download is the one before it.</p>
+</div>
+<section>
+<img src="catch.webp" width="1280" height="720" loading="lazy" alt="A fox on the pier with its arms up and a red spiky fish on its head">
+<div><h2>Go fishing</h2><p>Cast from the pier or from a boat. The deeper ones want a longer line, and some of them come out of the water in a bad mood.</p></div>
+</section>
+<section>
+<img src="shoal.webp" width="1280" height="720" loading="lazy" alt="A fox swims between kelp while a shoal of silver fish turns around it">
+<div><h2>Then jump in after them</h2><p>Everything you see from the pier you can swim to. There are caves, mantas to ride, a big one that sings, and a lot of things somebody lost.</p></div>
+</section>
+<section>
+<img src="dusk.webp" width="1280" height="720" loading="lazy" alt="A wooden house on a deck over the water at dusk, with flags, flower boxes and an umbrella">
+<div><h2>Build a home</h2><p>On the pier, on an island or in the rock. Pick the wallpaper, hang up lights, put the kettle on. There's a garden, a kitchen and a whole workshop too.</p></div>
+</section>
+<section>
+<img src="glass_home.webp" width="1280" height="720" loading="lazy" alt="Two friends in a round room of glass on the sea floor, with lamps and a window seat">
+<div><h2>Or build it under the sea</h2><p>Round rooms of glass on the sea floor, with doors to swim through and a window seat to watch the fish from.</p></div>
+</section>
+<section>
+<img src="jump.webp" width="1280" height="720" loading="lazy" alt="A small striped sailing boat flies off a wave, with a kite behind it">
+<div><h2>Get a boat</h2><p>The Acorn takes four and a kite. There are submarines too, a houseboat, and a coconut you can live in.</p></div>
+</section>
+<section>
+<img src="dinner.webp" width="1280" height="720" loading="lazy" alt="A sheep carries three plates through a full restaurant">
+<div><h2>Open a restaurant</h2><p>A sign, a table and something you cooked is enough. People row over to eat it.</p></div>
+</section>
 <section>
 <img src="friends.webp" width="1280" height="720" loading="lazy" alt="Six round animals in little outfits standing on the beach">
 <div><h2>Be whoever you like</h2><p>A cat, a fox, a dragon or ten others, as round as you want, with ears, tails, hair and faces to swap and far too many clothes. Type something and they babble it in their own voice.</p></div>
 </section>
 <section>
-<img src="room.webp" width="1280" height="720" loading="lazy" alt="A fox and a rabbit in a room with flowery wallpaper, string lights, a hanging chair and presents under a little tree">
-<div><h2>Build a home</h2><p>On the pier, on an island or in the rock. Pick the wallpaper, hang up lights, put the kettle on. There's a garden, a kitchen and a whole workshop too.</p></div>
-</section>
-<section>
-<img src="sea_home.webp" width="1280" height="720" loading="lazy" alt="Round glass rooms on the sea floor with corals and fish around them">
-<div><h2>Or build it under the sea</h2><p>Round rooms of glass on the sea floor, with doors to swim through and a window seat to watch the fish from.</p></div>
-</section>
-<section>
-<img src="coconut.webp" width="1280" height="720" loading="lazy" alt="A round brown submarine with a palm on top and windows that look like a face, a fox and a cat inside">
-<div><h2>Take your home along</h2><p>The Coconut is a big slow submarine with a room inside. Bring your bed, fish through the pool in the floor, and come up to sit in the sand on top.</p></div>
-</section>
-<section>
-<img src="night.webp" width="1280" height="720" loading="lazy" alt="Little eels on the sea floor blow glowing rings">
-<div><h2>Stay up late</h2><p>Six places on the sea floor wake up at night. Turn your lamp off, sit down and watch.</p></div>
-</section>
-<section>
-<img src="restaurant.webp" width="960" height="540" loading="lazy" alt="Guests at the tables of a small restaurant in the evening">
-<div><h2>Open a restaurant</h2><p>A sign, a table and something you cooked is enough. People row over to eat it.</p></div>
-</section>
-<section>
-<img src="together.webp" width="1280" height="720" loading="lazy" alt="A fox and a rabbit walk along the pier paw in paw">
+<img src="cocoa.webp" width="1280" height="720" loading="lazy" alt="A fox with a cup and a sheep, nose to nose, in a glass room under the sea">
 <div><h2>Bring somebody</h2><p>Walk paw in paw, share a blanket, or wrap a present and write a name on it. Play over your home network, the internet, or on a server.</p></div>
 </section>
 <div class="wall">
-<a href="lantern.webp"><img src="lantern.webp" width="1136" height="639" loading="lazy" alt="A rabbit and a fox on the edge of the pier at night, watching a paper lantern float away"></a>
+<a href="turtle.webp"><img src="turtle.webp" width="1280" height="720" loading="lazy" alt="Two friends lean on each other on the back of the old turtle while the sun goes down"></a>
+<a href="song.webp"><img src="song.webp" width="1280" height="720" loading="lazy" alt="A fox plays a banjo on a small stage"></a>
+<a href="bay_lights.webp"><img src="bay_lights.webp" width="1280" height="720" loading="lazy" alt="A bay at night with a house, a long pier and lamps in the water"></a>
+<a href="ray.webp"><img src="ray.webp" width="1280" height="720" loading="lazy" alt="A sheep rides on a manta and a fox holds on to its tail"></a>
+<a href="big_one.webp"><img src="big_one.webp" width="1280" height="720" loading="lazy" alt="A dragon carries a lantern fish as big as itself backwards off the pier"></a>
+<a href="splash.webp"><img src="splash.webp" width="1280" height="720" loading="lazy" alt="Four friends jump off the pier"></a>
+<a href="balloon.webp"><img src="balloon.webp" width="1280" height="720" loading="lazy" alt="A rabbit and a fox in the basket of a hot air balloon over an island"></a>
+<a href="snow_animals.webp"><img src="snow_animals.webp" width="1280" height="720" loading="lazy" alt="Animals made of snow, with hats and scarves"></a>
+<a href="zip_line.webp"><img src="zip_line.webp" width="1280" height="720" loading="lazy" alt="A rabbit and a dog hang on a rope over the beach"></a>
+<a href="lantern.webp"><img src="lantern.webp" width="1280" height="720" loading="lazy" alt="A rabbit and a fox on the edge of the pier at night, watching a paper lantern float away"></a>
 <a href="willow.webp"><img src="willow.webp" width="1280" height="720" loading="lazy" alt="A houseboat with a winter tree, a record player, tea and cushions on its deck"></a>
-<a href="dome.webp"><img src="dome.webp" width="1280" height="720" loading="lazy" alt="Inside a glass dome under the sea, with a pool in the floor and a lamp of shells and stars"></a>
-<a href="blanket.webp"><img src="blanket.webp" width="1280" height="720" loading="lazy" alt="A fox and a rabbit under one blanket"></a>
-<a href="deck.webp"><img src="deck.webp" width="1280" height="720" loading="lazy" alt="A house with umbrellas, flags and flowers on a deck at sunset"></a>
+<a href="room.webp"><img src="room.webp" width="1280" height="720" loading="lazy" alt="A fox and a rabbit in a room with flowery wallpaper, string lights, a hanging chair and presents under a little tree"></a>
+<a href="coconut.webp"><img src="coconut.webp" width="1280" height="720" loading="lazy" alt="A round brown submarine with a palm on top and windows that look like a face, a fox and a cat inside"></a>
 <a href="coconut_room.webp"><img src="coconut_room.webp" width="1280" height="720" loading="lazy" alt="The round room of the Coconut with a bed, a rug and a sofa"></a>
-<a href="fireworks.webp"><img src="fireworks.webp" width="880" height="495" loading="lazy" alt="Glowing fireworks over a ring of pebbles on the sea floor"></a>
-<a href="coconut_top.webp"><img src="coconut_top.webp" width="1280" height="720" loading="lazy" alt="A cat and a fox in the sand on top of the Coconut"></a>
-<a href="tree.webp"><img src="tree.webp" width="1280" height="720" loading="lazy" alt="A tree of kelp full of small glowing snails"></a>
+<a href="night.webp"><img src="night.webp" width="1280" height="720" loading="lazy" alt="Little eels on the sea floor blow glowing rings"></a>
 </div>
 </main>
 <footer><a href="https://github.com/R3dWolfie/R3D-Fishing/blob/main/docs/MODS.md">Make mods</a> &nbsp; <a href="https://github.com/R3dWolfie/R3D-Fishing/blob/main/docs/SERVERS.md">Run a server</a> &nbsp; <a href="https://github.com/R3dWolfie/R3D-Fishing">Source</a></footer>
