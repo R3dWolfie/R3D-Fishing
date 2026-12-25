@@ -17,7 +17,9 @@ static func found(h: Hands, little: Little) -> bool:
 		return false
 	var who := h.player
 	var to: Vector3 = little.waiting.at + Vector3.UP * 0.25 - who.eye()
-	if to.length() > Little.REACH + 0.4 or to.normalized().dot(who.look_basis() * Vector3.FORWARD) < 0.90:
+	var ahead := who.look_basis() * Vector3.FORWARD
+	# Only when we really look at it: somebody may be standing beside it.
+	if to.length() > Little.REACH + 0.4 or to.dot(ahead) <= 0.0 or (to - ahead * to.dot(ahead)).length() > 0.5:
 		return false
 	h.prompt = LittleTurnup.PROMPTS[little.waiting.how]
 	if Controls.tapped("interact"):
