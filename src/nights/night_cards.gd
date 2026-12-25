@@ -19,7 +19,7 @@ static var _meshes := {}
 
 
 static func ours(kind: String) -> bool:
-	return kind.begins_with(KIND) and NightPlaces.index_of(kind.trim_prefix(KIND)) >= 0 or kind == NightGlobe.KIND or kind == StarCard.KIND or CafeTokens.has(kind)
+	return kind.begins_with(KIND) and NightPlaces.index_of(kind.trim_prefix(KIND)) >= 0 or kind == NightGlobe.KIND or kind == StarCard.KIND or CafeTokens.has(kind) or OddThings.has(kind)
 
 
 ## Cards, and what regulars of a restaurant bring for the wall: both hang the same way.
@@ -42,6 +42,7 @@ static func install(list: Dictionary) -> void:
 	list[NightGlobe.KIND] = NightGlobe.ITEM.duplicate()
 	list[StarCard.KIND] = StarCard.ITEM.duplicate()
 	CafeTokens.install(list)
+	OddThings.install(list)
 
 
 static func pieces() -> Dictionary:
@@ -51,6 +52,7 @@ static func pieces() -> Dictionary:
 	out[NightGlobe.KIND] = NightGlobe.PIECE.duplicate()
 	out[StarCard.KIND] = StarCard.PIECE.duplicate()
 	out.merge(CafeTokens.pieces())
+	out.merge(OddThings.pieces())
 	return out
 
 
@@ -139,6 +141,8 @@ static func why_not(on: Base, kind: String, pos: Vector3, yaw: float) -> Variant
 		var no: Variant = CafeTokens.why_not(on, kind, pos, not hung_on(on, pos, yaw).is_empty())
 		if no != null:
 			return no
+	if OddThings.has(kind):
+		return OddThings.why_not(on, pos)
 	if not hangs(kind):
 		return null
 	if hung_on(on, pos, yaw).is_empty():
@@ -182,6 +186,8 @@ static func fresh(world: World, peer: int, kind: String, code: int) -> Dictionar
 static func hands(h: Hands, p: Base.Piece, go: bool) -> bool:
 	if CafeTokens.has(p.kind):
 		return CafeTokens.hands(h, p, go)
+	if OddThings.has(p.kind):
+		return OddThings.hands(h, p, go)
 	if p.kind == StarCard.KIND:
 		return StarCard.hands(h, p, go)
 	if not is_card(p.kind):
@@ -202,7 +208,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 	if kind == NightGlobe.KIND:
 		NightGlobe.build(k)
 		return true
-	if CafeTokens.build(k, kind):
+	if CafeTokens.build(k, kind) or OddThings.build(k, kind):
 		return true
 	if kind == StarCard.KIND:
 		StarCard.build(k)
@@ -318,6 +324,9 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 		return
 	if CafeTokens.has(p.kind):
 		CafeTokens.furnish(base, p, root, body)
+		return
+	if OddThings.has(p.kind):
+		OddThings.furnish(base, p, root, body)
 		return
 	if p.kind == StarCard.KIND:
 		StarCard.furnish(base, p, root, body)

@@ -304,6 +304,8 @@ func _begin_fight() -> void:
 	fight = FishFight.new()
 	fight.begin(species, weight, fish, _rod, Settings.now.fishing)
 	fight.drag = drag
+	if player.world.dawn.running():
+		fight.trick = null              # the very first one is only a fish
 	if fight.trick != null:
 		fight.trick.angler = self
 	fight.help = player.world.together.landing.strong(player.id)
@@ -476,7 +478,7 @@ func _feedback(delta: float, previous: FishFight.Move, reeling: bool, top: float
 
 
 func can_scoop() -> bool:
-	return fight != null and fight.move == FishFight.Move.NET and player.hook.distance_to(CocoHull.reach_from(player, player.hook)) <= Save.gear_value("net") + 1.2
+	return fight != null and fight.move == FishFight.Move.NET and Ocean.reach(CocoHull.reach_from(player, player.hook), player.hook) <= Save.gear_value("net") + 1.2
 
 
 func landed() -> void:

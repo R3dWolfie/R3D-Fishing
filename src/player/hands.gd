@@ -134,6 +134,7 @@ func _physics_process(delta: float) -> void:
 			_pending = -1
 	if player.frozen or Controls.menu_open:
 		cooking.pause()
+		player.world.trade.hands.pause()
 		return
 	if _race_hands(delta):
 		return
@@ -206,9 +207,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if finds.run():
 		return
-	if player.world.great.showing() and player.world.great.hands(self):
+	if (player.world.great.showing() or Great.guest != null or GreatNest.open) and player.world.great.hands(self):
 		return
 	if CrumpetHands.hands(self):
+		return
+	if player.world.surprises.hands(self, delta):     # what's different today
 		return
 	if aboard and player.world.little.on_deck(self):
 		return
@@ -255,6 +258,8 @@ func _physics_process(delta: float) -> void:
 	if cafe.piece(self, piece):
 		return
 	if cooking.use(piece, delta):
+		return
+	if player.world.trade.hands.piece(self, piece, delta):          # making and selling: src/trade
 		return
 	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece") and (piece == null or piece.kind != Keepsakes.KIND):
 		wants_panel.emit("rod", 0)
@@ -687,6 +692,9 @@ func _brush(piece: Base.Piece) -> void:
 func get_up() -> void:
 	player.asleep = false
 	player.world.together.snug.stood()
+	if player.bed_id == GreatHome.BED:
+		player.world.great.den.rise()
+		return
 	player.world.base.ask(player.bed_id, "get_up")
 
 
@@ -775,6 +783,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return not player.building()
 	if p.kind in SeaAnimals.KINDS:
 		return SeaHands.use(self, p, go)
+	if p.kind == GreatThings.BUOY:
+		return player.world.great.outside.presents.ring(self, p, go)
 	if NightCards.ours(p.kind):
 		return NightCards.hands(self, p, go)
 	if p.kind == StarScope.KIND:
@@ -879,6 +889,10 @@ func _use_piece(p: Base.Piece) -> bool:
 				_say("Soft")
 		Keepsakes.KIND:
 			Keepsakes.use(self, p, go)
+		OwnSeat.KIND:
+			prompt = OwnSeat.words(p)
+			if go:
+				player.sit(p)
 		CoupleThings.HEARTS:
 			player.world.together.pairs.jar_hands(self, p, go)
 		"tall_clock":

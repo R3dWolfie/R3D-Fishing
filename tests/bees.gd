@@ -222,12 +222,7 @@ func _garden() -> void:
 			over_bed = true
 	check(over_bed, "a bee flies over the carrots near a working hive")
 	animals._flying = true
-	me().hold_item("can")
-	me().teleport(Garden.at(bed, 0) + Vector3(0, 0.3, 1.5))
-	await get_tree().physics_frame
-	face(Garden.at(bed, 0))
-	await wait(0.2)
-	check(me().hands.prompt.contains("Bees visit"), "looking at the bed says the bees visit it")
+	check(animals.pollinated(Garden.at(bed, 0)), "the bees visit that bed, one sees them there")
 
 
 func _house_piece() -> Base.Piece:

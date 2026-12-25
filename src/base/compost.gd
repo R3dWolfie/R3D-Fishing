@@ -46,26 +46,25 @@ static func use(garden: GardenHands, p: Base.Piece, go: bool) -> void:
 	var item := hands.player.held_item
 	var ready: int = d.get("compost_ready", 0)
 	var room: bool = ready == 0 and int(d.get("scraps", 0)) < Garden.COMPOST_ROOM
-	var first := words(d)
-	var more := PackedStringArray()
+	var line := words(d)
+	var key := ""
 	if ready > 0:
-		first += "    E  Take"
-		more.append("Put it on a bed for rich earth")
+		key = "E  Take"
 		if go:
 			garden.order(p, 0, "compost")
 	elif Garden.compostable(item) and room:
-		first += "    " + hands.put_line("Add", true)
-		more.append("%s goes in as a scrap" % Items.name_of(item))
+		key = hands.put_line("Add", true)
 		if hands.puts_in(false):
 			garden.order(p, 0, "scrap", item)
 	elif room:
 		var fish := garden._small_fish()
-		more.append(hands.put_line("Add a small fish") if fish else "Hold weeds, spare crops or fibre to add them")
-		if int(d.get("scraps", 0)) == 0:
-			more.append("Two scraps make one compost")
-		if fish and hands.puts_in(go):
-			garden.order(p, 0, "scrap", fish)
-	hands.prompt = "\n".join(PackedStringArray([first]) + more)
+		if fish:
+			key = hands.put_line("Add a small fish")
+			if hands.puts_in(go):
+				garden.order(p, 0, "scrap", fish)
+		elif int(d.get("scraps", 0)) == 0:
+			line = "Compost bin, for weeds, spare crops and fibre"
+	hands.prompt = line + ("\n" + key if key else "")
 
 
 # ------------------------------------------------------------------ the heap inside

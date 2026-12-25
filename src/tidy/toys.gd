@@ -240,9 +240,8 @@ static func by_paw(bed: Base.Piece) -> void:
 
 
 ## A plant somebody grew that still waits for its name: the crab leaves it to them.
-## AT THE JOIN with src/own_plants this one line becomes: return crop in nameless or OwnGarden.wants_name(crop)
 static func unnamed(crop: String) -> bool:
-	return crop in nameless
+	return crop in nameless or OwnGarden.wants_name(crop)
 
 
 static var nameless: Array[String] = []         # for tests

@@ -530,7 +530,7 @@ func _float_boat(id: int) -> void:
 	var pose := NeighbourPose.read(row.plan)
 	var at: Vector3 = pose.at
 	var face: Vector3 = pose.face if pose.moving else (row.way.sea - row.way.dock) as Vector3
-	root.position = Vector3(at.x, Ocean.height(at.x, at.z) + 0.16, at.z)
+	root.position = Vector3(at.x, Ocean.rides(at.x, at.z) + 0.16, at.z)
 	root.rotation = Vector3(sin(Clock.now * 1.3) * 0.03, lerp_angle(root.rotation.y, atan2(-face.x, -face.z), 0.08), sin(Clock.now * 1.7) * 0.045)
 
 

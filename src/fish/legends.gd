@@ -48,17 +48,17 @@ const SAID := {
 }
 ## After every other fish, so older numbers stay. They're worth nothing at the shop.
 const FISH := [
-	{"id": "mother", "name": "Old Mother Sprat", "weight": Vector2(118, 164), "speed": 2.4, "strength": 1.55, "stamina": 1.70, "length": 3.5,
+	{"id": "mother", "name": "Old Mother Sprat", "weight": Vector2(118, 164), "speed": 2.4, "strength": 1.55, "stamina": 1.70, "length": 4.2,
 		"habits": ["left", "right", "run", "circle", "jump"], "top": Color("5d93b4"), "belly": Color("eef3ec"), "fin": Color("44708f")},
-	{"id": "thief", "name": "The Hat Thief", "weight": Vector2(17, 26), "speed": 3.2, "strength": 1.5, "stamina": 2.00, "length": 1.45,
+	{"id": "thief", "name": "The Hat Thief", "weight": Vector2(17, 26), "speed": 3.2, "strength": 1.5, "stamina": 2.00, "length": 1.75,
 		"habits": ["run", "left", "right", "circle", "jump"], "top": Color("6a5a86"), "belly": Color("f0dcc2"), "fin": Color("c9705a")},
-	{"id": "sunday", "name": "Sunday", "weight": Vector2(52, 78), "speed": 0.9, "strength": 1.2, "stamina": 1.0, "length": 2.5,
+	{"id": "sunday", "name": "Sunday", "weight": Vector2(52, 78), "speed": 0.9, "strength": 1.2, "stamina": 1.0, "length": 3.1,
 		"habits": ["rest"], "top": Color("8b9ccf"), "belly": Color("f4eadb"), "fin": Color("6f7db4")},
 	{"id": "mayor", "name": "The Mayor", "weight": Vector2(44, 61), "speed": 1.8, "strength": 1.6, "stamina": 2.00, "length": 1.9,
 		"habits": ["rest", "circle", "sulk", "right", "jump"], "top": Color("f0a52c"), "belly": Color("fff0b8"), "fin": Color("e0662c"), "sway": 0.05, "flap": 0.3},
 	{"id": "nobody", "name": "Nobody", "weight": Vector2(20, 31), "speed": 2.8, "strength": 1.5, "stamina": 1.90, "length": 1.7,
 		"habits": ["run", "left", "right", "circle", "dive"], "top": Color("cfe6ea"), "belly": Color("eef8f8"), "fin": Color("bcd8de")},
-	{"id": "kettle", "name": "The Kettle", "weight": Vector2(33, 47), "speed": 2.1, "strength": 1.6, "stamina": 1.70, "length": 1.55,
+	{"id": "kettle", "name": "The Kettle", "weight": Vector2(33, 47), "speed": 2.1, "strength": 1.6, "stamina": 1.70, "length": 1.95,
 		"habits": ["rest", "circle", "run", "shake", "left"], "top": Color("c4703a"), "belly": Color("efb27a"), "fin": Color("7a4a3c")},
 ]
 ## What a hook takes that isn't a lure. Several kinds of cake are all cake.

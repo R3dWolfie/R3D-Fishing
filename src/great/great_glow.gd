@@ -63,7 +63,7 @@ static func _ribbon(rings: int, across: int, from := -1.0) -> ArrayMesh:
 	return GreatMeshes._mesh(verts, norms, uv, uv2, index)
 
 
-func show_state(t: float, act: int, body: GreatBody, lit: float, pulse: float, from: float, eye_wet: float) -> void:
+func show_state(t: float, act: int, body: GreatBody, lit: float, pulse: float, from: float, eye_wet: float, well := Vector3.ZERO) -> void:
 	show()
 	_parts[0].visible = lit > 0.004
 	# The paths of light far out belong to the leap; they fade when she's with us.
@@ -82,7 +82,11 @@ func show_state(t: float, act: int, body: GreatBody, lit: float, pulse: float, f
 	if act == T.Act.LEAP and t > 28.0:
 		much = 0.8 * T.between(t, 28.6, GreatLeap.UP - 0.2, GreatLeap.UP + 0.1, GreatLeap.UP + 1.2)
 		much *= 0.88 + 0.12 * sin((t - 28.6) * TAU / 0.9)
+	if well.z > 0.0:
+		much = well.z
+		_below.set_shader_parameter("place", Vector2(well.x, well.y))
+		_below.set_shader_parameter("soft", 0.6)
 	_parts[2].visible = much > 0.01 and eye_wet < 0.5
 	if _parts[2].visible:
 		_below.set_shader_parameter("much", much)
-		_below.set_shader_parameter("wide", 70.0 + 75.0 * much)
+		_below.set_shader_parameter("wide", 24.0 + 460.0 * much if well.z > 0.0 else 70.0 + 75.0 * much)

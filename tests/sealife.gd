@@ -38,7 +38,7 @@ func _fish_shapes() -> void:
 		var light := FishMesh.get_rough(i)
 		if light.get_aabb().size.distance_to(mesh.get_aabb().size) > 0.12 or i < 13 and light.get_faces().size() / 3 > 2600:
 			heavy += " %s from afar %d, %s" % [s.id, light.get_faces().size() / 3, light.get_aabb().size]
-		if mesh.get_surface_count() != 1 or tris > 9000:
+		if mesh.get_surface_count() != 1 or tris > (13000 if s.has("legend") else 9000):           # of the old ones there's never more than one
 			heavy += " %s %d" % [s.id, tris]
 		var seen := {}
 		var paint: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]

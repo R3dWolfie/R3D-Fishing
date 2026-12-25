@@ -104,11 +104,9 @@ func pose(delta: float) -> void:
 				SeaRipples.touch(v.position, 0.5, -10.0, 8.0)
 		"sunday":
 			if v.trick == null:
-				# On its back in the sun would be better, but the blanket slips.
-				v.position.y = _level() - v._size.z * 0.055
-				v.basis = Basis(Vector3.UP, atan2(-v._facing.x, -v._facing.z) + 0.12 * sin(Clock.now * 0.21)) * Basis(Vector3.BACK, 0.06 * sin(Clock.now * 0.7)) * Basis.from_scale(v._size * Vector3(1.0 + 0.02 * sin(Clock.now * 1.5), 1.0 + 0.05 * sin(Clock.now * 1.5), 1.0))
-				if _again(2.1, delta):
-					LegendView._snore(self, v.position + v.basis * Vector3(0.05, 0.3, -0.45), -9.0)
+				LegendView.lie(v, Vector3.UP.cross(Vector3(v._facing.x, 0, v._facing.z).normalized()), delta, 0.0, 1.0)
+				if _again(3.0, delta):
+					LegendView._snore(self, v.position + v.basis * Vector3(0.0, 0.42, -0.40), -9.0)
 		"mayor":
 			if v.trick == null:
 				v.set_instance_shader_parameter("puff", Vector4(0.20, 0.345, 0.45, 0.44))

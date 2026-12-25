@@ -36,12 +36,16 @@ static func height(x: float, z: float) -> float:
 		+ 0.06 * sin((x + z) * 0.6 + clock * 1.7)) + level.x
 	if _some:
 		sum += roll(x, z)
-	return sum + GreatSea.height(x, z) if GreatSea.on else sum
+	if GreatSea.on:
+		sum += GreatSea.height(x, z)
+	return GreatNest.water(x, z, sum) if GreatNest.open else sum          # still in there
 
 
 ## Only the long waves: nothing at home, and up to more than a metre far out in a storm.
 static func roll(x: float, z: float) -> float:
 	var quiet := SeaBed.quiet_at(x, z) * CalmPatch.rough(x, z)
+	if GreatNest.open:
+		quiet *= 1.0 - GreatNest.within(x, z)
 	if quiet <= 0.004:
 		return 0.0
 	var sum := 0.0
@@ -50,6 +54,23 @@ static func roll(x: float, z: float) -> float:
 		var c := cos((x * row.x + z * row.y) * row.z - _where[i])
 		sum += _high[i] * (c + _sharp[i] * (2.0 * c * c - 1.0))
 	return sum * quiet
+
+
+## Where a boat lies: on the water, or on the sand when the sea is out (src/surprises/tide_day.gd).
+static func rides(x: float, z: float) -> float:
+	var at := height(x, z)
+	if level.x > -0.5 or SeaBed.ground == null or SeaBed.ground.get_ref() == null:
+		return at
+	return maxf(at, (SeaBed.ground.get_ref() as Terrain).height(x, z) + 0.05)
+
+
+## How far it is to something in the water. When the sea is out it's that much further down from a pier
+## or a deck, and a net on a longer pole doesn't mind.
+static func reach(from: Vector3, at: Vector3) -> float:
+	var gap := at - from
+	if level.x < -0.5 and gap.y < 0.0:
+		gap.y = minf(gap.y - level.x, 0.0)
+	return gap.length()
 
 
 ## Between two steep waves a swimmer hangs in the air for a moment, and is still swimming.

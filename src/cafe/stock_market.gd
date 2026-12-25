@@ -57,7 +57,8 @@ func tick(delta: float) -> void:
 		return
 	_left = LOOK
 	if boat.is_empty():
-		_morning()
+		if not _for_crates():
+			_morning()
 		return
 	var done := NeighbourPose.finished(boat.plan)
 	match String(boat.phase):
@@ -68,6 +69,16 @@ func tick(delta: float) -> void:
 				_publish()
 				stock._bell.rpc()
 		"moored":
+			if Clock.now > float(boat.since) + 2.5 and stock.cafe.world.trade.orders.take_along():
+				boat["crates"] = Clock.now + Orders.LOADS * maxi(0, stock.cafe.world.trade.orders.list.filter(func(r: Dictionary) -> bool: return r.state == "aboard" and float(r.at) > Clock.now).size())
+				boat["heavy"] = Clock.now + 0.9
+			if boat.has("heavy") and Clock.now > float(boat.heavy):
+				boat.erase("heavy")
+				stock._seller_says.rpc(StockBasil.CRATE)
+			if boat.has("fetches") and _floats():
+				if boat.has("crates") and Clock.now > float(boat.crates) + 9.0 and Clock.part() > StockData.NOON or Clock.now > float(boat.since) + 60.0:
+					_row_home()
+				return
 			var rec: Dictionary = stock.cafe.places.get(boat.place, {})
 			if Clock.day() != int(boat.day) or Clock.part() > StockData.NOON or rec.is_empty() and int(boat.place) != 0 or not _floats():
 				_row_home()
@@ -106,6 +117,22 @@ func _morning() -> void:
 	if way.is_empty():
 		return
 	set_out(id, way)
+
+
+## A full crate of somebody's company stands on the pier (src/trade): Basil comes for it, whatever time of
+## day it is, to the place the crates stand by.
+func _for_crates() -> bool:
+	var world := stock.cafe.world
+	if Clock.is_night() or world.trade.orders.waiting().is_empty() or not world.bay.somebody_near():
+		return false
+	var way := {"kind": "pier", "dock": Bay.MARKET.dock, "land": Bay.MARKET.land, "out": Vector3.RIGHT}
+	way["sea"] = stock.cafe.ways._from_sea(way.dock, way.out, 1.0)
+	if not way.sea.is_finite():
+		return false
+	set_out(0, way)
+	boat["fetches"] = true
+	_publish()
+	return true
 
 
 ## No restaurant for it, but a place of its own at the pier: then it comes for whoever is there.
@@ -222,7 +249,7 @@ func _publish() -> void:
 
 func public() -> Dictionary:
 	var out := {}
-	for key: String in ["day", "place", "phase", "plan", "dock", "out", "along", "goods", "munch", "kind"]:
+	for key: String in ["day", "place", "phase", "plan", "dock", "out", "along", "goods", "munch", "kind", "fetches"]:
 		if boat.has(key):
 			out[key] = boat[key]
 	return out

@@ -32,6 +32,8 @@ uniform vec4 ripple_box = vec4(0.0);
 uniform bool plain = false;                 // for slow graphics cards: the same waves and colours, without the finest detail
 // Rooms that cross the surface: no sea is drawn inside them. One spot per 3 m cell.
 uniform sampler2D dry : filter_nearest, repeat_disable;
+// A lake inside a rock has water of its own: its middle, how far from there the sea begins, and over how many metres.
+uniform vec4 inland = vec4(0.0);
 
 vec3 rain_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -152,6 +154,8 @@ void vertex() {
 void fragment() {
 	if (texelFetch(dry, clamp(ivec2(floor(world.xz / 3.0 + 0.5)) + 168, ivec2(0), ivec2(335)), 0).r > 0.5) { discard; }
 	if (in_hull(world)) { discard; }
+	float sea_begins = inland.z > 0.0 ? smoothstep(inland.z, inland.z + inland.w, distance(world.xz, inland.xy)) : 1.0;
+	if (sea_begins <= 0.0) { discard; }
 	float far = length(VERTEX);
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
 	float lively = (0.35 + 0.65 * min(breeze, 1.4)) * mix(0.35, 1.0, min(sea_level.w, 1.6)) * (1.0 - 0.985 * still);
@@ -279,6 +283,7 @@ void fragment() {
 		glow += sea_sky[1].rgb * night * (1.0 - all_white) * (0.045 * smoothstep(0.05, 0.75, side) + 0.012 * smoothstep(-0.10, 0.25, side));
 		// The sun or the moon in it.
 		float open_ = (1.0 - all_white) * smoothstep(0.0, 0.4, thick);
+		if (inland.z > 0.0) { open_ *= smoothstep(inland.z + 40.0, inland.z + 90.0, distance(world.xz, inland.xy)); }      // no sun under the rock
 		if (night > 0.01) { glow += sea_glitter(world.xz, n, to_eye, far, lively, wave_time) * open_ * night * (1.0 - still); }
 		if (night < 0.99) { glow += sea_sun_path(world.xz, big, tilt, to_eye, far, dot_, lively, wave_time) * open_ * (1.0 - night) * (1.0 - smoothstep(0.10, 0.60, rain_amount)) * (1.0 - still); }
 		// A wave with the light behind it is thin at the top and lets it through.
@@ -316,4 +321,5 @@ void fragment() {
 	if (any(isnan(EMISSION)) || any(isinf(EMISSION)) || any(greaterThan(abs(EMISSION), vec3(60.0)))) { EMISSION = vec3(0.0); }
 	if (any(isnan(NORMAL)) || any(isinf(NORMAL)) || any(greaterThan(abs(NORMAL), vec3(2.0)))) { NORMAL = vec3(0.0, 0.0, 1.0); }
 	if (isnan(ALPHA) || isinf(ALPHA)) { ALPHA = 1.0; }
+	ALPHA *= sea_begins;
 }

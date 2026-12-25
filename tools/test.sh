@@ -273,6 +273,32 @@ if [ "$name" = sky ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = trade ]; then
+	# Goods, the label, orders and the company, part by part: tools/test.sh trade [--part=jam,label]. With
+	# --coop a host and a guest at one pot (use the co-op lock).
+	run_trade() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	if [ "${1:-}" = --coop ]; then
+		shift
+		roles="host guest"
+		run_trade host res://tests/trade.tscn -- --save="$tmp/host.json" --role=host --sync="$tmp" "$@" & host=$!
+		run_trade guest res://tests/trade.tscn -- --save="$tmp/guest.json" --role=guest --sync="$tmp" "$@" || bad=1
+		wait "$host" || bad=1
+	else
+		roles=solo
+		run_trade solo --fixed-fps 60 res://tests/trade.tscn -- --save="$tmp/solo.json" "$@" || bad=1
+	fi
+	for role in $roles; do
+		echo "== trade, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR|-- )|^ +at:' "$tmp/$role.log" | grep -vE 'still in use|leaked|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = scoop ]; then
 	# The ice cream counter and the dinner show, part by part. With --coop a host and a guest (use the co-op lock).
 	run_scoop() {
@@ -1162,6 +1188,33 @@ if [ "$name" = smores ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = own_plants ]; then
+	# Plants people grow themselves, alone, then a host and a guest: tools/test.sh own_plants [--solo]
+	wait_memory() {
+		while [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 5; done
+	}
+	run_own_plants() {
+		role=$1; shift
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/own_plants.tscn -- --role="$role" --save="$tmp/$role.json" --sync="$tmp" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	roles="solo"
+	wait_memory
+	run_own_plants solo --fixed-fps 60 || bad=1
+	if [ "${1:-}" != --solo ]; then
+		roles="solo host guest"
+		wait_memory
+		run_own_plants host & host=$!
+		run_own_plants guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== own_plants, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = farming ]; then
 	# Holding to work a whole bed, fruit trees, seasonal crops and the farm stand, alone, then a host and a guest.
 	wait_memory() {
@@ -1319,12 +1372,12 @@ if [ "$name" = seapower ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = great ]; then
-	# The bell at the pier's end, alone, or a host and a guest (use the co-op lock): tools/test.sh great [--coop]
+if [ "$name" = great ] || [ "$name" = outside ] || [ "$name" = nest ]; then
+	# The bell at the pier's end, and what happens far out: alone, or a host and a guest (use the co-op lock): tools/test.sh great|outside|nest [--coop]
 	run_great() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
-		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/great.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1 </dev/null
+		timeout ${LIMIT:-200} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/$name.tscn -- --save="$tmp/$role.json" --role="$role" >"$tmp/$role.log" 2>&1 </dev/null
 	}
 	bad=0
 	if [ "${1:-}" = --coop ]; then
@@ -1337,7 +1390,7 @@ if [ "$name" = great ]; then
 		run_great solo --fixed-fps 30 || bad=1
 	fi
 	for role in $roles; do
-		echo "== great, $role"
+		echo "== $name, $role"
 		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done
@@ -1363,6 +1416,42 @@ if [ "$name" = deeds ] || [ "$name" = building ]; then
 	fi
 	for role in $roles; do
 		echo "== $name, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
+if [ "$name" = surprises ]; then
+	# The days that are different: alone, --coop a host and a guest, --server a guest on a server. --part=raft,snail for some
+	run_odd() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady res://tests/surprises.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	steady=
+	if [ "${1:-}" = --coop ]; then
+		shift; roles="host guest"
+		run_odd host "$@" & host=$!
+		run_odd guest "$@" || bad=1
+		wait "$host" || bad=1
+	elif [ "${1:-}" = --server ]; then
+		roles="visitor"
+		mkdir "$tmp/server"; cp tests/from_013/s_world1.sav "$tmp/server/world.sav"
+		echo '{"port": 57003, "message": ""}' >"$tmp/server/server.json"
+		# Every time she asks for it the next morning comes.
+		(n=0; until [ -e "$tmp/done" ]; do if [ -e "$tmp/next$n" ]; then echo "time 7"; n=$((n + 1)); fi; sleep 0.3; done; echo stop) \
+			| timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . -- --server="$tmp/server" --save="$tmp/none.json" >"$tmp/server.log" 2>&1 & server=$!
+		run_odd visitor || bad=1
+		touch "$tmp/done"; wait "$server"
+		if ! grep -q '^Saving and closing' "$tmp/server.log"; then echo "FAIL  the server should save and close"; tail -5 "$tmp/server.log"; bad=1; fi
+		if grep -E '^(SCRIPT ERROR|SHADER ERROR)' -A1 "$tmp/server.log"; then bad=1; fi
+	else
+		roles=solo; steady="--fixed-fps 60"
+		run_odd solo "$@" || bad=1
+	fi
+	for role in $roles; do
+		echo "== surprises, $role"
 		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done

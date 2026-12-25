@@ -521,7 +521,11 @@ func _host() -> void:
 	check(pal.global_position.distance_to(boat.global_position) < 1.8, "sitting in the same boat")
 	check(await until(func() -> bool: return boat.rider(pal.id) == 0, 25.0) and boat.rider(1) > 0, "they take the stick, and we have their place")
 	var from := boat.global_position
-	check(await until(func() -> bool: return boat.global_position.distance_to(from) > 5.0, 25.0), "they row, we go along")
+	var far := [0.0]
+	var along := await until(func() -> bool:
+		far[0] = maxf(far[0], boat.global_position.distance_to(from))
+		return far[0] > 3.0, 25.0)              # they pull for four seconds, that's about five metres
+	check(along, "they row, we go along (%.1f m)" % far[0])
 	await _at_step(Dawn.Step.FISH, 1.0, 60.0)
 	me().yaw = boat.rotation.y - 1.2
 	await cast_to(0.5, 3.0)

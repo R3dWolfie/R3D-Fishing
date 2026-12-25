@@ -201,7 +201,7 @@ func _plant_bed() -> void:
 	await _stand_by(p)
 	face(Garden.at(p, 1))
 	await wait(0.2)
-	check(me().hands.prompt.contains("LMB  Plant radish seeds") and me().hands.prompt.contains("Hold LMB  Plant the free places"), "seeds over a bed: plant one, or hold for all (%s)" % me().hands.prompt)
+	check(me().hands.prompt.contains("LMB  Plant radish seeds") and me().hands.prompt.contains("Hold LMB  All free places"), "seeds over a bed: plant one, or hold for all (%s)" % me().hands.prompt)
 	press("reel")
 	await until(func() -> bool: return Save.count("seed_radish") == 0, 4.0)
 	await wait(0.3)
@@ -248,15 +248,9 @@ func _summary() -> void:
 	p.data.plots[2].grown = 0.5
 	p.data.plots[3]["weed"] = true
 	p.data.moisture = 0.2
-	var words := Garden.summary(b, p)
-	check(words.contains("1 ripe") and words.contains("a weed") and words.contains("needs water"), "the bed says what it needs: %s" % words)
-	var parts := words.split(", ")
-	var sorted := true
-	for i in range(1, parts.size()):
-		sorted = sorted and parts[i].length() >= parts[i - 1].length()
-	check(sorted, "shortest first")
+	check(BedWords.line(b, p, 0) == "Potato, ripe" and BedWords.line(b, p, 3) == "A weed", "each place speaks for itself: %s, %s" % [BedWords.line(b, p, 0), BedWords.line(b, p, 3)])
 	p.data = bed(["potato", "", "", "", "", ""], 0.4)
-	check(Garden.summary(b, p).is_empty(), "a happy bed says nothing more")
+	check(BedWords.line(b, p, 0).begins_with("Potato, ripe "), "a happy one only says when it's ripe: %s" % BedWords.line(b, p, 0))
 
 
 # ------------------------------------------------------------------ crops for the seasons
@@ -274,9 +268,12 @@ func _crops() -> void:
 	check(is_equal_approx(Seasons.crop_pace("pumpkin", true, at.call(Seasons.AUTUMN)), FieldCrops.LOVED_PACE) and Seasons.crop_pace("pumpkin", true, at.call(Seasons.WINTER)) < 0.8, "pumpkins love autumn and still sulk in winter")
 	for seed_id: String in ["seed_sweetcorn", "seed_radish", "seed_kale", "seed_pumpkin"]:
 		check(Items.SEED_PRICES.has(seed_id) and str(Items.LIST[seed_id].get("shop", "")).begins_with("Loves "), "%s says its season on the shop row" % Items.name_of(seed_id))
-	var growing := Garden.plant("sweetcorn", 0, 0.4)
-	check(Garden.hint(growing, 0.6, FieldCrops.season_word("sweetcorn", 1.3)).contains("loving the summer"), "looking at sweetcorn in summer says it loves it")
-	check(FieldCrops.season_word("sweetcorn", 0.75) == "waiting for warmer days", "in the cold it says it's waiting for warmer days")
+	var was := Clock.now
+	Clock.now = at.call(Seasons.WINTER)
+	var cold: Base.Piece = b.pieces[1]
+	cold.data = bed(["sweetcorn", "kale", "", "", "", ""], 0.4)
+	check(not Garden.outdoors(b, cold) or BedWords.line(b, cold, 0).contains("too cold") and not BedWords.line(b, cold, 1).contains("cold"), "in winter sweetcorn says it's cold, kale doesn't (%s, %s)" % [BedWords.line(b, cold, 0), BedWords.line(b, cold, 1)])
+	Clock.now = was
 	for crop: String in FieldCrops.CROPS:
 		check(Pieces.crop(crop, 4).get_aabb().size.y > 0.1 and Items.mesh_of(crop).get_aabb().size.length() > 0.3, "%s has its own plant and pack models" % crop)
 	check(Pieces.crop("sweetcorn", 4).get_aabb().size.y > Pieces.crop("tomato", 4).get_aabb().size.y, "sweetcorn grows tall")

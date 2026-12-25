@@ -12,6 +12,8 @@ var kind: Dictionary = BIG
 var coarse := false
 var made := false
 var mirror := false                # its light in the water too
+var in_water: Array[MeshInstance3D] = []        # what the water shows of her
+var in_glass := false              # or all of it, in water without a ripple (GreatNest)
 var head := Node3D.new()
 var mats: Array[ShaderMaterial] = []
 var lids := PackedFloat32Array()
@@ -72,12 +74,12 @@ func _dress() -> void:
 			if way == 1 and part in [4, 6]:
 				continue                           # whiskers are too thin for the water
 			var m := ShaderMaterial.new()
-			m.shader = preload("res://shaders/great_gleam.gdshader") if part == 6 else preload("res://shaders/great.gdshader") if way == 0 else preload("res://shaders/great_mirror.gdshader")
+			m.shader = preload("res://shaders/great_gleam.gdshader") if part == 6 else preload("res://shaders/great.gdshader") if way == 0 else load("res://shaders/nest_mirror.gdshader") if in_glass else preload("res://shaders/great_mirror.gdshader")
 			m.set_shader_parameter("part", part)
 			m.set_shader_parameter("unit", float(kind.unit))
 			m.set_shader_parameter("gap", gap)
 			m.set_shader_parameter("plain", coarse)
-			if way == 1:
+			if way == 1 and not in_glass:
 				m.render_priority = 5              # after the sea
 			mats.append(m)
 			var mi := MeshInstance3D.new()
@@ -90,6 +92,8 @@ func _dress() -> void:
 			var far := 4000.0 if free or way == 1 else 40.0
 			mi.custom_aabb = AABB(-Vector3.ONE * far, Vector3.ONE * far * 2.0)       # the shader puts it elsewhere
 			(self if free else head).add_child(mi)
+			if way == 1:
+				in_water.append(mi)
 
 
 func tell(key: String, value: Variant) -> void:
@@ -116,6 +120,14 @@ func pose(at: Transform3D, places: PackedVector4Array, backs: PackedVector4Array
 		m.set_shader_parameter("bone_at", _at)
 		m.set_shader_parameter("bone_up", _up)
 		m.set_shader_parameter("head", head.transform)
+
+
+## The haze between here and there: its colour at the horizon and higher up, and how thick it is.
+func air(low: Color, high: Color, thick: float, under: bool) -> void:
+	tell("haze", thick)
+	tell("haze_low", Vector3(low.r, low.g, low.b))
+	tell("haze_high", Vector3(high.r, high.g, high.b))
+	tell("eye_wet", float(under))
 
 
 func show_state(now: float) -> void:

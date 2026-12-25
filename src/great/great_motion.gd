@@ -35,6 +35,7 @@ var _far := PackedFloat32Array()     # travel at every step
 var before: GreatMotion              # the act before this one: what that threw up is still in the air
 var before_lasts := 0.0
 var _hits: Array = []
+var live := false                    # worked out as it happens (GreatVisit)
 
 
 ## Made once, on whatever thread asks first. `after` is for the last act: what came before it.
@@ -65,6 +66,14 @@ static func made(act: int, after := 0) -> GreatMotion:
 	_made[key] = it
 	_one.unlock()
 	return it
+
+
+## Something changed that these were worked out for: they'll be made anew.
+static func forget(keys: Array) -> void:
+	_one.lock()
+	for key: int in keys:
+		_made.erase(key)
+	_one.unlock()
 
 
 static func ready_for(act: int, after := 0) -> bool:

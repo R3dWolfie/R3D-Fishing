@@ -35,7 +35,9 @@ func _ready() -> void:
 
 
 func can_hold(p: Player, friend: Player) -> bool:
-	return friend != null and friend.line == Player.Line.FIGHT and not p.swimming and p.riding == null and p.eye().distance_to(friend.eye()) < REACH
+	# Whoever is third in the row stands further off than one can reach.
+	var far := REACH + (1.4 if mine == friend.id else 0.0) if friend != null else 0.0
+	return friend != null and friend.line == Player.Line.FIGHT and not p.swimming and p.riding == null and p.eye().distance_to(friend.eye()) < far
 
 
 func start(angler: int) -> void:
@@ -67,8 +69,9 @@ func hold(h: Hands, delta: float) -> bool:
 	var hot := friend.tension
 	var how := "Now heave" if hot < EASY else ("Easy" if hot < HOT else "Wait, the line is hot")
 	h.prompt = "Holding on to %s\n%s" % [Net.name_of(mine), how]
-	h.keys = "LMB  Heave"
-	if Controls.tapped("reel") and _heave_wait <= 0.0:
+	# The other button, for the one that holds on is down all the while.
+	h.keys = "HIT  Heave" + ("    E  Let go" if Settings.now.reel_tap else "")
+	if Controls.tapped("hit") and _heave_wait <= 0.0:
 		_heave_wait = HEAVE
 		_heave.rpc_id(1)
 	# Look along the line with them.
@@ -85,7 +88,7 @@ func _hold(angler: int) -> void:
 	var peer := Net.sender()
 	var p: Player = together.world.players.get(peer)
 	var friend: Player = together.world.players.get(angler)
-	if p == null or friend == null or friend.line != Player.Line.FIGHT or p.swimming or not together.close(p, friend, REACH + 0.6):
+	if p == null or friend == null or friend.line != Player.Line.FIGHT or p.swimming or not together.close(p, friend, REACH + (1.6 if _held.has(peer) else 0.6)):
 		return
 	var others := 0
 	for other: int in _held:
@@ -197,12 +200,19 @@ func tug(peer: int) -> float:
 	return sin(clampf(t / 0.55, 0.0, 1.0) * PI) if t >= 0.0 and t < 0.55 else 0.0
 
 
-func paws(want: Array[Vector3]) -> void:
+## Our own two, on the waist of whoever is in front of us.
+func paws(view: Paws, want: Array[Vector3], sure: Array) -> void:
 	if mine == 0:
 		return
+	var me := together.world.me
+	var front := together.heavy._front_of(me)
 	var back := 0.12 * tug(Net.my_id())
-	want[0] = Vector3(-0.17, -0.24, -0.72 + back)
-	want[1] = Vector3(0.17, -0.24, -0.72 + back)
+	for i in 2:
+		want[i] = Vector3(-0.17 if i == 0 else 0.17, -0.24, -0.72 + back)
+		if front != null and not front.local and front.global_position.distance_to(me.global_position) < 2.2 and me.boat() == null:
+			var from: Vector3 = Paws.SHOULDERS[i]
+			want[i] = from + (view.to_local(HeavyPull.waist(front, i)) - from).limit_length(1.05)
+			sure[i] = true
 
 
 func scooped(owner_: int, peer: int) -> void:

@@ -53,7 +53,7 @@ static var LIST := {
 	"sapling_palm": {"name": "Palm sapling", "place": "tree_palm"},
 	"sapling_pine": {"name": "Pine sapling", "place": "tree_pine"},
 	"weed": {"name": "Weed", "hold": true, "about": "Goes in the compost bin"},
-	"compost": {"name": "Compost", "hold": true, "about": "Hold it and use it on a bed"},
+	"compost": {"name": "Compost", "hold": true, "about": "On a bed it makes the next four harvests the best there are"},
 	"spoiled_fish": {"name": "Spoiled fish", "about": "Goes in the compost bin"},
 	"carrot": {"name": "Carrot", "food": 7},
 	"pea": {"name": "Peas", "food": 6},
@@ -214,6 +214,8 @@ static func _static_init() -> void:
 	LIST.merge(CafeData.ITEMS)
 	StockData.install(LIST)                 # rods for helpers, and spice from the market boat
 	NightCards.install(LIST)                # picture cards of the night places, and their globe
+	GreatHoard.install(LIST)
+	GreatThings.install(LIST)                # big things that can be put up at home: src/great
 	Present.install(LIST)
 	PlayThings.install(LIST)                # instruments and a kite: src/play
 	CrumpetData.install(LIST)
@@ -279,7 +281,7 @@ static func name_of(id: String) -> String:
 		return "Any fish" if kind == "any" else str(FishDB.LIST[kind.to_int()].name)
 	if id == "glow_bait":
 		return "Glow bait"
-	if not LIST.has(id):
+	if not LIST.has(id) and not Goods.learn(id):
 		OwnDish.learn(id)
 	return TOOLS[id].name if TOOLS.has(id) else LIST[id].name
 
@@ -322,7 +324,7 @@ static func mesh_of(id: String) -> Mesh:
 		return PetHats.mesh(id)
 	if id.begins_with("catch:"):
 		return KitchenLooks.ingredient_mesh(id)
-	if not LIST.has(id):
+	if not LIST.has(id) and not Goods.learn(id):
 		OwnDish.learn(id)               # a dish of somebody's own says itself what it is
 	var food: Dictionary = LIST.get(id, {})
 	if food.has("dish"):
@@ -347,6 +349,8 @@ static func _plate(k: MeshKit) -> void:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if OwnPlants.is_item(id):
+		return OwnPlantLooks.item(id)
 	if id == Present.BOX or Present.is_one(id):
 		return GiftThings.item(id)
 	if PlayThings.ITEMS.has(id) or id.begins_with("kite:"):
@@ -355,6 +359,8 @@ static func _build(id: String) -> ArrayMesh:
 		return ScoopLooks.treat(id)
 	if SnowThings.ITEMS.has(id):
 		return SnowThings.item_mesh(id)
+	if Goods.is_one(id):                     # a jar with a company's label on it: src/trade
+		return GoodsLooks.item(id)
 	var given := MeshKit.new()
 	if CoupleLooks.item(given, id):
 		return given.commit()

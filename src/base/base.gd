@@ -111,6 +111,7 @@ var room_surfaces := RoomSurfaces.new()
 var deck := DeckLife.new()        # decks and piers: src/deck
 var reef := ReefLife.new()        # what lives in and around the rooms under water
 var bundles := Bundles.new()      # what somebody put down: src/player/bundles.gd
+var own_plants := OwnGarden.new() # plants people grew themselves: src/own_plants
 
 
 func _ready() -> void:
@@ -145,6 +146,9 @@ func _ready() -> void:
 	add_child(sea)
 	bundles.base = self
 	add_child(bundles)
+	own_plants.name = "OwnPlants"
+	own_plants.base = self
+	add_child(own_plants)
 	Net.left.connect(func(peer: int, _who: String) -> void:
 		power.forget_peer(peer)
 		room_requests.forget(peer)
@@ -223,7 +227,7 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 
 ## Free building still uses the sapling that goes in the ground.
 static func price(kind: String, level: int) -> Dictionary:
-	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) else Pieces.cost_of(kind, level)
+	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) and not GreatThings.ours(kind) and not GreatHoard.ours(kind) else Pieces.cost_of(kind, level)
 
 
 ## Every slot a piece takes. Only a dome takes more than one.
@@ -779,6 +783,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 	var spring: Variant = SeaPower.why_not(self, kind, pos, yaw)      # null leaves it to the rules below
 	if spring != null:
 		return spring
+	var across := CompanyLooks.why_not(kind, pos, yaw)
+	if across:
+		return across
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
@@ -844,7 +851,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 			continue
 		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
-		if SeaPower.hangs_over(p.kind, size.y):
+		if SeaPower.hangs_over(p.kind, size.y) or Goods.roomy(kind, p.kind):
 			continue                   # a dial on the wall over a table
 		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5) and not DeckLife.under_sail(kind, pos, yaw, half, p):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
@@ -1221,6 +1228,8 @@ func _build_now(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float) -
 		return "Stand close to where you want to build"
 	if AnimalHome.managed(kind):
 		return animals.build(kind, pos, yaw)
+	if kind == OwnSeat.KIND:
+		return own_plants.set_down(pos, yaw)
 	if ShipDock.is_dock(kind):
 		return world.shipyard.place(kind, c, dir)
 	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
@@ -1499,11 +1508,14 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or kind in [ScoopData.BAR, CafeShow.KIND]:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or kind in [ScoopData.BAR, CafeShow.KIND] or kind in Goods.PIECES:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
+		if world.trade.not_yet(world.trade.key(peer), kind):
+			_refund.rpc_id(peer, paid, world.trade.not_yet(world.trade.key(peer), kind))
 			return
 	if kind in Outings.KINDS:
 		if not Power.paid_for(cost, paid, from):
@@ -1541,6 +1553,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		TidyData.CRADLE: data = {"out": {}}
 		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE: data = Toys.fresh()
 		TidyData.BARREL: data = {"fish": []}
+		Goods.SIGN, Goods.WORKSHOP, Goods.WAREHOUSE, Goods.GATE: data = world.trade.fresh_sign(peer)
 		"tank", "trophy": data = {"species": -1}
 		"aquarium": data = Cute.fresh_tank()
 		"castle":
@@ -1623,7 +1636,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or p.kind in [ScoopData.BAR, CafeShow.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or p.kind in [ScoopData.BAR, CafeShow.KIND] or p.kind in Goods.PIECES or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and p.kind in Outings.KINDS and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -1680,6 +1693,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 	tidy.add_line_refunds(p.id, cost)
 	if p.kind == SeaPower.POT:
 		ScrapPot.add_meals(p, cost)
+	if p.kind in Goods.PIECES:
+		GoodsWork.add_refund(p, cost)           # fruit, bare jars and finished ones
 	if p.kind == ScoopData.BAR:
 		ScoopData.add_refund(p, cost)           # what's in it comes along in glasses and cones
 	if p.kind in Outings.KINDS:
@@ -1740,6 +1755,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if what.begins_with("sea_"):
 		sea.request(peer, p, who, what, with)
+		return
+	if what.begins_with("trade_"):
+		world.trade.request(peer, p, who, what, with)
 		return
 	if what.begins_with("stand_"):
 		stand.request(peer, p, who, what, with)
@@ -2169,6 +2187,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return stand.tick(p)
 	if p.kind == SparkMill.KIND:
 		return SparkMill.advance(p, seconds)
+	if p.kind in Goods.MACHINES:
+		return GoodsWork.advance(p)
 	if p.kind in SeaAnimals.KINDS:
 		return farm.advance(p, seconds)
 	if p.kind == ReefHome.FEEDER:
@@ -2358,6 +2378,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		Garden.prepare(p.data)
 	if data.has("queue"):
 		StationJobs.load_queue(data, kind)
+	if kind in Goods.PIECES:
+		GoodsWork.tidy(data, kind)
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	Present.meet(data.get("items"))
@@ -2490,6 +2512,7 @@ func send_to(peer: int) -> void:
 		state = state.filter(func(row: Array) -> bool: return not ShipDock.is_dock(row[1]))
 	_load.rpc_id(peer, state)
 	power.send_to(peer)
+	own_plants.send_to(peer)
 
 
 # ------------------------------------------------------------------ saving
@@ -2657,6 +2680,11 @@ func _model(p: Piece) -> void:
 			_legs(p, root, MAX_LEG, 0.6)
 		add_child(root)
 		_dress(p)
+		return
+	if p.kind == OwnSeat.KIND:
+		OwnSeat.model(self, p, root)
+		OwnSeat.solid(body)
+		add_child(root)
 		return
 	if GiftThings.has(p.kind):
 		GiftThings.furnish(self, p, root, body)
@@ -2858,6 +2886,11 @@ func _model(p: Piece) -> void:
 				add_child(root)
 				_dress(p)
 				return
+			if p.kind in Goods.PIECES:
+				GoodsLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
 			if p.kind in Outings.KINDS:
 				Outings.furnish(self, p, root, body)
 				add_child(root)
@@ -2871,6 +2904,14 @@ func _model(p: Piece) -> void:
 				return
 			if DeepData.PIECES.has(p.kind):
 				DeepLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if GreatThings.ours(p.kind) or GreatHoard.ours(p.kind):
+				if GreatThings.ours(p.kind):
+					GreatThings.furnish(self, p, root, body)
+				else:
+					GreatHoard.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

@@ -279,6 +279,7 @@ func start() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await main.ready
 	world = main.world
+	world.surprises.set_process(false)          # no odd morning in the middle of a test, see tests/surprises.gd
 	await get_tree().process_frame
 
 

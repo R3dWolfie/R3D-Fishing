@@ -133,7 +133,7 @@ static func my_token() -> String:
 
 ## Whether a name is a present, and if so the game knows it from now on.
 static func learn(present: Variant) -> bool:
-	if OwnDish.learn(present):
+	if OwnDish.learn(present) or Goods.learn(present):
 		return true                         # not a present, but it says itself what it is too
 	if not is_one(present):
 		return false

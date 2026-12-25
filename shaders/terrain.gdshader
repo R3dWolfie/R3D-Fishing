@@ -85,7 +85,7 @@ void fragment() {
 		float drift = smoothstep(line - 1.5, line + 1.5, world.y + (k - 0.5) * 2.4);
 		c = season_snow_on(c, up, drift * smoothstep(0.02, 0.2, season_snow));
 	}
-	if (world.y > -0.4 && world.y < 1.1) {
+	if (world.y > -0.4 + min(sea_level.x, 0.0) && world.y < 1.1) {
 		// Where the last waves ran up, the sand is still dark, and dries from above.
 		float ran = -1.0;
 		for (int i = 0; i < 5; i++) {

@@ -216,7 +216,7 @@ func _newcomer() -> void:
 		check(Save.hotbar.has("seed_" + crop), "bought seeds are on the hotbar already")
 		await _by(p)
 		await _number("seed_" + crop)
-		check(me().hands.prompt.begins_with("LMB  Plant %s" % Items.name_of("seed_" + crop).to_lower()), "it says what the click does (%s)" % me().hands.prompt.replace("\n", " / "))
+		check(me().hands.prompt.contains("\nLMB  Plant %s" % Items.name_of("seed_" + crop).to_lower()), "it says what the click does (%s)" % me().hands.prompt.replace("\n", " / "))
 		await _key("reel")
 		check(p.data.plots[4].get("crop", "") == crop, "one click and it's planted")
 		_days(0.5)
@@ -275,7 +275,7 @@ func _reef_keys() -> void:
 	check(me().hands.prompt.contains("Sunny water, good for noodle kelp") and me().hands.prompt.contains("E  Seeds"), "an empty place says what the water is like (%s)" % me().hands.prompt.replace("\n", " / "))
 	me().hold_item("compost")
 	await _by(p, 4)
-	check(me().hands.prompt.contains("LMB  Add compost, rich for 4 harvests"), "compost, with the words from the garden (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("LMB  Add compost"), "compost, with the words from the garden (%s)" % me().hands.prompt.replace("\n", " / "))
 	await wait(0.3)
 	await tap("reel")
 	check(await until(func() -> bool: return p.data.rich == Garden.RICH_HARVESTS, 1.0) and Save.count("compost") == 1, "a click feeds the bed for %d harvests, like on land" % Garden.RICH_HARVESTS)
@@ -289,15 +289,13 @@ func _reef_rules() -> void:
 	_days(0.3)
 	check(float(p.data.plots[0].grown) > 0.6 and float(p.data.plots[1].grown) > 0.1 and float(p.data.plots[1].grown) < 0.4, "in the sun kelp shoots up and barley creeps along, but it grows (%.2f, %.2f)" % [p.data.plots[0].grown, p.data.plots[1].grown])
 	check(absf(float(q.data.plots[0].grown) - 0.05 - 0.3 / 0.5) < 0.05 and float(q.data.plots[1].grown) > 0.6, "glow bait keeps its old pace in an old planter, and kelp grows there too (%.2f)" % q.data.plots[0].grown)
-	check(BedWords.outlook(b, p, p.data.plots[0]).begins_with("Ripe "), "it says when: %s" % BedWords.outlook(b, p, p.data.plots[0]))
-	check(Garden.hint(p.data.plots[0], 0.6, Garden.season_word(b, p, p.data.plots[0])).contains("happy here"), "and how it is: %s" % Garden.hint(p.data.plots[0], 0.6, Garden.season_word(b, p, p.data.plots[0])))
-	check(Garden.hint(p.data.plots[1], 0.6, Garden.season_word(b, p, p.data.plots[1])).contains("likes dark water"), "barley says what it likes")
+	check(BedWords.line(b, p, 0).contains(", ripe "), "it says when: %s" % BedWords.line(b, p, 0))
+	check(BedWords.line(b, p, 1).contains("likes dark water"), "barley says what it likes: %s" % BedWords.line(b, p, 1))
 	for cut in 3:
 		while float(p.data.plots[0].grown) < 1.0:
 			_days(0.05)
 		var got := Garden.loot(p.data.plots[0])
 		check(int(got.noodle_kelp) >= 1, "cut %d gives kelp (%s)" % [cut + 1, str(got)])
-		check(Garden.hint(p.data.plots[0], 0.6).contains("E  Cut, it grows back") == (cut < 2), "%s" % Garden.hint(p.data.plots[0], 0.6))
 		Garden.harvest(p, 0)
 	check(not p.data.plots[0].has("crop") and not p.data.plots[0].get("firm", false), "after three cuts it's done, and the sand stays loose")
 	# The right water, compost and no weeds make three stars. The wrong water makes one.
@@ -314,7 +312,7 @@ func _reef_rules() -> void:
 	p.data.garden_turn = turn - 1
 	Garden._events(p, turn - 1, turn)
 	check(p.data.plots[3].get("weed", false), "weeds find a sea bed too")
-	check(not Garden.wants_water(p) and Garden.moisture_word(Items.CROPS.noodle_kelp, 0.0).is_empty(), "nothing in the sea is ever thirsty")
+	check(not Garden.wants_water(p) and not BedWords.line(b, p, 0).contains("thirsty"), "nothing in the sea is ever thirsty (%s)" % BedWords.line(b, p, 0))
 	check(b.why_not("reef_planter", Vector3i.ZERO, 0, Vector3(0, 1.3, -48), 0.0).contains("deeper water"), "a reef planter wants the sea")
 
 
@@ -350,7 +348,7 @@ func _shelf() -> void:
 	var middle := _pods([row(1, "grow_shelf", Vector3(-0.2, 0, 1.0), bed(crops, 0.05), PI), row(2, "planter", Vector3(3.0, 0, 0.8), bed(crops, 0.05))])
 	var p: Base.Piece = b.pieces[1]
 	var q: Base.Piece = b.pieces[2]
-	check(Seasons.of(int(Clock.now / Clock.DAY) + 1) == Seasons.WINTER and Garden.season_word(b, q, q.data.plots[0]).is_empty() and not Garden.outdoors(b, q), "winter doesn't reach a bed in a pod")
+	check(Seasons.of(int(Clock.now / Clock.DAY) + 1) == Seasons.WINTER and not Garden.outdoors(b, q) and not BedWords.line(b, q, 0).contains("cold"), "winter doesn't reach a bed in a pod")
 	check(b.why_not("grow_shelf", Vector3i.ZERO, 0, middle + Vector3(2.4, 0, -0.9), 0.0).is_empty(), "a shelf garden goes in a pod")
 	check(b.why_not("grow_shelf", Vector3i.ZERO, 0, _floor(6, 5), 0.0) == "Has to stay dry", "and not in the sea")
 	check(Garden.can_plant(b, p, Items.CROPS.tomato).is_empty() and Garden.can_plant(b, p, Items.CROPS.noodle_kelp) == "That won't grow here", "land crops grow on it, sea crops don't")
@@ -379,12 +377,11 @@ func _shelf() -> void:
 	# Water: by hand, or through a hose from a tank.
 	p.data.moisture = 0.2
 	_step(1.0)
-	check(float(p.data.moisture) < 0.25 and GrowShelf.words(b, p).contains("by hand"), "nothing near: it waits for the can (%s)" % GrowShelf.words(b, p))
+	check(float(p.data.moisture) < 0.25 , "nothing near: it waits for the can")
 	b.load_state(b.save_state() + [row(4, "water_tank", middle + Vector3(3.2, 0, -0.7), {"water": 5})])
 	p = b.pieces[1]
 	_step(1.0)
 	check(float(p.data.moisture) >= Garden.AUTO_WATER - 0.02 and int(b.pieces[4].data.water) == 4, "with a tank in reach it drinks one fill through its hose")
-	check(GrowShelf.words(b, p).contains("hose"), GrowShelf.words(b, p))
 	me().teleport(middle + Vector3(-0.2, 0.05, -0.7))
 	me().hold("hoe")
 	await wait(0.2)

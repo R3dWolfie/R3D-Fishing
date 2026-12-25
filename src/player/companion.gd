@@ -253,7 +253,7 @@ func _clear(from: Vector3, to: Vector3, across: Vector3) -> bool:
 func _water_at(at: Vector3) -> Vector3:
 	var floor_y := player.world.terrain.height(at.x, at.z) + clearance() + 0.15
 	var surface := Ocean.height(at.x, at.z) - maxf(0.9, surface_gap())
-	if floor_y > surface or Vector2(at.x, at.z).length() > SeaMap.EDGE:
+	if floor_y > surface or not SeaMap.inside(Vector2(at.x, at.z)):
 		return Vector3.INF
 	at.y = clampf(at.y, floor_y, surface)
 	return at

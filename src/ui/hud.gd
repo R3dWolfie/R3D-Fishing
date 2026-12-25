@@ -208,6 +208,7 @@ func _ready() -> void:
 	world.contest.said.connect(func(t: String) -> void: feed(t, UiKit.GOLD))
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
+	world.surprises.said.connect(func(t: String) -> void: note(t, _long_enough(t, 2.6)))
 	world.together.told.connect(func(t: String) -> void: feed(t))
 	world.together.noted.connect(func(t: String) -> void: note(Controls.say(t), _long_enough(t, 2.6)))
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:

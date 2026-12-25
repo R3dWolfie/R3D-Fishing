@@ -18,6 +18,7 @@ var lanterns := GreatLanterns.new()
 var boats := GreatBoats.new()
 var clouds := GreatClouds.new()
 var wind := GreatWind.new()
+var fog := GreatFog.new()
 var t := 0.0                       # seconds in the act
 var lit := 0.0
 var purr := 0.0                    # how loud she purrs: planks and stripes tremble with it
@@ -44,7 +45,8 @@ func _ready() -> void:
 	add_child(glow)
 	clouds.coarse = low
 	boats.coarse = low
-	for part: Node3D in [lanterns, boats, clouds, wind]:
+	fog.coarse = low
+	for part: Node3D in [lanterns, boats, clouds, wind, fog]:
 		add_child(part)
 	big.hide()
 	for i in 2:
@@ -74,6 +76,7 @@ func step(delta: float) -> void:
 	_three(m)
 	_calling()
 	_lanterns()
+	fog.show_state(great.act, t)
 	big.visible = big.made and m != null and t > m.begin - 0.02 and t < m.finish
 	if not big.visible:
 		splash.hide()
@@ -382,10 +385,7 @@ func _air() -> void:
 		env.fog_sky_affect = maxf(env.fog_sky_affect, 0.92 * mist)
 		low = env.fog_light_color.srgb_to_linear()
 		high = high.lerp(low, mist)
-	big.tell("haze", env.fog_density if under else lerpf(0.00075, 0.016, mist))
-	big.tell("haze_low", Vector3(low.r, low.g, low.b))
-	big.tell("haze_high", Vector3(high.r, high.g, high.b))
-	big.tell("eye_wet", float(under))
+	big.air(low, high, env.fog_density if under else lerpf(0.00075, 0.016, mist), under)
 	splash.eye_wet = float(under)
 
 

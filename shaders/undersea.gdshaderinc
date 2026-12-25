@@ -1,4 +1,8 @@
 // Light under water, the same sums for the ground, the corals and the fish.
+#ifndef SEA_LEVEL_IS_HERE
+#define SEA_LEVEL_IS_HERE
+global uniform vec4 sea_level;
+#endif
 
 // Two numbers from 0 to 1 for a square of the grid. In whole numbers, because every graphics
 // card rounds a sine its own way, and then a stone would look different at each friend's.
@@ -48,5 +52,6 @@ float sea_net(vec2 p, float time) {
 // How much of that light gets down there: nothing right at the surface, most at 2 to 5 m,
 // gone by 18 m. `day` is the light left at the eye; a low sun or the moon throw very little.
 float sea_net_reach(float depth, float day) {
+	depth += min(sea_level.x, 0.0);               // none on sand that has fallen dry
 	return smoothstep(0.2, 1.6, depth) * (1.0 - smoothstep(4.0, 18.0, depth)) * day * smoothstep(0.02, 0.75, day);
 }

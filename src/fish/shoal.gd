@@ -349,7 +349,7 @@ func _turn_school(s: Dictionary, from: Vector3) -> void:
 	if ground > -2.6:
 		goal = s.home
 	else:
-		goal.y = clampf(goal.y, ground + 1.2, -1.2)
+		goal.y = clampf(goal.y, ground + 1.2, -1.2 + Ocean.level.x)
 	s.goal = goal
 	s.left = 3.2
 	s.hurry = 1.0
@@ -379,7 +379,7 @@ func wants(species: int, hook_depth: float, glow: bool, caved := false) -> bool:
 
 
 func _lure(p: Player) -> void:
-	if Great.scare > 0.0 or world.dawn.keeps_fish_off(p):
+	if Great.flees(p.hook) > 0.0 or world.dawn.keeps_fish_off(p):
 		return                       # there are none just now
 	if p.line == Player.Line.NONE or p.hook.y > world.base.water_level(p.hook) - 0.5:
 		_waits.erase(p.id)
@@ -485,7 +485,7 @@ func _flee(f: Fish, from: Vector3) -> void:
 	if away.length() < 0.1:
 		away = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1))
 	f.goal = f.pos + away.normalized() * 16.0
-	f.goal.y = minf(f.goal.y, -1.5)
+	f.goal.y = minf(f.goal.y, -1.5 + Ocean.level.x)
 
 
 func _step(f: Fish, delta: float) -> void:
@@ -601,7 +601,7 @@ func _step(f: Fish, delta: float) -> void:
 		return
 	if f.isle >= 0 and f.mode in [Mode.SWIM, Mode.FLEE]:
 		var next := f.pos + f.vel * delta
-		if world.terrain.height(next.x, next.z) > -0.9:
+		if world.terrain.height(next.x, next.z) > -0.9 + Ocean.level.x:
 			f.vel = Vector3.ZERO
 			f.goal = f.home
 			f.goal_left = 2.0
@@ -626,7 +626,7 @@ func _step(f: Fish, delta: float) -> void:
 	var ground := world.terrain.height(f.pos.x, f.pos.z) + 0.6
 	if f.pos.y < ground:
 		f.pos.y = lerpf(f.pos.y, ground, 1.0 - exp(-10.0 * delta))
-	f.pos.y = minf(f.pos.y, -0.6)
+	f.pos.y = minf(f.pos.y, -0.6 + Ocean.level.x)
 
 
 ## A diver's lamp in the dark is worth a look, from where you can still get away.
@@ -822,7 +822,7 @@ func _where(p: Player) -> Vector3:
 
 
 func _can_net(p: Player, at: Vector3, reach: float) -> bool:
-	return p != null and not p.swimming and not p.asleep and not p.frozen and (_where(p) if CocoHull.afloat.is_empty() and world.shipyard.aboard(p.id) != world.crumpet and world.shipyard.aboard(p.id) is not Balloon else CocoHull.reach_from(p, at)).distance_to(at) <= reach
+	return p != null and not p.swimming and not p.asleep and not p.frozen and Ocean.reach(_where(p) if CocoHull.afloat.is_empty() and world.shipyard.aboard(p.id) != world.crumpet and world.shipyard.aboard(p.id) is not Balloon else CocoHull.reach_from(p, at), at) <= reach
 
 
 func net_target(p: Player) -> int:

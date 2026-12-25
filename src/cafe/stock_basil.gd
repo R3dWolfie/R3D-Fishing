@@ -10,19 +10,20 @@ const NAME := "Basil"
 ## Nobody else in the game wears this colour. Keep it that way: it isn't in Wardrobe.COLORS.
 const SCARF := Color("c4169c")
 
-## Eight lines, no more. %s is something the kitchen is out of.
+## Nine lines, no more: the ninth is for the crates of src/trade. %s is something the kitchen is out of.
 const HELLO := ["Eleven crates. No, six.", "Is that my rope? It looks like it.", "Did I tie the boat up? Good. Lemon?"]
 const OUT_OF := "No %s? I've got lemons."
 const RAIN := "The spice is wet. Got a lid?"
 const ONE_MORE := "And one more lemon?"
 const LAST := "That's the last. Want the crate?"
+const CRATE := "Heavy. Is it stones?"
 const NOON := "Noon already? I need breakfast."
 
 static var _mesh := {}
 
 
 static func lines() -> Array:
-	return HELLO + [OUT_OF, RAIN, ONE_MORE, LAST, NOON]
+	return HELLO + [CRATE, OUT_OF, RAIN, ONE_MORE, LAST, NOON]
 
 
 static func look() -> Dictionary:

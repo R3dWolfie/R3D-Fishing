@@ -241,6 +241,7 @@ Measured with the tests' bots. The restaurant rows are one whole day of 14 minut
 | Fishing at 42 m | $160 | | the $320 line and glow bait |
 | Fishing at 55 m | $209 | | the $320 line and glow bait |
 | All farm stands together, three star dishes | up to $27 | | by themselves, a sale a minute or so |
+| The same with plants of your own, one kind to six | $6 to $11 | | by themselves. Crops from the shop bring $5 |
 | A fish trap in the best spot | $7 | | by itself, twice that with a fish feeder near |
 | The first day, only grilled fish | $46 | $8 | 17 guests |
 | A new restaurant, dishes from a stove | $75 | $21 | 17 guests |
@@ -252,6 +253,8 @@ Measured with the tests' bots. The restaurant rows are one whole day of 14 minut
 | Two shells, you're away | $45 | $16 | 15 guests, one cook and one to serve, after wages |
 | The same with a fisher, two of three dishes fish | $32 | $12 | 9 guests, three wages, and all the fish were brought for you |
 | Three shells, you're away | $53 | $17 | 16 guests, one cook and a nutshell belt, after wages |
+| [A company](COMPANY.md#what-it-brings-in) with a table | $16 | $4 | 4 orders, two minutes of work |
+| The same with a workshop | $50 | $13 | 9 orders, five minutes of work |
 
 So a new place is about as good as fishing with the $80 line, and one with five shells comes close to the deep trench.
 

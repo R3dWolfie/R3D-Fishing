@@ -33,8 +33,9 @@ static func step(t: float, m: GreatMotion, leaps := false) -> void:
 	on = true
 	leaping = leaps
 	now = t
-	shores = GreatShores.of(m)
-	shores.use()
+	shores = GreatShores.of(m) if not m.live else null            # far out her waves don't reach a beach
+	if shores != null:
+		shores.use()
 	var hits := m.all_hits()
 	rings.clear()
 	var patches: Array[Vector4] = []
@@ -42,7 +43,7 @@ static func step(t: float, m: GreatMotion, leaps := false) -> void:
 	for i in hits.size():
 		var h: Dictionary = hits[i]
 		var since: float = t - float(h.when)
-		if float(h.ring) > 0.0 and since > 0.0 and since < LASTS and shores.ready:
+		if shores != null and float(h.ring) > 0.0 and since > 0.0 and since < LASTS and shores.ready:
 			var high: float = float(h.ring) * shores.gains[i] * smoothstep(0.0, 0.5, since) * exp(-since / 14.0) * (1.0 - smoothstep(LASTS - 6.0, LASTS, since))
 			rings.append(Vector4(i, since, high, shores.paces[i]))
 		heaves += minf(float(h.power) / 90.0, 0.9) * smoothstep(0.0, 5.0, since) * exp(-maxf(since, 0.0) / 17.0)
@@ -61,7 +62,7 @@ static func step(t: float, m: GreatMotion, leaps := false) -> void:
 	var hump := m.swell(t)
 	hill = hump[0]
 	hill_long = hump[1]
-	if hill_long.w > 0.5 and shores.ready and not shores.washes.is_empty():
+	if shores != null and hill_long.w > 0.5 and shores.ready and not shores.washes.is_empty():
 		hill.z = 0.0                     # the wave that runs over the pier is one of the rings
 	hill_long.w = DOME if is_equal_approx(hill_long.x, hill_long.y) else 1.0
 	ridge = m.bulge(t)

@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 		at = (pose.at as Vector3).lerp(plan.rest, smoothstep(0.0, 0.48, NeighbourPose.elapsed(plan) - times[-1]))
 		turn = atan2(-table_way.x, -table_way.z)
 	if rowing or afloat:
-		at.y = Ocean.height(at.x, at.z) + RIDE
+		at.y = Ocean.rides(at.x, at.z) + RIDE
 		height = 0.32
 	at = _catch_up(at, delta)
 	position = at
@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 	_boat.visible = rowing or afloat or moored.is_finite()
 	_boat.top_level = moored.is_finite()
 	if moored.is_finite():
-		_boat.position = Vector3(moored.x, Ocean.height(moored.x, moored.z) + RIDE, moored.z)
+		_boat.position = Vector3(moored.x, Ocean.rides(moored.x, moored.z) + RIDE, moored.z)
 		_boat.rotation = Vector3(0, 0.12 * sin(Clock.now * 0.4), sin(Clock.now * 2.2) * 0.05)
 	else:
 		_boat.position = Vector3.ZERO

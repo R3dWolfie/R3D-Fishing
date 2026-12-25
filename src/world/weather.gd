@@ -114,6 +114,8 @@ static func rain_at(pos: Vector3, in_world: World = null, at := Clock.now) -> fl
 
 
 func exposed(at: Vector3) -> bool:
+	if GreatNest.roofed(at):
+		return false
 	if world.base.is_wet(at) or world.sheltered(at) or world.wind_sheltered(at):
 		return false
 	if Greenhouse.covers(world.base, at):
@@ -262,7 +264,7 @@ func _low_sky(at: Vector3, dry: bool, heavy: float) -> void:
 		add_child(_lid)
 	if _lid != null:
 		_lid.visible = heavy > 0.01 and dry
-		_lid.position = Vector3(at.x, at.y + 118.0, at.z)
+		_lid.position = Vector3(at.x, at.y + 118.0 if not GreatNest.roofed(at) else GreatNest.HIGH + 70.0, at.z)
 		_lid_mat.set_shader_parameter("heavy", heavy)
 	var gone := heavy > 0.5
 	if gone != _white_gone and is_inside_tree():
@@ -305,16 +307,17 @@ func advance(delta: float, at: Vector3, dry: bool) -> void:
 		_bow_mat.set_shader_parameter("strength", bow)
 	var covered := dry and not exposed(at)
 	_veil_mat.set_shader_parameter("under_roof", float(covered))
-	_sound(delta, covered, dry)
+	_sound(delta, covered, dry and not GreatNest.in_hall(at))
 	_run_splashes(delta)
 
 
 ## What's to be seen of the rain at that moment. Also called by hand, for pictures.
 func draw(delta: float, at: Vector3, dry: bool, now: float, fallen := 0.0) -> void:
 	_drips = maxf(move_toward(_drips, 0.0, delta / 40.0), minf(amount * 2.0, 1.0) * (1.0 - snow))
-	_rain.visible = (amount > 0.001 or _drips > 0.02) and dry
-	_veil.visible = amount > 0.05 and dry and snow < 0.5
-	_far.visible = (amount > 0.05 or GreatSea.rain.w > 0.01) and dry and snow < 0.5
+	var rock := GreatNest.roofed(at)            # from the way in one still sees it rain outside
+	_rain.visible = (amount > 0.001 or _drips > 0.02) and dry and not rock
+	_veil.visible = amount > 0.05 and dry and snow < 0.5 and not rock
+	_far.visible = (amount > 0.05 or GreatSea.rain.w > 0.01) and dry and snow < 0.5 and not GreatNest.in_hall(at)
 	_low_sky(at, dry, smoothstep(0.55, 0.92, amount) * (1.0 - snow) if fallen <= 0.0 else 0.0)
 	if not _rain.visible and not _far.visible:
 		return

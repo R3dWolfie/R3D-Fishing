@@ -21,6 +21,7 @@ const IDEAS := {
 	"flowers": ["farm", DONE], "sauna": ["bed", DONE], "lazy": ["harvest", DONE], "little_friends": ["harvest", DONE], "traps": ["farm", DONE], "sprinkler": ["harvest", DONE],
 	"greenhouse": ["harvest", DONE], "orchard": ["harvest", DONE], "farm_stand": ["harvest", DONE],
 	"ducks": ["animal", false], "bees": ["animal", false], "otter": ["animal", DONE],
+	"company": ["harvest", DONE],
 	# work, lines and sparks
 	"saw": ["bench", DONE], "zip": ["roof", DONE], "sewing": ["roof", DONE], "sun": ["roof", DONE], "wind": ["sparks", false], "lathe": ["sparks", DONE], "electronics": ["sparks", DONE],
 	"printing": ["sparks", DONE], "cnc": ["sparks", DONE],

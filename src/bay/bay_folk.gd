@@ -124,7 +124,7 @@ func out() -> Array[String]:
 	for row: Dictionary in crew.values():
 		if int(row.home) == 0:
 			list.append(row.who)
-	return list
+	return list + bay.world.surprises.out()
 
 
 func sits_at(at: Vector3, gap := 0.95) -> bool:
@@ -346,6 +346,8 @@ func _taken() -> Dictionary:
 		here[world.neighbours.visits.visit.who] = true
 	for row: Dictionary in crew.values():
 		here[row.who] = true
+	for who: String in bay.world.surprises.out():
+		here[who] = true
 	return here
 
 

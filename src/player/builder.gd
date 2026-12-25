@@ -299,6 +299,9 @@ func _aim_free() -> void:
 		return
 	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) else player.yaw + PI
 	_yaw = snappedf(facing, PI / 4) + _turns * PI / 4
+	why = player.world.trade.not_yet(FarmStand.my_key(), kind)
+	if not why.is_empty():
+		return
 	var base := player.world.base
 	why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 	if why.is_empty() or DeckSets.LIST.has(kind):
@@ -341,6 +344,9 @@ static func stand(kind: String, cell: Vector3i, dir: int, pos: Vector3, yaw: flo
 
 func _draw() -> void:
 	var look := "%s%d" % [kind, _door] if ReefHome.is_room(kind) else kind
+	if kind == OwnSeat.KIND:
+		OwnSeat.held = player.held_item
+		look = player.held_item
 	if _ghost_kind != look:
 		_ghost_kind = look
 		_ghost_mesh.mesh = ReefFittings.ghost(kind, _door) if ReefHome.is_room(kind) else Pieces.sample(kind)
