@@ -215,7 +215,7 @@ func limits(at: Vector3, _air := false) -> Vector3:
 ## It's too big to bob: it feels half of what the waves do under its nose, middle and tail.
 static func _level(at: Vector2, heading: float) -> float:
 	var ahead := Vector2(-sin(heading), -cos(heading)) * 6.0
-	return (Ocean.height(at.x + ahead.x, at.y + ahead.y) + Ocean.height(at.x, at.y) + Ocean.height(at.x - ahead.x, at.y - ahead.y)) / 3.0 * 0.6
+	return (Ocean.height(at.x + ahead.x, at.y + ahead.y) + Ocean.height(at.x, at.y) + Ocean.height(at.x - ahead.x, at.y - ahead.y)) / 3.0 * 0.6 + Ocean.level.x * 0.4
 
 
 # ------------------------------------------------------------------ where it is

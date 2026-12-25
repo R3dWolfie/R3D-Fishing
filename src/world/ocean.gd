@@ -56,6 +56,23 @@ static func roll(x: float, z: float) -> float:
 	return sum * quiet
 
 
+## Where a boat lies: on the water, or on the sand when the sea is out (src/surprises/tide_day.gd).
+static func rides(x: float, z: float) -> float:
+	var at := height(x, z)
+	if level.x > -0.5 or SeaBed.ground == null or SeaBed.ground.get_ref() == null:
+		return at
+	return maxf(at, (SeaBed.ground.get_ref() as Terrain).height(x, z) + 0.05)
+
+
+## How far it is to something in the water. When the sea is out it's that much further down from a pier
+## or a deck, and a net on a longer pole doesn't mind.
+static func reach(from: Vector3, at: Vector3) -> float:
+	var gap := at - from
+	if level.x < -0.5 and gap.y < 0.0:
+		gap.y = minf(gap.y - level.x, 0.0)
+	return gap.length()
+
+
 ## Between two steep waves a swimmer hangs in the air for a moment, and is still swimming.
 static func leeway(at: Vector3) -> float:
 	return 0.45 * lively * SeaBed.quiet_at(at.x, at.z) if _some else 0.0

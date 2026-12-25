@@ -267,6 +267,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh together         # handing things over, gestures, landing a fish together, pictures: alone, then three players
     tools/test.sh gifts            # presents, the winter tree, records, tea, lights on a string; --coop with a guest who leaves and comes back
     tools/test.sh play             # music together, kites, skipping stones; --coop with a guest who tries tricks, leaves and comes back
+    tools/test.sh surprises        # what's different on some mornings, each kind alone, left alone and opened again; --coop with a guest who leaves and comes back, --server a guest on a server
     tools/test.sh snug             # snow, the barrel sauna and zip lines, part by part; --coop with a guest who leaves and comes back
     tools/test.sh talk             # animal voices, typing, and chat between two players
     tools/test.sh caves            # caves and building underground

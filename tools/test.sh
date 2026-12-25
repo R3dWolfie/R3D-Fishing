@@ -1368,6 +1368,42 @@ if [ "$name" = deeds ] || [ "$name" = building ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = surprises ]; then
+	# The days that are different: alone, --coop a host and a guest, --server a guest on a server. --part=raft,snail for some
+	run_odd() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . $steady res://tests/surprises.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" "$@" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	steady=
+	if [ "${1:-}" = --coop ]; then
+		shift; roles="host guest"
+		run_odd host "$@" & host=$!
+		run_odd guest "$@" || bad=1
+		wait "$host" || bad=1
+	elif [ "${1:-}" = --server ]; then
+		roles="visitor"
+		mkdir "$tmp/server"; cp tests/from_013/s_world1.sav "$tmp/server/world.sav"
+		echo '{"port": 57003, "message": ""}' >"$tmp/server/server.json"
+		# Every time she asks for it the next morning comes.
+		(n=0; until [ -e "$tmp/done" ]; do if [ -e "$tmp/next$n" ]; then echo "time 7"; n=$((n + 1)); fi; sleep 0.3; done; echo stop) \
+			| timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . -- --server="$tmp/server" --save="$tmp/none.json" >"$tmp/server.log" 2>&1 & server=$!
+		run_odd visitor || bad=1
+		touch "$tmp/done"; wait "$server"
+		if ! grep -q '^Saving and closing' "$tmp/server.log"; then echo "FAIL  the server should save and close"; tail -5 "$tmp/server.log"; bad=1; fi
+		if grep -E '^(SCRIPT ERROR|SHADER ERROR)' -A1 "$tmp/server.log"; then bad=1; fi
+	else
+		roles=solo; steady="--fixed-fps 60"
+		run_odd solo "$@" || bad=1
+	fi
+	for role in $roles; do
+		echo "== surprises, $role"
+		grep -vE "^$|ObjectDB|still in use|leaked|at: (cleanup|clear) |^Godot Engine|Jolt Physics job|jolt_job_system" "$tmp/$role.log"
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = nights ]; then
 	# Alone, then a host and a guest (use the co-op lock): tools/test.sh nights [--solo]
 	run_nights() {

@@ -210,6 +210,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if CrumpetHands.hands(self):
 		return
+	if player.world.surprises.hands(self, delta):     # what's different today
+		return
 	if aboard and player.world.little.on_deck(self):
 		return
 	if WillowHands.aboard(self) or aboard and player.world.together.gifts.aboard(self, delta):

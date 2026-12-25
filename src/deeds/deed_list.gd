@@ -85,6 +85,7 @@ const LIST := [
 	{"id": "animal", "up": "harvest", "pic": "piece:duck_house", "name": "First animal", "next": "Ducks and bees move in where there's a house for them"},
 	{"id": "bees", "up": "animal", "trophy": "bee_keeper", "pic": "bee_suit_folded", "next": "Sew a bee suit at the sewing table"},
 	{"id": "present", "up": "bed", "own": true, "pic": "gift_box", "name": "First present", "next": "Make a gift box, fill it and give it away"},
+	{"id": "odd_day", "up": "sell", "own": true, "pic": "odd_penguin", "name": "An odd morning", "next": "Some mornings there's something new at the pier"},
 	{"id": "music", "up": "present", "own": true, "pic": "reed_flute", "name": "A little music", "next": "Make a flute or a drum and play"},
 ]
 const KINDS := 8
@@ -117,6 +118,7 @@ static func done(world: World, id: String) -> bool:
 	match id:
 		"fish": return not Save.log_book.is_empty()
 		"sell": return float(Save.tally.get("sold", 0)) > 0.0
+		"odd_day": return float(Save.tally.get("odd_things", 0)) > 0.0
 		"idea": return not Ideas.bought.is_empty() or world.goal.count() > 0 or world.goal.burning
 		"tank": return Save.gear_level("tank") > 0
 		"lens": return world.goal.count() > 0 or world.goal.burning

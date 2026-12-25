@@ -64,6 +64,7 @@ var little := Little.new()             # three small orange fish
 var great := Great.new()
 var calm := CalmPatch.new()            # where the sea lies still
 var dawn := Dawn.new()                 # how a new world begins
+var surprises := Surprises.new()       # some mornings there's something at the pier: src/surprises
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -189,6 +190,8 @@ func _ready() -> void:
 	add_child(calm)
 	dawn.world = self
 	add_child(dawn)
+	surprises.world = self
+	add_child(surprises)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -247,6 +250,7 @@ func _on_started() -> void:
 	little.reset()
 	calm.reset()
 	dawn.reset()
+	surprises.reset()
 	great.reset()
 	deeds.reset()
 	post.reset()
@@ -262,6 +266,7 @@ func _on_started() -> void:
 	contest.begin()
 	racing.begin()
 	festivals.begin()
+	surprises.begin()
 	if hosting and me != null:
 		contest.deliver(me.id)
 	if hosting and me != null:
@@ -348,6 +353,7 @@ func _on_ended(_reason: String) -> void:
 	play.reset()
 	calm.reset()
 	dawn.reset()
+	surprises.reset()
 	great.reset()
 	neighbours.reset()
 	hosting = false
@@ -483,6 +489,7 @@ func save_world() -> bool:
 	state["deeds"] = deeds.save_state()
 	state["post"] = post.save_state()
 	state["legends"] = shoal.legends.save_state()
+	state["surprises"] = surprises.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -540,6 +547,7 @@ func load_world() -> void:
 			deeds.load_state(data.get("deeds"))
 			post.load_state(data.get("post"))
 			shoal.legends.load_state(data.get("legends"))
+			surprises.load_state(data.get("surprises"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -853,6 +861,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		calm.send_to(peer)
 		great.send_to(peer)
 		deeds.send_to(peer)
+		surprises.send_to(peer)
 
 
 # Companions belong to their players. Only the host can remove a wild animal.

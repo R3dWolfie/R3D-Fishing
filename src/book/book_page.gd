@@ -27,7 +27,7 @@ const KINDS := {
 	"boats": [4.0, ["boat", "islander", "crumpet", "balloon", "hazelnut", "deep", "coconut"]],
 	"water": [5.0, ["reef", "night", "friend", "treasure", "tide_cap"]],
 	"work": [4.6, ["helper", "lines", "sparks"]],
-	"company": [6.0, ["animal", "bees", "present", "music"]],
+	"company": [6.0, ["animal", "bees", "present", "odd_day", "music"]],
 	"sand": [12.0, ["castles"]],
 }
 

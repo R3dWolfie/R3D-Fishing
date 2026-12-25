@@ -678,7 +678,7 @@ func _float_boat(delta: float, cam: Camera3D) -> void:
 	var yaw_go := atan2(-travel.x, -travel.z)
 	var turned := smoothstep(6.5, 0.6, times[-1] - gone) if row.phase == "in" else (1.0 if row.phase == "moored" else 1.0 - smoothstep(0.6, 6.0, gone))
 	_boat.visible = cam.global_position.distance_squared_to(at) < 90.0 ** 2
-	_boat.position = Vector3(at.x, Ocean.height(at.x, at.z) * 0.8 + StockLooks.DRAFT, at.z)
+	_boat.position = Vector3(at.x, Ocean.rides(at.x, at.z) * (0.8 if Ocean.level.x > -0.5 else 1.0) + StockLooks.DRAFT, at.z)
 	_boat.rotation = Vector3(sin(t * 1.1) * 0.016, lerp_angle(yaw_go, yaw_dock, turned), sin(t * 1.37) * 0.026)
 	if not _boat.visible:
 		return

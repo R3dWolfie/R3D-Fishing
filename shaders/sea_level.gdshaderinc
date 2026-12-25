@@ -1,6 +1,9 @@
 // The sea can sink a little, lie still or be stirred up. Ocean.height() says the same: x is the
 // level, w how much of the usual small waves there is.
+#ifndef SEA_LEVEL_IS_HERE
+#define SEA_LEVEL_IS_HERE
 global uniform vec4 sea_level;
+#endif
 #include "calm_patch.gdshaderinc"
 // What something very big does to it, the same as in src/great/great_sea.gd. The columns are a
 // hill (x, z, how high, which way it runs), how far it reaches (ahead, behind, to the side) and
