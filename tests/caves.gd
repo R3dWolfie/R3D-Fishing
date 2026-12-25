@@ -203,7 +203,7 @@ func reverse(points: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-func _under(points: PackedVector3Array, bell: Dictionary) -> int:
+func _below(points: PackedVector3Array, bell: Dictionary) -> int:
 	for i in points.size():
 		if Vector2(points[i].x - bell.at.x, points[i].z - bell.at.z).length() < 0.5:
 			return i
@@ -211,11 +211,11 @@ func _under(points: PackedVector3Array, bell: Dictionary) -> int:
 
 
 func until_bell(points: PackedVector3Array, bell: Dictionary) -> PackedVector3Array:
-	return points.slice(0, _under(points, bell) + 1)
+	return points.slice(0, _below(points, bell) + 1)
 
 
 func after_bell(points: PackedVector3Array, bell: Dictionary) -> PackedVector3Array:
-	return points.slice(_under(points, bell) + 1)
+	return points.slice(_below(points, bell) + 1)
 
 
 func swim_path(points: PackedVector3Array, sprint := false) -> bool:

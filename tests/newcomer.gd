@@ -46,7 +46,7 @@ func _real(action: String, on: bool) -> void:
 
 
 func press(action: String, on := true) -> void:
-	if Controls.block() and (KeySets.HOME.has(action) or _under.has(action)):
+	if Controls.block() and (KeySets.HOME.has(action) or _stands_in.has(action)):
 		await super(action, on)
 		return
 	if Controls.block() and KeySets.BLOCK.has(action):

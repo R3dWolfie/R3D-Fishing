@@ -42,7 +42,7 @@ func until(cond: Callable, seconds: float) -> bool:
 
 ## With R3D_KEYS=block the same tests run on the other set. The bot then does what a person
 ## would: it reads what the screen offers and presses that. Says so when the screen doesn't.
-var _under := {}                 # word -> the real key that's down for it
+var _stands_in := {}                 # word -> the real key that's down for it
 var gaps := {}
 
 
@@ -89,23 +89,23 @@ func _real(action: String, on: bool) -> void:
 
 
 func press(action: String, on := true) -> void:
-	if Controls.block() and (KeySets.HOME.has(action) or _under.has(action)):
-		if on and not _under.has(action):
-			_under[action] = ["use", "", 0.0]
+	if Controls.block() and (KeySets.HOME.has(action) or _stands_in.has(action)):
+		if on and not _stands_in.has(action):
+			_stands_in[action] = ["use", "", 0.0]
 			if me() == null or me().angler.state != Angler.State.FIGHT:
 				await get_tree().physics_frame           # what we look at is on the screen first
 				await get_tree().physics_frame
-			if not _under.has(action):
+			if not _stands_in.has(action):
 				return
 			var way := how(action)
-			_under[action] = way
+			_stands_in[action] = way
 			if way[1]:
 				_real(way[1], true)
 			if not Input.is_action_pressed(way[0]):
 				_real(way[0], true)
-		elif not on and _under.has(action):
-			var way: Array = _under[action]
-			_under.erase(action)
+		elif not on and _stands_in.has(action):
+			var way: Array = _stands_in[action]
+			_stands_in.erase(action)
 			if way[1]:
 				_real(way[1], false)
 			_real(way[0], false)
