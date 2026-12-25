@@ -3,6 +3,7 @@ extends Node
 ## One line at a time, at a head in the world or in the character preview.
 ## The words come with the voice and stay: whoever looks up late can still read all of it.
 
+const SUNG := -6.0                 # sung words carry further than babbled ones
 const LINGER := 1.5                # seconds a bubble stays when the voice is over
 const READING := 0.05              # and this much more for every letter
 
@@ -21,6 +22,7 @@ var _db := 0.0
 var _page := 0                     # the page that's up, since when, and how far the voice has got
 var _page_at := 0.0
 var _said: Talk.Beat
+var _sung := false
 
 
 func _ready() -> void:
@@ -41,12 +43,15 @@ func say(text: String, look: Dictionary, db: float) -> void:
 	_page = 0
 	_page_at = 0.0
 	_said = null
+	_sung = false
 	if head != null and Settings.now.bubbles and not wordless:
 		_make_bubble()
 	set_process(true)
 	# The next tick also lets a new spatial stream register with the mixer.
 	if _audible():
 		_open_audio()
+		if line.song != null:
+			Talk.make(line.song)
 
 
 ## Is the voice still going? The words stay longer than that.
@@ -109,13 +114,18 @@ func _process(delta: float) -> void:
 	if _playback != null and not _audible():
 		_out.call("stop")
 		_playback = null
+	if _line.song != null and _playback != null and not _sung:
+		if not _line.song.ready():
+			return
+		_sung = true
+		_playback.play_stream(_line.song.clip, _time, _db + SUNG)
 	var beat: Talk.Beat
 	while _next < _line.beats.size() and _line.beats[_next].at <= _time + 0.0001:
 		beat = _line.beats[_next]
 		_next += 1
 		if not beat.words.is_empty():
 			_said = beat
-	if beat != null and _playback != null:
+	if beat != null and _playback != null and beat.slot >= 0:
 		_playback.play_stream(Talk.clip_for(_line.animal, beat.slot), 0.0, _db + beat.db, beat.pitch)
 	if voicing():
 		if critter != null and _next > 0:

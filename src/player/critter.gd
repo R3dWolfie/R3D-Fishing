@@ -56,9 +56,12 @@ func _ready() -> void:
 ## Changes who this is and what they wear, at any time.
 func dress(with: Dictionary) -> void:
 	var tidy := Wardrobe.tidy(with)
-	if tidy == look and not _made.is_empty():
-		return
+	var was := look.duplicate()
+	was.merge({"voice": tidy.voice, "song": tidy.song}, true)
+	var same := tidy == was and not _made.is_empty()      # another voice needs no new fur
 	look = tidy
+	if same:
+		return
 	if is_inside_tree():
 		_build()
 

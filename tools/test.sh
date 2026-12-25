@@ -1503,7 +1503,7 @@ if [ "$name" = nights ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = talk ] || [ "$name" = making ] || [ "$name" = coop ]; then
+if [ "$name" = talk ] || [ "$name" = sing ] || [ "$name" = making ] || [ "$name" = coop ]; then
 	run_pair() {
 		role=$1; shift
 		steady=

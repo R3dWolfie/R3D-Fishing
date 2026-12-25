@@ -112,7 +112,7 @@ var _paint := "fur"
 var _buy: Button
 var _details: Label
 var _wallet: Label
-var _voice: HSlider
+var _voice: VoicePage
 var _picked := ""
 var _hovered := ""
 var _hovering := false
@@ -172,7 +172,7 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation", 6)
 	add_child(right)
 	var you := UiKit.row(right, 4)
-	for pair: Array in [["animal", "Animal"], ["body", "Body"], ["features", "Face"], ["hair", "Hair"]]:
+	for pair: Array in [["animal", "Animal"], ["body", "Body"], ["features", "Face"], ["hair", "Hair"], ["voice", "Voice"]]:
 		_add_tab(you, pair[0], pair[1])
 	var clothes := UiKit.row(right, 4)
 	for slot: String in Wardrobe.SLOTS:
@@ -330,6 +330,9 @@ func select_tab(id: String) -> void:
 	match tab:
 		"animal": _animals()
 		"body", "features", "hair": _shapes()
+		"voice":
+			_voice = VoicePage.new(_model, _tray)
+			_list.add_child(_voice)
 		_: _clothes()
 	_refresh()
 
@@ -400,34 +403,6 @@ func _animals() -> void:
 		_small_card(grid, id, Wardrobe.ANIMALS[id].name, _choose_animal.bind(id), 76)
 		portraits.hang(_cards[id].picture, "texture", animal_look(id), "head")
 	_palette(PAINTS.animal)
-	var row := UiKit.row(_tray, 10)
-	row.add_child(_words("Voice", 20))
-	row.add_child(_words("Low", 17, MUTED))
-	_voice = UiKit.slider(0.0)
-	_voice.min_value = -3
-	_voice.max_value = 3
-	_voice.step = 1
-	_voice.value = Save.look_of_me.voice
-	_voice.custom_minimum_size.x = 120
-	_voice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_voice.value_changed.connect(_tune)
-	row.add_child(_voice)
-	row.add_child(_words("High", 17, MUTED))
-	var listen := _button("Listen", UiKit.SEA, 19, 4)
-	listen.toggle_mode = false
-	listen.custom_minimum_size = Vector2(120, 34)
-	listen.pressed.connect(func() -> void: Talk.sample(Save.look_of_me))
-	row.add_child(listen)
-
-
-func _tune(to: float) -> void:
-	var look := Save.look_of_me.duplicate(true)
-	if look.voice == int(to):
-		return
-	look.voice = clampi(int(to), -3, 3)
-	Save.set_look(look)
-	Talk.sample(look)
-	_refresh()
 
 
 ## Another animal keeps what you changed about the last one.
@@ -446,7 +421,12 @@ func _choose_animal(id: String) -> void:
 
 
 func _start_over() -> void:
+	if tab == "voice":
+		_voice.start_over()
+		return
 	var look := animal_look(Save.look_of_me.animal)
+	look.voice = Save.look_of_me.voice
+	look.song = Save.look_of_me.song.duplicate()
 	look.wear = Save.look_of_me.wear.duplicate(true)
 	Save.set_look(look)
 	_redraw = 0.05
@@ -480,6 +460,7 @@ func _draw_cards() -> void:
 		var look := Save.look_of_me.duplicate(true)
 		look[key] = name_.get_slice(":", 1)
 		look.wear = {}
+		look.song = {}                       # has nothing to do with the picture
 		portraits.hang(_cards[name_].picture, "texture", look, key)
 
 
@@ -699,8 +680,10 @@ func _refresh() -> void:
 		"animal":
 			for id: String in _cards:
 				_cards[id].button.set_pressed_no_signal(id == Save.look_of_me.animal)
-			_voice.set_value_no_signal(Save.look_of_me.voice)
 			_show_color(Save.look_of_me[_paint])
+			_show(Save.look_of_me)
+		"voice":
+			_voice.refresh()
 			_show(Save.look_of_me)
 		"body", "features", "hair":
 			for id: String in _cards:
@@ -770,7 +753,12 @@ func _show(look: Dictionary) -> void:
 
 
 func _surprise() -> void:
+	if tab == "voice":
+		_voice.surprise()
+		return
 	var look := animal_look(Wardrobe.ANIMALS.keys().pick_random())
+	look.voice = Save.look_of_me.voice
+	look.song = Save.look_of_me.song.duplicate()
 	for key: String in Wardrobe.SHAPES:
 		if randf() < (0.35 if key != "eye_style" else 0.7):
 			look[key] = Wardrobe.SHAPES[key].keys().pick_random()

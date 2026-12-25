@@ -57,8 +57,10 @@ func _solo() -> void:
 	page.select_tab("animal")
 	page._cards.dragon.button.pressed.emit()
 	check(Save.look_of_me.animal == "dragon" and Save.look_of_me.ears == "rabbit" and Save.look_of_me.mark == Wardrobe.ANIMALS.dragon.mark, "another animal keeps what you changed and brings its own colours")
-	page._tune(9)
+	page.select_tab("voice")
+	page._voice._high.value = 9
 	check(Save.look_of_me.voice == 3, "the voice stays in its range")
+	page.select_tab("animal")
 	page._start_over()
 	check(Save.look_of_me.ears == "own" and Save.look_of_me.wear == Wardrobe.plain().wear, "starting over keeps the clothes")
 	for animal: String in Wardrobe.ANIMALS:
@@ -358,7 +360,7 @@ func _from_inside() -> void:
 func _layout(page: CharacterPage) -> void:
 	var frame: Control = main.menu._root.get_child(0).get_child(0)
 	var spill := PackedStringArray()
-	for tab: String in ["animal", "body", "features", "hair"] + Wardrobe.SLOTS.keys():
+	for tab: String in ["animal", "body", "features", "hair", "voice"] + Wardrobe.SLOTS.keys():
 		page.select_tab(tab)
 		await wait(0.12)
 		if frame.size != Menu.SIZE or not frame.get_global_rect().encloses(page.get_global_rect()):

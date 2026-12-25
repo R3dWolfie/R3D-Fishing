@@ -2,6 +2,7 @@ extends Node
 ## What everybody sounds like, and when: shared by players, the shop and previews.
 ## People babble one syllable per letter. An animal says its own word for every word:
 ## a short, a middle or a long one. tools/make_talk.py makes the sounds.
+## Who picked a singing voice (sing/sing.gd) sings the words they write.
 
 const PERSON := "human"
 const LETTERS := "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -17,6 +18,8 @@ const KEYS := 8
 const GULP := 17                 # a letter taken back
 const BUS := "Animal Talk"
 const MAX_TIME := 5.0
+const MAX_SONG := 9.0
+const HELLO := "Hi! What a wonderful fish"
 const WORD_SIZE := 20
 const PAGE_SIZE := 96            # letters: three short lines in a bubble
 const CHAT_WORK_US := 2200
@@ -37,6 +40,7 @@ class Phrase:
 	var pages: Array[String] = []      # what there is to read. Words the voice skims over are in it too
 	var duration := 0.0
 	var skimmed := false
+	var song: Sing                     # sung, not babbled
 
 var _banks: Dictionary[String, Array] = {}
 var _glyphs := RegEx.new()
@@ -46,6 +50,8 @@ var _silent := RegEx.new()
 var _keys: AudioStreamPlayer
 var _preview: Speech
 var _pending: Dictionary[int, String] = {}
+var _making: Array[Sing] = []
+var _hums := {}                  # short notes for the keyboard, of one voice
 var paper: ImageTexture
 
 
@@ -69,8 +75,7 @@ func _ready() -> void:
 	Settings._apply("talk_volume")
 	Settings.changed.connect(_changed)
 	Net.ended.connect(func(_reason: String) -> void:
-		_pending.clear()
-		set_process(false))
+		_pending.clear())
 	for animal: String in Wardrobe.ANIMALS:
 		_banks[animal] = _cut(load("res://assets/sounds/talk/%s.wav" % animal), animal)
 	paper = _make_paper()
@@ -143,9 +148,24 @@ func nearby(world: World, speaker: Player) -> bool:
 	return world.me != null and distance > 0.0 and world.me.global_position.distance_squared_to(speaker.global_position) <= distance * distance
 
 
-func sample(look: Dictionary) -> void:
+func sample(look: Dictionary, words := HELLO, who: Critter = null) -> void:
 	if enabled():
-		_preview.say("Hi! What a wonderful fish", look, -18.0)
+		_preview.stop()
+		_preview.critter = who
+		_preview.say(words if not words.strip_edges().is_empty() else HELLO, look, -18.0)
+
+
+func end_sample() -> void:
+	if _preview != null:
+		_preview.stop()
+		_preview.critter = null
+
+
+## The voice gets made beside the game. Speech waits for it, a few frames.
+func make(song: Sing) -> void:
+	song.start()
+	_making.append(song)
+	set_process(true)
 
 
 func queue_chat(world: World, id: int, text: String) -> void:
@@ -166,7 +186,8 @@ func _process(_delta: float) -> void:
 			speaker.speak(text)
 		if Time.get_ticks_usec() >= until:
 			break
-	set_process(not _pending.is_empty())
+	_making = _making.filter(func(song: Sing) -> bool: return not song.ready())
+	set_process(not _pending.is_empty() or not _making.is_empty())
 
 
 ## Only text fields whose contents can be shared call this.
@@ -192,6 +213,9 @@ func _typing(event: InputEvent, field: LineEdit, in_chat: bool) -> void:
 	var slot := SWALLOW if back else _slot(glyph)
 	if slot < 0:
 		return
+	if not look.song.is_empty():
+		_hum(look.song, slot, in_chat, back)
+		return
 	if look.animal != PERSON:
 		slot = GULP if back else FIRST_KEY + slot % KEYS
 	var high := _capital(glyph)
@@ -202,6 +226,23 @@ func _typing(event: InputEvent, field: LineEdit, in_chat: bool) -> void:
 	if playback != null:
 		playback.play_stream(clip_for(look.animal, slot), 0.0,
 			(-25.0 if in_chat else -30.0) - (4.0 if back else 0.0) + (1.8 if high else 0.0), pitch)
+
+
+## A letter in a singing voice: one of five short notes.
+func _hum(song: Dictionary, slot: int, in_chat: bool, back: bool) -> void:
+	if _hums.get("song") != song:
+		_hums = {"song": song.duplicate()}
+	var which := slot % 5
+	if not _hums.has(which):
+		var note := Sing.new(song, "%d" % which)
+		note.add([["AA", "IY", "UW", "EH", "OW"][which]], 0.0, false, false)
+		note.compose(false)
+		_hums[which] = note.render()
+	if not _keys.playing:
+		_keys.play()
+	var playback := _keys.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if playback != null:
+		playback.play_stream(_hums[which], 0.0, (-29.0 if in_chat else -34.0) - (4.0 if back else 0.0), pow(2.0, float(slot % 3) / 6.0) * (0.75 if back else 1.0))
 
 
 func _slot(glyph: String) -> int:
@@ -232,6 +273,10 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 		return out
 	text = text.left(Chat.MOST).strip_edges()
 	var base := _personal_pitch(look)
+	var rehearsal: Sing                # only to see how long the words get
+	if not look.song.is_empty():
+		out.song = Sing.new(look.song, text)
+		rehearsal = Sing.new(look.song, text)
 	var words: Array[PackedStringArray] = []
 	var times := PackedFloat32Array()
 	var cost := 0.0
@@ -248,11 +293,12 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 		if not glyphs.is_empty():
 			var said := Phrase.new()
 			said.animal = out.animal
+			said.song = rehearsal
 			var time := _say_word(said, glyphs, 0.0, base)
 			words.append(glyphs)
 			times.append(time)
 			cost += time
-	var budget := MAX_TIME - 0.35
+	var budget := (MAX_TIME if out.song == null else MAX_SONG) - 0.35
 	var third := budget / 3.0
 	var used := 0.0
 	var at := 0.0
@@ -278,11 +324,18 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 		at = _say_word(out, glyphs, at, base)
 		# A line of punctuation alone still needs a little voice and a bubble.
 		if first == out.beats.size() and (first == 0 or i == words.size() - 1):
-			_add_beat(out, POP if out.animal == PERSON else 0, at, base)
-			at += out.beats[-1].length
+			if out.song != null:
+				at = _sing(out, ["HH", "AH", "M"], at, false, true)
+			else:
+				_add_beat(out, POP if out.animal == PERSON else 0, at, base)
+				at += out.beats[-1].length
 		if first < out.beats.size():
 			out.beats[first].words = out.pages[-1]
 			out.beats[first].page = out.pages.size() - 1
+	if out.song != null:
+		out.song.compose(text.ends_with("?"))
+		out.duration = at + 0.15
+		return out
 	_prosody(out, text)
 	if not out.beats.is_empty():
 		var last := out.beats[-1]
@@ -300,8 +353,31 @@ func _add_beat(line: Phrase, slot: int, at: float, pitch: float) -> Beat:
 	return beat
 
 
+## A word in a singing voice. The mouth opens for every vowel.
+func _sing(line: Phrase, sounds: PackedStringArray, at: float, caps: bool, breath: bool) -> float:
+	var first := line.song.sounds.size()
+	var end := line.song.add(sounds, at, caps, breath)
+	for i in range(first, line.song.sounds.size()):
+		var sound := line.song.sounds[i]
+		if Sing.is_vowel(sound.kind):
+			var beat := Beat.new()
+			beat.at = sound.from if not line.beats.is_empty() else 0.0
+			beat.length = sound.to - sound.from + 0.04
+			beat.slot = -1
+			beat.loud = clampf(sound.loud, 0.5, 1.0)
+			line.beats.append(beat)
+	return end
+
+
 ## Adds the sounds for one word. Returns when the next one can start.
 func _say_word(line: Phrase, glyphs: PackedStringArray, at: float, pitch: float) -> float:
+	if line.song != null:
+		var word := "".join(glyphs)
+		if glyphs.size() > WORD_SIZE:
+			word = "".join(glyphs.slice(0, 12)) + "".join(glyphs.slice(-7))
+		var ends := glyphs[-1] in [".", "?", "!", "…", ",", ":", ";"]
+		var end := _sing(line, SingWords.sounds(word), at, word.length() > 1 and word == word.to_upper() and word != word.to_lower(), ends)
+		return end + (0.12 if ends else 0.03) if end > at else at + (0.09 if ends else 0.0)
 	if line.animal == PERSON:
 		return _spell(line, glyphs, at, pitch)
 	var letters := 0

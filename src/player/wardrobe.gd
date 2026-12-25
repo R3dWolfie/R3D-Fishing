@@ -152,7 +152,7 @@ static func plain() -> Dictionary:
 
 ## An animal as it comes, without clothes.
 static func of_animal(id: String) -> Dictionary:
-	var look := {"animal": id, "eyes": 6, "voice": 0, "wear": {}}
+	var look := {"animal": id, "eyes": 6, "voice": 0, "song": {}, "wear": {}}
 	for key: String in PAINTS:
 		if key != "eyes":
 			look[key] = ANIMALS[id][key]
@@ -193,6 +193,7 @@ static func tidy(raw: Variant) -> Dictionary:
 			out[key] = raw[key]
 	if _color_index(raw.get("voice")):
 		out.voice = int(clampf(raw.voice, -3, 3))      # lower or higher than others of its kind
+	out.song = Sing.tidy(raw.get("song"))              # empty: talks like its animal
 	if raw.get("wear") is Dictionary:
 		out.wear = {}
 		for slot: String in SLOTS:
