@@ -236,8 +236,8 @@ func play_fish(still_on: Callable, scoop := true, limit := 195.0, tap_reel := fa
 			var wind: bool = does.get("reel", true) or fight.mode == 0
 			press("reel", wind if not tap_reel else not Input.is_action_pressed("reel") and wind != a._tapped_on)
 			var want: int = does.get("drag", a.drag)
-			press("line_down", not drag_wait and a.drag > want and fight.mode != 0)
-			press("line_up", not drag_wait and a.drag < want and fight.mode != 0)
+			press("line_down", not drag_wait and a.drag > want and not fight.easy())
+			press("line_up", not drag_wait and a.drag < want and not fight.easy())
 			drag_wait = not drag_wait
 			await get_tree().physics_frame
 			tapped = a._tapped_on
@@ -249,8 +249,8 @@ func play_fish(still_on: Callable, scoop := true, limit := 195.0, tap_reel := fa
 			me().yaw += 0.68 if fight.direction.dot(left_aim) < fight.direction.dot(right_aim) else -0.68
 		var jump := fight.move == FishFight.Move.JUMP and me().hook.y > -1.0
 		var drag := 1 if jump or me().tension > 0.78 else (3 if fight.power > 1.5 else 4)
-		press("line_down", not drag_wait and a.drag > drag and fight.mode != 0)
-		press("line_up", not drag_wait and a.drag < drag and fight.mode != 0)
+		press("line_down", not drag_wait and a.drag > drag and not fight.easy())
+		press("line_up", not drag_wait and a.drag < drag and not fight.easy())
 		drag_wait = not drag_wait
 		var up := fight.move == FishFight.Move.SULK or fight.move == FishFight.Move.DIVE and fposmod(fight.elapsed, 2.0) < 0.95
 		press("pick_piece", up and not jump and fight.mode != 0)

@@ -70,6 +70,7 @@ func _shop() -> void:
 	Save.money = 0
 	var worth := Save.bag_value()
 	me().teleport(world.scenery.shop_spot + Vector3(0, 1.0, 0))
+	face(Scenery.SHOP + Vector3.UP * 1.5)
 	await wait(0.6)
 	await tap("interact")
 	check(main.hud.panels.kind == "shop" and Controls.menu_open, "E opens the shop")

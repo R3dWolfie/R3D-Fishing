@@ -921,7 +921,8 @@ func _climb(move: Vector2) -> bool:
 	var standing := is_on_floor() and not swimming
 	for ladder: Array in Scenery.LADDERS:
 		var at: Vector2 = ladder[0]
-		var near := Vector2(global_position.x, global_position.z).distance_to(at) < 1.6
+		var under_it: bool = (global_position.x - at.x) * ladder[1].x + (global_position.z - at.y) * ladder[1].z > 0.12
+		var near := Vector2(global_position.x, global_position.z).distance_to(at) < (1.6 if under_it else 1.2)
 		if not near or global_position.y > Scenery.DECK + 0.1 or global_position.y < -3.5 or (standing and global_position.y > Scenery.DECK - 0.1):
 			continue
 		var inward: Vector3 = ladder[1]
@@ -930,6 +931,8 @@ func _climb(move: Vector2) -> bool:
 		if move.y < -0.1 or Controls.held("up"):
 			if global_position.y > Scenery.DECK - 0.1:
 				velocity = Vector3(0, 3.4, 0) + inward * 3.0
+			elif not under_it:
+				velocity = Vector3(0, 3.4, 0) + inward * 0.3
 			else:
 				# From under the pier first out to the rungs, or the planks are in the way.
 				var to := at - Vector2(inward.x, inward.z) * 0.34 - Vector2(global_position.x, global_position.z)
