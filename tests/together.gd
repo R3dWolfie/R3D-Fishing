@@ -191,7 +191,7 @@ func _box_alone() -> void:
 	world.base.take_down(77)
 	check(world.base.take_down(box.id) == "", "taking the box down")
 	await wait(0.1)
-	check(Save.has_all(cost), "gives everything back")
+	check(Save.count(PieceItems.id(PictureBox.KIND)) == 1 if Controls.block() else Save.has_all(cost), "gives everything back")       # there the whole box
 	Save.take(cost)
 	me().teleport(PIER)
 	await wait(0.3)
@@ -295,6 +295,9 @@ func _host() -> void:
 	me().hold_item("carrot")
 	_look_at(hazel)
 	await _prompt("E  Hold out Carrot to Hazel")
+	if Controls.block():                          # one button for both there: it holds the carrot out, so one turns away to eat
+		me().yaw += PI
+		await wait(0.3)
 	await tap("reel")
 	check(await until(func() -> bool: return Save.count("carrot") == 0 and Save.food > 40.0, 3.0), "a snack is eaten while looking at a friend")
 
