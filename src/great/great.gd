@@ -577,6 +577,8 @@ func _home(peer: int) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _state(which: int, since: float, over: bool, hangs: bool) -> void:
+	if over and not done and showing():
+		MovingDrawing.met()
 	done = over
 	_hang(hangs)
 	# The host says it a moment before: until then the last act goes on.

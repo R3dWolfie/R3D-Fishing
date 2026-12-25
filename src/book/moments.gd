@@ -44,6 +44,7 @@ var hud: Hud
 var pen := Sketcher.new()
 var _busy := false
 var _next: Array = []
+var _look_left := 4.0
 
 
 func _ready() -> void:
@@ -60,7 +61,13 @@ func _wait_for(job: Array) -> void:
 	_next.append(job)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_look_left -= delta
+	if _look_left <= 0.0 and hud.world.me != null and Net.active and not hud.world.great.showing():
+		_look_left = 4.0
+		var id := MovingDrawing.morning()
+		if id > 0:
+			hud.world.together.told.emit("Somebody taped a drawing into your book")
 	if _busy or _next.is_empty() or hud.world.me == null or not Net.active:
 		return
 	_busy = true

@@ -161,7 +161,10 @@ func _right() -> void:
 			one.wide = spot[1]
 			one.rotation_degrees = spot[2]
 			one.position = Vector2(spot[0].x, spot[0].y + TOP * 0.6)
-			one.clicked.connect(func() -> void: panels.open("drawing", int(all[at].id)))
+			if all[at].deed == MovingDrawing.DEED and MovingDrawing.there():
+				one.clicked.connect(func() -> void: MovingDrawing.play(panels))
+			else:
+				one.clicked.connect(func() -> void: panels.open("drawing", int(all[at].id)))
 			add_child(one)
 	var words := "1 picture so far" if all.size() == 1 else "%d pictures so far" % all.size()
 	_write(words, Vector2(470, SIZE.y - 40), 20, SOFT)

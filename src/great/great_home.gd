@@ -109,6 +109,8 @@ func _process(delta: float) -> void:
 		return
 	if nest.home != she:
 		nest.set_home(she)
+	if she and great.world.me != null and GreatNest.in_hall(great.world.me.global_position):
+		MovingDrawing.met()                    # whoever came into this world later
 	_eyes()
 	_feet()
 	var now := "%s %s %s %d" % [she, gone.keys(), pearls.map(func(d: int) -> bool: return Clock.day() - d >= PEARL_DAYS), int(_scale_there())]

@@ -723,7 +723,7 @@ func _process(delta: float) -> void:
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
-		Sfx.music("" if great.showing() or great.outside.near_us() or great.den.near() > 0.0 or dawn.bare or CalmPatch.near > 0.3 or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if MovingDrawing.on or great.showing() or great.outside.near_us() or great.den.near() > 0.0 or dawn.bare or CalmPatch.near > 0.3 or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:

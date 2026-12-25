@@ -440,10 +440,51 @@ func _again() -> void:
 	great.start()
 	await wait(0.2)
 	check(not great.showing(), "it can't happen twice")
+	await _the_drawing()
 	world.save_world()
 	var path := World.world_path(Save.world_slot)
 	var data: Dictionary = FileAccess.open(path, FileAccess.READ).get_var()
 	check(data.great.done == true and data.great.known.has("somebody"), "the world remembers")
+
+
+## The next morning there's one more drawing in the book, and that one moves.
+func _the_drawing() -> void:
+	check(Save.tally.get(MovingDrawing.DEED, 0.0) >= 1.0, "we were there")
+	# The sun may have come up since. As if it were still that night:
+	for r: Dictionary in Album.rows().filter(func(one: Dictionary) -> bool: return one.deed == MovingDrawing.DEED):
+		Album.remove(r.id)
+	Save.tally[MovingDrawing.DEED] = 1.0
+	await wait(4.5)
+	check(Album.rows().all(func(r: Dictionary) -> bool: return r.deed != MovingDrawing.DEED), "nothing in the book while it's night")
+	if not MovingDrawing.there():
+		print("NOTE  assets/film isn't in this folder")
+		return
+	Clock.now = (floorf(Clock.now / Clock.DAY) + 1.35) * Clock.DAY
+	var has := func() -> bool: return Album.rows().any(func(r: Dictionary) -> bool: return r.deed == MovingDrawing.DEED)
+	check(await until(has, 8.0), "in the morning there's a drawing")
+	await wait(4.5)
+	check(Album.rows().filter(func(r: Dictionary) -> bool: return r.deed == MovingDrawing.DEED).size() == 1, "one, not one every morning")
+	var panels: Panels = main.hud.panels
+	panels.open("tree")
+	await wait(0.2)
+	var taped: Array = panels.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is BookPage.Taped and n.row.get("deed", "") == MovingDrawing.DEED)
+	check(taped.size() == 1, "and hangs on the page")
+	taped[0].clicked.emit()
+	await wait(1.0)
+	var films := get_tree().root.find_children("*", "VideoStreamPlayer", true, false)
+	check(MovingDrawing.on and films.size() == 1 and films[0].is_playing() and films[0].size.x > 0.98 * minf(films[0].get_viewport_rect().size.x, films[0].get_viewport_rect().size.y * 16.0 / 9.0), "a click, and it moves, as big as the window")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Nature")), "the sea outside is quiet meanwhile")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_K
+	key.pressed = true
+	Input.parse_input_event(key)
+	await wait(1.0)
+	check(not MovingDrawing.on and panels.kind == "tree" and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Nature")), "any key, and we're back in the book")
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	panels.close()
+	_night()
 
 
 func _in_the_middle() -> void:

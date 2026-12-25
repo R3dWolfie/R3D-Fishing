@@ -6,3 +6,6 @@ __pycache__/
 
 # The trailer is copied to the website, not kept here
 site/*.mp4
+
+# Not kept with the code, added when a version is built
+assets/film/
