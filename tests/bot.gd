@@ -57,7 +57,7 @@ func how(action: String) -> Array:
 	var plan := Controls.plan
 	if me() != null and me().angler.state == Angler.State.FIGHT:
 		return ["hit" if action in ["pick_piece", "lift"] else "use", "", 0.0]
-	if action == "reel" and me() != null and (plan.says.has("HIT") or me().held in ["axe", "pick"]):
+	if action == "reel" and me() != null and (plan.says.has("HIT") and not me().hands.keys.contains("LMB  Place") or me().held in ["axe", "pick"]):
 		return ["hit", "", 0.0]                    # chopping, digging and drilling is the left button's
 	if action == plan.use:
 		return ["use", "", 0.0]
