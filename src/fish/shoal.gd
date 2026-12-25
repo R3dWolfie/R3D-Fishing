@@ -364,7 +364,7 @@ func wants(species: int, hook_depth: float, glow: bool, caved := false) -> bool:
 
 
 func _lure(p: Player) -> void:
-	if Great.scare > 0.0:
+	if Great.scare > 0.0 or world.dawn.keeps_fish_off(p):
 		return                       # there are none just now
 	if p.line == Player.Line.NONE or p.hook.y > world.base.water_level(p.hook) - 0.5:
 		_waits.erase(p.id)
@@ -423,6 +423,25 @@ func _lure(p: Player) -> void:
 		best.contest_bait = p.fishing_bait if selected_bait else 0
 		best.bite_rate = rate * (1.65 if selected_bait else 1.0)
 		_waits[p.id] = 0.0
+
+
+## Host: one that is already on its way to somebody's hook, and doesn't look at it for long.
+func bring(id: String, weight: float, p: Player) -> void:
+	var f := Fish.new()
+	f.id = _next_id
+	_next_id = _next_id % 65000 + 1
+	f.species = FishDB.ids().find(id)
+	f.weight = snappedf(weight, 0.01)
+	f.pos = p.hook + Vector3(2.4, -0.5, 0.0).rotated(Vector3.UP, rng.randf() * TAU)
+	f.home = f.pos
+	f.goal = f.pos
+	f.mode = Mode.LURED
+	f.peer = p.id
+	f.timer = 14.0
+	f.look = 0.3
+	f.bite_rate = 2.4
+	fish[f.id] = f
+	_spawn.rpc(f.id, f.species, f.weight, f.pos)
 
 
 ## Open water all the way between two points in a cave?

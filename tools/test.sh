@@ -285,6 +285,58 @@ if [ "$name" = scoop ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = dawn ]; then
+	# How a new world begins, part by part, alone. With --coop two, four, a host who leaves and a server (use the co-op lock).
+	run_dawn() {
+		log=$1; part=$2; who=$3; shift 3
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		mkdir -p "$tmp/sync_$group"
+		timeout ${LIMIT:-300} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/dawn.tscn -- --save="$tmp/$log.json" --part="$part" --who="$who" --sync="$tmp/sync_$group" $extra >"$tmp/$log.log" 2>&1 </dev/null
+	}
+	bad=0
+	logs=
+	extra=
+	group=solo
+	if [ "${1:-}" != --coop ]; then
+		for one in ${DAWN_PART:-alone skipped idle wrong closed old again keys still}; do
+			logs="$logs $one"
+			run_dawn "$one" "$one" Hazel --fixed-fps 60 || bad=1
+		done
+	else
+		for group in ${DAWN_PART:-two four leaves server}; do
+			case $group in
+				two) logs="$logs host guest late"
+					run_dawn host host Hazel & a=$!
+					run_dawn guest guest Moss & b=$!
+					run_dawn late late Clover || bad=1
+					wait $a || bad=1; wait $b || bad=1 ;;
+				four) logs="$logs four_host four_1 four_2 four_3"
+					run_dawn four_host four_host Hazel & a=$!
+					run_dawn four_1 four_guest Moss & b=$!
+					run_dawn four_2 four_guest Clover & c=$!
+					run_dawn four_3 four_guest Hazel || bad=1
+					wait $a || bad=1; wait $b || bad=1; wait $c || bad=1 ;;
+				leaves) logs="$logs leaves_host leaves_guest"
+					run_dawn leaves_host leaves_host Hazel & a=$!
+					run_dawn leaves_guest leaves_guest Moss || bad=1
+					wait $a || bad=1 ;;
+				server) logs="$logs server server_one server_two"
+					mkdir "$tmp/server"; printf '{"port": %s, "pause_when_empty": false}' "${R3D_TEST_PORT:-24988}" >"$tmp/server/server.json"
+					extra="--server=$tmp/server"; run_dawn server server "" & a=$!
+					extra=
+					run_dawn server_one server_one Moss & b=$!
+					run_dawn server_two server_two Clover || bad=1
+					wait $a || bad=1; wait $b || bad=1 ;;
+			esac
+		done
+	fi
+	for log in $logs; do
+		echo "== dawn, $log"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^  [a-zA-Z]|^ +at:' "$tmp/$log.log" | grep -vE 'still in use|leaked|Pages in use|at: (cleanup|clear|~)'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$log.log" || ! grep -q '^RESULT ok' "$tmp/$log.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = snug ]; then
 	# Snow, the barrel sauna and zip lines, part by part. With --coop a host and a guest (use the co-op lock).
 	run_snug() {

@@ -33,9 +33,12 @@ func _draw() -> void:
 	var mid := size.x * 0.5
 	var low := size.y
 	var a := me.angler
-	if not Controls.menu_open:
+	if not Controls.menu_open and not (hud.world.dawn.bare and hud.world.dawn.step not in [Dawn.Step.ROW, Dawn.Step.FISH]):
 		_aim(Vector2(mid, low * 0.5).round())
 	_plates(Settings.now.plates)
+	if hud.world.dawn.bare:
+		_line_bars(mid, low, a)
+		return
 	if Settings.now.show_fps:
 		_text(Vector2(24, 128 if hud.world.isles.quests.tracked_line.is_empty() else 154), "%d fps" % Engine.get_frames_per_second(), 18, UiKit.FOAM)
 	if Settings.now.compass:
@@ -90,11 +93,15 @@ func _draw() -> void:
 			bait = "Using glow bait (%d)" % Save.glow_bait
 		_text(Vector2(size.x - 328, low - 66), bait, 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 
+	_line_bars(mid, low, a)
+
+
+func _line_bars(mid: float, low: float, a: Angler) -> void:
 	if a.state == Angler.State.CHARGE:
 		_bar(Rect2(mid - 110, low * 0.56, 220, 16), a.power, UiKit.GOLD)
 	elif a.state == Angler.State.FIGHT:
 		_draw_fight(Vector2(mid, low * 0.76), a)
-	elif a.state == Angler.State.WAIT and me.line == Player.Line.BITE:
+	elif a.state == Angler.State.WAIT and a.player.line == Player.Line.BITE:
 		_text(Vector2(mid - 160, low * 0.56), Controls.say(DeckHands.bite_words(a)), 25, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 

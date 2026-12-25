@@ -62,6 +62,8 @@ var aloft := Aloft.new()               # what comes down from a balloon, and who
 var stars := StarSky.new()             # star pictures, and stars with a name
 var little := Little.new()             # three small orange fish
 var great := Great.new()
+var calm := CalmPatch.new()            # where the sea lies still
+var dawn := Dawn.new()                 # how a new world begins
 var players := {}               # peer id -> Player
 var me: Player
 var menu_camera := Camera3D.new()
@@ -183,6 +185,10 @@ func _ready() -> void:
 	great.world = self
 	add_child(great)
 	great.grown = little.grown
+	calm.world = self
+	add_child(calm)
+	dawn.world = self
+	add_child(dawn)
 	menu_camera.fov = 60.0
 	menu_camera.far = 1600.0
 	add_child(menu_camera)
@@ -239,6 +245,8 @@ func _on_started() -> void:
 	aloft.reset()
 	stars.reset()
 	little.reset()
+	calm.reset()
+	dawn.reset()
 	great.reset()
 	deeds.reset()
 	post.reset()
@@ -268,17 +276,24 @@ func _on_started() -> void:
 		crumpet.put_back(1)
 		aloft.put_back(1)
 		stars.send_to(1)
+	if hosting:
+		dawn.begin()
 	_load_companion.call_deferred()
 	if not hosting:
 		lurker._dress()
 		_ask_for_world.rpc_id(1, _owned_old_gear(), Save.islander_book, Save.neighbour_book,
 			float(Save.dive_gear.spring) if Save.tools.has("sea_scooter") else -1.0)
+		dawn.hello()
 	if not clock.new_day.is_connected(_tell_day):
 		clock.new_day.connect(_tell_day)
 
 
 ## The host changed how things work, now or when we joined.
 func on_rules() -> void:
+	if dawn.running():                    # that evening has a clock of its own
+		lurker.on_rules()
+		ideas_changed.emit()
+		return
 	var part := Clock.now / Clock.DAY
 	Clock.DAY = Rules.much("day_minutes") * 60.0
 	var before := Clock.now
@@ -331,6 +346,8 @@ func _on_ended(_reason: String) -> void:
 	little.reset()
 	cafe.reset()
 	play.reset()
+	calm.reset()
+	dawn.reset()
 	great.reset()
 	neighbours.reset()
 	hosting = false
@@ -461,6 +478,7 @@ func save_world() -> bool:
 	state["outings"] = outings.save_state()
 	state["stars"] = stars.save_state()
 	state["little"] = little.save_state()
+	state["dawn"] = dawn.save_state()
 	state["great"] = great.save_state()
 	state["deeds"] = deeds.save_state()
 	state["post"] = post.save_state()
@@ -515,6 +533,7 @@ func load_world() -> void:
 			outings.load_state(data.get("outings"))
 			stars.load_state(data.get("stars"))
 			little.load_state(data.get("little", {}))
+			dawn.load_state(data.get("dawn"))
 			great.load_state(data.get("great", {}))
 			deeds.load_state(data.get("deeds"))
 			post.load_state(data.get("post"))
@@ -679,7 +698,7 @@ func _process(delta: float) -> void:
 		if not Net.dedicated:
 			weather.advance(delta, at, aloft)
 		_drip(delta, at)
-		Sfx.music("" if great.showing() or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
+		Sfx.music("" if great.showing() or dawn.bare or CalmPatch.near > 0.3 or nights.sings() or together.gifts.record_near or play.band.near else "calm_deep" if mood.depth > 4.0 or _cover > 0.5 else ("calm_night" if Clock.sun() < 0.0 else "calm_day"), delta)
 	if not Net.active:
 		return
 	if hosting:
@@ -826,6 +845,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		aloft.send_to(peer)
 		stars.send_to(peer)
 		little.send_to(peer)
+		calm.send_to(peer)
 		great.send_to(peer)
 		deeds.send_to(peer)
 

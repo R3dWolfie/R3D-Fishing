@@ -1,6 +1,7 @@
 // The sea can sink a little, lie still or be stirred up. Ocean.height() says the same: x is the
 // level, w how much of the usual small waves there is.
 global uniform vec4 sea_level;
+#include "calm_patch.gdshaderinc"
 // What something very big does to it, the same as in src/great/great_sea.gd. The columns are a
 // hill (x, z, how high, which way it runs), how far it reaches (ahead, behind, to the side) and
 // what it is (0: nothing on, 1: a hill with a steep front, 2: a dome), and two places where the
@@ -338,7 +339,7 @@ vec2 sea_wave_now(int i) {
 float sea_roll(vec2 p, float cell, out float fold) {
 	fold = 0.0;
 	if (sea_waves[0].x + sea_waves[2].x < 0.004) { return 0.0; }
-	float quiet = textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r;
+	float quiet = textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r * (1.0 - calm_at(p));
 	if (quiet < 0.004) { return 0.0; }
 	float sum = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -359,7 +360,7 @@ float sea_roll(vec2 p, float cell, out float fold) {
 // How close it was to breaking `ago` seconds before.
 float sea_folded(vec2 p, float ago) {
 	if (sea_waves[0].x < 0.02) { return 0.0; }
-	float quiet = textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r;
+	float quiet = textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r * (1.0 - calm_at(p));
 	float fold = 0.0;
 	for (int i = 0; i < 6; i++) {
 		vec2 now_ = sea_wave_now(i);
@@ -381,7 +382,7 @@ vec2 sea_roll_fine(vec2 p, float cell, float dot_) {
 			sum -= row.xy * (now_.x * row.z * left_out * sin(dot(p, row.xy) * row.z - now_.y));
 		}
 	}
-	return sum * textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r;
+	return sum * textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r * (1.0 - calm_at(p));
 }
 
 // How the everyday sea slopes at a spot, straight out of the sums above: smooth at any distance.
@@ -389,9 +390,9 @@ vec2 sea_slope(vec2 p) {
 	float a = 0.16 * 0.23 * cos(p.x * 0.23 + wave_time * 0.9);
 	float b = 0.12 * cos(p.y * 0.31 - wave_time * 1.1 + p.x * 0.1);
 	float c = 0.06 * 0.6 * cos((p.x + p.y) * 0.6 + wave_time * 1.7);
-	vec2 sum = vec2(a + 0.1 * b + c, 0.31 * b + c) * sea_level.w;
+	vec2 sum = vec2(a + 0.1 * b + c, 0.31 * b + c) * sea_level.w * (1.0 - calm_at(p));
 	if (sea_waves[0].x + sea_waves[2].x < 0.004) { return sum; }
-	float quiet = textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r;
+	float quiet = textureLod(sea_quiet, p / 1024.0 + 0.5, 0.0).r * (1.0 - calm_at(p));
 	if (quiet < 0.004) { return sum; }
 	for (int i = 0; i < 8; i++) {
 		vec2 now_ = sea_wave_now(i);
@@ -406,5 +407,5 @@ vec2 sea_slope(vec2 p) {
 // How high the sea stands at a spot, all of it: the same as Ocean.height().
 float sea_high(vec2 p) {
 	float fold;
-	return sea_small(p) * sea_level.w + sea_roll(p, 0.0, fold) + sea_swell(p);
+	return sea_small(p) * (1.0 - calm_at(p)) * sea_level.w + sea_roll(p, 0.0, fold) + sea_swell(p);
 }

@@ -1068,7 +1068,7 @@ func _breathe(delta: float) -> void:
 
 
 func _choose_tool() -> void:
-	if frozen:
+	if frozen or world.dawn.bare:
 		return
 	for i in Hotbar.SIZE:
 		if Controls.tapped("slot%d" % (i + 1)):
@@ -1554,6 +1554,7 @@ func _camera(delta: float) -> void:
 	camera.global_basis = lean * look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
 	world.outings.view(self, delta)
 	world.stars.through(self)
+	world.dawn.eyes(self, delta)
 
 
 func _draw_line() -> void:

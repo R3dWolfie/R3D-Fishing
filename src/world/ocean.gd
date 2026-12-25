@@ -31,7 +31,7 @@ static var _some := false
 
 ## Surface height at a spot. Keep in step with sea_high() in shaders/sea_level.gdshaderinc.
 static func height(x: float, z: float) -> float:
-	var sum := level.w * (0.16 * sin(x * 0.23 + clock * 0.9)
+	var sum := level.w * CalmPatch.rough(x, z) * (0.16 * sin(x * 0.23 + clock * 0.9)
 		+ 0.12 * sin(z * 0.31 - clock * 1.1 + x * 0.1)
 		+ 0.06 * sin((x + z) * 0.6 + clock * 1.7)) + level.x
 	if _some:
@@ -41,7 +41,7 @@ static func height(x: float, z: float) -> float:
 
 ## Only the long waves: nothing at home, and up to more than a metre far out in a storm.
 static func roll(x: float, z: float) -> float:
-	var quiet := SeaBed.quiet_at(x, z)
+	var quiet := SeaBed.quiet_at(x, z) * CalmPatch.rough(x, z)
 	if quiet <= 0.004:
 		return 0.0
 	var sum := 0.0

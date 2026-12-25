@@ -17,6 +17,7 @@ var night_eyes := 0.0            # extra light in the dark, from lantern soup
 var season_arc := 62.0           # how high the noon sun climbs, set by SeasonSky
 var season_tint := Color.WHITE
 var fog_bank := 0.0              # morning fog over the sea, 0 to 1
+static var starlit := 0.0        # 1 where nothing is left but stars: a darker sky (CalmPatch)
 static var night_held := 0.0     # 1 keeps it night, whatever the clock says
 var _sky := ProceduralSkyMaterial.new()
 var star_mat: ShaderMaterial
@@ -118,6 +119,7 @@ func apply(camera_at: Vector3, dry := true, cover := 0.0, glass := false, rain :
 		env.volumetric_fog_enabled = false
 		SeasonSky.dress(env, _sky, day, dusk, rain)
 		_storm(rain, day)
+		_only_stars(day)
 		_far_sea(camera_at.y)
 		_go_under_rock(cover, true)
 		return
@@ -178,6 +180,19 @@ func _storm(rain: float, day: float) -> void:
 	env.ambient_light_energy *= 1.0 - 0.18 * heavy
 	sun.light_energy *= veiled
 	RenderingServer.global_shader_parameter_set("daylight", light * (1.0 - 0.22 * heavy))
+
+
+## Far from every lamp, when our eyes are used to it, the night sky is nearly black behind the stars.
+func _only_stars(day: float) -> void:
+	var much := starlit * (1.0 - day)
+	if much <= 0.0:
+		return
+	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("060a1e"), much)
+	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("172344"), much)
+	_sky.ground_horizon_color = _sky.sky_horizon_color
+	env.fog_light_color = env.fog_light_color.lerp(Color("172344"), much)
+	env.ambient_light_energy *= 1.0 - 0.30 * much
+	sun.light_energy *= 1.0 - 0.35 * much
 
 
 ## Inside the Coconut the air is clear and warm, at any depth. The light is that of the water

@@ -121,6 +121,8 @@ Now and then somebody rows over: next to your boat while you fish, or to the pie
 
 While your line is out a round glass at the side shows the water around your hook, and says why nothing bites. See [The hook glass](docs/FISHING.md#the-hook-glass).
 
+A new world begins [out at sea](docs/DAWN.md), in a very small boat.
+
 The more you do, the more [the bay fills up](docs/BAY.md): boats that stay, lanterns down the pier, people who come to sit there in the evening.
 
 Every day has [one fish everybody asks for](docs/BAY.md#todays-fish), at the shop, on the contest board and on your menu. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
@@ -245,6 +247,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh sky              # the hot air balloon: its stage, flying to every island and home, landing anywhere, hopping off, fishing from up there, rain, saves; the star pictures; --coop with a guest
     tools/test.sh crumpet          # the turtle with the meadow: its way round, climbing on, vegetables, steering, saves; --coop with a guest
     tools/test.sh little           # three small orange ones: meals, naps, growing, the raft, games, saves; --coop with a guest
+    tools/test.sh dawn             # how a new world begins: alone, skipped, doing nothing, everything wrong, closed in the middle, old worlds, seeing it again; --coop with one and three friends, a host who leaves, a server
     tools/test.sh solo             # fishing, diving, the big one
     tools/test.sh building         # pieces as things in the pack: making, placing, taking back, 500 things at random and nothing lost; --coop with a guest
     tools/test.sh deeds            # the book: little achievements, cards, drawings, letters, what shows up when; --coop with a guest

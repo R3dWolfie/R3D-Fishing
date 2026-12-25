@@ -52,7 +52,7 @@ func _names_apart() -> void:
 	var locals := RegEx.create_from_string("\\b(?:float|int|bool|vec[234]|ivec[234]|mat[34])\\s+(\\w+)\\s*(?==|;|,|\\)|\\[)")
 	var uniforms := RegEx.create_from_string("(?m)^\\s*(?:instance |global )?uniform\\s+\\w+\\s+(\\w+)")
 	var shared := {}
-	for file: String in ["sea_level", "sea_light", "sea_rain", "great_water"]:
+	for file: String in ["sea_level", "sea_light", "sea_rain", "great_water", "calm_patch", "calm_mirror"]:
 		var text := FileAccess.get_file_as_string("res://shaders/%s.gdshaderinc" % file)
 		var own := {}
 		for m in uniforms.search_all(text):

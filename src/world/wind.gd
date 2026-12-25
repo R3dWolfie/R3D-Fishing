@@ -71,6 +71,7 @@ func advance(delta: float, center: Vector3, players: Dictionary) -> void:
 	_menu_time = 0.0 if Net.active else _menu_time + delta
 	now = Clock.now + _menu_time
 	air = Great.stir(weather(now, Clock.DAY))
+	air.z *= (1.0 - CalmPatch.near) * (1.0 - CalmPatch.windless)            # none where the sea lies still
 	RenderingServer.global_shader_parameter_set("wind", air)
 	RenderingServer.global_shader_parameter_set("wind_clouds", clouds(now).posmod(1940.0))
 	RenderingServer.global_shader_parameter_set("wind_rotor", rotor(now, Clock.DAY))

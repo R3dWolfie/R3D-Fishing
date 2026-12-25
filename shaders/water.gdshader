@@ -16,6 +16,7 @@ varying float raised;               // how far the water stands above the calm s
 varying flat float under;           // our eyes are below the surface, wherever it is just now
 varying vec2 steep;                 // how it slopes there, along x and along z
 varying float square;               // how wide the squares of the mesh are about here
+varying float still;                // 1 where the water lies like glass (CalmPatch)
 varying vec2 white_;                // x: breaking just now, y: foam that was left behind
 uniform float rain_amount = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -115,7 +116,8 @@ float everyday(vec2 p, float calm, float wide, out float fold) {
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	breeze = wind_strength(world, wind.w);
-	float calm = calm_far(world.xz, CAMERA_POSITION_WORLD.xz) * sea_level.w;
+	still = calm_at(world.xz);
+	float calm = calm_far(world.xz, CAMERA_POSITION_WORLD.xz) * sea_level.w * (1.0 - still);
 	vec2 from = abs(world.xz - MODEL_MATRIX[3].xz);
 	square = 2.0 * squares.x * max(0.5, max(from.x, from.y) / squares.y);
 	float step_ = max(0.6, UV2.x * 0.55);
@@ -152,7 +154,7 @@ void fragment() {
 	if (in_hull(world)) { discard; }
 	float far = length(VERTEX);
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
-	float lively = (0.35 + 0.65 * min(breeze, 1.4)) * mix(0.35, 1.0, min(sea_level.w, 1.6));
+	float lively = (0.35 + 0.65 * min(breeze, 1.4)) * mix(0.35, 1.0, min(sea_level.w, 1.6)) * (1.0 - 0.985 * still);
 	float dot_ = far * 0.0044 / pow(clamp(abs(to_eye.y), 0.02, 1.0), 0.55);
 	vec3 stirred = stirred_up(world.xz);
 	// By day the big shapes count and the small ones lie on them; by night every ripple has its glint.
@@ -176,6 +178,7 @@ void fragment() {
 	float z = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	float thick = max(0.0, length(behind.xyz / behind.w) - far);
+	if (z <= 0.0) { thick = 1000.0; }           // nothing behind it: where the picture ends there's no beach, and no foam
 	float facing = clamp(dot(n, to_eye), 0.0, 1.0);
 	if (from_below) {
 		// One sees the sky only in a round window overhead. Beside it the surface is a mirror that shows
@@ -276,8 +279,8 @@ void fragment() {
 		glow += sea_sky[1].rgb * night * (1.0 - all_white) * (0.045 * smoothstep(0.05, 0.75, side) + 0.012 * smoothstep(-0.10, 0.25, side));
 		// The sun or the moon in it.
 		float open_ = (1.0 - all_white) * smoothstep(0.0, 0.4, thick);
-		if (night > 0.01) { glow += sea_glitter(world.xz, n, to_eye, far, lively, wave_time) * open_ * night; }
-		if (night < 0.99) { glow += sea_sun_path(world.xz, big, tilt, to_eye, far, dot_, lively, wave_time) * open_ * (1.0 - night) * (1.0 - smoothstep(0.10, 0.60, rain_amount)); }
+		if (night > 0.01) { glow += sea_glitter(world.xz, n, to_eye, far, lively, wave_time) * open_ * night * (1.0 - still); }
+		if (night < 0.99) { glow += sea_sun_path(world.xz, big, tilt, to_eye, far, dot_, lively, wave_time) * open_ * (1.0 - night) * (1.0 - smoothstep(0.10, 0.60, rain_amount)) * (1.0 - still); }
 		// A wave with the light behind it is thin at the top and lets it through.
 		float thin = smoothstep(0.35, 1.0, raised * 0.16 + chop * 1.1) * (1.0 - 0.75 * smoothstep(3.0, 9.0, raised)) * pow(clamp(dot(-to_eye.xz, sea_sky[0].xz) * 0.8 + 0.35, 0.0, 1.0), 2.0) * (1.0 - n.y * 0.6);
 		glow += shallow.rgb * sea_sky[1].rgb * thin * 0.55 * (1.0 - all_white);
@@ -294,8 +297,18 @@ void fragment() {
 		glow += mix(sea_sky[1].rgb, vec3(0.75, 0.88, 1.0), 0.55) * all_white * lit * night * 0.50;
 		glow += season_glitter(world.xz, wave_time, (1.0 - smoothstep(0.45, 0.92, murk)) * near_ * smoothstep(0.55, 1.0, daylight) * (1.0 - edge), far);
 		glow += lantern_glints(world, CAMERA_POSITION_WORLD, n, wave_time);
+		float mirror_ = 0.0;
+		if (still > 0.0) {
+			// It mirrors the sky: by night nearly all of it, by day what isn't right below us.
+			mirror_ = still * (1.0 - all_white) * smoothstep(0.0, 0.6, thick) * mix(mix(0.10, 0.94, pow(1.0 - facing, 1.6)), mix(0.86, 1.0, 1.0 - facing), night);
+			float dark = calm_dark(world.xz, to_eye) * night;
+			ALBEDO *= 1.0 - mirror_;
+			float sun = max(dot(back, sea_sky[0].xyz), 0.0) * (1.0 - night);
+			glow = mix(glow, sea_sky_at(back) * (1.0 - 0.42 * dark), mirror_) + calm_glim(world.xz, to_eye, dot_) * still * night;
+			glow += sea_sky[1].rgb * sea_sky[0].w * still * open_ * (0.85 * pow(sun, 700.0) + 0.16 * pow(sun, 24.0));
+		}
 		EMISSION = glow;
-		ALPHA = clamp(mix(0.28, 0.97, murk) + max(edge, all_white) + glass, 0.0, 1.0);
+		ALPHA = clamp(mix(0.28, 0.97, murk) + max(edge, all_white) + glass + mirror_, 0.0, 1.0);
 	}
 	// The very last row of the sea is seen edge-on, and there a dot can run off to infinity. The glow
 	// would make a white ball of it, for one frame.

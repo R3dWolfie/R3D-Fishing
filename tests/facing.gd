@@ -27,6 +27,10 @@ func _ready() -> void:
 		n += dressed("cat", {Wardrobe.CLOTHES[id].slot: [id, 3]})
 	for one: Array in BalloonModel.shapes():
 		n += look(one[0], one[1])
+	for title: String in DawnBoatModel.shapes():
+		n += look(title, DawnBoatModel.shapes()[title])
+	for shape: ArrayMesh in DawnView.gull() + [DawnView.small_fish(), DawnBoatModel.hat([]).mesh]:
+		n += look("a gull, a small fish, a straw hat", shape)
 	# Fish, corals and stones, which aren't drawn without a screen. Sea grass and kelp are
 	# left out: their leaves all look up on purpose, to catch the light.
 	for i in FishDB.LIST.size():

@@ -100,6 +100,7 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 	who.world.outings.paws(who, want, sure)
 	who.world.aloft.paws(who, want, sure)
 	who.world.together.paws(self, who, want, sure)
+	who.world.dawn.paws(self, who, want, sure)
 	_place_arms(delta, want, sure)
 
 

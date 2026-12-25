@@ -339,6 +339,8 @@ func _play() -> void:
 	if _play_tab == "Singleplayer":
 		for slot in [1, 2, 3]:
 			_world_card(col, slot)
+		if float(Save.tally.get("dawn", 0)) > 0.0:
+			col.add_child(_wide("See the beginning again", func() -> void: get_parent().world.dawn.see_again(), Color("a08a78")))
 	else:
 		_multiplayer(col)
 

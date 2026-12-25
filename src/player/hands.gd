@@ -137,6 +137,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _race_hands(delta):
 		return
+	if player.world.dawn.hands(self):                 # in the small boat, on the beach afterwards
+		return
 	if player.world.outings.first(self, delta):       # both paws on a snowball, a tray or a rope
 		return
 	if player.world.stars.hands(self, delta):         # looking through a telescope

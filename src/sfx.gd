@@ -5,7 +5,7 @@ const NAMES := ["kitchen_sizzle", "kitchen_bubble", "kitchen_chop", "kitchen_fli
 	+ ["snow_pick", "snow_roll", "snow_pat", "snow_puff", "snow_bump", "snow_slide", "sauna_hiss", "sauna_wood", "zip_whirr", "zip_click", "balloon_burn", "balloon_vent", "balloon_creak", "balloon_poof", "star_join", "little_chirp", "little_purr", "little_yum", "little_bucket", "deed", "deed_crack"]
 
 ## What to write down for people who turned captions on.
-const CAPTIONS := {"pier_bell": "a bell rings on a pier", "rod_bell": "the bell on a rod holder jingles", "duck_talk": "a duck murmurs", "otter_chirp": "an otter chirps", "bee_hum": "bees hum softly", "manta_call": "a manta calls softly", "walnut_wood": "the wooden hull creaks", "walnut_bell": "the dock bell rings", "bite": "a fish bites", "creak": "the line strains", "snap": "the line snaps", "song": Lurker.NAME + " sings", "roar": "something roars", "chomp": "jaws snap shut", "treefall": "a tree falls", "gasp": "a deep breath", "door": "a door moves", "knock": "someone knocks on a door", "smoker_mutter": "a smoker mutters like a kettle", "shell_chime": "a shell opens", "echo_hum": "the echo shell hums", "hazel_burst": "a small ship rushes ahead", "pot_burp": "the scrap pot burps", "spring_murmur": "warm water bubbles", "gulp": "a breath from the bubbles", "cafe_bell": "a counter bell rings", "market_bell": "a small boat bell rings", "reef_creak": "the glass creaks softly", "reef_whoosh": "water rushes through a chute", "night_bloom": "a slow firework opens", "night_hush": "something small pulls in its head", "night_reply": "the squid chirp back", "tear": "paper tears", "unwrap": "a present pops open", "rattle": "something rattles in a box", "crumpet_hum1": "something old hums far away", "crumpet_hum2": "it hums on", "crumpet_yawn": "a very big yawn", "crumpet_sneeze": "a very big sneeze", "crumpet_snore": "Crumpet snores", "show_clap": "people clap", "show_clap_few": "somebody claps", "show_curtain": "a curtain moves", "balloon_burn": "a flame whooshes overhead", "balloon_poof": "a sandbag lands softly", "little_chirp": "a small chirp", "little_purr": "a small purr", "little_bucket": "something splashes in a bucket"}
+const CAPTIONS := {"pier_bell": "a bell rings on a pier", "rod_bell": "the bell on a rod holder jingles", "duck_talk": "a duck murmurs", "otter_chirp": "an otter chirps", "bee_hum": "bees hum softly", "manta_call": "a manta calls softly", "walnut_wood": "the wooden hull creaks", "walnut_bell": "the dock bell rings", "bite": "a fish bites", "creak": "the line strains", "snap": "the line snaps", "song": Lurker.NAME + " sings", "roar": "something roars", "chomp": "jaws snap shut", "treefall": "a tree falls", "gasp": "a deep breath", "door": "a door moves", "knock": "someone knocks on a door", "smoker_mutter": "a smoker mutters like a kettle", "shell_chime": "a shell opens", "echo_hum": "the echo shell hums", "hazel_burst": "a small ship rushes ahead", "pot_burp": "the scrap pot burps", "spring_murmur": "warm water bubbles", "gulp": "a breath from the bubbles", "cafe_bell": "a counter bell rings", "market_bell": "a small boat bell rings", "reef_creak": "the glass creaks softly", "reef_whoosh": "water rushes through a chute", "night_bloom": "a slow firework opens", "night_hush": "something small pulls in its head", "night_reply": "the squid chirp back", "tear": "paper tears", "unwrap": "a present pops open", "rattle": "something rattles in a box", "crumpet_hum1": "something old hums far away", "crumpet_hum2": "it hums on", "crumpet_yawn": "a very big yawn", "crumpet_sneeze": "a very big sneeze", "crumpet_snore": "Crumpet snores", "show_clap": "people clap", "show_clap_few": "somebody claps", "show_curtain": "a curtain moves", "balloon_burn": "a flame whooshes overhead", "balloon_poof": "a sandbag lands softly", "little_chirp": "a small chirp", "little_purr": "a small purr", "little_bucket": "something splashes in a bucket", "dawn_flap": "the sail falls slack", "dawn_rush": "many small fish dart off", "dawn_out": "the lamp goes out", "dawn_low": "a deep, warm hum", "dawn_gulls": "gulls"}
 
 signal captioned(text: String)
 
@@ -26,7 +26,7 @@ func _ready() -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
-	for n: String in NAMES:
+	for n: String in NAMES + DawnView.SOUNDS:
 		_streams[n] = load("res://assets/sounds/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
@@ -89,7 +89,7 @@ func play_at(sound: String, at: Vector3, db := 0.0, pitch := 1.0, reach := 40.0)
 ## Called every frame: how deep the listener is, and how scared they should be.
 func ambience(depth: float, fear: float, delta: float) -> void:
 	var k := 1.0 - exp(-4.0 * delta)
-	_waves.volume_db = lerpf(_waves.volume_db, -60.0 if depth > 0.0 else -19.0 - 17.0 * Great.calm, k)
+	_waves.volume_db = lerpf(_waves.volume_db, -60.0 if depth > 0.0 else -19.0 - 17.0 * Great.calm - 30.0 * CalmPatch.near, k)
 	_deep.volume_db = lerpf(_deep.volume_db, lerpf(-20.0, -9.0, clampf(depth / 45.0, 0.0, 1.0)) if depth > 0.0 else -60.0, k)
 	_heart.volume_db = lerpf(_heart.volume_db, lerpf(-40.0, -5.0, fear) if fear > 0.02 else -60.0, k)
 

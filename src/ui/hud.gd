@@ -321,7 +321,7 @@ func drop_tip(text: String) -> void:
 
 func free_for_tip() -> bool:
 	var me := world.me
-	return _note_left <= 0.0 and panels.kind.is_empty() and not Controls.menu_open and me != null and not me.frozen and me.angler.state != Angler.State.FIGHT and me.line != Player.Line.BITE
+	return _note_left <= 0.0 and not world.dawn.bare and panels.kind.is_empty() and not Controls.menu_open and me != null and not me.frozen and me.angler.state != Angler.State.FIGHT and me.line != Player.Line.BITE
 
 
 func feed(text: String, color := UiKit.FOAM) -> void:
@@ -355,7 +355,9 @@ func _on_caught(species: int, weight: float) -> void:
 	var best := weight > float(Save.log_book.get(str(species), {}).get("best", 0.0))
 	var first := Save.add_fish(species, weight, world.shoal.clean_catch)
 	Sfx.play("jingle", -4.0, 1.12 if first else 1.0)
-	LandedFish.hold_up(world.me, species, weight, LandedFish.is_special(species, first, best))
+	LandedFish.hold_up(world.me, species, weight, LandedFish.is_special(species, first, best) and not world.dawn.bare)
+	if world.dawn.bare:
+		return
 	_show_card(species, weight, first, int(Save.bag.back().value))
 
 
@@ -493,6 +495,7 @@ func _process(delta: float) -> void:
 	if not Rules.on("scary"):
 		fear *= 0.4
 	Sfx.ambience(me.depth, fear, delta)
+	world.dawn.tidy_screen(self)
 
 
 ## Hints start under the crosshair and grow down. Under water the air gauge is in the way
@@ -515,6 +518,10 @@ func _prompts() -> void:
 	_side.text = ""
 	_build_hint.text = ""
 	if panels.kind or Controls.menu_open or me.frozen:
+		return
+	if world.dawn.bare:                  # no windows there, only what our paws can do
+		_prompt.text = Controls.say(me.hands.prompt)
+		_make_room(false)
 		return
 	if Controls.tapped("log"):
 		panels.open("pack")

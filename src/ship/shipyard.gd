@@ -180,6 +180,8 @@ func order(id: int, action: String, data := {}) -> void:
 	if id == GreatRide.ID:
 		world.great.ride.ask(action)
 		return
+	if id == DawnBoat.ID:                    # nobody gets out of that one
+		return
 	if id > Crumpet.ID:                      # and so do they
 		world.little.ride(id - LittleRide.FIRST, "off" if action == "leave" else action)
 		return
@@ -478,7 +480,7 @@ func _new_helm(ship: Ship) -> void:
 
 
 func _clear_seat(ship: Ship, peer: int) -> void:
-	if ship is Crumpet or ship is LittleRide or ship is GreatRide:
+	if ship is Crumpet or ship is LittleRide or ship is GreatRide or ship is DawnBoat:
 		return
 	var seat := ship.rider(peer)
 	if seat < 0:
