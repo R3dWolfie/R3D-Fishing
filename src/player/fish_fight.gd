@@ -23,6 +23,7 @@ var snapped := false
 var clean := true
 var passes := 0
 var drag := START_DRAG
+const LITTLE := 0.8              # up to here a fish is no trouble at the net
 var power := 1.0
 var mode := 1
 var help := 0                    # friends holding on to us

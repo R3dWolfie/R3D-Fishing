@@ -435,7 +435,8 @@ func _fight(delta: float) -> void:
 		_net_sent = 0.35
 		_shoal().request_net.rpc_id(1, fish, fight.passes, Save.gear_level("net"))
 	_last_scoop -= delta
-	if can_scoop() and _last_scoop <= 0.0 and (click or Controls.tapped("interact") or fight.mode == 0 and reeling):
+	# A little one goes into the net by itself while you reel, only a big one wants a click of its own.
+	if can_scoop() and _last_scoop <= 0.0 and (click or Controls.tapped("interact") or (fight.mode == 0 or fight.power < FishFight.LITTLE) and reeling):
 		_last_scoop = 0.28
 		_shoal().request_land.rpc_id(1, fish, Save.gear_level("net"))
 

@@ -17,7 +17,8 @@ const TABS := {"Structure": "House", "Home": "Home", "Deck": "Home", "Garden": "
 const COLUMNS := 6
 const SIDE := 69.0
 const MANY := 10
-const FROM := {"fibre": " (from grass)", "plank": " (from wood, at a workbench)", "rope": " (from fibre)"}
+const FROM := {"fibre": "from dry grass", "plank": "from wood, at a workbench", "rope": "from fibre", "glass": "from sand, in a kiln", "copper": "from copper ore, in a kiln",
+	"copper_ore": "from the sea floor, with a pickaxe", "sand": "from the sea floor", "gear": "from copper, at a workbench", "crystal": "in caves and deep water"}
 const AT_ONCE := 14              # pictures drawn in one frame, the rest follow
 
 static var group := "All"
@@ -80,6 +81,8 @@ func _build() -> void:
 	list.add_child(grid)
 	var words := search.strip_edges().to_lower()
 	var some := all.filter(func(one: Dictionary) -> bool: return (words.is_empty() and (group == "All" or one.group == group)) or not words.is_empty() and (one.name as String).to_lower().contains(words))
+	if words and some.is_empty():
+		some = _elsewhere(words)
 	for one: Dictionary in _in_order(some):
 		grid.add_child(_button(one))
 	if some.is_empty():
@@ -121,6 +124,19 @@ func entries() -> Array:
 	return out
 
 
+## What somebody looks for and can't make here: where it is made.
+func _elsewhere(words: String) -> Array:
+	var out: Array = []
+	var seen := {}
+	for r: Dictionary in Items.RECIPES:
+		if r.at == station or seen.has(r.gives) or not Items.name_of(r.gives).to_lower().contains(words) or not Topics.recipe(world, r.gives):
+			continue
+		seen[r.gives] = true
+		var idea := Ideas.for_recipe(r.gives)
+		out.append({"id": r.gives, "recipe": -1, "name": Items.name_of(r.gives), "cost": r.cost, "n": int(r.get("count", 1)), "group": "Tools", "locked": "Made at: %s" % Pieces.LIST.get(r.at, {}).get("name", "your pack") if Ideas.has(idea) else Ideas.price_text(idea), "idea": idea if not Ideas.has(idea) else "", "can": 0})
+	return out
+
+
 func _possible(cost: Dictionary) -> int:
 	if Rules.on("free_building"):
 		return 99
@@ -134,6 +150,10 @@ func _possible(cost: Dictionary) -> int:
 func _in_order(some: Array) -> Array:
 	var fresh := func(one: Dictionary) -> bool: return not one.locked and (one.id in panels._fresh_made or PieceItems.kind_of(one.id) in panels._fresh)
 	var out: Array = some.filter(fresh)
+	if some.size() <= COLUMNS * 3:
+		# All of it shows at once: then everything keeps its place, and nobody clicks what has just moved there.
+		out = some.filter(func(one: Dictionary) -> bool: return not one.locked)
+		return out + some.filter(func(one: Dictionary) -> bool: return one.locked)
 	for pass_: Callable in [func(one: Dictionary) -> bool: return one.id == "plank" and (one.can > 0 or station == "workbench"), func(one: Dictionary) -> bool: return one.can > 0, func(one: Dictionary) -> bool: return not one.locked, func(_one: Dictionary) -> bool: return true]:
 		for one: Dictionary in some:
 			if one not in out and pass_.call(one):
@@ -248,7 +268,7 @@ func _point(one: Dictionary) -> void:
 		costs.add_theme_constant_override("v_separation", 0)
 		words.add_child(costs)
 		panels._costs(costs, one.cost, 24.0)
-	panels._tell(_about(one))
+	panels._tell("Still missing: " + missing(one.cost) if not one.locked and one.can <= 0 and not missing(one.cost).is_empty() else _about(one))
 
 
 func _about(one: Dictionary) -> String:
@@ -300,7 +320,8 @@ func missing(cost: Dictionary) -> String:
 	for item: String in cost:
 		var have := Honey.count(item, Save.count) + Honey.count(item, func(k: String) -> int: return int(_stock.get(k, 0)))
 		if have < int(cost[item]):
-			out.append("%d %s%s" % [int(cost[item]) - have, Items.name_of(item).to_lower(), FROM.get(item, "")])
+			var from: String = FROM.get(item, "") if out.size() < 2 else ""      # three of these would be a letter
+			out.append("%d %s%s" % [int(cost[item]) - have, Items.name_of(item).to_lower(), " (%s)" % from if from else ""])
 	return ", ".join(out)
 
 

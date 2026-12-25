@@ -30,7 +30,7 @@ const NEW := {
 	"bubbles": {"name": "Bubble pot", "detail": "Divers close by can breathe", "cost": {"copper": 5, "glass": 2, "gear": 1}},
 }
 const IDEAS := {
-	"hazelnut": {"name": "Hazelnut", "about": "A quick little submarine for one, and a friend can hold on", "price": 95, "branch": "Sea", "card": Vector2i(1, 2), "pieces": [HazelDock.KIND], "tip": "Build a Hazel branch on the water beside the pier, then look at it"},
+	"hazelnut": {"name": "Hazelnut submarine", "about": "A quick little submarine for one, and a friend can hold on", "price": 95, "branch": "Sea", "card": Vector2i(1, 2), "pieces": [HazelDock.KIND], "tip": "Build a Hazel branch on the water beside the pier, then look at it"},
 	"sub_fittings": {"name": "Submarine fittings", "about": "A spark jar, maple twirl, echo shell, moss slippers and bubble pot", "price": 180, "needs": "hazelnut", "branch": "Sea", "card": Vector2i(2, 2), "recipes": ["fit_jar", "fit_whirl", "fit_echo", "fit_moss", "fit_bubbles"], "tip": "Make them at a workbench. Take one in hand and look at a submarine in its dock"},
 }
 ## Other warm places can add themselves: each is called with a point and answers 0 to 1.

@@ -75,14 +75,7 @@ static func dress(parent: Node3D) -> Dictionary:
 	ribbons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bunting := WalnutModel.mesh(parent, null, Scenery.moving(Scenery.Motion.CLOTH))
 	bunting.visible = false
-	var label := Label3D.new()
-	label.position = Vector3(0, 0.40, 1.715)
-	label.font_size = 52
-	label.pixel_size = 0.0036
-	label.outline_size = 14
-	label.outline_modulate = Color("5a3d30")
-	label.modulate = CREAM
-	parent.add_child(label)
+	var label := RaceLooks.name_board(parent, Transform3D(Basis.IDENTITY, Vector3(0, 0.40, 1.735)), Vector2(0.70, 0.20), 0.10, 44)
 	var dial := Node3D.new()
 	dial.transform = Transform3D(Basis(Vector3.RIGHT, 0.42), DIAL)
 	parent.add_child(dial)
@@ -101,7 +94,7 @@ static func dress(parent: Node3D) -> Dictionary:
 		number.modulate = Color("5a3d30")
 		number.double_sided = false
 		var a := TAU * i / 6.0
-		number.transform = Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -PI / 2), Vector3(sin(a), 0.045, -cos(a)) * Vector3(0.125, 1, 0.125))
+		number.transform = Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -PI / 2), Vector3(sin(a), 0.006, -cos(a)) * Vector3(0.125, 1, 0.125))
 		card.add_child(number)
 	var scope := StarScope.on_rim(parent)
 	var needle := WalnutModel.mesh(dial, WalnutModel._make("balloon_needle", _needle))
@@ -329,10 +322,6 @@ static func _basket(k: MeshKit) -> void:
 		var d := Vector3(sin(a), 0, -cos(a))
 		s.limb(d * (RIM_R + 0.05) + Vector3.UP * 0.74, d * (RIM_R + 0.23) + Vector3.UP * 0.765, 0.018, 0.014, BARK, false, 7)
 		s.ball(d * (RIM_R + 0.23) + Vector3.UP * 0.765, Vector3.ONE * 0.014, BARK, Basis.IDENTITY, 5)
-	# Where the name is.
-	s.box(Vector3(0, 0.40, 1.660), Vector3(0.80, 0.24, 0.03), BARK.lightened(0.08))
-	for x: float in [-0.40, 0.40]:
-		s.ball(Vector3(x, 0.40, 1.660), Vector3(0.07, 0.12, 0.02), BARK.lightened(0.08), Basis.IDENTITY, 7)
 	DeepLooks.join(k, s)
 
 

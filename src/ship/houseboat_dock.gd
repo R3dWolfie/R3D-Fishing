@@ -17,7 +17,7 @@ const BUOY := Color("dd6a58")
 const CREAM := Color("f8ecd2")
 
 const IDEAS := {
-	"houseboat": {"name": "Willow", "about": "A slow houseboat for six, with rooms you build on its deck", "price": 420, "needs": "acorn", "branch": "Sea", "card": Vector2i(3, 0), "pieces": ["houseboat_dock"]},
+	"houseboat": {"name": "Willow houseboat", "about": "A slow houseboat for six, with rooms you build on its deck", "price": 420, "needs": "acorn", "branch": "Sea", "card": Vector2i(3, 0), "pieces": ["houseboat_dock"]},
 }
 const PIECES := {
 	"houseboat_dock": {"name": "Houseboat dock", "tab": "Docks", "slot": "volume", "cost": {"plank": 24, "rope": 8, "stone": 6},

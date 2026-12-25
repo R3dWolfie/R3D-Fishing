@@ -80,13 +80,7 @@ static func dress(parent: Node3D) -> Dictionary:
 	var flame := mesh(parent, _make("wick", func(k: MeshKit) -> void:
 		k.blob(LAMP, Vector3(0.091, 0.103, 0.091), MeshKit.glow(GOLD), 4, 8)))
 	flame.visible = false
-	var label := Label3D.new()
-	label.position = Vector3(0, 0.43, 0.98)
-	label.font_size = 44
-	label.pixel_size = 0.0039
-	label.outline_size = 4
-	label.modulate = LINEN
-	parent.add_child(label)
+	var label := RaceLooks.name_board(parent, Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(0, 0.07, 1.165)), Vector2(0.74, 0.19), 0.10, 44)
 	return {"fixed": fixed, "shell": shell, "glass": glass, "fins": fins, "wick": flame, "label": label, "scuffs": scratches}
 
 

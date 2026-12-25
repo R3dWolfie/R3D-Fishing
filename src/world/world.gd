@@ -1148,11 +1148,14 @@ func _set_ideas(known: Array, bought := "", buyer := 0) -> void:
 		Sfx.play("jingle", -6.0)
 		Chat.heard.emit(0, "", line)
 		idea_message.emit(line)
-		# What to do first with it, for whoever bought it.
-		var tip: String = Ideas.LIST[bought].get("tip", "")
-		if tip and buyer == Net.my_id():
-			Chat.heard.emit(0, "", tip)
-			idea_message.emit(tip)
+		# Whoever bought it has the first one right away, and hears what to do with it.
+		if buyer == Net.my_id():
+			var along := Ideas.comes_along(bought)
+			Save.give(along)
+			var tip: String = Ideas.LIST[bought].get("tip", "")
+			var got := "In your pack: %s" % Items.list_text(along)
+			Chat.heard.emit(0, "", got + (". " + tip if tip else ""))
+			idea_message.emit(got + (". " + tip if tip else ""))
 
 
 @rpc("authority", "reliable", "call_local")

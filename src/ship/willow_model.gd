@@ -64,13 +64,7 @@ static func dress(parent: Node3D) -> Dictionary:
 	var flame := WalnutModel.mesh(parent, WalnutModel._make("willow_wick", func(k: MeshKit) -> void:
 		k.blob(LAMP, Vector3(0.085, 0.10, 0.085), MeshKit.glow(WalnutModel.GOLD), 4, 8)))
 	flame.visible = false
-	var label := Label3D.new()
-	label.position = Vector3(0, 0.98, 4.53)
-	label.font_size = 52
-	label.pixel_size = 0.0040
-	label.outline_size = 4
-	label.modulate = CREAM
-	parent.add_child(label)
+	var label := RaceLooks.name_board(parent, Transform3D(Basis(Vector3.RIGHT, -0.565), Vector3(0, 0.793, 4.621) + Vector3(0, 0.535, 0.845) * 0.045), Vector2(1.06, 0.21), 0.06, 54)          # flat on the lowest board but one of the wheel's cover
 	var smoke := _smoke()
 	smoke.position = SMOKE
 	parent.add_child(smoke)
@@ -371,10 +365,6 @@ static func _stern(k: MeshKit) -> void:
 	for s: float in [-1.0, 1.0]:
 		k.rod(Vector3(s * 0.92, PADDLE.y, PADDLE.z), Vector3(s * 0.84, PADDLE.y, PADDLE.z), 0.10, 0.10, 8, IRON)
 		k.rod(Vector3(s * 0.9, PADDLE.y, PADDLE.z), Vector3(s * 0.9, 0.62, LONG * 0.93), 0.05, 0.05, 6, DARK, false)
-	# The name board on the back of the cover.
-	k.blob(Vector3(0, 0.98, 4.48), Vector3(0.64, 0.17, 0.06), DARK, 5, 14)
-	for s: float in [-1.0, 1.0]:
-		k.blob(Vector3(0.56 * s, 0.98, 4.52), Vector3.ONE * 0.03, BRASS, 3, 6)
 
 
 ## Fat cream fenders on ropes, banded in the trim colour.

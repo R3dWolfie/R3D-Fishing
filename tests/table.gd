@@ -1559,7 +1559,7 @@ func _guest_evenings(address: String) -> void:
 	party._answer.rpc_id(1, true)
 	await wait(0.8)
 	await _look_at_sign()
-	check(party.shown.stage == "booked" and _words().contains("Aunt Ottilie's birthday") and _words().contains("Still missing"), "and it stays a yes (%s)" % _words())
+	check(party.shown.stage == "booked" and _words().contains("The party") and _words().contains("still needs"), "and it stays a yes (%s)" % _words())
 	_signal("booked")
 	await _await_signal("on", 40.0)
 	var many := _read_signal("on").to_int()

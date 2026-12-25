@@ -6,7 +6,7 @@ extends RefCounted
 const SIZE := 9
 ## Picked up by the armful and seldom used from the paw. It stays in the pack until you drag it here:
 ## after a morning on the beach it had filled every place, and the next tool threw out your dinner.
-const STUFF := ["wood", "fibre", "weed", "kelp", "spoiled_fish", "sapling_palm", "sapling_pine"]
+const STUFF := ["wood", "fibre", "weed", "kelp", "spoiled_fish", "sapling_palm", "sapling_pine", "egg"] + Items.FLOWERS
 
 static var _lent := []             # planks and the like, held up for a moment: [place, what was there, item]
 

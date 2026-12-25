@@ -748,7 +748,7 @@ func creak() -> void:
 
 
 func look_finished() -> void:
-	_model.label.text = title
+	RaceLooks.write_name(_model.label, title)
 	_model.scuffs.visible = scuffed and berth != Berth.BUILDING
 	var dye := Color(1, 1, 1, 0)
 	if paint >= 0:

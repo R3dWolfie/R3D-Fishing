@@ -228,5 +228,5 @@ static func pole(height: float) -> ArrayMesh:
 ## The little card pinned to the notice board.
 static func note_card() -> ArrayMesh:
 	return model("note", func(k: MeshKit) -> void:
-		k.blob(Vector3.ZERO, Vector3(0.36, 0.2, 0.02), Color("fff3d6"), 4, 12)
+		RaceLooks.oval(k, Vector2.ZERO, Vector2(0.36, 0.2), -0.012, 0.012, Color("fff3d6"))
 		k.blob(Vector3(0, 0.17, 0.02), Vector3.ONE * 0.035, Color("e86a6a"), 3, 6))

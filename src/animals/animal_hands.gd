@@ -135,9 +135,9 @@ static func keys(item: String) -> String:
 	if item == BeeWear.FOLDED:
 		return BeeWear.keys(item)
 	if item == AnimalHome.BASKET:
-		return "LMB  Open at an animal home"
+		return "For an animal home"
 	if item == "smoke_pot":
-		return "LMB  Calm a hive"
+		return "Calms a beehive"
 	return ""
 
 

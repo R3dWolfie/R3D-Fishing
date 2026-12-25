@@ -63,13 +63,7 @@ static func dress(parent: Node3D) -> Dictionary:
 	var flame := WalnutModel.mesh(parent, WalnutModel._make("acorn_wick", func(k: MeshKit) -> void:
 		k.blob(LAMP, Vector3(0.085, 0.10, 0.085), MeshKit.glow(WalnutModel.GOLD), 4, 8)))
 	flame.visible = false
-	var label := Label3D.new()
-	label.position = Vector3(0, 0.36, 1.875)
-	label.font_size = 44
-	label.pixel_size = 0.0036
-	label.outline_size = 4
-	label.modulate = CREAM
-	parent.add_child(label)
+	var label := RaceLooks.name_board(parent, Transform3D(Basis.IDENTITY, Vector3(0, 0.36, 1.885)), Vector2(0.80, 0.19), 0.10, 44)
 	return {"fixed": fixed, "shell": shell, "paint": [band, sail], "glass": null, "fins": [], "wick": flame,
 		"label": label, "scuffs": scratches, "sail": sail, "flag": flag}
 
@@ -279,10 +273,6 @@ static func _cap(k: MeshKit) -> void:
 			k.rod(_hull(CAP_AT - 0.035, j / 9.0, side, 0.045), _hull(CAP_AT - 0.035, (j + 1) / 9.0, side, 0.045), 0.062, 0.062, 6, CAP.lightened(0.20 if j % 2 else 0.14), false)
 	k.blob(Vector3(0, 0.60, 1.43), Vector3(0.54, 0.20, 0.13), CAP.lightened(0.17), 6, 13)
 	k.blob(Vector3(0, 0.62, 1.345), Vector3(0.36, 0.13, 0.075), _cushion if _cushion.a > 0.0 else DOTS, 5, 11)
-	# A board for the name.
-	k.blob(Vector3(0, 0.36, 1.795), Vector3(0.47, 0.135, 0.062), TWIG, 5, 14)
-	for s: float in [-1.0, 1.0]:
-		k.blob(Vector3(0.41 * s, 0.36, 1.83), Vector3(0.028, 0.028, 0.028), BRASS, 3, 6)
 	# The stem: over the cap, down behind as the rudder.
 	var stem := [Vector3(0.0, 0.84, 1.26), Vector3(0.0, 0.90, 1.46), Vector3(0.0, 0.94, 1.66), Vector3(0.0, 1.04, 1.82), Vector3(0.0, 1.19, 1.86), Vector3(0.0, 1.28, 1.78)]
 	for i in stem.size() - 1:

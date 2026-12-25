@@ -202,7 +202,7 @@ func keys(p: Player) -> String:
 		if line:
 			return line
 	if p.held == "item" and p.held_item in Items.FLOWERS and CoupleThings.flowers_in_pack() >= CoupleThings.BUNCH:
-		return "LMB  Plant in loose earth    RMB  Tie a bouquet"
+		return "Goes in the earth of a planter    RMB  Tie a bouquet"
 	return ""
 
 

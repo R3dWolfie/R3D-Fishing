@@ -437,7 +437,7 @@ func _draw() -> void:
 		lines.append("Waiting for the first catch")
 	lines.append("Sunset prizes" if showing == recent else about_fish(world, showing))
 	words.text = "\n".join(lines)
-	RaceLooks.fit_lines(words, 1.81, 33)
+	RaceLooks.fit_lines(words, 1.74, 31)
 
 
 func _process(delta: float) -> void:

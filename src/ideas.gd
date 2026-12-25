@@ -12,11 +12,11 @@ static var LIST := {
 	"tide_sparks": {"name": "Tide wheels", "about": "Sparks from the tide, and a jar for the whole night", "price": 490, "needs": "first_sparks", "branch": "Power", "card": Vector2i(1, 1), "pieces": ["tide_wheel", "granny_jar"], "tip": "Tide wheels go on the sea floor by your rooms. Deeper is better"},
 	"wallpaper": {"name": "Wallpaper", "price": 35, "branch": "Home", "card": Vector2i(0, 1), "pieces": RoomFurniture.LOCKED, "recipes": ["paper_roller", "paper_roll"]},
 	"windows": {"name": "Windows", "price": 15, "branch": "Home", "card": Vector2i(0, 0), "pieces": ["window", "round_window", "glass_wall", "skylight"]},
-	"pods": {"name": "Rooms under water", "about": "Dry pods of glass, with a way in and out", "price": 60, "needs": "windows", "branch": "Under water", "card": Vector2i(0, 0), "pieces": ["pod", ReefHome.DOOR, ReefHome.CHUTE], "tip": "Aim your hammer at the water and place a pod. Swim in through its round door"},
+	"pods": {"name": "Rooms under water", "about": "Dry pods of glass, with a way in and out", "price": 60, "needs": "windows", "branch": "Under water", "card": Vector2i(0, 0), "pieces": ["pod", ReefHome.DOOR, ReefHome.CHUTE], "tip": "Place the pod in the water. Swim in through its round door"},
 	"aquariums": {"name": "Aquariums", "price": 45, "needs": "windows", "branch": "Home", "card": Vector2i(1, 1), "pieces": ["tank", "aquarium"]},
 	"crystal": {"name": "Crystal light", "price": 120, "needs": "windows", "branch": "Home", "card": Vector2i(1, 0), "pieces": ["crystal_lamp"]},
-	"acorn": {"name": "Acorn", "about": "A sailing boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
-	"walnut": {"name": "Walnut", "about": "A submarine for four, 60 m down and later deeper", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
+	"acorn": {"name": "Acorn boat", "about": "A sailing boat for four, out to the islands and far reefs", "price": 80, "branch": "Sea", "card": Vector2i(0, 0), "pieces": ["boat_dock"]},
+	"walnut": {"name": "Walnut submarine", "about": "A submarine for four, 60 m down and later deeper", "price": 360, "needs": "acorn", "branch": "Sea", "card": Vector2i(1, 0), "pieces": ["boathouse"]},
 	"races": {"name": "Boat races", "about": "Lay your own course with a bell and buoys", "price": 45, "branch": "Sea", "card": Vector2i(0, 2), "pieces": RacePieces.FLOATS},
 	"walnut_pool": {"name": "Submarine pool", "about": "The Walnut comes up inside your base", "price": 480, "needs": "walnut", "branch": "Sea", "card": Vector2i(2, 0), "pieces": ["walnut_pool"]},
 	"kitchen_craft": {"name": "Kitchen craft", "price": 120, "branch": "Home", "card": Vector2i(2, 1), "pieces": ["stove", "dinner_table"], "recipes": [Cookbook.PREP_PAN]},
@@ -103,6 +103,30 @@ static func first_cards(branch: String, asked: Array) -> Array:
 
 static func needs(id: String) -> String:
 	return LIST[id].get("needs", "")
+
+
+## What comes along for whoever buys an idea: the first thing it opens, so money always turns into
+## something you can hold. Mostly that's the first of its pieces, these know better.
+const ALONG := {"goggles_snorkel": {"dive_mask": 1, "snorkel": 1}, "sea_scooter": {"sea_scooter": 1}, "zip": {"piece:zip_post": 2}, "wallpaper": {"paper_roller": 1, "paper_roll": 6}}
+
+
+static func comes_along(id: String) -> Dictionary:
+	var out := {}
+	var pieces: Array = LIST[id].get("pieces", [])
+	if ALONG.has(id):
+		out = ALONG[id].duplicate()
+	elif not pieces.is_empty():
+		out[PieceItems.id(pieces[0])] = 1
+	elif not LIST[id].get("recipes", []).is_empty():
+		out[LIST[id].recipes[0]] = 1
+	for item: String in out.keys():
+		if PieceItems.is_one(item) and not (Controls.block() and PieceItems.fits(PieceItems.kind_of(item))):
+			var n: int = out[item]
+			out.erase(item)                     # with the classic keys no piece is a thing in the pack: what it costs instead
+			var cost := Pieces.cost_of(PieceItems.kind_of(item), 0)
+			for part: String in cost:
+				out[part] = int(out.get(part, 0)) + int(cost[part]) * n
+	return out
 
 
 static func price_text(id: String) -> String:

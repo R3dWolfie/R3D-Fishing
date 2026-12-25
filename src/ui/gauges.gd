@@ -79,9 +79,9 @@ func _draw() -> void:
 		DepthWords.draw_air(self, me, foot - high)
 
 	if not me.swimming and me.held == "rod" and not hud.world.stars.looking() and not (under and ship.in_cabin(ship.rider(me.id))) and not (ship != null and (ship.has_room() or ship is Balloon) and not me.can_fish_aboard()):
-		var deep := "Hook %d m" % roundi(a.set_depth)
+		var deep := "Hook %d of %d m" % [roundi(a.set_depth), roundi(a.max_depth())]          # so many your line can do
 		if a.state == Angler.State.WAIT:
-			deep = "Hook %d / %d m" % [roundi((a.pool.y if a.pool != null else 0.0) - me.hook.y), roundi(a.set_depth)]
+			deep = "Hook %d of %d m" % [roundi((a.pool.y if a.pool != null else 0.0) - me.hook.y), roundi(a.max_depth())]
 		elif a.state == Angler.State.FIGHT:
 			deep = "%d m out" % roundi(a.line_out)
 		_text(Vector2(size.x - 328, low - 30), deep, 28, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
@@ -155,22 +155,24 @@ func _compass(at: Vector2, me: Player) -> void:
 		var off := wrapf(me.yaw + i * PI / 4, -PI, PI)
 		if absf(off) < 1.1:
 			_text(at + Vector2(off / 1.1 * half - 20, 0), ["N", "ne", "E", "se", "S", "sw", "W", "nw"][i], 24 if i % 2 == 0 else 16, Color(UiKit.FOAM, 1.0 - absf(off) / 1.3), HORIZONTAL_ALIGNMENT_CENTER, 40)
-	var marks := [[hud.world._spawn_point(me.id), UiKit.GOLD], [Scenery.LIGHTHOUSE, UiKit.alarm()]]
+	var marks := [[hud.world._spawn_point(me.id), UiKit.GOLD, "Home"], [Scenery.LIGHTHOUSE, UiKit.alarm(), "Lighthouse"]]
 	var ship: Ship = hud.world.shipyard.latest
 	if not is_instance_valid(ship):
 		ship = hud.world.shipyard.left_out(me)
 	if ship != null and ship.rider(me.id) < 0:
-		marks.append([ship.global_position, Color("f3c98d")])
+		marks.append([ship.global_position, Color("f3c98d"), ship.title])
 	if hud.world.deeds.is_done("fish") and not hud.world.deeds.is_done("sell") and Settings.now.tips:
-		marks.append([Scenery.SHOP, UiKit.FOAM])
+		marks.append([Scenery.SHOP, UiKit.FOAM, "Shop"])
 	var door := hud.world.base.reef.mark(me)
 	if door.is_finite():
-		marks.append([door, Color("7fe0c8")])          # home under the sea
+		marks.append([door, Color("7fe0c8"), "Home below"])          # home under the sea
 	if Save.crumpet.met and hud.world.shipyard.aboard(me.id) != hud.world.crumpet:
-		marks.append([hud.world.crumpet.global_position, Color("9fd06a")])
+		marks.append([hud.world.crumpet.global_position, Color("9fd06a"), "Crumpet"])
 	var quest := hud.world.isles.quests.tracked_at
 	if quest.is_finite():
-		marks.append([quest, Color("9ce9da")])
+		marks.append([quest, Color("9ce9da"), ""])
+	var ahead := 0.13                          # the one we look at says what it is
+	var word := ""
 	for m: Array in marks:
 		var to: Vector3 = m[0] - me.global_position
 		if Vector2(to.x, to.z).length() < (0.5 if m[0] == quest else 12.0):
@@ -179,6 +181,11 @@ func _compass(at: Vector2, me: Player) -> void:
 		var x := clampf(off / 1.1, -1.08, 1.08) * half
 		draw_rect(Rect2(at + Vector2(x - 7, 10), Vector2(14, 14)), UiKit.INK)
 		draw_rect(Rect2(at + Vector2(x - 4, 13), Vector2(8, 8)), m[1])
+		if absf(off) < ahead:
+			ahead = absf(off)
+			word = m[2]
+	if word:
+		_text(at + Vector2(-100, 46), word, 17, UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER, 200)
 	FriendView.compass(self, at, half, me)
 	hud.world.aloft.compass(self, at, half, me)
 

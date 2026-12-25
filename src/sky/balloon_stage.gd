@@ -13,7 +13,7 @@ const LOW := 1.35                  # how far the ground may lie below
 const LAND := 4.6                  # how far over it the balloon lets itself down from
 
 const IDEAS := {
-	"balloon": {"name": "Dandelion", "about": "A hot air balloon for four, to float over all the islands", "price": 540, "needs": "acorn", "branch": "Sea", "card": Vector2i(3, 1), "pieces": [KIND],
+	"balloon": {"name": "Dandelion balloon", "about": "A hot air balloon for four, to float over all the islands", "price": 540, "needs": "acorn", "branch": "Sea", "card": Vector2i(3, 1), "pieces": [KIND],
 		"tip": "Put a balloon stage on a beach or a deck with open sky, and build the Dandelion at its post"},
 }
 const PIECES := {

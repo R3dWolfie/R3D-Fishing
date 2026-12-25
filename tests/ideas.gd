@@ -65,6 +65,10 @@ func _buy() -> void:
 	check(world.buy_idea("pods") == "Buy Windows first" and Save.money == 500, "ideas need their parent first")
 	check(world.buy_idea("windows") == "" and Ideas.has("windows") and Save.money == 485, "buying Windows costs $15")
 	check(messages.has("%s had an idea: Windows" % Save.player_name), "the purchase is announced")
+	if Controls.block():
+		check(Save.count("piece:window") == 1, "and the first window is in the pack (%s)" % Save.pack)
+	else:
+		check(Save.count("glass") == 2 and Save.count("plank") == 2, "and what the first one costs comes along (%s)" % Save.pack)
 	check(world.buy_idea("pods") == "" and Ideas.has("pods") and Save.money == 425, "Windows opens the way to Rooms under water")
 	# The host has already accepted the first request by the time the stale one arrives.
 	Save.money -= 60
@@ -72,6 +76,16 @@ func _buy() -> void:
 	world._request_idea.rpc_id(1, "pods")
 	check(Ideas.bought.size() == 2 and Save.money == 425 and messages.has("That idea is already open"), "a second request for the same idea gets its money back")
 	check(world.buy_idea("flowers") == "" and world.buy_idea("sprinkler") == "" and Ideas.has("sprinkler"), "Flower garden opens the way to Sprinkler")
+
+
+## Nobody pays for an idea and goes home with nothing.
+func _along() -> void:
+	var bad: Array = []
+	for id: String in Ideas.LIST:
+		var along := Ideas.comes_along(id)
+		if along.is_empty() or not along.keys().all(func(item: String) -> bool: return Items.LIST.has(item) or Items.is_gear(item)):
+			bad.append([id, along])
+	check(bad.is_empty(), "every idea brings its first thing along %s" % [bad])
 
 
 func _rules_open() -> void:

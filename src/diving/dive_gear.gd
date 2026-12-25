@@ -60,7 +60,7 @@ const RECIPES := [
 	{"at": "workbench", "gives": "swim_ring", "cost": {"fibre": 5, "rope": 1}},
 ]
 const IDEAS := {
-	"goggles_snorkel": {"name": "Goggles and snorkel", "about": "See clearly under water and breathe at the top", "price": 35, "branch": "Gear", "card": Vector2i(0, 0), "recipes": ["dive_mask", "snorkel"]},
+	"goggles_snorkel": {"name": "Mask and snorkel", "about": "See clearly under water and breathe at the top", "price": 35, "branch": "Gear", "card": Vector2i(0, 0), "recipes": ["dive_mask", "snorkel"]},
 	"deep_walking": {"name": "Deep walking", "about": "Sink and walk the sea floor, and find your way back", "price": 95, "branch": "Gear", "card": Vector2i(1, 0), "recipes": ["weight_belt", "home_line", "dive_watch"]},
 	"little_lights": {"name": "Little lights", "about": "A lamp on your head and a suit that glows", "price": 70, "branch": "Gear", "card": Vector2i(2, 0), "recipes": ["head_lamp", "glow_suit"]},
 	"sea_scooter": {"name": "Sea scooter", "about": "A wind-up seahorse pulls you where you look", "price": 240, "branch": "Gear", "card": Vector2i(2, 1), "recipes": ["sea_scooter"], "pieces": ["scooter_stand"]},

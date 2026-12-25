@@ -424,7 +424,8 @@ func _stand() -> void:
 	await wait(0.2)
 	face(p.pos + Vector3.UP * 0.95)
 	await wait(0.15)
-	await tap("reel")
+	if not Controls.block():                    # there the click is for what the screen offers: taking them back
+		await tap("reel")
 	await wait(0.3)
 	check(Save.count("seed_potato") == 3 and not me().hands.prompt.contains("LMB  Put out"), "seeds don't go on the stand")
 	var mine := FarmStand.my_key()

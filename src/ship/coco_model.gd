@@ -160,15 +160,7 @@ static func dress(parent: Node3D) -> Dictionary:
 	porch.distance_fade_begin = 45.0
 	porch.distance_fade_length = 15.0
 	parent.add_child(porch)
-	var label := Label3D.new()
-	label.transform = _board() * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.058))
-	label.font_size = 72
-	label.pixel_size = 0.0046
-	label.outline_size = 0
-	label.modulate = DARK
-	label.width = 380.0
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	parent.add_child(label)
+	var label := RaceLooks.name_board(parent, _board() * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.055)), Vector2(1.70, 0.36), 0.14, 88)
 	var drop := CocoSparks.dress(parent).merged(CocoCradle.dress(parent))
 	return drop.merged({"fixed": fixed, "shell": shell, "glass": glass, "fins": fins, "wick": flame, "label": label, "scuffs": scratches,
 		"hulls": [shell], "paint": [shell], "flesh": flesh, "boards": boards, "inner": inner, "top": top, "rings": rings, "cushions": cushions,
@@ -413,11 +405,6 @@ static func _fittings(s: Soft) -> void:
 		s.limb(Vector3(at.x, CocoHull.FEET + 0.80, at.z), Vector3(at.x, at.y + 0.55, at.z), 0.20, 0.20, COPPER.darkened(0.1), true, 12)
 	_tufts(s)
 	_lantern(s)
-	# The name on a little board under the rail.
-	var board := _board()
-	s.ball(board * Vector3(0, 0, -0.03), Vector3(1.0, 0.23, 0.075), WOOD.lightened(0.22), board.basis, 11)
-	for x: float in [-0.86, 0.86]:
-		s.ball(board * Vector3(x, 0, 0.028), Vector3.ONE * 0.034, BRASS, Basis.IDENTITY, 5)
 	# Where the bubbles come out, behind the rail.
 	s.limb(STACK - Vector3(0.05, 0.42, 0.10), STACK, 0.10, 0.085, COPPER, true, 10)
 	s.ring(STACK, Vector2(0.095, 0.095), 0.03, BRASS)

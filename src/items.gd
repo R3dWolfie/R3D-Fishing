@@ -8,7 +8,7 @@ static var LIST := {
 	"wood": {"name": "Wood", "about": "Lies on the beach. Trees give more, with an axe"},
 	"plank": {"name": "Plank", "about": "Made from wood at a workbench"},
 	"stone": {"name": "Stone", "about": "Lies about, and boulders give more, with a pickaxe"},
-	"fibre": {"name": "Fibre", "hold": true, "about": "From grass, and from kelp in the sea"},
+	"fibre": {"name": "Fibre", "hold": true, "about": "From dry yellow grass, and from kelp in the sea"},
 	"rope": {"name": "Rope", "about": "Made by hand from fibre"},
 	"sand": {"name": "Sand", "about": "Little heaps on the sea floor"},
 	"glass": {"name": "Glass", "about": "Melted from sand in a kiln"},

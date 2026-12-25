@@ -387,6 +387,8 @@ func shown_keys() -> String:
 
 
 ## The line above the hotbar. Left mouse uses what you hold, right mouse has choices for it.
+## What only works on something you look at says where it goes, without a key: a line with a key
+## invites a click, and on the meadow nothing would come of it.
 func _held_keys() -> String:
 	var ours := player.world.together.keys(player)
 	if ours:
@@ -428,16 +430,16 @@ func _held_keys() -> String:
 			if player.world.toasting.by_fire:
 				return "LMB  Hold over the fire"
 			if player.held_item in PetCatalogue.HATS or player.held_item == PetCatalogue.TREAT:
-				return "LMB  Use on a pet"
+				return "For your pet"
 			var animal_keys := AnimalHands.keys(player.held_item)
 			if animal_keys:
 				return animal_keys
 			if OwnBook.keys_for(player.held_item):
 				return OwnBook.keys_for(player.held_item)
 			if Cookbook.serving(player.held_item):
-				return "LMB  Set it on a table" if Baking.whole(player.held_item) else "LMB  Eat or serve at a table"
+				return "Goes on a table" if Baking.whole(player.held_item) else "LMB  Eat or serve at a table"
 			if SubFittings.of_item(player.held_item):
-				return "LMB  Click on a submarine at its dock"
+				return "Goes on a submarine at its dock"
 			if PieceItems.is_one(player.held_item):
 				return _piece_keys(builder.kind)
 			var info: Dictionary = Items.LIST.get(player.held_item, {})
@@ -450,13 +452,13 @@ func _held_keys() -> String:
 			if info.has("food"):
 				return "LMB  Eat"
 			if info.has("crop") or player.held_item == "glow_bait":
-				return "LMB  Plant in loose earth"
+				return "Goes in the earth of a planter"
 			if player.held_item == "compost":
-				return "LMB  Feed a bed"
+				return "Food for a planter"
 			if player.held_item in ["weed", "spoiled_fish"]:
-				return "LMB  Into a compost bin or a scrap pot"
+				return "For a compost bin or a scrap pot"
 		"hoe":
-			return "LMB  Loosen firm earth"
+			return "For firm earth in a planter"
 	return ""
 
 
@@ -1027,6 +1029,8 @@ func _beside_building() -> void:
 		return
 	var site := prompt                 # what a room says about its place stays above it
 	_harvest()
+	if Controls.block():
+		prompt = prompt.replace("E  ", "HIT  ")      # the right button puts down what we hold, not a tulip in the pack
 	if site:
 		prompt = site + ("\n" if site.contains("\n") else "    ") + prompt
 
@@ -1057,6 +1061,8 @@ func _place_things() -> void:
 		prompt = "E  Lighthouse"
 		if Controls.tapped("interact"):
 			wants_panel.emit("goal", 0)
+	elif Vector2(player.global_position.x - Scenery.ROWBOAT.x, player.global_position.z - Scenery.ROWBOAT.z).length() < 3.6 and prompt.is_empty():
+		prompt = "A little rowing boat, too small for the open sea" + ("" if Ideas.has("acorn") else "\nThe shop knows how to build a bigger one")
 
 
 func _race_hands(delta: float) -> bool:

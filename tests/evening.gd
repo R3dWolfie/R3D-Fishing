@@ -38,10 +38,10 @@ func _ready() -> void:
 func _bar() -> void:
 	Save.give({"wood": 20, "fibre": 6, "sapling_palm": 2, "stone": 20})
 	check(Save.hotbar == ["rod", "", "", "", "", "", "", "", ""], "an armful from the beach goes in the pack, not on the hotbar (%s)" % [Save.hotbar])
-	Save.give({"seed_potato": 1, "seed_flax": 1, "coconut": 2, "daisy": 1, "poppy": 1, "grilled_fish": 3, "tulip": 1, "tomato": 1})
-	check(Save.hotbar.find("") < 0 and "grilled_fish" in Save.hotbar, "food and seeds do, until it's full (%s)" % [Save.hotbar])
+	Save.give({"seed_potato": 1, "seed_flax": 1, "coconut": 2, "daisy": 1, "poppy": 1, "seed_pea": 1, "seed_carrot": 1, "grilled_fish": 3, "seed_tomato": 1, "tomato": 1})
+	check(Save.hotbar.find("") < 0 and "grilled_fish" in Save.hotbar and not "daisy" in Save.hotbar, "food and seeds do, until it's full, and flowers don't (%s)" % [Save.hotbar])
 	Save.give({"axe": 1})
-	check("axe" in Save.hotbar and "grilled_fish" in Save.hotbar and "tomato" in Save.hotbar and "coconut" in Save.hotbar, "a new tool takes the place of a flower or a seed, not of something to eat (%s)" % [Save.hotbar])
+	check("axe" in Save.hotbar and "grilled_fish" in Save.hotbar and "tomato" in Save.hotbar and "coconut" in Save.hotbar, "a new tool takes the place of a seed, not of something to eat (%s)" % [Save.hotbar])
 	Save.pack = {}
 	Save.tools = ["rod", "hammer"]
 	Save.hotbar = ["rod", "hammer", "", "", "", "", "", "", ""]

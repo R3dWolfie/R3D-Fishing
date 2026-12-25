@@ -105,8 +105,8 @@ static func _buoy(k: MeshKit) -> void:
 	k.rod(Vector3(0, 0.40, 0), Vector3(0, 1.22, 0), 0.05, 0.036, 8, WALNUT)
 	k.blob(Vector3(0, 1.18, 0), Vector3(0.10, 0.08, 0.10), HONEY, 5, 8)
 	k.blob(Vector3(0, 0.71, 0.09), Vector3(0.17, 0.17, 0.07), WALNUT, 7, 12)
-	k.blob(Vector3(0, 0.71, 0.13), Vector3(0.14, 0.14, 0.06), CREAM, 6, 12)
-	k.blob(Vector3(0, 0.71, -0.13), Vector3(0.14, 0.14, 0.06), CREAM, 6, 12)
+	for side: float in [-1.0, 1.0]:
+		oval(k, Vector2(0, 0.71), Vector2(0.142, 0.142), side * 0.08, side * 0.178, CREAM)
 	for i in 10:
 		var a := i * TAU / 10.0
 		k.blob(Vector3(cos(a) * 0.501, 0.14, sin(a) * 0.482), Vector3.ONE * 0.044, HONEY, 4, 7)
@@ -138,10 +138,10 @@ static func buoy(root: Node3D, underwater: bool) -> Label3D:
 	mesh(root, _model("flag", _flag), _float_mat(true, true, false))
 	mesh(root, _model("buoy_lamp", func(k: MeshKit) -> void:
 		k.blob(Vector3(0, 1.28, 0), Vector3(0.077, 0.086, 0.077), SUN_LAMP, 6, 10)), _float_mat(true, false, true))
-	var rear := text(root, Vector3(0, 0.71, -0.209), 0.0066, INK, 33)
+	var rear := text(root, Vector3(0, 0.71, -0.178 - ON), 0.0066, INK, 33)
 	rear.name = "RearNumber"
 	rear.rotation.y = PI
-	return text(root, Vector3(0, 0.71, 0.209), 0.0066, INK, 33)
+	return text(root, Vector3(0, 0.71, 0.178 + ON), 0.0066, INK, 33)
 
 
 static func write_number(label: Label3D, value: String) -> void:
@@ -214,13 +214,55 @@ static func bell(root: Node3D, floating: bool) -> Label3D:
 	return title
 
 
+## How far the paint lies on the wood. Words further off hang in the air as soon as you stand beside them.
+const ON := 0.005
+const NOTICE_FACE := 0.185
+
+
+## An oval board whose face is really flat, at `front`, with a soft edge. On a round one
+## the words are only right in the middle. `corners` under 1 makes it squarer.
+static func oval(k: MeshKit, at: Vector2, half: Vector2, back: float, front: float, color: Color, corners := 1.0) -> void:
+	var inside := Vector3(at.x, at.y, (back + front) * 0.5)
+	var way := signf(front - back)
+	var soft := minf(0.035, absf(front - back) * 0.6)
+	var ring := func(i: int, less: float, z: float) -> Vector3:
+		var a := TAU * i / 40.0
+		var out := Vector2(signf(cos(a)) * pow(absf(cos(a)), corners), signf(sin(a)) * pow(absf(sin(a)), corners))
+		return Vector3(at.x + out.x * (half.x - less), at.y + out.y * (half.y - less), z)
+	for i in 40:
+		var rows: Array = [[soft, front], [soft * 0.3, front - way * soft * 0.3], [0.0, front - way * soft], [0.0, back]]
+		k.tri_out(Vector3(at.x, at.y, front), ring.call(i, soft, front), ring.call(i + 1, soft, front), color, inside)
+		for n in 3:
+			k.quad_out(ring.call(i, rows[n][0], rows[n][1]), ring.call(i + 1, rows[n][0], rows[n][1]), ring.call(i + 1, rows[n + 1][0], rows[n + 1][1]), ring.call(i, rows[n + 1][0], rows[n + 1][1]), color, inside)
+
+
+## A little board with a name on it, for boats: `at` is the middle of its face, looking out along its z.
+static func name_board(root: Node3D, at: Transform3D, size: Vector2, thick: float, font_size: int) -> Label3D:
+	var holder := Node3D.new()
+	holder.transform = at
+	root.add_child(holder)
+	mesh(holder, _model("name_board %v %.2f" % [size, thick], func(k: MeshKit) -> void:
+		oval(k, Vector2.ZERO, size * 0.5 + Vector2.ONE * 0.022, -thick, -0.010, HONEY, 0.45)
+		oval(k, Vector2.ZERO, size * 0.5, -0.03, 0.0, WALNUT, 0.45)))
+	var l := text(holder, Vector3(0, 0, ON), 0.0036, CREAM, font_size)
+	l.set_meta("room", [size.x * 0.88, font_size])
+	return l
+
+
+## Writes a name and makes it small enough for its board.
+static func write_name(l: Label3D, words: String) -> void:
+	l.text = words
+	if l.has_meta("room"):
+		fit_lines(l, l.get_meta("room")[0], l.get_meta("room")[1])
+
+
 static func notice(root: Node3D, lamps: Array[MeshInstance3D]) -> Label3D:
 	var panel := _model("notice", func(k: MeshKit) -> void:
 		for side: float in [-1.0, 1.0]:
 			k.rod(Vector3(side * 0.48, -0.07, -0.12), Vector3(side * 0.43, 1.51, -0.12), 0.086, 0.076, 10, WALNUT)
 		k.blob(Vector3(0, 1.60, 0), Vector3(1.21, 1.12, 0.16), WALNUT, 18, 32)
-		k.blob(Vector3(0, 1.60, 0.11), Vector3(1.15, 1.055, 0.085), HONEY, 18, 32)
-		k.blob(Vector3(0, 1.56, 0.177), Vector3(1.00, 0.79, 0.050), PAGE, 16, 32)
+		oval(k, Vector2(0, 1.60), Vector2(1.15, 1.055), 0.04, NOTICE_FACE, HONEY)
+		oval(k, Vector2(0, 1.51), Vector2(1.01, 0.71), NOTICE_FACE - 0.02, NOTICE_FACE + 0.014, PAGE)
 		for i in 9:
 			var a := 0.15 + i * (PI - 0.3) / 8.0
 			var at := Vector3(cos(a) * 1.075, 1.66 + sin(a) * 0.875, 0.158)
@@ -229,7 +271,7 @@ static func notice(root: Node3D, lamps: Array[MeshInstance3D]) -> Label3D:
 			k.blob(Vector3(side * 0.64, 0.78, 0.19), Vector3(0.155, 0.10, 0.049), TEAL, 6, 10)
 			k.fin(Vector3(side * 0.73, 0.78, 0.22), Vector3(side * 0.91, 0.88, 0.20), Vector3(side * 0.89, 0.69, 0.21), TEAL))
 	mesh(root, panel)
-	var header := text(root, Vector3(0, 2.29, 0.25), 0.0064, Color("4b2d29"), 39)
+	var header := text(root, Vector3(0.05, 2.335, NOTICE_FACE + ON), 0.0064, Color("4b2d29"), 27)
 	header.text = "Fishing notice"
 	var bulb := _model("notice_lamp", func(k: MeshKit) -> void:
 		k.blob(Vector3.ZERO, Vector3(0.058, 0.073, 0.048), MeshKit.glow(SUN_LAMP, 0.6), 6, 10))
@@ -255,7 +297,7 @@ static func notice(root: Node3D, lamps: Array[MeshInstance3D]) -> Label3D:
 		r.scale = Vector3.ONE * 0.67
 		r.rotation.z = (i - 1) * -0.16
 	awards.hide()
-	return text(root, Vector3(0, 1.59, 0.236), 0.0058, INK, 33)
+	return text(root, Vector3(0, 1.51, NOTICE_FACE + 0.014 + ON), 0.0058, INK, 31)
 
 
 static func _shelf(k: MeshKit) -> void:

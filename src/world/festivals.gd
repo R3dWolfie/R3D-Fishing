@@ -305,15 +305,15 @@ func _board_note(day: int) -> void:
 		_note = Node3D.new()
 		_note.name = "FestivalNote"
 		board.add_child(_note)
-		_note.position = Vector3(-0.92, 2.42, 0.24)
+		_note.position = Vector3(-0.83, 2.21, 0.236)          # it leans on two of the knobs
 		_note.rotation.z = 0.16
 		FestivalLooks.show(_note, FestivalLooks.note_card(), Vector3.ZERO, 0.0, null, 40.0)
-		var words := RaceLooks.text(_note, Vector3(0, -0.01, 0.03), 0.0042, RaceLooks.INK, 30)
+		var words := RaceLooks.text(_note, Vector3(0, -0.01, 0.012 + RaceLooks.ON), 0.0042, RaceLooks.INK, 30)
 		words.name = "Words"
 	var fest := Seasons.of(day + wait)
 	var label: Label3D = _note.get_node("Words")
 	label.text = "%s\n%s" % [Seasons.FESTIVALS[fest], "today" if wait == 0 else ("tomorrow" if wait == 1 else "in %d days" % wait)]
-	RaceLooks.fit_lines(label, 0.6, 30)
+	RaceLooks.fit_lines(label, 0.56, 28)
 
 
 # ------------------------------------------------------------------ lanterns on the sea

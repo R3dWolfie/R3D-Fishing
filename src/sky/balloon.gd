@@ -618,7 +618,7 @@ func left_by(peer: int) -> void:
 # ------------------------------------------------------------------ how it looks
 
 func look_finished() -> void:
-	_model.label.text = title
+	RaceLooks.write_name(_model.label, title)
 	var dye := Color(1, 1, 1, 0)
 	if paint >= 0:
 		dye = Items.LIST[Items.FLOWERS[paint]].flower

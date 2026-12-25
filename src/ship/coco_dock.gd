@@ -22,7 +22,7 @@ const BEAM := Color("765139")
 const ROPE := Color("e2c597")
 
 const IDEAS := {
-	"coconut": {"name": "Coconut", "about": "A big slow submarine with a room to live in", "price": 1800, "needs": "walnut", "branch": "Under water", "card": Vector2i(0, 4), "pieces": [KIND],
+	"coconut": {"name": "Coconut submarine", "about": "A big slow submarine with a room to live in", "price": 1800, "needs": "walnut", "branch": "Under water", "card": Vector2i(0, 4), "pieces": [KIND],
 		"tip": "Build a Coconut dock on deep water beside a floor or the far end of the pier"},
 }
 const PIECES := {

@@ -37,6 +37,7 @@ var _pier_light: OmniLight3D
 var _drift := Node3D.new()
 const MOORING := Vector3(-1.4, 1.38, -55.2)
 const BOAT_AT := Vector3(-4.0, -0.49, -53.9)
+const ROWBOAT := Vector3(15, 0, -29)          # on the home beach. Everybody wants to row it
 const BOAT_TURN := -0.56
 const BOAT_BOW := Vector3(0, 1.62, -3.0)
 const PIER_HINGE := Vector3(0.65, 3.97, -61.1)
@@ -631,12 +632,24 @@ static func boat(kit: MeshKit, hull: Color, trim: Color, size := 1.0, oars := tr
 		kit.rod(Vector3(cos(t) * 0.2, 0.4, -1.95 + sin(t) * 0.2), Vector3(cos(n) * 0.2, 0.4, -1.95 + sin(n) * 0.2), 0.045, 0.045, 5, Color("d9c492"))
 
 
+## Pulled up on the sand: it leans with the beach, and none of the sand comes through its floor.
+func _beached(at: Vector3, yaw: float) -> Transform3D:
+	var turn := Basis(Vector3.UP, yaw)
+	var high := func(x: float, z: float) -> float:
+		var p := at + turn * Vector3(x, 0, z)
+		return terrain.height(p.x, p.z)
+	var lean := turn * Basis(Vector3.RIGHT, atan2(high.call(0.0, -2.2) - high.call(0.0, 2.2), 4.4)) * Basis(Vector3.BACK, atan2(high.call(0.8, 0.0) - high.call(-0.8, 0.0), 1.6))
+	var up := -INF
+	for x: float in [-0.7, 0.0, 0.7]:
+		for z: float in [-2.0, -1.0, 0.0, 1.0, 2.2]:
+			up = maxf(up, high.call(x, z) - (lean * Vector3(x, 0, z)).y)
+	return Transform3D(lean, Vector3(at.x, up - 0.2, at.z))          # its floor lies 0.3 over the keel
+
+
 func _wrecks() -> void:
 	var small := MeshKit.new()
 	boat(small, Color("d9584a"), Color("f3ead8"))
-	var beach := Vector3(15, 0, -29)
-	beach.y = terrain.height(beach.x, beach.z) - 0.1
-	keep_dry(_show(small, Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, 0.16), beach), true), boat_rim())
+	keep_dry(_show(small, _beached(ROWBOAT, 0.9), true), boat_rim())
 
 	var big := MeshKit.new()
 	boat(big, Color("4a5566"), Color("6f5a52"), 3.0)
