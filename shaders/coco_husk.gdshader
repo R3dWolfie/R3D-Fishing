@@ -82,7 +82,7 @@ void fragment() {
 		float along = dot(off, ways[i]);
 		if (along > -1.15 && length(off - ways[i] * along) < holes[i].w) { discard; }
 	}
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (fibres > 0.0) {
 		// Long soft hairs, side by side round the hull. They fade out before they'd shimmer.
 		float turn = atan(local.y / 2.5, local.x / 3.0) / 6.2831853 + 0.5;

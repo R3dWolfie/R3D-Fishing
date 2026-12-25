@@ -235,7 +235,7 @@ vec3 mane(float along, float v, int layer, float side) {
 	float bow = (layer == 0 ? 0.75 : 0.45) * (1.0 + 0.16 * sin(now * 0.8 + along * 1.3));
 	p.z += (bow * sin(3.14159 * u) + mix(0.12, 0.26, shut) * cos(6.28318 * u * 6.0)) * pow(v, 1.2);
 	// The rays stand out a little from the skin between them.
-	p.z -= 0.20 * (1.0 - v * 0.7) * exp(-pow(min(u, 1.0 - u) * 34.0 / (1.0 + v * 2.0), 2.0)) * (1.0 - shut);
+	p.z -= 0.20 * (1.0 - v * 0.7) * exp(-pow(abs(min(u, 1.0 - u) * 34.0 / (1.0 + v * 2.0)), 2.0)) * (1.0 - shut);
 	return p;
 }
 
@@ -481,7 +481,7 @@ void fragment() {
 		c *= mix(1.0, (0.40 + 0.60 * cover) * (0.80 + 0.40 * own), seen * (1.0 - pad)) * tone;
 		gloss = mix(0.45 + 0.75 * own, 1.3, pad);
 		float line = mouth_line(q.z);
-		float lips = exp(-pow((q.y - line) / 0.060, 2.0)) * smoothstep(-0.7, 0.1, q.z);
+		float lips = exp(-pow(abs((q.y - line) / 0.060), 2.0)) * smoothstep(-0.7, 0.1, q.z);
 		c *= 1.0 - 0.93 * lips;
 		sky *= 1.0 - 0.8 * lips;
 		// The mane keeps the moon off the back of her head.
@@ -624,7 +624,7 @@ void fragment() {
 		float slit = smoothstep(0.035, -0.035, abs(q.x) - narrow * sqrt(max(0.0, 1.0 - pow(q.y / 0.74, 2.0))));
 		float fibre = noise(vec2(atan(q.y, q.x) * 11.0, ra * 2.6)) * 0.6 + noise(vec2(atan(q.y, q.x) * 27.0, ra * 5.0)) * 0.4;
 		vec3 iris = mix(vec3(1.0, 0.60, 0.10), vec3(0.62, 0.15, 0.008), smoothstep(0.22, 0.72, ra)) * (0.55 + 0.80 * fibre);
-		iris += vec3(1.0, 0.66, 0.20) * 0.65 * exp(-pow((ra - 0.36) / 0.085, 2.0));                 // the bright ring
+		iris += vec3(1.0, 0.66, 0.20) * 0.65 * exp(-pow(abs((ra - 0.36) / 0.085), 2.0));                 // the bright ring
 		iris *= mix(1.0, 0.28, smoothstep(0.10, 0.75, dot(d, vec3(0.0, 1.0, 0.0))));                // under the upper lid
 		iris = mix(iris, vec3(0.010, 0.004, 0.006), slit);
 		iris = mix(iris, vec3(0.030, 0.012, 0.010), max(smoothstep(0.66, 0.80, ra), 1.0 - front));

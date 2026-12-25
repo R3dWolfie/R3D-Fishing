@@ -21,7 +21,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
 	// A little of the night sky on their backs, or one wouldn't see them at all.
 	EMISSION = c * mix(0.10, 0.34, back_);

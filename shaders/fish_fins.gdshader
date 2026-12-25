@@ -18,7 +18,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	c = max(mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, 1.22), vec3(0.0));
 	c = mix(c, flush.rgb, flush.a * 0.8);
 	float ray;

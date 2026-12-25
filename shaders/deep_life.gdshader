@@ -126,7 +126,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float warm = 1.0 - COLOR.a;
 	float breath = 0.82 + 0.18 * sin(wave_time * 1.2 + where.x * 0.7 + where.z * 0.9);
 	float lit = warm > 0.01 ? answer(where) : 0.0;

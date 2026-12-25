@@ -16,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	vec3 col = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float dusk = max(1.0 - smoothstep(-0.10, 0.12, homely_sky.z), lamp.z);
 	float beat = homely_sky.x * 1.35 + own * 6.283 * 3.0 + lamp.y * 1.7;
 	float twinkle = 0.80 + 0.20 * sin(beat) * sin(beat * 0.37 + own * 9.0);

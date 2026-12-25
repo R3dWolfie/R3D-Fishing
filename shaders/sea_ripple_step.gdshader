@@ -70,8 +70,8 @@ void fragment() {
 			float r = (a * a + aside * aside) / (t.z * t.z);
 			if (r < 8.0) {
 				up += t.w * exp(-r) * clamp(along / (half_ + t.z), -1.0, 1.0) * delta;
-				float rim = exp(-pow(sqrt(r) - 1.05, 2.0) * 7.0);
-				foam += m.z * delta * (rim * 0.55 * smoothstep(-0.2, 1.0, along / half_) + 1.3 * exp(-aside * aside / (t.z * t.z * 0.30)) * exp(-pow((along + half_ + t.z * 0.6) / (t.z * 0.7), 2.0)));
+				float rim = exp(-pow(abs(sqrt(r) - 1.05), 2.0) * 7.0);
+				foam += m.z * delta * (rim * 0.55 * smoothstep(-0.2, 1.0, along / half_) + 1.3 * exp(-aside * aside / (t.z * t.z * 0.30)) * exp(-pow(abs((along + half_ + t.z * 0.6) / (t.z * 0.7)), 2.0)));
 			}
 		}
 	}

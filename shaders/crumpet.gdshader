@@ -25,7 +25,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	if (leafy > 0.0) {
 		c = mix(c, season_leaf(c, 0.75, 0.62, 0.0), leafy);

@@ -9,7 +9,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (COLOR.a < 0.99) {
 		float dusk = 1.0 - smoothstep(-0.05, 0.20, homely_sky.z);
 		ALBEDO = mix(vec3(0.035, 0.05, 0.075), c, on);

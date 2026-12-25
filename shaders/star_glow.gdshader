@@ -36,5 +36,5 @@ void fragment() {
 	float glow = near_ * (exp(-r * 1.7) * 0.42 + 0.34 * exp(-abs(at.x * at.y) * 110.0) * exp(-r * 1.0) * COLOR.a);
 	float edge = 1.0 - smoothstep(0.35, 0.98, length(at));
 	float lit = (core + glow) * mix(1.0, edge, near_);
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * lit * bright * glow_strength * 0.62;
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * lit * bright * glow_strength * 0.62;
 }

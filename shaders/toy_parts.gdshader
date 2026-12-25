@@ -145,7 +145,7 @@ void fragment() {
 	if (digs && where.y < pose.w) {
 		discard;
 	}
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float grain = dot(c, vec3(0.3, 0.59, 0.11));
 	c = mix(c, paint.rgb * clamp(0.45 + grain * 1.35, 0.0, 1.15), paint.a * step(0.99, COLOR.a));
 	float lit = 1.0 - COLOR.a > 0.01 ? answer(where) : 0.0;

@@ -74,7 +74,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float mode = bake_clock.x;
 	if (mode == 2.0) {
 		vec3 raw = pow(bake_batter.rgb, vec3(2.2));

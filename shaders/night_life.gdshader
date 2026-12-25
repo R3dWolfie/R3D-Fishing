@@ -119,7 +119,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float warm = 1.0 - COLOR.a;
 	if (mode == MOUND) {
 		c = sand * mix(0.80, 1.06, COLOR.r);

@@ -308,7 +308,7 @@ func _hand() -> void:
 ## Everything a basket can come to, one after another, each with a basket of tomatoes just there.
 func _mouths() -> void:
 	var tidy := world.base.tidy
-	for kind: String in ["chest", "chest_sign", "chest_back", "parts_shelf", "cafe_icebox", "cafe_icebox_sign", TidyData.BARREL, "campfire", "kiln", "kiln_sign", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing", "flour_mill", "spark_mill", TidyData.MOLE]:
+	for kind: String in ["goods_pot", "goods_barrel", "chest", "chest_sign", "chest_back", "parts_shelf", "cafe_icebox", "cafe_icebox_sign", TidyData.BARREL, "campfire", "kiln", "kiln_sign", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing", "flour_mill", "spark_mill", TidyData.MOLE]:
 		if part and not kind in part.split(","):
 			continue
 		world.base.load_state([])

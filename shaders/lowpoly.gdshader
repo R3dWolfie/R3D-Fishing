@@ -107,7 +107,7 @@ void fragment() {
 	}
 	float lit = 1.0 - COLOR.a > 0.01 ? answer(where) : 0.0;
 	if (tall > cut) { discard; }
-	vec3 c = deform == LETTERS ? vec3(0.082, 0.029, 0.014) : pow(COLOR.rgb, vec3(2.2));
+	vec3 c = deform == LETTERS ? vec3(0.082, 0.029, 0.014) : pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	// Paint keeps the light and dark of the boards underneath.
 	float grain = dot(c, vec3(0.3, 0.59, 0.11));
 	vec4 coat = mix(paint, paint_trim, step(0.5, trim_region));

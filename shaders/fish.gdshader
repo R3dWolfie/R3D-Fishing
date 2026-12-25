@@ -58,7 +58,7 @@ vec3 scale_at(vec2 p, out float edge, out float shade) {
 
 void fragment() {
 	int what = int(part.x + 0.5);
-	vec3 c = pow(COLOR.rgb, vec3(2.2)) * tint.rgb;
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * tint.rgb;
 	// A little stronger than life: the sea takes some of it away again.
 	c = max(mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, 1.22), vec3(0.0));
 	c = mix(c, flush.rgb * (0.55 + 0.45 * dot(c, vec3(0.3, 0.55, 0.15)) * 2.0), flush.a * float(what != EYE));

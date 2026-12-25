@@ -48,7 +48,7 @@ void vertex() {
 
 void fragment() {
 	if (in_hull(where)) { discard; }
-	vec3 c = pow(COLOR.rgb * wash, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb * wash, vec3(0.0)), vec3(2.2));
 	c = max(mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, 1.18), vec3(0.0));
 	float hole = 0.0;
 	if (lace) {

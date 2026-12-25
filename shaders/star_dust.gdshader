@@ -48,5 +48,5 @@ void vertex() {
 void fragment() {
 	float r = length(at);
 	float shape = cloud > 0.5 ? pow(max(1.0 - r, 0.0), 1.6) : 1.0 - smoothstep(0.55, 1.0, r);
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * shape * bright * glow_strength * 0.62;
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * shape * bright * glow_strength * 0.62;
 }

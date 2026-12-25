@@ -70,7 +70,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
 	EMISSION = speck > 0.5 ? c * 2.2 * shine : c * (0.32 + (1.0 - COLOR.a) * 1.6) * shine;

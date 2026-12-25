@@ -35,7 +35,7 @@ void vertex() {
 
 void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	// Stitches along the seams.
 	vec2 at = UV * vec2(16.0, 12.0);
 	float seam = min(abs(fract(at.x / 5.0) - 0.0) * 5.0, abs(fract(at.y / 4.0) - 0.0) * 4.0);

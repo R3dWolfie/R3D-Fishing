@@ -56,7 +56,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (smoke > 0.5) {
 		ALBEDO = mix(vec3(0.68, 0.57, 0.52), vec3(0.28, 0.32, 0.33), wisp);
 		EMISSION = ALBEDO * 0.11;

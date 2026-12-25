@@ -18,7 +18,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 raw = pow(COLOR.rgb, vec3(2.2));
+	vec3 raw = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float grain = dot(raw, vec3(0.30, 0.59, 0.11));
 	vec3 crust = mix(vec3(0.12, 0.047, 0.016), vec3(0.78, 0.38, 0.10), sqrt(grain));
 	ALBEDO = mix(raw, crust, roast * smoothstep(0.006, 0.09, grain));

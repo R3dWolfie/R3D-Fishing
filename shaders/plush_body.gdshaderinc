@@ -58,7 +58,7 @@ void vertex() {
 
 void fragment() {
 	float lit = 1.0 - COLOR.a > 0.01 ? answer(where) : 0.0;
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
 	ALBEDO = mix(c, sqrt(c), edge * 0.35);
 	ROUGHNESS = 0.8;

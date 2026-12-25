@@ -38,5 +38,5 @@ void vertex() {
 
 void fragment() {
 	float core = 1.0 - smoothstep(0.55, 1.0, length(at));
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * core * bright * glow_strength * 0.62;
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * core * bright * glow_strength * 0.62;
 }

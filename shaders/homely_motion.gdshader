@@ -83,7 +83,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = tint;
 	if (homely_motion.x == 12.0) {
 		float distance = length(local_at.xz + vec2(0.1, -0.13));

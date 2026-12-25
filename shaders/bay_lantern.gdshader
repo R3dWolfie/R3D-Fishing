@@ -26,7 +26,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (glass > 0.01) {
 		float edge = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		float flicker = 0.93 + 0.07 * sin(homely_sky.x * 5.1 + own * 2.7) * sin(homely_sky.x * 2.3 + own);

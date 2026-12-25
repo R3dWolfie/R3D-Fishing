@@ -48,7 +48,7 @@ void vertex() {
 
 void fragment() {
 	if (in_hull(where)) { discard; }
-	vec3 c = mix(pow(COLOR.rgb, vec3(2.2)), vec3(0.22, 0.38, 0.44), 0.38);
+	vec3 c = mix(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)), vec3(0.22, 0.38, 0.44), 0.38);
 	// Dark back, light belly: against the light they nearly vanish, and then they flash.
 	c *= mix(1.25, 0.62, smoothstep(-0.02, 0.12, skin_.x));
 	ALBEDO = c;

@@ -121,7 +121,7 @@ float rim_distance(int sides, out float along) {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 bit = fwidth(at);
 	float aa = max(bit.x, max(bit.y, bit.z)) * 0.7;

@@ -45,7 +45,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tint = pow(COLOR.rgb, vec3(2.0));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.0));
 	ALBEDO = tint * mix(0.24, 1.0, max(COLOR.a, effect));
 	ROUGHNESS = mix(0.28, 0.7, COLOR.a);
 	METALLIC = (1.0 - COLOR.a) * 0.18;

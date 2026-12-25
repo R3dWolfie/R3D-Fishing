@@ -41,7 +41,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	c = season_leaf(c, season_spot, 0.6, season_tip);
 	c = season_dry_tip(c, season_tip, season_low);
 	ALBEDO = c;

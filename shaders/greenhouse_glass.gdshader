@@ -17,7 +17,7 @@ void vertex() {
 
 void fragment() {
 	float edge = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.6);
-	vec3 tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	// Light drifting over the glass: wide soft bands, slow, the same for everyone.
 	float across = world_at.x * 0.61 + world_at.y * 0.9 + world_at.z * 0.47;
 	float shimmer = smoothstep(0.78, 0.98, sin(across * 2.3 - wind.w * 0.55)) * 0.55

@@ -43,13 +43,13 @@ void fragment() {
 	float ph = fract(run) - 0.5;
 	float own = sea_hash(vec2(floor(run), 3.0));
 	float soft = 0.13 + 0.09 * near;
-	float line = exp(-pow(ph / soft, 2.0)) * (0.65 + 0.35 * own);
+	float line = exp(-pow(abs(ph / soft), 2.0)) * (0.65 + 0.35 * own);
 	float glints = sea_noise(vec2(s_ * 0.05 + own * 20.0, wave * 2.3 + wave_time * 1.7)) * 0.65 + sea_noise(vec2(s_ * 0.13, wave * 5.1 - wave_time * 2.3)) * 0.35;
 	float broken = mix(0.75 + 0.35 * glints, smoothstep(0.40, 0.72, glints) * 1.25, smoothstep(0.0, 0.30, near));
 	// On the screen it reaches a hand down from the horizon, however far off she is.
 	float down = 2.6 / far;
 	float falls = exp(-pow(down / 0.075, 1.3)) * smoothstep(1.0, 0.85, near);
-	float beat = 0.55 + 0.75 * exp(-pow((s_ - pulse) / 190.0, 2.0));
+	float beat = 0.55 + 0.75 * exp(-pow(abs((s_ - pulse) / 190.0), 2.0));
 	float glow = line * broken * falls * much * lit * beat * smoothstep(lit_from, lit_from + 90.0, s_);
 	ALBEDO = mix(vec3(1.0, 0.42, 0.09), vec3(1.0, 0.64, 0.26), min(glow, 1.0)) * glow * 0.80;
 	FOG = vec4(0.0);

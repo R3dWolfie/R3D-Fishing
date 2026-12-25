@@ -72,7 +72,7 @@ void vertex() {
 
 void fragment() {
 	if (in_hull(where)) { discard; }
-	vec3 paint = pow(COLOR.rgb, vec3(2.2));
+	vec3 paint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	// The back is the colour of the water above, the belly of the light: hard to see until they turn.
 	vec3 back = vec3(0.045, 0.22, 0.36);
 	vec3 belly = vec3(0.50, 0.72, 0.76);

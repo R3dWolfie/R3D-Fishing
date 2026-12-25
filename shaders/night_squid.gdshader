@@ -85,7 +85,7 @@ float written(float which, vec3 p, float t) {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float since = now_ * seconds;
 	// A lesson takes six seconds: first the teacher, then everybody.
 	float lesson = since / 6.0;

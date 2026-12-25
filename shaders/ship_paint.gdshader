@@ -66,7 +66,7 @@ float drawn(int kind, vec2 p) {
 
 void fragment() {
 	if (local.y > cut) { discard; }
-	vec3 wood = pow(COLOR.rgb, vec3(2.2));
+	vec3 wood = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float grain = dot(wood, vec3(0.3, 0.59, 0.11));
 	float shade = clamp(0.45 + grain * 1.35, 0.0, 1.15);
 	vec3 c = mix(wood, paint.rgb * shade, paint.a);

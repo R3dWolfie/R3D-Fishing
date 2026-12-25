@@ -165,7 +165,7 @@ void fragment() {
 			NORMAL = normalize(dot(n, NORMAL) < 0.0 ? -n : n);
 		}
 	}
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (flag > 0.5) {
 		int which = int(cloth_at.z + 0.5);
 		vec3 grounds[5] = { vec3(0.76, 0.165, 0.115), vec3(0.078, 0.37, 0.376), vec3(0.866, 0.527, 0.102), vec3(0.9, 0.45, 0.48), vec3(0.16, 0.274, 0.584) };

@@ -30,7 +30,7 @@ void fragment() {
 	float up = normalize(out_way).y;
 	vec3 snow = mix(vec3(0.60, 0.70, 0.86), vec3(0.90, 0.93, 0.97), smoothstep(-0.9, 0.45, up + (bump - 0.5) * 0.5));
 	snow = mix(snow, vec3(0.62, 0.72, 0.82), wet * 0.45);
-	vec3 c = mix(pow(COLOR.rgb, vec3(2.2)), snow, step(0.99, COLOR.a));
+	vec3 c = mix(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)), snow, step(0.99, COLOR.a));
 	// Glints that come and go as you walk past.
 	vec3 cell = floor(at * 60.0);
 	float spark = h31(cell);

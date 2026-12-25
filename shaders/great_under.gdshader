@@ -50,14 +50,14 @@ void fragment() {
 	float ph = fract(run) - 0.595;
 	float soft = 0.042 + clamp(deep, 0.0, 30.0) * 0.0026 + 0.05 * smoothstep(120.0, 320.0, far);
 	float ends = 0.70 * (0.70 + 0.30 * own);
-	float line = exp(-pow(ph / soft, 2.0)) * smoothstep(ends, ends - 0.22, v + bent.y * 0.10) * (1.0 + 0.5 * exp(-deep * 0.1));
+	float line = exp(-pow(abs(ph / soft), 2.0)) * smoothstep(ends, ends - 0.22, v + bent.y * 0.10) * (1.0 + 0.5 * exp(-deep * 0.1));
 	// Light through moving water draws together into a bright net.
 	float net = 1.0 - smoothstep(0.0, 0.16, abs(sea_noise(at.xz * 0.52 + bent * 2.2 + wave_time * 0.35) - 0.5));
 	net = max(net, 0.8 * (1.0 - smoothstep(0.0, 0.15, abs(sea_noise(at.zx * 1.10 - bent * 1.7 - wave_time * 0.5) - 0.5))));
 	float near = 1.0 - smoothstep(60.0, 260.0, far);
 	float broken = mix(0.62 + 0.55 * sea_noise(at.xz * 0.6 + vec2(wave_time * 0.9, -wave_time)), 0.20 + 1.05 * net, near);
 	float shows = smoothstep(lit_from, lit_from + 60.0, s_);
-	float glow = line * broken * lit * shows * (0.8 + 1.4 * exp(-pow((s_ - pulse) / 95.0, 2.0)));
+	float glow = line * broken * lit * shows * (0.8 + 1.4 * exp(-pow(abs((s_ - pulse) / 95.0), 2.0)));
 	float haze = 0.16 * lit * shows * smoothstep(1.0, 0.0, abs(side)) * (0.4 + 0.6 * mix(1.0, net, near));             // light that has lost its way in the water
 	float edge = smoothstep(1.0, 0.84, abs(side) + bent.y * 0.12);
 	vec3 gold = vec3(1.0, 0.50, 0.13);

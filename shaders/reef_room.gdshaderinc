@@ -45,7 +45,7 @@ void fragment() {
 	float tag = floor((1.0 - COLOR.a) * 255.0 + 0.5);
 	float glow = tag < 3.0 ? 0.0 : 1.0 - COLOR.a;
 	vec4 coat = tag < 0.5 ? first : (tag < 1.5 ? second : vec4(0.0));
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float grain = dot(c, vec3(0.3, 0.59, 0.11));
 	c = mix(c, coat.rgb * clamp(0.45 + grain * 1.35, 0.0, 1.15), coat.a);
 	ALBEDO = c;

@@ -37,7 +37,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	vec3 col = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (room_motion.x == 3.0 || room_motion.x == 4.0) {
 		float accent = room_motion.x == 3.0 ? step(0.65, COLOR.g) : 1.0 - step(0.50, COLOR.g);
 		vec4 dye = mix(room_coat, room_trim, accent);

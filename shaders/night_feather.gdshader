@@ -72,7 +72,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	// White paint takes the colour of its firework.
 	float tinted = smoothstep(0.90, 0.97, min(COLOR.r, min(COLOR.g, COLOR.b)));
 	c = mix(c, pow(hue, vec3(1.4)), tinted);

@@ -133,7 +133,7 @@ void fragment() {
 			NORMAL = normalize(dot(flat_way, NORMAL) < 0.0 ? -flat_way : flat_way);
 		}
 	}
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	EMISSION = c * (1.0 - COLOR.a) * 2.5 * shine;

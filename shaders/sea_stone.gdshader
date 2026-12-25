@@ -43,7 +43,7 @@ void fragment() {
 	c = mix(c, mix(vec3(0.52, 0.16, 0.20), vec3(0.62, 0.33, 0.10), step(0.68, own)), crust * 0.75);
 	c *= mix(0.62, 1.0, smoothstep(-0.55, 0.35, out_.y));
 	// Whatever sits on it brings its own colour; stone itself is white in the mesh.
-	c = mix(c, pow(COLOR.rgb, vec3(2.2)), step(0.2, 1.0 - min(COLOR.g, COLOR.b)));
+	c = mix(c, pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)), step(0.2, 1.0 - min(COLOR.g, COLOR.b)));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;

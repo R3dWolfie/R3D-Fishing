@@ -31,7 +31,7 @@ void fragment() {
 		// Half of the light comes from everywhere above: soft leaves, not folded paper.
 		NORMAL = normalize(mix(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.5));
 	}
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	c *= mix(0.55, 1.12, smoothstep(0.0, 5.0, tall));          // the crowns get the light
 	ALBEDO = c;
 	BACKLIGHT = c * 0.7;                    // the sun shines through a leaf

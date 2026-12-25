@@ -12,6 +12,6 @@ void vertex() {
 
 void fragment() {
 	float light = 0.72 + 0.28 * abs(NORMAL.y * 0.6 + NORMAL.x * 0.3 + 0.1);
-	ALBEDO = mix(tone.rgb, pow(COLOR.rgb, vec3(2.2)), 0.35) * light;
+	ALBEDO = mix(tone.rgb, pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)), 0.35) * light;
 	ALPHA = strength;
 }

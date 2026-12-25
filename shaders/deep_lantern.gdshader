@@ -29,7 +29,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	// Paper lit from inside: brightest where you look straight through.
 	float through = 0.55 + 0.45 * abs(dot(normalize(NORMAL), VIEW));
 	ALBEDO = c * 0.6;

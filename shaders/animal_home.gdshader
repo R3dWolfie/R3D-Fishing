@@ -27,7 +27,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = tint;
 	ROUGHNESS = 0.85;
 	EMISSION = tint * (1.0 - COLOR.a) * (1.7 + sin(homely_sky.x * 9.5) * 0.28);

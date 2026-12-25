@@ -765,6 +765,7 @@ func _host() -> void:
 		if tub.data.has("push"):
 			pushed[int(tub.data.push[2])] = true
 	get_tree().physics_frame.connect(watch)
+	await until(func() -> bool: return not pushed.is_empty(), 8.0)          # they go first, or we might push them all
 	took = await _push_all(tub, 0.25)
 	get_tree().physics_frame.disconnect(watch)
 	check(await until(func() -> bool: return GoodsWork.bare(tub) == 6, 3.0), "%.1f s, and there are six jars of pickles, and none has a label from a late push: %d bare, %d finished" % [took, GoodsWork.bare(tub), GoodsWork.finished(tub)])

@@ -19,7 +19,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	vec3 col = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float dusk = 1.0 - smoothstep(-0.10, 0.12, homely_sky.z);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	ALBEDO = col;

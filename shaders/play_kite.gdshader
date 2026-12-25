@@ -36,7 +36,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
 	// Paper lets a little of the sky through, so its shaded side is never black. At night the

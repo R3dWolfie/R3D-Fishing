@@ -28,7 +28,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.63);
 	ALPHA = opacity * mix(1.0, edge, mist);
 }

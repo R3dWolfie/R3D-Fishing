@@ -71,7 +71,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float mode = cooking.x;
 	if (mode == 2.0 || mode == 3.0) {
 		tint = mix(tint, vec3(0.72, 0.32, 0.063), smoothstep(1.0, 4.3, warmth) * 0.74);

@@ -28,13 +28,13 @@ void fragment() {
 	if (since <= 0.0 || at.y > head) { discard; }
 	float far = max(length(VERTEX), 3.0);
 	float wave = log(far) * 13.0;
-	float front = exp(-pow((head - at.y) / (9.0 + head * 0.10), 2.0));
+	float front = exp(-pow(abs((head - at.y) / (9.0 + head * 0.10)), 2.0));
 	float beat = 0.60 + 0.40 * sin(at.y * 0.055 - wave_time * 3.2 + tune);
 	// Broken into glints by the waves, closer ones bigger.
 	float bent = (sea_noise(vec2(wave * 0.8 + wave_time * 0.8, tune * 7.0)) - 0.5) * 0.7;
 	float glints = sea_noise(vec2(at.x * 2.2 + bent * 2.0, wave * 2.4 - wave_time * 1.9 + tune * 5.0)) * 0.6 + sea_noise(vec2(at.x * 6.0, wave * 5.6 + wave_time * 2.6)) * 0.4;
 	float soft = pow(max(0.0, 1.0 - abs(at.x + bent * 0.5)), 1.3);
-	float heart = exp(-pow((at.x + bent * 0.5) * 2.6, 2.0));
+	float heart = exp(-pow(abs((at.x + bent * 0.5) * 2.6), 2.0));
 	float stays = 0.42 + 0.35 * meet;
 	float much = (front * 1.5 + stays * beat) * smoothstep(0.0, 5.0, at.y) * (1.0 - 0.6 * smoothstep(250.0, 600.0, at.y) * (1.0 - meet));
 	vec3 c = mix(vec3(1.0, 0.47, 0.11), vec3(1.0, 0.66, 0.26), fract(tune * 0.37));
