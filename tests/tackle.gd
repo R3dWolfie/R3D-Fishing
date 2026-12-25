@@ -77,7 +77,7 @@ func _real_keys() -> void:
 			var landed := caught_ids.size() == before + 1 and caught_ids[-1] == kind
 			check(landed, "%s lands %s with keys from %.0f m in %.1f s" % [NAMES[mode], plan[0], depth, seconds])
 			if landed and mode == 0 and kind == 0:
-				check(Save.bag[-1].value > FishDB.value_of(kind, plan[1]), "a clean first scoop adds a little value")
+				check(Save.bag.any(func(row: Dictionary) -> bool: return is_equal_approx(row.weight, plan[1]) and row.value > FishDB.value_of(kind, plan[1])), "a clean first scoop adds a little value")
 			me().angler.cancel()
 	Settings.now.reel_tap = false
 	Settings.now.fishing = 1
@@ -174,6 +174,10 @@ func _trial(kind: int, weight: float, id: int, how: int, careful: bool, depth: f
 	var goal := Vector3(0, -0.28, 0)
 	var dt := 1.0 / 20.0
 	var saved_clock := Clock.now
+	var hands := TrickPlayer.new()
+	hands.good = careful
+	hands.luck = id
+	var lifted := false
 	while fight.elapsed < 165.0 and not fight.snapped:
 		Clock.now += dt
 		var jump := fight.move == FishFight.Move.JUMP and at.y > -1.2
@@ -183,9 +187,19 @@ func _trial(kind: int, weight: float, id: int, how: int, careful: bool, depth: f
 		var aim := fight.direction if not careful else (fight.direction * Vector3(-1, 0, -1)).normalized()
 		var bottom := -depth - 4.0
 		var rock := 1.0 - smoothstep(0.6, 4.4, at.y - bottom)
-		at = fight.step(dt, at, goal, aim, bottom, -0.25, rock, not careful or not (jump or lift), lift, lift,
+		var reel := not careful or not (jump or lift)
+		var does := hands.answer(fight, dt)
+		if not does.is_empty():
+			reel = does.get("reel", reel) or how == 0
+			lift = does.get("lift", lift)
+			if does.has("drag") and how != 0:
+				fight.drag = does.drag
+			aim = Vector3(at.x - goal.x, 0, at.z - goal.z).normalized().rotated(Vector3.UP, -float(does.get("look", 0.0)))
+		at = fight.step(dt, at, goal, aim, bottom, -0.25, rock, reel, lift, lift and (does.is_empty() or not lifted),
 			false, 91.0, true)
-		at.y = clampf(at.y, bottom, 2.2 if fight.move == FishFight.Move.JUMP else -0.25)
+		lifted = lift
+		if fight.trick == null or not fight.trick.flies():
+			at.y = clampf(at.y, bottom, 2.2 if fight.move == FishFight.Move.JUMP else -0.25)
 		if fight.move == FishFight.Move.NET:
 			break
 	_observed = fight.elapsed
@@ -433,7 +447,7 @@ func _host() -> void:
 	Settings.now.fishing = 1
 	await tap("reel")
 	press("reel")
-	var landed := await until(func() -> bool: return Save.bag.size() == 1, 45.0)
+	var landed := await until(func() -> bool: return Save.bag.size() >= 1, 45.0)       # its friends may have come along
 	press("reel", false)
 	check(landed and not world.shoal.fish.has(f.id), "friend scoops and only the angler keeps the fish")
 	await wait(0.55)

@@ -20,11 +20,12 @@ void vertex() {
 void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	c = max(mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, 1.22), vec3(0.0));
+	c = mix(c, flush.rgb, flush.a * 0.8);
 	float ray;
 	c = fin_paint(c, UV, part.y, ray);
 	float wet = (1.0 - smoothstep(-0.45, 0.05, where.y)) * (1.0 - dry_light);
 	float day = mix(daylight * mix(0.6, 1.0, wet), 0.6, dry_light);
-	float glow = 1.0 - COLOR.a;
+	float glow = (1.0 - COLOR.a) * lamp;
 	float lit = answer(where);
 	float thin = smoothstep(0.12, 0.92, UV.y);
 	float hem = smoothstep(0.88, 0.97, UV.y);

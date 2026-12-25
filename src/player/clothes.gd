@@ -34,6 +34,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 		NeighbourPeople.trim(named, c, fig, kits)
 		BeeWear.trim(named, c, fig, kits, look)
 		CoupleLooks.trim(named, c, fig, kits)
+		LegendLooks.trim(named, c, fig, kits)
 		CritterLife.let_hang(slot, id, kits, marks)
 	kits.skirt.hang(0, CritterLife.Hangs.SKIRT)
 

@@ -12,6 +12,9 @@ instance uniform float pet_blink : instance_index(8) = 0.0;
 instance uniform float bend : instance_index(9) = 0.0;          // which way it's turning, the whole body curves
 instance uniform vec3 gaze : instance_index(10) = vec3(0.0);    // where it looks: forward, up, and to its right
 instance uniform float coils : instance_index(11) = 4.6;        // how much of a wave fits in the body
+instance uniform vec4 flush : source_color, instance_index(12) = vec4(0.0);      // a colour that comes over it, alpha how much
+instance uniform float lamp : instance_index(13) = 1.0;          // its own light: 0 is out
+instance uniform vec4 puff : instance_index(14) = vec4(0.0);     // blown up into a ball: half its width, height and length, and how far the skin goes out
 varying vec3 where;
 varying vec2 part;          // what it is, and how many scales or rays
 
@@ -26,6 +29,16 @@ bool is_fin(float what) {
 }
 
 void swim(inout vec3 at, inout vec3 normal, vec2 uv, vec2 what, vec4 loose) {
+	if (puff.w > 0.0) {
+		// The skin goes out to a ball. Eyes, mouth and fins sit on it and stay as they are.
+		vec3 way = normalize(at + vec3(0.0, 0.0, 0.03));
+		vec3 k = way / puff.xyz;
+		float skin = 1.0 / sqrt(dot(k, k));
+		at += way * max(0.0, puff.w - skin);
+		if (what.x < 2.5 || what.x > 3.5) {
+			normal = normalize(mix(normal, way, 0.85 * smoothstep(0.0, 0.25, puff.w - skin)));
+		}
+	}
 	float along = clamp(at.z / body_length + 0.5, 0.0, 1.0);
 	if (spin > 0.0 && length(at.xy) > 0.215) {
 		float a = swim_phase * spin;

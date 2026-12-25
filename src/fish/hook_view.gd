@@ -24,6 +24,8 @@ var env := Environment.new()
 var pitch := 0.0                 # how far the camera looks up, for the light in the glass
 var brightness := 1.0            # how much daylight comes down here
 var shots := 0                   # pictures drawn so far
+var hush := 0.0                  # 1 when the only lamp down there is out
+var _flying := false             # the fish has left the water, and we with it
 var _sun := DirectionalLight3D.new()
 var _lantern := OmniLight3D.new()
 var _shafts := MultiMeshInstance3D.new()
@@ -158,10 +160,13 @@ func follow(delta: float, hook: Vector3, top: float, pal: FishView, feel: HookSe
 	_room = lerpf(_room, _room_to, 1.0 - exp(-(12.0 if _room_to < _room else 1.5) * delta))
 	var bob := Vector3(sin(Clock.now * 0.43) * 0.05, sin(Clock.now * 0.61) * 0.05, cos(Clock.now * 0.37) * 0.05)
 	var stand := _hook + _way(_turn, _lift) * _far * _room + bob * _room
-	stand = _clear(stand, top)
+	var airy := fighting and hook.y > top + 0.7 or pal != null and pal.trick != null and pal.trick.glass_air()
+	stand = _clear(stand, INF if airy else top)
+	if airy:
+		stand.y = maxf(stand.y, top + 0.55)
 	var at := _hook
 	if fighting:
-		at = hook.lerp(pal.position, 0.7) if pal != null else hook
+		at = hook.lerp(pal.position, 0.7) + (pal.trick.glass_aside() if pal.trick != null else Vector3.ZERO) if pal != null else hook
 	elif pal != null:
 		at += (pal.position - _hook).limit_length(1.5) * 0.42
 	_aim = _aim.lerp(at, 1.0 - exp(-(20.0 if fighting else 3.0) * delta))
@@ -184,7 +189,9 @@ func _plan(hook: Vector3, top: float, pal: FishView, feel: HookSense.Feel) -> vo
 	var big := 0.5
 	if pal != null:
 		var to := pal.target - hook
-		big = pal.scale.z
+		big = pal._size.z
+		if pal.trick != null:
+			big = maxf(big, pal.trick.glass_wide())
 		if fighting or feel in [HookSense.Feel.NIBBLE, HookSense.Feel.BITE]:
 			# Beside it and a little in front, on the side we're already on.
 			var ahead := atan2(pal._facing.x, pal._facing.z)
@@ -202,7 +209,7 @@ func _plan(hook: Vector3, top: float, pal: FishView, feel: HookSense.Feel) -> vo
 	var near: bool = fighting or feel in [HookSense.Feel.CURIOUS, HookSense.Feel.NIBBLE, HookSense.Feel.BITE]
 	if pal != null and pal.position.distance_to(hook) < big + 1.5:
 		near = true                   # a big one passing close by: back off so we're not inside it
-	_far_to = clampf(big * 1.15 + 0.85, 1.55, 5.2) if near else 1.9
+	_far_to = clampf(big * 1.15 + 0.85, 1.55, 5.2 if pal == null or pal.trick == null else 9.0) if near else 1.9
 	var floor_gap := hook.y - _ground(hook)
 	_lift_to = -0.22 if floor_gap > 3.0 else 0.32
 	if fighting and top - hook.y < 2.5:
@@ -245,6 +252,8 @@ func _in_rock(at: Vector3) -> bool:
 
 ## The same spot, but over the sea floor and under the waves.
 func _clear(at: Vector3, top: float) -> Vector3:
+	if not is_finite(top):
+		return at
 	var low := _ground(at) + SKIN
 	var high := top - 0.3
 	at.y = clampf(at.y, low, high) if low < high else (low + high) * 0.5
@@ -259,6 +268,19 @@ func _ground(at: Vector3) -> float:
 ## Haze, light and specks for this spot, then one picture.
 func shoot(top: float) -> void:
 	var at := cam.global_position
+	_flying = at.y > top + 0.05
+	cam.environment = null if _flying else env          # up there it's the same air everybody sees
+	if _flying:
+		cam.far = 220.0
+		brightness = 0.9
+		_lantern.visible = false
+		_shafts.visible = false
+		_specks.visible = false
+		_sun.light_energy = 0.0
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		shots += 1
+		return
+	_specks.visible = true
 	var deep := maxf(0.0, top - at.y)
 	var evening := Seasons.evening(SeasonSky.weights)
 	var day := smoothstep(-0.12 - evening, 0.28, Clock.sun())
@@ -294,6 +316,15 @@ func shoot(top: float) -> void:
 	_specks.global_position = at
 	_speck_look.set_shader_parameter("tone", fog.lightened(0.5).lerp(Color("d8fff2"), light * 0.5))
 	_speck_look.set_shader_parameter("much", lerpf(0.42, 0.6, light))
+	if hush > 0.0:
+		# Somebody has put the light out.
+		env.background_color = Color("05070d")
+		env.fog_light_color = Color("05070d")
+		env.fog_depth_end = 3.0
+		env.ambient_light_energy = 0.04
+		_lantern.visible = false
+		_sun.light_energy = 0.0
+		_shafts.visible = false
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	shots += 1
 

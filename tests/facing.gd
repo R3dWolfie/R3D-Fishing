@@ -51,6 +51,11 @@ func _ready() -> void:
 		if node.multimesh != null:
 			n += seen_one(node, node.multimesh.mesh)
 	print("%d shapes looked at" % n)
+	# What the fish do on a line: knots, wheels, halves, stars, hats on the water.
+	for kind: Array in [["knot", TrickLooks.knot()], ["dizzy stars", TrickLooks.stars()], ["puff", TrickLooks.puff()], ["hole", TrickLooks.hole()], ["left half", TrickLooks.half(-1.0)], ["right half", TrickLooks.half(1.0)], ["wheel", TrickLooks.wheel()], ["sleepy eye", LegendView._eye()]]:
+		n += look("trick " + kind[0], kind[1])
+	for i in LegendLooks.HATS:
+		n += look("stolen hat %d" % i, LegendLooks.hat_mesh(i))
 	check(n > 1500, "there was enough to look at")
 	check(bad == 0, "%d face the wrong way" % bad)
 	Net.leave()

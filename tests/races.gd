@@ -113,8 +113,9 @@ func _contests() -> void:
 			check(row.score > 0.0 and row.score <= f.fight_age, "fight time comes from the shoal")
 		if ranked and i == 3:
 			check(is_equal_approx(row.score, f.contest_depth) and row.score > 10.0, "deep catch uses the take depth")
+		var in_bag := Save.bag.size()        # a sprat may have brought its friends
 		world.shoal.request_land.rpc_id(1, f.id)
-		check(not world.shoal.fish.has(f.id) and Save.bag.size() == bag_before + 1, "replaying a scoop does not count twice")
+		check(not world.shoal.fish.has(f.id) and Save.bag.size() == in_bag, "replaying a scoop does not count twice")
 		me().angler.cancel()
 		await wait(0.35)
 	Clock.now = (6.0 + Clock.NIGHT_AT + 0.001) * Clock.DAY

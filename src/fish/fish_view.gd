@@ -33,6 +33,10 @@ var _gaze := Vector3.ZERO
 var _gaze_to := Vector3.ZERO
 var _gaze_left := 0.0
 var _own := randf() * 100.0
+var trick: TrickView         # what it's up to on somebody's line, if anything
+var old: LegendBody          # what goes with one of the six old ones
+var led := false             # hanging on to another one's tail: that one says where
+var _size := Vector3.ONE
 
 
 func setup(kind: int, kilos: float, at: Vector3) -> void:
@@ -43,6 +47,7 @@ func setup(kind: int, kilos: float, at: Vector3) -> void:
 	come_close(false)
 	var s := FishDB.get_species(kind)
 	scale = Vector3.ONE * float(s.length) * FishDB.scale_of(kind, kilos)
+	_size = scale
 	FishMesh.animate(self, kind)
 	_sway = s.get("sway", 0.1)
 	_hurry = 1.0 / sqrt(clampf(scale.z, 0.35, 3.2) + 0.15)
@@ -109,7 +114,9 @@ func _process(delta: float) -> void:
 		_held = 0.0
 		_count = 0
 	var before := position - _shift
-	var middle := target if pinned else before.lerp(target + Great.scatter(target), 1.0 - exp(-9.0 * delta))
+	var middle := target if pinned or led else before.lerp(target + Great.scatter(target), 1.0 - exp(-(9.0 if trick == null else 15.0) * delta))
+	if trick != null:
+		middle = trick.place(middle)
 	var moved := (middle - before) / maxf(delta, 0.0001)
 	var speed := moved.length()
 	var busy := _reach_for_bait(middle, delta)
@@ -141,7 +148,11 @@ func _process(delta: float) -> void:
 		flat.y = clampf(flat.y, -0.7, 0.7)
 		if Vector2(flat.x, flat.z).length() > 0.05:
 			# It leans into a turn, so a whole shoal shows its silver at once.
-			basis = (Basis.looking_at(flat) * Basis(Vector3.BACK, clampf(_turning * 0.22, -0.7, 0.7))).scaled(scale)
+			basis = (Basis.looking_at(flat) * Basis(Vector3.BACK, clampf(_turning * 0.22, -0.7, 0.7))).scaled(_size)
+	if trick != null:
+		trick.pose(delta)
+	if old != null:
+		old.pose(delta)
 	if close:
 		_look_round(delta, busy)
 
@@ -150,9 +161,9 @@ func _process(delta: float) -> void:
 func _swim(speed: float, delta: float) -> void:
 	var faster := clampf((speed - _speed) * 1.4, 0.0, 0.9)
 	_speed = lerpf(_speed, speed, 1.0 - exp(-3.0 * delta))
-	var glide := smoothstep(0.35, 0.9, sin(Clock.now * (0.75 + 0.5 * _hurry) + _own)) if not pinned else 0.0
+	var glide := smoothstep(0.35, 0.9, sin(Clock.now * (0.75 + 0.5 * _hurry) + _own)) if not pinned and not led else 0.0
 	var want := (1.0 - 0.72 * glide) * lerpf(0.62, 1.15, clampf(speed * 0.45, 0.0, 1.0)) + faster + minf(absf(_turning) * 0.16, 0.5)
-	if pinned:
+	if pinned or led:
 		want = 1.5
 	_stroke = lerpf(_stroke, want, 1.0 - exp(-6.0 * delta))
 	_phase += delta * (3.2 + speed * 3.4) * _hurry * lerpf(0.55, 1.15, minf(_stroke, 1.0))
@@ -199,11 +210,11 @@ func _reach_for_bait(middle: Vector3, delta: float) -> float:
 	var want := Vector3.ZERO
 	var close := 0.0
 	if bait.is_finite():
-		var half := scale.z * 0.44
+		var half := _size.z * 0.44
 		if pinned:
 			want = -_facing * half
 		else:
-			half = scale.z * 0.53         # only the lips touch it, on a hook it's in the mouth
+			half = _size.z * 0.53         # only the lips touch it, on a hook it's in the mouth
 			close = 1.0 - smoothstep(half * 0.6, half + 1.0, middle.distance_to(bait))
 			want = (bait - middle - _facing * half + (middle - bait) * 0.5) * close
 	_shift = _shift.lerp(want, 1.0 - exp(-8.0 * delta)) if want != Vector3.ZERO or _shift.length_squared() > 0.0001 else Vector3.ZERO

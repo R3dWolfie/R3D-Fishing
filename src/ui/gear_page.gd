@@ -95,12 +95,15 @@ static func fill_baits(col: VBoxContainer, panels: Panels) -> void:
 	grid.add_child(_bait(panels, ""))
 	for id: String in Baits.LIST:
 		grid.add_child(_bait(panels, id))
+	for id: String in Legends.treats(12 - grid.get_child_count()):
+		grid.add_child(_bait(panels, id))
 	panels._tell("Lures last. Glow bait can still be added with %s" % Controls.key("bait"))
 
 
 static func _bait(panels: Panels, id: String) -> Control:
 	var bare := id.is_empty()
-	var owned := bare or Save.tools.has(id)
+	var treat := not bare and not Baits.LIST.has(id)
+	var owned := bare or treat or Save.tools.has(id)
 	var picked := Save.fishing_bait == id
 	var card := _card(Color("d6e6d6") if picked else Color("eee0bd"))
 	var row := UiKit.row(card, 5)
@@ -112,8 +115,8 @@ static func _bait(panels: Panels, id: String) -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 1)
 	row.add_child(col)
-	var title := "Bare hook" if bare else str(Baits.LIST[id][0])
-	var detail := "Any fish at its usual depth" if bare else str(Baits.LIST[id][1]).replace(", ", "\n")
+	var title := "Bare hook" if bare else (Items.name_of(id) if treat else str(Baits.LIST[id][0]))
+	var detail := "Any fish at its usual depth" if bare else ("For one very old fish\nIt gets eaten" if treat else str(Baits.LIST[id][1]).replace(", ", "\n"))
 	col.add_theme_constant_override("separation", 0)
 	col.add_child(UiKit.label(title, 20, UiKit.INK, false))
 	var about := UiKit.label(detail, 16, UiKit.INK, false)
@@ -127,7 +130,7 @@ static func _bait(panels: Panels, id: String) -> Control:
 		on_hook.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		col.add_child(on_hook)
 	elif owned:
-		var b := UiKit.button("Use bare hook" if bare else "Use lure")
+		var b := UiKit.button("Use bare hook" if bare else ("Put it on" if treat else "Use lure"))
 		b.add_theme_font_size_override("font_size", 17)
 		b.custom_minimum_size.y = 28
 		b.pressed.connect(func() -> void:

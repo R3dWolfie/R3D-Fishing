@@ -13,6 +13,7 @@ uniform float call = 0.0;          // somebody comes: the brass warms up
 uniform float bite = 0.0;
 uniform float ripple = 9.0;        // seconds since a nibble
 uniform float way = 0.0;           // more fish down (1) or up (-1)
+uniform float aside = 0.0;         // look to the right (1) or left (-1)
 uniform float beat = 0.0;
 uniform float turn = 0.0;          // hangs a little crooked while it swings
 const vec3 INK = vec3(0.051, 0.169, 0.271);
@@ -82,10 +83,11 @@ void fragment() {
 		sea = mix(sea, INK * 0.75, smoothstep(0.62, 1.05, k) * 0.55);
 		sea += vec3(1.0, 0.72, 0.30) * call * smoothstep(0.82, 1.0, k) * (0.05 + 0.11 * light);
 		// More fish that way.
-		if (way != 0.0) {
+		if (way != 0.0 || aside != 0.0) {
 			float unit = radius / 40.0;
-			float d = p.y * way / unit - 28.5 - 1.5 * sin(beat * 3.2);
-			float arrow = max(abs(p.x) / unit + d * 1.1 - 6.0, -d);
+			vec2 to = way != 0.0 ? vec2(p.x, p.y * way) : vec2(p.y, p.x * aside);
+			float d = to.y / unit - 28.5 - 1.5 * sin(beat * 3.2);
+			float arrow = max(abs(to.x) / unit + d * 1.1 - 6.0, -d);
 			if (arrow < 1.4) {
 				sea = arrow < 0.0 ? vec3(1.0, 0.83, 0.40) : INK;
 			}

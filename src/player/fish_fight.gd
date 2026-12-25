@@ -26,6 +26,11 @@ var drag := START_DRAG
 var power := 1.0
 var mode := 1
 var help := 0                    # friends holding on to us
+var trick: FishTrick             # what only this kind does (BayTricks), or null
+var leaves := ""                 # said when it has had enough of us and goes home
+var post := Vector3.INF           # what our line is once round, see HeavyPull
+var strain := 0.0                # 1 when that has had enough
+var dizzy := 0.0                 # seconds it lets itself be pulled along, after its trick went wrong
 var _energy := 10.0
 var _speed := 2.0
 var _flex := 1.0
@@ -66,6 +71,10 @@ func begin(species: int, weight: float, id: int, rod: Dictionary, setting: int) 
 	_damping = Save.gear_value("drag") * 0.01
 	_net = Save.gear_value("net")
 	_side = -1.0 if _rng.randf() < 0.5 else 1.0
+	trick = BayTricks.make(str(spec.get("trick", spec.get("id", ""))))
+	if trick != null:
+		trick.begin(id, size_of_fish, mode)
+		_energy *= float(BayTricks.BREATH.get(trick.kind, 1.0))
 	_set_move(Move.REST, lerpf(0.65, 1.3, clampf(power * 0.5, 0.0, 1.0)))
 
 
@@ -73,6 +82,17 @@ func _set_move(next: Move, seconds: float) -> void:
 	move = next
 	duration = seconds
 	phase_left = seconds
+
+
+## A breather, and the line stops where it is.
+func rest(seconds: float) -> void:
+	_set_move(Move.REST, seconds)
+	drift = Vector3.ZERO
+
+
+## How fast our rod winds, 1 for a plain one.
+func reel_speed() -> float:
+	return _reel
 
 
 func _next(depth: float, bottom_gap: float) -> void:
@@ -93,11 +113,21 @@ func _next(depth: float, bottom_gap: float) -> void:
 		_: _set_move(next as Move, _rng.randf_range(1.5, 3.5) * (0.72 if power < 0.6 else 1.0))
 
 
+## It lets itself be scooped now, whatever breath it has left.
+func give_up(at: Vector3, away: Vector3) -> void:
+	stamina = 0.0
+	direction = away
+	_last_from = at
+	passes = maxi(passes, 1)
+	_set_move(Move.NET, LONGEST_PASS)
+
+
 ## A friend who holds on pulls with us for a moment: line comes in, and the rod bends harder.
-func heave() -> void:
+## With more of them at the same moment it does more.
+func heave(many := 1) -> void:
 	if move < Move.LAST_RUN:
 		_heave = 0.5
-		stamina = maxf(0.0, stamina - 0.012)
+		stamina = maxf(0.0, stamina - 0.012 * clampi(many, 1, 3))
 
 
 func working_drag() -> float:
@@ -105,6 +135,41 @@ func working_drag() -> float:
 	var base: float = [0.10, 0.20, 0.33, 0.47, 0.61, 0.76, 0.94][drag]
 	var fine: float = [0.10, 0.27, 0.38, 0.48, 0.57, 0.69, 0.94][drag]
 	return lerpf(base, fine, _damping / 0.42)
+
+
+## What pulls on the line, felt through the rod. Too much of it for too long and it snaps.
+func bear(load: float, delta: float) -> void:
+	# Give in the rod and drag washers take the edge off sudden changes.
+	var response := (4.4 if load > tension else 6.6) / maxf(0.55, _flex + _damping * 1.55)
+	tension = lerpf(tension, clampf(load, 0.07, 1.25), 1.0 - exp(-delta * response))
+	if tension > CLEAN_MARK:
+		clean = false
+	var danger := smoothstep(0.925, 1.15, tension)
+	_hurt = maxf(0.0, _hurt + delta * (danger - (0.38 if tension < 0.84 else 0.0)))
+	snapped = _hurt > (1.06 if mode == 2 else 1.48)
+
+
+## The post has it. Nothing comes in and nothing goes out, it swings to and fro on the end of it
+## and tires itself, and our paws have a rest.
+func _on_a_post(delta: float, at: Vector3, top: float) -> Vector3:
+	strain += delta / HeavyPull.HOLDS * lerpf(0.75, 1.15, stamina)
+	bear(0.22 + 0.05 * sin(elapsed * 2.6), delta)
+	_hurt = maxf(0.0, _hurt - delta * 0.4)
+	stamina = maxf(0.0, stamina - 0.95 * (1.0 + 0.16 * help) * delta / _energy)
+	lift = move_toward(lift, 0.0, delta * 2.5)
+	_pump = 0.0
+	paying = false
+	pumping = false
+	drift = Vector3.ZERO
+	phase_left = maxf(phase_left, 0.4)
+	var out := Vector3(at.x - post.x, 0, at.z - post.z)
+	var far := out.length()
+	if far < 0.5:
+		return at
+	var way := out.cross(Vector3.UP) / far * sin(elapsed * 1.45) * _speed * lerpf(0.45, 1.1, stamina)
+	direction = way.normalized() * 0.8 + out / far * 0.4
+	out = (out + way * delta).normalized() * far
+	return Vector3(post.x + out.x, lerpf(at.y, top - 0.5, 1.0 - exp(-0.35 * delta)), post.z + out.z)
 
 
 func surface_pass_at(goal: Vector3, away: Vector3, t: float) -> Vector3:
@@ -142,6 +207,29 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 			passes += 1
 			_set_move(Move.NET, clampf(1.85 + (_net - 3.2) * 0.72, 1.85, LONGEST_PASS))
 		return _last_from.lerp(end, t) + wander - Vector3.UP * out * 0.65
+
+	if post.is_finite():
+		return _on_a_post(delta, at, top)
+	if trick != null and not followed:
+		trick.at = at
+		trick.goal = goal
+		trick.away = away
+		trick.aim = aim
+		trick.bottom = bottom
+		trick.top = top
+		trick.reeling = reeling
+		trick.raising = raising
+		trick.tug = twitch
+		trick.can_jump = can_jump
+		pumping = false
+		paying = false
+		var to: Variant = trick.step(self, delta)
+		if to != null:
+			lift = move_toward(lift, float(raising), delta * (0.87 if raising else 2.5))
+			_pump = 0.0
+			return to
+	elif trick != null and trick.stage != FishTrick.Stage.OFF:
+		trick.over(self, 0.0)                # no time for that now
 
 	if phase_left <= 0.0:
 		_next(top - at.y if can_jump else INF, at.y - bottom)
@@ -212,14 +300,9 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 		load = minf(0.68, load)
 	if followed:
 		load = minf(0.52, load)
-	# Give in the rod and drag washers take the edge off sudden changes.
-	var response := (4.4 if load > tension else 6.6) / maxf(0.55, _flex + _damping * 1.55)
-	tension = lerpf(tension, clampf(load, 0.07, 1.25), 1.0 - exp(-delta * response))
-	if tension > CLEAN_MARK:
-		clean = false
-	var danger := smoothstep(0.925, 1.15, tension)
-	_hurt = maxf(0.0, _hurt + delta * (danger - (0.38 if tension < 0.84 else 0.0)))
-	snapped = _hurt > (1.06 if mode == 2 else 1.48)
+	if trick != null:
+		load += trick.extra / hold
+	bear(load, delta)
 	paying = not followed and drag_force < 0.67 and effort * strength > 0.40 and room > 0.1
 
 	var contact := smoothstep(0.13, 0.47, tension)
@@ -236,6 +319,9 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 
 	var swim := _speed * effort * lerpf(0.24, 1.0, stamina) * lerpf(1.19, 0.38, drag_force) * room
 	swim *= 1.0 - lean * 0.26
+	dizzy = maxf(0.0, dizzy - delta)
+	if dizzy > 0.0:
+		swim *= 0.25
 	var motion := want * swim
 	if mode != 0:
 		var across := aim - horizontal * aim.dot(horizontal)
@@ -255,6 +341,11 @@ func step(delta: float, at: Vector3, goal: Vector3, aim: Vector3, bottom: float,
 		wind *= 0.19
 	elif move == Move.JUMP and at.y > top - 0.5:
 		wind *= 0.45
+	if dizzy > 0.0:
+		wind *= 1.9
+	if trick != null:
+		wind += trick.along
+		motion.y += trick.floats
 	wind = (wind * (1.0 - lift * 0.67) + winding / delta * 4.2) if reeling else 0.0
 	wind += raising_now * (1.35 + lift * 0.72)
 	if _heave > 0.0 and move != Move.JUMP:

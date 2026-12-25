@@ -176,7 +176,7 @@ Right click a friend who stands close.
 
 - With something in your hand you hold it out, and another right click adds one more. Hold it for all of it. They right click you to take it. **R** shows everything in your pack and tackle box you could give, planks and fish too. A left click puts it away.
 - With empty paws, or a tool, you hold up a paw. They right click for a high five, or hold it for a hug.
-- When they have a big fish on, hold the right button to hold on to them. The line bears more and the fish tires sooner. Clicking heaves together: do it while the line isn't hot. Everybody sees what was caught held up.
+- When they have a big fish on, hold the right button to hold on to them. You stand in a row, everybody leans back, the line bears more and the fish tires sooner. Clicking heaves together: do it while the line isn't hot. Alone, walk round a post with the line and the post holds the fish while you breathe. Everybody sees what was caught held up.
 
 **Z** waves when you look at a friend and points when you look at anything else. The others see a drop hanging over the spot and a mark on their compass. Friends are on the compass too, with their name and how far they are when you turn to them, and the map says what each of them is doing. A little book or cloud over somebody means they're in their pack or writing.
 

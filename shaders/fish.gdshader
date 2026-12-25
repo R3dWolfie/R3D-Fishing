@@ -61,7 +61,8 @@ void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2)) * tint.rgb;
 	// A little stronger than life: the sea takes some of it away again.
 	c = max(mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, 1.22), vec3(0.0));
-	float glow = 1.0 - COLOR.a;
+	c = mix(c, flush.rgb * (0.55 + 0.45 * dot(c, vec3(0.3, 0.55, 0.15)) * 2.0), flush.a * float(what != EYE));
+	float glow = (1.0 - COLOR.a) * lamp;
 	float lit = answer(where);
 	float far = length(VERTEX);
 	float wet = (1.0 - smoothstep(-0.45, 0.05, where.y)) * (1.0 - dry_light);
@@ -75,7 +76,7 @@ void fragment() {
 	if (what == EYE) {
 		// Iris, pupil and shine on the ball. The pupil goes to what it looks at.
 		c = pow(iris_paint.rgb, vec3(2.2)) * tint.rgb;
-		glow = iris_paint.a;
+		glow = iris_paint.a * lamp;
 		vec2 p = UV;
 		vec2 to = p - gaze.xy * 0.24;
 		float pupil = slit > 0.5 ? length(to * vec2(2.7, 1.0)) : length(to);

@@ -10,8 +10,9 @@ signal came_twice(species: int, weight: float)                   # and another o
 signal stolen_from_me()
 signal someone_robbed(who: String)
 signal followed()
+signal came_along(species: int, many: int)                   # its friends, on the same line
 
-enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE }
+enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE, ALONG }
 
 const SNAPSHOT_EVERY := 0.1
 const SNAPSHOT_SCALE := 64.0     # signed 16-bit coordinates cover just under 512 m
@@ -50,6 +51,9 @@ class Fish:
 	var peak_tension := 0.0
 	var isle := -1
 	var nursery := false
+	var trick: Array = [0, 0.0, Vector3.ZERO]        # what it's up to on the line: stage, how much, where (TrickPost)
+	var friends: Array = []      # and who hangs on behind it
+	var visitor := false         # only here for that
 
 
 var world: World
@@ -71,13 +75,23 @@ var _requests := {}
 var _host_time := 0.0
 var clean_catch := false
 var _respawns: Array = []        # [{species, school, left}]
+var tricks := TrickPost.new()
+var legends := Legends.new()
 
 
 func _ready() -> void:
+	tricks.name = "Tricks"
+	tricks.shoal = self
+	add_child(tricks)
+	legends.name = "Legends"
+	legends.shoal = self
+	add_child(legends)
+	Net.ended.connect(func(_why: String) -> void: legends.reset())
 	if DisplayServer.get_name() != "headless":
 		# The fine shapes while the world loads: each takes a few frames, too long when you swim up to one.
 		for species in FishDB.LIST.size():
-			FishMesh.get_mesh(species)
+			if Legends.id_of(species).is_empty():
+				FishMesh.get_mesh(species)
 
 
 func start() -> void:
@@ -103,6 +117,7 @@ func start() -> void:
 
 
 func clear() -> void:
+	legends._here.clear()
 	for v: FishView in views.values():
 		v.queue_free()
 	views.clear()
@@ -395,7 +410,7 @@ func _lure(p: Player) -> void:
 	var best_score := INF
 	var targets := Baits.targets(p.fishing_bait, -p.hook.y)
 	for f: Fish in fish.values():
-		if f.mode != Mode.SWIM or not wants(f.species, -p.hook.y, p.glow_bait or Baits.item(p.fishing_bait) == DeepData.LURE, caved):
+		if f.mode != Mode.SWIM or f.isle >= Legends.ISLE or not wants(f.species, -p.hook.y, p.glow_bait or Baits.item(p.fishing_bait) == DeepData.LURE, caved):
 			continue
 		if f.isle >= 0 and (f.nursery or not world.isles.quests.allows_hook(p.id, f.isle) or f.home.distance_squared_to(p.hook) > 15.0 * 15.0):
 			continue
@@ -454,6 +469,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 
 func _flee(f: Fish, from: Vector3) -> void:
+	tricks.ended(f)
 	if f.landing_pass > 0:
 		_net_pass.rpc(f.peer, f.id, 0.0)
 	f.mode = Mode.FLEE
@@ -490,6 +506,9 @@ func _step(f: Fish, delta: float) -> void:
 				f.timer = 1.5
 				f.pos = p.hook if p.local else f.pos.move_toward(p.hook, delta * 25.0)
 				f.peak_tension = maxf(f.peak_tension, p.tension)
+				for id: int in f.friends:
+					if fish.has(id):
+						fish[id].goal = f.pos
 				if f.landing_pass == 0:
 					f.contest_fight += delta
 			elif f.timer <= 0.0:
@@ -553,9 +572,16 @@ func _step(f: Fish, delta: float) -> void:
 			if f.timer <= 0.0:
 				_lost.rpc_id(f.peer, f.id)
 				_flee(f, p.hook)
+		Mode.ALONG:
+			# Hanging on to somebody's tail. Where exactly, each computer sees to itself.
+			f.pos = f.pos.move_toward(f.goal, delta * 9.0)
+			return
 		Mode.FLEE:
 			speed *= 2.4
 			f.timer -= delta
+			if f.timer <= 0.0 and f.visitor:
+				_gone(f)
+				return
 			if f.timer <= 0.0:
 				f.mode = Mode.SWIM
 				f.goal_left = 0.0
@@ -645,6 +671,7 @@ func _process(delta: float) -> void:
 		mine.pinned = true
 		mine.target = world.me.hook
 		mine.bait = world.me.hook
+		tricks.ours(mine, a.fight)
 		a.in_two = mine.split > 0.5
 
 
@@ -659,6 +686,8 @@ func _spawn(id: int, species: int, weight: float, at: Vector3) -> void:
 	add_child(v)
 	v.setup(species, weight, at)
 	views[id] = v
+	if not Legends.id_of(species).is_empty():
+		LegendBody.dress(v)
 
 
 @rpc("authority", "reliable", "call_local")
@@ -685,6 +714,7 @@ func _snapshot(data: PackedByteArray) -> void:
 func send_all_to(peer: int) -> void:
 	for f: Fish in fish.values():
 		_spawn.rpc_id(peer, f.id, f.species, f.weight, f.pos)
+	tricks.send_to(peer)
 
 
 # Host to one angler
@@ -848,7 +878,8 @@ func request_hook(id: int) -> void:
 	f.landing_until = 0.0
 	f.peak_tension = 0.0
 	world.contest.note_hook(peer)
-	fish_hooked.emit(peer, id, -f.pos.y)
+	if f.isle < Legends.ISLE:
+		fish_hooked.emit(peer, id, -f.pos.y)
 
 
 @rpc("any_peer", "reliable", "call_local")
@@ -905,9 +936,14 @@ func request_land(id: int, tier := 0) -> void:
 	var landed_for := f.peer
 	var clean := f.landing_pass == 1 and f.peak_tension <= FishFight.CLEAN_MARK
 	_scooped.rpc(peer, tier, f.pos, landed_for)
+	if f.isle >= Legends.ISLE:
+		legends.landed(f, landed_for)
+		return
+	var with := tricks.bring_friends(f)
 	_take(f)
 	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day)
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
+	tricks.came_along(f, landed_for, with)
 	_tell_catch.rpc(landed_for, f.species, f.weight)
 	world.cafe.caught.landed(landed_for, f.species)          # catch of the day
 	world.bay.fish += 1
@@ -924,11 +960,18 @@ func request_release(id: int) -> void:
 		_flee(f, f.pos)
 
 
-func _take(f: Fish) -> void:
-	if f.landing_pass > 0:
-		_net_pass.rpc(f.peer, f.id, 0.0)
+func _gone(f: Fish) -> void:
 	fish.erase(f.id)
 	_remove.rpc(f.id)
+
+
+func _take(f: Fish) -> void:
+	tricks.ended(f)
+	if f.landing_pass > 0:
+		_net_pass.rpc(f.peer, f.id, 0.0)
+	_gone(f)
+	if f.visitor:
+		return
 	_respawns.append({"species": f.species, "school": f.school, "isle": f.isle, "nursery": f.nursery, "left": rng.randf_range(RESPAWN_AFTER.x, RESPAWN_AFTER.y)})
 
 

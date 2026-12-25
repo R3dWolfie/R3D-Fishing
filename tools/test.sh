@@ -6,6 +6,32 @@ export XDG_DATA_HOME="$PWD/.test_home"
 # Which set of keys the bots press, see src/key_sets.gd: R3D_KEYS=block tools/test.sh solo
 export R3D_KEYS="${R3D_KEYS:-classic}"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ "$name" = tricks ]; then
+	# What each kind of fish does on the line, the six old ones, several paws: tools/test.sh tricks [--part=kinds].
+	# With --coop a host and a guest (use the co-op lock).
+	run_tricks() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-560} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" >"$tmp/$role.log" 2>&1 </dev/null
+	}
+	bad=0
+	if [ "${1:-}" = --coop ]; then
+		shift
+		roles="host guest"
+		run_tricks host res://tests/tricks.tscn -- --save="$tmp/host.json" --role=host --sync="$tmp" "$@" & host=$!
+		run_tricks guest res://tests/tricks.tscn -- --save="$tmp/guest.json" --role=guest --sync="$tmp" "$@" || bad=1
+		wait "$host" || bad=1
+	else
+		roles=solo
+		run_tricks solo --fixed-fps 60 res://tests/tricks.tscn -- --save="$tmp/solo.json" "$@" || bad=1
+	fi
+	for role in $roles; do
+		echo "== tricks, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)' "$tmp/$role.log" | grep -v 'still in use'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = pets ]; then
 	run_pets() {
 		role=$1; shift

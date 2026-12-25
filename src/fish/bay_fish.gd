@@ -315,13 +315,16 @@ static func _loach(k: FishKit, top: Color, belly: Color, fin: Color) -> void:
 # ------------------------------------------------------------------ the odd ones
 
 ## Two halves of one fish, held together by a thread of light. Inside they're bright.
-static func _twain(k: FishKit, top: Color, belly: Color, fin: Color) -> void:
-	k.parts = true
+## With `only` -1 or 1 it's just the left or the right one, for when they go their own ways.
+static func _twain(k: FishKit, top: Color, belly: Color, fin: Color, only := 0.0) -> void:
+	k.parts = only == 0.0
 	var rings := FishMesh.smooth([[-0.485, 0.04, 0.035, -0.008], [-0.425, 0.13, 0.095, 0.0], [-0.25, 0.235, 0.165, 0.012], [-0.02, 0.225, 0.155, 0.01], [0.17, 0.125, 0.085, 0.0], [0.30, 0.055, 0.035, 0.0], [0.345, 0.05, 0.02, 0.0]], 3)
 	var light := MeshKit.glow(belly, 0.7)
 	var deep := MeshKit.glow(belly.darkened(0.35), 0.5)
 	var sides := 11
 	for s: float in [-1.0, 1.0]:
+		if only * s < 0.0:
+			continue
 		k.part = 0.25 if s < 0.0 else 0.75
 		k.away = Vector3(0.36 * s, 0.05 * s, 0.1 * s)
 		k.half_skin(rings, sides, s, func(t: float, h: float) -> Color:
@@ -344,6 +347,8 @@ static func _twain(k: FishKit, top: Color, belly: Color, fin: Color) -> void:
 		k.web([Vector3(0.15 * s, 0.03, -0.16), Vector3(0.15 * s, -0.04, -0.03)], [Vector3(0.29 * s, 0.10, 0.0), Vector3(0.38 * s, 0.03, 0.17), Vector3(0.24 * s, -0.06, 0.16)], fin, light, 7.0, true, Vector3(0, 0.03, 0))
 		k.web([Vector3(0.015 * s, 0.23 * s, -0.16), Vector3(0.015 * s, 0.22 * s, -0.02), Vector3(0.015 * s, 0.13 * s, 0.14)], [Vector3(0.03 * s, 0.37 * s, -0.02), Vector3(0.035 * s, 0.42 * s, 0.17), Vector3(0.025 * s, 0.24 * s, 0.28)], fin, light, 8.0)
 		k.one_eye(Vector3(0.108 * s, 0.05, -0.335), Vector3(s, 0.12, -0.55), 0.072, Color("ffe27a"))
+	if only != 0.0:
+		return
 	# The thread stays in the middle.
 	k.away = Vector3.ZERO
 	for i in 7:
