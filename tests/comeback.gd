@@ -99,6 +99,18 @@ func _solo() -> void:
 	Net.play_solo()
 	await wait(1.4)
 	check(_flat(me().global_position, Scenery.SPAWN) < 3.0, "with a chest standing there we're home instead (%s)" % me().global_position)
+	# A game that closes takes its players out first and saves once more after that.
+	me().teleport(grass + Vector3(3, 0, 0))
+	await wait(1.0)
+	var parent := me().get_parent()
+	parent.remove_child(me())
+	var kept: Array = world.whereabouts.save_state().get("Clover", [Vector3.ZERO])
+	parent.add_child(world.me)
+	check(_flat(kept[0], grass + Vector3(3, 0, 0)) < 0.6, "the last place stays while the game closes (%s)" % [kept])
+	world.whereabouts.places["Clover"] = [Vector3.ZERO, 0.0, 0, -1]
+	world.whereabouts.put_back(1)
+	await wait(1.2)
+	check(_flat(me().global_position, Scenery.SPAWN) < 3.0, "nobody wakes up inside the hill (%s)" % me().global_position)
 	# Asleep: home as well, and an old world without any of this opens.
 	me().teleport(grass + Vector3(3, 0, 0))
 	await wait(0.8)

@@ -176,11 +176,13 @@ func _alone() -> void:
 	await _what_lies_there()
 	# And once more, from its file: the bow is there, nothing else.
 	check(world.save_world(), "saved")
+	await wait(0.6)
+	var stood := me().global_position
 	Net.leave()
 	await wait(0.3)
 	Net.play_solo()
-	await wait(0.5)
-	check(not dawn().running() and not dawn().beach.waking and me().boat() == null and me().global_position.distance_to(Scenery.SPAWN) < 4.0, "the next time we stand on the pier")
+	await wait(0.9)
+	check(not dawn().running() and not dawn().beach.waking and me().boat() == null and Vector2(me().global_position.x - stood.x, me().global_position.z - stood.z).length() < 1.0, "the next time we stand where we left (%s, %s)" % [me().global_position, stood])
 	check(dawn().beach.bow != null and dawn().whose == Save.player_name, "and our boat still sticks in the sand")
 
 

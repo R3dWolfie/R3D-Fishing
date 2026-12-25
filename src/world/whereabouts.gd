@@ -41,10 +41,12 @@ func _process(delta: float) -> void:
 
 ## Host: where everybody is.
 func look() -> void:
-	if not Net.active:
+	if not Net.active or not is_inside_tree():
 		return
 	for id: int in world.players:
-		_note(world.players[id])
+		var p: Player = world.players[id]
+		if p.is_inside_tree() and not p.is_queued_for_deletion():        # a game that closes takes its players apart first
+			_note(p)
 
 
 func _note(p: Player) -> void:
@@ -140,6 +142,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _settle(me: Player) -> bool:
+	if world.is_rock(_to + Vector3.UP * 0.7):
+		return false
 	if world.base.is_wet(_to + Vector3.UP * 0.1):
 		return true
 	var space := world.get_world_3d().direct_space_state
