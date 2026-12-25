@@ -104,6 +104,7 @@ var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _tray: VBoxContainer
 var _tabs := {}
+var _dots := {}              # on the tabs with something new behind them
 var _cards := {}
 var _swatches: Array[Button] = []
 var _paints := {}            # which colour -> its button
@@ -121,6 +122,8 @@ var _card_try := UiKit.box(CARD.lightened(0.12), Color("a86d33"), 3)
 var _dragging := false
 var _still := 0.0
 var _redraw := -1.0
+var _fresh: Array = []       # new pieces on this tab that haven't been in sight yet
+var _settle := 0.0
 
 
 static func animal_look(id: String) -> Dictionary:
@@ -189,7 +192,25 @@ func _ready() -> void:
 	portraits.forget()
 	select_tab("animal")
 	Save.changed.connect(_refresh)
-	Save.see_clothes()
+
+
+## A gold dot on a corner of what's new, the same one as on the Character button.
+static func new_dot(on: Control) -> Label:
+	var dot := UiKit.label("", 16, UiKit.INK, false)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var circle := UiKit.box(UiKit.GOLD, UiKit.INK, 0)
+	circle.set_border_width_all(2)
+	circle.set_corner_radius_all(12)
+	dot.add_theme_stylebox_override("normal", circle)
+	on.add_child(dot)
+	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dot.offset_left = -23
+	dot.offset_top = -5
+	dot.offset_right = 1
+	dot.offset_bottom = 19
+	return dot
 
 
 func _stage() -> void:
@@ -259,10 +280,21 @@ func _process(delta: float) -> void:
 	if not _dragging and _still <= 0.0:
 		_model.rotate_y(delta * 0.4)
 	_model.be_still(0.5)                   # turned by hand, all of them at once
+	_settle -= delta
+	if not _fresh.is_empty() and _settle <= 0.0:
+		_see()
 	if _redraw > 0.0:
 		_redraw -= delta
 		if _redraw <= 0.0:
 			_draw_cards()
+
+
+## New pieces count as seen once their card has been in sight. It keeps its mark until you leave the tab.
+func _see() -> void:
+	var window := _scroll.get_global_rect().grow(8.0)
+	var seen := _fresh.filter(func(id: String) -> bool: return window.encloses(_cards[id].card.get_global_rect()))
+	_fresh = _fresh.filter(func(id: String) -> bool: return not id in seen)
+	Save.see_clothes(seen)
 
 
 func _add_tab(parent: Control, id: String, title: String, fill := UiKit.SEA) -> void:
@@ -273,6 +305,10 @@ func _add_tab(parent: Control, id: String, title: String, fill := UiKit.SEA) -> 
 	b.pressed.connect(select_tab.bind(id))
 	_tabs[id] = b
 	parent.add_child(b)
+	if Wardrobe.SLOTS.has(id):
+		var dot := new_dot(b)
+		dot.position += Vector2(6, -7)        # these are small: beside the word, not on it
+		_dots[id] = dot
 
 
 func select_tab(id: String) -> void:
@@ -282,6 +318,7 @@ func select_tab(id: String) -> void:
 	_swatches.clear()
 	_paints.clear()
 	_cards.clear()
+	_fresh = []
 	_redraw = -1.0
 	_still = 0.0
 	UiKit.clear(_list)
@@ -447,12 +484,22 @@ func _draw_cards() -> void:
 
 
 func _clothes() -> void:
+	var fresh := Save.new_clothes(tab)
 	_picked = str(Save.look_of_me.wear.get(tab, ["", 0])[0])
 	var grid := _grid(7)
 	_clothing_card(grid, "")
 	for id: String in Wardrobe.CLOTHES:
 		if Wardrobe.CLOTHES[id].slot == tab:
 			_clothing_card(grid, id)
+			if id in fresh:
+				var dot := new_dot(_cards[id].button)
+				dot.text = "New"
+				dot.offset_left = -46
+				dot.position += Vector2(-3, 8)        # inside the card, the list cuts off what sticks out
+	_fresh = fresh
+	_settle = 0.4
+	if not fresh.is_empty():
+		_bring_up(_cards[fresh[0]].card)
 	_palette([])
 	var line := UiKit.row(_tray, 8)
 	_details = _words("", 17, MUTED)
@@ -467,6 +514,14 @@ func _clothes() -> void:
 	_buy.pressed.connect(_buy_piece)
 	line.add_child(_buy)
 	line.custom_minimum_size.y = 40
+
+
+## A new piece may hang far down, and nobody would look for it there.
+func _bring_up(card: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(card) and card.is_inside_tree():
+		_scroll.ensure_control_visible(card)
 
 
 func _clothing_card(grid: GridContainer, id: String) -> void:
@@ -636,6 +691,10 @@ static func _swatch(color: Color) -> ImageTexture:
 
 
 func _refresh() -> void:
+	for slot: String in _dots:
+		var many := Save.new_clothes(slot).size()
+		_dots[slot].visible = many > 0
+		_dots[slot].text = str(many)
 	match tab:
 		"animal":
 			for id: String in _cards:

@@ -214,8 +214,9 @@ func _at_resident(peer: int, isle: int, aimed: bool) -> bool:
 	if p == null or p.frozen or p.asleep or p.swimming or not isles.sites.has(isle):
 		return false
 	var pose: Dictionary = isles.sites[isle].actor.schedule(Clock.now)
-	var at: Vector3 = pose.at + Vector3.UP * 0.9
-	return pose.job != 4 and isles.aimed(p, at, NEAR, 0.70 if aimed else -1.0)
+	if pose.job == 4:
+		return false
+	return isles.looks_at(p, pose.at, 1.45, NEAR, INF) if aimed else isles.aimed(p, pose.at + Vector3.UP * 0.9, NEAR, -1.0)
 
 
 func talk(isle: int) -> void:
@@ -404,6 +405,7 @@ func _page(peer: int, isle: int, page: String, line: String, stock: Dictionary) 
 			if picks.size() < 3:
 				picks.append(_option("Back", "back"))
 	_stamp += 1
+	isles.walks.hold(isle, isles.world.players.get(peer))
 	_talking[peer] = {"isle": isle, "stamp": _stamp, "picks": picks, "stock": stock,
 		"story": story.get("id", ""), "step": step.get("id", "")}
 	_card.rpc_id(peer, isle, _stamp, line, picks)
@@ -416,7 +418,7 @@ func _card(isle: int, stamp: int, line: String, picks: Array) -> void:
 		return
 	else:
 		panel = {"isle": isle, "stamp": stamp, "line": line, "picks": picks}
-		isles.sites[isle].actor.say(line.get_slice("\nIn return: ", 0))
+		isles.sites[isle].actor.say(line.get_slice("\nIn return: ", 0), true)
 	_pending = false
 	dialog.emit(panel)
 
@@ -425,8 +427,8 @@ func close() -> void:
 	if panel.is_empty():
 		return
 	var site: IsleSite = isles.sites.get(panel.isle)
-	if site != null and is_instance_valid(site.actor.speech):
-		site.actor.speech.stop()
+	if site != null and is_instance_valid(site.actor.speech) and site.actor.speech.wordless:
+		site.actor.speech.stop()            # but not what they say out loud as they set off with you
 	panel = {}
 	_pending = false
 	dialog.emit(panel)
@@ -508,6 +510,7 @@ func _choose(stamp: int, pick: int, paid: Dictionary, receipt: String) -> void:
 		return
 	# A single answer can consume this card, even if a guest sends it twice.
 	_talking.erase(peer)
+	isles.walks.hold(isle, null, 0.0)
 	match str(choice.action):
 		"back", "chat":
 			_page(peer, isle, "main", _line(peer, isle, ""), stock)
@@ -671,10 +674,14 @@ func objectives(book: Dictionary) -> Array:
 	return list
 
 
+## Something to tell you that you haven't heard: not what you're out fetching for them already.
 func has_news(isle: int) -> bool:
 	var book := local_book()
 	var id: String = IsleStories.PEOPLE[isle].id
-	return not _story(book, id).is_empty() or not day_seen(book, "wish_day", id)
+	var story := _story(book, id)
+	if not story.is_empty() and (not book.progress.has(story.id) or IsleBook.step(book, story).get("kind") == "talk"):
+		return true
+	return not book.wishes.has(id) and not day_seen(book, "wish_day", id)
 
 
 func photo() -> void:

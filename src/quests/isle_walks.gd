@@ -7,6 +7,8 @@ const STEP := 0.25
 const ISLAND := 40.0              # how far from the middle of their island they'll go
 const PACE := 1.45                # their usual walking pace, the same as their day
 const LOST := 30.0
+const READING := 9.0              # they stand still this long for every card you read
+const SOON := 15.0                # and if their day has them leave this soon, they put it off
 const LANDING := Vector3(0.7, Scenery.DECK, -52.0)   # where a visiting islander ties up
 
 const COME := ["A walk? I'll get my boots. I've got them on.", "All right. Not up the hill, though.",
@@ -45,10 +47,29 @@ func start(isle: int, p: Player) -> bool:
 		return false
 	var at: Vector3 = actor.schedule(Clock.now).at
 	walks[isle] = {"peer": p.id, "plan": NeighbourPose.still(at, NeighbourPose.FOLLOW, 0, isles.player_pos(p) - at),
-		"home": false, "planned": -INF, "off": 0.0}
+		"home": false, "planned": -INF, "off": 0.0, "hold": Clock.now + NeighbourLead.FIRST_WORDS, "fresh": true, "nose": NeighbourLead.PATIENCE}
+	walks[isle].plan.lead = p.id
 	_publish(isle, walks[isle].plan)
 	_say.rpc(isle, COME[posmod(Clock.day() + isle, COME.size())])
 	return true
+
+
+## Host: whoever is being talked to stands still for it, also when their day would have them walk off
+## in the middle of a sentence. They go on with it once the talk is over.
+func hold(isle: int, p: Player, seconds := READING) -> void:
+	if walks.has(isle) and not walks[isle].home:
+		walks[isle].hold = Clock.now + seconds
+		return
+	var actor: IsleResident = isles.sites[isle].actor
+	if seconds <= 0.0 or p == null or actor.dining or actor.visiting.is_finite():
+		return
+	var day := actor.day_pose(Clock.now)
+	if not walks.has(isle) and (day.move as Vector3).is_zero_approx() and actor.day_pose(Clock.now + SOON).job == day.job:
+		return
+	var at: Vector3 = actor.schedule(Clock.now).at
+	walks[isle] = {"peer": 0, "plan": NeighbourPose.still(at, NeighbourPose.FOLLOW, 0, isles.player_pos(p) - at),
+		"home": false, "hold": Clock.now + seconds, "talking": true}
+	_publish(isle, walks[isle].plan)
 
 
 ## Host: they walk back to wherever their day has got to, then carry on with it.
@@ -104,6 +125,10 @@ func _keep_up(isle: int) -> void:
 			walks.erase(isle)
 			_publish(isle, {})
 		return
+	if row.has("talking"):
+		if Clock.now > float(row.hold):
+			stop(isle)
+		return
 	var site: IsleSite = isles.sites[isle]
 	var p: Player = isles.world.players.get(int(row.peer))
 	if p == null or p.frozen:
@@ -123,12 +148,18 @@ func _keep_up(isle: int) -> void:
 			stop(isle, AT_EDGE[posmod(Clock.day() + isle, AT_EDGE.size())])
 		return
 	row.off = 0.0
-	if not NeighbourPose.finished(plan) and absf(Clock.now - float(row.planned)) < 0.45:
+	if Clock.now < float(row.hold) and at.distance_to(you) < NeighbourLead.GAP + 1.2 or lead.making_way(plan, at, p):
+		return
+	# Having said yes they stand right in front of you: first round to your side.
+	var next := lead.give_way(p, at, row, NeighbourPose.FOLLOW, NeighbourLead.GAP + 1.2 if row.has("fresh") else NeighbourLead.ROOM)
+	if next.is_empty() and not NeighbourPose.finished(plan) and absf(Clock.now - float(row.planned)) < 0.45:
 		return
 	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}
-	var next := lead.follow(p, at, 0, current, NeighbourPose.FOLLOW)
+	if next.is_empty():
+		next = lead.follow(p, at, 0, current, NeighbourPose.FOLLOW)
 	if next.is_empty():
 		return
+	row.erase("fresh")
 	var points: PackedVector3Array = next.points
 	for point: Vector3 in points:
 		if Vector2(point.x - center.x, point.z - center.z).length() > ISLAND:

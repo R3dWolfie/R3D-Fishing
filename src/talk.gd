@@ -18,7 +18,7 @@ const GULP := 17                 # a letter taken back
 const BUS := "Animal Talk"
 const MAX_TIME := 5.0
 const WORD_SIZE := 20
-const PAGE_SIZE := 28
+const PAGE_SIZE := 96            # letters: three short lines in a bubble
 const CHAT_WORK_US := 2200
 
 class Beat:
@@ -28,11 +28,13 @@ class Beat:
 	var db := 0.0
 	var length := 0.1        # how long the mouth takes
 	var loud := 0.9          # how far it opens
-	var words := ""
+	var words := ""          # with the first sound of a word: its page up to here
+	var page := 0
 
 class Phrase:
 	var animal := "otter"
 	var beats: Array[Beat] = []
+	var pages: Array[String] = []      # what there is to read. Words the voice skims over are in it too
 	var duration := 0.0
 	var skimmed := false
 
@@ -253,8 +255,6 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 	var budget := MAX_TIME - 0.35
 	var third := budget / 3.0
 	var used := 0.0
-	var last_word := -1
-	var page := ""
 	var at := 0.0
 	for i in words.size():
 		var glyphs := words[i]
@@ -263,17 +263,17 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 		var keep := cost <= budget or next <= third or cost - used <= third
 		keep = keep or (used >= (cost - third) / 2.0 and next <= (cost + third) / 2.0)
 		used = next
-		if not keep:
-			out.skimmed = true
-			continue
 		var word := "".join(glyphs)
 		if glyphs.size() > WORD_SIZE:
 			out.skimmed = true
 			word = "".join(glyphs.slice(0, 12)) + "…" + "".join(glyphs.slice(-7))
-		if i > last_word + 1:
-			word = "… " + word
-		last_word = i
-		page = word if page.length() + word.length() + 1 > PAGE_SIZE or page.is_empty() else page + " " + word
+		if out.pages.is_empty() or out.pages[-1].length() + word.length() + 1 > PAGE_SIZE:
+			out.pages.append(word)
+		else:
+			out.pages[-1] += " " + word
+		if not keep:
+			out.skimmed = true
+			continue
 		var first := out.beats.size()
 		at = _say_word(out, glyphs, at, base)
 		# A line of punctuation alone still needs a little voice and a bubble.
@@ -281,7 +281,8 @@ func phrase(text: String, raw_look: Dictionary) -> Phrase:
 			_add_beat(out, POP if out.animal == PERSON else 0, at, base)
 			at += out.beats[-1].length
 		if first < out.beats.size():
-			out.beats[first].words = page
+			out.beats[first].words = out.pages[-1]
+			out.beats[first].page = out.pages.size() - 1
 	_prosody(out, text)
 	if not out.beats.is_empty():
 		var last := out.beats[-1]

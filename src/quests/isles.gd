@@ -215,6 +215,30 @@ func aimed(p: Player, at: Vector3, reach: float, angle: float, occlusion := true
 	return not occlusion or open_view(eye, at)
 
 
+## The same for somebody who stands at `feet`: whichever bit of them is nearest to the look counts, or
+## nose to nose, with their chest far below it, nobody could be talked to. `wide` is how far beside
+## them still counts, in metres.
+func looks_at(p: Player, feet: Vector3, tall: float, reach: float, wide: float, occlusion := true) -> bool:
+	if p == null or not feet.is_finite():
+		return false
+	var eye := player_pos(p) + Vector3.UP * Player.EYE
+	var look := -p.look_basis().z
+	var flat := Vector2(feet.x - eye.x, feet.z - eye.z)
+	var far := flat.length()
+	if flat.dot(Vector2(look.x, look.z)) < 0.0:
+		return false                       # right behind us
+	return aimed(p, nearest_bit(p, feet, tall), reach, maxf(cos(atan2(wide, far)), 0.72), occlusion)
+
+
+## The bit of somebody standing at `feet` that the player's look comes closest to.
+func nearest_bit(p: Player, feet: Vector3, tall: float) -> Vector3:
+	var eye := player_pos(p) + Vector3.UP * Player.EYE
+	var look := -p.look_basis().z
+	var far := Vector2(feet.x - eye.x, feet.z - eye.z).length()
+	var high := eye.y - feet.y + look.y / maxf(Vector2(look.x, look.z).length(), 0.05) * far
+	return feet + Vector3.UP * clampf(high, 0.45, tall)
+
+
 func open_view(eye: Vector3, at: Vector3) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(eye, at, World.SOLID)
 	return world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
@@ -241,7 +265,7 @@ func hands(p: Player) -> String:
 			continue
 		var pose := site.actor.schedule(Clock.now)
 		var at: Vector3 = pose.at
-		if not p.swimming and aimed(p, at + Vector3.UP * 0.9, REACH, 0.86):
+		if not p.swimming and looks_at(p, at, site.actor.tall(pose.job), REACH, NeighbourLead.aim(site.actor.walk_plan, p.id)):
 			if Controls.tapped("interact"):
 				quests.talk(site.index)
 			return "E  %s" % ("Let %s sleep" % IsleStories.PEOPLE[site.index].name if pose.job == 4 else "Talk to %s" % IsleStories.PEOPLE[site.index].name)

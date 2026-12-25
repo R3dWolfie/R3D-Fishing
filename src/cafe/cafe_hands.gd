@@ -112,7 +112,10 @@ func people(h: Hands) -> bool:
 	for v: Dictionary in cafe.visits.values():
 		if v.phase in ["rowing", "aboard", "out", "homeward"]:
 			continue
-		var d := _look(p, cafe.guests.head_of(v) - Vector3.UP * 0.2, GUEST_REACH)
+		var head := cafe.guests.head_of(v)
+		# On their feet all of them counts, at the table only what's above it.
+		var bit := head - Vector3.UP * 0.2 if v.phase in CafeRegulars.SAT else cafe.world.isles.nearest_bit(p, head - Vector3.UP * 0.95, NeighbourTalk.TALL)
+		var d := _look(p, bit, GUEST_REACH)
 		if d > most:
 			most = d
 			best = v

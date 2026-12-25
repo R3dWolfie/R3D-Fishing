@@ -308,11 +308,16 @@ func _keep_near(p: Player, at: Vector3, plan: Dictionary) -> void:
 		visit.lost = float(visit.get("lost", 0.0)) + STEP
 		return
 	visit.lost = 0.0
-	if not NeighbourPose.finished(plan) and absf(Clock.now - float(visit.get("planned", 0.0))) < 0.45:
+	if lead.making_way(plan, at, p):
+		return
+	# Until you've said hello you may walk up to them as close as you like.
+	var next := lead.give_way(p, at, visit, NeighbourPose.VISIT) if visit.thanked.has(p.id) else {}
+	if next.is_empty() and not NeighbourPose.finished(plan) and absf(Clock.now - float(visit.get("planned", 0.0))) < 0.45:
 		return
 	neighbours._plan_doors(plan, at)
 	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}
-	var next := lead.follow(p, at, neighbours.company.with(p.id).size(), current, NeighbourPose.VISIT)
+	if next.is_empty():
+		next = lead.follow(p, at, neighbours.company.with(p.id).size(), current, NeighbourPose.VISIT)
 	if next.is_empty():
 		return
 	next.lead = p.id
@@ -389,7 +394,8 @@ func hands(p: Player) -> String:
 	if actor == null or actor.critter == null or p.swimming or actor.position.distance_squared_to(p.global_position) > (REACH + 2.0) ** 2:
 		return ""
 	var pose := NeighbourPose.read(actor.plan)
-	if pose.job == NeighbourPose.BOAT or not neighbours.world.isles.aimed(p, pose.at + Vector3.UP * 0.9, REACH, 0.90, false):
+	var wide := 1.6 if pose.job == NeighbourPose.AFLOAT else NeighbourLead.aim(actor.plan, p.id)
+	if pose.job == NeighbourPose.BOAT or not neighbours.world.isles.looks_at(p, pose.at, 1.3, REACH, wide, false):
 		return ""
 	if Controls.tapped("interact"):
 		var gift: String = NeighbourPeople.PEOPLE[actor.who].parcel
@@ -414,6 +420,7 @@ func _hello(fish: String, room: bool) -> void:
 	if visit.has("until"):
 		visit.until = minf(maxf(visit.until, Clock.now + 22.0), visit.get_or_add("latest", Clock.now + STAY * 2.0))
 		visit.more = Clock.now + 26.0
+	visit.nose = -5.0                   # and they don't step aside in the middle of it
 	if not visit.thanked.has(peer):
 		if not room:
 			_say.rpc(FULL)

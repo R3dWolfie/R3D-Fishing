@@ -6,6 +6,7 @@ signal dialog(card: Dictionary)
 
 const REPLY_MS := 260
 const LIVE_MS := 45_000
+const TALL := 1.2                 # up to here somebody standing can be looked at
 
 var neighbours: Neighbours
 var journal: Dictionary = {}
@@ -87,8 +88,9 @@ func _at_actor(peer: int, id: int, aimed: bool) -> bool:
 	var pose := NeighbourPose.read(record.plan)
 	var at := NeighbourPose.rest_at(pose, neighbours.world)
 	var job: String = pose.job
-	var height := 0.78 if job != NeighbourPose.SIT else 0.56
-	return job not in [NeighbourPose.SLEEP, NeighbourPose.BOAT] 		and neighbours.world.isles.aimed(p, at + Vector3.UP * height, Neighbours.NEAR, 0.74 if aimed else -1.0)
+	if job in [NeighbourPose.SLEEP, NeighbourPose.BOAT]:
+		return false
+	return neighbours.world.isles.looks_at(p, at, TALL, Neighbours.NEAR, INF) if aimed else neighbours.world.isles.aimed(p, at + Vector3.UP * 0.7, Neighbours.NEAR, -1.0)
 
 
 func _at_mat(peer: int, id: int, aimed: bool) -> bool:
@@ -117,8 +119,7 @@ func hands(p: Player) -> String:
 		var job: String = pose.job
 		if job == NeighbourPose.BOAT:
 			continue
-		var height := 0.78 if job != NeighbourPose.SIT else 0.56
-		if not neighbours.world.isles.aimed(p, at + Vector3.UP * height, Neighbours.NEAR, 0.92):
+		if not neighbours.world.isles.looks_at(p, at, TALL if job != NeighbourPose.SIT else 0.9, Neighbours.NEAR, NeighbourLead.aim(record.plan, p.id)):
 			continue
 		var row: Dictionary = NeighbourPeople.PEOPLE[record.who]
 		if job == NeighbourPose.SLEEP:
@@ -342,19 +343,29 @@ func _card(peer: int, target: int, who: String, title: String, words: String,
 
 @rpc("authority", "reliable", "call_local")
 func _show(card: Dictionary) -> void:
+	if card.is_empty():
+		_hush()
 	panel = card
 	dialog.emit(card)
 	if not card.is_empty() and not card.mat:
 		var actor: NeighbourActor = neighbours.actors.get(card.target)
 		if actor != null:
-			actor.speak(card.line)
+			actor.speak(card.line, true)
 
 
 func close() -> void:
 	if panel.is_empty():
 		return
+	_hush()
 	panel = {}
 	dialog.emit({})
+
+
+## The box closes: the voice that read it out stops as well. What they say out loud goes on.
+func _hush() -> void:
+	var actor: NeighbourActor = neighbours.actors.get(panel.get("target", 0)) if not panel.get("mat", true) else null
+	if is_instance_valid(actor) and actor.speech != null and actor.speech.wordless:
+		actor.speech.stop()
 
 
 func answer(index: int) -> void:
@@ -436,7 +447,7 @@ func _answer(serial: int, which: int, payment: String) -> void:
 		"part":
 			neighbours.company.send_home(id, NeighbourCompany.PART[posmod(Clock.day() + id, NeighbourCompany.PART.size())])
 			_show.rpc_id(peer, {})
-		"chat":
+		"chat", "back":
 			var days: Dictionary = data.days[who]
 			days.turn = (int(days.get("turn", 0)) + 1) % 15000
 			_chat(peer, id, _banter(peer, neighbours.homes[id], session.fish, int(days.turn)), session.stock, session.fish)
@@ -465,13 +476,13 @@ func _gift_picks(peer: int, id: int, who: String, session: Dictionary, page: int
 	var picks := []
 	var row: Dictionary = NeighbourPeople.PEOPLE[who]
 	var stock: Array = session.stock
-	var step := 2 if stock.size() > 3 else 3
-	for i in range(page * step, mini((page + 1) * step, stock.size())):
+	for i in range(page * 2, mini((page + 1) * 2, stock.size())):
 		var item: String = stock[i]
 		var cost := {} if item == row.dislike else {item: 1}
 		picks.append(_reply(Items.name_of(item), "give", item, cost))
-	if stock.size() > 3:
-		picks.append(_reply("More choices", "gifts", (page + 1) % ceili(float(stock.size()) / step)))
+	if stock.size() > 2:
+		picks.append(_reply("More choices", "gifts", (page + 1) % ceili(stock.size() / 2.0)))
+	picks.append(_reply("Back", "back"))
 	_card(peer, id, who, row.name, "What would you like to offer?", picks, false, stock, session.fish)
 
 

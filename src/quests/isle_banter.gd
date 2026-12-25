@@ -255,4 +255,4 @@ static func contest_line(isle: int, event: Dictionary) -> String:
 	var row := FishingContest.islander(event, portion, isle)
 	if row.is_empty():
 		return FISHING_LINES[isle]
-	return "%s The board has me down for %s." % [FISHING_LINES[isle], FishingContest.result(event.kind, row)]
+	return "%s The board has me down for %s." % [FISHING_LINES[isle], FishingContest.result(event.kind, row).replace("  ", ", ")]

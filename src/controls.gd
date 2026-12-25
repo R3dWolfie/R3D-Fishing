@@ -374,6 +374,13 @@ func _again(event: InputEvent) -> void:
 			_means.erase(on)
 
 
+## The press being handled right now did its work in a window and means nothing outside of it, not in
+## the next physics step either, where it still counts as just pressed.
+func spent() -> void:
+	_quiet.y = Engine.get_physics_frames() + 1
+	_means["use"] = "-"
+
+
 ## The press that closed a window mustn't open the next one.
 func _used_up() -> bool:
 	return Engine.get_physics_frames() == _quiet.y if Engine.is_in_physics_frame() else Engine.get_process_frames() == _quiet.x

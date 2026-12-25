@@ -96,9 +96,9 @@ func come_along(id: int, p: Player) -> bool:
 		return false
 	greeting.erase(id)
 	neighbours.world.bay.folk.let_go(id)
-	walking[id] = {"peer": p.id, "since": Clock.now, "said": {}, "remark": Clock.now, "off": 0.0, "still": INF, "planned": -INF}
+	walking[id] = {"peer": p.id, "since": Clock.now, "said": {}, "remark": Clock.now, "off": 0.0, "still": INF, "planned": -INF, "fresh": true, "nose": NeighbourLead.PATIENCE}
 	var record: Dictionary = neighbours.homes[id]
-	record.erase("chat_until")
+	record.chat_until = (Clock.now + NeighbourLead.FIRST_WORDS) / Clock.DAY
 	record.phase = ""
 	lead.track(p)
 	_keep_up(id, 0.0)
@@ -155,13 +155,18 @@ func _keep_up(id: int, delta: float) -> void:
 	if at.distance_to(neighbours.world.isles.player_pos(p)) > LOST:
 		send_home(id, LOST_LINES[posmod(id, LOST_LINES.size())])
 		return
-	if Clock.now / Clock.DAY < float(record.get("chat_until", 0.0)) and neighbours.world.isles.player_pos(p).distance_to(at) < 3.2:
+	if Clock.now / Clock.DAY < float(record.get("chat_until", 0.0)) and neighbours.world.isles.player_pos(p).distance_to(at) < NeighbourLead.GAP + 1.2 \
+			or lead.making_way(plan, at, p):
 		return
-	if not NeighbourPose.finished(plan) and absf(Clock.now - float(row.planned)) < REPLAN:
+	# Having said yes they stand right in front of you: first round to your side.
+	var next := lead.give_way(p, at, row, NeighbourPose.FOLLOW, NeighbourLead.GAP + 1.2 if row.has("fresh") else NeighbourLead.ROOM)
+	if next.is_empty() and not NeighbourPose.finished(plan) and absf(Clock.now - float(row.planned)) < REPLAN:
 		return
 	var current: Dictionary = plan if int(plan.get("lead", 0)) == p.id else {}
-	var next := lead.follow(p, at, with(p.id).find(id), current, NeighbourPose.FOLLOW)
+	if next.is_empty():
+		next = lead.follow(p, at, with(p.id).find(id), current, NeighbourPose.FOLLOW)
 	if not next.is_empty():
+		row.erase("fresh")
 		next.lead = p.id
 		row.off = 0.0
 		row.still = INF

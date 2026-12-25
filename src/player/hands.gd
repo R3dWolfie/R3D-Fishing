@@ -740,7 +740,7 @@ func _harvest() -> bool:
 	var h := player.world.harvest
 	var look := player.look_basis() * Vector3.FORWARD
 	var i := h.aimed(player.eye(), look)
-	if i < 0:
+	if i < 0 or _on_somebody():
 		return false
 	var kind: Dictionary = Harvest.KINDS[h.kinds[i]]
 	if kind.tool == "":
@@ -754,6 +754,24 @@ func _harvest() -> bool:
 				_say("Your pack is full")
 		return true
 	return _use_harvest(i, kind, false)
+
+
+## Do we point at somebody? Then not at the grass behind them.
+func _on_somebody() -> bool:
+	var eye := player.eye()
+	var look := player.look_basis() * Vector3.FORWARD
+	var flat := Vector2(look.x, look.z)
+	if flat.length() < 0.05:
+		return false
+	for who in CritterLife.everybody:
+		if who.seen != CritterLife.Seen.WHOLE or not who.is_visible_in_tree() or who.global_position.distance_squared_to(eye) > 4.6 ** 2 or who.get_world_3d() != player.get_world_3d():
+			continue
+		var to := Vector2(who.global_position.x - eye.x, who.global_position.z - eye.z)
+		var ahead := to.dot(flat.normalized())
+		var high := eye.y + look.y / flat.length() * ahead - who.global_position.y
+		if ahead > 0.0 and absf(to.cross(flat.normalized())) < 0.4 and high > 0.05 and high < (who as Critter).top():
+			return true
+	return false
 
 
 func _use_tree(p: Base.Piece) -> bool:

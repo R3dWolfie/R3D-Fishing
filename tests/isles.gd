@@ -105,6 +105,9 @@ func _host() -> void:
 	await _stories()
 	_check_banter()
 	await _walk_with()
+	if _role == "solo":
+		await _manners()
+		await _in_the_grass()
 	await _friendship()
 	await _fish_wishes()
 	if _role == "host":
@@ -374,8 +377,10 @@ func _answer(n: int) -> void:
 	if _quest.panel.is_empty() or n >= _quest.panel.picks.size():
 		return
 	var old: int = _quest.panel.stamp
+	var box := main.hud._root.get_node("IslandTalk") as IsleDialog
+	await until(func() -> bool: return Time.get_ticks_msec() >= box._ready_at, 30.0)
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_1 + n
+	key.physical_keycode = KEY_0 + box.number_of(n)
 	key.pressed = true
 	Input.parse_input_event(key)
 	await until(func() -> bool: return _quest.panel.get("stamp", -1) != old, 1.4)
@@ -550,6 +555,148 @@ func _walk_with() -> void:
 		return site.actor.walk_plan.is_empty(), 30.0), "and they pick their day up again")
 	var day := site.actor.schedule(Clock.now)
 	check(day.job != IsleResident.WALKING and site.actor.day_pose(Clock.now).at.distance_to(day.at) < 0.01, "back on their own routine")
+
+
+## Talking is easy to begin, easy to read and hard to get wrong, and whoever walks along keeps out of the way.
+func _manners() -> void:
+	var site: IsleSite = world.isles.sites[1]
+	var box := main.hud._root.get_node("IslandTalk") as IsleDialog
+	var actor := site.actor
+	Clock.now = floorf(Clock.now / Clock.DAY) * Clock.DAY + Clock.DAY * 0.30
+	Save.give({"stone": 3, "kettle_mint": 3, "potato": 2})
+	var feet: Vector3 = actor.schedule(Clock.now).at
+	await _go(feet + Vector3.UP * 0.9, false)
+	var way := (me().global_position - feet).slide(Vector3.UP).normalized()
+	for far: float in [0.7, 1.7, 3.0]:
+		var at := feet + way * far
+		at.y = world.terrain.height(at.x, at.z) + 0.05
+		me().teleport(at)
+		face(Vector3(feet.x, me().eye().y, feet.z))
+		await wait(0.2)
+		check(me().hands.prompt.contains("Talk to Marm"), "looking straight ahead at Marm from %.1f m offers a talk" % far)
+	await tap("interact")
+	check(await until(func() -> bool: return not _quest.panel.is_empty(), 2.0), "and it begins")
+	await get_tree().process_frame
+	check(actor.speech.is_processing() and actor.speech.wordless and (actor.speech.bubble == null or not actor.speech.bubble.visible) and not actor.display_name.visible,
+		"the words stand in the box only, the voice goes on")
+	var stamp: int = _quest.panel.stamp
+	_press(KEY_0 + box.number_of(_pick("gift")))
+	check(_quest.panel.stamp == stamp, "a press meant for the card before does nothing to a new one")
+	var safe := true
+	var homes := box._homes.duplicate()
+	for page: String in ["story", "wish", "gift"]:
+		var i := _pick(page)
+		if i < 0:
+			continue
+		var place := box._on.find(i)
+		await _answer(i)
+		var picks: Array = _quest.panel.picks
+		safe = safe and (box._on[place] < 0 or not IsleDialog._risky(picks[box._on[place]])) and box._on.filter(func(n: int) -> bool: return n >= 0).size() == picks.size()
+		var back := _pick("back")
+		if back >= 0:
+			safe = safe and box._on[3] == back
+			await _answer(back)
+		else:
+			_quest.close()
+			await _talk(1)
+	check(safe, "nothing is given away where the last press was, and Back is always the last place")
+	check(homes.keys().all(func(key: String) -> bool: return box._homes.get(key, homes[key]) == homes[key]), "what stays on the card stays where it was")
+	Save.hot = 0
+	await _answer(_pick("walk"))
+	check(Save.hot == 0, "the number of an answer doesn't take something else in the paw")
+	check(actor.speech.is_processing() and not actor.speech.wordless, "what they say as they set off is heard")
+	await _pass_time(4.0)
+	var there: Vector3 = actor.schedule(Clock.now).at
+	check(_off(there) > deg_to_rad(60) and there.distance_to(me().global_position) < 3.3, "then they come round to your side (%d degrees)" % rad_to_deg(_off(there)))
+	# Right up to them, and they make room.
+	var near := there + (me().global_position - there).slide(Vector3.UP).normalized() * 1.2
+	near.y = world.terrain.height(near.x, near.z) + 0.05
+	me().teleport(near)
+	face(there + Vector3.UP)
+	await _pass_time(3.0)
+	there = actor.schedule(Clock.now).at
+	check(there.distance_to(me().global_position) > 1.8 and _off(there) > deg_to_rad(60), "in front of your nose they make way (%.1f m, %d degrees)" % [there.distance_to(me().global_position), rad_to_deg(_off(there))])
+	await wait(1.5)
+	var beside := (there - me().global_position).slide(Vector3.UP).rotated(Vector3.UP, 0.42)
+	face(me().global_position + beside + Vector3.UP * 0.9)
+	await wait(0.1)
+	check(not me().hands.prompt.contains("Talk to"), "a look past somebody who walks with you isn't for them")
+	face(there + Vector3.UP * 0.9)
+	await wait(0.1)
+	check(me().hands.prompt.contains("Talk to Marm"), "a look at them is")
+	world.isles.walks.stop(1)
+	await until(func() -> bool:
+		Clock.now += 0.1
+		return actor.walk_plan.is_empty(), 30.0)
+	# Their day moves on in the middle of a talk.
+	Clock.now = floorf(Clock.now / Clock.DAY) * Clock.DAY + Clock.DAY * IsleResident.TIMES[2] - 3.0
+	there = actor.schedule(Clock.now).at
+	await _talk(1)
+	Clock.now += 6.0
+	await wait(0.6)
+	check(not _quest.panel.is_empty() and actor.schedule(Clock.now).at.distance_to(there) < 0.1, "whoever talks to you doesn't walk off in the middle of it")
+	_press(KEY_E)
+	await wait(0.3)
+	check(_quest.panel.is_empty(), "E ends it, and doesn't begin it again")
+	await _pass_time(1.0)
+	Clock.now += IsleWalks.READING
+	check(await until(func() -> bool:
+		Clock.now += 0.1
+		return actor.walk_plan.is_empty(), 40.0) and actor.schedule(Clock.now).at.distance_to(actor.day_pose(Clock.now).at) < 0.1, "and goes on with their day afterwards")
+
+
+## Whoever we point at comes before the grass behind them.
+func _in_the_grass() -> void:
+	var h := world.harvest
+	for i in h.kinds.size():
+		var spot := h.spots[i]
+		var from := spot + Vector3(0, 0.05, 2.4)
+		from.y = world.terrain.height(from.x, from.z) + 0.05
+		if h.kinds[i] != "tuft" or not h.is_there(i) or absf(from.y - spot.y) > 0.4 or spot.y < 1.0:
+			continue
+		me().teleport(from)
+		await wait(0.4)
+		var middle := h.middle(i)
+		face(middle)
+		await wait(0.2)
+		if not me().hands.prompt.contains("Dry grass"):
+			continue
+		var guest := Critter.new()
+		world.add_child(guest)
+		guest.global_position = Vector3(spot.x, world.terrain.height(spot.x, spot.z + 0.6), spot.z + 0.6)
+		face(guest.global_position + Vector3.UP * 0.5)
+		await wait(0.2)
+		var belly := me().hands.prompt
+		guest.queue_free()
+		await wait(0.2)
+		check(not belly.contains("Dry grass") and me().hands.prompt.contains("Dry grass"), "pointing at somebody isn't for the grass behind them ('%s', then '%s')" % [belly, me().hands.prompt])
+		return
+	check(false, "a tuft of grass to stand by")
+
+
+## How far round from where we look somebody is.
+func _off(at: Vector3) -> float:
+	return absf((at - me().global_position).slide(Vector3.UP).signed_angle_to(Vector3.FORWARD.rotated(Vector3.UP, me().yaw), Vector3.UP))
+
+
+## This suite holds the clock; walks run on world time.
+func _pass_time(seconds: float) -> void:
+	for i in roundi(seconds / 0.1):
+		Clock.now += 0.1
+		await wait(0.1)
+
+
+func _press(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = code
+	key.keycode = code
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
 
 
 ## A guest walks with Purl: both copies agree where she is, and she goes back to her day after.
