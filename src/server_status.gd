@@ -183,6 +183,8 @@ func _fetch(page: String) -> Variant:
 	ask.body_size_limit = 16 * 1024
 	add_child(ask)
 	var out: Variant = null
+	while Engine.get_process_frames() < 3:
+		await get_tree().process_frame        # the first frame counts all the loading as its own time, and the question would run out at once
 	if ask.request(page) == OK:
 		var answer: Array = await ask.request_completed
 		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200:

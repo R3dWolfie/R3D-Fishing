@@ -223,6 +223,8 @@ func _read_test_args() -> void:
 
 func _fetch(name: String, limit: int, to := "") -> Array:
 	var url := _base + name
+	while Engine.get_process_frames() < 3:
+		await get_tree().process_frame            # the first frame counts all the loading as its own time
 	var seconds := 15.0 if to.is_empty() else 300.0
 	if _testing:
 		seconds = 2.0
