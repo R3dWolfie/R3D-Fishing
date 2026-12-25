@@ -486,7 +486,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 				return "Your can is empty"
 			who.can_water -= 1
 			base.water._can.rpc_id(peer, who.can_water, false)
-			d.moisture = minf(1.0, d.moisture + CAN_WATER)
+			d.moisture = clampf(d.moisture + CAN_WATER, d.moisture, maxf(d.moisture, BedWords.enough(p)))
 			Toys.by_paw(p)
 			base._count_placement(peer, "watered")
 		"feed":

@@ -11,6 +11,7 @@ const NEEDS := {
 const LOW := 20.0
 
 var hud: Hud
+var _rod_left := 25.0              # whoever builds or walks about has read it by then
 var _look := 0.0
 
 
@@ -43,7 +44,7 @@ func words() -> String:
 	if me.swimming:
 		return "Climb out and fish from the pier"
 	if me.held != "rod" or not me.held_item.is_empty():
-		return "Take your fishing rod with 1"
+		return "Take your fishing rod with 1" if _rod_left > 0.0 else ""
 	return "Look at the water and hold %s to cast" % Controls.key("reel")
 
 
@@ -51,6 +52,8 @@ func _process(delta: float) -> void:
 	var show_it := Net.active and hud.panels.kind.is_empty() and not Controls.menu_open and not Controls.clean and hud.world.me != null and not hud.world.me.frozen
 	var line := words() if show_it else ""
 	visible = not line.is_empty() and hud._note_left <= 0.0
+	if visible and line.begins_with("Take your"):
+		_rod_left -= delta
 	if text != line:
 		text = line
 	_look -= delta

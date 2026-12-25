@@ -373,7 +373,7 @@ static func _holdable(item: String) -> bool:
 
 ## Cooked food goes in your paws first, from the stove or from a campfire: it may be for a table.
 static func _dinner(item: String) -> bool:
-	return Cookbook.serving(item) or Items.LIST.get(item, {}).has("food") and Items.recipes_at("campfire").any(func(r: Dictionary) -> bool: return r.gives == item)
+	return Controls.block() and CrumpetData.likes(item) or Cookbook.serving(item) or Items.LIST.get(item, {}).has("food") and Items.recipes_at("campfire").any(func(r: Dictionary) -> bool: return r.gives == item)
 
 
 static func describe(item: String) -> String:
@@ -430,7 +430,8 @@ func _slot(item: String, n: int, act: Callable, size_px := 64.0) -> Button:
 		b.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and world.me.hold_item(item):
 				get_viewport().set_input_as_handled()
-				close())
+				close()
+				Controls.spent())
 	_draggable(b, Items.TOOLS[item].get("better", item) if Items.TOOLS.has(item) else item)
 	return b
 

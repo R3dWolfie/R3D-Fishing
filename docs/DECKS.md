@@ -1,6 +1,6 @@
 # Decks and piers
 
-Everything here is in your pack under **Deck**. It's a short list. Most of it needs no idea, only wood, planks, fibre, rope and a few stones. **A proper pier** and **Days on the deck** at the shop, both under Home, open the rest.
+Everything here is in your pack under **Deck**. It's a short list. Most of it needs no idea, only wood, planks, fibre, rope and a few stones. **Bait hut and bell** and **Days on the deck** at the shop, both under Home, open the rest.
 
 ![A deck with a rug, an umbrella and flower boxes](deck/deck-day.webp)
 

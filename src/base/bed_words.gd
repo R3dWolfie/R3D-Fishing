@@ -145,6 +145,16 @@ static func drinks(p: Base.Piece) -> bool:
 	return p.data.moisture < high - 0.12
 
 
+## As wet as a can may make it: up to where the first of its plants would have enough.
+static func enough(p: Base.Piece) -> float:
+	var high := 1.0
+	for plot: Dictionary in p.data.plots:
+		var crop: Dictionary = Items.CROPS.get(plot.get("crop", ""), {})
+		if not crop.is_empty() and not Garden.simple(crop) and float(plot.get("grown", 1.0)) < 1.0:
+			high = minf(high, Garden.liking(crop).y - 0.02)
+	return high
+
+
 ## The scarecrow says how many beds it keeps the gulls off.
 static func scarecrow(base: Base, p: Base.Piece) -> String:
 	var beds := near(base, p, ["planter"], Garden.GULL_REACH)

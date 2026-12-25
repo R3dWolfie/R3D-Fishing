@@ -11,6 +11,8 @@ const ARM := 2.7                   # as far as two paws reach
 const WIDE := 0.36                 # how close your look has to pass to somebody's middle
 const HOLD := 0.38                 # seconds until a press counts as holding the key
 const APART := 0.7                 # closer than this you're looking past them
+const WIDE_OFFER := 0.8            # with something held out to us it needn't be a good aim
+const ARM_OFFER := 3.3
 const STRAIGHT := 0.22             # with something to use behind them, look right at them
 
 var world: World
@@ -128,15 +130,16 @@ func close(a: Player, b: Player, reach: float) -> bool:
 ## Who we look at, close enough to touch.
 func friend_at(p: Player, reach := ARM) -> Player:
 	var eye := p.camera.global_position if p.local else p.eye()
-	var far := eye + p.look_basis() * Vector3.FORWARD * reach
+	var gives: Dictionary = hand_over.offers if p.local and reach == ARM else {}
+	var far := eye + p.look_basis() * Vector3.FORWARD * (reach if gives.is_empty() else ARM_OFFER)
 	var best: Player = null
-	var nearest := reach
+	var nearest := reach if gives.is_empty() else ARM_OFFER
 	for q: Player in world.players.values():
 		if q == p or q.frozen or q.asleep or q.global_position.distance_squared_to(eye) > (reach + 1.6) ** 2:
 			continue
 		var foot := q.global_position + Vector3.UP * 0.25
 		var top := foot + Vector3.UP * (0.8 if q.sitting else 1.15)
-		var wide := WIDE
+		var wide := WIDE_OFFER if gives.has(q.id) else WIDE
 		if q.swimming:
 			foot = chest(q) - Vector3.UP * 0.12
 			top = foot + Vector3.UP * 0.24
@@ -144,7 +147,7 @@ func friend_at(p: Player, reach := ARM) -> Player:
 		var pair := Geometry3D.get_closest_points_between_segments(eye, far, foot, top)
 		var gap := pair[0].distance_to(pair[1])
 		var along := pair[0].distance_to(eye)
-		if gap < wide and along < nearest:
+		if gap < wide and along < (nearest if gives.has(q.id) else minf(nearest, reach)):
 			best = q
 			nearest = along
 			_aim = Vector2(gap, Vector2(eye.x - q.global_position.x, eye.z - q.global_position.z).length())
@@ -232,7 +235,7 @@ func _with(h: Hands, friend: Player, delta: float) -> bool:
 			2: gestures.ask(Gestures.HUG, friend.id)
 		return true
 	# Standing on somebody's toes at the stove, E is still for the stove.
-	if _aim.y < APART or _aim.x > STRAIGHT and _usable(h.aimed_piece()):
+	if _aim.y < APART or _usable(h.aimed_piece()) and (_aim.x > STRAIGHT or h.aimed_at() < _aim.y - 0.25):
 		return false
 	# Whoever steers, builds or works with a tool keeps their E for that.
 	var ship := p.boat()

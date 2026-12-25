@@ -505,7 +505,22 @@ func _ship_keys(ship: Ship) -> String:
 	out.append("RMB  Basket")
 	if player.held == "rod" and ship.can_fish(seat):
 		out.insert(0, "LMB  Cast")
+	elif _snack():
+		out.insert(0, "LMB  Eat")
 	return "    ".join(out)
+
+
+## How far away the spot on that piece is, measured along the ground.
+func aimed_at() -> float:
+	if _piece_hit.is_empty():
+		return INF
+	var to: Vector3 = _piece_hit.position - player.eye()
+	return Vector2(to.x, to.z).length()
+
+
+## Something to eat in our paw.
+func _snack() -> bool:
+	return player.held == "item" and Items.LIST.get(player.held_item, {}).has("food")
 
 
 ## The bench we're looking at while we're up, if nobody sits on it.
@@ -571,6 +586,8 @@ func _ship() -> bool:
 				yard.order(ship.id, "dock" if near != null else "leave")
 		elif Controls.tapped("pick_piece"):
 			wants_panel.emit("basket", ship.id)
+		elif _snack() and Controls.tapped("reel"):
+			player.eat_held()
 		return true
 	if player.building():
 		return false

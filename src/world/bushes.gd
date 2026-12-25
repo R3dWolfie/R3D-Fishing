@@ -40,21 +40,23 @@ func settle() -> void:
 		bush[0].set_instance_transform(bush[1], bush[2])
 	_aside.clear()
 	for p: Base.Piece in world.base.pieces.values():
+		if Pieces.role(p.kind) == "floor" and p.cell.y >= 0:
+			_step_aside(_spots, SQUARE, WIDE, p, Vector3(3.0, 3.0, 3.0), p.at())
 		if Pieces.LIST[p.kind].slot != "free":
-			continue                    # floors do it in the plants' shader
+			continue                    # the plants' shader keeps the grass out of floors
 		var size := Base.size_of(p.kind, p.data)
 		_step_aside(_spots, SQUARE, WIDE, p, size)
 		if not p.kind in OVERHEAD:
 			_step_aside(_meadow, PATCH, BLADE, p, size)
 
 
-func _step_aside(spots: Dictionary, side: float, wide: float, p: Base.Piece, size: Vector3) -> void:
+func _step_aside(spots: Dictionary, side: float, wide: float, p: Base.Piece, size: Vector3, pos := p.pos) -> void:
 	var far := maxf(size.x, size.z) * 0.71 + wide * 1.3
-	for x in range(floori((p.pos.x - far) / side), floori((p.pos.x + far) / side) + 1):
-		for z in range(floori((p.pos.z - far) / side), floori((p.pos.z + far) / side) + 1):
+	for x in range(floori((pos.x - far) / side), floori((pos.x + far) / side) + 1):
+		for z in range(floori((pos.z - far) / side), floori((pos.z + far) / side) + 1):
 			for one: Array in spots.get(Vector2i(x, z), []):
 				var at: Transform3D = one[2]
-				if hides(at, p.pos, p.yaw, size, wide):
+				if hides(at, pos, p.yaw, size, wide):
 					one[0].set_instance_transform(one[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), at.origin))
 					_aside.append(one)
 

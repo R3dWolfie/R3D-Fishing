@@ -147,6 +147,11 @@ func _possible(cost: Dictionary) -> int:
 	return most
 
 
+## A hoe before there's a bed was mistaken for an axe more than once.
+func _too_early(id: String) -> bool:
+	return id == "hoe" and not world.base.pieces.values().any(func(p: Base.Piece) -> bool: return Garden.bed(p.kind))
+
+
 func _in_order(some: Array) -> Array:
 	var fresh := func(one: Dictionary) -> bool: return not one.locked and (one.id in panels._fresh_made or PieceItems.kind_of(one.id) in panels._fresh)
 	var out: Array = some.filter(fresh)
@@ -154,7 +159,7 @@ func _in_order(some: Array) -> Array:
 		# All of it shows at once: then everything keeps its place, and nobody clicks what has just moved there.
 		out = some.filter(func(one: Dictionary) -> bool: return not one.locked)
 		return out + some.filter(func(one: Dictionary) -> bool: return not String(one.locked).is_empty())
-	for pass_: Callable in [func(one: Dictionary) -> bool: return one.id == "plank" and (one.can > 0 or station == "workbench"), func(one: Dictionary) -> bool: return one.can > 0, func(one: Dictionary) -> bool: return not one.locked, func(_one: Dictionary) -> bool: return true]:
+	for pass_: Callable in [func(one: Dictionary) -> bool: return one.id == "plank" and (one.can > 0 or station == "workbench"), func(one: Dictionary) -> bool: return one.can > 0 and not _too_early(one.id), func(one: Dictionary) -> bool: return not one.locked, func(_one: Dictionary) -> bool: return true]:
 		for one: Dictionary in some:
 			if one not in out and pass_.call(one):
 				out.append(one)

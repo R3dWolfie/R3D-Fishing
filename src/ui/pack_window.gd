@@ -207,6 +207,7 @@ func _pressed_on(event: InputEvent, where: String, i: int, item: String, _n: int
 			elif where == "pack" and item and panels.kind == "pack" and Panels._holdable(item) and Items.LIST[item].has("food") and panels.world.me.hold_item(item):
 				get_viewport().set_input_as_handled()
 				panels.close()
+				Controls.spent()
 			elif where == "pack" and item and Save.hotbar.has(_entry(item)):
 				Hotbar.put(Save.hotbar.find(_entry(item)), "")
 				panels._tell("Off the hotbar, it stays in your pack")

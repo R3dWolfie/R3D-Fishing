@@ -67,7 +67,9 @@ static func _aboard(h: Hands, c: Crumpet) -> bool:
 		h._say("Crumpet would rather not be built on")
 	if not (_pet(h, c) or _feed(h, c) or _ashore(h, c) or _spots(h, c)) and who.held == "rod" and who.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece"):
 		h.wants_panel.emit("rod", 0)
-	if who.held == "item" and Controls.tapped("reel"):
+	if h.prompt.begins_with("Crumpet is"):
+		h.keys = "Space  Hop"                 # its turn, not ours
+	elif who.held == "item" and Controls.tapped("reel"):
 		who.eat_held()
 	return true
 

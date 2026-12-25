@@ -52,7 +52,7 @@ const FAMILIES := {
 }
 
 const IDEAS := {
-	"pier_life": {"name": "A proper pier", "about": "Bait hut, bell, drying rack and a landing at the water", "price": 40, "branch": "Home", "card": Vector2i(0, 2), "pieces": ["landing", "bait_hut", "drying_rack", "pier_bell"], "tip": "Small fish in the bait hut bring bigger ones. Dried fish steadies your hands"},
+	"pier_life": {"name": "Bait hut and bell", "about": "Small things for the pier: a bait hut, a bell, a drying rack, a low landing", "price": 40, "branch": "Home", "card": Vector2i(0, 2), "pieces": ["landing", "bait_hut", "drying_rack", "pier_bell"], "tip": "Small fish in the bait hut bring bigger ones. Dried fish steadies your hands"},
 	"deck_days": {"name": "Days on the deck", "about": "A lazy corner under a sun sail, a deck bed and a picnic table", "price": 55, "branch": "Home", "card": Vector2i(0, 3), "pieces": ["set_lazy", "deck_bed", "cove_picnic"], "tip": "New pieces copy the colour beside them. Hold the brush to paint a whole set"},
 }
 

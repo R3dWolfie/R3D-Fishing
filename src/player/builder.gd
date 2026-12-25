@@ -108,6 +108,10 @@ func run(aimed: Base.Piece) -> void:
 	if DeckHands.rug(self):
 		return
 	_draw()
+	if why.is_empty() and Pieces.role(kind) == "floor" and _cell.y >= 0:
+		var deep := base.sinks(_cell)
+		if deep > 0.4:
+			player.hands.prompt = "Goes %.1f m deep into the ground here" % deep
 	if why.is_empty() and Power.KINDS.has(kind):
 		player.hands.power_hint = SeaWords.promise(base, kind, _pos)      # is this a good spot?
 		if player.hands.power_hint:

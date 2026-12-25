@@ -926,6 +926,11 @@ func covers(at: Vector3, r: float) -> bool:
 
 
 ## Why this can't be taken down, or "".
+## How far the ground around a floor stands above it.
+func sinks(c: Vector3i) -> float:
+	return 0.0 if is_dug(c - Vector3i(0, 1, 0)) or is_room(c) else _ground_max(Pieces.center(c), 1.2) - Pieces.center(c).y
+
+
 func why_keep(id: int) -> String:
 	var p: Piece = pieces.get(id)
 	if p == null:

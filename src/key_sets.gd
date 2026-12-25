@@ -54,6 +54,7 @@ const LAST := ["Sit on the edge"]
 ## In a boat with a rod in the paw the right button fishes. It used to throw you overboard.
 const LEAVES := ["Get out", "Step out"]
 const FISHES := ["Cast", "Reel in", "Hold to reel"]
+const SNACKS := ["Eat"]
 ## Words after LMB that undo what E does there.
 const RETURNS := ["Put back"]
 const APART := "Take away"       # the whole piece you look at, see TakeApart
@@ -127,7 +128,7 @@ static func plan(prompt: String, keys := "", own := "", opens := false, firm := 
 				line = ["LMB", "E"]
 		elif not said.has("E") or firm or said.LMB[1]:
 			line.append("LMB")
-	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES)):
+	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES + SNACKS)):
 		line = ["LMB", "E"]
 	if said.has("B"):
 		line.append("B")
