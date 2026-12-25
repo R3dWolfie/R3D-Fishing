@@ -1037,6 +1037,7 @@ func _visit_shop() -> void:
 		_shop_voice.critter = keeper
 		keeper.add_child(_shop_voice)
 	_shop_voice.say("Hello there", keeper.look, -19.0)
+	keeper.greet()
 
 
 func buy_idea(id: String) -> String:

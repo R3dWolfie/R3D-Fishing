@@ -213,6 +213,7 @@ func _in(p: Player, critter: Critter, t: Trip) -> void:
 	splash(at, hard, not p.local)
 	_bubbles(p, hard)
 	fell_in.emit(p.id, hard, oops)
+	CritterLife.look_there(at + Vector3.UP * 0.4, 1.8, 13.0)
 	if oops and hard > 0.6 or over:
 		_everybody_laughs(p)
 

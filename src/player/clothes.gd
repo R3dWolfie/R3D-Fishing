@@ -15,6 +15,7 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 		var named: String = wear[slot][0]
 		var id: String = Wardrobe.CLOTHES.get(named, {}).get("cut", IsleClothes.CUTS.get(named, FindLooks.CUTS.get(named, named)))
 		var c := Wardrobe.color(wear[slot][1])
+		var marks := CritterLife.marks(kits)
 		match slot:
 			"top":
 				if id == "overalls" and look.animal == "human":
@@ -33,6 +34,8 @@ static func put_on(wear: Dictionary, look: Dictionary, fig: Figure, kits: Dictio
 		NeighbourPeople.trim(named, c, fig, kits)
 		BeeWear.trim(named, c, fig, kits, look)
 		CoupleLooks.trim(named, c, fig, kits)
+		CritterLife.let_hang(slot, id, kits, marks)
+	kits.skirt.hang(0, CritterLife.Hangs.SKIRT)
 
 
 ## Cloth around the body between two heights, `out` away from it, wider below with `flare`.

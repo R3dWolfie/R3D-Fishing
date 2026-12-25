@@ -2,6 +2,7 @@ extends Bot
 ## tools/test.sh couple: paw in paw, noses, two on a seat, a dance, belonging together and what two
 ## people leave for each other: alone first, then a host, a guest and a third who comes later.
 
+const Alive := preload("res://tests/alive.gd")
 const PORT := 24963
 const PIER := Vector3(0.0, 1.35, -48.0)
 const DAY := 86400
@@ -423,6 +424,7 @@ func _stand_two(a: Vector3, b: Vector3, ya: float, yb: float) -> void:
 		p.rotation.y = row[2]
 		p.sitting = false
 		p.asleep = false
+		p.swimming = false
 
 
 ## Every kind of ear, horn, hair and hat, in every pose where two heads are close: nobody's ear
@@ -451,6 +453,7 @@ func _close_together() -> void:
 		looks.append(Wardrobe.of_animal(animal))
 	var worst := {}
 	var faces := true
+	var necks := PackedStringArray()
 	_dress_two(looks[0], looks[1])
 	await wait(0.2)
 	var spot := PIER + Vector3(0, 0, -20)
@@ -460,7 +463,7 @@ func _close_together() -> void:
 		await get_tree().process_frame
 		var hazel: Player = world.players[2]
 		var moss: Player = world.players[3]
-		for pose: String in ["walk", "kiss", "hug", "dance", "lean", "bed"]:
+		for pose: String in ["walk", "kiss", "hug", "dance", "lean", "float", "bed"]:
 			s.ties.clear()
 			s.fading.clear()
 			t.gestures.acts.clear()
@@ -471,6 +474,10 @@ func _close_together() -> void:
 			var ago := 1.0
 			match pose:
 				"walk": s._tied([Sweet.WALK, 2, 3, Clock.now, 1.0, 0.0, spot, false])
+				"float":                   # on their backs in the water, like otters
+					s._tied([Sweet.WALK, 2, 3, Clock.now, 1.0, 0.0, spot, false])
+					hazel.swimming = true
+					moss.swimming = true
 				"kiss": s._tied([Sweet.KISS, 2, 3, Clock.now - 1.0, -1.0, -PI * 0.5, spot, false])
 				"dance": s._tied([Sweet.DANCE, 2, 3, Clock.now, -1.0, -PI * 0.5, spot, false])
 				"hug":
@@ -494,6 +501,8 @@ func _close_together() -> void:
 					moss.asleep = true
 			for tie: Sweet.Tie in s.ties:
 				tie.on = 1.0
+				if pose == "float":
+					tie.set_meta("float", 1.0)
 			for i in (24 if pose == "hug" else 5):
 				await get_tree().process_frame
 				for tie: Sweet.Tie in s.ties:
@@ -510,6 +519,8 @@ func _close_together() -> void:
 			if over > row[2]:
 				row[2] = over
 				row[3] = who
+			if pose != "bed" and not (Alive.joined(hazel._critter) and Alive.joined(moss._critter)):
+				necks.append("%s: %s" % [pose, who])
 			if pose == "lean":
 				_under_the_wool(hazel, moss, worst, who)
 			if pose == "bed":
@@ -523,6 +534,7 @@ func _close_together() -> void:
 	s.ties.clear()
 	t.gestures.acts.clear()
 	t.snug.rows.clear()
+	check(necks.is_empty(), "every head stays on its neck %s" % [necks.slice(0, 5)])
 	for pose: String in worst:
 		print("NOTE %s: %.3f m into a head (%s), an ear %.3f m over the middle (%s)" % ([pose] + worst[pose]))
 	for pose: String in ["walk", "kiss", "hug", "dance", "lean", "bed"]:

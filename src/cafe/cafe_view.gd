@@ -553,7 +553,7 @@ func _at_work(actor: NeighbourActor, crew: Dictionary, _delta: float) -> void:
 	var row: Dictionary = _gear.get(crew.home, {})
 	if row.is_empty() or not is_instance_valid(row.root):
 		row = {"root": Node3D.new(), "state": ""}
-		c.add_child(row.root)
+		c.sway.add_child(row.root)            # a tray goes along when the body turns or leans
 		_gear[crew.home] = row
 	if not _aprons.has(crew.home):
 		_aprons[crew.home] = true

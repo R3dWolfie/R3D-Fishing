@@ -58,6 +58,16 @@ func paws_up() -> float:
 	return _up
 
 
+## What of the head's turn is ours: a shake of the head is not where somebody wants to look.
+func on_head(c: Critter) -> Vector3:
+	var mine := Vector3.ZERO
+	if _on.has(c.head):
+		for axis in 3:
+			if is_equal_approx(c.head.rotation[axis], _on[c.head].left[axis]):
+				mine[axis] = _on[c.head].added[axis]
+	return mine
+
+
 ## Other clothes, another animal: the face is made anew when it's needed.
 func forget() -> void:
 	if is_instance_valid(_face):

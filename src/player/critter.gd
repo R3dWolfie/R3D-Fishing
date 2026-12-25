@@ -1,16 +1,11 @@
 class_name Critter
-extends Node3D
+extends CritterLife
 ## Whoever you decided to be: small, round and soft. Feet at the origin, facing -Z,
 ## about a metre and a half without ears. What there is to choose from is in
-## wardrobe.gd, the shape underneath in figure.gd, the clothes in clothes.gd.
-
-## INSIDE is your own body as you see it when you look down: no head, no arms, leaning
-## back a little so there's a belly and feet to see. SHADOW is only what the sun makes of you.
-enum Seen { WHOLE, INSIDE, SHADOW }
-const LEAN := 0.5
+## wardrobe.gd, the shape underneath in figure.gd, the clothes in clothes.gd, and how
+## they move in critter_life.gd.
 
 const DARK := Color("2b2230")
-const SCALE := 1.15
 
 ## Parts that belong to an animal when you choose "Its own".
 const OWN := {
@@ -29,67 +24,25 @@ const BACKRESTS := {"chair": 0.18, "rocking_chair": 0.18, "bench": 0.27, "cove_c
 const HEADS := {"rabbit": Vector3(0.95, 1.0, 1.0), "fox": Vector3(1.03, 0.97, 1.0), "human": Vector3(0.94, 1.0, 0.96), "rhino": Vector3(1.0, 1.0, 1.04), "lion": Vector3(0.97, 0.98, 1.0)}
 
 var look := Wardrobe.plain()       # set before adding it, or call dress() later
-var head := Node3D.new()
-var hand := Node3D.new()
-var pace := 0.0          # how fast the legs go
-var swimming := false
-var floating := false
-var gripping := false
-var holding := 0.0              # both arms this far up in front, on a bar
-var recline := 0.0
 var dive_bits := 0
-var riding := false
-var asleep := false
-var dozing := false      # eyes shut, sitting up
-var sitting := false
-var wave := Vector2.ZERO
-var world_animation := false
-var animation_offset := 0.0
-var working := 0.0
-var blown := 0.0                 # a strong wind lays ears and tail back, 0 to 1
-var blown_way := Vector2(0, -1)  # where it comes from, seen from us: to the side, and behind
-var talking := 0.0       # 0 to 1, how far the mouth is open
-var seen := Seen.WHOLE
-var fig: Figure
-var _body := Node3D.new()
-var _legs: Array[Node3D] = []
-var _arms: Array[Node3D] = []
-var _ears: Array[Node3D] = []
-var _tail := Node3D.new()
-var _eyes := Node3D.new()
-var _mouth := Node3D.new()
-var _back := Node3D.new()       # backpacks, capes and wings, so they can fold in
-var snug := {}                  # how they fit under the glass of a small ship, see SubSnug
 var snug_for: Array = []        # for which ship, seat and look that was worked out
-var backrest := INF             # what we lean against while sitting, see BACKRESTS
-var moods: CritterMoods          # glad, laughing, falling, shaking the water off
-var hooded := false             # in the hanging chair, with a shell round our head
-var _slid := 0.0                # how far we moved up for it
-var _skirt := Node3D.new()      # stands out when you stand, folds in when you swim or lie down
 var _made: Array[MeshInstance3D] = []
-var _eye_line := 0.0
-var _t := 0.0
-var _clock := 0.0
-var _blink := 2.0
-var _bounce := 0.0
-var _lag := 0.0
 
 static var _felt: ShaderMaterial
 
 
 func _ready() -> void:
 	_body.scale = Vector3.ONE * SCALE
-	add_child(_body)
-	head.position = Vector3(0, 0.64, 0)
-	for n: Node3D in [head, _tail, _back, _skirt]:
+	head.position = NECK
+	_put_together()
+	for n: Node3D in [_tail, _back, _skirt]:
 		_body.add_child(n)
-	head.add_child(_eyes)
 	head.add_child(_mouth)
 	for i in 2:
 		_legs.append(Node3D.new())
 		_arms.append(Node3D.new())
 		_ears.append(Node3D.new())
-		_body.add_child(_legs[i])
+		hips[i].add_child(_legs[i])
 		_body.add_child(_arms[i])
 		head.add_child(_ears[i])
 	hand.scale = Vector3.ONE / SCALE
@@ -152,6 +105,10 @@ func _build() -> void:
 	for mi in _made:
 		mi.queue_free()
 	_made.clear()
+	_loose_head = null
+	_loose_tail = null
+	_loose_trunk.clear()
+	_loose_cloth = false
 	if moods != null:
 		moods.forget()
 	fig = Figure.new(look.body, HEADS.get(look.animal, Vector3.ONE))
@@ -163,6 +120,7 @@ func _build() -> void:
 			var foot := Vector2(0.065, 0.165 - fig.round).rotated(-LEAN)
 			_legs[i].position = Vector3(_legs[i].position.x * 1.1, foot.x + 0.163, foot.y - 0.042)
 	hand.position = fig.hands[1] + Vector3(0, 0.02, -0.05)
+	_get_to_know(look, shape_of(look, "ears"))
 	_fold_in()
 	var kits := _sew(seen != Seen.INSIDE)
 	var homes := {"torso": _body, "face": head, "eyes": _eyes, "mouth": _mouth, "tail": _tail, "skirt": _skirt, "back": _back, "leg0": _legs[0], "leg1": _legs[1], "arm0": _arms[0], "arm1": _arms[1], "ear0": _ears[0], "ear1": _ears[1]}
@@ -171,7 +129,8 @@ func _build() -> void:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.mesh = kits[part].commit()
-		mi.material_override = felt()
+		var hangs: bool = part in ["torso", "skirt", "back"] or not kits[part].loose.is_empty()
+		mi.material_override = loose_felt() if hangs and seen != Seen.INSIDE else felt()
 		if seen == Seen.INSIDE:
 			mi.layers = RodModel.HELD_LAYER
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -179,6 +138,13 @@ func _build() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		homes[part].add_child(mi)
 		_made.append(mi)
+		if hangs and seen != Seen.INSIDE:
+			match part:
+				"face": _loose_head = mi
+				"tail": _loose_tail = mi
+				_:
+					_loose_trunk.append(mi)
+					_loose_cloth = _loose_cloth or not kits[part].loose.is_empty()
 
 
 ## Everything they're made of, body, head and clothes, around the figure they have.
@@ -296,9 +262,12 @@ func _bare(kits: Dictionary, c: Dictionary, wear: Dictionary) -> void:
 			for x: float in [-0.05, 0.0, 0.05]:
 				leg.ball(Vector3(x, -0.228, -0.128 + absf(x) * 0.3), Vector3(0.02, 0.016, 0.022), c.inner, Basis.IDENTITY, 5)
 	_tail_of(kits.tail, shape_of(look, "tail"), c, pattern)
+	if shape_of(look, "tail") not in ["none", "bunny", "puppy"]:
+		kits.tail.hang(0, Hangs.TAIL)
 	if look.animal == "dragon" and not wear.has("back"):
 		for s: float in [-1.0, 1.0]:
 			_wing(kits.back, s, c.fur.darkened(0.08), c.inner)
+		kits.back.hang(0, Hangs.WINGS)
 
 
 ## Wings a dragon is born with: too small to fly, big enough to be proud of.
@@ -458,7 +427,10 @@ func _head(kits: Dictionary, c: Dictionary) -> void:
 	_cheeks_of(k, look.cheeks, c)
 	_eyes_of(kits.eyes, look.eye_style, c.eyes)
 	_ears_of(kits, shape_of(look, "ears"), c, pattern)
+	var bald := k.verts.size()
 	_hair_of(k, shape_of(look, "hair"), c)
+	if k.verts.size() > bald:
+		k.hang(bald, Hangs.HAIR)
 	_horns_of(k, shape_of(look, "horns"), c.horn_color, 0.08 if shape_of(look, "hair") in ["wool", "curls", "spiky"] else 0.0)
 
 
@@ -845,88 +817,3 @@ func _horns_of(k: Soft, kind: String, c: Color, lift: float) -> void:
 			k.drop(snout, snout + Vector3(0, 0.19, -0.11), 0.062, 0.062, c)
 			k.drop(snout + Vector3(0, 0.13, 0.04), snout + Vector3(0, 0.225, 0.015), 0.038, 0.038, c.darkened(0.05))
 		"halo": k.ring(Vector3(0, 0.88, 0.02), Vector2(0.2, 0.2), 0.026, MeshKit.glow(Color("ffe28a"), 0.6), Basis(Vector3.RIGHT, -0.12))
-
-
-# ------------------------------------------------------------------ alive
-
-func _process(delta: float) -> void:
-	if world_animation:
-		_clock = Clock.now + animation_offset
-		_t = _clock * (4.0 + pace * 2.2)
-	else:
-		_t += delta * (4.0 + pace * 2.2)
-		_clock += delta
-	var k := 1.0 - exp(-8.0 * delta)
-	var going := clampf(pace / 4.0, 0.0, 1.0)
-	var lean := -0.92 if riding else (-1.15 if swimming else (1.5 if asleep else (LEAN if seen == Seen.INSIDE else 0.0)))
-	if floating:
-		lean = 0.22 + recline * 0.69 + sin(Clock.now * 1.9) * 0.06
-	_body.rotation.x = lerp_angle(_body.rotation.x, lean, k)
-	var still := not swimming and not riding and not asleep and not sitting and not floating
-	_body.position.y = lerpf(_body.position.y, 0.04 if riding else (0.5 if swimming else (absf(sin(_t)) * 0.07 * going if still else 0.0)), 1.0 - exp(-12.0 * delta))
-	if floating:
-		_body.position.y = 0.49 - recline * 0.21 + sin(Clock.now * 1.9) * 0.037
-	var room := clampf(fig.girth(0.41).y * SCALE - backrest, 0.0, 0.24) if sitting and backrest < INF else 0.0
-	if sitting and hooded:
-		room = maxf(room, minf(ClosePose.hood(self), 0.32))        # a wide hat comes out in front, not through the shell
-	if room > 0.0 or _slid > 0.0:
-		_slid = lerpf(_slid, room, 1.0 - exp(-12.0 * delta)) if absf(_slid - room) > 0.001 else room
-		_body.position.z = -_slid
-	# Short legs waddle.
-	_body.rotation.z = lerpf(_body.rotation.z, sin(_t) * 0.085 * going if still else 0.0, k)
-	var breath := sin(_clock * (1.3 if asleep else 2.1)) * (0.02 if asleep else 0.011)
-	_body.scale = Vector3(1.0 + breath * 0.6, 1.0 + breath, 1.0 + breath * 0.6) * SCALE
-	var swing := 0.6 if swimming else 0.8 * going
-	var flat := 0.25 - LEAN if seen == Seen.INSIDE else 0.0
-	_legs[0].rotation.x = 1.45 + flat if sitting or riding else sin(_t) * swing + flat
-	_legs[1].rotation.x = 1.45 + flat if sitting or riding else -sin(_t) * swing + flat
-	for i in 2:
-		_legs[i].rotation.y = lerpf(_legs[i].rotation.y, (0.22 if i == 0 else -0.22) if sitting else 0.0, k)
-	_arms[0].rotation.x = -sin(_t) * swing * 0.9 + sin(_clock * 2.1) * 0.03 - wave.x * 1.68
-	_arms[0].rotation.z = wave.y
-	_arms[1].rotation.x = sin(_t) * swing * 0.12 - working
-	if gripping:
-		_arms[0].rotation.x = -0.95
-		_arms[1].rotation.x = -0.95
-	if holding > 0.0:
-		_arms[0].rotation.x = holding
-		_arms[1].rotation.x = holding
-	var folded := Vector3(0.84, 1.0, 0.72) if asleep else (Vector3(0.8, 1.0, 0.72) if swimming or riding else Vector3.ONE)
-	if sitting and look.wear.get("bottom", [""])[0] == "long_skirt":
-		folded.y = 0.5                       # gathered up in the lap, or it hangs down through the seat
-	_skirt.scale = _skirt.scale.lerp(folded, 1.0 - exp(-6.0 * delta))
-	_skirt.position.y = 0.37 * (1.0 - _skirt.scale.y)       # it hangs from the waist
-	var wag: float = 0.65 if look.animal == "dog" else 0.35
-	_tail.rotation.y = sin(_t * 0.6) * wag
-	_tail.rotation.x = sin(_clock * 1.1) * 0.08
-	var folded_ears: float = snug.get("ears", 0.0)
-	if snug:
-		_tail.rotation *= 0.25
-	# Ears follow the bounce a little late, and twitch now and then.
-	_bounce = absf(sin(_t)) * going
-	_lag = lerpf(_lag, _bounce, 1.0 - exp(-9.0 * delta))
-	for i in 2:
-		var s := -1.0 if i == 0 else 1.0
-		var twitch := maxf(0.0, sin(_clock * 0.9 + i * 2.0) - 0.96) * 9.0 * sin(_clock * 34.0)
-		_ears[i].rotation.z = -s * ((_lag - _bounce) * 0.3 + twitch * (0.35 if snug.is_empty() else 0.12)) + sin(_clock * 1.4 + i) * 0.02
-		_ears[i].rotation.x = (_bounce - _lag) * 0.35 + folded_ears
-		if blown > 0.0:
-			var flap := blown * (1.0 + 0.07 * sin(_clock * 37.0 + i * 1.7) + 0.05 * sin(_clock * 23.0 + i))
-			_ears[i].rotation.x -= 1.15 * flap * blown_way.y
-			_ears[i].rotation.z += 0.75 * flap * blown_way.x
-	if blown > 0.0:
-		_tail.rotation.x -= blown * (0.35 + 0.10 * sin(_clock * 19.0)) * blown_way.y
-	if world_animation:
-		_blink = fposmod(_clock, 3.5 + fposmod(animation_offset, 1.7)) - 0.14
-	else:
-		_blink -= delta
-		if _blink < -0.14:
-			_blink = randf_range(1.6, 5.5) if randf() > 0.2 else 0.12
-	var open := 0.08 if asleep or dozing else (1.0 if _blink > 0.0 else maxf(0.08, absf(_blink + 0.07) / 0.07))
-	_eyes.scale.y = open
-	_eyes.position.y = _eye_line * (1.0 - open)
-	_mouth.visible = talking > 0.05
-	if _mouth.visible:
-		_mouth.scale = Vector3(0.85 + 0.15 * talking, talking, 1.0)
-	if moods != null:
-		moods.play(self, delta)

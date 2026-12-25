@@ -258,6 +258,7 @@ func _process(delta: float) -> void:
 	_still = maxf(0.0, _still - delta)
 	if not _dragging and _still <= 0.0:
 		_model.rotate_y(delta * 0.4)
+	_model.be_still(0.5)                   # turned by hand, all of them at once
 	if _redraw > 0.0:
 		_redraw -= delta
 		if _redraw <= 0.0:

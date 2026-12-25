@@ -1092,6 +1092,8 @@ func _float_like_otters(tie: Tie, a: Player, b: Player, on: float) -> void:
 		c._body.position.y = lerpf(c._body.position.y, 0.80 + 0.03 * sin(Clock.now * 1.6 + p.id), lie)
 		c._body.position.z = lerpf(0.0, -0.45, lie)
 		c.head.rotation.x = lerpf(c.head.rotation.x, -0.35, lie)
+		c.be_still(lie)
+		c.hold_head(lie)
 		c._legs[0].rotation.x = lerpf(c._legs[0].rotation.x, 0.25 + 0.12 * sin(Clock.now * 1.9), lie)
 		c._legs[1].rotation.x = lerpf(c._legs[1].rotation.x, 0.25 - 0.12 * sin(Clock.now * 1.9), lie)
 

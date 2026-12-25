@@ -156,7 +156,7 @@ static func room_for(a: Critter, ta: Transform3D, b: Critter, tb: Transform3D, a
 
 ## The arm as the critter itself holds it this frame.
 static func _own(c: Critter, i: int) -> Basis:
-	return Basis.from_euler(Vector3(c._arms[i].rotation.x, 0.0, c.wave.y if i == 0 else 0.0))
+	return c.own_arm(i)
 
 
 ## Turns and stretches an arm until the paw is at a place in the world. `on` blends it in.
@@ -164,6 +164,7 @@ static func arm_to(c: Critter, i: int, to: Vector3, on: float) -> void:
 	var arm := c._arms[i]
 	if on < 0.004:
 		return
+	c.be_still(0.5 * on)
 	var rest: Vector3 = c.fig.hands[i] * 1.06
 	var way := c._body.global_transform.affine_inverse() * to - arm.position
 	if way.length() < 0.02:
@@ -196,11 +197,14 @@ static func shoulder(c: Critter, i: int) -> Vector3:
 static func lean(c: Critter, how: Vector3) -> void:
 	c.rotation.x = -how.x
 	c.rotation.z = how.z
+	c.be_still()
 
 
 ## Turns the head: x up, y left, z tipped over. On top of where they look.
 static func nod(c: Critter, how: Vector3, on: float) -> void:
 	c.head.rotation = Vector3(lerpf(c.head.rotation.x, how.x, on), how.y * on, how.z * on)
+	c.be_still(on)
+	c.hold_head(on)
 
 
 ## 1 closes the eyes: two little hills when they beam, two little bowls when they sleep.

@@ -598,6 +598,8 @@ func _pose_seeds(delta: float) -> void:
 
 ## One paw up beside the head, round the stem.
 static func hold_up(c: Critter) -> void:
+	c.sure_paws()
+	c.be_still(0.5)
 	Gestures.apply(c, [Vector3(-0.10, -2.55, 1.05), Vector3(0.0, 0.0, 0.0), 0.0, 0.0, -0.06])
 
 

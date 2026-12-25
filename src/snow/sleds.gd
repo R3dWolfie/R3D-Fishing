@@ -555,6 +555,7 @@ func _put(p: Player, t: Tray, front: bool) -> void:
 		if c not in _bent:
 			_bent.append(c)
 		c.global_transform = place
+		c.be_still()
 		c.sitting = true
 		c.pace = 0.0
 		c._body.position.z = 0.0

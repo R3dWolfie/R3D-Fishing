@@ -70,7 +70,7 @@ func ruffle(c: Critter, wind_from: Vector3, blow: float) -> void:
 		m.set_shader_parameter("dye", Wardrobe.color(int(neck[1])))
 		end.material_override = m
 		end.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		c.add_child(end)
+		c.sway.add_child(end)
 		_ends[c] = end
 	# From the back of the neck straight down the wind, a little up and down.
 	var away := -Vector3(to.x, to.y, to.z)

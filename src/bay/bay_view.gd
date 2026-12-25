@@ -627,6 +627,7 @@ func _carry_ladder(actor: NeighbourActor) -> void:
 		return
 	_ladder.show()
 	var c := actor.critter
+	c.load = 0.4
 	var n := working()
 	if n < 0:
 		_ladder.global_transform = actor.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.50, 0.52, 0.55))

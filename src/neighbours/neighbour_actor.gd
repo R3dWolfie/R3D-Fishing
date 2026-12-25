@@ -36,6 +36,7 @@ func _ready() -> void:
 	critter.process_priority = 20      # after whoever tells it what to do with its paws
 	critter.world_animation = true
 	critter.animation_offset = float(NeighbourPeople.PEOPLE.keys().find(who)) * 0.83
+	critter.born = who.hash()
 	add_child(critter)
 	speech = Speech.new()
 	speech.compact = true
@@ -118,8 +119,16 @@ func _process(delta: float) -> void:
 	# Somebody standing about turns to whoever comes close, not only the head.
 	if idle and _eye_on.is_finite():
 		turn = atan2(position.x - _eye_on.x, position.z - _eye_on.z)
-	rotation.y = lerp_angle(rotation.y, turn, 1.0 - exp(-6.5 * delta))
-	critter.head.rotation.y = lerp_angle(critter.head.rotation.y, clampf(_glance(job, pose.moving), -1.0, 1.0), 1.0 - exp(-5.0 * delta))
+	# This is only where they mean to face. Eyes, head, body and feet follow by themselves.
+	rotation.y = lerp_angle(rotation.y, turn, 1.0 - exp(-18.0 * delta))
+	critter.head.rotation.y = lerp_angle(critter.head.rotation.y, 0.0, 1.0 - exp(-5.0 * delta))
+	critter.eye_on = _glance(job, pose.moving)
+	critter.ground = deck
+	critter.load = 0.0
+	critter.tilt = Basis.IDENTITY
+	if (rowing or afloat) and _boat.visible:
+		var here := global_basis.orthonormalized()
+		critter.tilt = here * Basis.from_euler(Vector3(_boat.rotation.x, 0.0, _boat.rotation.z)) * here.inverse()
 	# On a visit ashore the boat waits where it was tied up.
 	var moored: Vector3 = plan.get("moored", Vector3.INF)
 	_boat.visible = rowing or afloat or moored.is_finite()
@@ -158,11 +167,8 @@ func _process(delta: float) -> void:
 	critter.wave = Vector2(stretch, 0.36) if job == NeighbourPose.STRETCH else (Vector2(0.31, 0.13) if job == NeighbourPose.FIRE else Vector2.ZERO)
 	if rowing:
 		critter.wave = Vector2(critter.working * 0.62, -0.21)
-	var waving := Clock.now - _wave_at
-	if waving >= 0.0 and waving < 1.2:
-		var up := sin(waving / 1.2 * PI)
-		critter.wave = Vector2(up, (0.62 + 0.36 * sin(waving * 17.0)) * up)
-		CritterMoods.of(critter).be_glad(0.12)
+	if Clock.now >= _wave_at and Clock.now < _wave_at + 0.2:
+		critter.greet()
 	var fire := Toasting.spot_of(world.base.pieces.get(target)) if job == NeighbourPose.FIRE and not pose.moving else Vector3.INF
 	if fire.is_finite() and world.play.pastimes.of_neighbour(self).is_empty():
 		Toasting.fireside(_stick, critter, fire, Clock.now + critter.animation_offset * 9.0, 0.42, delta)
@@ -185,7 +191,8 @@ func _catch_up(at: Vector3, delta: float) -> Vector3:
 		_shown = at
 		_catching = Vector3.ZERO
 		return at
-	_shown = _shown.move_toward(at, maxf(4.6, _shown.distance_to(at) * 3.0) * delta)
+	# Nobody starts or stops walking in no time.
+	_shown = _shown.move_toward(at, _shown.distance_to(at) * (1.0 - exp(-13.0 * delta)) if _shown.distance_squared_to(at) < 0.16 else maxf(4.6, _shown.distance_to(at) * 3.0) * delta)
 	_catching = (at - _shown).slide(Vector3.UP)
 	return _shown
 
@@ -215,15 +222,11 @@ func _in_our_space(at: Vector3) -> Vector3:
 	return deck.to_local(at) if is_instance_valid(deck) else at
 
 
-## How far to turn the head toward whoever they're looking at.
-func _glance(job: String, moving: bool) -> float:
-	if not _eye_on.is_finite() or job in [NeighbourPose.SLEEP, NeighbourPose.BOAT]:
-		return 0.0
-	var to := _eye_on - position
-	var rel := wrapf(atan2(-to.x, -to.z) - rotation.y, -PI, PI)
-	if moving:
-		return clampf(rel, -0.6, 0.6) if to.length_squared() < 3.0 ** 2 else 0.0
-	return rel if absf(rel) < 2.4 else 0.0
+## The head of whoever they're looking at, in the world, or nowhere.
+func _glance(job: String, moving: bool) -> Vector3:
+	if not _eye_on.is_finite() or job in [NeighbourPose.SLEEP, NeighbourPose.BOAT] or moving and _eye_on.distance_squared_to(position) > 3.2 ** 2:
+		return Vector3.INF
+	return deck.to_global(_eye_on) if is_instance_valid(deck) else _eye_on
 
 
 ## Two neighbours standing together pass the time, one line each in turn, on the shared clock.

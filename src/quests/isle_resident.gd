@@ -41,6 +41,7 @@ func _ready() -> void:
 	outfit.fur = person.fur
 	outfit.voice = person.voice
 	critter.look = outfit
+	critter.born = 101 + site.index * 17
 	add_child(critter)
 	speech = Speech.new()
 	speech.compact = true
@@ -180,11 +181,11 @@ func _process(delta: float) -> void:
 	if close and job != 4 and not fireside and walking.is_zero_approx():
 		face = to
 	if Vector2(face.x, face.z).length_squared() > 0.002:
-		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-7.0 * delta))
-	var glance := 0.0
-	if close and job != 4 and not walking.is_zero_approx() and to.length_squared() < 4.5 * 4.5:
-		glance = clampf(wrapf(atan2(-to.x, -to.z) - rotation.y, -PI, PI), -0.75, 0.75)
-	critter.head.rotation.y = lerp_angle(critter.head.rotation.y, glance, 1.0 - exp(-5.0 * delta))
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-18.0 * delta))
+	critter.head.rotation.y = lerp_angle(critter.head.rotation.y, 0.0, 1.0 - exp(-5.0 * delta))
+	critter.eye_on = Vector3.INF
+	if close and job != 4 and (walking.is_zero_approx() or to.length_squared() < 4.5 * 4.5):
+		critter.eye_on = player.global_position + Vector3.UP * (Player.EYE - 0.1)
 	var brisk := job == WALKING and float(walk_plan.get("pace", 0.0)) > NeighbourLead.BRISK - 0.1
 	var pace := 4.6 if brisk else (3.6 if not _catching.is_zero_approx() else 2.0)
 	critter.pace = pace if not walking.is_zero_approx() else 0.0
@@ -209,9 +210,8 @@ func _process(delta: float) -> void:
 	mark.position.y = 1.99 + sin(Clock.now * 2.4) * 0.055
 	var seconds := Clock.now - _wave
 	critter.wave = Vector2.ZERO
-	if close and seconds >= 0.0 and seconds < 1.15 and not critter.asleep:
-		var up := sin(seconds / 1.15 * PI)
-		critter.wave = Vector2(up, (0.62 + 0.36 * sin(seconds * 17.0)) * up)
+	if close and seconds >= 0.0 and seconds < 0.2 and not critter.asleep:
+		critter.greet()
 
 
 func say(line: String) -> void:
@@ -225,7 +225,8 @@ func _catch_up(at: Vector3, delta: float) -> Vector3:
 		_shown = at
 		_catching = Vector3.ZERO
 		return at
-	_shown = _shown.move_toward(at, (5.0 if job == WALKING else 2.6) * delta)
+	var gap := _shown.distance_to(at)
+	_shown = _shown.move_toward(at, minf((5.0 if job == WALKING else 2.6) * delta, maxf(gap * (1.0 - exp(-13.0 * delta)), 0.002)))
 	_shown.y = maxf(_shown.y, site.world.terrain.height(_shown.x, _shown.z)) if _shown.distance_squared_to(at) > 0.01 else at.y
 	_catching = (at - _shown).slide(Vector3.UP)
 	if _catching.length_squared() < 0.04:

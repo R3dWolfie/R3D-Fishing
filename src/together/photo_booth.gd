@@ -184,6 +184,7 @@ static func _person(who: Dictionary) -> Node3D:
 	var c := Critter.new()
 	c.look = who.look
 	c.sitting = who.sit
+	c.steered = true                       # they look where the photo has them look
 	c.scale = Vector3.ONE * (0.83 if who.small else 1.0)
 	root.add_child(c)
 	c.head.rotation.x = clampf(float(who.nod), -0.5, 0.5)

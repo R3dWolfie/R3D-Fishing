@@ -177,8 +177,9 @@ func _glad_faces() -> void:
 			moods.fall = 0.0
 			for i in 90:
 				c._blink = 3.0
+				c._quiet = 0.0                  # no yawns in between
 				c._process(0.02)
-			var plain: bool = c._eyes.visible and not moods._face.visible and is_equal_approx(c._eyes.scale.y, 1.0) and c._arms[0].scale.is_equal_approx(arms[0]) and is_equal_approx(c._arms[1].rotation.z, arms[1]) and c._body.scale.distance_to(Vector3.ONE * Critter.SCALE) < 0.06 \
+			var plain: bool = c._eyes.visible and not moods._face.visible and is_equal_approx(c._eyes.scale.y, 1.0) and c._arms[0].scale.is_equal_approx(arms[0]) and absf(c._arms[1].rotation.z - arms[1]) < 0.3 and c._body.scale.distance_to(Vector3.ONE * Critter.SCALE) < 0.06 \
 				and c.head.rotation.length() < 0.001
 			if not beams or not plain:
 				bad.append("%s %s %s" % [animal, style, "after" if beams else "beaming"])

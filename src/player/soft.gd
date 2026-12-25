@@ -18,6 +18,7 @@ static var _outlines := {}
 var verts := PackedVector3Array()
 var norms := PackedVector3Array()
 var cols := PackedColorArray()
+var loose := PackedVector2Array()       # what of it hangs, see CritterLife.Hangs. Empty for most
 
 
 func commit() -> ArrayMesh:
@@ -26,9 +27,32 @@ func commit() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_COLOR] = cols
+	if not loose.is_empty():
+		_rest_hangs(CritterLife.Hangs.NOT, 0.0)
+		arrays[Mesh.ARRAY_TEX_UV] = loose
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+## Everything added since there were `from` points hangs and swings, in the way `kind` says.
+func hang(from: int, kind: int, much := 1.0) -> void:
+	var here := verts.size()
+	if from >= here:
+		return
+	if loose.size() < from:
+		var stays := PackedVector2Array()
+		stays.resize(from - loose.size())
+		stays.fill(Vector2.ZERO)
+		loose.append_array(stays)
+	_rest_hangs(kind, much)
+
+
+func _rest_hangs(kind: int, much: float) -> void:
+	var more := PackedVector2Array()
+	more.resize(maxi(0, verts.size() - loose.size()))
+	more.fill(Vector2(kind, much))
+	loose.append_array(more)
 
 
 # ------------------------------------------------------------------ the shapes

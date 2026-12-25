@@ -125,6 +125,8 @@ static func groove(c: Critter, song: int, t: float, much: float, playing: String
 	var nod := (0.115 * hit - 0.045) * much * calm
 	if playing == PlayThings.FLUTE:
 		nod *= 0.45                                             # it hangs on the lips
+	c.hold_head(much)
+	c.be_still(0.5 * much)
 	c.head.rotation.x = looks - nod
 	c.head.rotation.z = (0.075 if feel != "slow" else 0.105) * sway * much
 	if moves:
@@ -146,6 +148,8 @@ static func dance(c: Critter, song: int, t: float, on: float, who: int) -> void:
 	var part := _beat(t, every)
 	var sway := sin(t / every * PI + who % 2 * PI)
 	var lift := c._body
+	c.be_still(on)
+	c.hold_head(on)
 	c.head.rotation.x = (0.04 - 0.10 * pow(1.0 - part, 3.0)) * on
 	if c.sitting:
 		c.head.rotation.z = 0.10 * sway * on

@@ -165,7 +165,7 @@ func _rock(i: int, size: float, gust: float, soft := 0.25) -> void:
 	if c != null and c.visible and c.is_inside_tree():
 		# The same wave as everybody's, over and over, and a lantern in that paw.
 		Gestures.apply(c, Gestures.shape(Gestures.WAVE, 0.25 + fposmod(Ocean.clock + i * 0.37, TAU / 11.0 * 2.0)))
-		var paw := now * (c.transform * (c._body.transform * (c._arms[0].transform * (c.fig.hands[0] as Vector3))))
+		var paw := now * (c.transform * (c.sway.transform * c._body.transform * (c._arms[0].transform * (c.fig.hands[0] as Vector3))))
 		_hang(i * LAMPS + LAMPS - 1, Transform3D(small, paw + Vector3.DOWN * 0.17 * size))
 	else:
 		_hang(i * LAMPS + LAMPS - 1, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), now.origin))

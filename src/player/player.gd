@@ -190,6 +190,8 @@ func _ready() -> void:
 		oxygen = Save.tank_seconds()
 	else:
 		_critter = Critter.new()
+		_critter.born = id * 7919 + 1
+		_critter.steered = true
 		var character := Net.character_of(Net.roster.get(id, {}))
 		_critter.look = character
 		add_child(_critter)
@@ -310,6 +312,8 @@ func _tackle_motion(delta: float) -> void:
 func _myself(seen: Critter.Seen) -> Critter:
 	var c := Critter.new()
 	c.seen = seen
+	c.born = id * 7919 + 1
+	c.steered = true
 	c.look = Net.character_of(Net.roster.get(id, {}))
 	c.top_level = true
 	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -1351,7 +1355,7 @@ func _process(delta: float) -> void:
 			deck.fit(ship)
 			if deck.up:
 				deck.follow(delta)
-			global_position = _boat_pose(ship, true).origin
+			global_position = _seat_drawn(ship)
 		else:
 			Ocean.bring(self)
 			global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
@@ -1372,6 +1376,7 @@ func _process(delta: float) -> void:
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + _neck
 		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard()
 		_critter.asleep = asleep
+		_bear(_critter, ship)
 		_name_tag.visible = Settings.now.names and not Controls.clean and Great.words > 0.5
 		_name_tag.modulate = Color("9dffcf") if Voice.is_speaking(id) else Color.WHITE
 		var inside := ship != null and ship.in_cabin(ship.rider(id))
@@ -1400,6 +1405,29 @@ func _process(delta: float) -> void:
 		if swimming and global_position.y < -1.5:
 			world.sealife.call_out(eye())
 	_draw_line()
+
+
+## What the body needs to know to move like one: what it stands on, and whether it aims at something.
+func _bear(c: Critter, ship: Ship) -> void:
+	c.ground = ship
+	c.aims = line != Line.NONE or swinging or _swing > 0.0
+	c.load = 0.0                     # whoever gives them something heavy says so after this
+	c.tilt = Basis.IDENTITY
+	if ship != null and _on_a_bench(ship):
+		c.tilt = ship.drawn().basis.orthonormalized() * ship.get_global_transform_interpolated().basis.orthonormalized().inverse()
+	elif ship is DawnBoat and not deck.up and ship.rider(id) >= 0:
+		c.tilt = (ship as DawnBoat)._pose_of(ship.rider(id), true).basis.orthonormalized() * ship.seat_pose(ship.rider(id), true).basis.orthonormalized().inverse()
+
+
+func _on_a_bench(ship: Ship) -> bool:
+	return not deck.up and ship.kind in [Ship.ACORN, Ship.WILLOW] and ship.rider(id) >= 0
+
+
+## Where a body is drawn aboard: on the seat as the waves have it now, bow up or down with the hull.
+func _seat_drawn(ship: Ship) -> Vector3:
+	if not _on_a_bench(ship):
+		return _boat_pose(ship, true).origin
+	return ship.drawn() * (ship.spec.seats[ship.rider(id)] as Vector3)
 
 
 ## What we're sitting on, as everybody knows it.
@@ -1436,7 +1464,7 @@ func _stand(delta: float, ship: Ship) -> void:
 	var mounted := companion != null and companion.mounted
 	var at := get_global_transform_interpolated().origin
 	if ship != null:
-		at = _boat_pose(ship, true).origin + (Vector3.UP * Ship.CUSHION if inside else Vector3.ZERO)
+		at = _seat_drawn(ship) + (Vector3.UP * Ship.CUSHION if inside else Vector3.ZERO)
 		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-11.0 * delta)) if afoot else ship.rotation.y + ship.seat_turn(ship.rider(id))
 	elif swimming or mounted:
 		_facing = yaw
@@ -1455,6 +1483,8 @@ func _stand(delta: float, ship: Ship) -> void:
 		SubSnug.rise(c)
 		c.global_transform = Transform3D(turn, at)
 		c.pace = pace
+	if ship != null and _on_a_bench(ship):         # it may sink away under our eyes, but not come up at them
+		_critter.global_position.y = minf(at.y, _boat_pose(ship, true).origin.y)
 	_critter.visible = not (swimming and not dive.weighted and dive.ring == 0 and dive.bell == 0 or asleep or Controls.clean or riding != null or ship != null and not seated and not afoot)
 	_critter.sitting = seated or mounted or dive.ring > 0 or dive.bell != 0
 	_shadow.sitting = _critter.sitting
@@ -1468,6 +1498,8 @@ func _stand(delta: float, ship: Ship) -> void:
 	_shadow.riding = mounted
 	_shadow.swimming = swimming and not mounted and not dive.weighted and dive.ring == 0 and dive.bell == 0
 	_shadow.asleep = asleep
+	_bear(_critter, ship)
+	_bear(_shadow, ship)
 	if ship is LittleRide:
 		for c: Critter in [_critter, _shadow]:
 			(ship as LittleRide).settle(c, ship.rider(id), yaw, pitch)

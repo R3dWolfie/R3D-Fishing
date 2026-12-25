@@ -192,7 +192,7 @@ static func lay_down(p: Player, piece: Base.Piece, side: int, row: Array) -> voi
 	var c := Sweet.body_of(p)
 	_night(p, c)
 	for part: Node in c._body.get_children():
-		(part as Node3D).visible = part == c.head
+		(part as Node3D).visible = part == c.neck
 	var x := Snug.BED_SIDE * (side * 2 - 1) if for_two(piece.kind) else 0.0
 	var both: bool = for_two(piece.kind) and row[0] != 0 and row[1] != 0
 	var toward := (1.0 if side == 0 else -1.0) if for_two(piece.kind) else 0.35
@@ -200,6 +200,8 @@ static func lay_down(p: Player, piece: Base.Piece, side: int, row: Array) -> voi
 	c._body.rotation = Vector3.ZERO
 	c._body.position = Vector3.ZERO
 	c.head.rotation = Vector3.ZERO
+	c.be_still()
+	c.hold_head()
 	ClosePose.shut_eyes(c, 1.0, true)
 	# Long ears lie back instead of poking through the headboard.
 	var room := (float(BOARD[piece.kind]) - 0.10 + HEAD.z) / Critter.SCALE

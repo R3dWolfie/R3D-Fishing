@@ -750,6 +750,7 @@ func _show(key: String, ride: Dictionary, here: Array, delta: float) -> void:
 func _hang(k: Critter, place: Transform3D, at: Vector3, swing: Basis, beside: int, fast: float) -> void:
 	var scale_ := k.scale
 	k.global_transform = place
+	k.be_still()
 	k.scale = scale_
 	k._body.position.y = 0.0
 	k._body.rotation = Vector3(-0.10 - 0.10 * fast, 0, 0) if k.seen != Critter.Seen.INSIDE else Vector3(Critter.LEAN * 0.9, 0, 0)

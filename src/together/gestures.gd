@@ -157,6 +157,8 @@ func _show(peer: int, kind: int, other: int, at: Vector3, began: float) -> void:
 	acts[peer] = {"kind": kind, "other": other, "at": at, "began": began}
 	var p: Player = together.world.players.get(peer)
 	var me := together.world.me
+	if p != null and not Net.dedicated and kind in [WAVE, POINT]:
+		CritterLife.look_there(at if kind == POINT else p.global_position + Vector3.UP * 1.3, 2.2, 10.0)
 	if p != null and kind == POINT:
 		_mark(peer, at)
 	if p == null or me == null or Clock.now - began > 2.0:
@@ -471,6 +473,8 @@ func pose(p: Player, critter: Critter, delta: float) -> void:
 	# Of ourselves only the shadow has arms and a head.
 	var body: Critter = p._shadow if p.local else critter
 	apply(body, now)
+	if fish.has(p.id) or kind_of(p.id) in [CLAP, HUG]:
+		body.sure_paws()
 	if fish.has(p.id) or kind_of(p.id) in [WAVE, CLAP, HUG]:
 		CritterMoods.of(body).be_glad(0.12)
 	if not p.local:
@@ -516,6 +520,8 @@ func show_fish(peer: int, species: int, weight: float) -> void:
 	if fish.has(peer) and is_instance_valid(fish[peer][3]):
 		fish[peer][3].queue_free()
 	var from := FishFlight.start(peer)            # it comes flying first
+	if together.world.players.has(peer) and not Net.dedicated:
+		CritterLife.look_there(together.world.players[peer].global_position + Vector3.UP * 1.9, 3.0, 9.0)
 	fish[peer] = [species, weight, Clock.now + float(TIMES[CHEER]) + (FishFlight.TIME if from.is_finite() else 0.0), null, from]
 
 
@@ -528,11 +534,15 @@ func _hold_fish(p: Player, critter: Critter) -> void:
 		var node := MeshInstance3D.new()
 		node.mesh = FishMesh.get_mesh(it[0])
 		node.material_override = FishLook.wild(true)
-		critter.add_child(node)
+		critter.sway.add_child(node)
 		FishMesh.animate(node, it[0])
 		it[3] = node
 	var show: MeshInstance3D = it[3]
+	critter.load = smoothstep(2.0, 40.0, float(it[1]))
 	var left := float(it[2]) - Clock.now
+	if left < float(TIMES[CHEER]) and not show.has_meta("caught"):        # it lands in their arms with a thump
+		show.set_meta("caught", true)
+		critter.jolt(0.5 + critter.load)
 	var grow := smoothstep(0.0, 0.3, float(TIMES[CHEER]) - left) * smoothstep(0.0, 0.3, left)
 	var box := show.mesh.get_aabb()
 	var long := maxf(box.get_longest_axis_size(), 0.1)

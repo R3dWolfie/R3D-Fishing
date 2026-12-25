@@ -56,8 +56,8 @@ static func fly(show: MeshInstance3D, critter: Critter, from: Vector3, t: float,
 		show.position.y -= 0.16 * exp(-since * 7.0) * sin(since * 16.0)
 		return
 	var part := clampf(t / TIME, 0.0, 1.0)
-	var to := critter.to_global(show.position)
-	var held := (critter.global_basis * Basis.from_euler(show.rotation)).orthonormalized()
+	var to := critter.sway.to_global(show.position)           # they lean and turn while it's in the air
+	var held := (critter.sway.global_basis * Basis.from_euler(show.rotation)).orthonormalized()
 	if show.get_child_count() == 0:
 		drip(show, 0.5, 1.0)
 	show.global_transform = Transform3D(turn(from, to, part, held).scaled(Vector3.ONE * size), way(from, to, part))
