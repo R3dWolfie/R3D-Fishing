@@ -203,6 +203,11 @@ func plain(text: String) -> String:
 	return out + text.substr(at)
 
 
+## Either of the two, for lines that come from all over: "E  Open" or "Press E at a frame".
+func sentence(text: String) -> String:
+	return plain(text) if KeySets.offers(text).is_empty() else say(text)
+
+
 ## The same for the lines about what's in front of us right now, which belong together.
 func say_now(text: String) -> String:
 	return KeySets.paint(text, key, plan if block() else null)

@@ -195,7 +195,7 @@ func _ready() -> void:
 	world.base.gave_fish.connect(func(species: int, weight: float) -> void:
 		Sfx.play("pickup", -6.0)
 		feed("%s, %s" % [FishDB.get_species(species).name, kilos(weight)]))
-	world.base.said.connect(func(t: String) -> void: note(t, _long_enough(t, 2.2)))
+	world.base.said.connect(func(t: String) -> void: note(Controls.sentence(t), _long_enough(t, 2.2)))
 	world.base.tidy.said_away.connect(func(t: String) -> void: feed(t))
 	world.cafe.told.connect(func(t: String) -> void:
 		if _day_said and _note_left > 0.0:
@@ -209,8 +209,8 @@ func _ready() -> void:
 	world.racing.said.connect(func(t: String) -> void: note(t, 3.4))
 	world.festivals.said.connect(func(t: String) -> void: note(t, 3.0))
 	world.surprises.said.connect(func(t: String) -> void: note(t, _long_enough(t, 2.6)))
-	world.together.told.connect(func(t: String) -> void: feed(t))
-	world.together.noted.connect(func(t: String) -> void: note(Controls.say(t), _long_enough(t, 2.6)))
+	world.together.told.connect(func(t: String) -> void: feed(Controls.sentence(t)))
+	world.together.noted.connect(func(t: String) -> void: note(Controls.sentence(t), _long_enough(t, 2.6)))
 	world.base.nodded_off.connect(func(asleep: int, needed: int) -> void:
 		if needed > 1 and asleep > 0:
 			note(FriendView.asleep(world, asleep, needed), 4.0))

@@ -218,7 +218,7 @@ func _request_finger(key: Vector3i, pane: Vector3) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _notice(words: String) -> void:
-	world.base.said.emit(Controls.say(words))
+	world.base.said.emit(words)                 # the screen puts the keys in
 
 
 func checked(who: Player, key: Vector3i, action: String, item: String, words: String, pane: Vector3,
