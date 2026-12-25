@@ -167,6 +167,7 @@ static func _static_init() -> void:
 	LIST.merge(NightCards.pieces())
 	LIST.merge(GiftThings.pieces())
 	LIST.merge(GreatThings.PIECES.duplicate(true))
+	LIST.merge(GreatHoard.pieces())
 	LIST.merge(LittleCare.PIECES)
 	LIST.merge(Bundles.PIECES)
 	for kind: String in OLD:
@@ -295,7 +296,7 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
-	if NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind) or LittleNest.build(k, kind) or Bundles.build(k, kind) or GreatThings.build(k, kind):
+	if NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind) or LittleNest.build(k, kind) or Bundles.build(k, kind) or GreatThings.build(k, kind) or GreatHoard.build(k, kind):
 		return
 	if DiveGear.PIECES.has(kind):
 		DiveLooks.piece(k, kind)

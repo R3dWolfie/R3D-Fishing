@@ -214,6 +214,7 @@ static func _static_init() -> void:
 	LIST.merge(CafeData.ITEMS)
 	StockData.install(LIST)                 # rods for helpers, and spice from the market boat
 	NightCards.install(LIST)                # picture cards of the night places, and their globe
+	GreatHoard.install(LIST)
 	GreatThings.install(LIST)                # big things that can be put up at home: src/great
 	Present.install(LIST)
 	PlayThings.install(LIST)                # instruments and a kite: src/play

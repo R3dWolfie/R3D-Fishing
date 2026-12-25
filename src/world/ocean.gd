@@ -36,12 +36,16 @@ static func height(x: float, z: float) -> float:
 		+ 0.06 * sin((x + z) * 0.6 + clock * 1.7)) + level.x
 	if _some:
 		sum += roll(x, z)
-	return sum + GreatSea.height(x, z) if GreatSea.on else sum
+	if GreatSea.on:
+		sum += GreatSea.height(x, z)
+	return GreatNest.water(x, z, sum) if GreatNest.open else sum          # still in there
 
 
 ## Only the long waves: nothing at home, and up to more than a metre far out in a storm.
 static func roll(x: float, z: float) -> float:
 	var quiet := SeaBed.quiet_at(x, z) * CalmPatch.rough(x, z)
+	if GreatNest.open:
+		quiet *= 1.0 - GreatNest.within(x, z)
 	if quiet <= 0.004:
 		return 0.0
 	var sum := 0.0

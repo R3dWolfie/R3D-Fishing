@@ -19,6 +19,7 @@ uniform float lit = 0.3;          // how much the stripes shine
 uniform float lit_from = -1000.0; // the stripes in front of this are still dark, metres behind the head
 uniform float pulse = -1000.0;    // a wave of light that runs from the head to the tail, metres from the head
 uniform float travel = 0.0;       // how far the head has come out of the water
+uniform float lies_flat = 0.10;   // how much of the fin on her back still shows when it lies flat
 uniform float eye_wet = 0.0;      // 1 when we look from under water
 uniform float lids[12];           // 0 open, 1 shut
 uniform vec3 look = vec3(0.0, 0.0, -10.0);         // what the eyes are on, seen from the head
@@ -270,7 +271,7 @@ void vertex() {
 			// The fin on her back lies flat while she swims and stands up in the air.
 			if (UV2.x > 1.5) {
 				float r = radius_at(VERTEX.z);
-				out_.y = r * 0.93 + (out_.y - r * 0.93) * mix(0.10, 1.0, smoothstep(-12.0, 22.0, middle.y));
+				out_.y = r * 0.93 + (out_.y - r * 0.93) * mix(lies_flat, 1.0, smoothstep(-12.0, 22.0, middle.y));
 			}
 		} else {
 			// Thicker where it bends in, thinner outside, and it breathes: a slow swell from the head back.
@@ -600,7 +601,7 @@ void fragment() {
 	} else if (part == 4) {
 		c = mix(CREAM, vec3(1.0, 0.62, 0.25), UV.x);
 		warm = lit * 0.25;
-		g = smoothstep(0.955, 0.975, UV.x) * 1.3;
+		g = smoothstep(0.972, 0.988, UV.x) * 1.3;
 		gloss = 0.9;
 	} else if (UV2.y < 0.5) {
 		int k = int(UV2.x + 0.5);
@@ -652,6 +653,10 @@ void fragment() {
 	shade += c * vec3(1.0, 0.60, 0.26) * through * 0.85;
 	shade += c * vec3(1.0, 0.66, 0.34) * warm * 1.25;
 	if (part != 4) {
+		if (eye_wet > 0.5 && part != 5) {
+			wet *= 0.12;                    // under water nothing is wet
+			gloss *= 0.4;
+		}
 		vec3 half_ = normalize(MOON - eye);
 		float hit = max(dot(n, half_), 0.0);
 		float lies = smoothstep(-0.05, 0.20, faces) * moon;

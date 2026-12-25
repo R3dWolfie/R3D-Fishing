@@ -114,6 +114,8 @@ static func rain_at(pos: Vector3, in_world: World = null, at := Clock.now) -> fl
 
 
 func exposed(at: Vector3) -> bool:
+	if GreatNest.roofed(at):
+		return false
 	if world.base.is_wet(at) or world.sheltered(at) or world.wind_sheltered(at):
 		return false
 	if Greenhouse.covers(world.base, at):

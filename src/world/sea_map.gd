@@ -38,3 +38,18 @@ static func zone_rect(zone: String) -> Array:
 		if z_[0] == zone:
 			return z_
 	return []
+
+
+## Where somebody at `at` may be, `margin` metres from the edge: the same place, or the nearest one that's allowed.
+## Past the edge there's one way on, through the rock gate, once it's open (GreatNest). Everything that keeps
+## people and boats in the map asks here.
+static func hold(at: Vector2, margin := 0.0) -> Vector2:
+	var near := at.limit_length(EDGE - margin)
+	if near == at or not GreatNest.open:
+		return near
+	var other := GreatNest.hold(at, margin)
+	return other if other.distance_squared_to(at) < near.distance_squared_to(at) else near
+
+
+static func inside(at: Vector2, margin := 0.0) -> bool:
+	return hold(at, margin) == at

@@ -126,7 +126,7 @@ func _think(passed := 0.0) -> void:
 		return
 	for p: Player in world.players.values():
 		var out := Vector2(p.global_position.x, p.global_position.z).length()
-		_leans[p.id] = _leans.get(p.id, 0.0) + passed if out > SeaMap.EDGE - 2.6 and _afloat(p) else 0.0
+		_leans[p.id] = _leans.get(p.id, 0.0) + passed if out > SeaMap.EDGE - 2.6 and _afloat(p) and not _on_the_way(p) else 0.0
 		if _leans[p.id] >= LEANS:
 			come(p, GreatVisit.Kind.HOME)
 			return
@@ -191,6 +191,12 @@ func _free(n: int) -> bool:
 	return one.carries() and one.doing in [LittleOne.Do.SWIM, LittleOne.Do.SLEEP, LittleOne.Do.SIT] and not great.world.little.rides[n].occupied()
 
 
+## Through the gate to her nest nobody has to be pushed home.
+func _on_the_way(p: Player) -> bool:
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	return GreatNest.open and GreatNest.hold(at) == at
+
+
 func _afloat(p: Player) -> bool:
 	return p.global_position.y > -2.5 and p.global_position.y < 14.0 and not p.asleep
 
@@ -202,7 +208,7 @@ func _out_there() -> Player:
 	for p: Player in great.world.players.values():
 		var at := p.global_position
 		var out := Vector2(at.x, at.z).length()
-		if out > far and at.y > -9.0 and not p.asleep and great.world.terrain.height(at.x, at.z) < -14.0:
+		if out > far and out < SeaMap.EDGE + 3.0 and at.y > -9.0 and not p.asleep and great.world.terrain.height(at.x, at.z) < -14.0:
 			far = out
 			best = p
 	return best

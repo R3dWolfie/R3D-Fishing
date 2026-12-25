@@ -223,7 +223,7 @@ static func edge_key(c: Vector3i, dir: int) -> Vector4i:
 
 ## Free building still uses the sapling that goes in the ground.
 static func price(kind: String, level: int) -> Dictionary:
-	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) and not GreatThings.ours(kind) else Pieces.cost_of(kind, level)
+	return {} if Rules.on("free_building") and not Trees.SECONDS.has(kind) and not kind in RacePieces.RIBBONS and not NightCards.ours(kind) and not GreatThings.ours(kind) and not GreatHoard.ours(kind) else Pieces.cost_of(kind, level)
 
 
 ## Every slot a piece takes. Only a dome takes more than one.
@@ -2873,8 +2873,11 @@ func _model(p: Piece) -> void:
 				add_child(root)
 				_dress(p)
 				return
-			if GreatThings.ours(p.kind):
-				GreatThings.furnish(self, p, root, body)
+			if GreatThings.ours(p.kind) or GreatHoard.ours(p.kind):
+				if GreatThings.ours(p.kind):
+					GreatThings.furnish(self, p, root, body)
+				else:
+					GreatHoard.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return

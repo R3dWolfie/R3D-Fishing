@@ -12,6 +12,7 @@ var kind: Dictionary = BIG
 var coarse := false
 var made := false
 var mirror := false                # its light in the water too
+var in_water: Array[MeshInstance3D] = []        # what the water shows of her
 var in_glass := false              # or all of it, in water without a ripple (GreatNest)
 var head := Node3D.new()
 var mats: Array[ShaderMaterial] = []
@@ -91,6 +92,8 @@ func _dress() -> void:
 			var far := 4000.0 if free or way == 1 else 40.0
 			mi.custom_aabb = AABB(-Vector3.ONE * far, Vector3.ONE * far * 2.0)       # the shader puts it elsewhere
 			(self if free else head).add_child(mi)
+			if way == 1:
+				in_water.append(mi)
 
 
 func tell(key: String, value: Variant) -> void:

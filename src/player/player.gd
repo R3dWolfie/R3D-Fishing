@@ -510,8 +510,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		_walk(move, delta)
 	var out := Vector2(global_position.x, global_position.z)
-	if out.length() > SeaMap.EDGE:
-		var back := -out.normalized() * (out.length() - SeaMap.EDGE) * 1.2
+	var held := SeaMap.hold(out)
+	if held != out:
+		var back := (held - out) * 1.2
 		velocity += Vector3(back.x, 0, back.y) * delta * 6.0
 	_mind_the_rock()
 	if is_on_floor() and not swimming and not climbing:
@@ -883,7 +884,8 @@ func _ride_companion(delta: float) -> void:
 			else:
 				velocity.y = minf(velocity.y, maxf(sunk - crest, 0.0) / delta)
 		var edge := Vector2(ahead.x, ahead.z)
-		if edge.length() > SeaMap.EDGE and velocity.dot(Vector3(edge.x, 0.0, edge.y)) > 0.0:
+		var back := edge - SeaMap.hold(edge)
+		if back != Vector2.ZERO and velocity.dot(Vector3(back.x, 0.0, back.y)) > 0.0:
 			velocity.x = 0.0
 			velocity.z = 0.0
 	move_and_slide()

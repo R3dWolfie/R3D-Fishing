@@ -68,6 +68,7 @@ var _task := -1
 var _told := {}                    # which lines were said on this night
 static var _carried := NAN
 var outside := GreatOutside.new()   # what happens far out, before that night and after it
+var den := GreatHome.new()          # her nest, once she has been here
 
 
 func _ready() -> void:
@@ -75,6 +76,8 @@ func _ready() -> void:
 	add_child(ride)
 	outside.great = self
 	add_child(outside)
+	den.great = self
+	add_child(den)
 	Net.roster_changed.connect(_remember)
 	RenderingServer.global_shader_parameter_set("lamp_hush", Vector4.ZERO)
 	if Net.dedicated or DisplayServer.get_name() == "headless" and not OS.get_cmdline_user_args().has("--great-looks"):
@@ -121,17 +124,19 @@ func reset() -> void:
 	_after.clear()
 	_asked_left = 0.0
 	outside.reset()
+	den.reset()
 	_hang(false)
 
 
 func save_state() -> Dictionary:
-	return {"done": done, "known": _known, "out": outside.save_state()}
+	return {"done": done, "known": _known, "out": outside.save_state(), "nest": den.save_state()}
 
 
 func load_state(data: Variant) -> void:
 	var state: Dictionary = data if data is Dictionary else {}
 	done = state.get("done") is bool and state.done
 	outside.load_state(state.get("out"))
+	den.load_state(state.get("nest"))
 	var known: Variant = state.get("known")
 	if known is Dictionary:
 		for token: Variant in known:
@@ -159,6 +164,7 @@ func send_to(peer: int) -> void:
 		_carry.rpc_id(peer, carry_since)
 	ride.send_to(peer)
 	outside.send_to(peer)
+	den.send_to(peer)
 
 
 ## The host changed how long a day is.
@@ -221,7 +227,7 @@ func _hang(on: bool) -> void:
 ## What E does at the bell, on one of the three, and by her face. True when it has the prompt.
 func hands(h: Hands) -> bool:
 	var who := h.player
-	if outside.hands(h):
+	if outside.hands(h) or den.hands(h):
 		return true
 	if world.shipyard.aboard(who.id) == ride:
 		return _on_top(h)

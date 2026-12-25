@@ -6,10 +6,14 @@ const SHELL := "great_shell"
 const BUOY := "great_buoy"
 const BOAT := "great_half_boat"
 const BONES := "great_bones"
+const PEARL := "warm_pearl"
+const SCALE := "great_scale"
 const PIECES := {
 	SHELL: {"name": "Giant shell", "slot": "free", "cost": {SHELL: 1}, "size": Vector3(2.5, 1.75, 2.1), "seat": 0.50, "about": "Big enough to sit in. You can hear the sea, all of it"},
 	BUOY: {"name": "Old buoy", "slot": "free", "cost": {BUOY: 1}, "size": Vector3(2.3, 3.7, 2.3), "about": "Its lamp still works, and its bell. E rings it"},
 	BOAT: {"name": "Half a boat", "slot": "free", "cost": {BOAT: 1}, "size": Vector3(1.9, 3.0, 1.5), "seat": 0.50, "about": "The front half. Stood on end it's a bench with a roof"},
+	PEARL: {"name": "Warm pearl", "slot": "free", "cost": {PEARL: 1}, "size": Vector3(0.56, 0.6, 0.56), "small": true, "about": "It never gets cold, and it breathes. A light for the night"},
+	SCALE: {"name": "Fallen scale", "slot": "free", "cost": {SCALE: 1}, "size": Vector3(2.3, 0.78, 1.7), "top": 0.74, "about": "One of hers. On three stones it's a good table"},
 	BONES: {"name": "Big bones", "slot": "free", "cost": {BONES: 1}, "size": Vector3(2.9, 2.9, 4.4), "about": "Of a fish as big as a house. You can walk through"},
 }
 const RED := Color("c8452f")
@@ -52,6 +56,8 @@ static func _shape(kind: String) -> Soft:
 		BUOY: _buoy(s)
 		BOAT: _half_boat(s)
 		BONES: _bones(s)
+		SCALE: _scale(s)
+		PEARL: s.ball(Vector3(0, 0.24, 0), Vector3.ONE * 0.25, Color("ffd9a0"), Basis.IDENTITY, 14)
 	return s
 
 
@@ -86,7 +92,19 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			for side: float in [-1.0, 1.0]:
 				base._block(body, Vector3(side * 1.32, 0.9, 0.0), Vector3(0.24, 1.8, 3.4))
 			base._block(body, Vector3(0, 2.55, 0), Vector3(0.7, 0.4, 4.2))
+	if p.kind == SCALE:
+		base._block(body, Vector3(0, 0.66, 0), Vector3(2.1, 0.12, 1.5))
+		for x: float in [-0.7, 0.7]:
+			base._block(body, Vector3(x, 0.30, 0), Vector3(0.5, 0.6, 0.6))
+	elif p.kind == PEARL:
+		base._block(body, Vector3(0, 0.24, 0), Vector3(0.42, 0.46, 0.42))
 	if Net.dedicated:
+		return
+	if p.kind == PEARL:
+		var pearl := GreatNest.pearl(0.50)
+		pearl.position.y = 0.26
+		root.add_child(pearl)
+		base._glow(root, Vector3(0, 0.6, 0), Color("ff9f50"), 6.0, 0.9)
 		return
 	var mi := model(p.kind)
 	Settings.draw_until(mi, 260.0)
@@ -244,6 +262,35 @@ static func _bones(k: Soft) -> void:
 	for i in 5:
 		var a := lerpf(-0.95, 0.95, i / 4.0)
 		k.limb(Vector3(0, 2.46, 2.0), Vector3(0, 2.46 + sin(a) * 0.62, 2.0 + cos(a) * 0.42), 0.050, 0.030, BONE)
+
+
+## One of her scales: a shallow bowl of horn, thick at one end, on three stones.
+static func _scale(k: Soft) -> void:
+	# The same outline hers have: straight sides, a blunt tip, and a ridge along the middle.
+	var edge := func(a: float) -> float:
+		var c := cos(a)
+		var s_ := sin(a)
+		return pow(pow(absf(c) / (1.12 if c > 0.0 else 1.0), 2.7) + pow(absf(s_) / 0.80, 2.7), -1.0 / 2.7)
+	for skin in 2:
+		var rows: Array = []
+		for j in 13:
+			var r := j / 12.0
+			var line: Array[Vector3] = []
+			for i in 44:
+				var a := TAU * i / 44.0
+				var far: float = r * float(edge.call(a))
+				var x := cos(a) * far
+				var z := sin(a) * far
+				var y := 0.70 + 0.10 * (1.0 - r * r) + 0.05 * exp(-z * z * 60.0) * (1.0 - r) + 0.012 * sin(r * 26.0) * r
+				line.append(Vector3(x, y - 0.06 * skin * (1.0 - 0.8 * r), z))
+			rows.append(line)
+		k.sheet(rows, func(i: int, j: int) -> Color:
+			var tip := smoothstep(0.55, 1.0, i / 12.0) * (0.35 + 0.65 * maxf(cos(TAU * j / 44.0), 0.0))
+			var c := Color("ffae5c").lerp(Color("e87a34"), 0.45 * float(i % 2)).lerp(Color("ffe6bf"), 0.85 * tip)
+			return c if skin == 0 else Color("e6b27a").lerp(Color("c98a55"), i / 12.0), Vector3(0, -3.0 if skin == 0 else 3.0, 0), true, false)
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.5
+		k.ball(Vector3(cos(a) * 0.62, 0.30, sin(a) * 0.42), Vector3(0.30, 0.36, 0.26), Color("8c847c").darkened(0.06 * i))
 
 
 ## Seaweed that hangs off something fresh out of the sea: `wide` and `long` are how big that is.

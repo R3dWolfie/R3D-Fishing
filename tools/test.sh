@@ -1319,8 +1319,8 @@ if [ "$name" = seapower ]; then
 	done
 	exit "$bad"
 fi
-if [ "$name" = great ] || [ "$name" = outside ]; then
-	# The bell at the pier's end, and what happens far out: alone, or a host and a guest (use the co-op lock): tools/test.sh great|outside [--coop]
+if [ "$name" = great ] || [ "$name" = outside ] || [ "$name" = nest ]; then
+	# The bell at the pier's end, and what happens far out: alone, or a host and a guest (use the co-op lock): tools/test.sh great|outside|nest [--coop]
 	run_great() {
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
