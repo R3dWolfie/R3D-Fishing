@@ -1,7 +1,6 @@
 class_name BedWords
-## What a bed and its places say beyond the crop's name: when it will be ripe, the stars it
-## is heading for, rich earth, a gull's visit, flowers that may cross and pumpkins that may
-## grow giant. Only words: the rules stay in Garden.
+## What a place in a bed says: one line, what it is and the one thing worth knowing now. The
+## keys are the second line, and there's no third. Only words: the rules stay in Garden.
 
 ## How high the sun is over a whole day, on average, for guessing how fast a crop grows.
 const SUN := 0.43
@@ -44,44 +43,6 @@ static func left_seconds(base: Base, p: Base.Piece, plot: Dictionary) -> float:
 	return (1.0 - float(plot.grown)) * duration / speed
 
 
-## "Ripe this evening, two stars so far. Compost for three"
-static func outlook(base: Base, p: Base.Piece, plot: Dictionary) -> String:
-	var crop: Dictionary = Items.CROPS.get(plot.get("crop", ""), {})
-	if crop.is_empty() or plot.has("giant") or float(plot.get("grown", 1.0)) >= 1.0:
-		return ""
-	var left := left_seconds(base, p, plot)
-	var text := "Ripe " + GrowWords.when(left) if left < INF else ("Waiting for water" if Garden.moisture_word(crop, p.data.moisture) == "thirsty" else "Not growing")
-	if Garden.simple(crop) and not SeaCrops.is_sea(crop) or float(plot.grown) < 0.12:
-		return text
-	var stars := Garden.stars(plot)
-	text += ", %s so far" % Garden.STARS[stars]
-	if stars < 3 and p.data.rich <= 0:
-		text += ". Compost for three"
-	return text
-
-
-## Rich earth, for the bed's last line.
-static func soil(p: Base.Piece) -> String:
-	var rich: int = p.data.get("rich", 0)
-	if rich <= 0:
-		return ""
-	return "rich earth for %d more %s" % [rich, "harvest" if rich == 1 else "harvests"]
-
-
-## The bed's last line with rich earth after what it needs, and the next step up from the
-## watering can when it's thirsty and nothing waters it yet.
-static func bed_line(summary: String, p: Base.Piece, base: Base = null) -> String:
-	var rich := soil(p)
-	var line := summary if rich.is_empty() else (rich if summary.is_empty() else summary + ", " + rich)
-	if base == null or not summary.contains("needs water"):
-		return line
-	if p.kind != Greenhouse.KIND and Garden.outdoors(base, p) and Weather.rain_at(p.pos + Garden.WET_OFFSET, base.world, Clock.now) > 0.0:
-		return line.replace("needs water", "the rain is watering it")
-	if p.id > 0 and p.kind != GrowShelf.KIND and near(base, p, ["sprinkler", "garden_pump"], Base.SPRINKLER_REACH) == 0:
-		line += "\nA sprinkler by a rain barrel would water it for you" if near(base, p, ["sprinkler"], Base.SPRINKLER_FAR) == 0 else "\nThe sprinkler reaches this far with sparks beside it"
-	return line
-
-
 ## How many pieces of these kinds stand within reach. Looked up again only now and then,
 ## since it walks the whole base.
 static func near(base: Base, p: Base.Piece, kinds: Array, reach: float) -> int:
@@ -98,44 +59,75 @@ static func near(base: Base, p: Base.Piece, kinds: Array, reach: float) -> int:
 	return n
 
 
-## What compost would do here, for the key line.
-static func compost_keys(p: Base.Piece) -> String:
-	if p.data.rich >= Garden.RICH_HARVESTS:
-		return "\nThe earth is rich for %d more harvests" % p.data.rich
-	return "    LMB  Add compost, rich for %d harvests" % Garden.RICH_HARVESTS
-
-
-## One note about this place: a gull's visit, a flower that may cross, a pumpkin that may grow giant.
-static func note(p: Base.Piece, i: int) -> String:
-	var plots: Array = p.data.plots
-	var plot: Dictionary = plots[i]
+## The one line about a place: what it is, and the one thing about it that matters now. All the
+## rest can be seen: dry earth is pale, rich earth is dark, and the best ones have a star.
+static func line(base: Base, p: Base.Piece, i: int) -> String:
+	var plot: Dictionary = p.data.plots[i]
 	var id: String = plot.get("crop", "")
 	if id.is_empty():
-		return "A gull took the seedling here. A scarecrow keeps them off" if plot.get("pecked", false) else ""
+		return _earth(base, p, plot)
+	var crop: Dictionary = Items.CROPS.get(id, {})
+	if crop.is_empty():
+		return "Sleeping seed. Its mod is away"
 	if plot.has("giant"):
-		return ""
-	for j: int in Garden.NEIGHBORS[i]:
-		var other: Dictionary = plots[j]
-		var mate: String = other.get("crop", "")
-		if mate.is_empty() or other.has("giant"):
-			continue
-		if id == "pumpkin" and mate == "pumpkin":
-			if float(plot.grown) >= 1.0 and float(other.grown) >= 1.0 and Garden.stars(plot) == 3 and Garden.stars(other) == 3:
-				return "Leave these two be and they may grow into one giant"
-			return "Two three star pumpkins side by side may grow giant"
-		var pair := "%s/%s" % [id, mate] if id < mate else "%s/%s" % [mate, id]
-		if Garden.CROSSES.has(pair):
-			var words := "May cross with the %s beside it" % Items.name_of(mate).to_lower()
-			return words if _free_patch(plots, i, j) else words + ", given a free patch"
-	return ""
+		return "Giant pumpkin"
+	var fresh := OwnGarden.wants_name(id)
+	if fresh and OwnGarden.ripe(plot):
+		return OwnPlants.auto_name(id)
+	var now := state(base, p, plot)
+	if fresh:
+		return "Something new" + (", " + now if not now.begins_with("ripe") else "")
+	return "%s, %s" % [crop.name, now]
 
 
-static func _free_patch(plots: Array, i: int, j: int) -> bool:
-	for near: int in Garden.NEIGHBORS[i] + Garden.NEIGHBORS[j]:
-		var target: Dictionary = plots[near]
-		if not target.has("crop") and not target.get("firm", false) and not target.get("weed", false):
-			return true
-	return false
+static func _earth(base: Base, p: Base.Piece, plot: Dictionary) -> String:
+	if plot.get("weed", false):
+		return "A weed"
+	if plot.get("firm", false):
+		return "Firm earth, it needs a hoe"
+	if plot.get("pecked", false):
+		return "A gull took it. A scarecrow keeps them off"
+	if base.is_wet(p.pos + Garden.WET_OFFSET):
+		return SeaPlaces.words(SeaPlaces.sunny(base, p))
+	return "Loose earth"
+
+
+## In a few words, the most pressing first: a weed, water, the wrong place, or when it's ripe.
+static func state(base: Base, p: Base.Piece, plot: Dictionary) -> String:
+	var id: String = plot.crop
+	var crop: Dictionary = Items.CROPS[id]
+	if plot.get("weed", false):
+		return "a weed is in the way"
+	if float(plot.get("grown", 0.0)) >= 1.0:
+		return "ripe"
+	if SeaCrops.is_sea(crop):
+		if not SeaCrops.happy(id, SeaPlaces.sunny(base, p)):
+			return SeaCrops.word(id, SeaPlaces.sunny(base, p))
+	elif not Garden.simple(crop):
+		var span := Garden.liking(crop)
+		var out := Garden.outdoors(base, p)
+		if p.data.moisture < span.x and not (out and Weather.rain_at(p.pos + Garden.WET_OFFSET, base.world, Clock.now) > 0.0):
+			return "thirsty"
+		if p.data.moisture > span.y:
+			return "too wet"
+		if not Greenhouse.note(base, p, id).is_empty():
+			return "it wants a greenhouse"
+		if Seasons.crop_pace(id, out) < 0.99:
+			return "it's too cold out here"
+	var left := left_seconds(base, p, plot)
+	return "ripe " + GrowWords.when(left) if left < INF else "it won't grow here"
+
+
+## Would another can of water do this bed good? Not when it's only getting too wet from it.
+static func drinks(p: Base.Piece) -> bool:
+	var high := 0.70
+	for plot: Dictionary in p.data.plots:
+		var crop: Dictionary = Items.CROPS.get(plot.get("crop", ""), {})
+		if not crop.is_empty() and not Garden.simple(crop) and float(plot.get("grown", 1.0)) < 1.0:
+			if p.data.moisture < Garden.liking(crop).x:
+				return true
+			high = minf(high, Garden.liking(crop).y)
+	return p.data.moisture < high - 0.12
 
 
 ## The scarecrow says how many beds it keeps the gulls off.

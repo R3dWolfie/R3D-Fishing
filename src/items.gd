@@ -53,7 +53,7 @@ static var LIST := {
 	"sapling_palm": {"name": "Palm sapling", "place": "tree_palm"},
 	"sapling_pine": {"name": "Pine sapling", "place": "tree_pine"},
 	"weed": {"name": "Weed", "hold": true, "about": "Goes in the compost bin"},
-	"compost": {"name": "Compost", "hold": true, "about": "Hold it and use it on a bed"},
+	"compost": {"name": "Compost", "hold": true, "about": "On a bed it makes the next four harvests the best there are"},
 	"spoiled_fish": {"name": "Spoiled fish", "about": "Goes in the compost bin"},
 	"carrot": {"name": "Carrot", "food": 7},
 	"pea": {"name": "Peas", "food": 6},
@@ -349,6 +349,8 @@ static func _plate(k: MeshKit) -> void:
 
 
 static func _build(id: String) -> ArrayMesh:
+	if OwnPlants.is_item(id):
+		return OwnPlantLooks.item(id)
 	if id == Present.BOX or Present.is_one(id):
 		return GiftThings.item(id)
 	if PlayThings.ITEMS.has(id) or id.begins_with("kite:"):

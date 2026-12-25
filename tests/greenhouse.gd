@@ -207,9 +207,10 @@ func _plant(p: Base.Piece) -> void:
 	check(await until(func() -> bool: return out.data.plots[4].get("crop", "") == Smores.CROP, 1.5), "it can still be planted outside")
 	me().hold("hoe")
 	await wait(0.2)
+	out.data.moisture = 0.6
 	face(Garden.at(out, 4))
 	await wait(0.15)
-	check(me().hands.prompt.contains("Cocoa,") and me().hands.prompt.contains(Greenhouse.COLD_WORDS), "looking at cocoa in the open: Cocoa wants the warmth of a greenhouse")
+	check(me().hands.prompt.begins_with("Cocoa, it wants a greenhouse"), "looking at cocoa in the open: %s" % me().hands.prompt)
 	check(Items.LIST[Smores.BEANS].about.contains("greenhouse") and Items.LIST[Smores.BEANS].shop.contains("greenhouse"), "the bag of beans in the shop says so too")
 
 

@@ -12,7 +12,7 @@ const FOODS := {
 	"sea_salt": Color("f5ece0"),
 	"lavender_honey": Color("c4a6e0"), "sunflower_honey": Color("e58d12"), "bluebell_honey": Color("a9c2e6"), "spire_honey": Color("d27a36"), "glowcap_honey": Color("9d72e0"),
 	"apple": Color("e0473c"), "cherry": Color("b3223a"), "lemon": Color("f6d34a"),
-	"sweetcorn": Color("f6cf4f"), "radish": Color("e5506b"), "kale": Color("4f8f6c"),
+	"sweetcorn": Color("f6cf4f"), "melon": Color("ee5a68"), "radish": Color("e5506b"), "kale": Color("4f8f6c"),
 	# From the sea farm: SeaFood.
 	"noodle_kelp": Color("d9b24a"), "sea_grapes": Color("6fd0a4"), "pearl_barley": Color("ffdfe6"),
 	"roe": Color("ffae5a"),
@@ -136,6 +136,8 @@ static func food_color(id: String) -> Color:
 	if id.begins_with("catch:"):
 		var index := fish_index(id)
 		return FishDB.LIST[index].belly if index >= 0 else Color("ecb091")
+	if OwnPlants.is_own(id):
+		return OwnPlants.color(id)
 	return FOODS.get(id, OwnDish.EXTRA.get(id, Color("ecb091")))
 
 
@@ -168,7 +170,7 @@ static func _register_cut(items: Dictionary, raw: String, label: String) -> void
 
 
 static func serving(id: String) -> bool:
-	return Items.LIST.get(id, {}).has("dish") or OwnDish.learn(id) and not id.begins_with("tin_")
+	return Items.LIST.get(id, {}).has("dish") or not OwnPlants.is_item(id) and OwnDish.learn(id) and not id.begins_with("tin_")
 
 
 static func gift_in(pack: Dictionary) -> String:

@@ -170,6 +170,7 @@ static func _static_init() -> void:
 	LIST.merge(GreatHoard.pieces())
 	LIST.merge(LittleCare.PIECES)
 	LIST.merge(Bundles.PIECES)
+	LIST.merge(OwnSeat.PIECES)
 	for kind: String in OLD:
 		LIST[kind].erase("tab")
 	Cosy.add_about(LIST)
@@ -252,6 +253,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 
 ## A piece on its own, for icons and for the one you're about to place.
 static func sample(kind: String) -> ArrayMesh:
+	if kind == OwnSeat.KIND:
+		return OwnSeat.sample()
 	if GiftThings.has(kind):
 		return plain(kind)
 	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
