@@ -83,6 +83,7 @@ On the title and pause screens. They belong to this computer, not to a world, an
 
 - **Picture**: three ready-made looks, window, pixel size, view, V-Sync, frame limits, brightness, shadows, distance, grass and more
 - **Sound**: music, effects, nature and voices by themselves, and which speakers
+- Your own voice is under **Character**, **Voice**: animal sounds, or singing with a knob for everything. What you write in the chat gets sung, and others hear it
 - **Controls**: mouse, and two keys for everything
 - **Game**: relaxed or tricky fishing, when time stops, saving, what's on screen
 - **Comfort**: size of menus, shaking, blinking, colour-blind colours, captions, tap instead of hold
@@ -271,6 +272,7 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/test.sh surprises        # what's different on some mornings, each kind alone, left alone and opened again; --coop with a guest who leaves and comes back, --server a guest on a server
     tools/test.sh snug             # snow, the barrel sauna and zip lines, part by part; --coop with a guest who leaves and comes back
     tools/test.sh talk             # animal voices, typing, and chat between two players
+    tools/test.sh sing             # singing voices: reading, every knob, the Voice tab, and a friend hearing yours
     tools/test.sh caves            # caves and building underground
     tools/test.sh sealife          # the shapes of the fish, a shoal that turns, the water's colours, rays and pets of the sea
     tools/test.sh reef             # reef passages and building on the sea floor
@@ -292,4 +294,4 @@ A bot plays through the real inputs. Always pass `--save=` so it doesn't touch y
     tools/gpu.sh /tmp/gpu looks    # frame rates and window modes on the real graphics card, on a hidden screen
     tools/check.sh                 # script errors only
 
-All models are built in code. `tools/make_sounds.py` makes the game sounds, `tools/make_talk.py` the animal voices and `tools/make_play_sounds.py` the songs. The font is Jersey 15 (OFL).
+All models are built in code. `tools/make_sounds.py` makes the game sounds, `tools/make_talk.py` the animal voices and `tools/make_play_sounds.py` the songs. The singing voices are made while you play (`src/sing`). They read English with the help of the CMU Pronouncing Dictionary, its terms are in `assets/sing/CMUDICT.txt`. The font is Jersey 15 (OFL).
