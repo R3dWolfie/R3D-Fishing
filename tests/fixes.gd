@@ -4,6 +4,17 @@ extends "res://tests/base.gd"
 const PROFILE_PORT := 24683
 
 
+## Whoever talks to other copies of the game needs a name of its own. One the engine makes up counts
+## what was there before, and that differs between a player and a server without a screen.
+func _names() -> void:
+	var nameless: Array = []
+	for n: Node in main.find_children("*", "", true, false):
+		var script: Script = n.get_script()
+		if script != null and not (script.get_rpc_config() as Dictionary).is_empty() and String(n.name).begins_with("@"):
+			nameless.append(script.resource_path.get_file())
+	check(nameless.is_empty(), "everything that talks over the net has a name %s" % [nameless])
+
+
 func _ready() -> void:
 	var role := ""
 	for arg: String in OS.get_cmdline_user_args():
@@ -24,6 +35,7 @@ func _ready() -> void:
 	Net.set_rule("free_building", true)
 	b.set_physics_process(false)
 	world.lurker.set_physics_process(false)
+	_names()
 	_jobs(berries, cookies)
 	_fish_payments()
 	_beds()

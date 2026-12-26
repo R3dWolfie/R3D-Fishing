@@ -183,6 +183,7 @@ func _ready() -> void:
 	aloft.world = self
 	add_child(aloft)
 	whereabouts.world = self
+	whereabouts.name = "Whereabouts"
 	add_child(whereabouts)
 	stars.world = self
 	add_child(stars)
