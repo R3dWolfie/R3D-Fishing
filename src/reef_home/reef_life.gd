@@ -4,6 +4,7 @@ extends Node3D
 ## fish at the windows and the feeder, bubbles, soft creaks, the way home, and the bell.
 ## Nothing here moves by script but a bell on its way; the rest is shaders on the clock.
 
+const SKIN := -0.9                 # as high as a visiting fish may keep: it bobs, and so do the waves
 const SEE := 60.0                  # how far away fish and bubbles are worth drawing
 const GUESTS := 150
 const BUBBLES := 90
@@ -631,6 +632,7 @@ func _invite(eye: Vector3) -> void:
 					continue
 				var to := Vector3(Pieces.DIRS[d])
 				var at := p.at() + to * 2.75 + Vector3.UP * rng.randf_range(0.9, 1.7)
+				at.y = minf(at.y, SKIN)                        # a room right under the waves
 				if not sea.free_ball(at + to * 1.6, 1.7):
 					continue
 				if base.world.ground_at(at + Vector3.UP) > at.y - 0.6:
@@ -639,7 +641,8 @@ func _invite(eye: Vector3) -> void:
 				for i in pair:
 					# Two of them side by side, each with room to turn.
 					var beside := Vector3(to.z, 0, to.x) * (i * 2 - 1) * 0.8 if pair == 2 else Vector3.ZERO
-					n = _guest(n, Transform3D(Pieces.dir_basis((d + 2) % 4), at + beside + Vector3.UP * 0.55 * i), Color(rng.randf(), rng.randf_range(0.25, 0.45) if pair == 2 else rng.randf_range(0.4, 0.9), 0.0, rng.randf_range(0.35, 0.6)), rng)
+					var high := minf(0.55 * i, SKIN - at.y)
+					n = _guest(n, Transform3D(Pieces.dir_basis((d + 2) % 4), at + beside + Vector3.UP * high), Color(rng.randf(), rng.randf_range(0.25, 0.45) if pair == 2 else rng.randf_range(0.4, 0.9), 0.0, rng.randf_range(0.35, 0.6)), rng)
 			# One string of bubbles from the eaves of every other room.
 			if p.id % 2 == 0 and b + 7 <= BUBBLES and p.at().y < -3.0:
 				var side := rng.randi_range(0, 3)
@@ -750,6 +753,7 @@ func puff(at: Vector3) -> void:
 func _guest(n: int, at: Transform3D, data: Color, rng: RandomNumberGenerator) -> int:
 	if n >= GUESTS:
 		return n
+	at.origin.y = minf(at.origin.y, SKIN - (0.75 if data.b > 0.5 else 0.0))       # round a feeder they go up and down more
 	_fish.multimesh.set_instance_transform(n, at)
 	_fish.multimesh.set_instance_custom_data(n, data)
 	_fish.multimesh.set_instance_color(n, PALETTE[rng.randi() % PALETTE.size()])
