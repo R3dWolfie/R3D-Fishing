@@ -6,10 +6,10 @@ extends Node3D
 
 const SPOTS := {                           # x, z and which way the door looks
 	"vesper": [-286.0, -42.0, 0.0], "wisp": [-279.0, -7.0, 0.0], "brisk": [-310.0, -12.0, -0.6],
-	"stamp": [-323.0, -31.0, -1.6], "nell": [-256.0, -25.0, 1.5], "fig": [-256.0, -53.0, 1.9],
+	"stamp": [-323.0, -31.0, -0.75], "nell": [-256.0, -25.0, 1.5], "fig": [-256.0, -53.0, 1.15],
 	"mica": [-280.0, -72.0, 3.0], "brine": [-306.0, -63.0, -2.4], "tansy": [-140.0, 47.0, 0.9],
 	"sol": [-69.0, 139.0, 0.0], "reed": [22.0, 280.0, -0.5], "kip": [29.0, 250.0, 3.0],
-	"dew": [337.0, -67.0, 2.4], "briar": [150.0, -118.0, 0.8], "dune": [118.0, 92.0, 0.0],
+	"dew": [332.0, -50.0, 0.3], "briar": [150.0, -118.0, 0.8], "dune": [118.0, 92.0, 0.0],
 	"pike": [205.0, 150.0, 0.0]}
 const SPARE := [[-292.0, -70.0, 3.0], [-313.0, -53.0, -2.0], [-253.0, -42.0, 1.6], [-264.0, -17.0, 0.7], [-60.0, 131.0, 1.2]]
 const AT := {"thread": "Threadwind", "kettle": "Kettle Bank", "wick": "Wickwater", "velvet": "Velvet Brim",
@@ -126,7 +126,7 @@ func island(who: String) -> String:
 
 ## In front of the door, where they stand about.
 func step(who: String) -> Vector3:
-	var at := place(who) + BoatHouse.STEP.rotated(Vector3.UP, yaw(who))
+	var at := place(who) + BoatHouse.step(who).rotated(Vector3.UP, yaw(who))
 	at.y = neighbours.world.terrain.height(at.x, at.z)
 	return at
 
@@ -208,7 +208,7 @@ func _house(who: String, at: Vector3) -> void:
 		root.position = at
 		root.rotation.y = yaw(who)
 		add_child(root)
-		root.add_child(BoatHouse.body(now))
+		root.add_child(BoatHouse.body(who, now))
 		row = {"root": root, "stage": now}
 		if not Net.dedicated:
 			root.add_child(_drawn(BoatHouse.mesh(who, now)))
@@ -284,7 +284,7 @@ func hands(p: Player) -> String:
 				var fish := "" if Save.bag.is_empty() else str(FishDB.get_species(int(Save.bag[-1].species)).get("id", ""))
 				_call.rpc_id(1, who, fish)
 			return "E  Talk to %s" % row.name
-		if done(who) and neighbours.world.isles.aimed(p, at + (BoatHouse.DOOR + Vector3(0, 0.95, 0.35)).rotated(Vector3.UP, yaw(who)), REACH, 0.86, false):
+		if done(who) and neighbours.world.isles.aimed(p, at + BoatHouse.door(who).rotated(Vector3.UP, yaw(who)), REACH, 0.86, false):
 			if actor != null:
 				return "%s's house" % row.name
 			if asleep():

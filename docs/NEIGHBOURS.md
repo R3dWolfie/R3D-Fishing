@@ -10,16 +10,16 @@ Neighbours live in houses of their own on the islands. Put a **Welcome mat** fro
 
 ## Their houses
 
-![Vesper's house on the hilltop](neighbours/house.webp)
+![All sixteen houses: a star tower, a teapot, a letter box, a sand castle and more](neighbours/house.webp)
 
-The day you meet somebody, they start building. The roof is the boat they came in.
+The day you meet somebody, they start building. The roof is the boat they came in, and everything under it is up to them.
 
 | Day | What you see |
 | --- | --- |
 | 1 | The boat, propped up on a stick. They sleep under it |
 | 2 | A floor, and the boat on posts |
 | 3 | Half the walls |
-| 4 | A house with a round door, a lit window in the evening and the thing they're proud of outside |
+| 4 | A teapot, a star tower, a letter box, whatever they wanted, with a lit window in the evening |
 
 | Island | Who lives there |
 | --- | --- |

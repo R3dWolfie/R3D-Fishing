@@ -734,6 +734,9 @@ func _guest_walks(record: Dictionary) -> void:
 	var guest := _guest_id()
 	for peer: int in [1, guest]:
 		c._greeted["%d:%d" % [id, peer]] = Clock.day()
+	# Late in the afternoon they stay by the fire, however long the guest takes to get here.
+	_set_part(0.57)
+	world.clock._set_now.rpc(Clock.now)
 	record.phase = "fire"
 	n._set_plan(id, NeighbourPose.still(Vector3(0.1, 1.3, -44), NeighbourPose.FIRE))
 	me().teleport(Vector3(-1.0, 1.3, -54.0))
