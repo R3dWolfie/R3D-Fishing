@@ -10,6 +10,8 @@ Neighbours live in houses of their own on the islands. Put a **Welcome mat** fro
 
 ## Their houses
 
+![Vesper's house on the hilltop](neighbours/house.webp)
+
 The day you meet somebody, they start building. The roof is the boat they came in.
 
 | Day | What you see |
