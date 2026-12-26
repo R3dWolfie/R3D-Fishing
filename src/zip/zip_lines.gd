@@ -55,6 +55,8 @@ func _ready() -> void:
 				riders.erase(peer))
 	Net.left.connect(func(peer: int, _who: String) -> void: _asked.erase(peer))
 	if DisplayServer.get_name() == "headless":
+		add_child(_ghost)                # empty, so they go when we go
+		add_child(_streaks)
 		return
 	_ghost.top_level = true
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

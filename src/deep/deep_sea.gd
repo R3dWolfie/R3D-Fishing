@@ -46,10 +46,10 @@ func _ready() -> void:
 		_mine.append(Vector4(fposmod(i * 0.7548777, 1.0), (5.0 + 25.0 * pow(rng.randf(), 1.25)) / 40.0, fposmod(i * 0.5698403, 1.0), 1.0))
 		_full.append(1.0)
 	_pick_plumes()
-	if DisplayServer.get_name() == "headless":
-		return
 	add_child(_smokers)
 	add_child(_well)
+	if DisplayServer.get_name() == "headless":
+		return
 	for i in world.harvest.kinds.size():
 		if world.harvest.kinds[i] == DeepData.PEARL_NODE:
 			_shells.append(i)
