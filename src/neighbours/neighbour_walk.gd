@@ -233,9 +233,14 @@ func route(from: Vector3, to: Vector3, ignore := 0) -> Dictionary:
 			return {"points": local, "doors": {}}
 	var a := stand(start)
 	var b := stand(goal)
-	if not a.is_finite() or not b.is_finite():
+	if not b.is_finite():
 		return {}
-	var first := _local_path(start, from, a)
+	var first := _local_path(start, from, a) if a.is_finite() else PackedVector3Array()
+	if first.is_empty():
+		start = _way_out(start, from)
+		a = stand(start)
+		if a.is_finite():
+			first = PackedVector3Array([a])
 	var last := _local_path(goal, b, to, ignore)
 	if first.is_empty() or last.is_empty():
 		return {}
@@ -268,6 +273,21 @@ func route(from: Vector3, to: Vector3, ignore := 0) -> Dictionary:
 			cost[next] = g
 			parent[next] = [c, link]
 	return {}
+
+
+## Somebody ended up between a stall and a saw, where nothing leads on: the nearest place they can get to.
+func _way_out(c: Vector3i, from: Vector3) -> Vector3i:
+	var best := c
+	var gap := INF
+	for d in 4:
+		if _across(c, d) < 0:
+			continue
+		for side: Vector3i in [c + Pieces.DIRS[d], c + Pieces.DIRS[d] + Vector3i.UP, c + Pieces.DIRS[d] - Vector3i.UP]:
+			var at := stand(side)
+			if at.is_finite() and absf(at.y - from.y) < 1.4 and at.distance_to(from) < gap:
+				gap = at.distance_to(from)
+				best = side
+	return best
 
 
 func _assemble(c: Vector3i, start: Vector3i, parent: Dictionary, points: PackedVector3Array, last: PackedVector3Array) -> Dictionary:

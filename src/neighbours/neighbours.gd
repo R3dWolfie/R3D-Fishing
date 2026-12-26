@@ -356,7 +356,7 @@ func _arrive(id: int, who: String, room: Dictionary) -> void:
 
 ## The way here, from the water or along the beach.
 func _come_over(id: int, mat: Base.Piece, room: Dictionary, record: Dictionary) -> void:
-	var goal := _arrival_spot(room)
+	var goal := _arrival_spot(room, mat.pos)
 	var berth := _berth(goal)
 	var arrival: Dictionary
 	var phase := "arriving"
@@ -387,10 +387,16 @@ func _go_home(id: int, at: Vector3) -> void:
 	var record: Dictionary = homes[id]
 	_light_at_night(record, [])
 	record.erase("visit_to")
+	if not record.has("dock"):
+		var berth := _berth(record.at)                 # they walked here once, or lived here
+		if not berth.is_empty():
+			record.dock = berth.dock
+			record.sea = berth.sea
+			record.landing = berth.pier
 	var to: Vector3 = record.landing if record.has("dock") else _beach()
 	var trail := walk.route(at, to)
 	if trail.is_empty():
-		if _unseen(at):
+		if _unseen(at) or Clock.part() > DUSK + 0.06 or Clock.part() < DAWN:
 			_is_home(id)
 		elif record.plan.job != NeighbourPose.WAIT:
 			_set_plan(id, NeighbourPose.still(at, NeighbourPose.WAIT))
@@ -414,12 +420,11 @@ func _is_home(id: int) -> void:
 	_set_plan(id, plan)
 
 
-func _arrival_spot(room: Dictionary) -> Vector3:
-	var bed: Base.Piece = world.base.pieces.get(room.get("bed", 0))
-	if bed != null:
-		var at := walk.stand(NeighbourRoom.cell_at(bed.pos))
-		if at.is_finite():
-			return at
+## They come as far as the mat.
+func _arrival_spot(room: Dictionary, mat: Vector3) -> Vector3:
+	var at := walk.stand(NeighbourRoom.cell_at(mat))
+	if at.is_finite():
+		return at
 	var door := walk.stand(room.entry_cell)
 	return door if door.is_finite() else room.entry
 
@@ -573,7 +578,7 @@ func _plan_valid(plan: Dictionary, room: Dictionary) -> bool:
 
 func _finish_row(id: int, room: Dictionary, at: Vector3) -> void:
 	var record: Dictionary = homes[id]
-	var goal: Vector3 = _arrival_spot(room) if room.has("entry_cell") else record.at
+	var goal: Vector3 = _arrival_spot(room, record.at) if room.has("entry_cell") else record.at
 	var landing: Vector3 = record.get("landing", PIER)
 	var trail := walk.route(landing, goal) if goal.is_finite() else {}
 	if trail.is_empty():

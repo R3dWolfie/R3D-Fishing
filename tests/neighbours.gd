@@ -106,7 +106,14 @@ func _host() -> void:
 	Clock.now += row_times[-1] + 0.08
 	n._step(info.mat)
 	var plan: Dictionary = record.plan
-	check(plan.job == NeighbourPose.ARRIVE and plan.doors.has(info.door), "arrival walks from the pier and passes through its own door")
+	check(plan.job == NeighbourPose.ARRIVE and (plan.points[-1] as Vector3).distance_to(mat.pos) < 2.6, "arrival walks from the pier to the mat")
+	# And inside, to look around.
+	var through := n.walk.route(plan.points[-1], n.walk.stand(HOME))
+	record.phase = ""
+	n._set_plan(info.mat, NeighbourPose.make(through, NeighbourPose.ARRIVE, 0, Vector3.FORWARD, 1.5))
+	record.phase = "arriving"
+	plan = record.plan
+	check(plan.doors.has(info.door), "the way in goes through the door")
 	if plan.doors.has(info.door):
 		Clock.now = (float(plan.start) + (float(plan.doors[info.door]) - 0.95) / float(plan.day_seconds)) * Clock.DAY
 		n._step(info.mat)

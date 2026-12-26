@@ -160,7 +160,7 @@ static func _hull_at(x: float, t: float, out: float) -> Vector3:
 	var half := WIDE * pow(full, 0.72)
 	var rim := -0.34 * x * x
 	var keel := TALL * pow(full, 0.42) + 0.02
-	var up := sin(t)
+	var up := maxf(0.0, sin(t))
 	var over := cos(t)
 	var p := Vector3(x * LONG, rim + (keel - rim) * pow(up, 0.86), signf(over) * pow(absf(over), 0.80) * half)
 	return p + Vector3(0, up, over).normalized() * out
