@@ -23,6 +23,8 @@ var _feet := {}                      # peer -> [where the last print is, which f
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
+		add_child(_crumbs)               # empty, so they go when we go
+		add_child(_tracks)
 		return
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
