@@ -11,6 +11,7 @@ const FISH := "fish"
 const SIT := "sit"
 const FIRE := "fire"
 const VISIT := "visit"
+const BUILD := "build"            # a hammer in the paw, at their own house
 const TANK := "tank"
 const RAIN := "rain"
 const SLEEP := "sleep"

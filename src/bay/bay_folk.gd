@@ -314,7 +314,7 @@ func _neighbour(slot: String) -> int:
 	for i in ids.size():
 		var id: int = ids[(i + Clock.day()) % ids.size()]
 		var record: Dictionary = n.homes[id]
-		if record.leaving or n.company.busy(id) or record.at.distance_to(Bay.PIER) > 90.0 or record.phase in ["", "rowing", "arriving", "sleep", "waiting"]:
+		if record.leaving or n.company.busy(id) or record.at.distance_to(Bay.PIER) > 90.0 or record.phase in ["", "rowing", "arriving", "sleep", "waiting", "to_boat", "rowing_home", "home"]:
 			continue
 		if liked.has(slot):
 			if record.who == liked[slot]:

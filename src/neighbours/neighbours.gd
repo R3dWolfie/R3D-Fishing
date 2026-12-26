@@ -1,6 +1,7 @@
 class_name Neighbours
 extends Node3D
-## World neighbours, room leases and their shared plans.
+## The neighbours who come by every day, one for each welcome mat. In the morning they row over from
+## their own house (NeighbourHouses), spend the day with you and row home when it gets dark.
 
 signal notice(text: String)
 signal plans_changed
@@ -11,6 +12,9 @@ const NEAR := 4.6
 const CHAT_SECONDS := 13.0
 const PIER := Vector3(0, Pieces.DATUM, -45)
 const BEACH := Vector3(0, 0.8, -25)
+const DAWN := 0.035               # they row over from here on
+const LATE := 0.46                # and not anymore after this
+const DUSK := 0.70                # when they go home
 const PIER_SPOTS := [-15, -16, -14, -17, -13, -18, -12, -19, -11, -20, -10]
 
 var world: World
@@ -19,6 +23,7 @@ var walk := NeighbourWalk.new()
 var talk := NeighbourTalk.new()
 var visits := BoatVisits.new()
 var company := NeighbourCompany.new()
+var houses := NeighbourHouses.new()
 var homes: Dictionary = {}
 var invitations: Dictionary = {}
 var known: Dictionary = {}
@@ -47,6 +52,9 @@ func _ready() -> void:
 	visits.name = "Visits"
 	add_child(visits)
 	company.setup(self)
+	houses.neighbours = self
+	houses.name = "Houses"
+	add_child(houses)
 	Net.left.connect(func(peer: int, _who: String) -> void: company.forget(peer))
 
 
@@ -54,6 +62,7 @@ func reset() -> void:
 	talk.reset()
 	visits.reset()
 	company.reset()
+	houses.reset()
 	for actor: NeighbourActor in actors.values():
 		actor.queue_free()
 	for parcel: Node3D in _parcels.values():
@@ -79,7 +88,7 @@ func layout_changed() -> void:
 
 
 func save_state() -> Dictionary:
-	return {"homes": homes, "invitations": invitations, "plans": known.keys(), "journal": talk.journal, "doors": _doors}
+	return {"homes": homes, "invitations": invitations, "plans": known.keys(), "journal": talk.journal, "doors": _doors, "houses": houses.met}
 
 
 func load_state(data: Dictionary) -> void:
@@ -94,6 +103,11 @@ func load_state(data: Dictionary) -> void:
 			break
 		if NeighbourPeople.PEOPLE.has(record.get("who", "")) and not record.get("plan", {}).is_empty():
 			_receive(id, record)
+	houses.load_state(data.get("houses", {}))
+	# Whoever lived in a room of yours before there were houses starts on one now.
+	for record: Dictionary in homes.values():
+		if not record.leaving:
+			houses.meet(record.who)
 	layout_changed()
 
 
@@ -101,6 +115,7 @@ func send_to(peer: int, raw: Dictionary) -> void:
 	for id: int in homes:
 		_receive.rpc_id(peer, id, public(homes[id]))
 	_learned.rpc_id(peer, known.keys())
+	houses.send_to(peer)
 	visits.send_to(peer)
 	talk.join(peer, raw)
 
@@ -125,7 +140,7 @@ func _learned(plans: Array) -> void:
 
 func public(record: Dictionary) -> Dictionary:
 	return {"who": record.who, "mat": record.mat, "at": record.at, "plan": record.plan,
-		"welcome": record.get("welcome", ""), "parcel": record.get("parcel", ""), "leaving": record.get("leaving", false)}
+		"welcome": record.get("welcome", ""), "parcel": record.get("parcel", ""), "leaving": record.get("leaving", false), "out": record.get("out", false)}
 
 
 @rpc("authority", "reliable", "call_local")
@@ -145,6 +160,7 @@ func _receive(id: int, view: Dictionary) -> void:
 			actor = NeighbourActor.new()
 			actor.who = view.who
 			actor.world = world
+			actor.luggage = false
 			actor.plan = view.plan
 			actor.position = NeighbourPose.read(view.plan).at
 			add_child(actor)
@@ -171,6 +187,9 @@ func _set_parcel(id: int, item: String, at: Vector3) -> void:
 
 
 func publish(id: int) -> void:
+	# Their boat stays tied up for as long as they're here.
+	if homes.has(id) and homes[id].has("dock") and not homes[id].get("out", false) and homes[id].plan.job != NeighbourPose.BOAT:
+		homes[id].plan["moored"] = homes[id].dock
 	_receive.rpc(id, public(homes[id]) if homes.has(id) else {})
 
 
@@ -187,7 +206,7 @@ func _process(delta: float) -> void:
 			for actor: NeighbourActor in actors.values():
 				var pose := NeighbourPose.read(actor.plan)
 				var at: Vector3 = pose.at
-				actor.show_near(camera.global_position.distance_squared_to(at) < 58.0 ** 2)
+				actor.show_near(camera.global_position.distance_squared_to(at) < 58.0 ** 2 and not actor.plan.get("away", false))
 	_round += 1
 	if not world.hosting:
 		return
@@ -228,35 +247,23 @@ func home_at(mat: int) -> int:
 func check_room(mat: int) -> Dictionary:
 	var p: Base.Piece = world.base.pieces.get(mat)
 	if p == null or p.kind != NeighbourPeople.MAT:
-		return {"why": "The room needs its welcome mat"}
+		return {"why": "The mat is gone"}
 	if not checks.has(mat):
-		checks[mat] = rooms.inspect(p)
+		checks[mat] = _around(p)
 	return checks[mat]
 
 
+## What's behind the mat: a room if there is one. If not, the place where it lies will do.
+func _around(mat: Base.Piece, fresh := false) -> Dictionary:
+	var room := rooms.inspect(mat, fresh)
+	if room.why.is_empty():
+		return room
+	return {"why": "", "yard": true, "score": 0, "entry_cell": NeighbourRoom.cell_at(mat.pos), "entry": mat.pos, "cells": {}, "bed": 0,
+		"light": 0, "seat": 0, "lights": [], "plants": false, "windows": 0, "paint": false, "stairs": false, "pod": false, "cave": false, "high": false, "view": false}
+
+
 func home_room(record: Dictionary) -> Dictionary:
-	var detail := check_room(record.mat)
-	if detail.why:
-		return detail
-	# A second mat cannot claim a bedroom through another entrance.
-	for other: Dictionary in homes.values():
-		if other.who != record.who and other.mat > 0:
-			var claimed := check_room(other.mat)
-			if claimed.why.is_empty() and claimed.bed == detail.bed and int(other.mat) < int(record.mat):
-				return {"why": "Someone already lives in this room"}
-	return detail
-
-
-func unclaimed(mat: int, detail: Dictionary) -> bool:
-	if detail.why:
-		return false
-	for record: Dictionary in homes.values():
-		if record.mat == mat or record.mat <= 0:
-			continue
-		var claimed := check_room(record.mat)
-		if claimed.why.is_empty() and claimed.bed == detail.bed:
-			return false
-	return true
+	return check_room(record.mat)
 
 
 func _rehome() -> void:
@@ -270,7 +277,7 @@ func _rehome() -> void:
 		for mat: int in _check_queue:
 			var p: Base.Piece = world.base.pieces[mat]
 			var gap: float = record.at.distance_squared_to(p.pos)
-			if gap < nearest and home_at(mat) == 0 and unclaimed(mat, check_room(mat)):
+			if gap < nearest and home_at(mat) == 0:
 				nearest = gap
 				record.mat = mat
 		if record.mat != before:
@@ -312,8 +319,6 @@ func offers(mat: int) -> Array[String]:
 func invite(mat: int, who: String) -> bool:
 	if not who in offers(mat) or home_at(mat) > 0 or homes.size() >= LIMIT:
 		return false
-	if not unclaimed(mat, check_room(mat)):
-		return false
 	var invite_row: Dictionary = invitations.get_or_add(mat, {"day": Clock.day() + 1})
 	invite_row.who = who
 	return true
@@ -328,7 +333,7 @@ func _admit() -> void:
 			invitations.erase(mat)
 			continue
 		var pending: Dictionary = invitations.get_or_add(mat, {"day": Clock.day() + 1, "who": ""})
-		if Clock.day() < int(pending.day) or Clock.part() < Clock.MORNING or Clock.part() > 0.29 or not unclaimed(mat, checks[mat]):
+		if Clock.day() < int(pending.day) or Clock.part() < Clock.MORNING or Clock.part() > 0.29:
 			continue
 		var open := _open_homes(mat)
 		var who: String = pending.get("who", "")
@@ -338,12 +343,19 @@ func _admit() -> void:
 				return
 			who = picks[0]
 		invitations.erase(mat)
-		_arrive(mat, who, rooms.inspect(world.base.pieces[mat], true))
+		_arrive(mat, who, _around(world.base.pieces[mat], true))
 		return
 
 
 func _arrive(id: int, who: String, room: Dictionary) -> void:
 	var mat: Base.Piece = world.base.pieces[id]
+	houses.meet(who)
+	_come_over(id, mat, room, {"who": who, "mat": id, "day": Clock.day(), "watered": [], "lights": [], "leaving": false,
+		"parcel": "", "welcome": NeighbourWords.greeting(room)})
+
+
+## The way here, from the water or along the beach.
+func _come_over(id: int, mat: Base.Piece, room: Dictionary, record: Dictionary) -> void:
 	var goal := _arrival_spot(room)
 	var berth := _berth(goal)
 	var arrival: Dictionary
@@ -361,10 +373,45 @@ func _arrive(id: int, who: String, room: Dictionary) -> void:
 		if trail.is_empty():
 			trail = _last_steps(mat, goal)
 		arrival = NeighbourPose.make(trail, NeighbourPose.ARRIVE, 0, Vector3.FORWARD, 1.24)
-	homes[id] = {"who": who, "mat": id, "at": mat.pos, "plan": arrival, "phase": phase,
-		"day": Clock.day(), "watered": [], "lights": [], "leaving": false, "parcel": "",
-		"landing": berth.get("pier", PIER), "layout": _layout, "welcome": NeighbourWords.greeting(room)}
+	record.erase("dock")
+	if not berth.is_empty():
+		record.dock = berth.dock
+		record.sea = berth.sea
+	record.merge({"plan": arrival, "phase": phase, "landing": berth.get("pier", PIER), "layout": _layout, "out": false, "at": mat.pos}, true)
+	homes[id] = record
 	publish(id)
+
+
+## In the evening: back to the boat and home. Without a boat they walk off along the beach.
+func _go_home(id: int, at: Vector3) -> void:
+	var record: Dictionary = homes[id]
+	_light_at_night(record, [])
+	record.erase("visit_to")
+	var to: Vector3 = record.landing if record.has("dock") else _beach()
+	var trail := walk.route(at, to)
+	if trail.is_empty():
+		if _unseen(at):
+			_is_home(id)
+		elif record.plan.job != NeighbourPose.WAIT:
+			_set_plan(id, NeighbourPose.still(at, NeighbourPose.WAIT))
+		return
+	if record.has("dock"):
+		trail.points.append(record.dock)
+	record.phase = "to_boat"
+	_set_plan(id, NeighbourPose.make(trail, NeighbourPose.VISIT, 0, Vector3.FORWARD))
+
+
+func _is_home(id: int) -> void:
+	var record: Dictionary = homes[id]
+	if record.leaving:
+		homes.erase(id)
+		publish(id)
+		return
+	record.out = true
+	record.phase = "home"
+	var plan := NeighbourPose.still(houses.step(record.who), NeighbourPose.SLEEP)
+	plan.away = true
+	_set_plan(id, plan)
 
 
 func _arrival_spot(room: Dictionary) -> Vector3:
@@ -393,9 +440,17 @@ func _berth(goal: Vector3) -> Dictionary:
 					or world.base.is_pod(c - Vector3i.UP):
 					clear = false
 					break
-			if clear and world.cafe.guests._berth_free(water) and not walk.route(pier, goal).is_empty():
+			if clear and _boat_fits(water) and world.cafe.guests._berth_free(water) and not walk.route(pier, goal).is_empty():
 				return {"pier": pier, "dock": water, "sea": from}
 	return {}
+
+
+## Nobody else has tied up here.
+func _boat_fits(water: Vector3) -> bool:
+	for record: Dictionary in homes.values():
+		if record.has("dock") and not record.get("out", false) and (record.dock as Vector3).distance_squared_to(water) < 2.8 ** 2:
+			return false
+	return not visits.visit.has("dock") or (visits.visit.dock as Vector3).distance_squared_to(water) >= 2.8 ** 2
 
 
 func _shore_walk(mat: Base.Piece, goal: Vector3) -> Dictionary:
@@ -436,12 +491,24 @@ func _step(id: int) -> void:
 	_plan_doors(plan, at)
 	var room := home_room(record)
 	var done := NeighbourPose.finished(plan)
-	if record.leaving:
-		if done and NeighbourPose.elapsed(plan) > float(record.get("depart_at", 8.0)) and _unseen(at):
-			homes.erase(id)
-			publish(id)
+	if record.leaving and record.phase not in ["to_boat", "rowing_home"]:
+		_go_home(id, at)
+		return
+	if record.get("out", false):
+		var mat: Base.Piece = world.base.pieces.get(record.mat)
+		if mat != null and Clock.part() >= DAWN and Clock.part() < LATE and not world.weather.is_raining():
+			record.day = Clock.day()
+			record.watered = []
+			_come_over(id, mat, _around(mat, true), record)
 		return
 	if company.busy(id) or world.outings.keeps(id):
+		return
+	if record.phase in ["to_boat", "rowing_home"]:
+		if done and record.phase == "to_boat" and record.has("dock"):
+			record.phase = "rowing_home"
+			_set_plan(id, NeighbourPose.make({"points": PackedVector3Array([record.dock, record.sea, record.sea + (record.sea - record.dock).normalized() * 16.0]), "doors": {}}, NeighbourPose.BOAT, 0, Vector3.FORWARD, 2.72))
+		elif done and (record.phase == "rowing_home" or _unseen(at) or NeighbourPose.elapsed(plan) > float(plan.times[-1]) + 30.0):
+			_is_home(id)
 		return
 	if record.phase == "rowing" and done:
 		_finish_row(id, room, at)
@@ -468,8 +535,9 @@ func _step(id: int) -> void:
 		return
 	if not done and not path_changed and _plan_valid(plan, room) and schedule not in ["rain", "sleep", "waiting"]:
 		return
-	if schedule != "sleep" and not record.get("lights", []).is_empty():
-		_light_at_night(record, [])
+	if schedule == "sleep":
+		_go_home(id, at)
+		return
 	record.phase = schedule
 	_choose(id, record, room, schedule, at)
 
@@ -526,7 +594,7 @@ func _stage(room: Dictionary) -> String:
 	if room.why:
 		return "waiting"
 	var sun := Clock.part()
-	if sun >= 0.70 or sun < 0.035:
+	if sun >= DUSK or sun < DAWN:
 		return "sleep"
 	if world.weather.is_raining():
 		return "rain"
@@ -609,16 +677,13 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 				face = (points[-1] - at).slide(Vector3.UP)
 			elif other.is_finite():
 				record.visit_to = _visit_pick
-		"sleep":
-			target = world.base.pieces.get(room.bed)
-			job = NeighbourPose.SLEEP
 	if target != null:
 		goal = walk.near_piece(target, at)
 		if goal.is_finite():
 			face = target.at() - goal
 	if _travel(id, at, goal, job, target.id if target != null else 0, face):
 		return
-	if stage in ["sleep", "rain", "waiting"] and _unseen(at) and _unseen(goal):
+	if stage in ["rain", "waiting"] and _unseen(at) and _unseen(goal):
 		if goal.is_finite():
 			_set_plan(id, NeighbourPose.still(goal, job, target.id if target != null else 0, face))
 			return
@@ -654,8 +719,6 @@ func _settled(id: int, record: Dictionary, plan: Dictionary, at: Vector3, room: 
 		record.phase = ""
 		return
 	match String(plan.job):
-		NeighbourPose.SLEEP:
-			_light_at_night(record, room.get("lights", []))
 		NeighbourPose.WATER:
 			var p: Base.Piece = world.base.pieces.get(plan.target)
 			if p != null and p.id not in record.watered and record.watered.size() < 2:
@@ -868,13 +931,10 @@ func farewell(id: int) -> void:
 	if record.is_empty() or record.leaving:
 		return
 	record.leaving = true
-	_light_at_night(record, [])
-	var at: Vector3 = NeighbourPose.read(record.plan).at
-	if not _travel(id, at, _beach(), NeighbourPose.LEAVE, 0, Vector3.FORWARD):
-		_set_plan(id, NeighbourPose.still(at, NeighbourPose.LEAVE))
-	var times: PackedFloat32Array = record.plan.times
-	record.depart_at = maxf(8.0, times[-1] + 0.9)
-	publish(id)
+	if record.get("out", false):
+		_is_home(id)
+		return
+	_go_home(id, NeighbourPose.read(record.plan).at)
 
 
 @rpc("authority", "reliable", "call_local")

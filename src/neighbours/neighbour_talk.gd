@@ -107,7 +107,7 @@ func hands(p: Player) -> String:
 		return ""
 	for id: int in neighbours.homes:
 		var record: Dictionary = neighbours.homes[id]
-		if record.leaving:
+		if record.leaving or record.get("out", false):
 			continue
 		var actor: NeighbourActor = neighbours.actors.get(id)
 		if actor != null and (not actor.visible or actor.position.distance_squared_to(p.global_position) > 6.8 ** 2):
@@ -154,22 +154,16 @@ func mat_hint(mat: Base.Piece) -> String:
 	var id := neighbours.home_at(mat.id)
 	if id > 0:
 		var record: Dictionary = neighbours.homes[id]
-		var room := neighbours.home_room(record)
 		var who: String = NeighbourPeople.PEOPLE[record.who].name
 		if record.leaving:
-			return "%s is packing for the journey" % who
+			return "%s is on the way home" % who
 		var suffix := "    RMB  Mat choices"
 		if not String(record.parcel).is_empty() or _parcel_waiting():
 			suffix = "    E  Take parcel" + suffix
-		return (room.why if room.why else "%s's home" % who) + suffix
-	var room := neighbours.check_room(mat.id)
-	if room.why:
-		return room.why
-	if not neighbours.unclaimed(mat.id, room):
-		return "Someone already lives in this room"
+		return "%s comes by every day, from %s%s" % [who, neighbours.houses.island(record.who), suffix]
 	if neighbours.homes.size() >= Neighbours.LIMIT:
-		return "Eight neighbours already live here"
-	return "Ready for a neighbour    RMB  Invite"
+		return "Eight neighbours come by already"
+	return "Somebody could come by    RMB  Invite"
 
 
 func choices(mat: int) -> void:
@@ -184,7 +178,6 @@ func collect(mat: int) -> void:
 		return
 	var id := neighbours.home_at(mat)
 	if id == 0:
-		neighbours.notice.emit(neighbours.check_room(mat).why)
 		return
 	var item: String = neighbours.homes[id].parcel
 	if not item.is_empty() and not Save.room_for({item: 1}):
@@ -210,17 +203,14 @@ func _mat(mat: int) -> void:
 	if id > 0:
 		var record: Dictionary = neighbours.homes[id]
 		var who: String = NeighbourPeople.PEOPLE[record.who].name
-		var room := neighbours.home_room(record)
-		var line: String = room.why if room.why else "This room is home to %s." % who
+		var line := "%s lives on %s and comes by every day." % [who, neighbours.houses.island(record.who)]
 		var picks := []
 		if not record.leaving:
-			picks.append(_reply("Wish a good journey", "leave", id))
+			picks.append(_reply("Ask somebody else", "leave", id))
 		_card(peer, mat, record.who, who + "'s mat", line, picks, true)
 		return
-	var room := neighbours.check_room(mat)
-	if not neighbours.unclaimed(mat, room) or neighbours.homes.size() >= Neighbours.LIMIT:
-		var why: String = room.why if room.why else ("Eight neighbours already live here" if neighbours.homes.size() >= Neighbours.LIMIT else "Someone already lives in this room")
-		_card(peer, mat, "", "Welcome mat", why, [], true)
+	if neighbours.homes.size() >= Neighbours.LIMIT:
+		_card(peer, mat, "", "Welcome mat", "Eight neighbours come by already", [], true)
 		return
 	var picks := []
 	for who: String in neighbours.offers(mat):
@@ -228,7 +218,7 @@ func _mat(mat: int) -> void:
 		picks.append(_reply("%s, %s" % [row.name, row.job], "invite", who))
 	var pending: Dictionary = neighbours.invitations.get(mat, {})
 	var invited: Dictionary = NeighbourPeople.PEOPLE.get(pending.get("who", ""), {})
-	var title := "Who should visit tomorrow?" if invited.is_empty() else "%s has been asked. You can change your mind." % invited.name
+	var title := "Who should come by from tomorrow?" if invited.is_empty() else "%s has been asked. You can change your mind." % invited.name
 	_card(peer, mat, "", "Welcome mat", title, picks, true)
 
 
@@ -297,7 +287,7 @@ func _banter(peer: int, record: Dictionary, fish: String, turn: int) -> String:
 	var who: String = record.who
 	var room := neighbours.home_room(record)
 	if room.why:
-		return "%s. I'll wait nearby until it's ready again." % room.why
+		return "%s. I'll wait nearby until you've found it." % room.why
 	var world := neighbours.world
 	var cue := "morning" if Clock.part() < 0.19 else ("evening" if Clock.part() > 0.53 else "day")
 	if world.weather.is_raining() and turn % 3 != 2:
@@ -421,13 +411,13 @@ func _answer(serial: int, which: int, payment: String) -> void:
 			if neighbours.invite(id, pick.value):
 				_note.rpc_id(peer, "Asked %s to come tomorrow" % NeighbourPeople.PEOPLE[pick.value].name)
 			else:
-				_note.rpc_id(peer, "That room or invitation has changed")
+				_note.rpc_id(peer, "The invitation has changed")
 			_show.rpc_id(peer, {})
 		"leave":
 			if neighbours.home_at(id) == int(pick.value):
 				var name_: String = NeighbourPeople.PEOPLE[who].name
-				_card(peer, id, who, name_ + "'s mat", "Should %s pack up and leave?" % name_,
-					[_reply("Take care, " + name_, "farewell", pick.value), _reply("Stay here", "close")], true)
+				_card(peer, id, who, name_ + "'s mat", "Should %s stop coming by? The house stays where it is." % name_,
+					[_reply("See you around, " + name_, "farewell", pick.value), _reply("Keep coming", "close")], true)
 		"farewell":
 			if neighbours.home_at(id) == int(pick.value):
 				neighbours.farewell(pick.value)
@@ -568,6 +558,16 @@ func _heart(peer: int, who: String, amount: int) -> void:
 ## A little closer after a visit by boat.
 func friend(peer: int, who: String) -> void:
 	if _peers.has(peer):
+		_heart(peer, who, 1)
+
+
+## The first word of a day is worth a heart, wherever it's said.
+func friend_today(peer: int, who: String) -> void:
+	if not _peers.has(peer):
+		return
+	var days: Dictionary = _peers[peer].days.get_or_add(who, {})
+	if int(days.get("talk", 0)) != Clock.day():
+		days.talk = Clock.day()
 		_heart(peer, who, 1)
 
 

@@ -237,6 +237,9 @@ static func prop(kind: String, dye := 0) -> MeshInstance3D:
 				k.blob(Vector3(0, -0.07, -0.12), Vector3(0.2, 0.16, 0.14), Color("81a78a"), 8, 14)
 				k.rod(Vector3(0.0, -0.12, -0.16), Vector3(0.0, 0.04, -0.42), 0.052, 0.038, 8, Color("689180"))
 				k.blob(Vector3(0, 0.035, -0.43), Vector3(0.077, 0.045, 0.054), CREAM)
+			"hammer":
+				k.rod(Vector3(0, -0.10, -0.05), Vector3(0, 0.30, -0.16), 0.026, 0.024, 8, WOOD)
+				k.rod(Vector3(0, 0.30, -0.29), Vector3(0, 0.30, -0.05), 0.062, 0.058, 9, DARK.lightened(0.25))
 			"broom":
 				k.rod(Vector3(0, -0.6, -0.29), Vector3(0, 0.38, 0.13), 0.027, 0.024, 8, WOOD)
 				k.blob(Vector3(0.0, -0.59, -0.29), Vector3(0.13, 0.14, 0.052), CREAM, 7, 10)

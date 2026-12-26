@@ -136,8 +136,7 @@ func _mat_build(record: Dictionary) -> void:
 	check(result.is_empty() and world.base.pieces.has(id) and Save.count("fibre") == before - 3,
 		"the hammer builds a mat for fibre without an idea")
 	if world.base.pieces.has(id):
-		check(n.check_room(id).why.is_empty() and not n.unclaimed(id, n.check_room(id)) and not n.invite(id, record.who),
-			"a second mat in the same bedroom cannot bring another resident")
+		check(n.check_room(id).why.is_empty() and not n.invite(id, record.who), "nobody can be asked twice")
 		world.base.take_down(id)
 		var back := Save.count(PieceItems.id(NeighbourPeople.MAT)) == 1 if Controls.block() else Save.count("fibre") == before      # there the mat itself
 		check(not world.base.pieces.has(id) and back, "taking a mat up returns its exact build cost")
@@ -194,8 +193,10 @@ func _shapes() -> void:
 	var stair := Vector3i(0, 0, -13)
 	f.put("ramp", stair, 1)
 	world.base.load_state(f.rows)
-	check(n.check_room(open.mat).why.contains("wall"), "an open wall is found")
-	check(n.check_room(no_roof.mat).why == "It needs a roof over the bed", "missing roof is explained at the bed")
+	var seen := func(id: int) -> Dictionary: return n.rooms.inspect(world.base.pieces[id])
+	check(seen.call(open.mat).why.contains("wall"), "an open wall is found")
+	check(seen.call(no_roof.mat).why == "It needs a roof over the bed", "missing roof is explained at the bed")
+	check(n.check_room(open.mat).why.is_empty() and n.check_room(open.mat).yard, "and a mat in front of it brings somebody all the same")
 	check(n.check_room(upper.mat).why.is_empty(), "the upper storey is a valid separate room")
 	var up_path := n.walk.route(Pieces.center(stair + Pieces.DIRS[3]), Pieces.center(stair + Pieces.DIRS[1] + Vector3i.UP))
 	check(not up_path.is_empty(), "the grid route follows a ramp to the upper storey")
@@ -251,7 +252,7 @@ func _life(record: Dictionary, first_planter: int, second_planter: int) -> void:
 	var id: int = info.mat
 	var who: String = record.who
 	var jobs := []
-	for part: float in [0.13, 0.211, 0.302, 0.386, 0.472, 0.593, 0.73]:
+	for part: float in [0.13, 0.211, 0.302, 0.386, 0.472, 0.593]:
 		_set_part(part)
 		n._step(id)
 		_settle(id)
@@ -259,8 +260,7 @@ func _life(record: Dictionary, first_planter: int, second_planter: int) -> void:
 	check(record.watered.size() == 2 and world.base.pieces[first_planter].data.moisture >= Garden.AUTO_WATER
 		and world.base.pieces[second_planter].data.moisture >= Garden.AUTO_WATER, "neighbour waters two dry planted beds over a whole day")
 	check(NeighbourPose.SIT in jobs and NeighbourPose.TANK in jobs and NeighbourPose.FIRE in jobs, "day includes a real seat, aquarium and fire: %s" % str(jobs))
-	check(record.plan.job == NeighbourPose.SLEEP and world.base.pieces[info.light].data.get("neighbour_dark", false),
-		"the resident goes to bed and puts out the room light")
+	await _goes_home(id, record)
 	Net.set_rule("rain", 2.0)
 	var rain_at := _rain_sample()
 	Clock.now = rain_at
@@ -268,19 +268,17 @@ func _life(record: Dictionary, first_planter: int, second_planter: int) -> void:
 	_settle(id)
 	var renewed := n.home_room(record)
 	check(world.weather.is_raining() and record.phase == "rain" and renewed.cells.has(NeighbourRoom.cell_at(NeighbourPose.read(record.plan).at)),
-		"rain redirects the resident inside its own room")
-	check(not world.base.pieces[info.light].data.get("neighbour_dark", false), "the room light returns to the player's setting after sleep")
+		"rain sends them inside")
 	Net.set_rule("rain", 0.0)
 	var bed: Base.Piece = world.base.pieces[info.bed]
 	world.base._remove(bed.id)
 	n.rooms.index()
 	n._step(id)
 	_settle(id)
-	check(n.homes.has(id) and record.phase == "waiting" and n.home_room(record).why.contains("bed"),
-		"taking away the bed keeps the same resident waiting by the fire")
+	check(n.homes.has(id) and record.phase != "waiting" and n.home_room(record).why.is_empty(), "nobody needs a bed here")
 	world.base._add(bed.id, bed.kind, bed.cell, bed.dir, bed.pos, bed.yaw, bed.data, false)
 	n.rooms.index()
-	check(n.home_room(record).why.is_empty(), "putting the bed back restores the same home")
+	check(n.home_room(record).why.is_empty(), "with or without it")
 	await _social(id, who, false)
 	await _company(id, who)
 	var before: Dictionary = Save.neighbour_book.duplicate()
@@ -295,6 +293,72 @@ func _life(record: Dictionary, first_planter: int, second_planter: int) -> void:
 	n.talk.join(1, Save.neighbour_book)
 	await _leave_from_mat(id)
 	await _cost()
+
+
+## Dusk: back to the boat, home to their own house, and over again in the morning.
+func _goes_home(id: int, record: Dictionary) -> void:
+	var h := n.houses
+	var who: String = record.who
+	check(record.plan.has("moored") and (record.plan.moored as Vector3).is_equal_approx(record.dock), "their boat stays tied up all day")
+	check(h.met.has(who) and h.stage(who) == 0 and not h.at_home(who), "a house is begun on the day they come, and nobody's there")
+	_set_part(0.71)
+	n._step(id)
+	check(record.phase == "to_boat" and (record.plan.points[-1] as Vector3).is_equal_approx(record.dock), "when it gets dark they walk to their boat")
+	_settle(id)
+	check(record.out and n.actors[id].plan.get("away", false) and h.at_home(who), "and row home")
+	_set_part(0.80)
+	n._step(id)
+	check(record.out, "where they stay for the night")
+	Clock.now = Clock.DAY * (floorf(Clock.now / Clock.DAY) + 1.05)
+	n._step(id)
+	check(not record.out and record.plan.job == NeighbourPose.BOAT and h.stage(who) == 1 and record.who == who, "in the morning they row over again, and the house has grown")
+	for i in 4:
+		_settle(id)
+	check(NeighbourPose.read(record.plan).at.distance_to(record.at) < 6.0, "they're back at the mat (%.1f m)" % NeighbourPose.read(record.plan).at.distance_to(record.at))
+	await _at_their_house(id, record)
+
+
+## We sail over while they're at home.
+func _at_their_house(id: int, record: Dictionary) -> void:
+	var h := n.houses
+	var who: String = record.who
+	var back := me().global_position
+	var now := Clock.now
+	var home := h.place(who)
+	check(world.isles.blocks(home + Vector3(2, 0, 2), Vector3(3, 2.5, 3)), "nobody builds on their ground")
+	record.out = true
+	Clock.now = Clock.DAY * (floorf(now / Clock.DAY) + 3.30)
+	h.met[who][0] = Clock.day() - 3
+	var out := Vector3.BACK.rotated(Vector3.UP, h.yaw(who))
+	var spot := h.step(who)
+	me().teleport(spot + out * 2.2 + Vector3.UP * 0.3)
+	h.set_process(true)
+	check(await until(func() -> bool: return h._actors.has(who) and h._houses.has(who), 4.0), "on their island there's a house with somebody in front of it")
+	check(h.done(who) and h._houses[who].stage == BoatHouse.DAYS, "done after three days")
+	await _point(h._actors[who].position, out * 1.6, 0.78)
+	check(me().hands.prompt.contains("Talk to %s" % NeighbourPeople.PEOPLE[who].name), "we can talk to them there: %s" % me().hands.prompt)
+	var before: int = Save.neighbour_book.get(who, 0)
+	var last: int = n.talk._peers[1].days.get(who, {}).get("talk", 0)
+	await tap("interact")
+	await wait(0.4)
+	check(h._actors[who].speech.busy() if h._actors[who].speech.has_method("busy") else true, "and they answer")
+	check(Save.neighbour_book.get(who, 0) == before + int(last != Clock.day()), "the first word of the day is worth a heart")
+	await wait(0.8)
+	await tap("interact")
+	await wait(0.4)
+	check(Save.neighbour_book.get(who, 0) == before + int(last != Clock.day()), "the second isn't")
+	Clock.now = Clock.DAY * (floorf(Clock.now / Clock.DAY) + 0.75)
+	h._tick = 0.0
+	await wait(0.2)
+	check(not h._actors.has(who) and h._houses[who].lit.visible, "at night they're inside and the window is lit")
+	record.out = false
+	h.met[who][0] = Clock.day()
+	n.talk._peers[1].days.erase(who)
+	n.talk._peers[1].hearts.erase(who)
+	Save.neighbour_book.erase(who)
+	Clock.now = now
+	me().teleport(back)
+	await wait(0.2)
 
 
 ## Residents come over to say hello once a day, walk along when asked and pair up on visits.
@@ -521,13 +585,17 @@ func _leave_from_mat(id: int) -> void:
 	await _answer(_button("farewell"))
 	check(n.homes.has(id) and n.homes[id].leaving, "farewell requires a second answer at the mat")
 	if n.homes.has(id):
+		var who: String = n.homes[id].who
 		var plan: Dictionary = n.homes[id].plan
 		var points: PackedVector3Array = plan.points
 		var far := points[-1] + Vector3(0, 0, -33)
 		await _point(far, Vector3.ZERO)
 		Clock.now += 120.0
 		n._step(id)
-		check(not n.homes.has(id), "the resident leaves only after the farewell")
+		n._step(id)
+		Clock.now += 60.0
+		n._step(id)
+		check(not n.homes.has(id) and n.houses.met.has(who), "then they stop coming by, and their house stays")
 
 
 func _key_set(keys: Array) -> Dictionary:

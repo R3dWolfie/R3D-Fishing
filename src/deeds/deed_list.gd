@@ -64,7 +64,7 @@ const LIST := [
 	{"id": "bench", "up": "tool", "pic": "piece:workbench", "name": "A workbench", "next": "Make one in your pack and put it down"},
 	{"id": "roof", "up": "bench", "pic": "piece:roof", "name": "A roof overhead", "next": "Build a small house: floors, walls and a roof"},
 	{"id": "bed", "up": "roof", "pic": "piece:bed", "name": "A bed", "next": "Make a bed and sleep through the night"},
-	{"id": "neighbour", "up": "bed", "pic": "piece:welcome_mat", "name": "A neighbour", "next": "A room with a bed and a welcome mat brings one"},
+	{"id": "neighbour", "up": "bed", "pic": "piece:welcome_mat", "name": "A neighbour", "next": "Put a welcome mat by your door and somebody comes by"},
 	{"id": "ten_days", "up": "bed", "trophy": "ten_days", "pic": "piece:lamp", "next": "Stay for ten mornings"},
 	# Growing
 	{"id": "farm", "up": "sell", "own": true, "pic": "seed_tomato", "name": "First seeds", "next": "Build a planter. The shop has seeds"},

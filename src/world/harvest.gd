@@ -229,6 +229,8 @@ func make_room(i: int, share: float) -> void:
 
 func cover_by_isles(land: IsleLand) -> void:
 	for i in spots.size():
+		if _under_isles[i] == 2:
+			continue
 		var at := spots[i]
 		var island := land.which(Vector2(at.x, at.z), true)
 		var cover := island >= 0 and (at.y > -3.0 or world.terrain.height(at.x, at.z) > at.y + 0.4)
@@ -237,6 +239,15 @@ func cover_by_isles(land: IsleLand) -> void:
 			cover = absf(world.terrain.height(at.x, at.z) - at.y) > 0.2
 		if int(cover) != _under_isles[i]:
 			_under_isles[i] = int(cover)
+			_visible_node(i, is_there(i))
+
+
+## Nothing grows where a neighbour has built a house.
+func cover_by_houses(places: Array, r: float) -> void:
+	for i in spots.size():
+		var covered := places.any(func(at: Vector3) -> bool: return Vector2(at.x - spots[i].x, at.z - spots[i].z).length() < r)
+		if covered and _under_isles[i] == 0 or not covered and _under_isles[i] == 2:
+			_under_isles[i] = 2 if covered else 0
 			_visible_node(i, is_there(i))
 
 
