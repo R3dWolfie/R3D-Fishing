@@ -172,6 +172,13 @@ func _page() -> void:
 	page.select_tab("voice")
 	page._surprise()
 	check(Save.look_of_me.song != mine and not Save.look_of_me.song.is_empty(), "the dice on this tab only throws a voice")
+	mine = Save.look_of_me.song.duplicate()
+	Save.store()
+	var again: Node = Save.get_script().new()
+	again.path = Save.path
+	again.load_file()
+	check(again.look_of_me.song == mine, "the voice is still yours after closing the game")
+	again.free()
 	page._voice._kinds[0].pressed.emit()
 	check(Save.look_of_me.song.is_empty(), "and back to your animal's own sounds")
 	main.menu._title()
