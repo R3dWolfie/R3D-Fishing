@@ -86,7 +86,7 @@ func same(mine: Dictionary, theirs: Dictionary, when: String) -> void:
 	for key: String in theirs:
 		if not mine.has(key):
 			off.append("%s: missing | %s" % [key, theirs[key]])
-	check(off.is_empty(), "%s: both see the same %d things%s" % [when, mine.size(), "" if off.is_empty() else "\n      " + "\n      ".join(off.slice(0, 8))])
+	check(off.is_empty(), "%s: both see the same %d things%s" % [when, mine.size(), "" if off.is_empty() else ", but " + "  //  ".join(off.slice(0, 8))])
 
 
 func compare(when: String) -> void:
@@ -427,9 +427,10 @@ func _guest() -> void:
 	if not await _join("_5"):
 		return
 	await _sub_and_rod_guest()
-	await wait(0.6)
+	await seen_mark("out_of_sub", 40.0)
 	if not await _join("_2"):
 		return
+	check(await until(func() -> bool: return me().boat() != null and me().boat().crew[0] == Net.my_id(), 4.0), "Moss sits at the helm again, where he left")
 	await compare("back")
 	await seen_mark("night")
 	await wait(0.5)
@@ -481,6 +482,7 @@ func _sub_and_rod() -> void:
 	await wait(0.6)
 	check(me().boat() == null, "or get out")
 	me().teleport(inside(0.4, 0.8) + Vector3.UP * 0.1)
+	mark("out_of_sub")
 
 
 func _sub_and_rod_guest() -> void:
