@@ -24,19 +24,19 @@ const FRIENDS := [["Alone", []], ["Twin", [0.10, -0.11]], ["Duet", [4.0]], ["Oct
 const MOODS := [["Happy", [0, 2, 4, 7, 9]], ["Sad", [0, 3, 5, 7, 10]], ["Strange", [0, 1, 6, 7, 11]]]
 ## Ready voices to start from.
 const SINGERS := {
-	"Star": {"high": 15, "size": 6}, "River": {"high": 10, "size": 3},
-	"Tiny": {"high": 19, "size": 9, "tune": 6, "pace": 7, "wobble": 3, "shake": 8, "bright": 5},
+	"Star": {"high": 9, "size": 5}, "River": {"high": 10, "size": 3},
+	"Tiny": {"high": 17, "size": 9, "tune": 6, "pace": 7, "wobble": 3, "shake": 8, "bright": 5},
 	"Bear": {"high": 2, "size": 1, "tune": 4, "pace": 4, "bright": 8, "shake": 2},
-	"Cloud": {"high": 13, "slide": 8, "bright": 1, "air": 8, "wobble": 3, "shake": 3},
-	"Console": {"high": 16, "slide": 0, "wobble": 0, "bright": 8, "retro": 5},
+	"Cloud": {"high": 11, "slide": 8, "bright": 1, "air": 8, "wobble": 3, "shake": 3},
+	"Console": {"high": 13, "slide": 0, "wobble": 0, "bright": 8, "retro": 5},
 	"Chorus": {"high": 10, "bright": 5, "echo": 6, "friends": 6},
 	"Rock": {"high": 8, "tune": 7, "bright": 9, "growl": 8, "wobble": 5, "mood": 1},
 	"Tin": {"high": 8, "size": 4, "tune": 0, "slide": 0, "wobble": 0, "bright": 8, "tin": 8, "friends": 5},
-	"Opera": {"high": 14, "size": 3, "tune": 9, "pace": 1, "slide": 8, "wobble": 9, "bright": 7, "echo": 7},
-	"Idol": {"high": 17, "size": 8, "tune": 7, "pace": 6, "slide": 2, "wobble": 5, "shake": 6, "bright": 9, "friends": 1},
+	"Opera": {"high": 11, "size": 3, "tune": 9, "pace": 1, "slide": 8, "wobble": 9, "bright": 7, "echo": 7},
+	"Idol": {"high": 14, "size": 7, "tune": 7, "pace": 6, "slide": 2, "wobble": 5, "shake": 6, "bright": 9, "friends": 1},
 	"Sleepy": {"high": 6, "size": 3, "tune": 4, "pace": 2, "slide": 10, "wobble": 2, "shake": 1, "bright": 2, "air": 4, "mood": 1},
-	"Leek": {"high": 17, "size": 7, "tune": 8, "pace": 7, "slide": 1, "wobble": 2, "shake": 7, "bright": 10, "nose": 5, "echo": 2},
-	"Baguette": {"high": 13, "size": 6, "tune": 8, "pace": 7, "slide": 3, "wobble": 5, "shake": 6, "bright": 9, "nose": 8, "growl": 2, "echo": 2},
+	"Leek": {"high": 10, "size": 6, "tune": 6, "pace": 6, "slide": 3, "wobble": 3, "shake": 6, "bright": 8, "nose": 2},
+	"Baguette": {"high": 10, "size": 6, "tune": 8, "pace": 7, "slide": 3, "wobble": 5, "shake": 6, "bright": 9, "nose": 8, "growl": 2, "echo": 2},
 }
 
 ## The shape of the mouth: three hums of it, in Hz.
@@ -182,11 +182,11 @@ func compose(asks: bool) -> void:
 	for s: Sound in sounds:
 		if not is_vowel(s.kind):
 			continue
-		var step := start + (2 if s.strong and s.long else 0) + (2 if s.caps else 0) - roundi(2.2 * s.word / maxi(1, words - 1)) + rng.randi_range(-1, 1)
+		var step := start + (2 if s.strong and s.long else 0) + (1 if s.caps else 0) - roundi(2.2 * s.word / maxi(1, words - 1)) + rng.randi_range(-1, 1)
 		if asks and s.word == words - 1:
-			step += 2 + 2 * ups
-			ups += 1
-		step = maxi(-3, roundi(2.0 + (step - 2) * float(voice.wide)))
+			step += 1 + 2 * ups
+			ups = 1
+		step = clampi(roundi(2.0 + (step - 2) * float(voice.wide)), -3, 9)      # higher would be a whistle
 		s.note = float(voice.root)
 		if voice.wide > 0.0:
 			s.note += 12.0 * floorf(step / 5.0) + float(voice.scale[posmod(step, 5)])

@@ -277,7 +277,9 @@ func _turn(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_still = maxf(0.0, _still - delta)
-	if not _dragging and _still <= 0.0:
+	if tab == "voice" and not _dragging:
+		_model.rotation.y = lerp_angle(_model.rotation.y, -0.2, 1.0 - exp(-6.0 * delta))      # sings to you, not to the wall
+	elif not _dragging and _still <= 0.0:
 		_model.rotate_y(delta * 0.4)
 	_model.be_still(0.5)                   # turned by hand, all of them at once
 	_settle -= delta
