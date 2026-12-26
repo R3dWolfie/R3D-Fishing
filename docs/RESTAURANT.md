@@ -144,7 +144,7 @@ Any other two to four things make [a dish of your own](COOKING.md#a-dish-of-your
 
 ![Dew brings plates to the tables](restaurant/help.webp)
 
-**Helping paws** ($240 in Ideas) comes when there's more to do than you have paws. Hold one of these out to a neighbour who lives with you and right click:
+**Helping paws** ($240 in Ideas) comes when there's more to do than you have paws. Hold one of these out to a neighbour who comes by every day and right click:
 
 | Hand them | And they |
 |---|---|
@@ -166,7 +166,7 @@ The same idea brings a **long stove** for two cooks and an **icebox** that takes
 
 Catch it yourself, and it's the best there is. When you have no time for that, three things fill the icebox. They come with **Helping paws**, apart from the market boat, which finds you by itself.
 
-**Somebody with a rod.** Make a **little rod** (2 wood, 1 rope) at the workbench, hold it out to a neighbour who lives with you, and right click. They look for a place by the water, sit down with a bucket, cast, nod off, and pull something out now and then. When the bucket is full they carry it to the icebox, where the fish lie cleaned. A **long rod** (2 planks, 3 copper, 2 rope) reaches grumpfish and beadles. Hand it over and you get the little one back.
+**Somebody with a rod.** Make a **little rod** (2 wood, 1 rope) at the workbench, hold it out to a neighbour who comes by every day, and right click. They look for a place by the water, sit down with a bucket, cast, nod off, and pull something out now and then. When the bucket is full they carry it to the icebox, where the fish lie cleaned. A **long rod** (2 planks, 3 copper, 2 rope) reaches grumpfish and beadles. Hand it over and you get the little one back.
 
 ![A leaf keeps the rain off](restaurant/leaf.webp)
 

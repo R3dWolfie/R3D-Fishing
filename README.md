@@ -161,7 +161,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Ice cream, juice and a dinner show](docs/SCOOP.md) covers a counter on the beach where swimmers queue up, and a little stage where you play for your guests.
 [Snow, a barrel sauna and zip lines](docs/SNUG.md) covers snow animals, snowballs, a tray for the hill, steam for four, and ropes from the hill to the pier.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
-[Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
+[Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who build houses on the islands and come by for the day.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [Small and orange](docs/LITTLE_ONES.md) covers meals, naps and room to grow for three who belong to everybody.
 [A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.
