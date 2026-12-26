@@ -153,7 +153,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
 [Decks and piers](docs/DECKS.md) covers walkways, rails, rod holders and the other things for fishing, umbrellas, rugs you drag to size, and painting a whole set at once.
-[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms that leave you well rested, and the keepsake shelf.
+[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms with good dreams, and the keepsake shelf.
 [Presents and cosy corners](docs/PRESENTS.md) covers wrapping and giving, the winter tree, records, tea, lights on a string and soft places to sit.
 [Music, kites and skipping stones](docs/PLAY.md) covers four instruments that play together, paper kites, and the best stone of the day.
 

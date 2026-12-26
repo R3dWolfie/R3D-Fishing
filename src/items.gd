@@ -85,7 +85,7 @@ static var LIST := {
 }
 
 const BUFF_SECONDS := 240.0            # campfire food. One star from the stove lasts a little longer
-const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs", "rested": "Well rested", "warm": "Warm inside", "cool": "Cooled down"}
+const BUFFS := {"full": "Full", "lungs": "Big lungs", "grip": "Steady hands", "eyes": "Lantern eyes", "legs": "Quick legs", "rested": "Cosy", "warm": "Warm inside", "cool": "Cooled down"}
 
 ## Tools are owned once and never break.
 static var TOOLS := {

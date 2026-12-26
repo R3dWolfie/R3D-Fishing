@@ -270,5 +270,5 @@ static func resting(h: Hands, delta: float) -> bool:
 			Save.buffs["warm"] = maxf(float(Save.buffs.get("warm", 0.0)), 240.0)
 			Save.buffs[Cosy.BUFF] = maxf(float(Save.buffs.get(Cosy.BUFF, 0.0)), Cosy.lasts(COMFORTS))
 			if before <= SOAK:
-				h._say("Warm right through. You feel well rested")
+				h._say("Warm right through, and cosy")
 	return true

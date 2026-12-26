@@ -24,7 +24,7 @@ The pan and pot make different things from the same ingredients. Try an egg and 
 
 Taking a dish teaches you its recipe and leaves the card up on the stove. Press **R** at the stove to turn to the next recipe you've learned. Ingredients you have appear as faint shapes on a nearby chopping board.
 
-Even a one-star dish is a meal. Chopping, flipping at the golden edges and keeping the pot moving earn more stars. Higher stars fill you up more and make the dish's effect last longer. What a campfire dish does for you lasts 4 minutes, a stove dish 4 to 7 by its stars, and half again as long when you're [well rested](walls/README.md#cosy-rooms). The little stars stay with a dish in your pack or in storage. In the pack a click takes cooked food in your paws: right click to eat it, or serve it at a table. Dishes with the same stars stack.
+Even a one-star dish is a meal. Chopping, flipping at the golden edges and keeping the pot moving earn more stars. Higher stars fill you up more and make the dish's effect last longer. What a campfire dish does for you lasts 4 minutes, a stove dish 4 to 7 by its stars, and half again as long when you're [cosy](walls/README.md#cosy-rooms). The little stars stay with a dish in your pack or in storage. In the pack a click takes cooked food in your paws: right click to eat it, or serve it at a table. Dishes with the same stars stack.
 
 Point at a dish in the pack to see what eating it does and for how long, like "Quick legs for 6 min: run and swim faster". Point at a crop or another ingredient to see what it goes into: the dishes you've made by name, and how many more there are.
 

@@ -356,7 +356,7 @@ func _keepsakes(shelf: Base.Piece) -> void:
 		and Cosy.clock_words(13.25 / 24.0) == "Quarter past seven in the evening", "the tall clock says the time in words")
 
 
-## A little room grows cosier with each comfort, and a night in it leaves you well rested.
+## A little room grows cosier with each comfort, and a night in it brings a dream.
 func _cosy() -> void:
 	var c := Vector3i(7, 0, -16)
 	_put_piece("floor", c)
@@ -403,7 +403,7 @@ func _cosy() -> void:
 	_coat(walls[1], 1, 3)
 	Cosy.forget()
 	var full := Cosy.of_bed(b, bed)
-	check(Cosy.count(full) == 8 and Cosy.line(full) == "Cosy 8 of 8. You'll wake up well rested", "eight comforts make it fully cosy: %s" % [full.have.keys()])
+	check(Cosy.count(full) == 8 and Cosy.line(full) == "Cosy 8 of 8. Good for the best dreams", "eight comforts make it fully cosy: %s" % [full.have.keys()])
 	me().hold("rod")
 	await _aim(mid + Vector3(0.9, 0.05, -0.5), bed.pos + Vector3.UP * 0.4)
 	check(me().hands.prompt.contains("\nCosy 8 of 8"), "looking at the bed says how cosy the room is")
@@ -413,14 +413,23 @@ func _cosy() -> void:
 	me().teleport(bed.pos + Vector3.UP * 0.5)
 	b.woke_up.emit()
 	check(not me().asleep and is_equal_approx(float(Save.buffs.get(Cosy.BUFF, 0.0)), Cosy.lasts(8.0)) and Cosy.pace() < 1.0,
-		"a night in a cosy room leaves you well rested")
+		"a night in a cosy room keeps you cosy the next day")
 	var food := Save.food
 	await wait(1.0)
-	check(food - Save.food < 100.0 / 1500.0 * Rules.much("hunger") * 0.75, "you get hungry slower while rested")
+	check(food - Save.food < 100.0 / 1500.0 * Rules.much("hunger") * 0.75, "you get hungry slower while cosy")
 	var hud: Hud = main.hud
-	check(hud._note.text.contains("\nWell rested, cosy 8 of 8\nWhat you eat lasts half again as long"), "and the morning says what it's good for: %s" % hud._note.text)
+	check(hud._note.text.contains("\nCosy 8 of 8, what you eat lasts half again as long") and hud._note.text.contains("You dreamed"), "and the morning says what you dreamed and what it's good for: %s" % hud._note.text)
+	var seen := {}
+	var twice := false
+	var before := ""
+	for i in 300:
+		var dream := Dreams.pick({"have": {"green": true, "light": true}, "pod": i >= 150})
+		twice = twice or dream == before
+		before = dream
+		seen[dream] = true
+	check(seen.size() == 9 and not twice and not seen.has(Dreams.OF.fire[0]), "dreams are about what stands in the room, and never the same twice running (%d)" % seen.size())
 	var stew := Panels.describe("fish_stew")
-	check(stew.contains("for 6 min (well rested)"), "food says how long it lasts now: %s" % stew)
+	check(stew.contains("for 6 min (cosy)"), "food says how long it lasts now: %s" % stew)
 	Save.buffs.erase("full")
 	Save.feed("fish_stew")
 	var longer: float = Save.buffs.full
@@ -428,7 +437,7 @@ func _cosy() -> void:
 	var kept: float = Save.buffs[Cosy.BUFF]
 	Save.buffs.erase(Cosy.BUFF)
 	Save.feed("fish_stew")
-	check(is_equal_approx(longer, Save.buffs.full * 1.5) and Panels.describe("fish_stew").contains("for 4 min:"), "a stew lasts half again as long when you're rested (%.0f against %.0f s)" % [longer, Save.buffs.full])
+	check(is_equal_approx(longer, Save.buffs.full * 1.5) and Panels.describe("fish_stew").contains("for 4 min:"), "a stew lasts half again as long when you're cosy (%.0f against %.0f s)" % [longer, Save.buffs.full])
 	Save.buffs[Cosy.BUFF] = kept
 	Save.buffs.erase("full")
 	Save.buffs.erase(Cosy.BUFF)
