@@ -4,6 +4,8 @@ extends Control
 ## A short press still waves or points, see Gestures.keys. While one lasts we see ourselves from
 ## outside: alone on an island there would be nothing to see otherwise.
 
+const SEATS := ["stool", "tide_stool", "chair", "rocking_chair", "bench", "deck_chair", "sofa"]
+const BESIDE := 1.1                      # so far from a free seat "Sit" means that seat
 const LIST := [[Gestures.WAVE, "Wave"], [Gestures.HOORAY, "Cheer"], [Gestures.DANCE, "Dance"], [Gestures.SIT, "Sit"], [Gestures.HEART, "Heart"], [Gestures.LAUGH, "Laugh"]]
 const FAR := 122.0               # from the middle of the wheel to the middle of each
 const PAD := 44.0
@@ -71,10 +73,28 @@ func do(kind: int) -> void:
 	if kind == Gestures.SIT:
 		if p.sitting or p.boat() != null or not p.is_on_floor():
 			return
-		var low := Vector3.UP * 0.30             # a seat is that much higher than its place
-		p.sit_at(p.global_position - low, p.yaw, p.global_position)
+		var beside := _free_seat(p)
+		if beside != null:
+			p.sit(beside)
+		if not p.sitting:
+			var low := Vector3.UP * 0.30             # a seat is that much higher than its place
+			p.sit_at(p.global_position - low, p.yaw, p.global_position)
 	_asked = true
 	world.together.gestures.ask(kind)
+
+
+## Nobody sits down on the boards right beside a stool, or inside it.
+func _free_seat(p: Player) -> Base.Piece:
+	var best: Base.Piece = null
+	var far := BESIDE
+	for it: Base.Piece in world.base.pieces.values():
+		if it.kind not in SEATS or world.together.snug.rows.get(it.id, [0, 0]) != [0, 0]:
+			continue
+		var d := p.global_position.distance_to(it.pos)
+		if d < far:
+			best = it
+			far = d
+	return best
 
 
 func shut() -> void:
