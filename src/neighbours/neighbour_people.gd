@@ -113,7 +113,7 @@ static func outfit(who: String) -> Dictionary:
 
 static func add_pieces(list: Dictionary) -> void:
 	list[MAT] = {"name": "Welcome mat", "tab": "Home", "slot": "free", "flat": true, "dry": true,
-		"cost": {"fibre": 3}, "size": Vector3(1.23, 0.065, 0.77), "about": "Set it at the door of a room with a bed, a light and a seat"}
+		"cost": {"fibre": 3}, "size": Vector3(1.23, 0.065, 0.77), "about": "Put it by your door, and a neighbour comes by every day"}
 	for who: String in PEOPLE:
 		var row: Dictionary = PEOPLE[who]
 		list[PORTRAIT + who] = {"name": "%s's picture" % row.name, "tab": "Home", "slot": "free", "wall_prop": true,

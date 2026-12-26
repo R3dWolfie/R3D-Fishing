@@ -366,7 +366,7 @@ func _wake() -> void:
 	await wait(0.2)
 	face(PAD + Vector3.UP * 0.4)
 	Save.buffs = {"rested": 390.0}
-	main.hud.note("Day 8\nWell rested, cosy 5 of 8\nWhat you eat lasts half again as long", 6.0)
+	main.hud.note("Day 8\nYou dreamed of a garden\nCosy 5 of 8, what you eat lasts half again as long", 6.0)
 	await wait(0.4)
 	await _snap("wake")
 	Save.buffs = {}

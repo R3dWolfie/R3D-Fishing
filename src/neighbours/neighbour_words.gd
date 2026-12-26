@@ -300,20 +300,22 @@ static func line(who: String, cue: String, argument := "", turn := 0) -> String:
 
 
 static func greeting(room: Dictionary) -> String:
+	if room.get("yard", false):
+		return "So this is your place. I'd have found it without the mat."
 	if room.get("pod", false):
 		return "There's a fish at the window already. Does it come every day?"
 	if room.get("cave", false):
-		return "It's a cave. I've never lived in a cave. Does it drip?"
+		return "It's a cave. I've never had tea in a cave. Does it drip?"
 	if room.get("paint", false):
-		return "You've painted. Is it dry? I've put my suitcase against it."
+		return "You've painted. Is it dry? I've leaned on it."
 	if room.get("windows", 0) > 0:
-		return "There's a window. I had one before, but it looked at a wall."
+		return "There's a window. Mine looks at a rock."
 	if room.get("plants", false):
 		return "There are plants in here. Do I water them, or do you?"
 	if room.get("stairs", false):
-		return "That's a lot of stairs. My suitcase is still at the bottom."
+		return "That's a lot of stairs. I've left one shoe at the bottom."
 	if room.get("high", false):
 		return "It's high up. I can see the pier from here, and somebody's on it."
 	if room.get("view", false):
-		return "You can see the whole bay from the door. I'll put the chair there."
-	return "There's the bed and there's the seat. I'll put my suitcase there. No, there."
+		return "You can see the whole bay from the door. Is that chair free?"
+	return "There's a seat. You take it. No, you take it."

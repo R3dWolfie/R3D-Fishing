@@ -1,14 +1,14 @@
 class_name Cosy
 extends RefCounted
-## Eight comforts make a room cosy, and a night in a cosy room leaves you well rested: slower to
-## get hungry and thirsty the next day, and what a meal does for you lasts longer. Each computer works it out from the pieces it already
-## has, so nothing new goes over the network.
+## Eight comforts make a room cosy. A night in a cosy room brings a dream about something in it, see
+## Dreams, and you're cosy for a while: slower to get hungry and thirsty, and what a meal does for you
+## lasts longer. Each computer works it out from the pieces it already has, so nothing new goes over the network.
 
 const BUFF := "rested"
-const FIRST := 0.25                # share of a day you stay rested for the very first comfort: till noon, or a first house is worth a minute
+const FIRST := 0.25                # share of a day you stay cosy for the very first comfort: till noon, or a first house is worth a minute
 const PER_COMFORT := 0.07          # and how much more for each of them
-const SLOWER := 0.6                # hunger and thirst while rested
-const LONGER := 1.5                # what you eat, while rested
+const SLOWER := 0.6                # hunger and thirst while cosy
+const LONGER := 1.5                # what you eat, while cosy
 const REFRESH := 900               # ms a bed's answer is kept while you look at it
 const COMFORTS := ["light", "seat", "table", "fire", "soft", "walls", "green", "keepsake"]
 const WANTS := {
@@ -103,6 +103,7 @@ static func of_bed(base: Base, bed: Base.Piece) -> Dictionary:
 					answer.have["walls"] = true
 			if base.is_pod(cell):
 				answer.have["walls"] = true              # who needs pictures with fish going by
+				answer["pod"] = true
 	if ReefHome.tier(Pieces.cell_of(bed.pos + Vector3.UP * 0.2).y) == 2 or base.reef.on_sparks(base.slots.get(Base.key(Pieces.cell_of(bed.pos + Vector3.UP * 0.2), 1), 0)):
 		answer.have["fire"] = true                   # warm stones in the walls, or sparks to heat them
 	_seen[bed.id] = [Time.get_ticks_msec(), answer]
@@ -143,7 +144,7 @@ static func line(answer: Dictionary) -> String:
 		return "Walls and a roof around the bed make it cosy"
 	var n := count(answer)
 	if n >= COMFORTS.size():
-		return "Cosy %d of %d. You'll wake up well rested" % [n, n]
+		return "Cosy %d of %d. Good for the best dreams" % [n, n]
 	for comfort: String in COMFORTS:
 		if not answer.have.has(comfort):
 			var want: String = WANTS_ABOARD.get(comfort, WANTS[comfort]) if answer.get("aboard", false) else WANTS[comfort]
@@ -155,7 +156,7 @@ static func lasts(comforts: float) -> float:
 	return Clock.DAY * (FIRST + PER_COMFORT * comforts)
 
 
-## After a night in bed: rested for longer the cosier the room was.
+## After a night in bed: a dream, and cosy for longer the cosier the room was.
 static func woke(player: Player) -> void:
 	morning = ""
 	if player == null or not player.local or not player.asleep:
@@ -166,7 +167,7 @@ static func woke(player: Player) -> void:
 		return
 	var seconds := lasts(n)
 	Save.buffs[BUFF] = maxf(float(Save.buffs.get(BUFF, 0.0)), seconds)
-	morning = "Well rested, cosy %d of %d\nWhat you eat lasts half again as long" % [n, COMFORTS.size()]
+	morning = "%s\nCosy %d of %d, what you eat lasts half again as long" % [Dreams.pick(answer), n, COMFORTS.size()]
 
 
 static func _slept_in(player: Player) -> Dictionary:
@@ -182,7 +183,7 @@ static func _slept_in(player: Player) -> Dictionary:
 	return of_bed(player.world.base, p)
 
 
-## Hunger and thirst while rested.
+## Hunger and thirst while cosy.
 static func pace() -> float:
 	return SLOWER if Save.buffs.has(BUFF) else 1.0
 
@@ -192,15 +193,15 @@ static func meal_seconds(seconds: float) -> float:
 	return seconds * (LONGER if Save.buffs.has(BUFF) else 1.0)
 
 
-## What a meal says about itself, with the minutes it lasts for somebody well rested.
+## What a meal says about itself, with the minutes it lasts for somebody cosy.
 static func on_food(about: String, info: Dictionary) -> String:
 	if not info.has("buff") or not Save.buffs.has(BUFF):
 		return about
 	var seconds := float(info.get("buff_seconds", Items.BUFF_SECONDS))
 	var usual := "for %d min" % maxi(1, roundi(seconds / 60.0))
 	if usual in about:
-		return about.replace(usual, "for %d min (well rested)" % roundi(meal_seconds(seconds) / 60.0))
-	return about + ". Longer while you're well rested"
+		return about.replace(usual, "for %d min (cosy)" % roundi(meal_seconds(seconds) / 60.0))
+	return about + ". Longer while you're cosy"
 
 
 ## Words for what the tall clock's hands say: its hour hand stands at six at sunrise.
@@ -286,7 +287,7 @@ const ABOUT := {
 	"frog_pond": "A frog lives here",
 }
 ## Added to what the bed already says.
-const MORE := {"bed": "In a cosy room you wake up well rested, and food lasts longer", Bedding.TWO: "In a cosy room you wake up well rested"}
+const MORE := {"bed": "In a cosy room you have good dreams, and food lasts longer", Bedding.TWO: "In a cosy room you have good dreams"}
 
 
 ## Pieces merged in from a const list are read-only, so each gets its own copy.

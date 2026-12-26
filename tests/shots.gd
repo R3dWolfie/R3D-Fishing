@@ -291,6 +291,14 @@ func _ready() -> void:
 			await snap(title)
 			Net.roster.erase(99)
 			main.menu.close()
+	if wanted("set_credits"):
+		SettingsPage.page = "Game"
+		main.menu._settings()
+		await wait(0.2)
+		main.menu._root.find_children("*", "SettingsPage", true, false)[0]._credits()
+		await wait(0.3)
+		await snap("set_credits")
+		main.menu.close()
 	if wanted("set_pause"):
 		main.menu.open_pause()
 		await wait(0.4)

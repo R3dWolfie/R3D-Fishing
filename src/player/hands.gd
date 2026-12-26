@@ -257,6 +257,8 @@ func _physics_process(delta: float) -> void:
 	if hello.is_empty() and theirs:
 		hello = player.world.neighbours.visits.hands(player)
 	if hello.is_empty() and theirs:
+		hello = player.world.neighbours.houses.hands(player)
+	if hello.is_empty() and theirs:
 		hello = player.world.bay.hands(player)        # who sits on the pier, and the tea stall
 	if not hello.is_empty():
 		prompt = hello + cafe.tail

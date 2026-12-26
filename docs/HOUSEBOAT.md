@@ -52,7 +52,7 @@ Everything you build works as it does at home.
 - **Chests** keep their things, wherever the boat goes.
 - **Chairs, stools, sofas and benches**: look and right click to sit, and **Space** to get up.
 - Lamps, signs and chimes hang straight when she leans, and the wind gets to them out on deck, less so under a roof. Clocks go, the swing and the hammock sway with whoever sits in them, the kettle steams.
-- **Beds**: by day, a right click makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed. Under a roof, with lamps, seats, rugs, plants and a window near it, the bed is cosy and you wake up well rested, as at home ([cosy rooms](walls/README.md#cosy-rooms)).
+- **Beds**: by day, a right click makes it the bed you wake up in. At night it sleeps the night away once everybody is asleep. If you black out at sea, you wake up aboard, beside your bed. Under a roof, with lamps, seats, rugs, plants and a window near it, the bed is cosy and you have good dreams, as at home ([cosy rooms](walls/README.md#cosy-rooms)).
 - Rain and snow stay outside: none falls inside a roofed room, however the boat turns or rocks, and you stay dry under the roof, out of the wind too.
 
 ![The bed in the back room, under its own round window](houseboat/bedroom.webp)

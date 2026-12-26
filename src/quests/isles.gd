@@ -125,6 +125,8 @@ func knows_plan(kind: String) -> bool:
 
 
 func blocks(at: Vector3, size: Vector3) -> bool:
+	if world.neighbours.houses.blocks(at):
+		return true
 	for site: IsleSite in sites.values():
 		if site.home.distance_squared_to(at) < 32.0 * 32.0 and site.blocks(at, maxf(size.x, size.z) * 0.5):
 			return true

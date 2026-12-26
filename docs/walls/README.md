@@ -14,7 +14,7 @@ Aim a sofa, shelf, bed, counter or other big piece at a wall, or at the floor cl
 
 A bed in a room with walls and a roof looks round it for eight comforts: a lamp, somewhere to sit, a table, a fire or a clay stove, a rug or a patterned floor, something on the walls (paper, paint, a picture, a mirror, curtains, a clock), a plant or flowers, and something you love on show (a fish on a trophy board or in a tank, a figurine, books, a plush, the keepsake shelf). Look at the bed to see how cosy the room is and what would help most, for example "Cosy 5 of 8. It wants a rug or a patterned floor".
 
-Sleep a night there and you wake up **Well rested**: what you eat lasts half again as long, and you get hungry and thirsty more slowly. Food says so when you point at it in the pack. Each comfort adds about two hours of the day, so a room with all eight keeps you going until late in the evening. The gauge in the corner shows how long is left. On the Willow the same goes for everything on board near the bed, and a window counts as the walls.
+Sleep a night there and you dream about something in the room. All morning you're **Cosy**: what you eat lasts half again as long, and you get hungry and thirsty more slowly. Food says so when you point at it in the pack. Each comfort adds about two hours of the day, so a room with all eight keeps you going until late in the evening. The gauge in the corner shows how long is left. On the Willow the same goes for everything on board near the bed, and a window counts as the walls.
 
 The [cosy corners](../PRESENTS.md#cosy-corners) idea has eight more things that count here, like a record player and a tea corner.
 

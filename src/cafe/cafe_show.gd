@@ -336,7 +336,7 @@ func _musician(p: Base.Piece) -> int:
 		var pose := NeighbourPose.read(record.plan)
 		if not MUSICAL.has(record.who) or record.leaving or village.company.busy(id) or cafe.staff.busy(id) or cafe.world.play.pastimes.at_play(id):
 			continue
-		if pose.job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.ARRIVE, NeighbourPose.LEAVE] or record.phase in ["rowing", "arriving", "sleep", "rain"] or (pose.at as Vector3).distance_to(p.pos) > 50.0:
+		if pose.job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.ARRIVE, NeighbourPose.LEAVE] or record.phase in ["rowing", "arriving", "sleep", "rain", "to_boat", "rowing_home", "home"] or (pose.at as Vector3).distance_to(p.pos) > 50.0:
 			continue
 		return id
 	return 0

@@ -18,8 +18,8 @@ const COME := ["Where are we going?", "All right. Not too fast.", "Wait, I'll sh
 const PART := ["I'm going home. My feet hurt.", "That was a good walk. Tomorrow again?",
 	"I'll go back now. I think I left a pan on."]
 const LOST_LINES := ["I can't get over there. I'll be at home.", "I'll wait at home. Bring something back."]
-const BEDTIME := "It's getting late. I'm off to bed."
-const HOME_LINE := "This is my room. My suitcase is under the bed."
+const BEDTIME := "It's getting late. I'll row home."
+const HOME_LINE := "Is this where you sleep? It's warm."
 ## Things they notice on a walk, when they have nothing of their own to say about them.
 const REMARKS := {
 	"campfire": "Who's got the marshmallows? I'll hold the stick.",
@@ -88,7 +88,7 @@ func can_come(id: int, peer: int) -> bool:
 		return false
 	var job: String = NeighbourPose.read(record.plan).job
 	return job not in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.ARRIVE, NeighbourPose.LEAVE] \
-		and record.phase not in ["rowing", "arriving", "sleep"]
+		and record.phase not in ["rowing", "arriving", "sleep", "to_boat", "rowing_home", "home"]
 
 
 func come_along(id: int, p: Player) -> bool:
@@ -222,7 +222,7 @@ func _notice() -> void:
 			continue
 		var record: Dictionary = neighbours.homes[id]
 		var pose := NeighbourPose.read(record.plan)
-		if record.leaving or pose.moving or record.phase in ["", "rowing", "arriving", "waiting", "rain", "sleep"] \
+		if record.leaving or pose.moving or record.phase in ["", "rowing", "arriving", "waiting", "rain", "sleep", "to_boat", "rowing_home", "home"] \
 			or pose.job in [NeighbourPose.SLEEP, NeighbourPose.FISH, NeighbourPose.BOAT, NeighbourPose.WATER] \
 			or Clock.now / Clock.DAY < float(record.get("chat_until", 0.0)):
 			continue

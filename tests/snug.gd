@@ -97,7 +97,9 @@ func _solo() -> void:
 	me().teleport(_top(0, 0))
 	await wait(0.4)
 	match part:
-		"things": _things()
+		"things":
+			_things()
+			await _sits()
 		"snow":
 			await _where()
 			await _boards()
@@ -113,6 +115,34 @@ func _solo() -> void:
 		"guests": await _guests()
 		"zip": await _zip()
 		"zip_folk": await _zip_folk()
+
+
+## "Sit" on the wheel: onto the free stool beside us, else down where we stand.
+func _sits() -> void:
+	var stool := _put("stool", _top(0.0, 0.7))
+	await wait(0.3)
+	main.hud.emotes.do(Gestures.SIT)
+	await wait(0.3)
+	check(me().sitting and world.together.snug.row_of(me().id) == stool.id, "sit means the stool beside us")
+	me().stand_up()
+	await wait(0.4)
+	world.together.snug.rows[stool.id] = [77, 0]
+	me().teleport(_top(0, 0))
+	await wait(0.4)
+	main.hud.emotes.do(Gestures.SIT)
+	await wait(0.3)
+	check(me().sitting and world.together.snug.row_of(me().id) == 0, "somebody sits there: we sit down where we are")
+	me().stand_up()
+	world.together.snug.rows.erase(stool.id)
+	b.pieces.erase(stool.id)
+	stool.node.queue_free()
+	await wait(0.4)
+	me().teleport(_top(0, 0))
+	await wait(0.3)
+	main.hud.emotes.do(Gestures.SIT)
+	await wait(0.2)
+	check(me().sitting, "and without a stool on the grass, as before")
+	me().stand_up()
 
 
 func _things() -> void:

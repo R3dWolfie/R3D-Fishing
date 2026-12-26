@@ -44,7 +44,7 @@ func _ready() -> void:
 	speech.critter = critter
 	add_child(speech)
 	var row: Dictionary = NeighbourPeople.PEOPLE.get(who, {"dye": 14})
-	for key: String in ["case", "can", "broom", "rod"]:
+	for key: String in ["case", "can", "broom", "rod", "hammer"]:
 		var gear := NeighbourLooks.prop(key, row.dye if key == "case" else 0)
 		critter.hand.add_child(gear)
 		gear.hide()
@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 	critter.lean_on(furniture.kind if sitting and furniture != null else (str(plan.get("chair", "")) if sitting else ""))
 	critter.asleep = sleeping
 	var small := sin(Clock.now * 2.8)
-	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)
+	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else absf(sin(Clock.now * 4.4)) * 0.62 if job == NeighbourPose.BUILD else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)
 	if rowing:
 		critter.working = 0.35 + 0.44 * sin(Clock.now * 3.25)
 	var stretch := sin(Clock.now * 1.8) * 0.32 + 0.52
@@ -182,6 +182,7 @@ func _process(delta: float) -> void:
 		_gear.case.visible = luggage and job in [NeighbourPose.ARRIVE, NeighbourPose.LEAVE]
 		_gear.can.visible = job == NeighbourPose.WATER
 		_gear.broom.visible = job == NeighbourPose.SWEEP
+		_gear.hammer.visible = job == NeighbourPose.BUILD
 		_gear.rod.visible = job == NeighbourPose.FISH or afloat
 		_last_job = job
 

@@ -153,7 +153,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Fresh water](docs/WATER.md) covers rain, scooping sea water, three ways to clean it, and hoses that water the garden.
 
 [Decks and piers](docs/DECKS.md) covers walkways, rails, rod holders and the other things for fishing, umbrellas, rugs you drag to size, and painting a whole set at once.
-[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms that leave you well rested, and the keepsake shelf.
+[Wallpaper and floors](docs/walls/README.md) covers the paper roller, painted trim, room furniture, cosy rooms with good dreams, and the keepsake shelf.
 [Presents and cosy corners](docs/PRESENTS.md) covers wrapping and giving, the winter tree, records, tea, lights on a string and soft places to sit.
 [Music, kites and skipping stones](docs/PLAY.md) covers four instruments that play together, paper kites, and the best stone of the day.
 
@@ -161,7 +161,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Ice cream, juice and a dinner show](docs/SCOOP.md) covers a counter on the beach where swimmers queue up, and a little stage where you play for your guests.
 [Snow, a barrel sauna and zip lines](docs/SNUG.md) covers snow animals, snowballs, a tray for the hill, steam for four, and ropes from the hill to the pier.
 [Sea finds](docs/SEA_FINDS.md) covers bottle charts, buried treasure, crab pots, drift nets and sea glass.
-[Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who move into rooms you build.
+[Animals at home](docs/ANIMALS.md) covers ducks, otters and bees, and [neighbours](docs/NEIGHBOURS.md) who build houses on the islands and come by for the day.
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [Small and orange](docs/LITTLE_ONES.md) covers meals, naps and room to grow for three who belong to everybody.
 [A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.

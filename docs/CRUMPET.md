@@ -16,7 +16,7 @@ Every other morning it swims on, slowly, and is there before evening. It rests a
 
 Look at it from the water or from a boat and right click to climb on. **Space** hops off over the edge. You stand, walk, fish, eat, wave and hug as on a deck, also while it swims.
 
-- **The puddle** is warm. Sit in it for a moment and you're warm right through and well rested.
+- **The puddle** is warm. Sit in it for a moment and you're warm right through and cosy.
 - **The apple tree** has four honey apples a day.
 - **Its shade** draws fish. They bite faster round it, and two kinds live nowhere else: Dozelings and Parasoles.
 - **Scone, Muffin and Bun** are the small turtles. Pet them, or hold a vegetable and they come along. Now and then one falls over, or goes for a swim.

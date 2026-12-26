@@ -310,7 +310,7 @@ func _call_over() -> void:
 		var pose_ := NeighbourPose.read(plan)
 		var it := play.band.music_at(pose_.at, COME if not _came.has(id) else REACH + 3.0)
 		if it == null or it.key < 0 or record.leaving or village.company.busy(id) or Clock.now - it.began < SOON \
-				or pose_.job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.ARRIVE, NeighbourPose.LEAVE, NeighbourPose.SIT] or record.phase in ["rowing", "arriving", "sleep", "rain"] or play.pastimes.at_play(id):
+				or pose_.job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.ARRIVE, NeighbourPose.LEAVE, NeighbourPose.SIT] or record.phase in ["rowing", "arriving", "sleep", "rain", "to_boat", "rowing_home", "home"] or play.pastimes.at_play(id):
 			_came.erase(id)
 			continue
 		var at := play.band.where(it)

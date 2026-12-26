@@ -15,7 +15,7 @@ Be at the pier when it happens. Somebody rows a boat in and leaves it there. Wis
 
 ![Wisp hangs up a lantern](bay/ladder.webp)
 
-- **People** come to sit on the edge at dusk and go home when the last guests do: neighbours who live with you, guests who have eaten here, and others who pass by. Say hello with a right click. When it rains they stay at home.
+- **People** come to sit on the edge at dusk and go home when the last guests do: neighbours who come by, guests who have eaten here, and others who pass by. Say hello with a right click. When it rains they stay at home.
 - **The market boat** gets a place of its own by the pier, the one with the lemon on its board. From then on it comes in the morning even if you have no restaurant.
 - **Hot tea**: later on there's a stall on the beach in the evening. A right click gets you a cup of honey lemon tea, one each.
 - **What you've built comes first.** Lamp posts, boats and people keep out of your decks, walls and docks, and a ship always has room. Nothing here is solid.
@@ -50,7 +50,7 @@ Say hello to somebody on one of the [five islands](QUESTS.md) and they may come 
 | What counts | Points |
 |---|---|
 | The best restaurant | 1 a shell, and 1 each for 30, 120, 300 and 700 guests |
-| Neighbours who live here | 1 each |
+| Neighbours with a mat | 1 each |
 | Pieces built | 1 each at 25, 80, 200, 450, 900 and 1,500 |
 | Kinds of ships | 1 each |
 | Lens pieces | 1 each, and 3 for the lamp |

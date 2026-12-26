@@ -23,7 +23,8 @@ const LEFT_BEHIND := ["Off you go. I'll keep the place warm.", "Go on, I'll neve
 const AT_HOME := ["I was passing. It's an island, so that took some doing.", "I came to see how you're getting on. Up, by the look of it.",
 	"Don't tidy. I like to see a place in the middle of something.", "I tied up at your pier. I hope that side's for guests."]
 const ASHORE := ["I could get used to the sound of your floorboards.", "I'd sit down, but then I'd stay.", "You can hear the whole bay from here."]
-const A_ROOM := "If there were a bed to spare and a mat at the door, I might bring a suitcase next time."
+const A_MAT := "If there were a mat at your door I'd come by every day."
+const A_HOUSE := ["I'm building a house on %s. The roof used to be my boat.", "My house on %s is done. Come and knock."]
 const GOODBYE := ["I'd better go. The boat gets ideas when I leave it alone.", "Thank you for having me. You didn't know you were, but still.", "I'll come again. I know the way now."]
 const PRESENT := ["I brought you something. It was this or an oar.", "Here. It was in my pocket, and now it's in yours."]
 const FULL := "I brought you something, but your pack's as full as my boat. Ask me again."
@@ -125,10 +126,16 @@ func _set_out() -> void:
 
 
 func _thanks_reset() -> void:
+	neighbours.houses.meet(visit.who)
 	visit.thanked = {}
 	visit.turn = randi() % 64
 	_last = visit.who
 	_publish()
+
+
+## Out on the water or at somebody's place, so not at home.
+func away(who: String) -> bool:
+	return actor != null and actor.who == who or not visit.is_empty() and visit.who == who
 
 
 func _someone() -> String:
@@ -360,7 +367,8 @@ func _pick(lines: Array) -> String:
 func _about_home(p: Player) -> Array:
 	var lines := ASHORE.duplicate()
 	if neighbours.homes.size() < Neighbours.LIMIT:
-		lines.append(A_ROOM)
+		lines.append(A_MAT)
+	lines.append(A_HOUSE[int(neighbours.houses.done(visit.who))] % neighbours.houses.island(visit.who))
 	if p != null:
 		var mine: Dictionary = NeighbourWords.LINES[visit.who]
 		for piece: Base.Piece in neighbours.world.base.pieces.values():
