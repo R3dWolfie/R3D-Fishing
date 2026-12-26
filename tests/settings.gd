@@ -615,6 +615,18 @@ func _worlds() -> void:
 	SettingsPage.page = "Game"
 	var page: SettingsPage = menu._root.find_children("*", "SettingsPage", true, false)[0]
 	page._build()
+	# Whoever's work we use is named, with their whole licence.
+	var said := func() -> String: return "\n".join(page.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	var read: Array = []
+	for words: Array in [["MIT licence", "Permission is hereby granted"], ["Open Font License", "SIL OPEN FONT LICENSE"], ["BSD licence", "Carnegie Mellon University"], ["Many licences", "Jolt Physics"]]:
+		_press(page, "What we use from others")
+		_press(page, words[0])
+		read.append(words[1] in said.call())
+		_press(page, "Back")
+		await wait(0.05)
+		_press(page, "Back")
+		await wait(0.05)
+	check(read == [true, true, true, true], "credits: the engine, the letters, the dictionary, and what the engine is made with %s" % [read])
 	Settings.put("fov", 100.0)
 	Controls.bind("map", 0, "N")
 	_press(page, "Put everything back to normal")

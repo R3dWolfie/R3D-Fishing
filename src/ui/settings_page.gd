@@ -426,6 +426,7 @@ func _folders() -> void:
 	var row := _line("Folders", "Saves has your worlds, pack and these settings. Take a picture with %s, %s hides everything on screen first" % [Controls.key("photo"), Controls.key("hide")])
 	for f: Array in [["Saves", "user://"], ["Pictures", "user://photos"], ["Mods", Mods.folder]]:
 		row.add_child(_small(f[0], _open.bind(f[1]), (WIDE - 20) / 3.0))
+	_button_row("Credits", "What we use from others", _credits, UiKit.SEA, "The engine, the letters and a dictionary. Everything else is our own")
 	var all := _button_row("Every page", "Put everything back to normal", Callable(), Color("a08a78"), "Keys too. Worlds and packs stay as they are")
 	all.pressed.connect(func() -> void:
 		if all.text != "Really?":
@@ -434,6 +435,53 @@ func _folders() -> void:
 		for p: String in Settings.PAGES:
 			Settings.reset(p)
 		_build())
+
+
+## Who made what isn't ours, and what they ask for in return: that their words come along.
+func _credits() -> void:
+	_help("")
+	UiKit.clear(_list)
+	_button_row(AppName.NAME, "Back", _build, Color("8a6a5c"))
+	_words("The world, everybody in it, the sounds, the music and the voices are our own. These come from others:")
+	for c: Array in [
+			["Godot Engine", "MIT licence", Engine.get_license_text],
+			["Jersey 15, the letters", "Open Font License", _text_of.bind("res://assets/fonts/OFL.txt")],
+			["CMU Pronouncing Dictionary, for the singing", "BSD licence", _text_of.bind("res://assets/sing/CMUDICT.txt")],
+			["What Godot itself is made with", "Many licences", _engine_parts]]:
+		_line(c[0]).add_child(_small(c[1], _licence.bind(c[0], c[2]), WIDE * 0.6))
+
+
+func _licence(title: String, text: Callable) -> void:
+	UiKit.clear(_list)
+	_scroll.scroll_vertical = 0
+	_button_row(title, "Back", _credits, Color("8a6a5c"))
+	for part: String in (text.call() as String).split("\n\n", false):
+		_words(part.strip_edges(false), 18)
+
+
+func _words(text: String, size_ := 22) -> void:
+	var l := UiKit.label(text, size_, UiKit.INK, false)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size.y = 8
+	_list.add_child(l)
+
+
+func _text_of(path: String) -> String:
+	return FileAccess.get_file_as_string(path)
+
+
+func _engine_parts() -> String:
+	var out: PackedStringArray = []
+	for c: Dictionary in Engine.get_copyright_info():
+		var by: PackedStringArray = []
+		for part: Dictionary in c.parts:
+			by.append("%s\n%s" % ["\n".join(part.copyright), part.license])
+		out.append("%s\n%s" % [c.name, "\n".join(by)])
+	var all := Engine.get_license_info()
+	for title: String in all:
+		out.append("%s\n\n%s" % [title, all[title]])
+	return "\n\n".join(out)
 
 
 func _open(folder: String) -> void:
