@@ -69,6 +69,7 @@ var deck := DeckWalk.new()        # up and about in an open boat
 var _seat_next := -1
 var _deck_steps := 0.0
 var _overboard := 0.0             # jumped, and the host hasn't heard yet
+var _asked_to_eat := -100.0        # when we were told that somebody waits for this dish
 var _low := 0.0                   # sitting in a boat, our eyes are lower
 var _exit := Vector3.INF          # where to stand up from a seat that is not a piece
 var _ship_heading := 0.0
@@ -1264,8 +1265,12 @@ func eat_held() -> void:
 	var info: Dictionary = Items.LIST.get(held_item, {})
 	if not info.has("food"):
 		return
+	var guest := world.cafe.hands.waits_for(self, held_item)
 	if Save.food > 97.0 and not info.has("buff"):
 		angler.message.emit("You're full")
+	elif not guest.is_empty() and Clock.now > _asked_to_eat + 4.0:
+		_asked_to_eat = Clock.now                             # a click beside the guest or the sign had their dinner
+		angler.message.emit("%s is waiting for that. Once more to eat it yourself" % guest)
 	elif Save.eat(held_item):
 		swing()
 		Sfx.play("sip" if info.has("treat") and info.food < 5 else "eat", -4.0)       # a glass of juice

@@ -72,6 +72,14 @@ func _show_tray() -> void:
 	cafe._tray.rpc(Save.cafe_tray)
 
 
+## Who sits close by and waits for exactly this, or "".
+func waits_for(p: Player, item: String) -> String:
+	for v: Dictionary in cafe.visits.values():
+		if v.phase == "waiting" and v.dish == CafeMenu.key_of(item) and cafe.guests.head_of(v).distance_to(p.eye()) < 7.0:
+			return CafePeople.name_of(v.who)
+	return ""
+
+
 ## The plate in our paws, or the one on our tray, that is this dish.
 func _plate_for(p: Player, dish: String) -> String:
 	if p.held_item == CafeData.TRAY:

@@ -398,6 +398,9 @@ func _visit() -> void:
 	await _before(v)
 	check(me().hands.prompt.begins_with("LMB  Serve "), "the right plate (%s)" % me().hands.prompt)
 	var before := Save.count(meal)
+	Save.food = 20.0
+	me().eat_held()                                            # a click that missed them
+	check(Save.count(meal) == before and Save.food < 25.0, "a click beside them doesn't eat their dinner")
 	await tap("reel")
 	await wait(0.3)
 	check(v.phase == "eating" and Save.count(meal) == before - 1 and cafe.view._table.has(v.id), "set down in front of them")
