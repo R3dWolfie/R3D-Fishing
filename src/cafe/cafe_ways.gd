@@ -267,8 +267,8 @@ func _on_foot(goal: Base.Piece, out: Array) -> void:
 				var at := walk.stand(link[0])
 				if at.is_finite() and at.distance_squared_to(goal.pos) > far.distance_squared_to(goal.pos):
 					far = at
-	# Nobody appears inside a closed little room.
-	if far.distance_to(goal.pos) > 3.0 and todo.size() >= 24:
+	# Nobody appears inside a closed little room, or where something stands in the only doorway.
+	if far.distance_to(goal.pos) > 3.0 and todo.size() >= 24 and _walks(far, goal):
 		out.append({"kind": "foot", "dock": far, "land": far, "sea": far})
 
 

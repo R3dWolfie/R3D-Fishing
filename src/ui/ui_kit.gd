@@ -89,6 +89,7 @@ static func button(text: String, color := SEA) -> Button:
 
 static func field(text: String, hint := "") -> LineEdit:
 	var e := LineEdit.new()
+	e.context_menu_enabled = false                       # the engine's own grey one
 	e.text = text
 	e.placeholder_text = hint
 	e.custom_minimum_size.y = 46

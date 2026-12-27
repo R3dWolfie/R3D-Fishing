@@ -110,6 +110,7 @@ static func write(p: Panels) -> void:
 			p._show())
 		desk.add_child(other)
 	var field := TextEdit.new()
+	field.context_menu_enabled = false
 	field.text = _text
 	field.placeholder_text = "What do you want to tell them?"
 	field.position = Vector2(136, 86)
