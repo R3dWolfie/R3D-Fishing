@@ -813,7 +813,7 @@ func _other_player_state(peer: int, at: Vector3, yaw: float, pitch: float, flags
 func _see_player(p: Player, at: Vector3, yaw: float, pitch: float, flags: int, line: int, bobber: Vector3, hook: Vector3, tension: float, fishing_bait: int) -> void:
 	p.see_held((flags >> 8) & 255)
 	p.dive.read_bits(flags >> 24)
-	p.net_position = at
+	p.hear(at)
 	p.yaw = wrapf(yaw, -PI, PI)
 	p.pitch = clampf(pitch, -1.5, 1.5)
 	p.swimming = flags & 1

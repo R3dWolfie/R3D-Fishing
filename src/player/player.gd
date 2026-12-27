@@ -87,6 +87,9 @@ var last_hot := 0
 var _slot := "?"                 # the hotbar entry we last took up
 
 var net_position := Vector3.ZERO
+var _told := Vector3.INF           # the last word from a friend about where they are, as they said it
+var _told_pace := Vector3.ZERO     # how fast that makes them, evened out
+var _since_told := 0.0
 var last_heard := 0
 var net_race_ray := 0
 var _critter: Critter
@@ -1377,6 +1380,19 @@ func black_out(reason: String) -> void:
 	blacked_out.emit(reason)
 
 
+## A friend's own word about where they are.
+func hear(at: Vector3) -> void:
+	var gone := at - _told if _told.is_finite() else Vector3.INF
+	if gone.is_finite() and gone.length() < 3.0:
+		var pace := gone / clampf(_since_told, 0.03, 0.3)
+		_told_pace = _told_pace.lerp(pace, 0.4) if gone.length() > 0.004 else Vector3.ZERO
+	else:
+		_told_pace = Vector3.ZERO
+	_told = at
+	_since_told = 0.0
+	net_position = at
+
+
 func _process(delta: float) -> void:
 	var ship := boat()
 	if local:
@@ -1411,7 +1427,10 @@ func _process(delta: float) -> void:
 			global_position = _seat_drawn(ship)
 		else:
 			Ocean.bring(self)
-			global_position = global_position.lerp(net_position, 1.0 - exp(-14.0 * delta))
+			# Their word comes 20 times a second. They go on in between, or they'd move in little hops.
+			_since_told += delta
+			var ahead := _told_pace * minf(_since_told, 0.1) if riding == null and net_position.is_equal_approx(_told) else Vector3.ZERO
+			global_position = global_position.lerp(net_position + ahead, 1.0 - exp(-14.0 * delta))
 			if global_position.distance_to(net_position) > 12.0:
 				global_position = net_position
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-14.0 * delta))

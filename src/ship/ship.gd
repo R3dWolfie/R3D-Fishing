@@ -120,6 +120,15 @@ var motion := Vector3.ZERO
 var spin := 0.0
 var target := Vector3.ZERO
 var target_yaw := 0.0
+## Somebody else steers. Their word comes 20 times a second; in between the ship glides on, or
+## everybody aboard would see the sea in jerks.
+var heard := Vector3.INF           # host: where the one at the helm last said it is
+var heard_yaw := 0.0
+var _glide := Vector3.ZERO         # how fast it goes, evened out
+var _glide_spin := 0.0
+var _slip := Vector3.ZERO          # what we're still off by
+var _slip_yaw := 0.0
+var _since_heard := 0.0
 var diving := false
 var slung := {}                    # a Hazelnut in the ropes under a Coconut, see CocoCradle
 var tows: Ship                     # and the other way round: who hangs under us
@@ -435,6 +444,68 @@ func seat_pose(seat: int, render := false) -> Transform3D:
 		return pose
 	pose.origin += pose.basis * spec.seats[seat]
 	return pose
+
+
+const COASTS := 0.13               # seconds without a word before a ship stops where it is
+const BIG_SLIP := 2.5              # further off than this it's put there at once
+
+func hear_helm(at: Vector3, heading: float) -> void:
+	var fresh := not heard.is_finite()
+	heard = at
+	heard_yaw = heading
+	_since_heard = 0.0
+	_glide = motion if fresh else _glide.lerp(motion, 0.3)
+	_glide_spin = spin if fresh else lerpf(_glide_spin, spin, 0.3)
+	_slip = at - global_position
+	_slip_yaw = angle_difference(rotation.y, heading)
+	if _slip.length() > BIG_SLIP or absf(_slip_yaw) > 0.7:
+		global_position = at
+		rotation.y = heading
+		_slip = Vector3.ZERO
+		_slip_yaw = 0.0
+		reset_physics_interpolation()
+
+
+## The host's own picture of a ship a friend steers.
+func glide_on(delta: float) -> void:
+	if not heard.is_finite():
+		return
+	_since_heard += delta
+	var share := 1.0 - exp(-7.0 * delta)
+	var step := _slip * share
+	var turn := _slip_yaw * share
+	_slip -= step
+	_slip_yaw -= turn
+	if _since_heard < COASTS:
+		step += _glide * delta
+		turn -= _glide_spin * delta
+	global_position += step
+	rotation.y = wrapf(rotation.y + turn, -PI, PI)
+
+
+func forget_helm() -> void:
+	heard = Vector3.INF
+	_glide = Vector3.ZERO
+	_slip = Vector3.ZERO
+	_slip_yaw = 0.0
+
+
+## Everybody else: the place we were told moves on until the next word.
+func told(at: Vector3, heading: float) -> void:
+	target = at
+	target_yaw = heading
+	_since_heard = 0.0
+
+
+func follow(delta: float) -> void:
+	_since_heard += delta
+	if berth == Berth.FREE and _since_heard < COASTS:
+		_glide = _glide.lerp(motion, 0.25)
+		target += _glide * delta
+		target_yaw = wrapf(target_yaw - spin * delta, -PI, PI)
+	var share := 1.0 - exp(-13.0 * delta)
+	global_position = global_position.lerp(target, share)
+	rotation.y = lerp_angle(rotation.y, target_yaw, share)
 
 
 ## The hull as it's drawn this frame, with its lean, its nose up or down and the waves.

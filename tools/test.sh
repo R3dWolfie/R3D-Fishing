@@ -633,6 +633,24 @@ if [ "$name" = from_012 ] || [ "$name" = from_013 ] || [ "$name" = from_015 ] ||
 	if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/log" || ! grep -q '^RESULT ok' "$tmp/log"; then exit 1; fi
 	exit 0
 fi
+if [ "$name" = even ]; then
+	# Does everything move evenly on a friend's screen? A host and a guest (use the co-op lock).
+	run_even() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-160} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . res://tests/even.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0
+	run_even host & host=$!
+	run_even guest || bad=1
+	wait "$host" || bad=1
+	for role in host guest; do
+		echo "== even, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = shiplooks ]; then
 	run_looks() {
 		role=$1; shift

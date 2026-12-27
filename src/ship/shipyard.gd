@@ -977,12 +977,14 @@ func _physics_process(delta: float) -> void:
 				_sail.rpc_id(1, ship.id, ship.lease, ship.sent, ship.global_position, ship.rotation.y, bump)
 		elif not host:
 			ship.ride_along()                # the waves are ours, only the way is sent
-			var from := ship.global_position
-			ship.global_position = from.lerp(ship.target, 1.0 - exp(-13.0 * delta))
-			ship.rotation.y = lerp_angle(ship.rotation.y, ship.target_yaw, 1.0 - exp(-13.0 * delta))
+			ship.follow(delta)
 			if ship.berth == Ship.Berth.BUILDING:
 				ship.build_left = maxf(0.0, ship.build_left - delta)
 		if host:
+			if ship.berth == Ship.Berth.FREE and ship.crew[0] != 0 and not i_drive:
+				ship.glide_on(delta)
+			else:
+				ship.forget_helm()
 			_host_tick(ship, delta, i_drive, send)
 		if not CocoHull.afloat.is_empty() and (i_drive or host and ship.crew[0] == 0):
 			CocoAside.shove(ship, delta)
@@ -1010,6 +1012,7 @@ func _host_tick(ship: Ship, delta: float, i_drive: bool, send: bool) -> void:
 				ship.pedalling.erase(peer)
 	if ship.berth == Ship.Berth.FREE:
 		if ship.crew[0] == 0 or not i_drive and _time - ship.last_pilot > 0.53:
+			ship.forget_helm()
 			if ship.crew[0] != 0 or not company.lead(ship, delta):
 				ship.float_idle(delta)
 		elif send:
@@ -1067,27 +1070,28 @@ func _sail(id: int, lease: int, seq: int, to: Vector3, yaw: float, bump: bool) -
 	var elapsed := clampf(waited, SEND_EVERY, 0.4)
 	ship.last_motion = _time
 	ship.accepted = seq
-	var from := ship.global_position
+	# From where they last said, not from where it has glided to since.
+	var from := ship.heard if ship.heard.is_finite() else ship.global_position
+	var from_yaw := ship.heard_yaw if ship.heard.is_finite() else ship.rotation.y
 	if not to.is_finite() or not is_finite(yaw) or absf(yaw) > PI + 0.02 or not _in_map(to, ship.kind):
-		_correct.rpc_id(peer, id, lease, seq, from, ship.rotation.y)
+		_correct.rpc_id(peer, id, lease, seq, from, from_yaw)
 		return
 	var step := to - from
 	var horizontal := Vector2(step.x, step.z)
-	var turn := angle_difference(ship.rotation.y, yaw)
+	var turn := angle_difference(from_yaw, yaw)
 	if not _honest(ship, horizontal.length(), absf(step.y), absf(turn), waited):
 		ship.last_pilot = _time
-		_correct.rpc_id(peer, id, lease, seq, from, ship.rotation.y)
+		_correct.rpc_id(peer, id, lease, seq, from, from_yaw)
 		return
 	var target := ship.limits(to, true)
 	var arrived := ship.sweep(from, target - from)
-	ship.global_position = arrived
-	ship.rotation.y = yaw
 	ship.motion = ((arrived - from) / elapsed).limit_length(ship.speed_limit() + 1.0)
 	ship.spin = -turn / elapsed
 	ship.last_pilot = _time
+	ship.hear_helm(arrived, yaw)
 	var blocked := arrived.distance_squared_to(to) > 0.0064
 	if blocked:
-		_correct.rpc_id(peer, id, lease, seq, arrived, ship.rotation.y)
+		_correct.rpc_id(peer, id, lease, seq, arrived, yaw)
 	if (blocked or bump) and not ship.scuffed:
 		_scuff(ship)
 
@@ -1148,8 +1152,7 @@ func _positions(group: Array) -> void:
 		var ship: Ship = ships.get(entry[0])
 		if ship == null or ship.lease != entry[1]:
 			continue
-		ship.target = entry[2]
-		ship.target_yaw = entry[3]
+		ship.told(entry[2], entry[3])
 		if ship.crew[0] != Net.my_id() or ship.berth != Ship.Berth.FREE:
 			ship.motion = entry[4]
 			ship.spin = entry[5]
@@ -1210,6 +1213,7 @@ func _snap(ship: Ship, at: Vector3, yaw: float) -> void:
 	ship.target_yaw = yaw
 	ship.motion = Vector3.ZERO
 	ship.spin = 0.0
+	ship.forget_helm()
 	ship.reset_physics_interpolation()
 
 
