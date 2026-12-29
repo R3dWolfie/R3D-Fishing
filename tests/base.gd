@@ -126,7 +126,7 @@ func _gather() -> void:
 		face(at)
 		return not world.harvest.is_there(ore), 14.0)
 	press("reel", false)
-	check(broke and Save.count("copper_ore") == 3, "dug copper under water at %.0f m, air left %.0f" % [-at.y, me().oxygen])
+	check(broke and Save.count("copper_ore") == 4, "dug copper under water at %.0f m, air left %.0f" % [-at.y, me().oxygen])
 	world.harvest.skip(2000.0)
 	check(world.harvest.is_there(tree) and world.harvest.is_there(ore), "it all grows back")
 

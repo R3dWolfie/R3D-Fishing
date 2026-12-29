@@ -6,11 +6,12 @@ extends Node3D
 signal got(items: Dictionary)          # this player
 
 ## tool "" means picked up by hand. `again` is seconds until it grows back.
+## One heap of sand and one copper rock are what a room under water takes.
 const KINDS := {
 	"palm": {"name": "Palm", "tool": "axe", "hp": 5, "gives": {"wood": 4, "coconut": 1, "sapling_palm": 1}, "again": 600.0, "reach": 3.5, "tall": 1.2, "range": 260.0},
 	"pine": {"name": "Pine", "tool": "axe", "hp": 8, "gives": {"wood": 8, "sapling_pine": 1}, "again": 700.0, "reach": 3.5, "tall": 1.2, "range": 420.0},
 	"boulder": {"name": "Boulder", "tool": "pick", "hp": 5, "gives": {"stone": 6}, "again": 600.0, "reach": 3.5, "tall": 0.5, "range": 130.0},
-	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 3}, "again": 600.0, "reach": 3.5, "tall": 0.4, "range": 75.0},
+	"copper": {"name": "Copper", "tool": "pick", "hp": 4, "gives": {"copper_ore": 4}, "again": 600.0, "reach": 3.5, "tall": 0.4, "range": 75.0},
 	"scrap": {"name": "Ship scrap", "tool": "pick", "hp": 4, "gives": {"scrap": 2}, "again": 900.0, "reach": 3.5, "tall": 0.3, "range": 75.0},
 	"crystal": {"name": "Crystal", "tool": "pick", "hp": 5, "gives": {"crystal": 2}, "again": 900.0, "reach": 3.5, "tall": 0.5, "range": 90.0},
 	"glowcap": {"name": "Glowcaps", "tool": "", "hp": 1, "gives": {"glowcap": 2}, "again": 300.0, "reach": 3.0, "tall": 0.2, "range": 80.0},
@@ -28,7 +29,7 @@ const KINDS := {
 	DeepData.STONE: DeepData.STONES,
 	DeepData.PEARL_NODE: DeepData.SHELL,
 	SeaCrops.WILD_BARLEY: SeaCrops.WILD,
-	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 2}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
+	"sandpile": {"name": "Sand", "tool": "", "hp": 1, "gives": {"sand": 6}, "again": 240.0, "reach": 3.0, "tall": 0.2, "range": 60.0},
 }
 
 ## These lie on the ground, so they lean with it. Trees and flowers grow straight up.
