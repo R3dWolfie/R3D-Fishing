@@ -97,6 +97,8 @@ A new setting is one line in `ROWS` in `src/settings.gd`, read with `Settings.no
 1. Pick up wood, stones and grass. E: make an axe and a pickaxe, and a workbench.
 2. Take the workbench in your paw and right click to put it down. It turns wood into planks.
    Every piece is a thing in your pack: a click makes one, Shift and a click ten. Hold the right button and walk to lay a floor. Hold the left button on anything you built and it's in your pack again, and there a right click turns it back into planks. A hammer takes things down twice as fast.
+   **Plan first, if you like:** with the hammer and nothing chosen, **R** opens the blueprint, your home from above. Draw floors, rooms, walls and
+   roofs, and the plan stands in the world in blue. Look at a ghost and click to build it. `docs/BLUEPRINT.md`
 3. Kiln (stone): copper and glass. Buy the Saw bench idea at the shop to make one and get three planks from every log.
 4. Planters grow food, and a campfire cooks it. Water crops from a rain barrel or make fresh water with a sun still, which leaves sea salt too.
    With **Kitchen craft**, [cook by hand and share a table](docs/COOKING.md). With **Baking**, [grow wheat and bake bread, cakes and pies](docs/COOKING.md#baking).

@@ -79,6 +79,8 @@ func run(aimed: Base.Piece) -> void:
 	if kind == "power_cable":
 		_cable(aimed)
 		return
+	if kind.is_empty() and player.held == "hammer" and player.world.blueprint.hands(self, aimed):
+		return
 	if Controls.tapped("take_down"):
 		if target == 0:
 			player.hands._say("Look at the piece you want gone")

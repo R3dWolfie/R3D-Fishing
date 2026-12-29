@@ -61,6 +61,7 @@ const FIELDS := ["cafe_paid", "cafe_served", "cafe_tray"]
 const REACH := 16.0                 # how far from its sign a restaurant goes
 const HIGH := 6.0                   # and up or down
 const ROOMY := 7.5                  # where no wall ends it, guests sit up to here from the sign, until somebody paints it
+const HALL := 18.0                  # the far corner of a walled room may be this far from its sign
 const FLOOR := 1.3                  # this far over or under a square still counts as on it
 const TILES := 160                  # squares somebody can paint
 const BY_DOOR := 4.5                # a sign this near a door may stand for the room behind it

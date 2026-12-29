@@ -319,7 +319,7 @@ func _physics_process(delta: float) -> void:
 	if player.building():
 		if builder.kind != ZipLines.KIND or not player.world.outings.zips.build(self, piece):
 			builder.run(piece)
-		if builder.kind or tree:
+		if builder.kind or tree or player.world.blueprint.busy:
 			if piece == null:
 				_beside_building()
 			return
@@ -427,7 +427,7 @@ func _held_keys() -> String:
 		"hammer":
 			if DeckHands.keys(builder.kind):
 				return DeckHands.keys(builder.kind)
-			return "RMB  Pieces    X  Take away" if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind in ["power_cable", TidyData.LINE] else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
+			return "RMB  Pieces    R  Blueprint    X  %s" % ("Leave it out" if player.world.blueprint.busy else "Take away") if builder.kind.is_empty() else ("LMB  Both ends    RMB  Pieces    X  Let go" if builder.kind in ["power_cable", TidyData.LINE] else "LMB  Place    R  Turn    RMB  Pieces    X  Take away")
 		"bucket":
 			if Controls.block():
 				return "" if player.swimming else "LMB  Add    RMB  Shapes    R  Turn    X  Scoop"          # turning it four times flips it

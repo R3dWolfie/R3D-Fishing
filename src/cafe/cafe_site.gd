@@ -118,7 +118,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 
 ## Every bit of floor one can walk to from there without a door: all of it between four walls, else what's near the sign.
 static func _spread(base: Base, rooms: NeighbourRoom, start: Vector3i, at: Vector3) -> Dictionary:
-	var room := _flood(base, rooms, start, at, CafeData.REACH - 1.5)
+	var room := _flood(base, rooms, start, at, CafeData.HALL)
 	return room if not room.is_empty() else _flood(base, rooms, start, at, CafeData.ROOMY)
 
 

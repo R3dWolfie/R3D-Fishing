@@ -1,27 +1,14 @@
 class_name CafePlan
-extends Control
+extends FromAbove
 ## The restaurant from straight above, without its roof: click a square of floor and guests may sit
 ## there, click it again and it's yours. Opened with R at the sign.
 
 const KIND := "cafe_plan"
-const WIDE := 832.0
-const TALL := 372.0
-const CLOSE := 9.0                    # metres from top to bottom, all the way in
-const FAR := 38.0
-const HEAD := 2.2                     # the eye is this far over the floor. What's above it isn't drawn
 const YES := Color("ffd66b")
-const INK := Color("3a2f4a")
 
 var cafe: Cafe
 var id := 0
-var level := 0
-var middle := Vector2.ZERO
-var tall := 19.0                      # metres from top to bottom now
-var _cam := Camera3D.new()
-var _view := SubViewport.new()
 var _painting := 0                    # 1 adds squares, -1 takes them away
-var _pulling := false
-var _over := Vector3i(0, 99, 0)
 var _mine := {}                       # what we painted, until the host has it too
 var _unsent := false
 var _since := 0.0                     # since we last sent it
@@ -36,13 +23,10 @@ static func fill(panels: Panels) -> void:
 		return
 	var col := panels._window("Where guests may sit")
 	var plan := CafePlan.new()
+	plan.world = panels.world
 	plan.cafe = cafe_
 	plan.id = panels.id
-	plan.level = CafeSite.square(sign_.pos).y
-	plan.middle = Vector2(sign_.pos.x, sign_.pos.z)
-	plan.custom_minimum_size = Vector2(WIDE, TALL)
-	plan.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(plan)
+	plan.open_in(col, sign_.pos, 832.0, 372.0)
 	var row := UiKit.row(col)
 	plan._count = UiKit.label("", 24, UiKit.INK, false)
 	plan._count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -55,42 +39,14 @@ static func fill(panels: Panels) -> void:
 	panels._tell("Click squares to add them or take them away. Wheel: closer. Right button: move the picture")
 
 
-func _ready() -> void:
-	clip_contents = true
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_view.size = Vector2i(int(WIDE), int(TALL)) / 2 if Settings.now.pixels > 0 else Vector2i(int(WIDE), int(TALL))
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_view.audio_listener_enable_3d = false
-	_view.world_3d = cafe.get_viewport().find_world_3d()
-	add_child(_view)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("6fb7bd")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("fff6ea")
-	env.ambient_light_energy = 0.75
-	var own := cafe.world.me.camera
-	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_cam.environment = env
-	_cam.cull_mask = own.cull_mask & ~RodModel.HELD_LAYER
-	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_cam.near = 0.02
-	_cam.far = 14.0
-	_view.add_child(_cam)
-	_cam.make_current()
-	_place()
-
-
-func _place() -> void:
-	_cam.size = tall
-	_cam.look_at_from_position(Vector3(middle.x, Pieces.level_y(level) + HEAD, middle.y), Vector3(middle.x, Pieces.level_y(level), middle.y), Vector3.FORWARD)
-
-
-func climb(by: int) -> void:
+func _may(storey: int) -> bool:
 	var at := cafe.sign_at(id)
-	if at.is_finite() and absf(Pieces.level_y(level + by) - at.y) <= CafeData.HIGH:
-		level += by
-		_place()
+	return at.is_finite() and absf(Pieces.level_y(storey) - at.y) <= CafeData.HIGH
+
+
+func _hold(at: Vector2) -> Vector2:
+	var s := cafe.sign_at(id)
+	return at.clamp(Vector2(s.x, s.z) - Vector2.ONE * CafeData.REACH, Vector2(s.x, s.z) + Vector2.ONE * CafeData.REACH) if s.is_finite() else at
 
 
 func start_over() -> void:
@@ -120,31 +76,17 @@ func _exit_tree() -> void:
 		cafe.ask(id, "tiles", {"cells": _mine.keys()})
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		match event.button_index:
-			MOUSE_BUTTON_LEFT:
-				_painting = 0
-				if event.pressed:
-					_painting = -1 if _cells().has(cell_under(event.position)) else 1
-					_brush(cell_under(event.position))
-			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
-				_pulling = event.pressed
-			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-				if event.pressed:
-					tall = clampf(tall * (0.88 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14), CLOSE, FAR)
-					_place()
-		accept_event()
-	elif event is InputEventMouseMotion:
-		_over = cell_under(event.position)
-		if _painting != 0:
-			_brush(_over)
-		elif _pulling:
-			var at := cafe.sign_at(id)
-			middle -= event.relative * tall / size.y
-			middle = middle.clamp(Vector2(at.x, at.z) - Vector2.ONE * CafeData.REACH, Vector2(at.x, at.z) + Vector2.ONE * CafeData.REACH)
-			_place()
-		accept_event()
+func _press(at: Vector2) -> void:
+	_painting = -1 if _cells().has(cell_under(at)) else 1
+	_brush(cell_under(at))
+
+
+func _drag(at: Vector2) -> void:
+	_brush(cell_under(at))
+
+
+func _let_go() -> void:
+	_painting = 0
 
 
 func _brush(c: Vector3i) -> void:
@@ -177,7 +119,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_texture_rect(_view.get_texture(), Rect2(Vector2.ZERO, size), false)
+	super()
 	var cells := _cells()
 	var one := Pieces.CELL * size.y / tall
 	var half := Vector2.ONE * one * 0.5
@@ -195,8 +137,8 @@ func _draw() -> void:
 				var along := Vector2(dir.y, dir.x) * one * 0.5
 				draw_line(a - along, a + along, INK, 6.0)
 				draw_line(a - along, a + along, YES, 3.0)
-	if _over.y == level:
-		draw_rect(Rect2(to_screen(_over.x * 3.0, _over.z * 3.0) - half, Vector2.ONE * one).grow(-2.0), Color(1, 1, 1, 0.8), false, 2.0)
+	if over.x >= 0.0:
+		draw_rect(square_rect(cell_under(over)).grow(-2.0), Color(1, 1, 1, 0.8), false, 2.0)
 	var s := cafe.site(id)
 	if s != null:
 		for row: Dictionary in s.places:

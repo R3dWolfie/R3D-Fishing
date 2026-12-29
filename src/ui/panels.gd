@@ -42,7 +42,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, Blueprint.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -244,6 +244,7 @@ func _show() -> void:
 		"kite": KitePage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
 		CafePlan.KIND: CafePlan.fill(self)                  # where guests may sit, from above
+		Blueprint.KIND: BlueprintPage.fill(self)            # a home on paper
 		OwnPage.KIND: OwnPage.fill(self)
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
 		OwnPlantPage.KIND: OwnPlantPage.fill(self)

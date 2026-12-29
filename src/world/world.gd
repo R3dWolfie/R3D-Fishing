@@ -53,6 +53,7 @@ var festivals := Festivals.new()
 var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
+var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
 var trade := Trade.new()          # goods, a label of your own, and who orders them
 var play := Play.new()                 # music, kites and skipping stones
@@ -162,6 +163,9 @@ func _ready() -> void:
 	cafe.name = "Cafe"
 	cafe.world = self
 	add_child(cafe)
+	blueprint.name = "Blueprint"
+	blueprint.world = self
+	add_child(blueprint)
 	scoop.world = self
 	add_child(scoop)
 	trade.world = self
@@ -236,6 +240,7 @@ func _on_started() -> void:
 	harvest.reset()
 	beds.reset()
 	goal.reset()
+	blueprint.load_state({})
 	Ideas.bought.clear()
 	_old_ideas = false
 	sealife.set_gone([])
@@ -387,6 +392,7 @@ func _on_ended(_reason: String) -> void:
 	harvest.reset()
 	beds.reset()
 	goal.reset()
+	blueprint.load_state({})
 	Ideas.bought.clear()
 	Clock.now = Clock.DAY * 0.08
 	menu_camera.make_current()
@@ -482,6 +488,7 @@ func save_world() -> bool:
 		return false
 	var state := {"version": SAVE_VERSION, "garden_recipes": true, "fish_ids": FishDB.ids(), "now": Clock.now, "day_length": Clock.DAY, "pieces": base.save_state(), "gone": harvest.save_state(), "goal": goal.save_state(), "ideas": Ideas.bought.keys(), "old_ideas": _old_ideas, "walnuts": shipyard.save_state(), "isles": isles.save()}
 	state["animals"] = base.animals.save()
+	state["blueprint"] = blueprint.save_state()
 	state["pets"] = pets.save()
 	state["kitchen_receipts"] = base.kitchen.journal
 	state["own_dishes"] = base.kitchen.own.save_state()
@@ -553,6 +560,7 @@ func load_world() -> void:
 			shipyard.load_state(data.get("walnuts", []))
 			harvest.load_state(data.gone)
 			goal.load_state(data.goal)
+			blueprint.load_state(data.get("blueprint"))
 			together.load_state(data.get("together", {}))
 			cafe.load_state(data.get("cafe", {}))
 			play.load_state(data.get("play", {}))
@@ -860,6 +868,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		festivals.send_to(peer)
 		harvest.send_to(peer)
 		goal.send_to(peer)
+		blueprint.send_to(peer)
 		shoal.send_all_to(peer)
 		beds.send_all_to(peer)
 		_gone_animals.rpc_id(peer, sealife.gone_today())

@@ -2375,6 +2375,7 @@ func _add(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 	_refresh_around(pieces[id])
 	if loud and world != null and world.hosting:
 		world.neighbours.built(pieces[id])
+		world.blueprint.built(pieces[id])
 	if loud:
 		Sfx.play_at("build", pieces[id].at(), 2.0, randf_range(0.9, 1.1), 45.0)
 	if loud and DeckData.PIECES.has(kind):
