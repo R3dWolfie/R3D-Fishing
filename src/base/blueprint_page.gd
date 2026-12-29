@@ -225,6 +225,13 @@ func _draw() -> void:
 		var at := to_screen(0, (z + 0.5) * Pieces.CELL).y
 		draw_line(Vector2(0, at), Vector2(size.x, at), Color(LINE, 0.13), 1.0)
 	var marks := world.blueprint.marks
+	for key: Vector4i in marks:           # a hint of the storeys over and under this one
+		var kind: String = marks[key][0]
+		if key.w < 2 and kind != "roof" and absi(key.y - level) == 1:
+			if kind == ReefHome.DOME:
+				draw_arc(square_rect(Blueprint.cell_of(key)).get_center(), one * 1.46, 0, TAU, 32, Color(LINE, 0.28), 1.0)
+			else:
+				draw_rect(square_rect(Blueprint.cell_of(key)).grow(-one * 0.08), Color(LINE, 0.28), false, 1.0)
 	for pass_ in 2:                       # floors and rooms first, walls on top of them
 		for key: Vector4i in marks:
 			var kind: String = marks[key][0]
