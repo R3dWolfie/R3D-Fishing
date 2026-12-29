@@ -24,6 +24,7 @@ var places: Array[Dictionary] = []
 var comforts := {}
 var under := false                # in a room under the water
 var layout := -1
+var painted: Array = []           # the squares it was worked out for
 
 
 func setup(b: Base, r: NeighbourRoom, w: NeighbourWalk, p: Base.Piece) -> void:
@@ -65,6 +66,115 @@ static func owner_of(at: Vector3, signs: Array) -> int:
 	return id
 
 
+# ------------------------------------------------------------------ where it ends
+
+## The squares guests may sit on, cell -> true. It's the place the sign stands in: a wall, a door or
+## the glass of a dome ends it, on the same floor. Painted ones (CafePlan) take its place.
+static func area_of(base: Base, rooms: NeighbourRoom, at: Vector3) -> Dictionary:
+	rooms.index()
+	var cells := _spread(base, rooms, square(at), at)
+	if _any_table(rooms, cells):
+		return cells
+	# Nothing to sit at out here: the sign by a door is for the room behind it.
+	var doors: Array = []
+	for c: Vector3i in cells:
+		for d in 4:
+			var p := rooms.edge(c, d)
+			if p == null or not p.kind in NeighbourRoom.DOORS and p.kind != ReefHome.DOOR:
+				continue
+			var gap := _flat(Pieces.center(c) + Vector3(Pieces.DIRS[d]) * 1.5, at)
+			if gap < CafeData.BY_DOOR and not cells.has(c + Pieces.DIRS[d]):
+				doors.append([gap, c + Pieces.DIRS[d]])
+	doors.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for door: Array in doors:
+		var inside := _spread(base, rooms, door[1], at)
+		if _any_table(rooms, inside):
+			return inside
+	return cells
+
+
+## The square something stands on. Out on the sand that's the storey nearest to it, over or under.
+static func square(at: Vector3) -> Vector3i:
+	var c := NeighbourRoom.cell_at(at)
+	return c if absf(Pieces.level_y(c.y) - at.y) <= absf(Pieces.level_y(c.y + 1) - at.y) else c + Vector3i.UP
+
+
+static func holds(cells: Dictionary, at: Vector3) -> bool:
+	var c := NeighbourRoom.cell_at(at)
+	for up: int in [0, -1, 1]:
+		if cells.has(c + Vector3i(0, up, 0)) and absf(Pieces.level_y(c.y + up) - at.y) < CafeData.FLOOR:
+			return true
+	return false
+
+
+## As far as somebody can paint.
+static func paintable(c: Vector3i, at: Vector3) -> bool:
+	return _flat(Pieces.center(c), at) < CafeData.REACH - 1.5 and absf(Pieces.level_y(c.y) - at.y) < CafeData.HIGH
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Every bit of floor one can walk to from there without a door: all of it between four walls, else what's near the sign.
+static func _spread(base: Base, rooms: NeighbourRoom, start: Vector3i, at: Vector3) -> Dictionary:
+	var room := _flood(base, rooms, start, at, CafeData.REACH - 1.5)
+	return room if not room.is_empty() else _flood(base, rooms, start, at, CafeData.ROOMY)
+
+
+static func _flood(base: Base, rooms: NeighbourRoom, start: Vector3i, at: Vector3, far: float) -> Dictionary:
+	var cells := {start: true}
+	var todo: Array[Vector3i] = [start]
+	var i := 0
+	while i < todo.size():
+		var c := todo[i]
+		i += 1
+		for d in 4:
+			var side := c + Pieces.DIRS[d]
+			if cells.has(side) or walled(base, rooms, c, d):
+				continue
+			if _stands(base, side) and _flat(Pieces.center(side), at) < far:
+				cells[side] = true
+				todo.append(side)
+			elif far > CafeData.ROOMY:
+				return {}                  # it goes on without a wall: not a room
+	return cells
+
+
+## Is there something to stand on in that cell: a floor, or dry ground that isn't quite level?
+static func _stands(base: Base, c: Vector3i) -> bool:
+	if base.is_room(c) or Pieces.role(base.kind_in(Base.key(c, 0))) in ["floor", "hatch"]:
+		return true
+	var at := Pieces.center(c)
+	var y := base.world.ground_at(at + Vector3.UP * CafeData.FLOOR)
+	return absf(y - at.y) < CafeData.FLOOR and not base.is_wet(Vector3(at.x, y + 0.18, at.z))
+
+
+## Does the place end at this side of the cell?
+static func walled(base: Base, rooms: NeighbourRoom, c: Vector3i, d: int) -> bool:
+	var side := c + Pieces.DIRS[d]
+	var p := rooms.edge(c, d)
+	if p != null and (rooms.mostly_wall(p.kind) or p.kind == ReefHome.DOOR):
+		return true
+	if base.is_room(c) != base.is_room(side) or base.is_dug(c) != base.is_dug(side):
+		return true
+	return ReefRooms.kind_at(base, c) != ReefRooms.kind_at(base, side) and ReefHome.DOME in [ReefRooms.kind_at(base, c), ReefRooms.kind_at(base, side)]
+
+
+static func _any_table(rooms: NeighbourRoom, cells: Dictionary) -> bool:
+	for c: Vector3i in cells:
+		for up: int in [0, -1, 1]:
+			for p: Base.Piece in rooms.free.get(c + Vector3i(0, up, 0), []):
+				if is_table(p) and holds(cells, p.pos):
+					return true
+	return false
+
+
+## Tables and seats: where guests may end up.
+static func for_guests(p: Base.Piece) -> bool:
+	return is_table(p) or Pieces.LIST[p.kind].has("seat")
+
+
 static func is_table(p: Base.Piece) -> bool:
 	var info: Dictionary = Pieces.LIST[p.kind]
 	if info.slot != "free" or info.get("small", false) or info.get("flat", false) or info.get("wall_prop", false) or info.get("station", false):
@@ -94,7 +204,7 @@ func look() -> void:
 			for z in range(-wide, wide + 1):
 				var c := middle + Vector3i(x, y, z)
 				for p: Base.Piece in rooms.free.get(c, []):
-					if owner_of(p.pos, signs) == sign_piece.id:
+					if (base.world.cafe.holder(p.pos) if for_guests(p) else owner_of(p.pos, signs)) == sign_piece.id:
 						_take_in(p, seats)
 				for slot in 2:
 					var deck := base.piece_in(Base.key(c, slot))

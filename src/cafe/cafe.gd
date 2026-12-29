@@ -44,6 +44,7 @@ var earned := {}
 var away: Array = []
 
 var _sites := {}
+var _areas := {}                       # sign -> [when, CafeSite.area_of]
 var _tick := 0.0
 var _serial := 0
 var _asked := {}
@@ -178,10 +179,37 @@ func site(id: int) -> CafeSite:
 		s = CafeSite.new()
 		s.setup(world.base, world.neighbours.rooms, world.neighbours.walk, p)
 		_sites[id] = s
-	if s.layout != world.neighbours._layout:
+	if s.layout != world.neighbours._layout or s.painted != places.get(id, {}).get("tiles", []):
+		s.painted = places.get(id, {}).get("tiles", []).duplicate()
 		s.look()
 		s.layout = world.neighbours._layout
 	return s
+
+
+## The squares where guests of this restaurant may sit, cell -> true: painted ones, or CafeSite.area_of.
+func area(sign_: Base.Piece) -> Dictionary:
+	var tiles: Array = places.get(sign_.id, {}).get("tiles", [])
+	var key := [world.neighbours._layout, tiles.hash(), sign_.pos]
+	var row: Array = _areas.get(sign_.id, [])
+	if row.is_empty() or row[0] != key:
+		var cells := {}
+		for c: Vector3i in tiles:
+			cells[c] = true
+		row = [key, cells if not cells.is_empty() else CafeSite.area_of(world.base, world.neighbours.rooms, sign_.pos)]
+		_areas[sign_.id] = row
+	return row[1]
+
+
+## The restaurant whose guests may sit here: of all signs that count for this spot the nearest one, 0 for none.
+func holder(at: Vector3) -> int:
+	var best := INF
+	var id := 0
+	for s: Base.Piece in world.neighbours.rooms.kinds.get(CafeData.SIGN, []):
+		var gap := s.pos.distance_squared_to(at)
+		if gap < best and CafeSite.holds(area(s), at):
+			best = gap
+			id = s.id
+	return id
 
 
 ## The restaurant a board, pass, stove or table belongs to, 0 for none.
@@ -193,7 +221,7 @@ func place_of(p: Base.Piece) -> int:
 	if p.id < 0:
 		var ship := afloat.ship_of(p.id)
 		return CocoThings.number(ship.id, ship.cabin.sign_id) if ship != null and ship.cabin.sign_id > 0 else 0
-	return CafeSite.owner_of(p.pos, signs())
+	return holder(p.pos) if CafeSite.for_guests(p) and not signs().is_empty() else CafeSite.owner_of(p.pos, signs())
 
 
 func of_place(id: int) -> Array:
@@ -215,7 +243,7 @@ static func called(rec: Dictionary) -> String:
 
 static func fresh() -> Dictionary:
 	return {"name": "", "open": false, "owner": "", "owner_name": "", "menu": [], "hearts": 0.0, "served": 0,
-		"share": {}, "book": {}, "staff": {}, "today": day_sheet(), "last": {}, "recent": [], "returns": {}, "shut": "", "wait": 4.0, "wanted": [], "debt": {}, "sea": {}}
+		"share": {}, "book": {}, "staff": {}, "today": day_sheet(), "last": {}, "recent": [], "returns": {}, "shut": "", "wait": 4.0, "wanted": [], "debt": {}, "sea": {}, "tiles": []}
 
 
 static func day_sheet() -> Dictionary:
@@ -336,7 +364,7 @@ func send_to(peer: int) -> void:
 func public(id: int) -> Dictionary:
 	var rec: Dictionary = places[id]
 	var out := {}
-	for key: String in ["name", "open", "owner", "owner_name", "menu", "hearts", "served", "share", "book", "today", "last", "shut", "returns", "staff", "wanted", "debt", "sea"]:
+	for key: String in ["name", "open", "owner", "owner_name", "menu", "hearts", "served", "share", "book", "today", "last", "shut", "returns", "staff", "wanted", "debt", "sea", "tiles"]:
 		out[key] = rec[key]
 	return out
 
@@ -434,6 +462,7 @@ func _mind_signs() -> void:
 			var rec: Dictionary = away.pop_back() if not away.is_empty() else fresh()
 			rec.open = false
 			rec.today = day_sheet() if int(rec.today.get("day", 0)) != Clock.day() else rec.today
+			rec.merge({"tiles": []})
 			places[id] = rec
 			tell(id)
 	for id: int in places.keys():
@@ -670,7 +699,7 @@ func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> Str
 	if rec.is_empty() or s == null:
 		return "That restaurant is gone"
 	match what:
-		"open", "close", "name", "start":
+		"open", "close", "name", "start", "tiles":
 			if not _by(who, s.out(s.sign_piece.pos + Vector3.UP * 1.3)):
 				return "Come closer to the sign"
 			return _at_sign(peer, id, rec, s, what, data)
@@ -759,6 +788,22 @@ func _owner_here(rec: Dictionary) -> bool:
 	return false
 
 
+## The squares for guests, painted from above. An empty list: the room the sign stands in.
+func _paint(id: int, rec: Dictionary, s: CafeSite, cells: Variant) -> String:
+	if id < 0 or cells is not Array or cells.size() > CafeData.TILES:
+		return ""
+	var at := s.sign_piece.pos
+	var tiles: Array = []
+	for c: Variant in cells:
+		if c is not Vector3i or not CafeSite.paintable(c, at):
+			return "That's too far from the sign"
+		if not tiles.has(c):
+			tiles.append(c)
+	rec["tiles"] = tiles
+	tell(id)
+	return ""
+
+
 func _at_sign(peer: int, id: int, rec: Dictionary, s: CafeSite, what: String, data: Dictionary) -> String:
 	match what:
 		"name":
@@ -793,6 +838,8 @@ func _at_sign(peer: int, id: int, rec: Dictionary, s: CafeSite, what: String, da
 			_opened.rpc(id, true)
 			if int(rec.served) == 0:
 				_tell_near(s.out(s.sign_piece.pos), "You're open. Somebody is rowing over" if not afloat.under_way(id) else CafeAfloat.SAIL_WORDS)
+		"tiles":
+			return _paint(id, rec, s, data.get("cells"))
 		"close":
 			if party.on(id):
 				return CafeTales.STILL_ON

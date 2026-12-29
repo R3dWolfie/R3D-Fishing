@@ -36,6 +36,10 @@ var _ready_pans := {}               # "stove lane" -> true while a finished dish
 func _ready() -> void:
 	process_priority = 10              # after the walking, before the bodies move
 	afloat.view = self
+	var line := CafeLine.new()
+	line.name = "Line"
+	line.cafe = cafe
+	add_child(line)
 
 
 ## What a place's people and plates stand on: this, or the deck of the ship it's on.

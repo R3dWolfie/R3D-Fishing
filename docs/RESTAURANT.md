@@ -15,7 +15,11 @@ You catch it, you cook it, and people row over to eat it. All it takes is a sign
 5. Somebody rows over, sits down and thinks of their dish. Hold it and right click them.
 6. Take the plate, and the coins with it.
 
-A table and a seat you already have count too, as long as they stand within 16 m of the sign: in a hut, on a deck, on an island or in glass rooms under the sea. A right click on the sign closes the place and opens it again. Leave it open, and guests come every morning until dark.
+A table and a seat you already have count too, if they stand where the sign stands: in the same room, on the same deck, on an island or in glass rooms under the sea. Walls, doors and other floors end it, so nobody eats at the table by your bed. A sign outside by a door is for the room behind it.
+
+A dotted line on the floor shows where it ends while you look at the sign. **R** at the sign shows the place from above without its roof: click a square of floor and guests may sit there, click it again and it's yours.
+
+A right click on the sign closes the place and opens it again. Leave it open, and guests come every morning until dark.
 
 ## A shell for happy guests
 

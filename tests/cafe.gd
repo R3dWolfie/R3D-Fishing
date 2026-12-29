@@ -39,7 +39,7 @@ func _ready() -> void:
 			await _guest()
 		_:
 			Net.play_solo()
-			for part: String in ["rules", "build", "board", "visit", "range", "pass_", "kindness", "people", "helpers", "party", "under", "elsewhere", "saves", "econ", "fishing", "away"]:
+			for part: String in ["rules", "build", "board", "visit", "range", "squares", "pass_", "kindness", "people", "helpers", "party", "under", "elsewhere", "saves", "econ", "fishing", "away"]:
 				if _part == part or _part.is_empty() and not part in ["econ", "fishing", "away"]:
 					print("-- ", part)
 					await call("_" + part)
@@ -245,12 +245,12 @@ func _build() -> void:
 	check(_rec().menu.map(func(l: Dictionary) -> String: return l.dish) == ["garden_soup", "tide_skewers", "moon_chowder"], "the sign holds three dishes")
 	_empty_paws()
 	await _look_at(sign, CafeLooks.SIGN_FACE)
-	check(me().hands.prompt == "Open\nE  Close for today", "E closes it (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.begins_with("Open\nE  Close for today\n1 seat for guests"), "E closes it (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("interact")
 	await wait(0.3)
 	check(not _rec().open, "and it is closed")
 	await _look_at(sign, CafeLooks.SIGN_FACE)
-	check(me().hands.prompt == "Closed\nE  Open", "E opens it again (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.begins_with("Closed\nE  Open\n1 seat for guests"), "E opens it again (%s)" % me().hands.prompt.replace("\n", " / "))
 	# Its name, and what happens when the sign moves.
 	await _ask(sign.id, "name", {"text": "  The Salty\nPaw, and a very long rest of the name  "})
 	check(_rec().name.length() <= CafeData.NAME_MOST and _rec().name.begins_with("The Salty Paw"), "a name fits the sign (%s)" % _rec().name)
@@ -1324,3 +1324,123 @@ func _away() -> void:
 	var t: Dictionary = rec.last if not rec.last.is_empty() else rec.today
 	print("  AWAY %d guests, $%d in, $%d tips, $%d wages, $%d of food, $%d in the till" % [t.guests, t["in"], t.tips, t.wages, t.food, Cafe.in_till(rec)])
 	check(int(t.guests) >= 5 and int(t.wages) > 0 and Cafe.in_till(rec) > 100, "the place ran by itself")
+
+
+# ------------------------------------------------------------------ where guests may sit
+
+## A dining room with the sign, a bedroom with a table of its own behind the wall, a table out on
+## the terrace: only the dining room is for guests, until somebody paints more squares from above.
+func _squares() -> void:
+	var f := Fixture.new()
+	for x in range(1, 7):
+		for z in range(-16, -10):
+			f.put("floor", Vector3i(x, 0, z))
+	for x in range(1, 5):                     # rooms from x 1 to 4, z -16 to -13. The rest is terrace
+		for z in range(-16, -12):
+			f.put("roof", Vector3i(x, 1, z))
+	for x in range(1, 5):
+		f.put("wall", Vector3i(x, 0, -16), 3)
+		f.put("door" if x == 2 else "wall", Vector3i(x, 0, -13), 1)
+	for z in range(-16, -12):
+		f.put("wall", Vector3i(1, 0, z), 2)
+		f.put("wall", Vector3i(4, 0, z), 0)
+		f.put("door" if z == -15 else "wall", Vector3i(2, 0, z), 0)
+	base.load_state(f.rows)
+	base.kitchen.send_to(1)
+	Clock.now = Clock.DAY * 7.12
+	Ideas.grant("cafe")
+	await wait(0.3)
+	var spots: Dictionary = {"dining": Vector3(3.5, 1.3, -47.5), "bedroom": Vector3(12.0, 1.3, -45.0), "terrace": Vector3(9.0, 1.3, -33.0)}
+	var tables := {}
+	for room: String in spots:
+		tables[room] = (await _put("table", spots[room])).id
+		await _put("stool", spots[room] + Vector3(0, 0, 0.95))
+	var sign := await _put("cafe_sign", Vector3(3.5, 1.3, -40.0))
+	if sign == null:
+		return
+	at = {"sign": sign.id}
+	await wait(0.4)
+	var used := func() -> Array:
+		var rooms: Array = tables.keys().filter(func(r: String) -> bool: return cafe.site(at.sign) != null and cafe.site(at.sign).places.any(func(p: Dictionary) -> bool: return p.table == tables[r]))
+		return rooms
+	check(used.call() == ["dining"], "guests keep to the room the sign stands in (%s)" % [used.call()])
+	check(cafe.place_of(base.pieces[tables.bedroom]) == 0, "the table by the bed isn't the restaurant's")
+
+	# The line on the floor.
+	var line: CafeLine = cafe.view.get_node("Line")
+	_empty_paws()
+	await _look_at(sign, Vector3(0, 1.4, 0))
+	check(await until(func() -> bool: return line.visible, 2.0) and line._dots.multimesh.instance_count > 20, "looking at the sign shows the line, %d dots" % line._dots.multimesh.instance_count)
+	check(line._rings.multimesh.instance_count == 1, "and a ring for every seat (%d)" % line._rings.multimesh.instance_count)
+	var inside := true
+	for one: Transform3D in CafeLine.dots(world, cafe.area(sign)):
+		var p := one.origin
+		inside = inside and p.x > 1.4 and p.x < 7.6 and p.z > -49.6 and p.z < -37.4 and absf(p.y - 1.33) < 0.02
+	check(inside and line._dots.multimesh.instance_count == 60, "it runs along the walls of that room, on the floor")
+	face(me().eye() + Vector3(0, 3, 0.2))
+	check(await until(func() -> bool: return not line.visible, 3.0), "and goes when nobody looks")
+
+	# From above, with a real mouse.
+	await _look_at(sign, Vector3(0, 1.4, 0))
+	check(me().hands.prompt.contains("Change where they sit") or me().hands.prompt.contains("Put a campfire"), "first things first at the sign (%s)" % me().hands.prompt.replace("\n", " / "))
+	_rec().menu.append({"dish": "crab_cakes", "name": "", "price": 1})
+	cafe.tell(sign.id)
+	await wait(0.4)
+	check(me().hands.prompt.contains("1 seat for guests    R  Change where they sit"), "how many seats, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
+	await tap("turn")
+	await wait(0.4)
+	check(main.hud.panels.kind == CafePlan.KIND, "R opens it")
+	var plans: Array = main.hud.panels.find_children("*", "CafePlan", true, false)
+	if plans.is_empty():
+		check(false, "the picture from above")
+		return
+	var plan: CafePlan = plans[0]
+	check(plan.cell_under(plan.to_screen(12.0, -45.0)) == NeighbourRoom.cell_at(spots.bedroom), "a square on the picture is that square of floor")
+	await _press_on(plan, spots.bedroom)
+	check(await until(func() -> bool: return used.call() == ["dining", "bedroom"], 2.0), "a click on the bedroom floor lets guests in (%s)" % [used.call()])
+	await _press_on(plan, spots.dining)
+	check(await until(func() -> bool: return used.call() == ["bedroom"], 2.0), "a click on a square that counts takes it away (%s)" % [used.call()])
+	await _press_on(plan, spots.terrace)
+	check(await until(func() -> bool: return used.call() == ["bedroom", "terrace"], 2.0), "outside works too (%s)" % [used.call()])
+	var kept: Array = _rec().tiles.duplicate()
+	plan.start_over()
+	check(await until(func() -> bool: return used.call() == ["dining"], 2.0) and _rec().tiles.is_empty(), "and one button puts it back to the room")
+	main.hud.panels.close()
+	await wait(0.3)
+	await _ask(sign.id, "tiles", {"cells": [Vector3i(40, 0, -15)]})
+	check(_rec().tiles.is_empty() and said.has("That's too far from the sign"), "not on the other side of the bay")
+
+	# It's kept with the world, and somebody who sits where it's taken away finds another place.
+	await _ask(sign.id, "tiles", {"cells": kept})
+	var state: Dictionary = bytes_to_var(var_to_bytes(cafe.save_state()))
+	cafe.load_state(state)
+	check(kept.size() > 5 and kept.all(func(c: Vector3i) -> bool: return _rec().tiles.has(c)), "painted squares are saved")
+	await _ask(sign.id, "tiles", {"cells": []})
+	base.take_down(tables.dining)
+	await wait(0.4)
+	check(used.call().is_empty(), "with no table in the room there's no seat, not in the bedroom either")
+
+	# A sign outside by the door is for the room behind it, unless there's a table outside.
+	base.take_down(sign.id)
+	base.take_down(tables.terrace)
+	tables.dining = (await _put("table", spots.dining)).id
+	sign = await _put("cafe_sign", Vector3(4.5, 1.3, -36.4))
+	at = {"sign": sign.id}
+	await wait(0.4)
+	check(used.call() == ["dining"], "a sign outside by the door is for the room behind it (%s)" % [used.call()])
+	tables.terrace = (await _put("table", spots.terrace)).id
+	await wait(0.4)
+	check(used.call() == ["terrace"], "with a table out there it's the terrace (%s)" % [used.call()])
+
+
+func _press_on(plan: CafePlan, spot: Vector3) -> void:
+	var there := plan.get_global_transform_with_canvas() * plan.to_screen(spot.x, spot.z)
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = there
+		e.global_position = there
+		plan.get_viewport().push_input(e, true)
+		await get_tree().process_frame
+	await wait(0.3)

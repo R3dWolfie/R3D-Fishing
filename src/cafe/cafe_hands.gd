@@ -328,6 +328,8 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 		return
 	if not need.is_empty():
 		h.prompt = need
+		if menu.is_empty() and s.tables.is_empty() and _any_out_there(p):
+			_seats(h, p, s)
 		return
 	var words := _matters(p, rec, s)
 	h.prompt = "%s%s\nE  %s" % ["Open" if rec.open else "Closed", ". " + words if words else "", "Close for today" if rec.open else "Open"]
@@ -335,8 +337,25 @@ func _sign(h: Hands, p: Base.Piece) -> void:
 		h.prompt += "    RMB  Give it a name"
 		if Controls.tapped("pick_piece"):
 			h.wants_panel.emit("cafe_name", p.id)
+	_seats(h, p, s)
 	if Controls.tapped("interact"):
 		cafe.ask(p.id, "close" if rec.open else "open")
+
+
+## Where guests may sit: the line on the floor (CafeLine), painted from above (CafePlan).
+func _seats(h: Hands, p: Base.Piece, s: CafeSite) -> void:
+	if p.id < 0:
+		return                                     # a ship ends by itself
+	var n := s.places.size()
+	h.prompt += "\n%d seat%s for guests    R  Change where they sit" % [n, "" if n == 1 else "s"]
+	if Controls.tapped("turn"):
+		h.wants_panel.emit(CafePlan.KIND, p.id)
+
+
+## A table that's near the sign and still not part of it.
+func _any_out_there(p: Base.Piece) -> bool:
+	return cafe.world.base.pieces.values().any(func(q: Base.Piece) -> bool:
+		return q.pos.distance_squared_to(p.pos) < CafeData.REACH ** 2 and CafeSite.is_table(q))
 
 
 ## The one thing that matters most at the sign: why nobody can come, a party, what the kitchen is

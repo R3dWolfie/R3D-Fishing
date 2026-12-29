@@ -42,7 +42,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -58,7 +58,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CompanyPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
+		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CompanyPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
@@ -243,6 +243,7 @@ func _show() -> void:
 		"wrap": WrapPage.fill(self)
 		"kite": KitePage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
+		CafePlan.KIND: CafePlan.fill(self)                  # where guests may sit, from above
 		OwnPage.KIND: OwnPage.fill(self)
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
 		OwnPlantPage.KIND: OwnPlantPage.fill(self)

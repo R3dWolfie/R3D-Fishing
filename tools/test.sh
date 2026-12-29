@@ -163,7 +163,7 @@ if [ "$name" = cafe ]; then
 	logs="first"
 	log=first; part=; scene=cafe_first; run_cafe solo --fixed-fps 60 || bad=1
 	scene=
-	for part in rules build board visit range pass_ kindness people helpers party under elsewhere saves; do
+	for part in rules build board visit range squares pass_ kindness people helpers party under elsewhere saves; do
 		log=$part; part=--part=$part; logs="$logs $log"
 		run_cafe solo --fixed-fps 60 || bad=1
 	done
