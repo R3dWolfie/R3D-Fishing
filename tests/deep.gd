@@ -47,6 +47,7 @@ func _solo() -> void:
 	await wait(0.3)
 	me().angler.message.connect(func(words: String) -> void: heard.append(words))
 	_places()
+	await _shine()
 	await _old_worlds()
 	if not await _buy_ship():
 		return
@@ -62,6 +63,30 @@ func _solo() -> void:
 	await _words()
 	await _keep()
 	Net.leave()
+
+
+## The clue: the next piece shines, so it can be seen from home at night.
+func _shine() -> void:
+	var g := world.goal
+	var was := Clock.now
+	var words: Array[String] = []
+	g.shine.seen.connect(func(line: String) -> void: words.append(line))
+	me().teleport(Vector3(0, Scenery.DECK + 0.1, -52))
+	Clock.now = Clock.DAY * 3.3
+	await wait(0.3)
+	check(g.shine.piece == 0 and g.shine.glow == 0.0 and not g.shine._parts[0].visible and words.is_empty(), "by day there's no light over the water")
+	Clock.now = Clock.DAY * 3.8
+	await wait(0.4)
+	check(g.shine.glow == 1.0 and g.shine._parts[0].visible and Vector2(g.shine.position.x, g.shine.position.z) == SeaMap.LENS[0].at, "at night the first piece shines out of the sea")
+	check(words == ["Something shines out of the sea in the east"], "and it says where, once (%s)" % [words])
+	g._apply([true, false, false, false], false)
+	await wait(0.4)
+	check(g.shine.piece == 1 and words.size() == 2 and words[1].ends_with("north west"), "then the next one does (%s)" % [words])
+	g._apply([true, true, true, true], false)
+	await wait(0.2)
+	check(not g.shine.visible, "with all four back nothing shines")
+	g.reset()
+	Clock.now = was
 
 
 ## What the map offers, as numbers.

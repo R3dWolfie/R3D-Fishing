@@ -15,7 +15,7 @@ One fixed map, 1 km across, the same for everyone. Baked by `tools/make_map.py`;
 | Smoker Field | north east | 100 m | Warm stones for the Walnut's lining and a kettle, Kettlefin, water that carries you up. **Lens 3** | done |
 | The Well | far north | 190 m | Lanterns with air, wish pearls, Wishpenny. **Lens 4** | done |
 
-The map rings the next piece nobody has found and says how deep it lies. Every piece that is back lights a window of the lighthouse. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world and [the bay stays awake longer](BAY.md#the-lighthouse).
+**The next piece shines.** After dark its light comes out of the sea and can be seen from the pier, so there's always somewhere to sail to. By day it glitters on the water once you're close. The map rings the next piece nobody has found and says how deep it lies. Every piece that is back lights a window of the lighthouse. The lamp is lit at the lighthouse itself. Once it burns, every fish sells for a tenth more in that world and [the bay stays awake longer](BAY.md#the-lighthouse).
 
 The home bay itself changes with what you do: boats that stay, lanterns down the pier, people in the evening. [The bay fills up](BAY.md).
 

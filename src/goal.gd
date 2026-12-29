@@ -12,6 +12,7 @@ var world: World
 var have: Array = [false, false, false, false]
 var burning := false
 var _nodes: Array[Node3D] = []
+var shine := LensShine.new()
 
 
 ## A piece of the lens, in the sea and as a little picture.
@@ -37,6 +38,8 @@ func _ready() -> void:
 		light.light_energy = 2.5
 		node.add_child(light)
 		_nodes.append(node)
+	shine.world = world
+	add_child(shine)
 
 
 func _process(delta: float) -> void:

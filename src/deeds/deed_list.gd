@@ -16,10 +16,10 @@ const LIST := [
 	{"id": "sell", "up": "fish", "own": true, "pic": "piece:farm_stand", "name": "First sale", "next": "The shop on the beach buys fish"},
 	{"id": "idea", "up": "sell", "pic": "piece:window", "name": "First idea", "next": "Buy one at the shop. It lets you make new things"},
 	{"id": "tank", "up": "idea", "own": true, "pic": "air_bottle", "name": "A longer breath", "next": "Walk into the sea. The shop has bigger air tanks, under Gear"},
-	{"id": "lens", "up": "tank", "pic": "lens", "name": "First lens piece", "next": "Dive for it. The map has a ring round it"},
-	{"id": "lens2", "up": "lens", "pic": "lens", "name": "Second lens piece", "next": "The map has a ring round this one, too"},
+	{"id": "lens", "up": "tank", "pic": "lens", "name": "First lens piece", "next": "It shines out of the sea at night, in the east"},
+	{"id": "lens2", "up": "lens", "pic": "lens", "name": "Second lens piece", "next": "It shines at night, far out in the north west"},
 	{"id": "walnut", "up": "lens2", "idea": "walnut", "pic": "ship:walnut", "name": "The Walnut", "next": "Build its dock by the pier. It goes far down"},
-	{"id": "lens4", "up": "lens2", "trophy": "lens", "pic": "lens", "next": "Two more lie in the deep. The map shows where"},
+	{"id": "lens4", "up": "lens2", "trophy": "lens", "pic": "lens", "next": "Two more shine out of the deep, one after the other"},
 	{"id": "lamp", "up": "lens4", "pic": "piece:wall_lantern", "name": "The light is back", "next": "Go up to the lighthouse and light the lamp"},
 	# Fishing
 	{"id": "ten", "up": "fish", "trophy": "first_ten", "pic": "@butterbelly", "next": "Catch 10 fish"},

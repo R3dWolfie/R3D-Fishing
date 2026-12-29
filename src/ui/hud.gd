@@ -231,6 +231,7 @@ func _ready() -> void:
 	world.goal.found.connect(func(_i: int, who: String) -> void:
 		Sfx.play("jingle", -2.0, 0.8)
 		note("%s found a lens piece, %d of 4" % [who, world.goal.count()], 5.0))
+	world.goal.shine.seen.connect(func(words: String) -> void: note(words, 7.0))
 	world.goal.lit.connect(func(_who: String) -> void:
 		Sfx.play("jingle", 0.0, 0.6)
 		note("The light is burning again", 9.0))
