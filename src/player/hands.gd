@@ -591,7 +591,8 @@ func _ship() -> bool:
 		elif _snack() and Controls.tapped("reel"):
 			player.eat_held()
 		return true
-	if player.building():
+	# A swimmer with a lantern or a picture in the paw still wants to get in.
+	if player.building() and not (player.swimming and player.held == "item"):
 		return false
 	ship = yard.aimed(player)
 	if ship == null or ship.berth == Ship.Berth.BUILDING or ship.has_room() and not CocoHands.in_reach(player, ship):

@@ -1083,6 +1083,8 @@ func _asking() -> void:
 	check(CafeTales.PARTIES[party.now.tale].yes in spoken, "that's a plan")
 	await until(func() -> bool: return v.phase == "going" or not cafe.visits.has(v.id), 10.0)
 	await _look_at_sign()
+	# A guest on the way to a table may cross in front of it, and then a hello comes first.
+	await until(func() -> bool: return not _words().contains("Say hello"), 20.0)
 	check(_words().begins_with("Open. The party in 3 days still needs "), "the sign says when, and what's missing (%s)" % _words())
 	# What it needs.
 	party.now.mains = ["crab_cakes", "garden_soup"]
