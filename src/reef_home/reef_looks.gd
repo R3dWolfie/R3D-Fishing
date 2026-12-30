@@ -710,8 +710,9 @@ static func dome_point(d: int, a: float, y: float) -> Vector3:
 	return _up(((n + along) * (ReefShape.DOME - corner) + (n * cos(a) + along * sin(a)) * corner) * ReefShape.dome_share(y), y)
 
 
-static func dome_frame(tier: int) -> ArrayMesh:
-	return _once("df%d" % tier, func(s: Soft) -> void:
+## `corners` has a bit for each corner with a way out: its rib ends over the opening.
+static func dome_frame(tier: int, corners := 0) -> ArrayMesh:
+	return _once("df%d,%d" % [tier, corners], func(s: Soft) -> void:
 		var frame := frame_color(tier)
 		var trim := trim_color(tier)
 		for row: Array in [[0.06, 0.17, frame, 1.01], [2.46, 0.075, trim, 1.0], [4.9, 0.12, frame, 1.0]]:
@@ -730,7 +731,9 @@ static func dome_frame(tier: int) -> ArrayMesh:
 			for a: float in [0.09, PI * 0.25, PI * 0.5 - 0.09]:
 				var rib := PackedVector3Array()
 				var thick := 0.095 if a == PI * 0.25 else 0.066
-				for y: float in [0.05, 0.5, 0.95, 1.5, 2.05, 2.6, 3.1, 3.6, 4.05, 4.45, 4.75, 4.9]:
+				for y: float in [0.05, 0.5, 0.95, 1.5, 2.05, 2.16, 2.6, 3.1, 3.6, 4.05, 4.45, 4.75, 4.9]:
+					if y < 2.1 and a == PI * 0.25 and corners >> d & 1:
+						continue
 					rib.append(dome_point(d, a, y))
 				bar(s, rib, thick, frame, false, 8)
 				if a == PI * 0.25:

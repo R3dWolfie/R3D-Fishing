@@ -587,7 +587,8 @@ static func _rung(base: Base, p: Base.Piece, c: Vector3i) -> void:
 static func _dome(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D, tier: int) -> void:
 	var ports := 0
 	var gone := 0
-	var gaps: Array = []              # [side, middle along it]
+	var gaps: Array = []              # [side, middle along it, whether the other side of that corner is open too]
+	var corners := 0                  # bit d: a way out at the corner after side d
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			var c := p.cell + Vector3i(x, 0, z)
@@ -612,16 +613,21 @@ static func _dome(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D, t
 					continue
 				var along := z if d % 2 == 0 else x
 				ports |= 1 << (d * 3 + along + 1)
-				gaps.append([d, along * Pieces.CELL])
+				var both := false
+				if along != 0:
+					var e := (d + 1) % 4 if Pieces.DIRS[(d + 1) % 4] == (Vector3i(0, 0, z) if d % 2 == 0 else Vector3i(x, 0, 0)) else (d + 3) % 4
+					corners |= 1 << (d if e == (d + 1) % 4 else e)
+					both = join(base, c, e) not in [Join.WALL, Join.WIDE]
+				gaps.append([d, along * Pieces.CELL, both])
 				var turn := Pieces.dir_basis(d)
-				_part(p, _dome_collar(d, along, tier), Transform3D(turn, off + turn * Vector3(0, 0, -1.5)))
+				_part(p, _dome_collar(d, along, tier, both), Transform3D(turn, off + turn * Vector3(0, 0, -1.5)))
 				if how == Join.PORT and kind_at(base, c + Pieces.DIRS[d]) == "dug":
 					_part(p, ReefLooks.plate(), Transform3D(turn, off + turn * Vector3(0, 0, -1.54)))
 	p.parts["room_shell"] = gone
 	p.parts["paper_shape"] = gone
 	p.parts["mobile"] = [Vector3(0, 3.68, 0), 1.7]
 	_part(p, ReefLooks.dome_glass(), Transform3D.IDENTITY, ports, true)
-	_part(p, ReefLooks.dome_frame(tier))
+	_part(p, ReefLooks.dome_frame(tier, corners))
 	_part(p, ReefLooks.dome_floor(gone, tier))
 	_dome_walls(base, body, gaps)
 	if gone >> 4 & 1 == 0:
@@ -658,8 +664,9 @@ static func _corner_floor(body: StaticBody3D, off: Vector3, x: int, z: int) -> v
 	body.add_child(col)
 
 
-## A ring that runs from the edge of the cell in to the curve of the dome.
-static func _dome_collar(d: int, along: int, tier: int) -> ArrayMesh:
+## A ring that runs from the edge of the cell in to the curve of the dome. With a way out on
+## `both` sides of a corner each stops where it meets the other, so they make one wide opening.
+static func _dome_collar(d: int, along: int, tier: int, both := false) -> ArrayMesh:
 	var inward := PackedFloat32Array()
 	var way := ReefShape.way(d)
 	var turn := Pieces.dir_basis(d)
@@ -676,8 +683,9 @@ static func _dome_collar(d: int, along: int, tier: int) -> ArrayMesh:
 				high = mid
 			else:
 				low = mid
-		inward.append(high + 0.05)
-	return ReefLooks.collar(tier, inward, ",%d,%d" % [d, along])
+		var out := side.dot(Vector3(Pieces.DIRS[(d + 1) % 4]).abs()) * along
+		inward.append(minf(high + 0.05, 4.5 - out) if both else high + 0.05)
+	return ReefLooks.collar(tier, inward, ",%d,%d,%s" % [d, along, both])
 
 
 ## Boxes round the foot of a dome with gaps at the openings, and its skin over them.
@@ -707,6 +715,8 @@ static func _dome_walls(base: Base, body: StaticBody3D, gaps: Array) -> void:
 			var at := turn * Vector3(x, 0, 0) + side
 			var along := absf(at.dot(side.normalized())) if side != Vector3.ZERO else absf(x)
 			var start := ReefShape.dome_reach(minf(along, ReefShape.DOME)) if along < ReefShape.DOME else 1.5
+			if gap[2] and along > absf(gap[1]):
+				start = maxf(start, along)          # or it would stand across the other way out
 			var long := 4.52 - start
 			if long > 0.05:
 				base._block(body, at + turn * Vector3(0, 1.2, -(start + 4.52) * 0.5), Vector3(0.18, 2.4, long), turn)

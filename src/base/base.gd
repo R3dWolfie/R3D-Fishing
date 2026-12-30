@@ -2592,11 +2592,12 @@ func _refresh_around(p: Piece) -> void:
 				for s in 2:
 					var n := piece_in(key(c, s))
 					if n != null and not seen.has(n.id) and (Pieces.role(n.kind) in ["floor", "hatch", "roof", "pod", "dug", "stairs"] or n.kind == "landing"):
-						seen[n.id] = true
+						# What's skipped isn't seen: a dome's far side comes first, its near side after it.
 						if maxi(absi(dx), absi(dz)) == 2 and wall and (dl != 1 or not _on_legs(c)):
 							continue            # only decks that share a post with the one this wall now carries
 						if maxi(absi(dx), absi(dz)) == 2 and p.kind == ReefHome.POD and (n.kind != ReefHome.POD or dl != 0 or not reef.changed(n)):
 							continue
+						seen[n.id] = true
 						_model(n)
 	for c in ReefRooms.towers_at(self, p):
 		var n := piece_in(key(c, 1))

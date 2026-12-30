@@ -26,6 +26,7 @@ func _ready() -> void:
 	me().angler.message.connect(func(line: String) -> void: said.append(line))
 	await _nothing_inside()
 	await _joins()
+	await _all_round()
 	await _refusals()
 	await _doors()
 	await _chutes()
@@ -146,6 +147,28 @@ func _joins() -> void:
 	check(b.slot_keys(dome.kind, dome.cell, 0).all(func(k: Vector4i) -> bool: return b.slots.get(k) == dome.id), "a dome holds eighteen places")
 	b._remove(dome.id)
 	check(not b.is_room(o) and not b.reef.lofts.has(o + Vector3i.UP) and not b.slots.values().has(dome.id), "and gives them all back")
+
+
+## A dome that stands already opens to every room put beside it, also twice at one corner.
+func _all_round() -> void:
+	await rows([["big_dome", C]])
+	var sides: Array = []
+	for d in 4:
+		for t in [-1, 0, 1]:
+			sides.append([d, Vector3(Pieces.DIRS[(d + 1) % 4]) * t])
+	for i in sides.size():
+		b._add(20 + i, "pod", C + Pieces.DIRS[sides[i][0]] * 2 + Vector3i(sides[i][1]), 0, Vector3.ZERO, 0.0, {}, false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var shut: Array = []
+	for side: Array in sides:
+		var way := Vector3(Pieces.DIRS[side[0]])
+		var from: Vector3 = Pieces.center(C) + side[1] * 3.0 + way * 1.7
+		me().teleport(from + Vector3.UP * 0.1)
+		await wait(0.1)
+		if not await walk_to(from + way * 4.3, 2.5) or me().swimming:
+			shut.append([side[0], side[1]])
+	check(shut.is_empty(), "every one of the twelve ways out of a dome can be walked through, shut: %s" % [shut])
 
 
 func _refusals() -> void:
