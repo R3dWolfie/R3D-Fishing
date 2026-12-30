@@ -117,9 +117,7 @@ func may(peer: int, key: String) -> bool:
 	var row: Dictionary = OwnDish.pages.get(key, {})
 	if row.is_empty():
 		return false
-	if peer == 1 or row.key == Cafe.key_of(peer):
-		return true
-	return not kitchen.base.world.players.keys().any(func(other: int) -> bool: return Cafe.key_of(other) == row.key)
+	return Cafe.may_write(peer, row, kitchen.base.world.players)
 
 
 func ask(what: String, key: String, more := "") -> void:

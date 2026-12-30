@@ -1633,6 +1633,7 @@ func _guest() -> void:
 	await tap("interact")
 	var item := Cookbook.meal(MINE, 3)
 	check(await until(func() -> bool: return Save.count(item) == 1 and OwnDish.pages.has(MINE), 6.0), "crab and sweetcorn, and a page of mine (%s)" % _words())
+	check(base.kitchen.own.may(Net.my_id(), MINE) and not base.kitchen.own.may(Net.my_id(), HERS), "my page has a line for its name, Hazel's hasn't")
 	base.kitchen.own.ask("name", MINE, "\n Moss's very own thing, and some more words ")
 	check(await until(func() -> bool: return Items.name_of(item).begins_with("Moss's very own"), 5.0), "I give it a name (%s)" % Items.name_of(item))
 	_signal("named")

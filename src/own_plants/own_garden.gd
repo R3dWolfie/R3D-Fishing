@@ -238,9 +238,7 @@ func may(peer: int, id: String) -> bool:
 	var row: Dictionary = OwnPlants.known.get(id, {})
 	if row.is_empty():
 		return true
-	if peer == 1 or row.key == Cafe.key_of(peer):
-		return true
-	return not base.world.players.keys().any(func(other: int) -> bool: return Cafe.key_of(other) == row.key)
+	return Cafe.may_write(peer, row, base.world.players)
 
 
 func _do(peer: int, who: Player, what: String, id: String, more: String) -> String:

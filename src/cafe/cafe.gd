@@ -119,6 +119,14 @@ static func my_key() -> String:
 	return FarmStand.my_key()
 
 
+## Is this page of a book for them to change? It belongs to whoever thought of it, as long as they're
+## here, and the host can tidy up. Only the host knows everybody's key: a friend knows their own.
+static func may_write(peer: int, row: Dictionary, players: Dictionary) -> bool:
+	if not Net.multiplayer.is_server():
+		return row.key == my_key() or not players.keys().any(func(other: int) -> bool: return other != peer and Net.name_of(other).left(16) == row.by)
+	return peer == 1 or row.key == key_of(peer) or not players.keys().any(func(other: int) -> bool: return key_of(other) == row.key)
+
+
 func signs() -> Array:
 	world.neighbours.rooms.index()
 	return world.neighbours.rooms.kinds.get(CafeData.SIGN, [])
