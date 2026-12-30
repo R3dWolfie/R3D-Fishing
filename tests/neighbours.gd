@@ -719,6 +719,9 @@ func _guest() -> void:
 	var exact_count := 2 + int(row.parcel == item)
 	check(returned and Save.count(item) == exact_count and payment_clear and parcel_serial == 1,
 		"server-kept hearts and the exact pack survive reconnect (%d of %s, parcel receipt %d)" % [Save.count(item), item, parcel_serial])
+	# Where we left is the last thing the host sends, and it takes us back there: only then do we walk.
+	check(await until(func() -> bool: return world.whereabouts._to.is_finite() and world.whereabouts._hold <= 0, 5.0),
+		"and the guest stands where they left")
 	_write("rejoined", "yes")
 	await _guest_walk(id, address)
 
