@@ -156,7 +156,7 @@ static func lies(off: float) -> int:
 
 static func stars(line: Array) -> int:
 	var good := line.filter(func(one: int) -> bool: return one == 0).size() / float(BITS)
-	return 3 if good >= 0.6 else (2 if good >= 0.3 else 1)
+	return 3 if good >= 0.6 else (2 if good >= 0.45 else 1)
 
 
 ## Who has the knob, 0 for nobody.
