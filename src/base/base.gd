@@ -552,6 +552,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var deck_why := deck.why_site(kind, c, dir)
 	if not deck_why.is_empty():
 		return deck_why
+	if CafeLoft.blocks(self, kind, c, dir):
+		return "The balcony is in the way"
 	var at := Pieces.center(c)
 	if ShipDock.is_dock(kind):
 		var why := _dock_site(kind, c, dir)
@@ -804,6 +806,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 	var across := CompanyLooks.why_not(kind, pos, yaw)
 	if across:
 		return across
+	if kind == CafeLoft.KIND:
+		return CafeLoft.why_not(self, pos, yaw)
 	var info: Dictionary = Pieces.LIST[kind]
 	if size == Vector3.ZERO:
 		size = info.size
@@ -854,6 +858,11 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return "Leave room for the islander"
 	if world.reef.blocks_build(pos, size, yaw):
 		return "The rock is in the way"
+	var loft := CafeLoft.holding(self, pos)
+	if loft != null:
+		var loft_why := CafeLoft.why_on(self, loft, pos, yaw, size)
+		if loft_why:
+			return loft_why
 	var half := size * 0.5
 	var turn := Basis(Vector3.UP, yaw)
 	var c := Pieces.cell_of(pos + Vector3(0, 0.2, 0))
@@ -870,6 +879,10 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 			return "Hangs over the edge"
 	for p: Piece in pieces.values():
 		if p.id == me_id or Pieces.LIST[p.kind].slot != "free" or absf(p.pos.y - pos.y) > 1.5:
+			continue
+		if p.kind == CafeLoft.KIND:
+			if CafeLoft.touches(p.pos, p.yaw, kind, pos, yaw, size):
+				return "The balcony is in the way"
 			continue
 		# Rugs go under things; small things stand on them.
 		if Pieces.LIST[p.kind].get("flat", false) != info.get("flat", false):
@@ -904,6 +917,9 @@ static func _overlap(a: Vector3, ya: float, ha: Vector3, b: Vector3, yb: float, 
 
 ## Height of the floor or ground right under a point.
 func _surface_under(p: Vector3) -> float:
+	var loft := CafeLoft.floor_at(self, p)
+	if loft < INF:
+		return loft
 	var c := Pieces.cell_of(p + Vector3(0, 0.35, 0))
 	if is_room(c):
 		return Pieces.level_y(c.y)
@@ -976,6 +992,8 @@ func why_keep(id: int) -> String:
 		return "Take the fish out first"
 	if p.kind == Keepsakes.KIND and Keepsakes.count(p.data) > 0:
 		return "Take the keepsakes off first"
+	if p.kind == CafeLoft.KIND:
+		return CafeLoft.why_keep(self, p)
 	var info: Dictionary = Pieces.LIST[p.kind]
 	if info.has("top") or info.slot == "free" and not info.get("small", false):
 		for f: Piece in pieces.values():
@@ -1543,7 +1561,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or kind in [ScoopData.BAR, CafeShow.KIND] or kind in Goods.PIECES:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND] or kind in Goods.PIECES:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1671,7 +1689,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or p.kind in [ScoopData.BAR, CafeShow.KIND] or p.kind in Goods.PIECES or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND] or p.kind in Goods.PIECES or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and p.kind in Outings.KINDS and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -2929,6 +2947,12 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind in CafeData.KINDS:
 				CafeLooks.furnish(self, p, root, body)
+				_furnish(p, root)
+				add_child(root)
+				_dress(p)
+				return
+			if CafeLoft.PIECES.has(p.kind):
+				CafeLoftLooks.furnish(self, p, root, body)
 				_furnish(p, root)
 				add_child(root)
 				_dress(p)

@@ -156,6 +156,7 @@ static func _static_init() -> void:
 	LIST.merge(GrowShelf.PIECES)
 	LIST.merge(SeaAnimals.PIECES)
 	LIST.merge(CafeData.PIECES)
+	LIST.merge(CafeLoft.PIECES)
 	LIST.merge(StockData.PIECES)
 	LIST.merge(CafeBelt.PIECES)
 	LIST.merge(ScoopData.PIECES)
@@ -189,7 +190,7 @@ const OLD := ["garden_pump", "sail_wheel", "string_lights", "music_box", "kettle
 ## and what it says, not the outline of a second one in front of it.
 const ONCE := ["workbench", "campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing",
 	"fireplace", "stove", "long_stove", "kitchen", "chopping_board", "oven", "flour_mill", "spark_mill", "mixing_bowl", "record_player", "tea_corner",
-	"cafe_pass", "cafe_board", "cafe_icebox", "cafe_wanted", "cafe_tank", "cafe_stage", "nut_belt", "nut_belt_long", "scoop_bar",
+	"cafe_pass", "cafe_board", "cafe_icebox", "cafe_wanted", "cafe_tank", "cafe_stage", "cafe_loft", "nut_belt", "nut_belt_long", "scoop_bar",
 	"compost_bin", "sun_still", "water_filter", "hand_crank", "home_dial", "grand_piano", "tower_clock", "own_lighthouse", "picture_box", "isle_mailbox", "keepsake_shelf", "winter_tree",
 	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool", "delivery_crate"]
 
@@ -197,7 +198,7 @@ const ONCE := ["workbench", "campfire", "kiln", "sunfurnace", "sawbench", "solde
 const PLUMP := ["bed", "bunk_bed", "delivery_crate", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
 	"bookshelf", "chest", "kitchen", "tall_clock", "trophy", "trophy_hung", "parts_shelf", "workbench", "solder_bench", "winder", "spool", "printer",
 	"printer_head", "lathe", "lathe_work", "sewing", "fence", "petal_lamp", "shell_lamp", "spark_jar", "stove", "long_stove", "oven",
-	"corner_sofa", "grand_piano", "tower_clock", "chandelier", "cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar",
+	"corner_sofa", "grand_piano", "tower_clock", "chandelier", "cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar", "cafe_loft", "balcony_table",
 	"music_box", "hand_crank", "spark_bank", "garden_pump", "purl_chime", "marm_kettle", "wick_globe", "moth_seat", "tuck_bench", "walnut_pool"]
 const TABS := ["Structure", "Docks", "Deck", "Under water", "Work", "Garden", "Home", "Power"]
 
@@ -330,7 +331,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 	if LIST.has(kind) and LIST[kind].has("model"):
 		ModModel.add(k, LIST[kind].model)
 		return
-	if SeaFarmLooks.build(k, kind) or CafeLooks.build(k, kind):
+	if SeaFarmLooks.build(k, kind) or CafeLooks.build(k, kind) or CafeLoftLooks.build(k, kind):
 		return
 	if KitchenLooks.build(k, kind):
 		return

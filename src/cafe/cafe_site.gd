@@ -22,6 +22,7 @@ var cooks: Array[Base.Piece] = []
 var tables: Array[Base.Piece] = []
 var places: Array[Dictionary] = []
 var comforts := {}
+var upstairs := false             # a guest can sit on a balcony of this one
 var under := false                # in a room under the water
 var layout := -1
 var painted: Array = []           # the squares it was worked out for
@@ -73,7 +74,7 @@ static func owner_of(at: Vector3, signs: Array) -> int:
 static func area_of(base: Base, rooms: NeighbourRoom, at: Vector3) -> Dictionary:
 	rooms.index()
 	var cells := _spread(base, rooms, square(at), at)
-	if _any_table(rooms, cells):
+	if _any_table(base, rooms, cells):
 		return cells
 	# Nothing to sit at out here: the sign by a door is for the room behind it.
 	var doors: Array = []
@@ -88,7 +89,7 @@ static func area_of(base: Base, rooms: NeighbourRoom, at: Vector3) -> Dictionary
 	doors.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for door: Array in doors:
 		var inside := _spread(base, rooms, door[1], at)
-		if _any_table(rooms, inside):
+		if _any_table(base, rooms, inside):
 			return inside
 	return cells
 
@@ -162,11 +163,11 @@ static func walled(base: Base, rooms: NeighbourRoom, c: Vector3i, d: int) -> boo
 	return both[0] != both[1] and (ReefHome.DOME in both or ReefHome.TUNNEL in both)
 
 
-static func _any_table(rooms: NeighbourRoom, cells: Dictionary) -> bool:
+static func _any_table(base: Base, rooms: NeighbourRoom, cells: Dictionary) -> bool:
 	for c: Vector3i in cells:
 		for up: int in [0, -1, 1]:
 			for p: Base.Piece in rooms.free.get(c + Vector3i(0, up, 0), []):
-				if is_table(p) and holds(cells, p.pos):
+				if is_table(p) and (holds(cells, p.pos) or CafeLoft.held(base, cells, p.pos)):
 					return true
 	return false
 
@@ -194,6 +195,7 @@ func look() -> void:
 	tables.clear()
 	places.clear()
 	comforts.clear()
+	upstairs = false
 	rooms.index()
 	var signs: Array = rooms.kinds.get(CafeData.SIGN, [])
 	var seats: Array[Base.Piece] = []
@@ -277,6 +279,10 @@ func _seat_people(seats: Array[Base.Piece]) -> void:
 	for row: Dictionary in places:
 		_surroundings(row)
 	places.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool: return a.key < b2.key)
+	for row: Dictionary in places:
+		if CafeLoft.holding(base, piece(row.table).pos) != null:
+			row.near.up = true
+			upstairs = true
 
 
 func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dictionary:
@@ -285,9 +291,9 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 	var size := Base.size_of(table.kind, table.data) * 0.5
 	var local := (rest - table.pos).rotated(Vector3.UP, -table.yaw)
 	var edge := Vector3(clampf(local.x, -size.x, size.x), 0, clampf(local.z, -size.z, size.z))
-	if table.kind == "dinner_table":
+	if table.kind in ["dinner_table", CafeLoft.TABLE]:
 		var out := Vector2(local.x, local.z)
-		edge = Vector3(out.normalized().x, 0, out.normalized().y) * minf(0.86, out.length())
+		edge = Vector3(out.normalized().x, 0, out.normalized().y) * minf(0.86 if table.kind == "dinner_table" else 0.48, out.length())
 	if table.kind in CafeBelt.KINDS:
 		edge = CafeBelt.edge(table.kind, local)
 	var toward := Vector3(edge.x - local.x, 0, edge.z - local.z)
@@ -303,6 +309,8 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 		if forward.dot(face) < -0.1:
 			return {}                       # its back is to the table
 	var inward := minf(0.24, maxf(0.05, minf(size.x, size.z) * 0.62))
+	if table.kind == CafeLoft.TABLE:
+		inward = 0.16                       # a small top: three plates only fit near its edge
 	if table.kind in CafeBelt.KINDS:
 		inward = 0.165                      # on the wood, with the stream behind it
 	var plate := edge + toward * inward
@@ -409,6 +417,8 @@ func sides(p: Base.Piece, from: Vector3) -> Array[Vector3]:
 		var at := walk.surface(cell, Vector2(to.x - Pieces.center(cell).x, to.z - Pieces.center(cell).z))
 		if at.is_finite() and walk.clear_at(at) and (cell == first or walk._adjacent_open(first, cell)):
 			out.append(at)
+	if out.size() < 2 and CafeLoft.holding(base, p.pos) != null:
+		out.append_array(CafeLoft.round_about(walk, p, half))
 	out.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(from) < b.distance_squared_to(from))
 	return out
 

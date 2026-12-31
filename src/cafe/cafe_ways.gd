@@ -15,6 +15,7 @@ var world: World
 var walk: NeighbourWalk
 var _known := {}                  # sign id: [layout, Array of ways]
 var _site: CafeSite
+var _more := 0                    # berths a restaurant with a balcony needs on top: whoever works there has a boat too
 
 
 func forget() -> void:
@@ -30,8 +31,9 @@ func of(site: CafeSite, goal: Base.Piece, layout: int) -> Array:
 	tried[goal.id] = true
 	var out: Array = []
 	_site = site
+	_more = CafeLoft.GUESTS + CafeLoft.STAFF if site.upstairs else 0
 	_pier(goal, out)
-	if out.size() < 4:
+	if out.size() < 4 + _more:
 		_decks(site, goal, out)
 	if site.under:
 		_hatches(site, goal, out)
@@ -54,7 +56,7 @@ func _pier(goal: Base.Piece, out: Array) -> void:
 		return
 	var checked := false
 	for z: int in PIER_SPOTS:
-		if out.size() >= 5:
+		if out.size() >= 5 + _more:
 			return
 		var pier := Pieces.center(Vector3i(0, 0, z))
 		for side: float in [1.0, -1.0]:
@@ -101,7 +103,7 @@ func _decks(site: CafeSite, goal: Base.Piece, out: Array) -> void:
 				found.append([Vector2(x, z).length(), c, way, dock])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for row: Array in found:
-		if out.size() >= MOST:
+		if out.size() >= MOST + _more:
 			return
 		var dock: Vector3 = row[3]
 		if _near_other(dock, out):
@@ -118,7 +120,7 @@ func _hatches(site: CafeSite, goal: Base.Piece, out: Array) -> void:
 	for y in range(-1, 3):
 		for x in range(-6, 7):
 			for z in range(-6, 7):
-				if out.size() >= MOST:
+				if out.size() >= MOST + _more:
 					return
 				var c := middle + Vector3i(x, y, z)
 				if not world.base.has_hatch(c):
@@ -153,6 +155,7 @@ func _hatches(site: CafeSite, goal: Base.Piece, out: Array) -> void:
 				if sea.is_finite():
 					swim.append(stand)
 					out.append({"kind": "swim", "dock": dock, "land": stand, "sea": sea, "swim": swim})
+					_beside(out)
 
 
 ## Every home on the sea floor has a sea door. From the boat straight down in front of it, and in.
@@ -171,7 +174,7 @@ func _sea_doors(site: CafeSite, goal: Base.Piece, out: Array) -> void:
 			found.append([far, inside, Base._edge_mid(k), (Pieces.center(b) - Pieces.center(a)).normalized() * (1.0 if inside == a else -1.0)])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for row: Array in found:
-		if out.size() >= MOST:
+		if out.size() >= MOST + _more:
 			return
 		var step: Vector3 = row[2]
 		var way: Vector3 = row[3]
@@ -191,6 +194,25 @@ func _sea_doors(site: CafeSite, goal: Base.Piece, out: Array) -> void:
 		if sea.is_finite():
 			out.append({"kind": "swim", "dock": dock, "land": stand, "sea": sea,
 				"swim": PackedVector3Array([top + Vector3.DOWN * 0.5, outside, step + Vector3.UP * 0.1, stand])})
+			_beside(out)
+
+
+## One door is enough for many guests, but their boats need room: more places beside the last one,
+## from where they swim over along the surface.
+func _beside(out: Array) -> void:
+	if _more == 0:
+		return
+	var way: Dictionary = out[-1]
+	var off: Vector3 = (way.sea - way.dock).slide(Vector3.UP).normalized()
+	for side: float in [1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
+		var dock: Vector3 = way.dock + off.cross(Vector3.UP) * side * 5.2 + off * 0.8
+		if out.size() >= MOST + _more or _near_other(dock, out) or not _clear_water(way.dock, dock, 0.0):
+			continue
+		var sea := _from_sea(dock, off, 0.0)
+		if sea.is_finite():
+			var swim := PackedVector3Array([Vector3(dock.x, way.swim[0].y, dock.z)])
+			swim.append_array(way.swim)
+			out.append({"kind": "swim", "dock": dock, "land": way.land, "sea": sea, "swim": swim})
 
 
 ## A way in under a room that isn't blocked by the next room. The middle of that side, at floor height.

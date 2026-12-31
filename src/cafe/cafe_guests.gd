@@ -180,7 +180,7 @@ func _invite(id: int, delta: float) -> void:
 		why = cafe.afloat.shut(s)
 	if why.is_empty() and not _minded(id, s):
 		return
-	if why.is_empty() and _here(id) < int(CafeData.AT_ONCE[Cafe.shells(rec)]) and cafe.visits.size() < CafeData.WORLD_MOST:
+	if why.is_empty() and _here(id) < cafe.at_once(id, s) and cafe.visits.size() < CafeData.WORLD_MOST:
 		if _set_out(id, rec, s):
 			rec.wait = gap(rec, cafe.afloat.region(id)) * _rng.randf_range(0.8, 1.2) * cafe.staff.call_in(id) * Tower.pull(cafe.world.base, s.out(s.sign_piece.pos))
 			if not cafe.rider_near(s.out(s.sign_piece.pos), 60.0):
@@ -254,6 +254,8 @@ func _score(row: Dictionary, who: String, friends: Dictionary) -> float:
 		n += 2.2
 	if near.has("window"):
 		n += 0.5
+	if near.has("up"):
+		n += 0.7
 	if like == "company" and friends.has(row.table):
 		n += 1.6
 	elif like == "quiet" and friends.has(row.table):
@@ -267,7 +269,7 @@ func _set_out(id: int, rec: Dictionary, s: CafeSite) -> bool:
 		return false
 	if s is CafeDeck:
 		return cafe.afloat.set_out(id, rec, s, free)
-	if Cafe.shells(rec) >= PARTY_FROM and _rng.randf() < PARTY_CHANCE and _party(id, rec, s, free):
+	if Cafe.shells(rec) >= PARTY_FROM and _rng.randf() < PARTY_CHANCE * (2.0 if s.upstairs else 1.0) and _party(id, rec, s, free):
 		return true
 	var known := cafe.regulars.due(id)          # somebody who comes every few days
 	if known in cafe.world.bay.folk.out():
@@ -462,7 +464,7 @@ func _party(id: int, rec: Dictionary, s: CafeSite, free: Array) -> bool:
 	var by_table := {}
 	for row: Dictionary in free:
 		by_table.get_or_add(row.table, []).append(row)
-	var room: int = int(CafeData.AT_ONCE[Cafe.shells(rec)]) - _here(id)
+	var room: int = cafe.at_once(id, s) - _here(id)
 	for table: int in by_table:
 		var size := mini(mini(by_table[table].size(), room), 4)
 		if size < 3 or cafe.visits.size() + size > CafeData.WORLD_MOST:

@@ -205,6 +205,14 @@ A cook reaches into chests within 14 m of the stove. For one further away, up to
 
 So it can run by itself: [people you hire](NEIGHBOURS.md#gathering-for-a-chest) fish and gather into the storage chest, your staff carry it to the kitchen, the cook cooks.
 
+### A second floor
+
+**Second floor** ($6,000 in Ideas, under Big plans) is a round balcony with a rail and a stair, and a little round table with room for three. It needs air two storeys high: the middle of a big dome, a tall room of three by three squares, or the open air. The kitchen fits under it.
+
+Put a table with a seat up there and your restaurant takes **four more guests at once** and **three more people on the staff**. Guests, plates and dish cloths go up the stair by themselves. In a dome the big lamp moves up under the crown.
+
+It comes down again when nothing stands on it and nobody is up there. A floor of planks with stairs works for guests too, once you've painted it at the sign, but more guests only come with the balcony.
+
 ## At sea
 
 ![The Willow at anchor off the beach in the evening, lanterns lit](restaurant/afloat_beach.webp)
@@ -260,6 +268,7 @@ Measured with the tests' bots. The restaurant rows are one whole day of 14 minut
 | The same, and you caught the fish that day | $111 | $22 | 20 guests |
 | Two shells, only dishes of your own | $82 to $96 | $17 to $22 | plain ones and ones that sing |
 | With five shells | $168 | $32 | 32 guests, too many to cook for alone |
+| Five shells and a balcony | $231 to $247 | $45 to $48 | 44 to 48 guests, up to 11 at once |
 | Two shells, you're away | $45 | $16 | 15 guests, one cook and one to serve, after wages |
 | The same with a fisher, two of three dishes fish | $32 | $12 | 9 guests, three wages, and all the fish were brought for you |
 | Three shells, you're away | $53 | $17 | 16 guests, one cook and a nutshell belt, after wages |
@@ -279,7 +288,7 @@ A fisher brings six to eight fish a day, worth $50 to $85 on plates, for $12 to 
 
 ## How it works
 
-Code is in `src/cafe/`. The host runs every restaurant four times a second: `cafe.gd` keeps them and answers requests, `cafe_guests.gd` moves guests, `cafe_staff.gd` the people who work. A step of a guest is one plan with times on the shared clock, as for neighbours, so nothing is sent while somebody walks. `cafe_site.gd` finds the tables and seats from the pieces' own data: any table with a seat facing it counts, so new furniture joins by itself. A table from a mod only needs `"table": true` or "table" in its id. `cafe_menu.gd` reads the dishes from the cookbook, the oven and the campfire. Nobody comes to a place without a player near it or people on duty. There are at most 7 guests in one place and 16 in a world.
+Code is in `src/cafe/`. The host runs every restaurant four times a second: `cafe.gd` keeps them and answers requests, `cafe_guests.gd` moves guests, `cafe_staff.gd` the people who work. A step of a guest is one plan with times on the shared clock, as for neighbours, so nothing is sent while somebody walks. `cafe_site.gd` finds the tables and seats from the pieces' own data: any table with a seat facing it counts, so new furniture joins by itself. A table from a mod only needs `"table": true` or "table" in its id. `cafe_menu.gd` reads the dishes from the cookbook, the oven and the campfire. Nobody comes to a place without a player near it or people on duty. There are at most 7 guests in one place, 11 with a balcony, and 20 in a world.
 
 Regulars are in `cafe_regulars.gd`, what they bring in `cafe_tokens.gd`. The world keeps a small book: good evenings, how much they've told, the day they come again, their chair. Whoever is within 9 m when they finish hears what's new, otherwise it waits. Parties are in `cafe_party.gd`. There's one for the whole world, saved as a booking, so after a restart in the middle they come again the same evening. `CafeParty.needs(sign id)` is the one place that knows what's missing: plates, ingredients, a treat and chairs. Every line regulars and party guests say is in `cafe_tales.gd`.
 
@@ -289,10 +298,13 @@ Plates, coins, parcels and tools change hands through the kitchen's own receipts
 
 Where the food comes from is in files that start with `stock`, and the restaurant only knows `stock.gd`. A fisher (`stock_fisher.gd`) is one message for each cast, with the times of the bite and the pull in it, so everybody sees the same fish at the same moment and a late joiner lands in the middle of it. `stock_spots.gd` finds the places to sit, once after something was built. The market boat (`stock_market.gd`) has one stock for everybody, and what it costs leaves the purse in the same step as the thing goes in the pack. The wanted board (`stock_board.gd`) never makes money: what it pays is taken from the shares in the till. It remembers what left the kitchen's chests without being cooked, so carrying a tomato from the icebox to the board and back earns nothing, and it doesn't take cleaned fish at all.
 
+**The balcony** (`cafe_loft.gd`) is one free piece, a storey high. The sums in there say where its floor, its posts and its stair are, and the hammer, the walkers and the restaurant all ask them. A way that begins or ends up there is three ways in one: to the foot of the stair, over the steps, and across the floor on a little grid of its own.
+
 **On a ship.** A sign on the Willow has a number below zero, like everything that lives aboard (`CocoThings.number`). Its site is a `CafeDeck`: the same tables, seats and rules as a `CafeSite`, but every place is in the ship's own space, so nothing has to be worked out again when she turns or rides a wave. `site.piece(id)` gives a piece, `site.out(at)` and `cafe.out(place, at)` say where something is in the world. `deck_path.gd` finds ways between the furniture on a grid of 15 cm. A guest's plan with `on` in it is in the space of that ship, and `CafeView.ground(place)` is what people and plates stand on. `cafe_afloat.gd` (the host) decides whether she lies still, who comes where, and runs the boats: in, moored, parked, back, out. `cafe_seafolk.gd` has the people who are only met at sea. `afloat_view.gd` and `afloat_looks.gd` draw the awning, the lanterns, the climb and the boats; where an empty boat trails behind her is worked out on every computer by itself. The lanterns shine back from the water in `shaders/lantern_glints.gdshaderinc`.
 
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh stock` tests the fisher, the board and the market boat, alone and with a guest. `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant stock:two,boat` takes the pictures.
 - `flock /tmp/r3d-fishing-coop.lock tools/test.sh cafe` plays somebody new from the shop to the first paid guest and counts presses, windows and words, then runs every part alone, and then a host and a guest. `--solo` leaves out the pair.
 - `tools/test.sh table` and `flock /tmp/r3d-fishing-coop.lock tools/test.sh table --coop` go through the catch of the day, dishes of your own, the belt, the regulars and a party.
+- `tools/test.sh upstairs [--solo|--coop]` goes through the balcony: where it fits, every way up, a full house, eight people at work. `PARTS=econ tools/test.sh upstairs --solo` measures a day with and without.
 - `tools/test.sh afloat` plays the evenings at sea part by part, and `flock /tmp/r3d-fishing-coop.lock tools/test.sh afloat --coop` a host and a guest on one ship.
 - `flock /tmp/r3d-fishing-pics.lock tools/shots.sh docs/restaurant cafe` takes the pictures. `cafe:evening,board` takes some of them.

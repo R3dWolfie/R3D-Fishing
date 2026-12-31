@@ -711,8 +711,9 @@ static func dome_point(d: int, a: float, y: float) -> Vector3:
 
 
 ## `corners` has a bit for each corner with a way out: its rib ends over the opening.
-static func dome_frame(tier: int, corners := 0) -> ArrayMesh:
-	return _once("df%d,%d" % [tier, corners], func(s: Soft) -> void:
+## `high` pulls the lamp up under the crown, over the heads of people on a balcony.
+static func dome_frame(tier: int, corners := 0, high := false) -> ArrayMesh:
+	return _once("df%d,%d,%s" % [tier, corners, high], func(s: Soft) -> void:
 		var frame := frame_color(tier)
 		var trim := trim_color(tier)
 		for row: Array in [[0.06, 0.17, frame, 1.01], [2.46, 0.075, trim, 1.0], [4.9, 0.12, frame, 1.0]]:
@@ -747,14 +748,15 @@ static func dome_frame(tier: int, corners := 0) -> ArrayMesh:
 			bar(s, pts, 0.055, trim, false, 6)
 		s.ball(Vector3(0, 5.33, 0), Vector3(0.42, 0.16, 0.42), frame, Basis.IDENTITY, 8)
 		s.ball(Vector3(0, 5.5, 0), Vector3(0.13, 0.17, 0.13), trim, Basis.IDENTITY, 7)
-		bar(s, PackedVector3Array([Vector3(0, 5.3, 0), Vector3(0, 3.95, 0)]), 0.035, trim, false, 6)
-		s.ball(Vector3(0, 3.92, 0), Vector3(0.46, 0.16, 0.46), frame, Basis.IDENTITY, 9)
-		s.ball(Vector3(0, 3.7, 0), Vector3(0.36, 0.31, 0.36), MeshKit.glow(Color("ffdf9a"), 0.9), Basis.IDENTITY, 10)
-		hoop(s, Vector3(0, 3.72, 0), 0.4, 0.05, trim, Basis.IDENTITY, 20)
+		var lamp := Vector3.UP * (0.93 if high else 0.0)
+		bar(s, PackedVector3Array([Vector3(0, 5.3, 0), Vector3(0, 3.95, 0) + lamp]), 0.035, trim, false, 6)
+		s.ball(Vector3(0, 3.92, 0) + lamp, Vector3(0.46, 0.16, 0.46), frame, Basis.IDENTITY, 9)
+		s.ball(Vector3(0, 3.7, 0) + lamp, Vector3(0.36, 0.31, 0.36), MeshKit.glow(Color("ffdf9a"), 0.9), Basis.IDENTITY, 10)
+		hoop(s, Vector3(0, 3.72, 0) + lamp, 0.4, 0.05, trim, Basis.IDENTITY, 20)
 		for i in 3:
 			var way := Vector3(cos(TAU * i / 3.0), 0, sin(TAU * i / 3.0))
-			bar(s, PackedVector3Array([Vector3(0, 3.96, 0) + way * 0.4, Vector3(0, 4.0, 0) + way * 0.72, Vector3(0, 3.72, 0) + way * 0.86]), 0.026, trim, false, 5)
-			s.ball(Vector3(0, 3.6, 0) + way * 0.86, Vector3(0.13, 0.14, 0.13), MeshKit.glow(HONEY, 0.85), Basis.IDENTITY, 7))
+			bar(s, PackedVector3Array([Vector3(0, 3.96, 0) + lamp + way * 0.4, Vector3(0, 4.0, 0) + lamp + way * 0.72, Vector3(0, 3.72, 0) + lamp + way * 0.86]), 0.026, trim, false, 5)
+			s.ball(Vector3(0, 3.6, 0) + lamp + way * 0.86, Vector3(0.13, 0.14, 0.13), MeshKit.glow(HONEY, 0.85), Basis.IDENTITY, 7))
 
 
 ## `gone` has a bit for each of the nine cells whose floor is a hatch, a pool or glass.

@@ -214,7 +214,7 @@ func holder(at: Vector3) -> int:
 	var id := 0
 	for s: Base.Piece in world.neighbours.rooms.kinds.get(CafeData.SIGN, []):
 		var gap := s.pos.distance_squared_to(at)
-		if gap < best and CafeSite.holds(area(s), at):
+		if gap < best and (CafeSite.holds(area(s), at) or CafeLoft.held(world.base, area(s), at)):
 			best = gap
 			id = s.id
 	return id
@@ -234,6 +234,16 @@ func place_of(p: Base.Piece) -> int:
 
 func of_place(id: int) -> Array:
 	return visits.values().filter(func(v: Dictionary) -> bool: return v.place == id)
+
+
+## Guests at the same time.
+func at_once(id: int, s: CafeSite) -> int:
+	return int(CafeData.AT_ONCE[shells(places[id])]) + (CafeLoft.GUESTS if s != null and s.upstairs else 0)
+
+
+## People on the staff.
+func staff_most(s: CafeSite) -> int:
+	return CafeStaff.MOST + (CafeLoft.STAFF if s != null and s.upstairs else 0)
 
 
 static func shells(rec: Dictionary) -> int:

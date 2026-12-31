@@ -73,7 +73,7 @@ const LANES := ["pass", "guest", "gift", "trim", "hire", "slab", CafeBelt.LANE] 
 const SHELLS := [0, 1, 20, 90, 240, 460]
 const LINES := [3, 3, 4, 5, 6, 7]             # dishes on the menu at each number of shells
 const AT_ONCE := [2, 2, 3, 4, 6, 7]           # guests at the same time
-const WORLD_MOST := 16                        # guests in the whole world
+const WORLD_MOST := 20                        # guests in the whole world
 ## Every shell brings one thing. For the sign, and for the moment it's there.
 const NEXT := ["a pass that keeps plates warm", "a menu board and a little stage", "bigger boats and a nutshell belt", "full moon dinners", "a pearl tank"]
 const STEP_WORDS := [

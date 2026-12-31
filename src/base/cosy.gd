@@ -24,7 +24,7 @@ const WANTS := {
 ## On the Willow nothing hangs on the walls, so a window does instead.
 const WANTS_ABOARD := {"walls": "a window"}
 const LIGHTS := NeighbourRoom.LIGHTS + [CafeData.LANTERN, WinterTree.KIND, CosyCorner.LIGHTS]
-const TABLES := ["cove_table", "table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
+const TABLES := ["cove_table", "table", "dinner_table", CafeLoft.TABLE, "cushion_table", "shell_table", "kitchen"]
 const FIRES := ["fireplace", "stove", KitchenRules.LONG, DeepData.KETTLE, SeaPower.BASKET, CosyCorner.TEA]
 const SOFT := ["rug", GrandData.RUG, "cushion_table", "deck_rug", "floor_cushions", CosyCorner.NEST]
 const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",

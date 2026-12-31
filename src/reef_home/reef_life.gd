@@ -307,6 +307,11 @@ func settle(p: Base.Piece) -> void:
 		if hall != null and hall.node != null and hall.parts.get("bare", false) != crowded(c):
 			base._model(hall)
 		return
+	if p.kind == CafeLoft.KIND and base.rooms.get(c, "") == ReefHome.DOME:
+		var dome := base.piece_in(Base.key(c, 1))
+		if dome != null and dome.node != null and dome.parts.get("balcony", false) != balcony_in(dome):
+			base._model(dome)
+		return
 	if base.rooms.get(c, "") != ReefHome.POD:
 		return
 	var pod := base.piece_in(Base.key(c, 1))
@@ -319,6 +324,11 @@ func crowded(c: Vector3i) -> bool:
 	return _things.get(c, []).any(func(p: Base.Piece) -> bool:
 		var info: Dictionary = Pieces.LIST[p.kind]
 		return not info.get("flat", false) and not info.get("small", false) and not RoomFurniture.mounted(p.kind) and p.kind != GrandData.CHANDELIER)
+
+
+## Does a balcony stand in this dome?
+func balcony_in(dome: Base.Piece) -> bool:
+	return _things.get(dome.cell, []).any(func(p: Base.Piece) -> bool: return p.kind == CafeLoft.KIND)
 
 
 ## Nothing standing where a ladder would come through?
