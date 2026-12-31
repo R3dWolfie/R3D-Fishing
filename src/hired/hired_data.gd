@@ -11,7 +11,7 @@ const PIECES := {
 		"about": "Two people who work for you sleep here at night. Without one they row home"},
 }
 const IDEAS := {
-	IDEA: {"name": "Hired hands", "about": "Neighbours gather what you need and put it in a chest", "price": 600, "branch": "Workshop", "card": Vector2i(3, 3), "pieces": [BUNK],
+	IDEA: {"name": "Hired hands", "about": "Neighbours gather what you need and put it in a chest", "price": 1800, "branch": "Big plans", "card": Vector2i(0, 0), "pieces": [BUNK],
 		"tip": "Open a chest and press Workers bring. A bunk bed nearby gives them a place to sleep"},
 }
 

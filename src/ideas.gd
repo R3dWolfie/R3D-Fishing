@@ -1,9 +1,9 @@
 class_name Ideas
 ## Ideas are shared by everyone in the world. The host keeps the bought set.
 
-const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Under water", "Power"]
+const BRANCHES := ["Home", "Garden", "Workshop", "Gear", "Sea", "Under water", "Power", "Big plans"]
 ## A row opens with this card. The rest of it shows once somebody bought something in the row.
-const FIRST := {"Home": "windows", "Garden": "flowers", "Workshop": "little_helpers", "Gear": "goggles_snorkel", "Sea": "acorn", "Under water": "pods", "Power": "first_sparks"}
+const FIRST := {"Home": "windows", "Garden": "flowers", "Workshop": "little_helpers", "Gear": "goggles_snorkel", "Sea": "acorn", "Under water": "pods", "Power": "first_sparks", "Big plans": "hired_hands"}
 
 # Each card has a column and a lane within its branch.
 static var LIST := {
