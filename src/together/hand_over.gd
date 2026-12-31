@@ -65,12 +65,14 @@ static func _take(item: String, n: int, caught: Array) -> bool:
 	if Save.money < n:
 		return false
 	Save.money -= n
+	Save.touch()
 	return true
 
 
 static func _give(item: String, n: int) -> void:
 	if item == COINS:
 		Save.money += n
+		Save.touch()
 	else:
 		Save.give({item: n})
 
