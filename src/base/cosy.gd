@@ -26,7 +26,7 @@ const WANTS_ABOARD := {"walls": "a window"}
 const LIGHTS := NeighbourRoom.LIGHTS + [CafeData.LANTERN, WinterTree.KIND, CosyCorner.LIGHTS]
 const TABLES := ["cove_table", "table", "dinner_table", "cushion_table", "shell_table", "kitchen"]
 const FIRES := ["fireplace", "stove", KitchenRules.LONG, DeepData.KETTLE, SeaPower.BASKET, CosyCorner.TEA]
-const SOFT := ["rug", "cushion_table", "deck_rug", "floor_cushions", CosyCorner.NEST]
+const SOFT := ["rug", GrandData.RUG, "cushion_table", "deck_rug", "floor_cushions", CosyCorner.NEST]
 const WALL_THINGS := ["picture_small", "picture_medium", "picture_large", "round_mirror", "wall_plant",
 	"long_curtains", "curtains", "coat_rack", "book_ledge", "wall_shelf", "tall_clock", "bunting", "sign", CosyCorner.CLOCK, CosyCorner.WREATH]
 const GREEN := NeighbourRoom.PLANTS + ["wall_plant", "grow_shelf", WinterTree.KIND]

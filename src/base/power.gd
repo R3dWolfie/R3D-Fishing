@@ -66,6 +66,7 @@ static var KINDS := {
 	# its own light shines brighter on them. So a generator near the house is all it takes.
 	"pod": SeaPower.ROOM,
 	"big_dome": SeaPower.ROOM,
+	"glass_tunnel": SeaPower.ROOM,
 	GrowShelf.KIND: GrowShelf.POWER,
 }
 ## When the jars run low the last of them is for lamps, air and warmth: machines and

@@ -5,7 +5,7 @@ extends Node3D
 ## look at, if they have what it takes.
 
 const KIND := "blueprint"
-const TOOLS := ["floor", "pod", "big_dome", "wall", "window", "door", "stairs", "roof", "hatch"]
+const TOOLS := ["floor", "pod", "big_dome", "glass_tunnel", "wall", "window", "door", "stairs", "roof", "hatch"]
 const MOST := 900                    # pieces in one plan
 const AT_ONCE := 240                 # and in one message
 const SEEN := 52.0                   # how far the ghosts can be seen

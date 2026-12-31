@@ -173,6 +173,7 @@ static func _static_init() -> void:
 	LIST.merge(Bundles.PIECES)
 	LIST.merge(OwnSeat.PIECES)
 	LIST.merge(HiredData.PIECES)
+	LIST.merge(GrandData.PIECES)
 	for kind: String in OLD:
 		LIST[kind].erase("tab")
 	Cosy.add_about(LIST)
@@ -188,14 +189,14 @@ const OLD := ["garden_pump", "sail_wheel", "string_lights", "music_box", "kettle
 const ONCE := ["workbench", "campfire", "kiln", "sunfurnace", "sawbench", "solder_bench", "winder", "printer", "cnc", "lathe", "sewing",
 	"fireplace", "stove", "long_stove", "kitchen", "chopping_board", "oven", "flour_mill", "spark_mill", "mixing_bowl", "record_player", "tea_corner",
 	"cafe_pass", "cafe_board", "cafe_icebox", "cafe_wanted", "cafe_tank", "cafe_stage", "nut_belt", "nut_belt_long", "scoop_bar",
-	"compost_bin", "sun_still", "water_filter", "hand_crank", "home_dial", "picture_box", "isle_mailbox", "keepsake_shelf", "winter_tree",
+	"compost_bin", "sun_still", "water_filter", "hand_crank", "home_dial", "grand_piano", "tower_clock", "own_lighthouse", "picture_box", "isle_mailbox", "keepsake_shelf", "winter_tree",
 	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool"]
 
 ## Furniture for rooms is shaded round. What stands outside keeps its edges, like the land.
 const PLUMP := ["bed", "bunk_bed", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
 	"bookshelf", "chest", "kitchen", "tall_clock", "trophy", "trophy_hung", "parts_shelf", "workbench", "solder_bench", "winder", "spool", "printer",
 	"printer_head", "lathe", "lathe_work", "sewing", "fence", "petal_lamp", "shell_lamp", "spark_jar", "stove", "long_stove", "oven",
-	"cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar",
+	"corner_sofa", "grand_piano", "tower_clock", "chandelier", "cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar",
 	"music_box", "hand_crank", "spark_bank", "garden_pump", "purl_chime", "marm_kettle", "wick_globe", "moth_seat", "tuck_bench", "walnut_pool"]
 const TABS := ["Structure", "Docks", "Deck", "Under water", "Work", "Garden", "Home", "Power"]
 
@@ -217,7 +218,7 @@ static func role(kind: String) -> String:
 		"glass_floor": return "floor"
 		"skylight": return "roof"
 		"ramp": return "stairs"
-		ReefHome.DOME: return "pod"
+		ReefHome.DOME, ReefHome.TUNNEL: return "pod"
 	return kind
 
 
@@ -312,7 +313,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if RoomFurniture.build(k, kind):
 		return
-	if HomeLooks.build(k, kind) or HiredLooks.build(k, kind):
+	if HomeLooks.build(k, kind) or HiredLooks.build(k, kind) or GrandLooks.build(k, kind):
 		return
 	if AnimalModels.build(k, kind):
 		return

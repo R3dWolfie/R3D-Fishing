@@ -18,8 +18,8 @@ const KINDS := ["guitar", "flute", "drum", "rattle"]
 const NOTES := 10                       # from looking down to looking up
 const NICE := [0, 2, 4, 7, 9]           # steps of the key that sound well over all of its chords
 ## The recorded notes to pick, as midi numbers. The ones between are bent a little from these.
-const SINGLES := {"guitar": [51, 58, 65, 72], "flute": [63, 70, 77, 84]}
-const LOWEST := {"guitar": 48, "flute": 60}
+const SINGLES := {"guitar": [51, 58, 65, 72], "flute": [63, 70, 77, 84], "piano": [51, 58, 65, 72, 79]}
+const LOWEST := {"guitar": 48, "flute": 60, "piano": 60}
 
 static var _streams := {}
 

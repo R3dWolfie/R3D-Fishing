@@ -277,6 +277,9 @@ func _mark(kind: String, key: Vector4i, strong: float) -> void:
 		"pod":
 			draw_rect(r.grow(-1.0), Color(0.40, 0.86, 1.0, 0.46 * strong))
 			draw_rect(r.grow(-2.0), ink, false, 2.0)
+		"glass_tunnel":
+			draw_rect(r.grow(-1.0), Color(0.40, 0.86, 1.0, 0.30 * strong))
+			draw_arc(r.get_center(), r.size.x * 0.44, 0, TAU, 28, ink, 2.0)
 		"big_dome":
 			draw_circle(r.get_center(), r.size.x * 1.46, Color(0.40, 0.86, 1.0, 0.46 * strong))
 			draw_arc(r.get_center(), r.size.x * 1.46, 0, TAU, 40, ink, 2.5)

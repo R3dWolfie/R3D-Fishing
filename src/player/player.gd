@@ -1079,7 +1079,7 @@ func make_room() -> Vector3:
 
 
 func can_fish_in_water() -> bool:
-	return not swimming or dive.ring > 0
+	return (not swimming or dive.ring > 0) and not Band.at_piano(self)
 
 
 func can_fish_aboard() -> bool:
@@ -1323,7 +1323,7 @@ func sit(p: Base.Piece) -> void:
 	angler.cancel()
 	var old_seat := Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, 0.02).rotated(Vector3.UP, p.yaw)
 	teleport(Homely.seat_pose(p, world) if homely else p.pos + old_seat)
-	yaw = p.yaw + PI if homely else p.yaw
+	yaw = world.together.snug.my_turn(p) if homely else p.yaw
 	if homely:
 		_facing = yaw
 	pitch = 0.0

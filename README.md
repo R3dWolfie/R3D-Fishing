@@ -167,6 +167,7 @@ Fish you caught yourself today is worth more there, plates float past in nutshel
 [Life with pets](docs/PETS.md) covers caring for pets, sending them hunting and making their hats.
 [Small and orange](docs/LITTLE_ONES.md) covers meals, naps and room to grow for three who belong to everybody.
 [A home on the sea floor](docs/REEF_HOME.md) covers rooms of glass, ways in and out, depth and what lives around them.
+[Big things for the home](docs/BIG_THINGS.md) covers the aquarium tunnel, a piano you can play and your own lighthouse.
 [Nights at the bottom of the sea](docs/NIGHTS.md) covers six places that wake up after sunset, and the picture cards you get for watching.
 [Diving](docs/DIVING.md) covers the gear you can make, swimming moves and sharing air.
 [Up in the air](docs/SKY.md) covers a hot air balloon for four, and the star pictures you find with a telescope.

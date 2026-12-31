@@ -18,7 +18,7 @@ const OWN := {
 	"human": {"ears": "human", "tail": "none", "pattern": "plain", "hair": "bob"},
 }
 ## Seats with a back, and how far it is behind whoever sits there. Round people move up to make room.
-const BACKRESTS := {"chair": 0.18, "rocking_chair": 0.18, "bench": 0.27, "cove_chair": 0.19, "sofa": 0.27, "porch_swing": 0.29,
+const BACKRESTS := {"chair": 0.18, "rocking_chair": 0.18, "bench": 0.27, "cove_chair": 0.19, "sofa": 0.27, "corner_sofa": 0.27, "porch_swing": 0.29,
 	"deck_chair": 0.40, "tuck_bench": 0.16, CosyCorner.CHAIR: 0.42}
 ## Heads that are a little different.
 const HEADS := {"rabbit": Vector3(0.95, 1.0, 1.0), "fox": Vector3(1.03, 0.97, 1.0), "human": Vector3(0.94, 1.0, 0.96), "rhino": Vector3(1.0, 1.0, 1.04), "lion": Vector3(0.97, 0.98, 1.0)}

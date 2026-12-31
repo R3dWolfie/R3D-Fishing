@@ -6,6 +6,7 @@ class_name ReefHome
 
 const POD := "pod"
 const DOME := "big_dome"
+const TUNNEL := "glass_tunnel"                   # src/grand/
 const WINDOW := "bubble_window"
 const DOOR := "sea_door"
 const CHUTE := "splash_chute"
@@ -13,7 +14,7 @@ const LANTERN := "home_lantern"
 const FEEDER := "fish_feeder"
 const LIFT := "bell_line"
 
-const GLASS := [POD, DOME]                       # rooms with the sea behind their walls
+const GLASS := [POD, DOME, TUNNEL]                       # rooms with the sea behind their walls
 const SKINS := [WINDOW, DOOR, CHUTE]             # go into a side with nothing behind it
 const CORAL_POT := "coral_pot"
 const HEDGE := "kelp_hedge"
@@ -24,7 +25,7 @@ const TAB := "Under water"
 const LOWEST := -76                              # the floor of the Well
 const PLATED := -5                               # from here down rooms need ship scrap
 const LINED := -19                               # and from here warm stones instead
-const SHARE := {POD: 1, DOME: 4}                 # of what a pod needs that deep
+const SHARE := {POD: 1, DOME: 4, TUNNEL: 1}                 # of what a pod needs that deep
 
 const PIECES := {
 	"big_dome": {"name": "Big dome", "tab": TAB, "slot": "volume", "cost": {"copper": 10, "glass": 16, "rope": 2}, "about": "A great hall, as wide as three pods. Brings its own way in"},

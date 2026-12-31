@@ -120,7 +120,7 @@ func run(aimed: Base.Piece) -> void:
 			_mat.set_shader_parameter("tone", SeaWords.glance())
 	if why.is_empty() and kind == SeaCrops.BED:
 		player.hands.prompt = SeaPlaces.words(SeaPlaces.sunny_at(player.world.base, _pos + Garden.WET_OFFSET))
-	if ReefHome.PIECES.has(kind) or kind == ReefHome.POD:
+	if ReefHome.PIECES.has(kind) or kind in ReefHome.GLASS:
 		player.hands.prompt = ReefHome.site_words(kind, _cell.y, why)       # how deep, what that takes, or why not
 	if NightCards.is_card(kind):
 		NightCards.tell(player.hands, kind)
@@ -256,6 +256,9 @@ func _aim_free() -> void:
 			_yaw = site[1]
 			why = base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 		return
+	if kind == GrandData.CHANDELIER:
+		GrandLooks.aim(self, eye, look, hit)
+		return
 	if NightCards.hangs(kind) and NightCards.aim(self, eye, look, hit):
 		return
 	if kind.begins_with(NeighbourPeople.PORTRAIT) and not hit.is_empty() and NeighbourLooks.hang_picture(self, hit):
@@ -303,7 +306,7 @@ func _aim_free() -> void:
 		return
 	if WallSnap.place(self, kind, at) or DeckHands.at_edge(self, kind, at):
 		return
-	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) else player.yaw + PI
+	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) or kind == GrandData.PIANO else player.yaw + PI
 	_yaw = snappedf(facing, PI / 4) + _turns * PI / 4
 	why = player.world.trade.not_yet(FarmStand.my_key(), kind)
 	if not why.is_empty():

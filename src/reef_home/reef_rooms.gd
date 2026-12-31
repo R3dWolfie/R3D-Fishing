@@ -36,6 +36,8 @@ static func join(base: Base, c: Vector3i, d: int) -> Join:
 			ReefHome.WINDOW: return Join.WINDOW
 			ReefHome.CHUTE: return Join.CHUTE
 		return Join.WALL
+	if ReefHome.TUNNEL in [mine, other]:
+		return Join.WIDE if mine == other else Join.PORT
 	if mine == ReefHome.DOME and other == ReefHome.DOME and base.slots.get(Base.key(c, 1)) == base.slots.get(Base.key(n, 1)):
 		return Join.WIDE
 	return Join.PORT if mine == ReefHome.DOME or other == ReefHome.DOME else Join.WIDE
@@ -150,6 +152,8 @@ static func why_not(base: Base, kind: String, c: Vector3i) -> String:
 		var at := Pieces.center(cell)
 		if base.piece_in(Base.key(cell - UP, 1)) != null and base.kind_in(Base.key(cell - UP, 1)) == ReefHome.DOME and not base.is_room(cell - UP):
 			return "The dome is round on top. Build beside it"
+		if kind_at(base, cell - UP) == ReefHome.TUNNEL:
+			return "The tunnel is round on top. Build beside it"
 		if cell.y > c.y:
 			if base.slots.has(Base.key(cell, 0)) or base.slots.has(Base.key(cell + UP, 0)) or base.is_room(cell + UP):
 				return "A dome is two storeys high. Leave the sea over it free"
@@ -182,6 +186,10 @@ static func why_not(base: Base, kind: String, c: Vector3i) -> String:
 				return "Take the %s off that side first" % Pieces.LIST[edge].name.to_lower()
 			if base.kind_in(Base.edge_key(cell + Pieces.DIRS[d], d)) == ReefHome.CHUTE:
 				return "A splash chute comes out here"
+	if kind == ReefHome.TUNNEL:
+		var no := Tunnel.why_not(base, c)
+		if no:
+			return no
 	return _in_the_way(base, whole)
 
 
@@ -442,6 +450,7 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 	match p.kind:
 		ReefHome.POD: _pod(base, p, root, body, tier)
 		ReefHome.DOME: _dome(base, p, root, body, tier)
+		ReefHome.TUNNEL: Tunnel.furnish(base, p, root, body, tier)
 	ReefPit.dig(base, p, root)
 	base.reef.shells(p)
 
@@ -813,7 +822,7 @@ static func against(base: Base, kind: String, at: Vector3, floor_y: float, turns
 	var out := Vector3.ZERO
 	var pos := Vector3.ZERO
 	match kind_at(base, c):
-		ReefHome.POD:
+		ReefHome.POD, ReefHome.TUNNEL:
 			var middle := Pieces.center(c)
 			var nearest := WallSnap.NEAR
 			for d in 4:

@@ -51,6 +51,10 @@ static func hold(c: Critter, node: Node3D, item: String, on: float, going: float
 	var front := belly(c)
 	var fat := body.basis.get_scale().x
 	match item:
+		PlayThings.PIANO:
+			for i in 2:
+				if i == 1 or not left_free:
+					ClosePose.arm_to(c, i, node.global_transform * (GrandLooks.key(i, t, beat, going, note) + Vector3(0, 0.03, -0.05)), on)
 		PlayThings.GUITAR:
 			var lie := Transform3D(Basis(Vector3.BACK, -0.30 if not c.sitting else -0.66) * Basis(Vector3.UP, 0.10) * Basis(Vector3.RIGHT, 0.12) * Basis.from_scale(Vector3.ONE * 1.22), Vector3(0.060, 0.385, -(front + 0.078)))
 			node.global_transform = body * lie
@@ -216,6 +220,10 @@ static func own(item: String, on: float, going: float, song: int, t: float, note
 static func own_paws(item: String, at: Transform3D, on: float, going: float, song: int, t: float, note: int, want: Array[Vector3], sure: Array) -> void:
 	var beat := float(Tunes.SONGS[song].beat)
 	match item:
+		PlayThings.PIANO:
+			for i in 2:
+				want[i] = at * (GrandLooks.key(i, t, beat, going, note) + Vector3(0, 0.02, -0.03))
+				sure[i] = going > 0.5
 		PlayThings.GUITAR:
 			var fret := -0.262 - 0.055 * (float(note) / Tunes.NOTES if note >= 0 else 0.5 + 0.5 * sin(floorf(t / (beat * 2.0)) * 2.4))
 			want[0] = at * Vector3(fret, 0.050, -0.010)
