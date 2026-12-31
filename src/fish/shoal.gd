@@ -945,7 +945,8 @@ func request_land(id: int, tier := 0) -> void:
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
 	tricks.came_along(f, landed_for, with)
 	_tell_catch.rpc(landed_for, f.species, f.weight)
-	world.cafe.caught.landed(landed_for, f.species)          # catch of the day
+	for i in 1 + with.size():                                # catch of the day, and whoever came along on the hook
+		world.cafe.caught.landed(landed_for, f.species)
 	world.bay.fish += 1
 	world.little.landed(f.species)
 	Net.ask_mods("on_catch", [landed_for, f.species, f.weight])

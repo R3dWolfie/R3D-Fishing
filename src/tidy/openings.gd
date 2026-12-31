@@ -25,12 +25,13 @@ static var MOUTHS := {
 	"sawbench": Vector3(0.62, 0.93, 0.05), "solder_bench": Vector3(0.06, 0.99, 0.2), "winder": Vector3(-0.42, 1.2, 0),
 	"printer": Vector3(0, 0.86, 0.2), "cnc": Vector3(0.2, 0.9, 0.1), "lathe": Vector3(0, 0.9, 0.14), "sewing": Vector3(-0.38, 0.93, 0.14),
 	"flour_mill": Vector3(-0.06, 0.24, 0), "spark_mill": SparkMillLooks.DRUM + Vector3(0, 0.12, 0),
+	"delivery_crate": Vector3(0, 0.72, 0),
 	"goods_pot": Vector3(-0.50, 0.70, 0), "goods_barrel": Vector3(0.19, 0.64, 0.33),      # src/trade: the kettle, the jar in front
 }
 ## What it bends towards on the way, for those with something in the way right above.
 const ROUND := {"kiln": Vector3(0.12, 2.6, 0.1), "sunfurnace": Vector3(1.0, 1.15, -1.0), "printer": Vector3(0.35, 1.5, 0.95), "campfire": Vector3(0.1, 1.05, -0.5), "windup_mole": Vector3(-0.1, 1.2, 0.75)}
 ## Things vanish into these. On everything else they lie for a moment, then they're put away.
-const DEEP := ["chest", "cafe_icebox", "parts_shelf", "fish_barrel", "kiln", "winder", "campfire", "goods_pot", "goods_barrel"]
+const DEEP := ["chest", "cafe_icebox", "parts_shelf", "fish_barrel", "kiln", "winder", "campfire", "goods_pot", "goods_barrel", "delivery_crate"]
 
 
 class Lid:

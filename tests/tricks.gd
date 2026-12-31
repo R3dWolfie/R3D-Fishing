@@ -195,6 +195,7 @@ func _p_friends() -> void:
 		while Save.fish_room() > room:
 			Save.add_fish(1, 1.5)
 		var had := Save.bag.size()
+		world.cafe.caught.caught.clear()
 		var most := [0]
 		var count := func() -> void:
 			for f: Shoal.Fish in world.shoal.fish.values():
@@ -205,6 +206,8 @@ func _p_friends() -> void:
 		await wait(0.2)
 		var came := Save.bag.size() - had
 		check(landed and most[0] > 0 and came == mini(1 + most[0], room), "%d sprats hung on, room for %d, %d in the box" % [most[0], room, came])
+		if came < room:
+			check(world.cafe.caught.caught.get("sprat", []).size() == came, "and the kitchen counts every one as fresh")
 		check(not world.shoal.fish.values().any(func(f: Shoal.Fish) -> bool: return f.mode == Shoal.Mode.ALONG), "none of them is left hanging in the water")
 	Save.bag.clear()
 

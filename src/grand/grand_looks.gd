@@ -281,7 +281,8 @@ static func _scallop(k: MeshKit, turn: Basis, at: Vector3, size: float, col: Col
 		var a := (j - 2) * 0.40
 		var way := Vector3(cos(a), 0, sin(a)) if size < 0.2 else Vector3(sin(a), 0, -cos(a))
 		var long := Basis(Vector3.UP, -a if size < 0.2 else -a + PI * 0.5)
-		_leaf(k, turn * (at + way * size * 0.45 - (Vector3.RIGHT * size * 0.45 if size < 0.2 else Vector3.ZERO)), turn * long, Vector3(size * 0.52, 0.004, size * 0.17), col.lightened(0.05 * (j % 2)))
+		var lift := Vector3.UP * 0.0012 * (j % 2)      # neighbours overlap: never in one plane
+		_leaf(k, turn * (at + lift + way * size * 0.45 - (Vector3.RIGHT * size * 0.45 if size < 0.2 else Vector3.ZERO)), turn * long, Vector3(size * 0.52, 0.004, size * 0.17), col.lightened(0.05 * (j % 2)))
 
 
 static func _leaf(k: MeshKit, at: Vector3, turn: Basis, r: Vector3, col: Color) -> void:
