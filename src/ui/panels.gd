@@ -748,6 +748,9 @@ func _chest(col: VBoxContainer) -> void:
 	var ship: Ship = world.shipyard.ships.get(id) if kind == "basket" else null
 	_pw.caption(col, "chest")
 	_pw.chest_grid(_list(col))
+	if kind == "chest" and world.base.pieces.has(id) and world.base.pieces[id].kind == DeliveryData.CRATE:
+		_delivery(col, world.base.pieces[id])
+		return
 	var ice: bool = kind == "chest" and world.base.pieces.has(id) and world.base.pieces[id].kind == CafeData.ICEBOX
 	var all := UiKit.button("Put in all you can cook with" if ice else "Put in everything but food")
 	all.pressed.connect(func() -> void:
@@ -761,6 +764,18 @@ func _chest(col: VBoxContainer) -> void:
 		col.add_child(HiredPage.button(self, world.base.piece_of(id)))
 	if ship != null:
 		world.shipyard.tools.basket_row(self, col, ship)
+
+
+## Under the grid of the delivery crate: what the boat does with it, and what's in the tin.
+func _delivery(col: VBoxContainer, p: Base.Piece) -> void:
+	var words := UiKit.label(DeliveryData.words(p), 21, UiKit.INK, false)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(words)
+	var till := DeliveryData.till(p)
+	var take := UiKit.button("Take $%d" % till if till > 0 else "Nothing in the tin", UiKit.CORAL)
+	take.disabled = till <= 0
+	take.pressed.connect(world.delivery.take)
+	col.add_child(take)
 
 
 func _planter() -> void:

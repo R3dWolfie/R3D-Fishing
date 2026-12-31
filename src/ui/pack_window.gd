@@ -292,6 +292,13 @@ func _store_layout() -> Array:
 ## Into the open chest, as much as fits. `at` is the chest place it was dropped on, `from`
 ## the pack place it came from, which empties if the whole stack went.
 func put(items: Dictionary, at := -1, from := -1) -> void:
+	var crate: Base.Piece = panels.world.base.pieces.get(panels.id) if panels.kind == "chest" else null
+	if crate != null and crate.kind == DeliveryData.CRATE and not DeliveryData.refuses(items).is_empty():
+		var why_not := DeliveryData.refuses(items)
+		items = PackOrder.only(items, DeliveryData.takes)
+		if items.is_empty():
+			panels._try(why_not)
+			return
 	var fits := PackOrder.fit(store_items(), items, store_room())
 	if fits.is_empty():
 		panels._try("The chest is full" if not items.is_empty() else "Nothing to put in")

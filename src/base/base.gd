@@ -516,6 +516,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return Ideas.price_text(idea)
 	if pieces.size() >= MAX_PIECES:
 		return "This base is as big as it gets"
+	if kind == DeliveryData.CRATE and not world.delivery.why_not(kind).is_empty():
+		return world.delivery.why_not(kind)
 	var asleep := world.nights.in_the_way(kind, c, pos)
 	if not asleep.is_empty():
 		return asleep
@@ -944,6 +946,8 @@ func why_keep(id: int) -> String:
 		return "Use an axe"
 	if is_store(p.kind) and not p.data.get("items", {}).is_empty():
 		return "Empty it first"
+	if not DeliveryData.why_keep(p).is_empty():
+		return DeliveryData.why_keep(p)
 	if p.kind == CafeData.PASS and not CafePass.empty(p):
 		return "Clear the plates off the pass first"
 	if CafeBelt.loaded(p):
@@ -1183,7 +1187,7 @@ static func sign_text(words: String, count: int) -> String:
 	return words.strip_edges().left(count)
 
 func chests_near(at: Vector3) -> Array:
-	return pieces.values().filter(func(p: Piece) -> bool: return is_store(p.kind) and p.pos.distance_to(at) < NEARBY)
+	return pieces.values().filter(func(p: Piece) -> bool: return is_store(p.kind) and p.kind != DeliveryData.CRATE and p.pos.distance_to(at) < NEARBY)      # what's in the crate is for the boat
 
 
 func stock_near(at: Vector3) -> Dictionary:
@@ -2887,6 +2891,11 @@ func _model(p: Piece) -> void:
 				add_child(root)
 				_dress(p)
 				return
+			if p.kind == DeliveryData.CRATE:
+				DeliveryLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
 			if p.kind == FarmStand.KIND:
 				FarmStandLooks.furnish(self, p, root, body)
 				add_child(root)
@@ -3401,6 +3410,9 @@ func _dress(p: Piece) -> void:
 			return
 	if p.kind in Homely.NEW:
 		Homely.dress(self, p)
+		return
+	if p.kind == DeliveryData.CRATE:
+		DeliveryLooks.dress(self, p)
 		return
 	if p.kind == FarmStand.KIND:
 		FarmStandLooks.dress(self, p)

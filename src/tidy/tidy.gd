@@ -345,6 +345,8 @@ static func carries(item: Variant) -> bool:
 
 ## How many of a thing still fit, counting what is already on its way.
 func space(p: Base.Piece, item: String, want: int) -> int:
+	if p.kind == DeliveryData.CRATE and not DeliveryData.takes(item):
+		return 0
 	var after: Dictionary = p.data.get("items", {}).duplicate()
 	var coming: Dictionary = _inbound.get(p.id, {})
 	for other: String in coming:
