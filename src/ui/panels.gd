@@ -852,7 +852,7 @@ func _build() -> void:
 		b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		if not _fresh.is_empty() and piece == _fresh[0]:
-			_bring_up.call_deferred(b, _scroll)
+			_bring_up(b, _scroll)
 			_info.text = Controls.plain(info.get("about", info.name))
 		var row := HBoxContainer.new()
 		row.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1117,7 +1117,7 @@ func _idea_card(tree: Control, key: String, at: Vector2) -> void:
 	b.add_theme_stylebox_override("focus", UiKit.box(Color.TRANSPARENT, UiKit.INK))
 	tree.add_child(b)
 	if key == _idea_focus:
-		_bring_up.call_deferred(b, _scroll)         # whoever comes from a grey piece sees what opens it
+		_bring_up(b, _scroll)         # whoever comes from a grey piece sees what opens it
 	var parts: Array = idea.get("pieces", [])
 	var recipes: Array = idea.get("recipes", [])
 	if parts or recipes:
