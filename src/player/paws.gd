@@ -99,6 +99,7 @@ func reach(delta: float, who: Player, rod: RodModel, tool: MeshInstance3D) -> vo
 	who.world.play.paws(who, want, sure)
 	who.world.outings.paws(who, want, sure)
 	who.world.trade.paws(who, want, sure)
+	who.world.printers.paws(who, want, sure)
 	who.world.aloft.paws(who, want, sure)
 	who.world.together.paws(self, who, want, sure)
 	who.world.dawn.paws(self, who, want, sure)

@@ -58,6 +58,7 @@ var delivery := Delivery.new()          # the boat that sells what's in the crat
 var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
 var trade := Trade.new()          # goods, a label of your own, and who orders them
+var printers := Printers.new()    # the print shop's printer: src/printing
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var bay := Bay.new()                   # what stays at the pier because of what everybody does
@@ -182,6 +183,8 @@ func _ready() -> void:
 	add_child(scoop)
 	trade.world = self
 	add_child(trade)
+	printers.world = self
+	add_child(printers)
 	play.world = self
 	add_child(play)
 	bay.name = "Bay"
@@ -269,6 +272,7 @@ func _on_started() -> void:
 	delivery.reset()
 	scoop.reset()
 	trade.reset()
+	printers.reset()
 	play.reset()
 	crumpet.reset()
 	bay.reset()
@@ -381,6 +385,7 @@ func _on_ended(_reason: String) -> void:
 	crumpet.reset()
 	scoop.reset()
 	trade.reset()
+	printers.reset()
 	little.reset()
 	cafe.reset()
 	hired.reset()

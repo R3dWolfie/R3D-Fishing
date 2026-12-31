@@ -27,6 +27,9 @@ func _ready() -> void:
 		n += look(title, ToyLooks.shapes()[title])
 	for title: String in GoodsLooks.shapes():
 		n += look(title, GoodsLooks.shapes()[title])
+	var printed := PrinterLooks.shapes()
+	for title: String in printed:
+		n += look(title, printed[title])
 	for animal: String in Wardrobe.ANIMALS:
 		n += dressed(animal, {})
 	for id: String in Wardrobe.CLOTHES:

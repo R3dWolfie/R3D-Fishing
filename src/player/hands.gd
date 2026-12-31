@@ -279,6 +279,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.world.trade.hands.piece(self, piece, delta):          # making and selling: src/trade
 		return
+	if player.world.printers.hands.piece(self, piece):              # the shop's printer: src/printing
+		return
 	if player.held == "rod" and player.can_fish_in_water() and player.angler.state == Angler.State.IDLE and Controls.tapped("pick_piece") and (piece == null or piece.kind != Keepsakes.KIND):
 		wants_panel.emit("rod", 0)
 		return

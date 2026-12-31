@@ -310,7 +310,7 @@ func _aim_free() -> void:
 		return
 	if WallSnap.place(self, kind, at) or DeckHands.at_edge(self, kind, at):
 		return
-	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) or kind == GrandData.PIANO else player.yaw + PI
+	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) or kind in [GrandData.PIANO, PrintLooks.KIND, PrintData.PRINTER] else player.yaw + PI
 	_yaw = snappedf(facing, PI / 4) + _turns * PI / 4
 	why = player.world.trade.not_yet(FarmStand.my_key(), kind)
 	if not why.is_empty():
@@ -359,6 +359,9 @@ func _draw() -> void:
 	var look := "%s%d" % [kind, _door] if ReefHome.is_room(kind) else kind
 	if kind == OwnSeat.KIND:
 		OwnSeat.held = player.held_item
+		look = player.held_item
+	elif kind == PrintLooks.KIND:
+		PrintLooks.held = player.held_item
 		look = player.held_item
 	if _ghost_kind != look:
 		_ghost_kind = look

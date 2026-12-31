@@ -46,6 +46,13 @@ func _ready() -> void:
 			bad.append("part %d %.2f m2" % [seen, area])
 	hull.free()
 	check(bad.is_empty(), "nor the Coconut, %d parts: %s" % [seen, bad])
+	bad.clear()
+	var printed := PrinterLooks.shapes()
+	for title: String in printed:
+		var area := _shared(printed[title])
+		if area > LIMIT * 0.1:
+			bad.append("%s %.3f m2" % [title, area])
+	check(bad.is_empty(), "nor the shop's printers and what they print, %d shapes: %s" % [printed.size(), bad])
 	finish()
 
 

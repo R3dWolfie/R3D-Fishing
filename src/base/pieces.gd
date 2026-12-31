@@ -161,6 +161,8 @@ static func _static_init() -> void:
 	LIST.merge(CafeBelt.PIECES)
 	LIST.merge(ScoopData.PIECES)
 	LIST.merge(Goods.PIECES)
+	LIST.merge(PrintWork.PIECES)
+	LIST.merge(PrintLooks.PIECES)
 	LIST.merge(Sauna.PIECES)
 	LIST.merge(ZipLines.PIECES)
 	LIST.merge(CafeShow.PIECES)
@@ -192,7 +194,7 @@ const ONCE := ["workbench", "campfire", "kiln", "sunfurnace", "sawbench", "solde
 	"fireplace", "stove", "long_stove", "kitchen", "chopping_board", "oven", "flour_mill", "spark_mill", "mixing_bowl", "record_player", "tea_corner",
 	"cafe_pass", "cafe_board", "cafe_icebox", "cafe_wanted", "cafe_tank", "cafe_stage", "cafe_loft", "nut_belt", "nut_belt_long", "scoop_bar",
 	"compost_bin", "sun_still", "water_filter", "hand_crank", "home_dial", "grand_piano", "tower_clock", "own_lighthouse", "picture_box", "isle_mailbox", "keepsake_shelf", "winter_tree",
-	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool", "delivery_crate"]
+	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool", "delivery_crate", PrintData.PRINTER]
 
 ## Furniture for rooms is shaded round. What stands outside keeps its edges, like the land.
 const PLUMP := ["bed", "bunk_bed", "delivery_crate", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
@@ -260,6 +262,8 @@ static func _cached(key: String, build: Callable) -> ArrayMesh:
 static func sample(kind: String) -> ArrayMesh:
 	if kind == OwnSeat.KIND:
 		return OwnSeat.sample()
+	if kind == PrintLooks.KIND:
+		return PrintLooks.sample()
 	if GiftThings.has(kind):
 		return plain(kind)
 	if DeckData.PIECES.has(kind) or DeckSets.LIST.has(kind):
@@ -304,7 +308,7 @@ static func plain(kind: String) -> ArrayMesh:
 
 
 static func _build(k: MeshKit, kind: String) -> void:
-	if GoodsLooks.build(k, kind) or NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind) or LittleNest.build(k, kind) or Bundles.build(k, kind) or GreatThings.build(k, kind) or GreatHoard.build(k, kind):
+	if GoodsLooks.build(k, kind) or PrinterLooks.build(k, kind) or NightCards.build(k, kind) or GiftThings.build(k, kind) or StarScope.build(k, kind) or LittleNest.build(k, kind) or Bundles.build(k, kind) or GreatThings.build(k, kind) or GreatHoard.build(k, kind):
 		return
 	if DiveGear.PIECES.has(kind):
 		DiveLooks.piece(k, kind)

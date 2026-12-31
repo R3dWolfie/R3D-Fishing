@@ -43,6 +43,8 @@ static func sellable(id: String) -> bool:
 	var info: Dictionary = Items.LIST.get(id, {})
 	if OwnPlants.is_item(id):
 		return OwnPlants.learn(id)
+	if not PrintWork.read_noodles(id).is_empty():
+		return PrintLooks.learn(id)          # somebody calls it art
 	if info.is_empty() or info.has("place") or info.has("ingredient") or info.has("pan_load") or id.begins_with("seed_") or id.begins_with("sapling_"):
 		return false
 	return float(info.get("food", 0)) > 0.0 or id in Items.FLOWERS or id in EXTRA or info.has("goods")

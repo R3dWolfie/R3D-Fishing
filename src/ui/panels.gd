@@ -58,7 +58,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CompanyPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
+		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CompanyPage.KIND, PrintPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
@@ -248,6 +248,7 @@ func _show() -> void:
 		OwnPage.KIND: OwnPage.fill(self)
 		HiredPage.KIND: HiredPage.fill(self)
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
+		PrintPage.KIND: PrintPage.fill(self)                # what to print: src/printing
 		OwnPlantPage.KIND: OwnPlantPage.fill(self)
 		"pair": PairPage.fill(self)
 		"note": LoveNotes.page(self)

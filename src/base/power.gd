@@ -68,6 +68,7 @@ static var KINDS := {
 	"big_dome": SeaPower.ROOM,
 	"glass_tunnel": SeaPower.ROOM,
 	GrowShelf.KIND: GrowShelf.POWER,
+	PrintData.PRINTER: {"draw": 7.0, "rank": 2},      # by its level, see draw_of
 }
 ## When the jars run low the last of them is for lamps, air and warmth: machines and
 ## music only get what is made right now. SeaPower.rank says who is what.
@@ -554,9 +555,10 @@ func step(seconds: float, time: float, publish := true) -> void:
 			var p: Base.Piece = devices[id]
 			var spec: Dictionary = KINDS[p.kind]
 			if _wants(p, spec, grid):
-				demand[id] = spec.draw
-				grid.wanted += spec.draw
-				need[SeaPower.rank(p.kind)] += spec.draw
+				var draw := draw_of(p)
+				demand[id] = draw
+				grid.wanted += draw
+				need[SeaPower.rank(p.kind)] += draw
 		for id: int in pots:
 			var fill := grid.charge / grid.capacity if grid.capacity > 0.0 else -1.0
 			_last_made[id] = ScrapPot.work(self, devices[id], grid.wanted + grid.outside / seconds > grid.made, fill, seconds, time)
@@ -594,6 +596,11 @@ func step(seconds: float, time: float, publish := true) -> void:
 	base.water.step(seconds, time, publish)
 	if publish:
 		_publish(seconds)
+
+
+## Most kinds always draw the same.
+static func draw_of(p: Base.Piece) -> float:
+	return PrintWork.draw(p) if p.kind == PrintData.PRINTER else float(KINDS[p.kind].draw)
 
 
 ## How well each rank is served, 0 to 1, lamps first and music last. The fifth number is

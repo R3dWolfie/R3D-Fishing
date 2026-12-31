@@ -1601,6 +1601,34 @@ if [ "$name" = hired ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = printing ]; then
+	# The shop's printer: alone with real keys, part by part, then a host and a guest at one knob: tools/test.sh printing [--solo|--coop] [--part=print]
+	run_printing() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		as=$role; part=
+		case $role in host|guest) ;; *) as=solo; part=--part=$role ;; esac
+		timeout ${LIMIT:-240} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/printing.tscn -- --save="$tmp/$role.json" --role="$as" --sync="$tmp" $part >"$tmp/$role.log" 2>&1
+	}
+	bad=0; roles=
+	parts="rules sparks print stars loose bucket better kept bad"
+	case "${1:-}" in --part=*) parts=${1#--part=}; set -- --solo ;; esac
+	if [ "${1:-}" != --coop ]; then
+		for part in $parts; do roles="$roles $part"; run_printing $part --fixed-fps 60 || bad=1; done
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest"
+		run_printing host & host=$!
+		run_printing guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== printing, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = delivery ]; then
 	# The delivery boat: prices, a day, closing the game, where it can come, then a guest who takes the money: tools/test.sh delivery [--solo|--coop]
 	run_delivery() {

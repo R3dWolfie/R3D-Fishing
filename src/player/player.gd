@@ -442,7 +442,7 @@ func teleport(to: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not local or Controls.menu_open or event is not InputEventMouseMotion:
 		return
-	if hands.cooking.mouse(event.relative) or world.trade.hands.mouse(event.relative):
+	if hands.cooking.mouse(event.relative) or world.trade.hands.mouse(event.relative) or world.printers.hands.mouse(event.relative):
 		return
 	var k: float = (0.0006 + 0.0038 * Settings.now.sensitivity) * world.stars.slow()
 	var down := -1.0 if Settings.now.invert else 1.0
@@ -1136,7 +1136,7 @@ func _choose_tool() -> void:
 		Handy.pick(self)
 	# With a line in the water the wheel moves the hook instead.
 	var turn := Controls.scrolled()
-	if turn != 0 and (angler.state == Angler.State.IDLE or angler.parked != 0) and not world.play.holds_wheel(self):
+	if turn != 0 and (angler.state == Angler.State.IDLE or angler.parked != 0) and not world.play.holds_wheel(self) and not world.printers.hands.wheel(turn):
 		pick(posmod(Save.hot + turn, Hotbar.SIZE))
 	if not Hotbar.have(Hotbar.now()):
 		HotbarRefill.ran_out()          # the next seed packet or snack takes the place, then the rest is tidied
@@ -1410,7 +1410,7 @@ func _process(delta: float) -> void:
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_grip.scale = Vector3.ONE * _elbow_room
 		_camera(delta)
-		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and not world.trade.draw(self) and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
+		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and not world.trade.draw(self) and not world.printers.draw(self) and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
 		_paws.visible = not asleep and not Controls.clean
 		_paws.reach(delta, self, view_rod, _view_tool)
@@ -1446,7 +1446,7 @@ func _process(delta: float) -> void:
 		# Lying down to swim takes the body a moment, and the head comes up just as fast.
 		_neck = lerpf(_neck, 1.15 if _critter.swimming else 0.0, 1.0 - exp(-8.0 * delta))
 		_critter.head.rotation.x = clampf(pitch, -0.9, 0.9) + _neck
-		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard() and not world.trade.draw(self)
+		_rod.visible = can_fish_in_water() and held == "rod" and not world.base.deck.parked.has(id) and can_fish_aboard() and not world.trade.draw(self) and not world.printers.draw(self)
 		_critter.asleep = asleep
 		_bear(_critter, ship)
 		if world.me != null:
@@ -1637,7 +1637,7 @@ func _show_tool(delta: float) -> void:
 		mi.visible = false
 	if world.play.draw(self):
 		mi.visible = false
-	if world.outings.draw(self) or world.trade.draw(self):
+	if world.outings.draw(self) or world.trade.draw(self) or world.printers.draw(self):
 		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false
@@ -1667,6 +1667,7 @@ func _camera(delta: float) -> void:
 	camera.global_basis = lean * look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
 	world.outings.view(self, delta)
 	world.stars.through(self)
+	world.printers.hands.lean(self, delta)
 	world.dawn.eyes(self, delta)
 
 
