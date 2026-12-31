@@ -69,6 +69,16 @@ If you have [a restaurant](RESTAURANT.md#neighbours-who-work-with-you), hold out
 | Greeting | Kip, Nell, Wisp |
 | Fishing | Pike, Reed, Brine |
 
+## Gathering for a chest
+
+**Hired hands** at the shop ($600) lets neighbours fetch wood, stone, fibre, sand, copper ore, ship scrap and crystal. Open a chest or a parts shelf, press **Workers bring**, pick up to three things, pick who does it and pay some days ahead.
+
+- Wood, stone, fibre and sand cost $15 a day, the others $30. With several things the dearest one counts. Let somebody go and the unused days come back.
+- Ashore they walk to a tree or a rock within 60 m and use it up like you do. What lies in the sea they fetch by boat. From a home under water without a pier they swim out.
+- They bring what the chest has least of. When it's full or the pay is used up they stop, and the chest says so.
+- One neighbour, one job: whoever works in the restaurant can't gather too.
+- At dusk they stop. With a **bunk bed** within 70 m they sleep in it, and so do the people from your restaurant. Without one they row home.
+
 ## Visits by boat
 
 Somebody without a mat rows over every day or so, between morning and late afternoon, when it isn't raining.

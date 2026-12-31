@@ -12,6 +12,9 @@ var speech: Speech
 var _boat: MeshInstance3D
 var _oars: Array[MeshInstance3D] = []
 var _gear := {}
+var _tools := {}                  # an axe or a pickaxe, for whoever gathers for a chest
+var _sack: MeshInstance3D
+var _quilt: MeshInstance3D         # over somebody asleep in a bunk
 var _boat_case: MeshInstance3D
 var _stick: ToastStick
 var _last_job := ""
@@ -49,6 +52,13 @@ func _ready() -> void:
 		critter.hand.add_child(gear)
 		gear.hide()
 		_gear[key] = gear
+	for key: String in ["axe", "pick"]:
+		var tool := NeighbourLooks.prop(key)
+		tool.position = Vector3(0, 0.13, -0.06)
+		tool.rotation.x = -0.3
+		critter.hand.add_child(tool)
+		tool.hide()
+		_tools[key] = tool
 	_boat = NeighbourLooks.prop("boat")
 	add_child(_boat)
 	_boat_case = NeighbourLooks.prop("case", row.dye)
@@ -162,7 +172,7 @@ func _process(delta: float) -> void:
 	critter.lean_on(furniture.kind if sitting and furniture != null else (str(plan.get("chair", "")) if sitting else ""))
 	critter.asleep = sleeping
 	var small := sin(Clock.now * 2.8)
-	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else absf(sin(Clock.now * 4.4)) * 0.62 if job == NeighbourPose.BUILD else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)
+	critter.working = 0.34 + small * 0.26 if job in [NeighbourPose.WATER, NeighbourPose.SWEEP] else absf(sin(Clock.now * 4.4)) * 0.62 if job in [NeighbourPose.BUILD, NeighbourPose.WORK] else (0.45 if job == NeighbourPose.FISH or afloat else 0.0)
 	if rowing:
 		critter.working = 0.35 + 0.44 * sin(Clock.now * 3.25)
 	var stretch := sin(Clock.now * 1.8) * 0.32 + 0.52
@@ -178,6 +188,26 @@ func _process(delta: float) -> void:
 		_stick.hide()
 	if job == NeighbourPose.FISH or afloat:
 		_gear.rod.rotation.z = sin(Clock.now * 1.38) * 0.13
+	for key: String in _tools:
+		_tools[key].visible = plan.get("gear", "") == key and not rowing
+	var load: bool = plan.has("load") and not rowing and not sleeping
+	if load and _sack == null:
+		_sack = NeighbourLooks.prop("sack")
+		_sack.position = Vector3(0, 0.62, 0.36)
+		critter.add_child(_sack)
+	if _sack != null:
+		_sack.visible = load
+	var tucked := sleeping and furniture != null and furniture.kind == HiredData.BUNK
+	if tucked and _quilt == null:
+		_quilt = MeshInstance3D.new()
+		_quilt.mesh = Bedding.quilt(false, true, false)
+		_quilt.material_override = Scenery.material()
+		_quilt.top_level = true
+		add_child(_quilt)
+	if _quilt != null:
+		_quilt.visible = tucked
+		if tucked:
+			_quilt.global_transform = Transform3D(Basis(Vector3.UP, furniture.yaw), furniture.pos + Vector3.UP * HiredLooks.bed(int(plan.get("lie", 0))))
 	if job != _last_job:
 		_gear.case.visible = luggage and job in [NeighbourPose.ARRIVE, NeighbourPose.LEAVE]
 		_gear.can.visible = job == NeighbourPose.WATER

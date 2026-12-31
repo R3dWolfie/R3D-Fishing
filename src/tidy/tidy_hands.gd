@@ -189,7 +189,7 @@ static func store_words(h: Hands, p: Base.Piece) -> String:
 		return "\n" + TidyWords.sign_key(p, h.player.held_item)
 	if not waiting(h, p) and not tidy.leads_to(p.id).is_empty():
 		return "\nWhat's in here rides on to the %s" % TidyWords.store_name(tidy.ends[tidy.leads_to(p.id)[0]]).to_lower()
-	return ""
+	return HiredData.words(p)
 
 
 ## ", full, 3 planks wait on the line", which matters more than what's in it. "" when nothing waits.

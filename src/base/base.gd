@@ -1682,6 +1682,7 @@ func _request_remove(id: int) -> void:
 		if not wait.is_empty():
 			_refund.rpc_id(peer, {}, wait)
 		return
+	world.hired.chest_gone(peer, p)
 	var cost := _refund_cost(p)
 	var doors: Array[Piece] = []
 	if ReefHome.is_room(p.kind):

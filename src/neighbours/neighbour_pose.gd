@@ -12,6 +12,7 @@ const SIT := "sit"
 const FIRE := "fire"
 const VISIT := "visit"
 const BUILD := "build"            # a hammer in the paw, at their own house
+const WORK := "gather"            # at a tree, a rock or the grass, with what's in plan.gear
 const TANK := "tank"
 const RAIN := "rain"
 const SLEEP := "sleep"
@@ -52,7 +53,7 @@ static func read(plan: Dictionary) -> Dictionary:
 	var t := elapsed(plan)
 	var job: String = plan.job
 	if times.size() == 1 or t >= times[-1]:
-		return {"at": points[-1], "face": plan.face, "job": job, "target": plan.target, "moving": false}
+		return {"at": points[-1], "face": plan.face, "job": job, "target": plan.target, "moving": false, "lie": plan.get("lie", 0)}
 	var lo := 0
 	var hi := times.size() - 1
 	while hi - lo > 1:
@@ -89,6 +90,8 @@ static func rest_at(pose: Dictionary, world: World) -> Vector3:
 		return pose.at
 	if pose.job == SLEEP and p.kind == "bed":
 		return p.pos + Vector3(0.0, 0.54, 0.29).rotated(Vector3.UP, p.yaw)
+	if pose.job == SLEEP and p.kind == HiredData.BUNK:
+		return HiredLooks.lies_at(p, pose.get("lie", 0))
 	if pose.job == SIT and Pieces.LIST[p.kind].has("seat"):
 		if p.kind in Homely.SEAT_IN:
 			return Homely.seat_pose(p, world)

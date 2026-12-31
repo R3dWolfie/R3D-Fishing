@@ -501,7 +501,7 @@ func _step(id: int) -> void:
 		return
 	if record.get("out", false):
 		var mat: Base.Piece = world.base.pieces.get(record.mat)
-		if mat != null and Clock.part() >= DAWN and Clock.part() < LATE and (not world.weather.is_raining() or world.cafe.staff.place_of(id) > 0):
+		if mat != null and Clock.part() >= DAWN and Clock.part() < LATE and (not world.weather.is_raining() or world.cafe.staff.place_of(id) > 0 or world.hired.chest_of(id) > 0):
 			record.day = Clock.day()
 			record.watered = []
 			_come_over(id, mat, _around(mat, true), record)
@@ -541,7 +541,8 @@ func _step(id: int) -> void:
 	if not done and not path_changed and _plan_valid(plan, room) and schedule not in ["rain", "sleep", "waiting"]:
 		return
 	if schedule == "sleep":
-		_go_home(id, at)
+		if not world.hired.tuck_in(id, record, at):
+			_go_home(id, at)
 		return
 	record.phase = schedule
 	_choose(id, record, room, schedule, at)
@@ -550,6 +551,9 @@ func _step(id: int) -> void:
 func chat_pause(id: int, peer: Player) -> void:
 	if world.cafe.staff.busy(id):
 		world.cafe.staff.pause(id, world.isles.player_pos(peer))      # they put the plates down for a moment
+		return
+	if world.hired.busy(id):
+		world.hired.pause(id, world.isles.player_pos(peer))
 		return
 	var record: Dictionary = homes[id]
 	var plan: Dictionary = record.plan

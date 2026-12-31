@@ -53,6 +53,7 @@ var festivals := Festivals.new()
 var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
+var hired := Hired.new()
 var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
 var trade := Trade.new()          # goods, a label of your own, and who orders them
@@ -163,6 +164,11 @@ func _ready() -> void:
 	cafe.name = "Cafe"
 	cafe.world = self
 	add_child(cafe)
+	hired.name = "Hired"
+	hired.world = self
+	hired.ways.world = self
+	hired.ways.walk = neighbours.walk
+	add_child(hired)
 	blueprint.name = "Blueprint"
 	blueprint.world = self
 	add_child(blueprint)
@@ -253,6 +259,7 @@ func _on_started() -> void:
 	air.reset()
 	nights.reset()
 	cafe.reset()
+	hired.reset()
 	scoop.reset()
 	trade.reset()
 	play.reset()
@@ -369,6 +376,7 @@ func _on_ended(_reason: String) -> void:
 	trade.reset()
 	little.reset()
 	cafe.reset()
+	hired.reset()
 	play.reset()
 	calm.reset()
 	dawn.reset()

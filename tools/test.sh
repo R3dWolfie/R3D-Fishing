@@ -1547,6 +1547,32 @@ if [ "$name" = nights ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = hired ]; then
+	# People who gather for a chest: a day and a night alone, then a guest who hires: tools/test.sh hired [--solo|--coop]
+	run_hired() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		as=$role; part=
+		case $role in day|later|swim) as=solo; part=--part=$role ;; esac
+		timeout ${LIMIT:-280} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/hired.tscn -- --save="$tmp/$role.json" --role="$as" --sync="$tmp" $part >"$tmp/$role.log" 2>&1
+	}
+	bad=0; roles=
+	if [ "${1:-}" != --coop ]; then
+		for part in day later swim; do roles="$roles $part"; run_hired $part --fixed-fps 60 || bad=1; done
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest"
+		run_hired host & host=$!
+		run_hired guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== hired, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = talk ] || [ "$name" = sing ] || [ "$name" = making ] || [ "$name" = coop ]; then
 	run_pair() {
 		role=$1; shift

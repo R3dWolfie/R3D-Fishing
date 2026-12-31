@@ -246,6 +246,7 @@ func _show() -> void:
 		CafePlan.KIND: CafePlan.fill(self)                  # where guests may sit, from above
 		Blueprint.KIND: BlueprintPage.fill(self)            # a home on paper
 		OwnPage.KIND: OwnPage.fill(self)
+		HiredPage.KIND: HiredPage.fill(self)
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
 		OwnPlantPage.KIND: OwnPlantPage.fill(self)
 		"pair": PairPage.fill(self)
@@ -756,6 +757,8 @@ func _chest(col: VBoxContainer) -> void:
 				put[item] = Save.pack[item]
 		_pw.put(put))
 	col.add_child(all)
+	if kind == "chest" and HiredPage.fits(world.base.piece_of(id)):
+		col.add_child(HiredPage.button(self, world.base.piece_of(id)))
 	if ship != null:
 		world.shipyard.tools.basket_row(self, col, ship)
 

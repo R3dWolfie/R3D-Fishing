@@ -292,6 +292,19 @@ func request_hit(i: int, strength: int) -> void:
 	Net.ask_mods("on_harvest", [p.id, kinds[i]])
 
 
+## Host: one swing by somebody who gathers for a chest. True when it came loose.
+func work_on(i: int) -> bool:
+	var kind: Dictionary = KINDS[kinds[i]]
+	_hp[i] = _hp.get(i, kind.hp) - 1
+	if _hp[i] > 0:
+		_struck.rpc(i)
+		return false
+	_hp.erase(i)
+	away[i] = kind.again * randf_range(0.85, 1.15)
+	_set_there.rpc(i, false)
+	return true
+
+
 static func loot(kind: String) -> Dictionary:
 	var items: Dictionary = KINDS[kind].gives.duplicate()
 	if KINDS[kind].tool == "axe" and randf() < 0.3:

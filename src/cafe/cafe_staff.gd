@@ -99,6 +99,8 @@ func hire(peer: int, id: int, home: int, item: String, reply: Dictionary) -> Str
 		return "They can't right now"
 	var who: String = record.who
 	var name_: String = CafePeople.name_of(who)
+	if cafe.world.hired.chest_of(home) > 0:
+		return "%s gathers for one of your chests" % name_
 	if n._stage(n.home_room(record)) == "sleep" and not crew.has(home):
 		return "%s is off to bed. Ask in the morning" % name_
 	if record.at.distance_to(cafe.world.base.pieces[id].pos) > COMMUTE:

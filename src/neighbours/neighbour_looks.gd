@@ -251,6 +251,8 @@ static func prop(kind: String, dye := 0) -> MeshInstance3D:
 			"oar":
 				k.rod(Vector3.ZERO, Vector3(0, 0, 1.13), 0.043, 0.033, 8, WOOD)
 				k.blob(Vector3(0, 0, 1.15), Vector3(0.13, 0.039, 0.25), CREAM, 8, 12)
+			"axe", "pick": ToolLooks.build(k, kind)
+			"sack": HiredLooks.sack(k)
 			"parcel":
 				_case(k, CREAM)
 		_props[key] = k.commit()
