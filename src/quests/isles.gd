@@ -159,7 +159,7 @@ func raining() -> bool:
 func mind_diners() -> void:
 	for site: IsleSite in sites.values():
 		var who: String = IsleStories.PEOPLE[site.index].id
-		var out := world.cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == who)
+		var out := world.cafe.visits.values().any(func(v: Dictionary) -> bool: return v.who == who) or who in world.print_shop.out()
 		if site.note != null:
 			site.note.visible = out
 		if site.actor.dining and not out:
@@ -323,6 +323,8 @@ func _knock(site: IsleSite, door: Vector3) -> void:
 		for v: Dictionary in world.cafe.visits.values():
 			if v.who == who_:
 				place = Cafe.called(world.cafe.places.get(v.place, {}))
+		if who_ in world.print_shop.out():
+			place = "the print shop"
 		Sfx.play("ask", -10.0)
 		notice.emit(IsleNote.words(site.index, place))
 		return

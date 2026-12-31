@@ -238,7 +238,7 @@ func _free(spot: Dictionary) -> bool:
 	if bay._near_pier().any(func(p: Base.Piece) -> bool: return p.kind == ScoopData.BAR and p.pos.distance_to(at) < 2.4):
 		return false
 	# Not in front of a boat that guests are about to climb out of.
-	if (world.cafe.boats.values().map(func(b: Dictionary) -> Dictionary: return b.way) + world.cafe.visits.values().map(func(v: Dictionary) -> Dictionary: return v.way)).any(func(way: Dictionary) -> bool:
+	if (world.cafe.boats.values().map(func(b: Dictionary) -> Dictionary: return b.way) + (world.cafe.visits.values() + world.print_shop.visits.values()).map(func(v: Dictionary) -> Dictionary: return v.way)).any(func(way: Dictionary) -> bool:
 			return way.get("kind", "") == "pier" and StockSpots._flat(way.dock, spot.over) < 1.9):
 		return false
 	var others: Array = world.cafe.staff.crew.values().filter(func(o: Dictionary) -> bool: return o.has("spot")).map(func(o: Dictionary) -> Dictionary: return o.spot)
@@ -338,7 +338,7 @@ func _nearly_ready(slot: String) -> bool:
 func _taken() -> Dictionary:
 	var world := bay.world
 	var here := {}
-	for v: Dictionary in world.cafe.visits.values():
+	for v: Dictionary in world.cafe.visits.values() + world.print_shop.visits.values():
 		here[v.who] = true
 	for home: Dictionary in world.neighbours.homes.values():
 		here[home.who] = true

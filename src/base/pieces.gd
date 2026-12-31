@@ -176,6 +176,8 @@ static func _static_init() -> void:
 	LIST.merge(HiredData.PIECES)
 	LIST.merge(DeliveryData.PIECES)
 	LIST.merge(GrandData.PIECES)
+	LIST.merge(PrintShopData.PIECES)
+	LIST.merge(PrintStandIn.PIECES)         # STAND-IN
 	for kind: String in OLD:
 		LIST[kind].erase("tab")
 	Cosy.add_about(LIST)
@@ -192,10 +194,10 @@ const ONCE := ["workbench", "campfire", "kiln", "sunfurnace", "sawbench", "solde
 	"fireplace", "stove", "long_stove", "kitchen", "chopping_board", "oven", "flour_mill", "spark_mill", "mixing_bowl", "record_player", "tea_corner",
 	"cafe_pass", "cafe_board", "cafe_icebox", "cafe_wanted", "cafe_tank", "cafe_stage", "cafe_loft", "nut_belt", "nut_belt_long", "scoop_bar",
 	"compost_bin", "sun_still", "water_filter", "hand_crank", "home_dial", "grand_piano", "tower_clock", "own_lighthouse", "picture_box", "isle_mailbox", "keepsake_shelf", "winter_tree",
-	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool", "delivery_crate"]
+	"boat_dock", "boathouse", "houseboat_dock", "hazel_branch", "coconut_dock", "walnut_pool", "delivery_crate", "print_counter"]
 
 ## Furniture for rooms is shaded round. What stands outside keeps its edges, like the land.
-const PLUMP := ["bed", "bunk_bed", "delivery_crate", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
+const PLUMP := ["bed", "bunk_bed", "delivery_crate", "print_counter", "big_bed", "table", "dinner_table", "shell_table", "stool", "tide_stool", "chair", "rocking_chair", "bench", "sofa",
 	"bookshelf", "chest", "kitchen", "tall_clock", "trophy", "trophy_hung", "parts_shelf", "workbench", "solder_bench", "winder", "spool", "printer",
 	"printer_head", "lathe", "lathe_work", "sewing", "fence", "petal_lamp", "shell_lamp", "spark_jar", "stove", "long_stove", "oven",
 	"corner_sofa", "grand_piano", "tower_clock", "chandelier", "cafe_sign", "cafe_sign_body", "cafe_board", "cafe_pass", "cafe_icebox", "cafe_tank", "cafe_wanted", "heart_jar", "cafe_loft", "balcony_table",
@@ -315,7 +317,7 @@ static func _build(k: MeshKit, kind: String) -> void:
 		return
 	if RoomFurniture.build(k, kind):
 		return
-	if HomeLooks.build(k, kind) or HiredLooks.build(k, kind) or GrandLooks.build(k, kind) or DeliveryLooks.build(k, kind):
+	if HomeLooks.build(k, kind) or HiredLooks.build(k, kind) or GrandLooks.build(k, kind) or DeliveryLooks.build(k, kind) or PrintCounter.build(k, kind) or PrintStandIn.build(k, kind):
 		return
 	if AnimalModels.build(k, kind):
 		return

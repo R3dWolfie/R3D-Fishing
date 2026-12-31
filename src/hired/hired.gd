@@ -123,35 +123,39 @@ func _answer(why: String, back: int) -> void:
 func _answer_to(peer: int, chest: int, what: String, with: Dictionary, paid: int, out: Dictionary) -> String:
 	var who: Player = world.players.get(peer)
 	var p: Base.Piece = world.base.pieces.get(chest)
-	if who == null or p == null or not p.kind in HiredData.CHESTS or who.frozen or who.asleep:
+	var shop := p != null and p.kind == PrintData.COUNTER       # somebody to help in the print shop: src/printing/print_helper.gd
+	if who == null or p == null or not p.kind in HiredData.CHESTS and not shop or who.frozen or who.asleep:
 		return "That won't work"
 	if not who.local and not PackOrder.near(who, p):
-		return "Come closer to the chest"
-	if what == "kitchen":
+		return "Come closer to the counter" if shop else "Come closer to the chest"
+	if what == "kitchen" and not shop:
 		return world.cafe.stock.room.ask(p, with.get("on", false) == true)
-	if not Ideas.has(HiredData.IDEA):
-		return Ideas.price_text(HiredData.IDEA)
+	var idea := PrintShopData.IDEA if shop else HiredData.IDEA
+	if not Ideas.has(idea):
+		return Ideas.price_text(idea)
 	var row: Dictionary = p.data.get("hired", {})
 	match what:
 		"hire":
-			var want := HiredData.tidy_want(with.get("want"))
+			var want := HiredData.tidy_want(with.get("want")) if not shop else [PrintShopData.JOB]
 			var home: Variant = with.get("home")
 			if want.is_empty() or home is not int:
 				return "Pick something they should bring"
 			if int(row.get("home", 0)) > 0:
-				return "Somebody works for this chest already"
+				return "Somebody helps here already" if shop else "Somebody works for this chest already"
 			var no := why_not(home, p)
 			if not no.is_empty():
 				return no
 			var record: Dictionary = world.neighbours.homes[home]
 			p.data["hired"] = {"home": home, "who": record.who, "want": want, "pay": int(row.get("pay", 0)) + paid, "worked": 0, "why": "", "load": {}, "brought": {}, "day": 0}
 			jobs[home] = p.id
-			_says(home, HiredData.YES[posmod(home, HiredData.YES.size())] % HiredData.name_of(want[0]).to_lower())
+			_says(home, PrintShopData.pick(PrintHelper.YES, home) if shop else HiredData.YES[posmod(home, HiredData.YES.size())] % HiredData.name_of(want[0]).to_lower())
+			if shop and not p.data.has("owner"):
+				p.data["owner"] = Cafe.key_of(peer)
 			if HiredData.FISH in want:
 				world.cafe.stock.room.ask(p, true)      # what else would it be for
 		"want":
 			var want := HiredData.tidy_want(with.get("want"))
-			if row.is_empty() or want.is_empty():
+			if row.is_empty() or want.is_empty() or shop:
 				return "That won't work"
 			# Dearer things from now on: the rest of today's wage is due as well.
 			var more := HiredData.wage(want) - int(row.get("wage", 0)) if int(row.worked) == Clock.day() else 0
@@ -174,6 +178,7 @@ func _answer_to(peer: int, chest: int, what: String, with: Dictionary, paid: int
 				return "That won't work"
 			out.back = int(row.pay)
 			var home := int(row.home)
+			world.print_shop.helper.let_go(p, peer)
 			_put_load(p)
 			p.data.erase("hired")
 			jobs.erase(home)
@@ -200,7 +205,7 @@ func why_not(home: int, p: Base.Piece) -> String:
 		return "%s works at the restaurant" % name_
 	for other: Base.Piece in world.base.pieces.values():
 		if other.data.has("hired") and int(other.data.hired.home) == home and other != p:
-			return "%s works for another chest" % name_
+			return ("%s helps in the print shop" if other.kind == PrintData.COUNTER else "%s works for another chest") % name_
 	if record.at.distance_to(p.pos) > HiredData.COMMUTE:
 		return "That's too far for %s to walk every day" % name_
 	return ""
@@ -211,6 +216,7 @@ func chest_gone(peer: int, p: Base.Piece) -> void:
 	var row := HiredData.row_of(p)
 	if row.is_empty():
 		return
+	world.print_shop.helper.let_go(p, peer)
 	if int(row.pay) > 0:
 		_answer.rpc_id(peer, "", int(row.pay))
 	jobs.erase(int(row.home))
@@ -302,6 +308,8 @@ func _plan(c: Dictionary, plan: Dictionary) -> void:
 		plan["load"] = row.load.keys()[0]
 	if c.has("moored"):
 		plan["moored"] = c.moored
+	if world.base.pieces.has(c.chest) and world.base.pieces[c.chest].kind == PrintData.COUNTER:
+		plan["shop"] = true                        # an apron, and what they carry: src/printing/print_shop_view.gd
 	world.neighbours._set_plan(c.home, plan)
 
 
@@ -327,6 +335,9 @@ func _work(c: Dictionary, delta: float) -> void:
 		return
 	c.t = float(c.t) + delta
 	var row: Dictionary = p.data.hired
+	if p.kind == PrintData.COUNTER:
+		world.print_shop.helper.work(c, p, row)
+		return
 	match String(c.step):
 		"":
 			_decide(c, p, row)

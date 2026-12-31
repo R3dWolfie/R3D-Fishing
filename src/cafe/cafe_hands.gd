@@ -107,6 +107,8 @@ func people(h: Hands) -> bool:
 	var p := h.player
 	if cafe.world.scoop.hands.people(h):         # swimmers at the ice cream counter, and a cone for a neighbour
 		return true
+	if cafe.world.print_shop.hands.people(h):    # who came for a print
+		return true
 	if cafe.stock.hands.market(h):
 		return true
 	if p.swimming or cafe.places.is_empty():
@@ -267,6 +269,8 @@ func _nearest(at: Vector3) -> int:
 func piece(h: Hands, p: Base.Piece) -> bool:
 	if p != null and p.kind == ScoopData.BAR:
 		return cafe.world.scoop.hands.piece(h, p)
+	if p != null and p.kind == PrintData.COUNTER:
+		return cafe.world.print_shop.hands.piece(h, p)
 	if p != null and p.kind == CafeShow.KIND:
 		return cafe.show.look(h, p)
 	if p == null or not p.kind in CafeData.KINDS:

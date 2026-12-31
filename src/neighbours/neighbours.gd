@@ -555,6 +555,8 @@ func chat_pause(id: int, peer: Player) -> void:
 	if world.hired.busy(id):
 		world.hired.pause(id, world.isles.player_pos(peer))
 		return
+	if world.print_shop.holds(id):                 # they're buying something
+		return
 	var record: Dictionary = homes[id]
 	var plan: Dictionary = record.plan
 	var pose := NeighbourPose.read(plan)

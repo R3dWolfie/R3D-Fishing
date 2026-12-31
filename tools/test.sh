@@ -1627,6 +1627,40 @@ if [ "$name" = delivery ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = print_shop ]; then
+	# The print shop, two parts at a time, then a host and a guest: tools/test.sh print_shop [--solo|--coop]
+	# One part: tools/test.sh print_shop --part=money2. money1, money2, money3wall measure a day, beside_shop and beside_alone a restaurant next door.
+	run_print_shop() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		as=$role; part=
+		case $role in host|guest) ;; *) as=solo; part=--part=$role ;; esac
+		timeout ${LIMIT:-280} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/print_shop.tscn -- --save="$tmp/$role.json" --role="$as" --sync="$tmp" $part >"$tmp/$role.log" 2>&1
+	}
+	bad=0; roles=
+	if [ "${1:-}" != --coop ]; then
+		case ${1:-} in --part=*) list=$(echo "${1#--part=}" | tr , ' ') ;; *) list="orders hand passer big helper kept bad under ideas money1 money2 money3wall beside_shop beside_alone" ;; esac
+		going=
+		for part in $list; do
+			roles="$roles $part"
+			run_print_shop $part --fixed-fps 60 & going="$going $!"
+			[ "$(echo $going | wc -w)" -ge 2 ] && { for one in $going; do wait "$one" || bad=1; done; going=; }
+		done
+		for one in $going; do wait "$one" || bad=1; done
+	fi
+	if [ "${1:-}" = "" ] || [ "${1:-}" = --coop ]; then
+		roles="$roles host guest"
+		run_print_shop host & host=$!
+		run_print_shop guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== print_shop, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = grand ]; then
 	# The tunnel, the grand furniture and the lighthouse: alone, then a host and a guest: tools/test.sh grand [--solo|--coop]
 	run_grand() {

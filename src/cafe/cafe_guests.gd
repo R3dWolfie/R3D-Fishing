@@ -350,7 +350,7 @@ func _somebody(rec: Dictionary) -> String:
 		here[home.who] = true
 	if not cafe.world.neighbours.visits.visit.is_empty():
 		here[cafe.world.neighbours.visits.visit.who] = true
-	for who: String in rec.recent + cafe.world.bay.folk.out():
+	for who: String in rec.recent + cafe.world.bay.folk.out() + cafe.world.print_shop.out():
 		here[who] = true
 	var sum := 0.0
 	var able: Array = []
@@ -428,7 +428,7 @@ func _pick_way(s: CafeSite, seat: Dictionary) -> Dictionary:
 
 
 func _berth_free(dock: Vector3, for_market := false) -> bool:
-	if cafe.stock.market.lies_at(dock, 3.4) or cafe.world.delivery.lies_at(dock, 3.4) or not for_market and cafe.world.bay.keeps_berth(dock):
+	if cafe.stock.market.lies_at(dock, 3.4) or cafe.world.delivery.lies_at(dock, 3.4) or cafe.world.print_shop.lies_at(dock, 3.6) or not for_market and cafe.world.bay.keeps_berth(dock):
 		return false
 	if cafe.world.scoop.pops_up_at(dock) or cafe.world.crumpet.blocks(dock, dock):
 		return false

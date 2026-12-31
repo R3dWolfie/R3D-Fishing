@@ -13,6 +13,15 @@ static func fits(p: Base.Piece) -> bool:
 	return p != null and p.kind in HiredData.CHESTS and Ideas.has(HiredData.IDEA)
 
 
+## The same questions somewhere else: the counter of the print shop.
+static func asks_for(p: Base.Piece, want: Array) -> void:
+	if _chest != p.id:
+		_chest = p.id
+		_who = 0
+		_days = 3
+	_want = want
+
+
 static func button(panels: Panels, p: Base.Piece) -> Button:
 	var row := HiredData.row_of(p)
 	var b := UiKit.button("Workers bring..." if int(row.get("home", 0)) == 0 else "%s brings %s" % [CafePeople.name_of(row.who), HiredData.list(row.want)])
