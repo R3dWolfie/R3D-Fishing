@@ -187,6 +187,8 @@ func _invite(id: int, delta: float) -> void:
 				rec.wait *= AWAY            # they come for the food, and to see you
 		elif not s is CafeDeck and not _free_places(id, s).is_empty():
 			why = shut(s)                  # a wall where the door was, say
+			if why.is_empty() and s.under and _pick_way(s, _free_places(id, s)[0]).is_empty():
+				why = "No room for one more boat. A sea door lets guests swim in"
 	if rec.shut != why:
 		rec.shut = why
 		cafe.tell(id)

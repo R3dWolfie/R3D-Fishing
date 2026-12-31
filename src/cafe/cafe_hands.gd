@@ -14,6 +14,8 @@ var offer := 0                      # which recipe you know the chalk offers nex
 var tail := ""                      # added to what you see when you look at somebody who works here
 var _short := ""                    # what an order still needs, looked up now and then
 var _short_at := 0
+var _left_key: Array = []           # what _left_n was counted for
+var _left_n := 0
 
 
 func reset() -> void:
@@ -347,9 +349,25 @@ func _seats(h: Hands, p: Base.Piece, s: CafeSite) -> void:
 	if p.id < 0:
 		return                                     # a ship ends by itself
 	var n := s.places.size()
-	h.prompt += "\n%d seat%s for guests    R  Change where they sit" % [n, "" if n == 1 else "s"]
+	var more := _left_out(p, s)
+	var rest := "    " if more == 0 else ". %d table%s nearby %s used yet\n" % [more, "" if more == 1 else "s", "isn't" if more == 1 else "aren't"]
+	h.prompt += "\n%d seat%s for guests%sR  Change where they sit" % [n, "" if n == 1 else "s", rest]
 	if Controls.tapped("turn"):
 		h.wants_panel.emit(CafePlan.KIND, p.id)
+
+
+## Tables with a seat beside them that no restaurant counts, though this sign could. Counted again when something was built.
+func _left_out(p: Base.Piece, s: CafeSite) -> int:
+	var key := [p.id, s.layout, s.painted]
+	if key != _left_key:
+		_left_key = key.duplicate(true)
+		_left_n = 0
+		var all := cafe.world.base.pieces.values().filter(func(q: Base.Piece) -> bool:
+			return CafeSite.paintable(CafeSite.square(q.pos), p.pos) and CafeSite.for_guests(q) and cafe.holder(q.pos) == 0)
+		for q: Base.Piece in all:
+			if CafeSite.is_table(q) and all.any(func(r: Base.Piece) -> bool: return Pieces.LIST[r.kind].has("seat") and absf(r.pos.y - q.pos.y) < 1.0 and r.pos.distance_to(q.pos) < 2.2):
+				_left_n += 1
+	return _left_n
 
 
 ## A table that's near the sign and still not part of it.

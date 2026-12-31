@@ -1398,7 +1398,7 @@ func _squares() -> void:
 	_rec().menu.append({"dish": "crab_cakes", "name": "", "price": 1})
 	cafe.tell(sign.id)
 	await wait(0.4)
-	check(me().hands.prompt.contains("1 seat for guests    R  Change where they sit"), "how many seats, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("1 seat for guests. 2 tables nearby aren't used yet\nR  Change where they sit"), "how many seats, what's left out, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("turn")
 	await wait(0.4)
 	check(main.hud.panels.kind == CafePlan.KIND, "R opens it")
