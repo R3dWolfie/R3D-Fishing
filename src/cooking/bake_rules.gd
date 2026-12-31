@@ -23,6 +23,8 @@ const MILLS := ["flour_mill", SparkMill.KIND]
 
 
 static func lane_at(p: Base.Piece, lane: String) -> Vector3:
+	if p.kind in ElectricData.KINDS:
+		return ElectricData.LANES[p.kind].get(lane, Vector3.INF)
 	var row: Array = LANES.get(lane, [])
 	if row.is_empty() or p.kind != row[0]:
 		return Vector3.INF
@@ -97,6 +99,9 @@ static func guarded(p: Base.Piece) -> String:
 
 static func shift(kind: String, data: Dictionary, by: float) -> void:
 	var keys: Array[String] = []
+	if kind in ElectricData.KINDS:
+		Electric.shift(data, by)
+		return
 	match kind:
 		"oven":
 			keys = ["fire_start", "fire_until", "door_at"]
@@ -215,6 +220,8 @@ static func _table(kitchen: Kitchen, peer: int, p: Base.Piece, action: String, i
 
 ## Hands at work: the mill's stone, the bowl's spoon and its card. False when nothing changes.
 static func work(kitchen: Kitchen, peer: int, p: Base.Piece, action: String, phase: float, card: String, now: float) -> bool:
+	if p.kind in ElectricData.KINDS:
+		return Electric.work(kitchen, peer, p, action, card)
 	match action:
 		"grind":
 			var m := mill(p)

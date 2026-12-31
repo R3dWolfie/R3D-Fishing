@@ -6,6 +6,7 @@ var base: Base
 var journal := {}
 var stoves := {}
 var boards := {}
+var electric := {}                  # stoves, fryers, coffee machines and waffle irons that run on sparks
 var _window := {}
 var _motion := {}
 var _meals := {}
@@ -20,6 +21,10 @@ func _ready() -> void:
 	own.kitchen = self
 	own.name = "Own"
 	add_child(own)
+	var view := ElectricView.new()
+	view.kitchen = self
+	view.name = "Electric"
+	add_child(view)
 	Net.left.connect(_forget)
 
 
@@ -28,6 +33,7 @@ func clear() -> void:
 	journal.clear()
 	stoves.clear()
 	boards.clear()
+	electric.clear()
 	_window.clear()
 	_motion.clear()
 	_meals.clear()
@@ -44,6 +50,7 @@ func _forget(peer: int, _who: String) -> void:
 func forget_piece(id: int) -> void:
 	stoves.erase(id)
 	boards.erase(id)
+	electric.erase(id)
 	_meals.erase(id)
 
 
@@ -53,7 +60,7 @@ func shift_times(list: Array, by: float) -> void:
 	for row: Array in list:
 		var data: Dictionary = row[6]
 		match row[1]:
-			"stove", KitchenRules.LONG:
+			"stove", KitchenRules.LONG, ElectricData.STOVE:
 				_shift(data, ["fire_start", "fire_until"], by)
 				for lane: String in KitchenRules.lanes(row[1]):
 					_shift(data.get(lane, {}), ["flip_at", "stir_at"], by)
@@ -194,7 +201,11 @@ func _apply(peer: int, p: Base.Piece, action: String, lane: String, item: String
 	var who: Player = base.world.players[peer]
 	if action in ["load", "fuel", "serve"] and who.held_item != item:
 		return "Hold it in your paws"
-	if p.kind in Baking.PIECES or action == "slice" or Baking.whole(item):
+	if p.kind in ElectricData.KINDS:
+		var word: Variant = Electric.apply(self, p, action, lane, item, reply, fish)
+		if word != null:                    # the pan and the pot are like any stove's
+			return word
+	elif p.kind in Baking.PIECES or action == "slice" or Baking.whole(item):
 		return BakeRules.apply(self, peer, p, action, lane, item, spot, reply, fish)
 	match action:
 		"fuel":
@@ -400,7 +411,7 @@ func _work(id: int, action: String, lane: String, phase: float, card: String, pu
 	var p := base.piece_of(id, peer)
 	if not _reach(peer, p, lane) or not _allowed(peer, "hands", now, 0.14):
 		return
-	if p.kind in Baking.PIECES:
+	if p.kind in Baking.PIECES or action == "knob":
 		if BakeRules.work(self, peer, p, action, phase, card, now):
 			base._tell(p)
 		return

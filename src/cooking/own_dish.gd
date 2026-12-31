@@ -412,8 +412,8 @@ static func key_in(item: Variant) -> String:
 ## Whether a name is such a dish, and if so the game knows it from now on. Present.learn asks
 ## here too, so every place that takes things from a save, a chest or a friend does.
 static func learn(item: Variant) -> bool:
-	if OwnPlants.learn(item):
-		return true                    # not a dish, but a plant of somebody's own
+	if OwnPlants.learn(item) or Drinks.learn(item):
+		return true                    # not a dish, but a plant of somebody's own or a cup
 	var key := key_in(item)
 	if key.is_empty():
 		return false
@@ -478,6 +478,8 @@ static func meet(data: Dictionary) -> void:
 		for one: Variant in data.get(key, []):
 			if one is Dictionary:
 				learn(one.get("item", one.get("id", "")))
+	if data.get("coffee", {}) is Dictionary and data.get("coffee", {}).get("cup") is Dictionary:
+		learn(Drinks.out_of(data.coffee.cup))
 	if data.get("tin", {}) is Dictionary and is_key(data.get("tin", {}).get("bake")):
 		_learn_key(data.tin.bake)
 

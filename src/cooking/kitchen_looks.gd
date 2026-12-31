@@ -63,7 +63,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"dinner_table":
 			_table(k)
 		_:
-			return BakeLooks.build(k, kind)
+			return BakeLooks.build(k, kind) or ElectricLooks.build(k, kind)
 	return true
 
 
@@ -240,6 +240,9 @@ static func _runner(k: MeshKit) -> void:
 
 
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
+	if p.kind in ElectricData.KINDS:
+		ElectricLooks.furnish(base, p, root, body)
+		return
 	if p.kind in Baking.PIECES:
 		BakeLooks.furnish(base, p, root, body)
 		return
@@ -412,6 +415,9 @@ static func plate_mesh(id: String) -> Mesh:
 
 
 static func dress(base: Base, p: Base.Piece) -> void:
+	if p.kind in ElectricData.KINDS:
+		ElectricLooks.dress(base, p)
+		return
 	if p.kind in Baking.PIECES:
 		BakeLooks.dress(base, p)
 		return
@@ -459,14 +465,15 @@ static func _dress_board(base: Base, p: Base.Piece) -> void:
 
 static func _dress_stove(base: Base, p: Base.Piece) -> void:
 	var d := p.data
-	var flame: MeshInstance3D = p.parts.flame
 	var end := float(d.get("fire_until", -1.0))
-	flame.visible = end >= Clock.now - 0.8
-	flame.set_instance_shader_parameter("cooking", Vector4(1, 0, 0, end))
-	flame.set_instance_shader_parameter("kitchen_pose", Vector4(0, 0, p.id, 0))
+	if p.parts.has("flame"):               # an electric one has none
+		var flame: MeshInstance3D = p.parts.flame
+		flame.visible = end >= Clock.now - 0.8
+		flame.set_instance_shader_parameter("cooking", Vector4(1, 0, 0, end))
+		flame.set_instance_shader_parameter("kitchen_pose", Vector4(0, 0, p.id, 0))
 	if p.parts.has("flame2"):
 		var other: MeshInstance3D = p.parts.flame2
-		other.visible = flame.visible
+		other.visible = p.parts.flame.visible
 		other.set_instance_shader_parameter("cooking", Vector4(1, 0, 0, end))
 		other.set_instance_shader_parameter("kitchen_pose", Vector4(0, 0, p.id + 3, 0))
 	var card: String = d.get("card", "")
@@ -503,6 +510,13 @@ static func _dress_vessel(base: Base, p: Base.Piece, lane: String) -> void:
 	var at: float = p.data.get("fire_start", Clock.now)
 	var end: float = p.data.get("fire_until", at)
 	var heat := float(p.data.get("fire_heat", 0.0)) - float(v.heat)
+	if p.data.has("fire_rate"):                # not a fire's pace: ElectricView comes by every frame
+		heat = KitchenRules.age(p, v)
+		at = Clock.now
+		end = Clock.now + 1.0
+		if not KitchenRules.lit(p):
+			at = Clock.now - 5.0
+			end = at
 	var stir := float(v.get("stir_at", -100.0))
 	var spoon := float(v.get("spoon", 0.0))
 	var was := spoon - wrapf(spoon - float(v.get("spoon_was", spoon)), -PI, PI)

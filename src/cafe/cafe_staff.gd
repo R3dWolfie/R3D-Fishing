@@ -473,6 +473,8 @@ func _wanted_plate(id: int, s: CafeSite, c: Dictionary) -> Dictionary:
 
 
 func _serve(c: Dictionary, s: CafeSite) -> void:
+	if ElectricStaff.pours(self, c, s):
+		return
 	var guest_side := s.before(s.counter, -1.12)
 	if not guest_side.is_finite():
 		guest_side = s.beside(s.counter, _at(c))
@@ -480,7 +482,8 @@ func _serve(c: Dictionary, s: CafeSite) -> void:
 		"":
 			var v := _wanted_plate(c.place, s, c)
 			if v.is_empty():
-				_idle(c, guest_side, guest_side - s.counter.pos)
+				if not ElectricStaff.brews(self, c, s):
+					_idle(c, guest_side, guest_side - s.counter.pos)
 			elif _walk(c, guest_side, s.counter.pos - guest_side):
 				c.visit = v.id
 				_next(c, "fetch")
@@ -661,9 +664,13 @@ func _next_order(c: Dictionary, s: CafeSite) -> Dictionary:
 			if not cold.is_empty():
 				return cold
 			continue
+		if lane in ElectricFood.VESSELS:
+			var job := ElectricStaff.order(self, c, s, v.dish)
+			if not job.is_empty():
+				return job
 		if not lane in ["pan", "pot"]:
 			continue                         # the oven and the campfire are yours
-		for stove: Base.Piece in s.stoves:
+		for stove: Base.Piece in ElectricStaff.stoves(cafe, s):
 			var free_lane := ""
 			for one: String in KitchenRules.lanes(stove.kind):
 				if one.begins_with(lane) and free_lane.is_empty() and _lane_free(stove, one, c):
@@ -671,9 +678,9 @@ func _next_order(c: Dictionary, s: CafeSite) -> Dictionary:
 			if free_lane.is_empty():
 				continue
 			var stock := cafe.world.base.stock_near(stove.pos)
-			var lit := KitchenRules.lit(stove) or int(stock.get("wood", 0)) + int(stock.get("charcoal", 0)) > 0
+			var lit := ElectricStaff.heats(cafe, stove) if stove.kind == ElectricData.STOVE else KitchenRules.lit(stove) or int(stock.get("wood", 0)) + int(stock.get("charcoal", 0)) > 0
 			if not lit:
-				why = CafeWords.NO_WOOD
+				why = CafeWords.NO_WOOD if stove.kind != ElectricData.STOVE else ""
 				continue
 			var food: Array = []
 			for need: String in CafeMenu.needs(v.dish):
@@ -726,22 +733,26 @@ func _cook(c: Dictionary, s: CafeSite) -> void:
 	if c.step != "" and c.step != "to_pass" and stove == null:
 		_drop_task(c)
 		return
+	if ElectricStaff.cook(self, c, s, stove):
+		return
 	match String(c.step):
 		"":
 			if c.t < 0.5:
 				return
-			if s.stoves.is_empty():
+			if s.stoves.is_empty() and s.gear.is_empty():
 				_idle(c, s.before(s.counter, 1.08), Vector3.FORWARD)
 				return
 			var task := _next_order(c, s)
 			if task.is_empty():
-				var first: Base.Piece = s.stoves[0]
+				var first: Base.Piece = s.stoves[0] if not s.stoves.is_empty() else s.gear[0]
 				var post := s.before(first, 1.2)
 				if not post.is_finite():
 					post = s.beside(first, _at(c))
 				_idle(c, post, first.pos - post)
 				return
 			c.task = task
+			if ElectricStaff.starts(self, c, s):
+				return
 			var chest := _chest_with(base.pieces[task.stove].pos, task.food[0].item)
 			if chest != null and _go_to(c, s, chest, chest.pos):
 				_next(c, "fetch")
@@ -843,6 +854,9 @@ func _cook(c: Dictionary, s: CafeSite) -> void:
 
 
 func _to_stove(c: Dictionary, s: CafeSite, stove: Base.Piece) -> void:
+	if ElectricStaff.is_ours(c.task.lane):
+		ElectricStaff.walk(self, c, s, stove)
+		return
 	var to := s.before(stove, 1.12, KitchenRules.LONG_X.get(c.task.lane, 0.0) if stove.kind == KitchenRules.LONG else 0.0)
 	if c.task.lane == "slab":
 		_set_act(c, "carry", c.task.food.map(func(r: Dictionary) -> String: return r.item))
@@ -861,6 +875,8 @@ func _to_stove(c: Dictionary, s: CafeSite, stove: Base.Piece) -> void:
 
 
 func _keep_warm(stove: Base.Piece) -> bool:
+	if stove.kind == ElectricData.STOVE:
+		return ElectricStaff.heats(cafe, stove)
 	if float(stove.data.get("fire_until", 0.0)) - Clock.now > 16.0:
 		return true
 	for fuel: String in ["wood", "charcoal"]:

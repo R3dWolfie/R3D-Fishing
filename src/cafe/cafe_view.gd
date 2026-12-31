@@ -215,6 +215,10 @@ func _dress_visit(v: Dictionary) -> void:
 func _set_plate(root: Node3D, item: String, trim: String) -> Node3D:
 	var food := CafeLooks.food(item)
 	var out := Node3D.new()
+	if Drinks.is_cup(item):                       # stands on its own saucer
+		_drawn(out, DrinkLooks.mesh(Items.LIST[item].dish)).scale = Vector3.ONE * PLATE
+		root.add_child(out)
+		return out
 	if food != null:
 		_drawn(root, CafeLooks.plate(CafeLooks.soup(item))).scale = Vector3.ONE * PLATE
 		_drawn(out, food).scale = Vector3.ONE * PLATE

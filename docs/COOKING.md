@@ -133,6 +133,8 @@ The **Spark kitchen** idea ($140, after Baking) opens the spark mill, the kitche
 
 Any other two to four things bake into four little tarts [of your own](#a-dish-of-your-own). Flour alone makes odd buns. Taking a bake out teaches you its recipe. Press **R** at the bowl to turn its little card to a recipe you know, and the ingredients you have float faintly over the bowl.
 
+On sparks there is more: a faster stove, a fryer, coffee and waffles, see [the electric kitchen](ELECTRIC_KITCHEN.md).
+
 ## Cakes to share
 
 ![A honey cake on a table with two slices gone](cooking/honey-cake.webp)

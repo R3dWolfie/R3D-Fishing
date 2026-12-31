@@ -1751,6 +1751,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 		GoodsWork.add_refund(p, cost)           # fruit, bare jars and finished ones
 	if p.kind == ScoopData.BAR:
 		ScoopData.add_refund(p, cost)           # what's in it comes along in glasses and cones
+	if p.kind in ElectricData.KINDS:
+		Electric.add_refund(p, cost)            # beans, batter
 	if p.kind in Outings.KINDS:
 		Outings.add_refund(p, cost)             # wood that hasn't burned, ropes that hang on it
 	for side in 2:
@@ -2241,6 +2243,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return stand.tick(p)
 	if p.kind == SparkMill.KIND:
 		return SparkMill.advance(p, seconds)
+	if p.kind in ElectricData.KINDS:
+		return Electric.advance(p)
 	if p.kind in Goods.MACHINES:
 		return GoodsWork.advance(p)
 	if p.kind in SeaAnimals.KINDS:

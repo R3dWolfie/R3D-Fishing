@@ -7,7 +7,7 @@ extends RefCounted
 const LOUNGE := ["hammock", "hot_tub", "deck_chair", "porch_swing"]      # nice, but not for soup
 const TURNS := ["stool", "tide_stool"]                                    # no back: sit any way round
 const FIRES := ["fireplace", "campfire", "stove", "oven", KitchenRules.LONG]
-const COOKS := ["stove", "oven", "campfire", KitchenRules.LONG]
+const COOKS := ["stove", "oven", "campfire", KitchenRules.LONG, ElectricData.STOVE, ElectricData.FRYER, ElectricData.IRON]
 const GAP := 0.92                 # from the edge of the table to the middle of the seat
 const APART := 0.40               # between two plates
 
@@ -19,6 +19,7 @@ var board: Base.Piece
 var counter: Base.Piece           # the pass
 var stoves: Array[Base.Piece] = []
 var cooks: Array[Base.Piece] = []
+var gear: Array[Base.Piece] = []    # what runs on sparks: src/electric
 var tables: Array[Base.Piece] = []
 var places: Array[Dictionary] = []
 var comforts := {}
@@ -192,6 +193,7 @@ func look() -> void:
 	counter = null
 	stoves.clear()
 	cooks.clear()
+	gear.clear()
 	tables.clear()
 	places.clear()
 	comforts.clear()
@@ -240,6 +242,8 @@ func _take_in(p: Base.Piece, seats: Array[Base.Piece]) -> void:
 		stoves.append(p)
 	if p.kind in COOKS:
 		cooks.append(p)
+	if p.kind in ElectricData.KINDS:
+		gear.append(p)
 	if is_table(p):
 		tables.append(p)
 	elif Pieces.LIST[p.kind].has("seat") and not p.kind in LOUNGE:
