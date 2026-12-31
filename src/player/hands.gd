@@ -944,7 +944,11 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  Put out" if d.get("on", p.kind != "fireplace") else "E  Light"
 			if go:
 				base.ask(p.id, "toggle")
-		"chest", "parts_shelf", "workbench":
+		DeliveryData.CRATE when DeliveryData.till(p) > 0:
+			prompt = "E  Take $%d from the tin" % DeliveryData.till(p) + TidyHands.store_words(self, p)
+			if go:
+				base.world.delivery.take()
+		"chest", "parts_shelf", "workbench", DeliveryData.CRATE:
 			var waits := TidyHands.waiting(self, p) if p.kind != "workbench" else ""
 			prompt = "E  %s%s" % [TidyWords.store_name(p), waits if waits else PackOrder.chest_words(p)]       # what for, and how full
 			if p.kind != "workbench":

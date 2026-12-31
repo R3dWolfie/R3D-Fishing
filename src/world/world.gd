@@ -54,6 +54,7 @@ var toasting := Toasting.new()
 var together := Together.new()
 var cafe := Cafe.new()
 var hired := Hired.new()
+var delivery := Delivery.new()          # the boat that sells what's in the crate: src/delivery
 var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
 var trade := Trade.new()          # goods, a label of your own, and who orders them
@@ -169,6 +170,11 @@ func _ready() -> void:
 	hired.ways.world = self
 	hired.ways.walk = neighbours.walk
 	add_child(hired)
+	delivery.name = "Delivery"
+	delivery.world = self
+	delivery.ways.world = self
+	delivery.ways.walk = neighbours.walk
+	add_child(delivery)
 	blueprint.name = "Blueprint"
 	blueprint.world = self
 	add_child(blueprint)
@@ -260,6 +266,7 @@ func _on_started() -> void:
 	nights.reset()
 	cafe.reset()
 	hired.reset()
+	delivery.reset()
 	scoop.reset()
 	trade.reset()
 	play.reset()
@@ -377,6 +384,7 @@ func _on_ended(_reason: String) -> void:
 	little.reset()
 	cafe.reset()
 	hired.reset()
+	delivery.reset()
 	play.reset()
 	calm.reset()
 	dawn.reset()
@@ -888,6 +896,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		pets.send_to(peer)
 		together.send_to(peer)
 		cafe.send_to(peer)
+		delivery.send_to(peer)
 		scoop.send_to(peer)
 		trade.send_to(peer)
 		play.send_to(peer)

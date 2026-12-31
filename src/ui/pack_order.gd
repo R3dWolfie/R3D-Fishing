@@ -253,6 +253,15 @@ static func chest_words(p: Base.Piece) -> String:
 	return "  ·  %d/%d: %s%s" % [Save.slots_used(items), Base.CHEST_SLOTS, ", ".join(names), " and more" if known.size() > 2 else ""]
 
 
+## The part of a list that passes a test on its names.
+static func only(items: Dictionary, test: Callable) -> Dictionary:
+	var out := {}
+	for item: String in items:
+		if test.call(item):
+			out[item] = items[item]
+	return out
+
+
 # Chests, on the host
 
 const CHEST_ACTIONS := ["arrange"]
@@ -270,6 +279,8 @@ static func chest_put(base: Base, p: Base.Piece, who: Player, peer: int, with: D
 		why = "That doesn't hold things"
 	elif not Shipyard._good_items(paid, Base.CHEST_SLOTS):
 		why = "That can't go in a chest"
+	elif p.kind == DeliveryData.CRATE and not DeliveryData.refuses(paid).is_empty():
+		why = DeliveryData.refuses(paid)
 	elif not who.local and not near(who, p):
 		why = "Come closer to the chest"
 	elif not who.local and base.power.limited(peer, "chest put", 0.06):

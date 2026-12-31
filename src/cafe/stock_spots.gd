@@ -101,7 +101,7 @@ func vacant(spot: Dictionary, others: Array) -> bool:
 			return false
 	if spot.kind == "pool":
 		return true
-	if world.cafe.keeps(int(spot.seat)) or world.cafe.stock.market.lies_at(spot.float, 2.4):
+	if world.cafe.keeps(int(spot.seat)) or world.cafe.stock.market.lies_at(spot.float, 2.4) or world.delivery.lies_at(spot.float, 2.4):
 		return false
 	for ship: Ship in world.shipyard.ships.values():
 		if _flat(ship.global_position, spot.float) < 3.4:
