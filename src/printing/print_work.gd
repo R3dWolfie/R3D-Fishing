@@ -196,6 +196,8 @@ static func _first_done(p: Base.Piece, j: Dictionary) -> void:
 	j["step"] = "grow"
 	j["t"] = 0.0
 	j["done"] = 0.0
+	j["rate"] = 0.0                      # until the host's next step, or it would jump ahead and back
+	j["stamp"] = Clock.now
 	j["loose_at"] = randf_range(0.2, 0.85) if randf() < float(spec(p).mess) * float(MESS[int(j.stars) - 1]) else -1.0
 
 

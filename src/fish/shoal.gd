@@ -56,6 +56,7 @@ class Fish:
 	var visitor := false         # only here for that
 
 
+var _halves := {}                    # peer -> [species, when], for a fish that may land in two (host)
 var world: World
 var fish := {}                   # host only: id -> Fish
 var _pinned: FishView
@@ -753,6 +754,17 @@ func _caught(id: int, species: int, weight: float, clean := false) -> void:
 	if both:
 		# Landed while it was in two: each half is a whole fish again by now.
 		came_twice.emit(species, weight * 0.8)
+		_two_of_it.rpc_id(1)
+
+
+## Host: it was in two when it landed, which only whoever had it on the line can tell. Once for each such fish.
+@rpc("any_peer", "reliable", "call_local")
+func _two_of_it() -> void:
+	var last: Array = _halves.get(Net.sender(), [])
+	if not multiplayer.is_server() or last.is_empty() or absf(Clock.now - float(last[1])) > 10.0:
+		return
+	_halves.erase(Net.sender())
+	world.cafe.caught.landed(Net.sender(), last[0])
 
 
 @rpc("authority", "reliable", "call_local")
@@ -942,6 +954,8 @@ func request_land(id: int, tier := 0) -> void:
 	var with := tricks.bring_friends(f)
 	_take(f)
 	world.contest.record(landed_for, f.species, f.weight, f.contest_depth, f.contest_fight, f.contest_bait, f.contest_night, f.contest_day, with)
+	if FishDB.get_species(f.species).get("twice", false):
+		_halves[landed_for] = [f.species, Clock.now]
 	_caught.rpc_id(landed_for, id, f.species, f.weight, clean)
 	tricks.came_along(f, landed_for, with)
 	_tell_catch.rpc(landed_for, f.species, f.weight)

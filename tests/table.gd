@@ -166,7 +166,13 @@ func _fresh() -> void:
 	var all := 0
 	for kind: String in fresh.caught:
 		all += fresh.caught[kind].size()
-	check(all == Save.bag.size() and all >= 1, "a fish landed with a rod is remembered (%s)" % str(fresh.caught))
+	check(all == Save.bag.size() and all >= 1, "a fish landed with a rod is remembered (%s, in the box %s)" % [fresh.caught, Save.bag])
+	var twain := FishDB.ids().find("twain")
+	var had: int = fresh.caught.get("twain", []).size()
+	world.shoal._halves[1] = [twain, Clock.now]
+	world.shoal._two_of_it.rpc_id(1)
+	world.shoal._two_of_it.rpc_id(1)
+	check(fresh.caught.get("twain", []).size() == had + 1, "one landed in two halves is two fresh ones, and only once")
 	Save.bag.clear()
 	await _hut()
 	rec = _rec()

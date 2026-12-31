@@ -134,7 +134,7 @@ static func why(power: Power, p: Base.Piece) -> String:
 	if grid == null or not PowerWords.supplied(grid):
 		if not Ideas.has("first_sparks"):
 			return "It needs sparks. See First sparks in Ideas"
-		return "It needs sparks. Put something that makes them close by"
+		return "It needs sparks close by"
 	if PowerWords._switched_off(power, grid):
 		return "The switch has this grid off"
 	if PowerWords._why_dark(power, grid):

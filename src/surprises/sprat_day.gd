@@ -433,6 +433,8 @@ func _draw_cloud() -> void:
 
 func _draw_fish() -> void:
 	var tails := int(state.many) - int(state.wood)
+	if _fish.multimesh.instance_count != tails:
+		_fish.multimesh.instance_count = tails
 	var now := Clock.now
 	for n in int(state.many):
 		var t := now - falls_at(n)
