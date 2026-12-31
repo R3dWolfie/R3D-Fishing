@@ -940,7 +940,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  Close" if d.get("open", false) else "E  Open"
 			if go:
 				base.ask(p.id, "toggle")
-		"lamp", "fireplace", "wall_lantern":
+		"lamp", "fireplace", "wall_lantern", GrandData.CHANDELIER:
 			prompt = "E  Put out" if d.get("on", p.kind != "fireplace") else "E  Light"
 			if go:
 				base.ask(p.id, "toggle")
@@ -984,7 +984,11 @@ func _use_piece(p: Base.Piece) -> bool:
 				player.sit(p)
 		CoupleThings.HEARTS:
 			player.world.together.pairs.jar_hands(self, p, go)
-		"tall_clock":
+		GrandData.PIANO:
+			prompt = "E  Sit down to play"
+			if go:
+				player.sit(p)
+		"tall_clock", GrandData.CLOCK:
 			prompt = Cosy.clock_words(Clock.part())
 		"chair", "rocking_chair", "bench", "stool", "tide_stool":
 			prompt = "E  Sit"

@@ -158,7 +158,8 @@ static func walled(base: Base, rooms: NeighbourRoom, c: Vector3i, d: int) -> boo
 		return true
 	if base.is_room(c) != base.is_room(side) or base.is_dug(c) != base.is_dug(side):
 		return true
-	return ReefRooms.kind_at(base, c) != ReefRooms.kind_at(base, side) and ReefHome.DOME in [ReefRooms.kind_at(base, c), ReefRooms.kind_at(base, side)]
+	var both := [ReefRooms.kind_at(base, c), ReefRooms.kind_at(base, side)]
+	return both[0] != both[1] and (ReefHome.DOME in both or ReefHome.TUNNEL in both)
 
 
 static func _any_table(rooms: NeighbourRoom, cells: Dictionary) -> bool:

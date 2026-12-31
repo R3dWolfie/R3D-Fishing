@@ -163,6 +163,9 @@ func _draw_fight(at: Vector2, a: Angler) -> void:
 ## map show the same ones, so whoever wondered about a yellow one up there finds its name on the map.
 static func marks(world: World, me: Player) -> Array:
 	var out := [[world._spawn_point(me.id), UiKit.GOLD, "Home", false], [Scenery.LIGHTHOUSE, UiKit.alarm(), "Lighthouse", false]]
+	var own := Tower.of(world.base)
+	if own != null:
+		out.append([own.pos, Color("ffe08a"), "Your light", false])
 	var ship: Ship = world.shipyard.latest
 	if not is_instance_valid(ship):
 		ship = world.shipyard.left_out(me)

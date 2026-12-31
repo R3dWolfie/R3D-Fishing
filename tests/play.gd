@@ -304,7 +304,7 @@ func _ways_to_hold() -> void:
 			look.body = body
 			c.dress(Wardrobe.tidy(look))
 			await get_tree().process_frame
-			for item: String in PlayThings.SOUNDS:
+			for item: String in PlayThings.SOUNDS.keys().filter(func(id: String) -> bool: return id != PlayThings.PIANO):       # that one nobody holds
 				var node := play.band._instrument(item, false)
 				c.add_child(node)
 				PlayPose.hold(c, node, item, 1.0, 1.0, 0, 3.21, Band.NONE, false)

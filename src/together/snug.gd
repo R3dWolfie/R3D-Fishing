@@ -7,7 +7,7 @@ extends Node3D
 ## The host keeps who sits where.
 
 ## Seats for two, and how far from the middle each of them sits.
-const WIDE := {"sofa": 0.60, "porch_swing": 0.61, "hammock": 0.60, "window_seat": 0.61, "bench": 0.61, "tuck_bench": 0.60, "hot_tub": 0.61, CosyCorner.NEST: 0.61, ReefHome.WINDOW: 0.56}
+const WIDE := {"sofa": 0.60, "porch_swing": 0.61, "hammock": 0.60, "window_seat": 0.61, "bench": 0.61, "tuck_bench": 0.60, "hot_tub": 0.61, CosyCorner.NEST: 0.61, ReefHome.WINDOW: 0.56, "grand_piano": 0.56}
 const BED_SIDE := 0.56            # the same in a bed for two
 const REACH := 5.0                # from a seat, on the host
 const DROP := 0.55                # an edge is where the ground falls this much
@@ -17,7 +17,7 @@ const DOZE := 9.0                 # seconds under a blanket without stirring
 const STIR := 0.05
 
 var together: Together
-var rows := {}                    # piece -> [peer on the left, peer on the right]
+var rows := {}                    # piece -> [peer on the left, peer on the right], and two more on a corner sofa
 var edges := {}                   # peer -> [where, which way they face]
 var _mine := 0                    # the piece we sit on
 var _side := 0
@@ -49,10 +49,10 @@ func _ready() -> void:
 func _forget_gone() -> void:
 	for id: int in rows.keys():
 		rows[id] = rows[id].duplicate()
-		for i in 2:
+		for i: int in rows[id].size():
 			if rows[id][i] != 0 and not Net.roster.has(rows[id][i]):
 				rows[id][i] = 0
-		if rows[id] == [0, 0]:
+		if nobody(rows[id]):
 			rows.erase(id)
 	for list: Dictionary in [edges, _away, _stirred]:
 		for peer: int in list.keys():
@@ -63,7 +63,34 @@ func _forget_gone() -> void:
 # ------------------------------------------------------------------ who sits where
 
 static func wide(kind: String) -> bool:
-	return WIDE.has(kind) or Bedding.for_two(kind) or Picnic.is_one(kind)
+	return WIDE.has(kind) or GrandLooks.SEATS.has(kind) or Bedding.for_two(kind) or Picnic.is_one(kind)
+
+
+static func nobody(row: Array) -> bool:
+	return row.all(func(peer: int) -> bool: return peer == 0)
+
+
+static func empty(kind: String) -> Array:
+	var out: Array = []
+	out.resize(GrandLooks.many(kind))
+	out.fill(0)
+	return out
+
+
+## Which way we look from the place we just took.
+func my_turn(piece: Base.Piece) -> float:
+	return piece_turn(piece, _side)
+
+
+## Where we sit on a sofa round a corner.
+func my_seat(piece: Base.Piece) -> Vector3:
+	return GrandLooks.seat(piece, _side if _mine == piece.id else 0)
+
+
+## The place we took on a piece, 0 for the only one or the left one.
+func side_of(peer: int) -> int:
+	var id := row_of(peer)
+	return maxi(0, rows[id].find(peer)) if id != 0 else 0
 
 
 static func half(kind: String) -> float:
@@ -84,7 +111,7 @@ func row_of(peer: int) -> int:
 
 func shared(peer: int) -> bool:
 	var id := row_of(peer)
-	return id != 0 and rows[id][0] != 0 and rows[id][1] != 0
+	return id != 0 and rows[id][side_of(peer) ^ 1] != 0
 
 
 ## Whoever sits right beside this player, wherever that is: on a sofa, a boat, a log, the pier.
@@ -94,7 +121,7 @@ func neighbour(peer: int) -> int:
 		return 0
 	var id := row_of(peer)
 	if id != 0:
-		return rows[id][0] if rows[id][1] == peer else rows[id][1]
+		return rows[id][side_of(peer) ^ 1]
 	var best := 0
 	var near := 1.42
 	var at := Together.where(p)
@@ -135,7 +162,7 @@ func _facing(p: Player) -> float:
 	var id := row_of(p.id)
 	var piece: Base.Piece = together.world.base.pieces.get(id)
 	if piece != null:
-		return piece_turn(piece)
+		return piece_turn(piece, side_of(p.id))
 	if edges.has(p.id):
 		return edges[p.id][1]
 	var ship := together.world.shipyard.aboard(p.id)
@@ -144,7 +171,9 @@ func _facing(p: Player) -> float:
 	return NAN
 
 
-func piece_turn(piece: Base.Piece) -> float:
+func piece_turn(piece: Base.Piece, side := 0) -> float:
+	if GrandLooks.SEATS.has(piece.kind):
+		return GrandLooks.turn(piece, side)
 	if piece.kind == ReefHome.WINDOW:
 		return ReefFittings.seat_frame(together.world.base, piece).basis.get_euler().y
 	var turned := piece.kind in Homely.SEAT_IN or piece.kind in RoomFurniture.SEAT_IN or Bedding.is_bed(piece.kind)
@@ -155,16 +184,19 @@ func piece_turn(piece: Base.Piece) -> float:
 
 ## Whether there's a place for us, and which. Says why not.
 func take(p: Player, piece: Base.Piece) -> bool:
-	var row: Array = rows.get(piece.id, [0, 0])
-	var free := [0, 1].filter(func(i: int) -> bool: return row[i] in [0, p.id])
+	var row: Array = rows.get(piece.id, empty(piece.kind))
+	var free := range(row.size()).filter(func(i: int) -> bool: return row[i] in [0, p.id])
 	if free.is_empty() or not wide(piece.kind) and free.size() < 2:
 		var who: int = row[0] if row[0] != 0 else row[1]
-		p.angler.message.emit("There's room for two" if wide(piece.kind) else "%s sits there" % Net.name_of(who))
+		p.angler.message.emit(("Every place is taken" if row.size() > 2 else "There's room for two") if wide(piece.kind) else "%s sits there" % Net.name_of(who))
 		return false
 	var local := (p.global_position - piece.pos).rotated(Vector3.UP, -piece.yaw)
 	if piece.kind == ReefHome.WINDOW:
 		local = ReefFittings.seat_frame(together.world.base, piece).affine_inverse() * p.global_position
-	_side = (1 if local.x > 0.0 else 0) if free.size() == 2 else free[0]
+	if row.size() > 2:
+		_side = GrandLooks.nearest(piece, free, p.global_position)
+	else:
+		_side = (1 if local.x > 0.0 else 0) if free.size() == 2 else free[0]
 	_mine = piece.id
 	_shift = 0.0
 	_exit_from = p.global_position
@@ -181,7 +213,7 @@ func stood() -> void:
 
 @rpc("any_peer", "reliable", "call_local")
 func _sit(id: int, side: int) -> void:
-	if not multiplayer.is_server() or not Net.active or side < 0 or side > 1:
+	if not multiplayer.is_server() or not Net.active or side < 0 or side > 7:
 		return
 	var peer := Net.sender()
 	var p: Player = together.world.players.get(peer)
@@ -189,15 +221,20 @@ func _sit(id: int, side: int) -> void:
 	if p == null or piece == null or not (Pieces.LIST[piece.kind].has("seat") or Bedding.is_bed(piece.kind)) or Together.where(p).distance_to(piece.at()) > REACH:
 		return
 	_leave(peer)
-	var row: Array = rows.get(id, [0, 0])
+	var row: Array = rows.get(id, empty(piece.kind))
+	if side >= row.size():
+		return
 	if not wide(piece.kind):
-		if row != [0, 0]:
+		if not nobody(row):
 			_full.rpc_id(peer, id)
 			return
 		side = 0
 	elif row[side] != 0:
-		side = 1 - side
-	if row[side] != 0 or Bedding.for_two(piece.kind) and row[1 - side] != 0 and not together.sweet.may(peer, row[1 - side]):
+		side = side ^ 1 if row.size() == 2 or row[side ^ 1] == 0 else row.find(0)
+		if side < 0:
+			_full.rpc_id(peer, id)
+			return
+	if row[side] != 0 or Bedding.for_two(piece.kind) and row[side ^ 1] != 0 and not together.sweet.may(peer, row[side ^ 1]):
 		_full.rpc_id(peer, id)
 		return
 	row = row.duplicate()
@@ -236,7 +273,7 @@ func _sit_edge(at: Vector3, turn: float) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func _row(id: int, row: Array) -> void:
-	if row == [0, 0]:
+	if nobody(row):
 		rows.erase(id)
 	else:
 		rows[id] = row
@@ -286,6 +323,9 @@ func hold(p: Player, delta: float) -> void:
 	var piece: Base.Piece = together.world.base.pieces.get(_mine)
 	if piece == null:
 		_mine = 0
+		return
+	if GrandLooks.SEATS.has(piece.kind):
+		p.global_position = GrandLooks.seat(piece, _side)
 		return
 	var row: Array = rows.get(_mine, [0, 0])
 	var to := 0.0
@@ -606,8 +646,8 @@ func _process(_delta: float) -> void:
 		var piece: Base.Piece = together.world.base.pieces.get(id)
 		if piece == null:
 			continue
-		var turn := piece_turn(piece)
-		for i in 2:
+		for i: int in rows[id].size():
+			var turn := piece_turn(piece, i)
 			var p: Player = together.world.players.get(rows[id][i])
 			if p == null:
 				continue

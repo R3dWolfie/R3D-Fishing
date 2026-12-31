@@ -152,7 +152,26 @@ func playing(key: int) -> bool:
 # ------------------------------------------------------------------ our own paws
 
 static func holds(p: Player) -> bool:
-	return p.held == "item" and PlayThings.plays(p.held_item)
+	return not item_of(p).is_empty()
+
+
+## What somebody could play right now: the thing in their paw, or the piano they sit at.
+static func item_of(p: Player) -> String:
+	if at_piano(p):
+		return PlayThings.PIANO
+	return p.held_item if p.held == "item" and PlayThings.plays(p.held_item) and p.held_item != PlayThings.PIANO else ""
+
+
+static func at_piano(p: Player) -> bool:
+	if not p.sitting:
+		return false
+	var seat: Base.Piece = p.world.base.pieces.get(p.world.together.snug.row_of(p.id))
+	return seat != null and seat.kind == PlayThings.PIANO
+
+
+## The piano this one sits at, or null.
+func piano_of(key: int) -> Base.Piece:
+	return play.world.base.pieces.get(play.world.together.snug.row_of(key)) if key > 0 else null
 
 
 ## Room for both paws: not swimming, not at the helm, not under the glass of a small ship.
@@ -229,7 +248,7 @@ func _tell() -> void:
 	_wait = 0.09
 	_sent = now
 	var me := play.world.me
-	_ask_play.rpc_id(1, me.held_item if asked and me != null else "", song, note)
+	_ask_play.rpc_id(1, item_of(me) if asked and me != null else "", song, note)
 
 
 func next_song() -> void:
@@ -402,7 +421,7 @@ func _check() -> void:
 		if it.key < 0:
 			continue
 		var p: Player = play.world.players.get(it.key)
-		if p == null or p.asleep or p.frozen or p.swimming or Clock.now - it.began > 1.5 and (p.held != "item" or p.held_item != it.item):
+		if p == null or p.asleep or p.frozen or p.swimming or Clock.now - it.began > 1.5 and item_of(p) != it.item:
 			_stops.rpc(it.key)
 
 
@@ -543,7 +562,7 @@ func _say(ear: Vector3) -> void:
 		return
 	var kinds := PackedStringArray()
 	for it: Player_ in on.values():
-		var word: String = {"guitar": "a guitar", "flute": "a flute", "drum": "a drum", "rattle": "a rattle"}[PlayThings.SOUNDS[it.item]]
+		var word: String = {"guitar": "a guitar", "flute": "a flute", "drum": "a drum", "rattle": "a rattle", "piano": "a piano"}[PlayThings.SOUNDS[it.item]]
 		if it.song == now and not kinds.has(word):
 			kinds.append(word)
 	Sfx.captioned.emit("%s: “%s”" % [" and ".join([", ".join(kinds.slice(0, -1)), kinds[-1]].filter(func(t: String) -> bool: return not t.is_empty())), Tunes.SONGS[now].name])
@@ -567,7 +586,7 @@ func pose(delta: float) -> void:
 
 
 func _pose_player(p: Player, delta: float) -> void:
-	var item := p.held_item if holds(p) and not play.busy(p) and why_not(p).is_empty() else ""
+	var item := item_of(p) if holds(p) and not play.busy(p) and why_not(p).is_empty() else ""
 	var it: Player_ = on.get(p.id)
 	if p.local:
 		_own_view(p, item, it, delta)
@@ -596,6 +615,8 @@ func _hold(key: int, c: Critter, item: String, it: Player_, delta: float, left: 
 		_shown[c] = node
 	node.show()
 	c.set_meta("music", Engine.get_process_frames())
+	if item == PlayThings.PIANO and piano_of(key) != null:
+		node.global_transform = piano_of(key).node.global_transform
 	var song_ := it.song if it != null else song
 	var t := place(it) if it != null else 0.0
 	if going > 0.0:
@@ -605,7 +626,7 @@ func _hold(key: int, c: Critter, item: String, it: Player_, delta: float, left: 
 
 func _instrument(item: String, shadow: bool) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	node.mesh = PlayLooks.instrument(item)
+	node.mesh = PlayLooks.instrument(item) if item != PlayThings.PIANO else null
 	node.material_override = Critter.felt()
 	node.set_meta("item", item)
 	if item == PlayThings.DRUM:
@@ -646,8 +667,11 @@ func _own_view(p: Player, item: String, it: Player_, delta: float) -> void:
 		p._grip.add_child(_own)
 	if _own.get_meta("item", "") != item:
 		_own.set_meta("item", item)
-		_own.mesh = PlayLooks.instrument(item)
+		_own.mesh = PlayLooks.instrument(item) if item != PlayThings.PIANO else null
 	_own.show()
+	if item == PlayThings.PIANO and piano_of(p.id) != null:
+		_own.global_transform = piano_of(p.id).node.global_transform
+		return
 	_own.transform = PlayPose.own(item, smoothstep(0.0, 1.0, state[0]), smoothstep(0.0, 1.0, state[1]), it.song if it != null else song, place(it) if it != null else 0.0, it.note if it != null else NONE)
 
 

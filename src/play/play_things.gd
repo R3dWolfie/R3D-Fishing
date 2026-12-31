@@ -8,7 +8,8 @@ const DRUM := "stump_drum"
 const RATTLE := "shell_rattle"
 const KITE := "paper_kite"
 const PEBBLE := "stone"                 # any stone skips, no new thing for it
-const SOUNDS := {GUITAR: "guitar", FLUTE: "flute", DRUM: "drum", RATTLE: "rattle"}
+const PIANO := "grand_piano"           # nobody carries it: whoever sits at one plays it (src/grand/)
+const SOUNDS := {GUITAR: "guitar", FLUTE: "flute", DRUM: "drum", RATTLE: "rattle", PIANO: "piano"}
 
 const ITEMS := {
 	FLUTE: {"name": "Reed flute", "hold": true, "about": "Take it in hand and play along. Friends close by fall into the same song"},

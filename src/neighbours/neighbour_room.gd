@@ -6,7 +6,7 @@ extends RefCounted
 const MAX_CELLS := Base.MAX_PIECES
 const LIGHTS := ["lamp", "wall_lantern", "moon_lamp", "candle", "work_light", "crystal_lamp",
 	"garden_light", "shell_lamp", "petal_lamp", "string_lights", "fireplace",
-	"paper_lamp", "sea_glass_lamp", "wax_lantern", DeepData.LAMP, SeaPower.JELLY, "clam_light"]
+	"paper_lamp", "chandelier", "sea_glass_lamp", "wax_lantern", DeepData.LAMP, SeaPower.JELLY, "clam_light"]
 const PLANTS := ["planter", "flower_bed", "pot", "vase", "rose_trellis", "tree_palm", "tree_pine"] + Orchard.KINDS + DeckData.FLOWERY
 const DOORS := ["door", "gate"]
 

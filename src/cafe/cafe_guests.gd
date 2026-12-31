@@ -182,7 +182,7 @@ func _invite(id: int, delta: float) -> void:
 		return
 	if why.is_empty() and _here(id) < int(CafeData.AT_ONCE[Cafe.shells(rec)]) and cafe.visits.size() < CafeData.WORLD_MOST:
 		if _set_out(id, rec, s):
-			rec.wait = gap(rec, cafe.afloat.region(id)) * _rng.randf_range(0.8, 1.2) * cafe.staff.call_in(id)
+			rec.wait = gap(rec, cafe.afloat.region(id)) * _rng.randf_range(0.8, 1.2) * cafe.staff.call_in(id) * Tower.pull(cafe.world.base, s.out(s.sign_piece.pos))
 			if not cafe.rider_near(s.out(s.sign_piece.pos), 60.0):
 				rec.wait *= AWAY            # they come for the food, and to see you
 		elif not s is CafeDeck and not _free_places(id, s).is_empty():

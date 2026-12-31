@@ -288,7 +288,7 @@ func is_room(c: Vector3i) -> bool:
 
 func wind_room(at: Vector3) -> bool:
 	var cell := Pieces.cell_of(at)
-	return is_room(cell) or _wind_rooms.has(cell) or Greenhouse.covers(self, at)
+	return is_room(cell) or _wind_rooms.has(cell) or Greenhouse.covers(self, at) or Tower.inside(self, at)
 
 
 func _update_wind_rooms() -> void:
@@ -568,6 +568,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var flat := Vector2(at.x, at.z)
 	if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 or flat.distance_to(Vector2(Scenery.LIGHTHOUSE.x, Scenery.LIGHTHOUSE.z)) < 10.0:
 		return "Too close to the %s" % ("shop" if flat.distance_to(Vector2(Scenery.SHOP.x, Scenery.SHOP.z)) < 8.0 else "lighthouse")
+	var tower := Tower.in_the_way(self, _edge_mid(k) if info.slot == "edge" else at)
+	if not tower.is_empty():
+		return tower
 	var rock_at := _edge_mid(k) if info.slot == "edge" else at - Vector3.UP * 0.14
 	var rock_size := Vector3(3.0, 0.3 if info.slot == "plane" else 2.5, 3.0)
 	if info.slot == "edge":
@@ -582,6 +585,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var wet := is_wet(at + Vector3(0, 1.2, 0)) or is_wet(at + Vector3(0, 0.2, 0))
 	match info.slot:
 		"plane":
+			if ReefHome.TUNNEL in [rooms.get(c, ""), rooms.get(c - up, "")]:
+				return "The tunnel keeps its own floor" if is_room(c) else "The tunnel is round on top. Leave the sea over it free"
 			if is_room(c):
 				if role == "floor" and kind != "glass_floor":
 					return "This room has its own floor"
@@ -787,6 +792,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		return RoomFurniture.placement(self, kind, pos, yaw)
 	if kind == "wax_lily":
 		return AnimalHome.surface_reason(self, pos, me_id)
+	var grand: Variant = GrandLooks.why_not(self, kind, pos)
+	if grand != null:
+		return grand
 	var hung: Variant = NightCards.why_not(self, kind, pos, yaw)
 	if hung != null:
 		return hung
@@ -868,7 +876,7 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 			continue
 		if Pieces.LIST[p.kind].get("small", false) and table_at(p.pos) != null:
 			continue
-		if SeaPower.hangs_over(p.kind, size.y) or Goods.roomy(kind, p.kind):
+		if SeaPower.hangs_over(p.kind, size.y) or Goods.roomy(kind, p.kind) or p.kind == GrandData.CHANDELIER or GrandLooks.apart(kind, pos, yaw, half, p):
 			continue                   # a dial on the wall over a table
 		if _overlap(pos, yaw, half, p.pos, p.yaw, size_of(p.kind, p.data) * 0.5) and not DeckLife.under_sail(kind, pos, yaw, half, p):
 			return "The %s is in the way" % Pieces.LIST[p.kind].name.to_lower()
@@ -978,6 +986,9 @@ func why_keep(id: int) -> String:
 	for f: Piece in pieces.values():
 		if f.data.get("mounted_on") == id:
 			return "Take down the %s first" % Pieces.LIST[f.kind].name.to_lower()
+	var held := GrandLooks.holds(self, p)
+	if not held.is_empty():
+		return held
 	var k := slot_key(p.kind, p.cell, p.dir)
 	var cells := ReefRooms.cells(p.kind, p.cell)
 	if Pieces.role(p.kind) == "wall":
@@ -1568,7 +1579,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 	var data := {}
 	match kind:
 		"chest", "parts_shelf": data = {"items": {}}
-		"lamp", "moon_lamp", "candle", "work_light": data = {"on": true}
+		"lamp", "moon_lamp", "candle", "work_light", GrandData.CHANDELIER: data = {"on": true}
 		"sign": data = {"text": ""}
 		"figurine": data = {"species": 0}
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon": data = {"grown": 0.0}
@@ -1849,10 +1860,10 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 				return
 			d["sails"] = not d.get("sails", false)
 		"toggle":
-			if p.kind not in ["door", "gate", "lamp", "moon_lamp", "candle", "work_light", "fireplace", "wall_lantern"]:
+			if p.kind not in ["door", "gate", "lamp", "moon_lamp", "candle", "work_light", "fireplace", "wall_lantern", GrandData.CHANDELIER]:
 				return
 			var flag := "open" if p.kind in ["door", "gate"] else "on"
-			d[flag] = not d.get(flag, p.kind == "wall_lantern")
+			d[flag] = not d.get(flag, p.kind in ["wall_lantern", GrandData.CHANDELIER])
 			if flag == "open":
 				world.neighbours.door_used(p.id)
 			if flag == "open" and d.open:            # away from whoever opens it, or it pins them to the wall
@@ -2694,7 +2705,7 @@ func _model(p: Piece) -> void:
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
 			if TidyData.GATHERERS.has(p.kind):
 				TidyLooks.settle(self, p, root)
-			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
+			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and p.kind not in [GrandData.TOWER, GrandData.CHANDELIER] and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2727,6 +2738,11 @@ func _model(p: Piece) -> void:
 		LittleNest.furnish(self, p, root, body)
 		add_child(root)
 		world.little.dress_nests()
+		return
+	if GrandData.ours(p.kind):
+		GrandLooks.furnish(self, p, root, body)
+		add_child(root)
+		_dress(p)
 		return
 	if AnimalHome.managed(p.kind):
 		AnimalView.furnish(self, p, root, body)
@@ -2837,7 +2853,7 @@ func _model(p: Piece) -> void:
 			var col := CollisionShape3D.new()
 			col.shape = shape
 			body.add_child(col)
-		"pod", ReefHome.DOME:
+		"pod", ReefHome.DOME, ReefHome.TUNNEL:
 			ReefRooms.furnish(self, p, root, body)
 		ReefHome.WINDOW, ReefHome.DOOR, ReefHome.CHUTE:
 			ReefFittings.furnish_edge(self, p, root, body)
@@ -3379,6 +3395,8 @@ func _dress(p: Piece) -> void:
 		if p.parts.has("air_light"):
 			p.parts.air_light.light_energy = 0.32 + DiveWorld.air_left(p) / DiveGear.BELL_AIR
 		return
+	if p.kind == GrandData.CHANDELIER:
+		GrandLooks.dress(self, p)
 	if AnimalHome.managed(p.kind):
 		animals.dress(p)
 		return
@@ -3589,10 +3607,12 @@ func _paint(p: Piece) -> void:
 func _process(delta: float) -> void:
 	if not Net.dedicated:
 		Homely.sky()
+		Tower.turn(self)
 		_homely_tick -= delta
 		if _homely_tick <= 0.0:
 			_homely_tick = 0.25
 			Homely.ambience(self, _homely_effects)
+			GrandLooks.strike(self)
 	_making.update(self, delta)
 	_pet_fish_views.render(get_viewport().get_camera_3d(), delta)
 	for p: Piece in _animated.values():

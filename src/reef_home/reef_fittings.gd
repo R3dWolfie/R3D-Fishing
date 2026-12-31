@@ -391,7 +391,7 @@ static func pool_ring() -> ArrayMesh:
 # ------------------------------------------------------------------ out in the water
 
 static func build(k: MeshKit, kind: String) -> bool:
-	if not ReefHome.PIECES.has(kind) and kind != ReefHome.POD:
+	if not ReefHome.PIECES.has(kind) and kind not in ReefHome.GLASS:
 		return false
 	for mesh: ArrayMesh in _whole(kind):
 		if mesh != null:
@@ -407,6 +407,7 @@ static func _whole(kind: String) -> Array:
 	match kind:
 		ReefHome.POD: return [ReefLooks.pod_frame(ReefShape.Pod.new(), 0, 0, true), ReefLooks.pod_floor(ReefShape.Pod.new(), 0, false, 0)]
 		ReefHome.DOME: return [ReefLooks.dome_frame(0), ReefLooks.dome_floor(0, 0)]
+		ReefHome.TUNNEL: return TunnelLooks.whole()
 		ReefHome.DOOR: return [ReefLooks.collar(0), porch(0)]
 		ReefHome.WINDOW: return [ReefLooks.collar(0), window_seat(0)]
 		ReefHome.CHUTE: return [ReefLooks.collar(0), chute_frame(0)]

@@ -118,7 +118,7 @@ func exposed(at: Vector3) -> bool:
 		return false
 	if world.base.is_wet(at) or world.sheltered(at) or world.wind_sheltered(at):
 		return false
-	if Greenhouse.covers(world.base, at):
+	if Greenhouse.covers(world.base, at) or Tower.inside(world.base, at):
 		return false
 	var cell := Pieces.cell_of(at)
 	return at.y >= _roof(Vector2i(cell.x, cell.z)) - 0.04
@@ -349,6 +349,7 @@ func _update_heights(at: Vector3) -> void:
 			var column := Vector2i(roundi(px / Pieces.CELL), roundi(pz / Pieces.CELL))
 			var ground := world.terrain.height(px, pz)
 			var top := Greenhouse.rain_stop(glass, px, pz) if not glass.is_empty() else -INF
+			top = maxf(top, Tower.rain_stop(world.base, px, pz))
 			_map.set_pixel(x, z, Color(maxf(maxf(ground, _roof(column)), top), 0, 0))
 	if _heights == null:
 		_heights = ImageTexture.create_from_image(_map)

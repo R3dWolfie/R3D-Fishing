@@ -302,11 +302,23 @@ func settle(p: Base.Piece) -> void:
 	if Pieces.LIST[p.kind].slot != "free":
 		return
 	var c := Pieces.cell_of(p.pos + Vector3.UP * 0.2)
+	if base.rooms.get(c, "") == ReefHome.TUNNEL:          # shells and corals make room as well
+		var hall := base.piece_in(Base.key(c, 1))
+		if hall != null and hall.node != null and hall.parts.get("bare", false) != crowded(c):
+			base._model(hall)
+		return
 	if base.rooms.get(c, "") != ReefHome.POD:
 		return
 	var pod := base.piece_in(Base.key(c, 1))
 	if pod != null and pod.node != null and int(pod.parts.get("tight", 0)) != corners(c):
 		base._model(pod)
+
+
+## Does any furniture stand in this cell?
+func crowded(c: Vector3i) -> bool:
+	return _things.get(c, []).any(func(p: Base.Piece) -> bool:
+		var info: Dictionary = Pieces.LIST[p.kind]
+		return not info.get("flat", false) and not info.get("small", false) and not RoomFurniture.mounted(p.kind) and p.kind != GrandData.CHANDELIER)
 
 
 ## Nothing standing where a ladder would come through?
@@ -628,7 +640,7 @@ func _invite(eye: Vector3) -> void:
 			for d in 4:
 				if p.kind == ReefHome.DOME:
 					continue
-				if ReefRooms.join(base, p.cell, d) != ReefRooms.Join.WALL or rng.randf() > (0.75 if _night else 0.35):
+				if ReefRooms.join(base, p.cell, d) != ReefRooms.Join.WALL or rng.randf() > (0.75 if _night else 0.35) + (0.3 if p.kind == ReefHome.TUNNEL else 0.0):
 					continue
 				var to := Vector3(Pieces.DIRS[d])
 				var at := p.at() + to * 2.75 + Vector3.UP * rng.randf_range(0.9, 1.7)
@@ -643,6 +655,11 @@ func _invite(eye: Vector3) -> void:
 					var beside := Vector3(to.z, 0, to.x) * (i * 2 - 1) * 0.8 if pair == 2 else Vector3.ZERO
 					var high := minf(0.55 * i, SKIN - at.y)
 					n = _guest(n, Transform3D(Pieces.dir_basis((d + 2) % 4), at + beside + Vector3.UP * high), Color(rng.randf(), rng.randf_range(0.25, 0.45) if pair == 2 else rng.randf_range(0.4, 0.9), 0.0, rng.randf_range(0.35, 0.6)), rng)
+			if p.kind == ReefHome.TUNNEL and Tunnel.leads(p.cell):          # and a few that swim round over it
+				var over := p.at() + Vector3.UP * 5.0
+				if over.y < SKIN - 0.6 and sea.free_ball(over, 1.4):
+					for i in Tunnel.FISH:
+						n = _guest(n, Transform3D(Basis.IDENTITY, over), Color(rng.randf(), rng.randf_range(0.9, 2.4), 1.0, rng.randf_range(0.5, 0.9)), rng)
 			# One string of bubbles from the eaves of every other room.
 			if p.id % 2 == 0 and b + 7 <= BUBBLES and p.at().y < -3.0:
 				var side := rng.randi_range(0, 3)
@@ -684,7 +701,7 @@ func _settle_round(eye: Vector3) -> void:
 				halos += 1
 			if far > SEE:
 				continue
-			if p.parts.has("mobile") and hung < 40:
+			if p.parts.has("mobile") and hung < 40 and not GrandLooks.hangs_in(base, p):
 				_mobiles.multimesh.set_instance_transform(hung, Transform3D(Basis.from_scale(Vector3.ONE * float(p.parts.mobile[1])), p.at() + p.parts.mobile[0]))
 				_mobiles.multimesh.set_instance_custom_data(hung, Color(fposmod(p.id * 0.37, 1.0), 0, 0, 0))
 				hung += 1
