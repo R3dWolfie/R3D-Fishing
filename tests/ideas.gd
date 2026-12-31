@@ -138,6 +138,11 @@ func _menus() -> void:
 	var home := Ideas.LIST.keys().filter(func(key: String) -> bool: return Ideas.LIST[key].branch == "Home")
 	check(home.all(func(key: String) -> bool: return _card_of(panels, key) != null) and _card_of(panels, "cnc") == null, "one thing bought opens its row and no other")
 	Ideas.bought.erase("windows")
+	Ideas.bought["cafe"] = true
+	panels.open_idea()
+	await wait(0.05)
+	check(["delivery_boat", "upstairs", "lighthouse"].all(func(key: String) -> bool: return _card_of(panels, key) != null), "with a restaurant the big plans are all there to save up for")
+	Ideas.bought.erase("cafe")
 	for branch: String in Ideas.BRANCHES:
 		check(Ideas.LIST.has(Ideas.FIRST[branch]) and Ideas.LIST[Ideas.FIRST[branch]].branch == branch, "the first card of %s is in it" % branch)
 	panels.open("workbench")

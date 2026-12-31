@@ -95,6 +95,8 @@ static func for_recipe(item: String) -> String:
 
 
 static func row_open(branch: String) -> bool:
+	if branch == "Big plans" and has("cafe"):          # something to save up for
+		return true
 	return not FIRST.has(branch) or LIST.keys().any(func(id: String) -> bool: return LIST[id].branch == branch and has(id))
 
 
