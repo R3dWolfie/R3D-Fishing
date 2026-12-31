@@ -254,6 +254,8 @@ static func allowed(kind: String) -> String:
 		return "Choose a piece"
 	if kind in FIRE:
 		return "An open fire would burn the deck. A clay stove is safe"
+	if kind == CafeLoft.KIND:
+		return "Too big and heavy for a boat"
 	if kind in EDGES or kind in TOPS:
 		return ""
 	if ShipWalls.hangs(kind) or kind == CosyCorner.LIGHTS:

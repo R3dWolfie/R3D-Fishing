@@ -302,11 +302,21 @@ func settle(p: Base.Piece) -> void:
 	if Pieces.LIST[p.kind].slot != "free":
 		return
 	var c := Pieces.cell_of(p.pos + Vector3.UP * 0.2)
+	if p.kind == CafeLoft.KIND and base.rooms.get(c, "") == ReefHome.DOME:
+		var dome := base.piece_in(Base.key(c, 1))
+		if dome != null and dome.node != null and dome.parts.get("balcony", false) != balcony_in(dome):
+			base._model(dome)
+		return
 	if base.rooms.get(c, "") != ReefHome.POD:
 		return
 	var pod := base.piece_in(Base.key(c, 1))
 	if pod != null and pod.node != null and int(pod.parts.get("tight", 0)) != corners(c):
 		base._model(pod)
+
+
+## Does a balcony stand in this dome?
+func balcony_in(dome: Base.Piece) -> bool:
+	return _things.get(dome.cell, []).any(func(p: Base.Piece) -> bool: return p.kind == CafeLoft.KIND)
 
 
 ## Nothing standing where a ladder would come through?

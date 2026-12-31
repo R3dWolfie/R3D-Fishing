@@ -5,18 +5,20 @@ extends RefCounted
 const LIMIT := 176
 const SPEED := 1.55
 const MARGIN := 0.27
-const ROUND := ["dinner_table", CafeBelt.KIND, ScoopData.BAR]
+const ROUND := ["dinner_table", CafeLoft.TABLE, CafeBelt.KIND, ScoopData.BAR]
 const OFFSETS := [Vector2.ZERO, Vector2(0.86, 0.0), Vector2(-0.86, 0.0), Vector2(0.0, 0.86), Vector2(0.0, -0.86),
 	Vector2(0.86, 0.86), Vector2(-0.86, 0.86), Vector2(0.86, -0.86), Vector2(-0.86, -0.86)]
 
 var room: NeighbourRoom
 var _standing: Dictionary = {}
 var _links: Dictionary = {}
+var balconies: Dictionary = {}     # piece id: CafeLoft.Up, the way round up there
 
 
 func clear() -> void:
 	_standing.clear()
 	_links.clear()
+	balconies.clear()
 
 
 func stand(c: Vector3i) -> Vector3:
@@ -34,6 +36,11 @@ func stand(c: Vector3i) -> Vector3:
 func surface(c: Vector3i, offset := Vector2.ZERO, hatch := false) -> Vector3:
 	var base := room.base
 	var at := Pieces.center(c) + Vector3(offset.x, 0.0, offset.y)
+	for p: Base.Piece in room.kinds.get(CafeLoft.KIND, []):
+		var high := p.pos.y + CafeLoft.HIGH
+		var l := CafeLoft.local(p, at)
+		if NeighbourRoom.cell_at(Vector3(at.x, high, at.z)).y == c.y and CafeLoft.depth(l.x, l.z) > 0.0:
+			return Vector3(at.x, high, at.z)
 	var floor_kind := base.kind_in(Base.key(c, 0))
 	if floor_kind == "walnut_pool":
 		return Vector3.INF
@@ -53,19 +60,25 @@ func surface(c: Vector3i, offset := Vector2.ZERO, hatch := false) -> Vector3:
 
 
 func clear_at(at: Vector3, ignore := 0) -> bool:
+	var room_for := MARGIN
+	for p: Base.Piece in room.kinds.get(CafeLoft.KIND, []):
+		if not CafeLoft.clear_at(p, at, MARGIN):
+			return false
+		if absf(at.y - p.pos.y - CafeLoft.HIGH) < 0.4 and p.pos.distance_squared_to(at) < 20.0:
+			room_for = CafeLoft.SQUEEZE
 	var c := NeighbourRoom.cell_at(at)
 	# Check adjacent buckets when something straddles a floor seam.
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			for p: Base.Piece in room.free.get(c + Vector3i(x, 0, z), []):
 				var info: Dictionary = Pieces.LIST[p.kind]
-				if p.id == ignore or info.get("flat", false) or info.get("wall_prop", false) or absf(p.pos.y - at.y) > 0.8:
+				if p.id == ignore or p.kind == CafeLoft.KIND or info.get("flat", false) or info.get("wall_prop", false) or absf(p.pos.y - at.y) > 0.8:
 					continue
 				var size := Base.size_of(p.kind, p.data) * 0.5
 				var local := (at - p.pos).rotated(Vector3.UP, -p.yaw)
-				if p.kind in ROUND and Vector2(local.x, local.z).length() > size.x + MARGIN:
+				if p.kind in ROUND and Vector2(local.x, local.z).length() > size.x + room_for:
 					continue                    # there's room at the corners of a round table
-				if absf(local.x) < size.x + MARGIN and absf(local.z) < size.z + MARGIN:
+				if absf(local.x) < size.x + room_for and absf(local.z) < size.z + room_for:
 					return false
 	return true
 
@@ -224,6 +237,15 @@ func _from(c: Vector3i) -> Array:
 func route(from: Vector3, to: Vector3, ignore := 0) -> Dictionary:
 	if not from.is_finite() or not to.is_finite() or from.distance_squared_to(to) > 105.0 ** 2:
 		return {}
+	if room.kinds.has(CafeLoft.KIND):
+		var a := CafeLoft.under(self, from)
+		var b := CafeLoft.under(self, to)
+		if not a.is_empty() or not b.is_empty():
+			return CafeLoft.route(self, from, to, ignore, a, b)
+	return _ways_on(from, to, ignore)
+
+
+func _ways_on(from: Vector3, to: Vector3, ignore: int) -> Dictionary:
 	var start := NeighbourRoom.cell_at(from)
 	var goal := NeighbourRoom.cell_at(to)
 	if goal == start:

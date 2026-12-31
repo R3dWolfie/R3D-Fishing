@@ -114,7 +114,7 @@ func hire(peer: int, id: int, home: int, item: String, reply: Dictionary) -> Str
 	if works > 0 and works != id:
 		return "%s works at %s" % [name_, Cafe.called(cafe.places[works])]
 	var row: Dictionary = rec.staff.get(home, {})
-	if row.is_empty() and rec.staff.size() >= MOST:
+	if row.is_empty() and rec.staff.size() >= cafe.staff_most(s):
 		return "The kitchen's full of paws already"
 	if row.get("tool", "") == item:          # a better rod is still the same job
 		return "%s has one of those already" % name_

@@ -301,6 +301,10 @@ func _aim_free() -> void:
 			_pos.y = RacePieces.shelf_level(table, at.y) if table.kind == "trophy_shelf" else Base.top_of(table)
 	if kind in TidyData.TOYS and TidyHands.stand_by(self, at):
 		return
+	if kind == CafeLoft.KIND:
+		CafeLoft.aim(self)
+		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
 	if WallSnap.place(self, kind, at) or DeckHands.at_edge(self, kind, at):
 		return
 	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) else player.yaw + PI

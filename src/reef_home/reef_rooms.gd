@@ -625,9 +625,14 @@ static func _dome(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D, t
 					_part(p, ReefLooks.plate(), Transform3D(turn, off + turn * Vector3(0, 0, -1.54)))
 	p.parts["room_shell"] = gone
 	p.parts["paper_shape"] = gone
-	p.parts["mobile"] = [Vector3(0, 3.68, 0), 1.7]
+	var high := base.reef.balcony_in(p)
+	p.parts["balcony"] = high
+	if high:
+		p.parts.erase("mobile")            # it would hang in people's faces
+	else:
+		p.parts["mobile"] = [Vector3(0, 3.68, 0), 1.7]
 	_part(p, ReefLooks.dome_glass(), Transform3D.IDENTITY, ports, true)
-	_part(p, ReefLooks.dome_frame(tier, corners))
+	_part(p, ReefLooks.dome_frame(tier, corners, high))
 	_part(p, ReefLooks.dome_floor(gone, tier))
 	_dome_walls(base, body, gaps)
 	if gone >> 4 & 1 == 0:
@@ -635,7 +640,7 @@ static func _dome(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D, t
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		if gone >> (int(corner.x + 1.0) + int(corner.y + 1.0) * 3) & 1 == 0:
 			_column(base, p, corner * 2.75, 0.8)
-	_light(base, p, root, Vector3(0, 3.4, 0), 10.5, 1.9)
+	_light(base, p, root, Vector3(0, 4.3 if high else 3.4, 0), 10.5, 1.9)
 
 
 static func _hole_tile(tier: int) -> ArrayMesh:
