@@ -223,17 +223,20 @@ func _cast(c: Dictionary, s: CafeSite, row: Dictionary) -> void:
 ## The kinds that live where this line reaches, by the same table as yours, and how likely each is.
 ## What the kitchen asks for comes first. Nothing rare, and not today's wish of the shop.
 func chances(spot: Dictionary, s: CafeSite, rod: String) -> Dictionary:
-	var world := stock.cafe.world
 	var deepest := minf(float(StockData.REACH[rod]), float(spot.deep) - 0.5)
 	var pool := -float(spot.float.y) if spot.kind == "pool" else 0.0          # the line begins down there
+	return kinds(deepest, pool, float(StockData.DEAREST[rod]), stock.asked_for(s.sign_piece.id, s))
+
+
+func kinds(deepest: float, pool: float, dearest: float, asked: Dictionary) -> Dictionary:
+	var world := stock.cafe.world
 	var wish := ShopDay.wanted(world)
-	var asked := stock.asked_for(s.sign_piece.id, s)
 	var out := {}
 	for i in FishDB.LIST.size():
 		var f := FishDB.get_species(i)
 		if f.get("glow", false) or f.get("cave", false) or f.has("isle") or f.has("zone") or f.get("festival", false) or int(f.count) <= 0 or i == wish:
 			continue
-		if f.value.y > float(StockData.DEAREST[rod]):
+		if f.value.y > dearest:
 			continue
 		var fits := false
 		for k in 9:

@@ -145,6 +145,15 @@ func _books() -> void:
 	var raw := {key: {"out": {"c".repeat(24): good, "short": good, "d".repeat(24): {"item": 4}, "e".repeat(24): {"item": "carrot", "n": 900, "fish": {}}}, "had": ["f".repeat(24), 7, "x"]}, "bad": 3}
 	var clean := HandOver.tidy(raw)
 	check(clean.keys() == [key] and clean[key].out.keys() == ["c".repeat(24)] and clean[key].had == ["f".repeat(24)] and clean[key].out["c".repeat(24)].n is int, "a damaged book keeps only its good pages")
+	# Money is held out like anything else.
+	Save.money = 80
+	check(HandOver.givable("coins") and HandOver.most("coins") == 80 and HandOver.words("coins", 50) == "$50" and not Present.fits("coins"), "money can be given, but not wrapped")
+	var paid := []
+	check(HandOver._take("coins", 50, paid) and Save.money == 30 and not HandOver._take("coins", 31, paid) and Save.money == 30, "and only what's there")
+	Save.hand_over = {key: {"out": {"a".repeat(24): {"item": "coins", "n": 50000, "fish": {}}}, "had": []}}
+	check(HandOver.tidy(Save.hand_over)[key].out["a".repeat(24)].n == 50000, "a big sum on its way is kept with the save")
+	Save.hand_over = {}
+	Save.money = 0
 	check(HandOver.tidy(null).is_empty() and Save.PROFILE.has("hand_over"), "old saves have no book, and servers keep it with the pack")
 
 
@@ -414,6 +423,15 @@ func _host() -> void:
 	check(Save.bag.size() == 1, "the same delivery twice is one fish")
 	_mark("fish_done")
 
+	# Money.
+	Save.money = 300
+	h.offer(me(), HandOver.COINS, 50)
+	h.offer(me(), HandOver.COINS, 250)
+	_mark("money")
+	check(await _until_mark("money_had"), "Hazel took the money")
+	check(await until(func() -> bool: return Save.money == 50 and h.offers.is_empty() and h.journal.is_empty(), 4.0), "$250 went, $50 is left: $%d" % Save.money)
+	_mark("money_done")
+
 	# What the host won't pass on.
 	check(await _until_mark("nonsense_done"), "Hazel's odd requests are in")
 	await wait(0.3)
@@ -599,6 +617,15 @@ func _guest() -> void:
 	await tap("interact")
 	check(await until(func() -> bool: return Save.bag.is_empty(), 9.0) and await until(func() -> bool: return Save.hand_over[_key()].out.is_empty(), 3.0), "guest's fish is handed over once")
 	await _until_mark("fish_done")
+	await _until_mark("money")
+	await until(func() -> bool: return h.offers.get(1, {}).get("n", 0) == 250, 3.0)
+	Save.money = 5
+	_look_at(red)
+	await _prompt("Take $250")
+	await tap("interact")
+	check(await until(func() -> bool: return Save.money == 255, 4.0), "guest has $250 more: $%d" % Save.money)
+	_mark("money_had")
+	await _until_mark("money_done")
 	h._paid.rpc_id(1, "9".repeat(24), {})        # a ticket nobody gave out
 	h._got.rpc_id(1, "9".repeat(24))
 	for odd: Array in [["axe", 1, 0.0], ["carrot", 900, 0.0], ["catch:sprat", 3, 1.0], ["catch:sprat", 1, NAN], [AnimalHome.BASKET, 1, 0.0]]:

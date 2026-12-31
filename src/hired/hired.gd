@@ -127,6 +127,8 @@ func _answer_to(peer: int, chest: int, what: String, with: Dictionary, paid: int
 		return "That won't work"
 	if not who.local and not PackOrder.near(who, p):
 		return "Come closer to the chest"
+	if what == "kitchen":
+		return world.cafe.stock.room.ask(p, with.get("on", false) == true)
 	if not Ideas.has(HiredData.IDEA):
 		return Ideas.price_text(HiredData.IDEA)
 	var row: Dictionary = p.data.get("hired", {})
@@ -144,7 +146,9 @@ func _answer_to(peer: int, chest: int, what: String, with: Dictionary, paid: int
 			var record: Dictionary = world.neighbours.homes[home]
 			p.data["hired"] = {"home": home, "who": record.who, "want": want, "pay": int(row.get("pay", 0)) + paid, "worked": 0, "why": "", "load": {}, "brought": {}, "day": 0}
 			jobs[home] = p.id
-			_says(home, HiredData.YES[posmod(home, HiredData.YES.size())] % Items.name_of(want[0]).to_lower())
+			_says(home, HiredData.YES[posmod(home, HiredData.YES.size())] % HiredData.name_of(want[0]).to_lower())
+			if HiredData.FISH in want:
+				world.cafe.stock.room.ask(p, true)      # what else would it be for
 		"want":
 			var want := HiredData.tidy_want(with.get("want"))
 			if row.is_empty() or want.is_empty():
@@ -268,7 +272,7 @@ func _end(home: int) -> void:
 ## Somebody talks to them: they stop, turn round, and go on afterwards.
 func pause(home: int, to: Vector3) -> void:
 	var c: Dictionary = crew.get(home, {})
-	if c.is_empty() or c.step in ["row", "away", "back", "swim"]:
+	if c.is_empty() or c.step in ["row", "away", "fish", "back", "swim"]:
 		return
 	var at := _at(c)
 	_plan(c, NeighbourPose.still(at, NeighbourPose.WAIT, 0, to - at))
@@ -351,11 +355,17 @@ func _work(c: Dictionary, delta: float) -> void:
 			if _there(c):
 				_cast_off(c)
 		"row":
-			if _there(c):
+			if _there(c) and c.item == HiredData.FISH:
+				_plan(c, NeighbourPose.still(_at(c), NeighbourPose.AFLOAT, 0, c.way.sea - c.way.dock))
+				_next(c, "fish")
+			elif _there(c):
 				_vanish(c)
-		"away":
+		"away", "fish":
 			if c.t > float(HiredData.BRINGS[c.item].out):
-				_give(row, c.item, int(HiredData.BRINGS[c.item].sea))
+				if c.item == HiredData.FISH:
+					_catch(row, p)
+				else:
+					_give(row, c.item, int(HiredData.BRINGS[c.item].sea))
 				_come_back(c, p)
 		"back":
 			if _there(c):
@@ -381,7 +391,7 @@ func _decide(c: Dictionary, p: Base.Piece, row: Dictionary) -> void:
 		_end(c.home)
 		return
 	var load: Dictionary = row.load
-	var carries: String = load.keys()[0] if not load.is_empty() else ""
+	var carries := HiredData.sort_of(load.keys()[0]) if not load.is_empty() else ""
 	if not carries.is_empty() and (_late() or _held(load) >= int(HiredData.BRINGS[carries].load)):
 		_bring(c, p)
 		return
@@ -393,13 +403,16 @@ func _decide(c: Dictionary, p: Base.Piece, row: Dictionary) -> void:
 	# What the chest has least of. With something in the sack already, more of the same.
 	var items: Dictionary = p.data.get("items", {})
 	var want: Array = row.want.duplicate()
-	want.sort_custom(func(a: String, b: String) -> bool: return int(items.get(a, 0)) < int(items.get(b, 0)))
+	want.sort_custom(func(a: String, b: String) -> bool: return HiredData.count(items, a) < HiredData.count(items, b))
 	if not carries.is_empty():
 		want = [carries]
-	elif Base.store_put(items, {want[0]: HiredData.BRINGS[want[0]].load}, Base.CHEST_SLOTS).is_empty():
-		_why(p, "full")
-		_wait(c, p)
-		return
+	else:
+		var full := not Base.store_put(items, {want[0]: 1}, Base.CHEST_SLOTS).is_empty() if want[0] == HiredData.FISH else false
+		want = want.filter(func(one: String) -> bool: return _has_room(items, one))
+		if want.is_empty():
+			_why(p, "enough" if full else "full")
+			_wait(c, p)
+			return
 	var item: String = want[0]
 	if c.get("item", "") != item:
 		c.item = item
@@ -418,6 +431,13 @@ func _decide(c: Dictionary, p: Base.Piece, row: Dictionary) -> void:
 	else:
 		row["done"] = Clock.day()              # nothing more to find before it gets dark
 		_end(c.home)
+
+
+## For a whole load of it. Fish take a slot for every kind, so one free slot is enough to go on.
+func _has_room(items: Dictionary, sort: String) -> bool:
+	if sort == HiredData.FISH and HiredData.count(items, sort) >= HiredData.FISH_MOST:
+		return false
+	return not Base.store_put(items, {sort: HiredData.BRINGS[sort].load}, Base.CHEST_SLOTS).is_empty()
 
 
 ## By the chest, looking at it.
@@ -511,6 +531,34 @@ func _give(row: Dictionary, item: String, n: int) -> void:
 	row.load[item] = int(row.load.get(item, 0)) + n
 
 
+## What was on the line this time, cleaned on the way home. What the nearest restaurant is short of
+## bites first, what there's plenty of in this chest hardly ever.
+func _catch(row: Dictionary, p: Base.Piece) -> void:
+	var stock := world.cafe.stock
+	var asked := {}
+	var place := stock.room.place_near(p)
+	if place != 0:
+		for id: String in StockNeeds.likes(world.cafe.places[place].menu):
+			asked[id] = true
+		asked.merge(stock.asked_for(place, world.cafe.site(place)))
+	var able := stock.fisher.kinds(HiredData.FISH_DEEP, 0.0, HiredData.FISH_DEAREST, asked)
+	var items: Dictionary = p.data.get("items", {})
+	for n in int(HiredData.BRINGS[HiredData.FISH].sea):
+		var sum := 0.0
+		var share := {}
+		for i: int in able:
+			var item := Cookbook.chopped("catch:" + str(FishDB.get_species(i).id))
+			if Items.LIST.has(item):
+				share[item] = float(able[i]) / (1.0 + 0.35 * (int(items.get(item, 0)) + int(row.load.get(item, 0))))
+				sum += share[item]
+		var pick := randf() * sum
+		for item: String in share:
+			pick -= share[item]
+			if pick <= 0.0:
+				_give(row, item, 1)
+				break
+
+
 func _bring(c: Dictionary, p: Base.Piece) -> void:
 	var trail := _site(p).way_to(p, _at(c))
 	if trail.is_empty():
@@ -527,25 +575,30 @@ func _put_load(p: Base.Piece) -> bool:
 	var row: Dictionary = p.data.hired
 	if row.load.is_empty():
 		return true
-	var item: String = row.load.keys()[0]
-	var n := int(row.load[item])
 	var items: Dictionary = p.data.get("items", {})
-	var put := n
-	var after := Base.store_put(items, {item: put}, Base.CHEST_SLOTS)
-	while after.is_empty() and put > 1:
-		put -= 1
-		after = Base.store_put(items, {item: put}, Base.CHEST_SLOTS)
-	if after.is_empty():
-		return false
-	p.data["items"] = after
-	PackOrder.settle_chest(p)
-	row.brought[item] = int(row.brought.get(item, 0)) + put
-	if put == n:
-		row.load = {}
-	else:
-		row.load[item] = n - put
-	world.base._tell(p)
-	return put == n
+	var moved := false
+	for item: String in row.load.keys():
+		var n := int(row.load[item])
+		var put := n
+		var after := Base.store_put(items, {item: put}, Base.CHEST_SLOTS)
+		while after.is_empty() and put > 1:
+			put -= 1
+			after = Base.store_put(items, {item: put}, Base.CHEST_SLOTS)
+		if after.is_empty():
+			continue
+		items = after
+		moved = true
+		var sort := HiredData.sort_of(item)
+		row.brought[sort] = int(row.brought.get(sort, 0)) + put
+		if put == n:
+			row.load.erase(item)
+		else:
+			row.load[item] = n - put
+	if moved:
+		p.data["items"] = items
+		PackOrder.settle_chest(p)
+		world.base._tell(p)
+	return p.data.hired.load.is_empty()
 
 
 # ------------------------------------------------------------------ out in the boat

@@ -12,6 +12,7 @@ var cafe: Cafe
 var fisher := StockFisher.new()
 var board := StockBoard.new()
 var market := StockMarket.new()
+var room := StockRoom.new()
 var hands := StockHands.new()
 var view := StockView.new()
 var boat := {}                     # what everybody else knows of the market boat
@@ -26,6 +27,7 @@ func _ready() -> void:
 	fisher.spots.walk = cafe.world.neighbours.walk
 	board.stock = self
 	market.stock = self
+	room.stock = self
 	hands.stock = self
 	view.stock = self
 	view.name = "View"
@@ -36,6 +38,7 @@ func reset() -> void:
 	fisher.reset()
 	board.reset()
 	market.reset()
+	room.reset()
 	boat = {}
 	_boards.clear()
 	_asked.clear()

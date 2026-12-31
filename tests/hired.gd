@@ -88,18 +88,20 @@ func _host() -> void:
 		return
 	me().teleport(Vector3(0, 1.5, -33))
 	await wait(0.2)
-	if _part != "swim":
+	if not _part in ["swim", "fish"]:
 		await _asking(box, other, ids)
 	if _part in ["", "day"]:
 		await _day(box, other, bunk, ids)
 	if _part in ["", "later"]:
 		await _saves(box, ids)
+	if _part in ["", "fish"]:
+		await _fishing(box, ids)
 	if _part in ["", "swim"]:
 		await _by_swimming()
 
 
 func _asking(box: int, other: int, ids: Array) -> void:
-	Save.money = 300
+	Save.money = 800
 	check(h.free_hands(_chest(box)).size() == 3, "all three have time")
 	h.ask(box, "hire", {"want": ["wood", "stone", "sand", "crystal", "gold"], "home": ids[0], "pay": 0})
 	var row := func() -> Dictionary: return HiredData.row_of(_chest(box))
@@ -107,22 +109,22 @@ func _asking(box: int, other: int, ids: Array) -> void:
 	await wait(0.6)
 	check(row.call().why == "pay" and not h.busy(ids[0]), "nobody starts before they're paid")
 	check(HiredData.words(_chest(box)).contains("waits to be paid"), "and the chest says so: %s" % HiredData.words(_chest(box)).strip_edges())
-	h.ask(box, "pay", {"pay": 45})
-	check(Save.money == 255 and int(row.call().pay) == 45, "three days paid ahead")
-	h.ask(other, "hire", {"want": ["copper_ore"], "home": ids[0], "pay": 30})
-	check(Save.money == 255 and not _chest(other).data.has("hired"), "one chest each, and the money comes back: %s" % [_said])
-	h.ask(other, "hire", {"want": ["copper_ore"], "home": ids[1], "pay": 60})
-	check(Save.money == 195 and int(_chest(other).data.hired.home) == int(ids[1]), "the second chest has somebody else")
+	h.ask(box, "pay", {"pay": 120})
+	check(Save.money == 680 and int(row.call().pay) == 120, "three days paid ahead")
+	h.ask(other, "hire", {"want": ["copper_ore"], "home": ids[0], "pay": 80})
+	check(Save.money == 680 and not _chest(other).data.has("hired"), "one chest each, and the money comes back: %s" % [_said])
+	h.ask(other, "hire", {"want": ["copper_ore"], "home": ids[1], "pay": 160})
+	check(Save.money == 520 and int(_chest(other).data.hired.home) == int(ids[1]), "the second chest has somebody else")
 	h.ask(other, "pay", {"pay": 1000})
-	check(Save.money == 195, "nobody pays what they don't have")
+	check(Save.money == 520, "nobody pays what they don't have")
 	check(h.free_hands(_chest(box)).size() == 2 and int(ids[2]) in h.free_hands(_chest(box)), "the third is still free")
 	await until(func() -> bool: return h.busy(ids[0]) and h.busy(ids[1]), 40.0)      # they say hello first
-	check(h.busy(ids[0]) and h.busy(ids[1]) and int(row.call().pay) == 30, "both set off, and today's wage is out of the tin")
+	check(h.busy(ids[0]) and h.busy(ids[1]) and int(row.call().pay) == 80, "both set off, and today's wage is out of the tin")
 	h.ask(box, "want", {"want": ["crystal"]})
-	check(int(row.call().pay) == 15 and row.call().want == ["crystal"], "crystal costs more from today on")
+	check(int(row.call().pay) == 40 and row.call().want == ["crystal"], "crystal costs more from today on")
 	h.ask(box, "want", {"want": ["wood", "stone", "sand"]})
 	h.ask(box, "want", {"want": ["crystal"]})
-	check(int(row.call().pay) == 15, "and only once a day")
+	check(int(row.call().pay) == 40, "and only once a day")
 	h.ask(box, "want", {"want": ["wood", "stone", "sand"]})
 	check(world.cafe.staff.hire(1, 0, ids[0], "cafe_tray", {}).length() > 0, "the restaurant can't take them")
 	# The window.
@@ -199,12 +201,32 @@ func _saves(box: int, ids: Array) -> void:
 	Clock.now = Clock.DAY * 3.06
 	check(await until(func() -> bool: return row.call().why == "pay", 200.0), "no money, no work")
 	var before := Save.money
-	h.ask(box, "pay", {"pay": 45})
+	h.ask(box, "pay", {"pay": 120})
 	var tin := int(row.call().pay)
 	h.ask(box, "let_go")
-	check(not _chest(box).data.has("hired") and Save.money == before - 45 + tin, "let go, and the rest of the pay is back")
+	check(not _chest(box).data.has("hired") and Save.money == before - 120 + tin, "let go, and the rest of the pay is back")
 	await wait(2.0)
 	check(not h.busy(ids[0]) and h.chest_of(ids[0]) == 0, "and free again")
+
+
+## Out in the boat with a line, and home with cleaned fish.
+func _fishing(box: int, ids: Array) -> void:
+	Save.money = 400
+	h.ask(box, "hire", {"want": ["fish"], "home": ids[2], "pay": 240})
+	check(HiredData.row_of(_chest(box)).get("want", []) == ["fish"] and HiredData.wage(["fish"]) == 120, "hired to fish")
+	var out := false
+	while Clock.part() < 0.70:
+		await wait(0.25)
+		out = out or n.homes[ids[2]].plan.job == NeighbourPose.AFLOAT and not n.homes[ids[2]].plan.has("moored")
+	var items: Dictionary = _chest(box).data.items
+	print("NOTE  a day's fish: %d of %d kinds, %s" % [HiredData.count(items, "fish"), items.size(), items])
+	check(out, "they sit out there in their boat with a line")
+	check(HiredData.count(items, "fish") in range(10, 31) and items.keys().all(func(id: String) -> bool: return HiredData.is_fish(id)), "and bring cleaned fish, nothing else")
+	check(HiredData.words(_chest(box)).contains("brings fish"), HiredData.words(_chest(box)).strip_edges())
+	_chest(box).data.items = {"chopped_sprat": HiredData.FISH_MOST}
+	Clock.now = Clock.DAY * (Clock.day() + 0.06)
+	check(await until(func() -> bool: return HiredData.row_of(_chest(box)).why == "enough", 400.0), "with plenty in it they wait: %s" % HiredData.words(_chest(box)).strip_edges())
+	h.ask(box, "let_go")
 
 
 ## A home on the sea floor with nothing but a pool to come up through.
@@ -226,8 +248,8 @@ func _by_swimming() -> void:
 	n.homes[mat].erase("dock")
 	n._set_plan(mat, NeighbourPose.still(n.walk.stand(NeighbourRoom.cell_at(world.base.pieces[mat].pos)), NeighbourPose.WAIT))
 	me().teleport(Vector3(0, 1.5, -33))
-	Save.money = 200
-	h.ask(box, "hire", {"want": ["crystal"], "home": mat, "pay": 90})
+	Save.money = 400
+	h.ask(box, "hire", {"want": ["crystal"], "home": mat, "pay": 240})
 	var swam := false
 	var worst := 0.0
 	var last := Vector3.INF
@@ -261,13 +283,13 @@ func _guest() -> void:
 	var ids := (await _read("chest")).split(" ")
 	var box := ids[0].to_int()
 	await until(func() -> bool: return world.base.pieces.has(box) and n.homes.has(ids[1].to_int()), 20.0)
-	Save.money = 100
+	Save.money = 200
 	me().teleport(Vector3(0.6, 1.5, -30.2))
 	await wait(1.0)
 	check(ids[1].to_int() in h.free_hands(_chest(box)), "a guest sees who has time")
-	h.ask(box, "hire", {"want": ["stone"], "home": ids[1].to_int(), "pay": 45})
+	h.ask(box, "hire", {"want": ["stone"], "home": ids[1].to_int(), "pay": 120})
 	check(await until(func() -> bool: return int(HiredData.row_of(_chest(box)).get("home", 0)) == ids[1].to_int(), 10.0), "the chest says who")
-	check(Save.money == 55, "paid from their own pocket")
+	check(Save.money == 80, "paid from their own pocket")
 	var tool := false
 	var sack := false
 	var t := 0.0
@@ -281,6 +303,6 @@ func _guest() -> void:
 	check(tool and sack, "seen at work and with a sack")
 	h.ask(box, "let_go")
 	check(await until(func() -> bool: return not _chest(box).data.has("hired"), 10.0), "let go")
-	check(await until(func() -> bool: return Save.money == 85, 5.0), "what wasn't used comes back: $%d" % Save.money)
+	check(await until(func() -> bool: return Save.money == 160, 5.0), "what wasn't used comes back: $%d" % Save.money)
 	_write("done", "1")
 	await wait(0.5)

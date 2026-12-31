@@ -188,7 +188,7 @@ func _set_parcel(id: int, item: String, at: Vector3) -> void:
 
 func publish(id: int) -> void:
 	# Their boat stays tied up for as long as they're here.
-	if homes.has(id) and homes[id].has("dock") and not homes[id].get("out", false) and homes[id].plan.job != NeighbourPose.BOAT:
+	if homes.has(id) and homes[id].has("dock") and not homes[id].get("out", false) and not homes[id].plan.job in [NeighbourPose.BOAT, NeighbourPose.AFLOAT]:
 		homes[id].plan["moored"] = homes[id].dock
 	_receive.rpc(id, public(homes[id]) if homes.has(id) else {})
 

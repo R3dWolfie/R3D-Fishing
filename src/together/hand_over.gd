@@ -11,11 +11,14 @@ const LASTS := 30.0                # seconds something stays held out
 const STRAY := 4.5                 # walk this far from where you held it out and it goes back
 const ANSWER := 6.0                # seconds the giver has to pay
 const TICKETS := 60                # how many of the last tickets a taker remembers
+const COINS := "coins"             # money, held out like anything else
+const COINS_MOST := 1000000
 const FLIGHT := 0.34               # from one paw to the other
 
 var together: Together
 var offers := {}                   # peer -> {item, n, weight}, the same for everyone
 var _mine := {}                    # what we hold out ourselves, before the host says so
+var _step := 1                     # how much one more press adds: for money, as much as the first time
 var _left := 0.0
 var _from := Vector3.ZERO
 var _held := ""
@@ -40,21 +43,46 @@ func _ready() -> void:
 static func givable(item: String) -> bool:
 	if item.is_empty() or item.length() > 64 or item in RacePieces.RIBBONS or item == AnimalHome.BASKET or item == NightGlobe.KIND:
 		return false
+	if item == COINS:
+		return true
 	if item.begins_with("catch:"):
 		return Cookbook.fresh(item)
 	return item == "glow_bait" or Present.known(item) and not Items.is_gear(item)
 
 
 static func has(item: String) -> int:
-	return Save.count(Cookbook.pack_id(item))
+	return Save.money if item == COINS else Save.count(Cookbook.pack_id(item))
+
+
+## How many of one thing can be on their way at once.
+static func limit(item: String) -> int:
+	return COINS_MOST if item == COINS else Items.STACK
+
+
+static func _take(item: String, n: int, caught: Array) -> bool:
+	if item != COINS:
+		return Save.take({Cookbook.pack_id(item): n}, caught)
+	if Save.money < n:
+		return false
+	Save.money -= n
+	return true
+
+
+static func _give(item: String, n: int) -> void:
+	if item == COINS:
+		Save.money += n
+	else:
+		Save.give({item: n})
 
 
 ## Fish go one at a time: each has its own weight.
 static func most(item: String) -> int:
-	return mini(has(item), 1 if item.begins_with("catch:") else Items.STACK)
+	return mini(has(item), 1 if item.begins_with("catch:") else limit(item))
 
 
 static func words(item: String, n: int) -> String:
+	if item == COINS:
+		return "$%d" % n
 	if Present.is_one(item):
 		return "a present"
 	return Items.name_of(item) + (" x%d" % n if n > 1 else "")
@@ -68,6 +96,8 @@ static func _weight(item: String) -> float:
 
 
 static func _room(item: String) -> int:
+	if item == COINS:
+		return COINS_MOST
 	if item.begins_with("catch:"):
 		return mini(1, Save.fish_room())
 	var n := 0
@@ -86,6 +116,7 @@ func offer(p: Player, item: String, n: int) -> void:
 		_from = p.global_position
 		_held = p.held + p.held_item
 		Sfx.play("click", -10.0, 1.2)
+		_step = n if item == COINS else 1
 	_left = LASTS
 	_mine = {"item": item, "n": n, "weight": _weight(item)}
 	_hold_out.rpc_id(1, item, n, _mine.weight)
@@ -114,15 +145,15 @@ func holding(h: Hands, delta: float) -> bool:
 			return false
 	var all := most(item)
 	h.prompt = "Holding out %s" % words(item, _mine.n)
-	h.keys = ("E  One more    " if int(_mine.n) < all else "") + "X  Put it away"
+	h.keys = (("E  $%d more    " % mini(_step, all - int(_mine.n)) if item == COINS else "E  One more    ") if int(_mine.n) < all else "") + "X  Put it away"
 	if Controls.tapped("take_down"):
 		put_away()
 		Sfx.play("click", -10.0, 0.9)
 		return true
 	var more := together._press(-1, delta)           # held down, it's all of it
 	if more > 0 and int(_mine.n) < all:
-		offer(p, item, all if more == 2 else int(_mine.n) + 1)
-		Sfx.play("click", -12.0, 1.2 + 0.02 * int(_mine.n))
+		offer(p, item, all if more == 2 and item != COINS else mini(all, int(_mine.n) + _step))
+		Sfx.play("click", -12.0, 1.2 + 0.02 * mini(int(_mine.n) / _step, 40))
 	return true
 
 
@@ -166,7 +197,7 @@ func _hold_out(item: String, n: int, weight: float) -> void:
 			_offer.rpc(peer, "", 0, 0.0)
 		return
 	var fish := item.begins_with("catch:")
-	if not givable(item) or n > (1 if fish else Items.STACK) or not is_finite(weight) or weight < 0.0 or weight > 5001.0 or p.frozen or p.asleep:
+	if not givable(item) or n > (1 if fish else limit(item)) or not is_finite(weight) or weight < 0.0 or weight > 5001.0 or p.frozen or p.asleep:
 		_offer.rpc(peer, "", 0, 0.0)
 		return
 	_offer.rpc(peer, item, n, weight if fish else 0.0)
@@ -345,7 +376,7 @@ static func _book(key: String) -> Dictionary:
 @rpc("authority", "reliable", "call_local")
 func _pay(key: String, ticket: String, item: String, n: int) -> void:
 	var caught: Array = []
-	if _mine.get("item", "") != item or n < 1 or n > int(_mine.n) or not Save.take({Cookbook.pack_id(item): n}, caught):
+	if _mine.get("item", "") != item or n < 1 or n > int(_mine.n) or not _take(item, n, caught):
 		_cannot.rpc_id(1, ticket)
 		return
 	var fish := {}
@@ -366,13 +397,13 @@ func _receive(key: String, ticket: String, item: String, n: int, fish: Dictionar
 		if item.begins_with("catch:"):
 			together.world.base.kitchen._return_fish(fish)
 		else:
-			Save.give({item: n})
+			_give(item, n)
 		book.had.append(ticket)
 		while book.had.size() > TICKETS:
 			book.had.pop_front()
 		PetPayments._save_pack()
 		together.noted.emit("%s from %s" % [words(item, n), from] if from else "%s was waiting for you" % words(item, n))
-		Sfx.play("pickup", -6.0, 1.1)
+		Sfx.play("coin" if item == COINS else "pickup", -6.0, 1.1)
 	_got.rpc_id(1, ticket)
 
 
@@ -403,8 +434,8 @@ func _give_back(paid: Dictionary) -> void:
 	if not paid.fish.is_empty():
 		together.world.base.kitchen._return_fish(paid.fish)
 	else:
-		Save.give({paid.item: int(paid.n)})
-	together.noted.emit("%s is back in your pack" % words(paid.item, int(paid.n)))
+		_give(paid.item, int(paid.n))
+	together.noted.emit(("%s is back" if paid.item == COINS else "%s is back in your pack") % words(paid.item, int(paid.n)))
 
 
 @rpc("authority", "reliable", "call_local")
@@ -426,7 +457,7 @@ static func tidy(raw: Variant) -> Dictionary:
 			for ticket: Variant in paid:
 				var row: Variant = paid[ticket]
 				if ticket is String and _is_ticket(ticket) and row is Dictionary and row.get("item") is String and row.item.length() <= 64 \
-						and (row.get("n") is int or row.get("n") is float) and row.n >= 1 and row.n <= Items.STACK and row.get("fish") is Dictionary:
+						and (row.get("n") is int or row.get("n") is float) and row.n >= 1 and row.n <= limit(row.item) and row.get("fish") is Dictionary:
 					out[ticket] = {"item": row.item, "n": int(row.n), "fish": row.fish}
 		var had: Variant = book.get("had")
 		var seen: Array = had.filter(func(t: Variant) -> bool: return t is String and _is_ticket(t)).slice(-TICKETS) if had is Array else []
@@ -477,10 +508,10 @@ func _forget_gone() -> void:
 ## One to three of it, close together, about as big as a paw can hold.
 static func pile(item: String, n: int, size: float) -> Node3D:
 	var root := Node3D.new()
-	var mesh := Items.mesh_of(item)
+	var mesh := GiveCoins.pouch() if item == COINS else Items.mesh_of(item)
 	var box := mesh.get_aabb()
 	var fit := size / maxf(box.get_longest_axis_size(), 0.01)
-	var many := 1 if n < 2 else (2 if n < 5 else 3)
+	var many := 1 if n < 2 or item == COINS else (2 if n < 5 else 3)
 	for i in many:
 		var one := MeshInstance3D.new()
 		one.mesh = mesh
@@ -549,7 +580,7 @@ func _handed(giver: int, taker: int, item: String, n: int) -> void:
 		together.gestures.burst((from.global_position + to.global_position) * 0.5 + Vector3.UP * 1.6, true)
 	if from.local:
 		# The first time, how you'd make more of it.
-		var plain: bool = not Present.is_one(item) and Save.tally.get("handed", 0) == 0 and Save.tally.get("wrapped", 0) == 0
+		var plain: bool = item != COINS and not Present.is_one(item) and Save.tally.get("handed", 0) == 0 and Save.tally.get("wrapped", 0) == 0
 		together.noted.emit("%s took %s%s" % [Net.name_of(taker), words(item, n), ". In a gift box it's a surprise" if plain else ""])
 		Sfx.play("pickup", -10.0, 0.92)
 		Save.tally_up("handed")

@@ -424,6 +424,8 @@ func _work(c: Dictionary, delta: float) -> void:
 	var rest := float(c.get("rest", 0.0)) - Clock.now
 	if s == null or s.counter == null or c.step == "" and rest > 0.0 and rest < 3.0:
 		return
+	if cafe.stock.room.work(c, s):          # on their way between the storage chest and the kitchen
+		return
 	match String(c.job):
 		"serve": _serve(c, s)
 		"clear": _clear(c, s)
@@ -435,6 +437,8 @@ func _work(c: Dictionary, delta: float) -> void:
 ## Waiting for something to do: at their post, looking at the room.
 func _idle(c: Dictionary, post: Vector3, face: Vector3) -> void:
 	_set_act(c, "", [])
+	if c.step == "" and c.t >= 0.6 and cafe.stock.room.start(c):
+		return
 	if c.t < 0.6 or not post.is_finite():
 		return
 	if _there(c) and _at(c).distance_to(post) > 0.7 and not c.get("lost", false):

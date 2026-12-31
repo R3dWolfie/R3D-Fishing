@@ -166,7 +166,7 @@ static func meet(items: Variant) -> void:
 
 ## No present in a present, and an empty box isn't one.
 static func fits(item: String) -> bool:
-	return item != BOX and not is_one(item) and HandOver.givable(item)
+	return item != BOX and item != HandOver.COINS and not is_one(item) and HandOver.givable(item)
 
 
 static func words(it: Dictionary) -> String:

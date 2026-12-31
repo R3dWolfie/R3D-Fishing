@@ -757,8 +757,12 @@ func _chest(col: VBoxContainer) -> void:
 				put[item] = Save.pack[item]
 		_pw.put(put))
 	col.add_child(all)
-	if kind == "chest" and HiredPage.fits(world.base.piece_of(id)):
-		col.add_child(HiredPage.button(self, world.base.piece_of(id)))
+	if kind == "chest":
+		var both := [HiredPage.button(self, world.base.piece_of(id)) if HiredPage.fits(world.base.piece_of(id)) else null, world.cafe.stock.room.button(self, world.base.piece_of(id))].filter(func(b: Control) -> bool: return b != null)
+		var line := UiKit.row(col, 8) if not both.is_empty() else null
+		for b: Control in both:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(b)
 	if ship != null:
 		world.shipyard.tools.basket_row(self, col, ship)
 

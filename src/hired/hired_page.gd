@@ -43,8 +43,8 @@ static func fill(panels: Panels) -> void:
 
 	middle.add_child(UiKit.label("What goes in this chest? Up to %d" % HiredData.MOST, 23, UiKit.INK, false))
 	var things := GridContainer.new()
-	things.columns = 7
-	things.add_theme_constant_override("h_separation", 8)
+	things.columns = 8
+	things.add_theme_constant_override("h_separation", 6)
 	middle.add_child(things)
 	for item: String in HiredData.BRINGS:
 		things.add_child(_thing(panels, p, item, works))
@@ -62,18 +62,18 @@ static func fill(panels: Panels) -> void:
 static func _thing(panels: Panels, p: Base.Piece, item: String, works: bool) -> Button:
 	var on := item in _want
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(108, 116)
+	b.custom_minimum_size = Vector2(97, 116)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", UiKit.box(Color("fff6dc") if on else Color("e6d8b4"), UiKit.GOLD if on else Color("c9b78c")))
 	b.add_theme_stylebox_override("hover", UiKit.box(Color("fff6dc"), UiKit.GOLD))
 	b.add_theme_stylebox_override("pressed", UiKit.box(Color("d8c89e"), UiKit.INK))
-	var pic := panels.icons.rect(item, 62)
-	pic.position = Vector2(23, 6)
+	var pic := panels.icons.rect("catch:sprat" if item == HiredData.FISH else item, 62)
+	pic.position = Vector2(17, 6)
 	b.add_child(pic)
-	for line: Array in [[Items.name_of(item), 66, 18], ["$%d a day" % HiredData.BRINGS[item].wage, 88, 16]]:
+	for line: Array in [[HiredData.name_of(item), 66, 18], ["$%d a day" % HiredData.BRINGS[item].wage, 88, 16]]:
 		var l := UiKit.label(line[0], line[2], UiKit.INK, false)
 		l.position = Vector2(2, line[1])
-		l.size = Vector2(104, 22)
+		l.size = Vector2(93, 22)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.clip_text = true
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,7 +144,7 @@ static func _working(panels: Panels, p: Base.Piece, row: Dictionary, col: Contro
 	var world := panels.world
 	var got: Dictionary = row.get("brought", {})
 	if int(row.day) == Clock.day() and not got.is_empty():
-		col.add_child(UiKit.label("Brought today: %s" % Items.list_text(got), 21, UiKit.INK, false))
+		col.add_child(UiKit.label("Brought today: %s" % ", ".join(got.keys().map(func(one: String) -> String: return "%d %s" % [got[one], HiredData.name_of(one).to_lower()])), 21, UiKit.INK, false))
 	var line := UiKit.row(col, 8)
 	var wage := HiredData.wage(row.want)
 	for n: int in HiredData.DAYS:

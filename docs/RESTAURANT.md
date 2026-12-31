@@ -199,6 +199,12 @@ They know about each other. A fisher looks at the board before casting, the mark
 
 ![The same place in glass rooms under the sea](restaurant/under.webp)
 
+### Storage chests
+
+A cook reaches into chests within 14 m of the stove. For one further away, up to 70 m, open it and turn on **Kitchen takes**. Whoever works in the restaurant and has nothing to do walks over, takes what the menu is short of and some wood for the fire, and puts it in the icebox.
+
+So it can run by itself: [people you hire](NEIGHBOURS.md#gathering-for-a-chest) fish and gather into the storage chest, your staff carry it to the kitchen, the cook cooks.
+
 ## At sea
 
 ![The Willow at anchor off the beach in the evening, lanterns lit](restaurant/afloat_beach.webp)

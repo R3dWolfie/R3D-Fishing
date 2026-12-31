@@ -35,7 +35,7 @@ func _ready() -> void:
 			await _stock_guest()
 		_:
 			Net.play_solo()
-			for part: String in ["things", "words", "spots", "fisher", "trouble", "two", "pool", "keeps", "board", "party", "circle", "till", "market", "market_day", "beach", "market_trade", "together", "day", "helped"]:
+			for part: String in ["things", "words", "spots", "fisher", "trouble", "two", "pool", "keeps", "board", "party", "circle", "till", "market", "market_day", "beach", "market_trade", "together", "store", "day", "helped"]:
 				if _part == part or _part.is_empty() and not part in ["day", "helped"]:
 					print("-- ", part)
 					await call("_s_" + part)
@@ -104,6 +104,45 @@ func _at_note(i: int) -> void:
 
 
 # ------------------------------------------------------------------ the things themselves
+
+## A chest out on the pier that the restaurant takes from.
+func _s_store() -> void:
+	await _open(["crab_cakes", "garden_soup"])
+	var cook := _move_in(0, "fig")
+	_rec().staff[cook] = {"who": "fig", "job": "cook", "tool": Cookbook.PREP_PAN, "xp": {}, "owed": 0, "thanked": 0, "since": 1, "worked": 0}
+	var box := await _place("chest", Vector3(-0.9, 1.3, -30.0), PI / 2)
+	var p: Base.Piece = base.pieces[box]
+	var room := stock.room
+	check(room.place_near(p) == at.sign and not room.by_kitchen(p), "too far for a cook to reach in: %.0f m" % StockNeeds.kitchen(cafe.site(at.sign)).distance_to(p.pos))
+	p.data.items = {"crab": 30, "egg": 30, "wood": 50, "stone": 20, "chopped_carrot": 9}
+	base._tell(p)
+	await wait(12.0)
+	check(int(p.data.items.crab) == 30, "nobody takes from a chest that doesn't say so")
+	world.hired.ask(box, "kitchen", {"on": true})
+	check(p.data.get("kitchen", false) and HiredData.words(p).contains("The restaurant takes from here"), "now it does")
+	var sum := func(item: String) -> int: return _in_box(item) + int(base.pieces[box].data.items.get(item, 0))
+	var carried := false
+	var even := true
+	var t := 0.0
+	while t < 120.0 and (_in_box("crab") < 4 or _in_box("egg") < 4 or _in_box("wood") < 5):
+		await wait(0.25)
+		t += 0.25
+		carried = carried or _crew(cook).get("step", "") == "room_back" and not _crew(cook).carry.is_empty()
+		even = even and sum.call("crab") == 30
+	print("NOTE  after %.0f s: icebox %s, chest %s" % [t, _piece("icebox").data.items, base.pieces[box].data.items])
+	check(_in_box("crab") >= 4 and _in_box("egg") >= 4 and _in_box("wood") >= 5, "the cook brings what the menu needs, and wood for the fire")
+	check(carried and even, "seen in their paws, and never lost on the way")
+	check(_in_box("stone") == 0 and _in_box("crab") < 12, "nothing the kitchen has no use for, and not all of it")
+	# Somebody empties it while they're on the way.
+	_piece("icebox").data.items = {"wood": 20}
+	await until(func() -> bool: return _crew(cook).get("step", "") == "room_to", 40.0)
+	base.pieces[box].data.items = {}
+	await until(func() -> bool: return _crew(cook).get("step", "") == "", 60.0)
+	check(_in_box("crab") == 0, "nothing comes from an empty chest")
+	base._remove(box)
+	await wait(1.0)
+	check(_crew(cook).get("step", "") == "", "and nobody misses the chest when it's gone")
+
 
 func _s_things() -> void:
 	for kind: String in StockData.PIECES:

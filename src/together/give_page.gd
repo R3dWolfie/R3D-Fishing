@@ -17,6 +17,8 @@ static func fill(panel: Panels) -> void:
 		col.add_child(ours)
 		ours.pressed.connect(func() -> void: panel.open("pair"))
 	var list := panel._list(col)
+	if Save.money > 0:
+		GiveCoins.row(panel, list)
 	var things := offers()
 	if things.is_empty():
 		list.add_child(UiKit.label("Your pack is empty right now", 22, UiKit.INK, false))

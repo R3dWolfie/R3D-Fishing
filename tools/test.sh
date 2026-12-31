@@ -191,7 +191,7 @@ if [ "$name" = stock ]; then
 	bad=0
 	logs=
 	if [ "${1:-}" != --coop ]; then
-		for part in things words spots fisher trouble two pool keeps board party circle till market market_day beach market_trade together; do
+		for part in things words spots fisher trouble two pool keeps board party circle till market market_day beach market_trade together store; do
 			log=$part; part=--part=$part; logs="$logs $log"
 			run_stock solo --fixed-fps 60 || bad=1
 		done
@@ -1553,12 +1553,12 @@ if [ "$name" = hired ]; then
 		role=$1; shift
 		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
 		as=$role; part=
-		case $role in day|later|swim) as=solo; part=--part=$role ;; esac
+		case $role in day|later|fish|swim) as=solo; part=--part=$role ;; esac
 		timeout ${LIMIT:-280} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/hired.tscn -- --save="$tmp/$role.json" --role="$as" --sync="$tmp" $part >"$tmp/$role.log" 2>&1
 	}
 	bad=0; roles=
 	if [ "${1:-}" != --coop ]; then
-		for part in day later swim; do roles="$roles $part"; run_hired $part --fixed-fps 60 || bad=1; done
+		for part in day later fish swim; do roles="$roles $part"; run_hired $part --fixed-fps 60 || bad=1; done
 	fi
 	if [ "${1:-}" != --solo ]; then
 		roles="$roles host guest"
