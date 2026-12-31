@@ -451,7 +451,8 @@ func _process(delta: float) -> void:
 			global_position = net_at
 		else:
 			global_position = global_position.lerp(net_at, blend)
-		heading = heading.slerp(net_heading, blend).normalized()
+		# Almost there: slerp can't find an axis for a turn that small.
+		heading = net_heading if heading.distance_squared_to(net_heading) < 0.000001 else heading.slerp(net_heading, blend).normalized()
 		bank = lerp_angle(bank, net_bank, blend)
 	elif mounted:
 		sit_under(player.get_global_transform_interpolated().origin)
