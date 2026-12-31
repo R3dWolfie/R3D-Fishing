@@ -74,17 +74,23 @@ static func _static_init() -> void:
 	LIST.merge(HiredData.IDEAS)
 	LIST.merge(DeliveryData.IDEAS)
 	LIST.merge(GrandData.IDEAS)
+	LIST.merge(PrintShopData.IDEAS)
 
 
 static func has(id: String) -> bool:
 	return id.is_empty() or bought.has(id) or Rules.on("free_ideas") or Rules.on("free_building")
 
 
+## The idea a piece belongs to. A few come with either of two: then it's one that was bought, else the first.
 static func for_piece(piece: String) -> String:
+	var first := ""
 	for id: String in LIST:
 		if piece in LIST[id].get("pieces", []):
-			return id
-	return ""
+			if bought.has(id):
+				return id
+			if first.is_empty():
+				first = id
+	return first
 
 
 static func for_recipe(item: String) -> String:

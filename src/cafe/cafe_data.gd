@@ -67,7 +67,7 @@ const TILES := 200                  # squares somebody can paint
 const BY_DOOR := 4.5                # a sign this near a door may stand for the room behind it
 const NAME_MOST := 26
 const DISH_MOST := 28
-const LANES := ["pass", "guest", "gift", "trim", "hire", "slab", CafeBelt.LANE] + StockData.LANES + ScoopData.LANES
+const LANES := ["pass", "guest", "gift", "trim", "hire", "slab", CafeBelt.LANE] + StockData.LANES + ScoopData.LANES + PrintShopData.LANES
 
 ## Hearts it takes for each shell. The first guest always brings the first one.
 const SHELLS := [0, 1, 20, 90, 240, 460]

@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ##   level   1 to 3, see PrintData.LEVELS
 ##   bucket  [flower, ...]   the little squirt every print starts with, by its colour. Ten of them melt into one filament
-##   job     {model, colors, step, t, seed, ...}   what's on the bed, or nothing
+##   job     {model, colors, by, step, t, seed, ...}   what's on the bed and whose it is, or nothing
 ##
 ## A job goes through these steps, `t` is the seconds spent in the one it's in:
 ##   squirt    a little filament into the bucket
@@ -201,8 +201,8 @@ static func _first_done(p: Base.Piece, j: Dictionary) -> void:
 
 # ------------------------------------------------------------------ on the host
 
-static func start(p: Base.Piece, model: String, colors: Array) -> void:
-	p.data["job"] = {"model": model, "colors": colors.duplicate(), "step": "squirt", "t": 0.0, "seed": randi() % 100000, "line": [], "rate": 0.0, "stamp": Clock.now}
+static func start(p: Base.Piece, model: String, colors: Array, by := "") -> void:
+	p.data["job"] = {"model": model, "colors": colors.duplicate(), "by": by, "step": "squirt", "t": 0.0, "seed": randi() % 100000, "line": [], "rate": 0.0, "stamp": Clock.now}
 
 
 ## Twice a second. `seconds` are real ones, `fast` is how much faster the world makes things. True when the
@@ -323,6 +323,7 @@ static func tidy(data: Dictionary) -> void:
 	j.t = clampf(j.t, 0.0, LOOSE)
 	j["seed"] = absi(int(j.seed)) if j.get("seed") is int or j.get("seed") is float else 0
 	j["stars"] = clampi(int(j.get("stars", 1)), 1, 3) if j.get("stars", 1) is int or j.get("stars", 1) is float else 1
+	j["by"] = str(j.by).left(64) if j.get("by") is String else ""
 	j["rate"] = 0.0
 	j["stamp"] = Clock.now
 	j.erase("knob")                      # whoever that was, they've let go

@@ -57,7 +57,7 @@ const WHY := {"pay": "%s waits to be paid", "full": "%s can't put more in, it's 
 static func wage(want: Array) -> int:
 	var most := 0
 	for item: Variant in want:
-		most = maxi(most, int(BRINGS.get(item, {}).get("wage", 0)))
+		most = maxi(most, PrintShopData.WAGE if item is String and item == PrintShopData.JOB else int(BRINGS.get(item, {}).get("wage", 0)))
 	return most
 
 

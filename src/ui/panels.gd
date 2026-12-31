@@ -247,6 +247,7 @@ func _show() -> void:
 		Blueprint.KIND: BlueprintPage.fill(self)            # a home on paper
 		OwnPage.KIND: OwnPage.fill(self)
 		HiredPage.KIND: HiredPage.fill(self)
+		PrintShopPage.KIND, PrintShopPage.HELP: PrintShopPage.fill(self)
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
 		PrintPage.KIND: PrintPage.fill(self)                # what to print: src/printing
 		OwnPlantPage.KIND: OwnPlantPage.fill(self)

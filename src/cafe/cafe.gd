@@ -941,6 +941,8 @@ static func price_level(rec: Dictionary, dish: String) -> int:
 func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 	if lane in ScoopData.LANES:
 		return world.scoop.near(peer, p, lane, spot)
+	if lane in PrintShopData.LANES:
+		return world.print_shop.near(peer, p, lane, spot)
 	var who: Player = world.players.get(peer)
 	if who == null or p == null or who.sitting or who.frozen or who.asleep:
 		return false
@@ -964,6 +966,8 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary, fish: Dictionary) -> String:
 	if lane in ScoopData.LANES:
 		return world.scoop.apply(peer, p, action, lane, item, spot, reply)
+	if lane in PrintShopData.LANES:
+		return world.print_shop.apply(peer, p, action, lane, item, spot, reply)
 	if lane in StockData.LANES:
 		return stock.apply(peer, p, action, lane, item, spot, reply, fish)
 	var who: Player = world.players[peer]

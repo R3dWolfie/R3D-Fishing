@@ -518,6 +518,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "This base is as big as it gets"
 	if kind == DeliveryData.CRATE and not world.delivery.why_not(kind).is_empty():
 		return world.delivery.why_not(kind)
+	var shop_why := world.print_shop.why_not(kind)
+	if not shop_why.is_empty():
+		return shop_why
 	var asleep := world.nights.in_the_way(kind, c, pos)
 	if not asleep.is_empty():
 		return asleep
@@ -1563,7 +1566,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND] or kind in Goods.PIECES or kind == PrintData.PRINTER:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or kind in Goods.PIECES or kind == PrintData.PRINTER:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1691,7 +1694,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and p.kind in Outings.KINDS and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -1757,6 +1760,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 		PrintWork.add_refund(p, cost)           # what's on the bed
 	if p.kind == ScoopData.BAR:
 		ScoopData.add_refund(p, cost)           # what's in it comes along in glasses and cones
+	if p.kind == PrintData.COUNTER:
+		PrintShopData.add_refund(p, cost)       # prints on the shelf and in the box
 	if p.kind in Outings.KINDS:
 		Outings.add_refund(p, cost)             # wood that hasn't burned, ropes that hang on it
 	for side in 2:
@@ -2943,6 +2948,11 @@ func _model(p: Piece) -> void:
 				add_child(root)
 				_dress(p)
 				return
+			if p.kind == PrintData.COUNTER:
+				PrintCounter.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
 			if p.kind == FarmStand.KIND:
 				FarmStandLooks.furnish(self, p, root, body)
 				add_child(root)
@@ -3479,6 +3489,9 @@ func _dress(p: Piece) -> void:
 		return
 	if p.kind == DeliveryData.CRATE:
 		DeliveryLooks.dress(self, p)
+		return
+	if p.kind == PrintData.COUNTER:
+		PrintCounter.dress(p)
 		return
 	if p.kind == FarmStand.KIND:
 		FarmStandLooks.dress(self, p)

@@ -113,7 +113,7 @@ func _request(peer: int, p: Base.Piece, who: Player, what: String, with: Diction
 				return "It needs sparks"
 			if not base._pull(from, who.global_position):
 				return "Someone else just used that"
-			PrintWork.start(p, with.model, with.colors)
+			PrintWork.start(p, with.model, with.colors, Cafe.key_of(peer))
 		"shop_print_take":
 			var item := PrintWork.item_of(p)
 			if item.is_empty():
