@@ -169,6 +169,21 @@ func _all_round() -> void:
 		if not await walk_to(from + way * 4.3, 2.5) or me().swimming:
 			shut.append([side[0], side[1]])
 	check(shut.is_empty(), "every one of the twelve ways out of a dome can be walked through, shut: %s" % [shut])
+	# Standing still in any of them, also where two domes meet, there's floor and air.
+	b._remove(20)
+	for i in range(1, sides.size()):
+		b._remove(20 + i)
+	b._add(40, "big_dome", C + Vector3i(3, 0, 0), 0, Vector3.ZERO, 0.0, {}, false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var low: Array = []
+	for z: float in [-3.0, 0.0, 3.0]:
+		for x: float in [3.6, 4.0, 4.5, 5.0, 5.4]:
+			me().teleport(Pieces.center(C) + Vector3(x, 0.05, z))
+			await wait(0.35)
+			if me().swimming or me().global_position.y < Pieces.center(C).y - 0.04 or b.is_wet(me().eye()):
+				low.append(Vector2(x, z))
+	check(low.is_empty(), "the ways between two domes have floor and air all along, wet: %s" % [low])
 
 
 func _refusals() -> void:

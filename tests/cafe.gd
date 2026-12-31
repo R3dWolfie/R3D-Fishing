@@ -849,6 +849,14 @@ func _helpers() -> void:
 	check(await until(func() -> bool: return v.greeted, 60.0), "Kip says hello")
 	check(await until(func() -> bool: return v.phase == "waiting", 60.0), "and they sit down")
 	cafe.guests.send_everyone_home(at.sign)
+	# In the morning Reed is still at home over the water. He comes first and works then.
+	var record: Dictionary = world.neighbours.homes[clear]
+	cafe.staff._end_shift(clear)
+	world.neighbours._is_home(clear)
+	await wait(0.2)
+	check(not cafe.staff.crew.has(clear), "nobody works from their own doorstep")
+	check(await until(func() -> bool: return cafe.staff.crew.has(clear), 120.0) and not record.out, "Reed comes over and is at work")
+	check(world.neighbours.actors[clear].position.distance_to(s.sign_piece.pos) < 60.0, "here, not at home")
 
 
 func _ms(n: int) -> void:

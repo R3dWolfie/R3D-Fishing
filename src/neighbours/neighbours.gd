@@ -501,7 +501,7 @@ func _step(id: int) -> void:
 		return
 	if record.get("out", false):
 		var mat: Base.Piece = world.base.pieces.get(record.mat)
-		if mat != null and Clock.part() >= DAWN and Clock.part() < LATE and not world.weather.is_raining():
+		if mat != null and Clock.part() >= DAWN and Clock.part() < LATE and (not world.weather.is_raining() or world.cafe.staff.place_of(id) > 0):
 			record.day = Clock.day()
 			record.watered = []
 			_come_over(id, mat, _around(mat, true), record)

@@ -358,7 +358,7 @@ static func holds(base: Base, c: Vector3i, p: Vector3) -> bool:
 	var off := p - Pieces.center(c)
 	for d in 4:
 		var way := Vector3(Pieces.DIRS[d])
-		if off.dot(way) > 0.0 and absf(off.dot(way.cross(Vector3.UP))) < ReefShape.TUBE and join(base, c, d) not in [Join.WALL, Join.WIDE]:
+		if off.dot(way) > 0.0 and absf(off.dot(way.cross(Vector3.UP))) < ReefShape.HALF and join(base, c, d) not in [Join.WALL, Join.WIDE]:
 			return true
 	return false
 
@@ -722,6 +722,7 @@ static func _dome_walls(base: Base, body: StaticBody3D, gaps: Array) -> void:
 				base._block(body, at + turn * Vector3(0, 1.2, -(start + 4.52) * 0.5), Vector3(0.18, 2.4, long), turn)
 		if gap[1] != 0.0:
 			base._block(body, side + turn * Vector3(0, 2.42, -3.7), Vector3(2.5, 0.16, 1.6), turn)
+			base._block(body, side + turn * Vector3(0, -0.08, -3.75), Vector3(2.0 * ReefShape.WALK + 0.36, 0.16, 1.5), turn)      # the round floor ends before the cell does
 	var faces := PackedVector3Array()
 	var rows: Array = []
 	for y: float in [2.3, 3.2, 4.05, 4.75, 5.15, 5.29]:

@@ -272,8 +272,9 @@ func tick(delta: float) -> void:
 		_work(c, delta)
 
 
+## Not from their own doorstep over the water, or out of a boat: first they have to be here.
 func _may_start(home: int, record: Dictionary) -> bool:
-	return not cafe.world.neighbours.company.busy(home) and record.phase not in ["rowing", "arriving"] and Clock.now > float(_rested.get(home, -1.0))
+	return not record.get("out", false) and not cafe.world.neighbours.company.busy(home) and record.phase not in ["rowing", "arriving", "to_boat", "rowing_home"] and Clock.now > float(_rested.get(home, -1.0))
 
 
 func _end_shift(home: int) -> void:
