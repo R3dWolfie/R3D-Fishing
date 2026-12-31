@@ -438,6 +438,15 @@ func _idle(c: Dictionary, post: Vector3, face: Vector3) -> void:
 	if _there(c) and _at(c).distance_to(post) > 0.7 and not c.get("lost", false):
 		c["lost"] = not _walk(c, post, face)
 		c.t = 0.0
+		if c.lost and _at_sea(_at(c)):          # in the boat when the shift began: home, and over again
+			var home: int = c.home
+			_end_shift(home)
+			cafe.world.neighbours._is_home(home)
+
+
+func _at_sea(at: Vector3) -> bool:
+	var under := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.9, World.SOLID)
+	return cafe.world.get_world_3d().direct_space_state.intersect_ray(under).is_empty()
 
 
 # ------------------------------------------------------------------ with a tray

@@ -857,6 +857,10 @@ func _helpers() -> void:
 	check(not cafe.staff.crew.has(clear), "nobody works from their own doorstep")
 	check(await until(func() -> bool: return cafe.staff.crew.has(clear), 120.0) and not record.out, "Reed comes over and is at work")
 	check(world.neighbours.actors[clear].position.distance_to(s.sign_piece.pos) < 60.0, "here, not at home")
+	# Left out on the water by an older version: home, and over again.
+	world.neighbours._set_plan(clear, NeighbourPose.still(Vector3(-26.4, 0.28, -64.3), NeighbourPose.WAIT))
+	check(await until(func() -> bool: return record.out or not cafe.staff.crew.has(clear), 20.0), "somebody left out at sea goes home")
+	check(await until(func() -> bool: return cafe.staff.crew.has(clear), 120.0), "and rows over to work")
 
 
 func _ms(n: int) -> void:
