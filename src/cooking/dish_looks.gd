@@ -10,6 +10,10 @@ static var _dishes := {}
 static func mesh(id: String) -> ArrayMesh:
 	if id.begins_with(OwnDish.MARK):
 		return OwnDishLooks.mesh(id)
+	if id.begins_with(ElectricFood.WAFFLE + ":"):
+		return ElectricFoodLooks.topped(id)
+	if id.begins_with("cup:"):
+		return DrinkLooks.mesh(id)
 	if id.contains(":"):
 		return BakeLooks.dish(id)
 	if not _dishes.has(id):
@@ -46,7 +50,7 @@ static func _plate(k: MeshKit, soup: bool, edge: Color) -> void:
 
 static func _serve(k: MeshKit, shape: String, main: Color, trim: Color, y: float) -> void:
 	var center := Vector3.UP * y
-	if CafeDishes.serve(k, shape, main, trim, y):
+	if CafeDishes.serve(k, shape, main, trim, y) or ElectricFoodLooks.serve(k, shape, main, trim, y):
 		return
 	match shape:
 		"fillet":

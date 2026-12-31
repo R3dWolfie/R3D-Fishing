@@ -2,7 +2,7 @@ class_name Cookbook
 ## Stable dish and ingredient IDs also serve as stack IDs.
 
 const FIELDS := ["kitchen_learned", "kitchen_payment"]
-const PIECES := ["stove", "chopping_board", "dinner_table", "long_stove"] + Baking.PIECES
+const PIECES := ["stove", "chopping_board", "dinner_table", "long_stove", ElectricData.STOVE] + Baking.PIECES
 const SURFACES := ["table", "dinner_table", "kitchen", "workbench", "sewing", "solder_bench", Picnic.KIND]
 const FOODS := {
 	"potato": Color("e5ba78"), "tomato": Color("eb6547"), "pumpkin": Color("ffa04c"),
@@ -68,6 +68,14 @@ const DISHES := {
 	"bread_bowl": ["Chowder in a loaf", "slab", ["bake:bread_loaf", "soup"], "full", "loaf", "f2d79c", "f6efd7"],
 	"ice_plate": ["Butterbelly on ice", "slab", ["catch:butterbelly", "lemon", "sea_salt"], "lungs", "ice", "f2b632", "f6d34a"],
 	"berry_shell": ["Berries in a shell", "slab", ["cherry", "coconut", "honey"], "legs", "berries", "c22f48", "ecad3f"],
+	# From the electric kitchen: src/electric. "fryer" is the basket, "iron" the waffle iron.
+	"fries": ["Fries", "fryer", ["potato"], "grip", "fries", "f0b844", "fbf1dc"],
+	"fish_chips": ["Fish and chips", "fryer", [Baking.ANY_FISH, "potato"], "full", "fishchips", "e0953c", "f0b844"],
+	"crispy_shrimps": ["Crispy shrimps", "fryer", ["shrimp"], "legs", "crisps", "ea9a4c", "f58a6a"],
+	"crab_bites": ["Crab bites", "fryer", ["crab"], "grip", "bites", "dd9140", "e67b69"],
+	"tempura": ["Tempura", "fryer", ["carrot", "pumpkin"], "eyes", "tempura", "f3cf86", "f78143"],
+	"waffle": ["Waffle", "iron", ["flour", "egg"], "legs", "waffle", "e0a04a", "f4c777"],
+	"mixed_fry": ["Mixed fry", "fryer", [], "full", "bites", "d9963f", "a7b966"],
 	"mixed_pan": ["Mixed pan", "pan", [], "full", "hash", "d5a05d", "a7b966"],
 	"odd_stew": ["Odd stew", "pot", [], "full", "cubes", "ad855e", "e0ab76"],
 }

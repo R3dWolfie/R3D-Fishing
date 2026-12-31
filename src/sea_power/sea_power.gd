@@ -95,7 +95,7 @@ static func rank(kind: String) -> int:
 		return 0
 	if kind == "music_box":
 		return 3
-	return 2 if spec.has("speed") or kind == SparkMill.KIND else 1
+	return 2 if spec.has("speed") or kind == SparkMill.KIND or kind in ElectricData.KINDS else 1
 
 
 # ------------------------------------------------------------------ the sun

@@ -7,9 +7,9 @@ const FLOUR := "flour"
 const PRICE := 10
 const HAND_PIECES := ["oven", "flour_mill", "mixing_bowl"]
 ## Everything the kitchen code treats as baking, the spark mill too.
-const PIECES := HAND_PIECES + [SparkMill.KIND]
+const PIECES := HAND_PIECES + [SparkMill.KIND] + ElectricData.BAKES
 ## These stand on a table or counter, like the chopping board.
-const ON_TABLE := ["flour_mill", "mixing_bowl", SparkMill.KIND]
+const ON_TABLE := ["flour_mill", "mixing_bowl", SparkMill.KIND] + ElectricData.SMALL
 const SLICES := 6
 const TRAY := 4
 const FALLBACK := "odd_buns"

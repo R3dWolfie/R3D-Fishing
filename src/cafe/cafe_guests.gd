@@ -31,7 +31,7 @@ func reset() -> void:
 
 func public(v: Dictionary) -> Dictionary:
 	var out := {}
-	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh", "party", "hat", "asks", "treat", "on"]:
+	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh", "party", "hat", "asks", "treat", "on", "drink", "cup"]:
 		if v.has(key):
 			out[key] = v[key]
 	return out
@@ -746,7 +746,7 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 		w += 1.0 * float(CafeMenu.wanted(line.dish, cafe.world)) + 0.5 * float(CafeMenu.in_season(line.dish))
 		w += cafe.caught.pull(line.dish)
 		w *= cafe.regulars.pull(v, line.dish)
-		w *= [1.35, 1.0, 0.7][int(line.price)] * OwnDish.pull(line.dish) * cafe.belt.tempts(v, line.dish)
+		w *= [1.35, 1.0, 0.7][int(line.price)] * OwnDish.pull(line.dish) * cafe.belt.tempts(v, line.dish) * ElectricCafe.pull(line.dish)
 		# They look at what's on the pass, so cooking ahead is never for nothing.
 		if CafePass.count(s.counter, line.dish) > int(asked.get(line.dish, 0)):
 			w *= 2.6
@@ -762,6 +762,7 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 	v.dish = menu[at].dish
 	v.wait = 0.0
 	v.asked = Clock.now
+	ElectricCafe.order(cafe, v, s, _rng)
 	_go(v, "waiting")
 	cafe._says.rpc(v.id, v.home, CafeWords.order(Cafe.dish_name(rec, v.dish), v.id))
 
@@ -777,6 +778,7 @@ func serve(v: Dictionary, item: String, by: String, server: String, trim: String
 	if CafeDays.special(Cafe.shells(rec)) == "moon":
 		pay = roundi(pay * 1.2)
 	pay = cafe.caught.served(v, pay)          # a third more for a fish somebody here caught today
+	pay = ElectricCafe.on_bill(v, pay, item)
 	v.bill = {"place": v.place, "pay": pay, "tip": 0, "by": by, "server": server, "gift": ""}
 	_go(v, "eating")
 	for peer: int in cafe.world.players:
@@ -800,7 +802,7 @@ func _hearts(v: Dictionary, s: CafeSite) -> int:
 	if v.dish == Cafe.special(rec) or CafeMenu.wanted(v.dish, cafe.world):
 		n += 0.3
 	n = OwnDish.hearts(v.dish, n)            # somebody's own mix: how well it goes together
-	n += cafe.regulars.hearts(v)
+	n += cafe.regulars.hearts(v) + ElectricCafe.hearts(v)
 	if int(rec.served) == 0:
 		n = maxf(n + 0.6, 3.0)               # the very first guest is glad you opened
 	if cafe.afloat.first_evening(v):
@@ -858,6 +860,7 @@ func _pay_up(v: Dictionary, s: CafeSite) -> void:
 func _leave(v: Dictionary, at: Vector3) -> void:
 	if v.has("bill"):
 		_settle_early(v)
+	ElectricCafe.leaves(cafe, v)
 	v.dish = ""
 	if int(v.home) > 0:
 		_drop(v)

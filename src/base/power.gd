@@ -48,6 +48,8 @@ static var KINDS := {
 	"scooter_stand": {"draw": 2.0, "external": true, "port": 0.66},
 	"air_bell": {"draw": 2.5, "external": true, "port": 0.24},
 	"spark_mill": SparkMill.POWER,
+	ElectricData.STOVE: ElectricData.POWER.electric_stove, ElectricData.FRYER: ElectricData.POWER.fryer,
+	ElectricData.COFFEE: ElectricData.POWER.coffee_machine, ElectricData.IRON: ElectricData.POWER.waffle_iron,
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
 	TidyData.CRAB: TidyData.POWER, TidyData.SNAIL: TidyData.POWER, TidyData.MOLE: TidyData.POWER,
 	HazelDock.KIND: HazelDock.POWER,

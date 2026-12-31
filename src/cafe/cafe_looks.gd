@@ -411,6 +411,8 @@ static func food(item_id: String) -> ArrayMesh:
 	var dish: String = Items.LIST.get(item_id, {}).get("dish", "")
 	if dish.begins_with(OwnDish.MARK):
 		return OwnDishLooks.food(dish)
+	if dish.begins_with(ElectricFood.WAFFLE + ":"):
+		return ElectricFoodLooks.food(dish)
 	if not Cookbook.DISHES.has(dish):
 		return null
 	return _cached("food:" + dish, func(k: MeshKit) -> void:

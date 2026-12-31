@@ -7,6 +7,7 @@ const TAP := 0.24
 const SEND_EVERY := 0.165
 
 var cooking: KitchenHands
+var electric := ElectricHands.new()
 var _turning := 0
 var _phase := Vector2(0.0, -31.0)
 var _sent := -10.0
@@ -22,6 +23,7 @@ var _ghost_mat := StandardMaterial3D.new()
 
 
 func _ready() -> void:
+	electric.bake = self
 	_ghosts.top_level = true
 	add_child(_ghosts)
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -38,9 +40,12 @@ static func _now() -> float:
 func pause() -> void:
 	_turning = 0
 	_press = 0
+	electric.pause()
 
 
 func mouse(motion: Vector2) -> bool:
+	if electric.mouse(motion):
+		return true
 	if _turning == 0 or not Controls.held("reel") or cooking.hands.player.frozen:
 		return false
 	var next := (_phase + motion).limit_length(55.0)
@@ -63,6 +68,7 @@ func look(p: Base.Piece, delta: float) -> void:
 	if _ghost_check <= 0.0:
 		_ghost_check = 0.4
 		_guide_ghosts(cooking.hands.player.world.base)
+	electric.look(p, delta, cooking.hands.player.world.base.kitchen)
 
 
 func use(p: Base.Piece, lane: String, item: String, left: bool, take: bool, kitchen: Kitchen) -> void:

@@ -25,7 +25,7 @@ const FISH := [
 ]
 const FISH_PULL := 6.0                 # metres of head start when a fish picks a hook
 ## Outside in winter these take longer. A roof or a skylight keeps them warm.
-const TENDER := ["tomato", "pumpkin", "sunflower", "pea", "peachbloom", "honey_spire", "cocoa"]
+const TENDER := ["tomato", "pumpkin", "sunflower", "pea", "peachbloom", "honey_spire", "cocoa", "coffee"]
 const SPRING_FLOWERS := ["daisy", "poppy", "tulip", "bluebell", "lavender", "plum_bell"]
 const WINTER_PACE := 0.75
 const WINTER_HARDY_PACE := 0.9

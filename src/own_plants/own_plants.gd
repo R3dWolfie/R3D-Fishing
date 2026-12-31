@@ -33,7 +33,7 @@ const RUBS := {
 	"pea": [Shape.TINY, 4, 0, 0], "sweetcorn": [0, 3, Pattern.SPOTTED, 0], "radish": [Shape.HEART, 7, 0, 0], "kale": [Shape.SPIRAL, 10, 0, 0], "melon": [Shape.ROUND, 4, Pattern.STRIPED, 0],
 	"daisy": [Shape.STAR, 8, 0, 0], "poppy": [0, 1, Pattern.DIPPED, 0], "tulip": [Shape.HEART, 7, 0, 0], "sunflower": [Shape.STAR, 3, 0, 0], "bluebell": [0, 5, 0, Quirk.HUMS],
 	"lavender": [0, 6, 0, Quirk.SMELLS], "peachbloom": [0, 12, Pattern.SWIRLED, 0], "plum_bell": [0, 9, Pattern.STARRY, 0], "honey_spire": [Shape.SPIRAL, 3, 0, 0],
-	"cocoa": [0, 11, Pattern.SWIRLED, 0], "kettle_mint": [0, 13, 0, Quirk.SMELLS], "velvet_cap": [0, 14, Pattern.STARRY, Quirk.GLOWS], "flax": [Shape.LONG, 5, 0, 0],
+	"cocoa": [0, 11, Pattern.SWIRLED, 0], "coffee": [Shape.ROUND, 1, 0, Quirk.SMELLS], "kettle_mint": [0, 13, 0, Quirk.SMELLS], "velvet_cap": [0, 14, Pattern.STARRY, Quirk.GLOWS], "flax": [Shape.LONG, 5, 0, 0],
 }
 ## What the crop looks like by itself: its colour, and how many come off one plant.
 const USUAL := {"potato": [11, Color("cf9c62"), 5], "tomato": [1, Color("e2503c"), 5], "pumpkin": [2, Color("f0923a"), 3], "carrot": [2, Color("ee8a3e"), 5], "pea": [4, Color("8cc152"), 5],

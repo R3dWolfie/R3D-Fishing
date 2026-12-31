@@ -996,6 +996,8 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 			return CafePass.slab(self, p, action, item, reply, fish)
 		"guest":
 			var v: Dictionary = visits.get(spot, {})
+			if Drinks.is_cup(item):
+				return ElectricCafe.by_hand(self, v, item)
 			if v.is_empty() or v.phase != "waiting":
 				return "They've been served"
 			var dish := CafeMenu.key_of(item)

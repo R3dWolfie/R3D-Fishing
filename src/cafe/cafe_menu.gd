@@ -4,7 +4,7 @@ class_name CafeMenu
 ## oven and the campfire's recipes, so dishes added there can be served without a word here.
 
 const FIRE := "campfire"
-const ODD := ["mixed_pan", "odd_stew"]      # good to eat, but nobody could say what they ordered
+const ODD := ["mixed_pan", "odd_stew", "mixed_fry"]      # good to eat, but nobody could say what they ordered
 
 static var _keys: Array[String] = []
 static var _tags := {}
@@ -23,6 +23,8 @@ static func key_of(item: String) -> String:
 	var info: Dictionary = Items.LIST.get(item, {})
 	if info.is_empty() or info.has("tin"):
 		return ""
+	if info.has("menu"):
+		return info.menu                 # a waffle whatever is on it. A cup is no dish
 	if info.has("bake"):
 		return "bake:" + str(info.bake)
 	if info.has("dish"):
@@ -185,7 +187,8 @@ static func tags(key: String) -> Array:
 			green += 1
 	match vessel(key):
 		"pot": out.append("soup")
-		"pan": out.append("fried")
+		"pan", ElectricFood.FRY: out.append("fried")
+		ElectricFood.PRESS: out.append_array(["sweet", "baked"])
 		"oven": out.append("baked")
 		"slab":
 			if key != "bread_bowl":
@@ -260,4 +263,4 @@ static func short_of(key: String, stock: Dictionary) -> String:
 	return ", ".join(words)
 
 
-const WAYS := {"pan": "Pan", "pot": "Pot", "oven": "Bowl and oven", "campfire": "Campfire", "slab": "Put together at the pass"}
+const WAYS := {"pan": "Pan", "pot": "Pot", "oven": "Bowl and oven", "campfire": "Campfire", "slab": "Put together at the pass", "fryer": "Fryer", "iron": "Waffle iron"}

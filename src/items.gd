@@ -220,6 +220,7 @@ static func _static_init() -> void:
 	PlayThings.install(LIST)                # instruments and a kite: src/play
 	CrumpetData.install(LIST)
 	ScoopData.install(LIST)                  # juice and cones from the beach counter: src/scoop
+	ElectricFood.install(LIST, CROPS, SEED_PRICES)      # coffee, cups and waffles: src/electric
 	SnowThings.install(LIST)                 # a tray for the hill: src/snow
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
@@ -403,7 +404,7 @@ static func _build(id: String) -> ArrayMesh:
 		return k.commit()
 	if SmoresLooks.item(k, id) or BakeLooks.item(k, id):
 		return k.commit()
-	if OrchardLooks.item(k, id) or FieldCropLooks.item(k, id):
+	if OrchardLooks.item(k, id) or FieldCropLooks.item(k, id) or DrinkLooks.item(k, id):
 		return k.commit()
 	if DeepLooks.item(k, id) or SeaFarmLooks.item(k, id):
 		return k.commit()

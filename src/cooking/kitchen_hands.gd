@@ -95,6 +95,9 @@ func use(p: Base.Piece, delta: float) -> bool:
 	var raw := _raw(item)
 	var left := Controls.tapped("reel")
 	var take := Controls.tapped("interact")
+	if p.kind in ElectricData.KINDS and baking.electric.use(p, lane, item, left, take, kitchen):
+		if p.kind != ElectricData.STOVE or not Controls.tapped("pick_piece"):
+			return true                 # its R turns the recipe card like any stove's
 	if p.kind in Baking.PIECES:
 		baking.use(p, lane, item, left, take, kitchen)
 		return true
@@ -177,6 +180,8 @@ func _table(p: Base.Piece, item: String, left: bool, take: bool, kitchen: Kitche
 		if Baking.whole(food):
 			return baking.cake(p, spot, food, take, kitchen)
 		hands.prompt = "E  Eat %s" % Cookbook.name_of(food).to_lower()
+		if Drinks.is_cup(food):
+			hands.prompt = "E  Drink the %s" % Items.name_of(food).to_lower()
 		hands.keys = "★".repeat(Items.LIST[food].stars)
 		if take:
 			kitchen.exchange(p, "eat", "table", food, spot)
@@ -218,7 +223,7 @@ func _vessel(p: Base.Piece, item: String, raw: String, left: bool, take: bool, k
 	if v.is_empty():
 		hands.prompt = "Empty %s" % label.to_lower()
 	elif not lit:
-		hands.prompt = "%s is cold" % label
+		hands.prompt = "%s is cold" % label if p.kind != ElectricData.STOVE else ("The stove is switched off" if p.data.get("off", false) else ElectricHands.cold(kitchen, p, label))
 	elif pan:
 		if v.has("flip_heat"):
 			hands.prompt = "Sizzling on the other side"

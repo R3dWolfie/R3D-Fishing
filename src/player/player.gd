@@ -1276,7 +1276,7 @@ func eat_held() -> void:
 		angler.message.emit("%s is waiting for that. Once more to eat it yourself" % guest)
 	elif Save.eat(held_item):
 		swing()
-		Sfx.play("sip" if info.has("treat") and info.food < 5 else "eat", -4.0)       # a glass of juice
+		Sfx.play("sip" if info.has("treat") and info.food < 5 or info.has("cup") else "eat", -4.0)       # a glass of juice
 
 
 ## `quiet` is only the voice, with no words over the head.

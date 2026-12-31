@@ -26,6 +26,7 @@ static var MOUTHS := {
 	"printer": Vector3(0, 0.86, 0.2), "cnc": Vector3(0.2, 0.9, 0.1), "lathe": Vector3(0, 0.9, 0.14), "sewing": Vector3(-0.38, 0.93, 0.14),
 	"flour_mill": Vector3(-0.06, 0.24, 0), "spark_mill": SparkMillLooks.DRUM + Vector3(0, 0.12, 0),
 	"delivery_crate": Vector3(0, 0.72, 0),
+	"electric_stove": Vector3(-0.45, 1.02, 0.14), "fryer": Vector3(0, 1.12, 0), "coffee_machine": Vector3(-0.055, 0.64, -0.03), "waffle_iron": Vector3(0.235, 0.19, 0.02),
 	"goods_pot": Vector3(-0.50, 0.70, 0), "goods_barrel": Vector3(0.19, 0.64, 0.33),      # src/trade: the kettle, the jar in front
 }
 ## What it bends towards on the way, for those with something in the way right above.

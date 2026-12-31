@@ -19,11 +19,11 @@ const LONG_X := {"pan": -0.98, "pan2": -0.28, "pot": 0.42, "pot2": 1.06}
 
 
 static func is_stove(kind: String) -> bool:
-	return kind == "stove" or kind == LONG
+	return kind == "stove" or kind == LONG or kind == ElectricData.STOVE
 
 
 static func lanes(kind: String) -> Array:
-	return ["pan", "pan2", "pot", "pot2"] if kind == LONG else (["pan", "pot"] if kind == "stove" else [])
+	return ["pan", "pan2", "pot", "pot2"] if kind == LONG else (["pan", "pot"] if kind in ["stove", ElectricData.STOVE] else [])
 
 
 static func is_pan(lane: String) -> bool:
@@ -36,6 +36,8 @@ static func is_pot(lane: String) -> bool:
 
 ## Where to aim for one of a stove's places.
 static func lane_at(kind: String, lane: String) -> Vector3:
+	if kind == ElectricData.STOVE:
+		return ElectricData.LANES[kind].get(lane, Vector3.INF)
 	if lane == "fire":
 		return FIRE
 	if lane == "card":
@@ -53,7 +55,7 @@ static func get_vessel(p: Base.Piece, lane: String) -> Dictionary:
 static func heat(d: Dictionary) -> float:
 	var until: float = d.get("fire_until", 0.0)
 	var start: float = d.get("fire_start", until)
-	return float(d.get("fire_heat", 0.0)) + maxf(0.0, minf(until, Clock.now) - start)
+	return float(d.get("fire_heat", 0.0)) + maxf(0.0, minf(until, Clock.now) - start) * float(d.get("fire_rate", 1.0))
 
 
 static func age(p: Base.Piece, v: Dictionary) -> float:
@@ -105,7 +107,7 @@ static func can_add(p: Base.Piece, lane: String) -> bool:
 	var v := get_vessel(p, lane)
 	if v.is_empty():
 		return true
-	return v.food.size() < MIX_LIMIT and not v.has("flip_heat") and age(p, v) < GOLD
+	return v.food.size() < MIX_LIMIT and not v.has("flip_heat") and age(p, v) < GOLD * float(p.data.get("fire_rate", 1.0))
 
 
 static func add(p: Base.Piece, lane: String, id: String, cut: bool) -> void:
@@ -133,6 +135,8 @@ static func refuel(p: Base.Piece, id: String) -> void:
 static func guarded(p: Base.Piece) -> String:
 	if not p.data.get("plates", {}).is_empty():
 		return "Clear the plates first"
+	if p.kind in ElectricData.KINDS and Electric.guarded(p):
+		return Electric.guarded(p)
 	if p.kind in Baking.PIECES:
 		return BakeRules.guarded(p)
 	if p.kind == "chopping_board" and p.data.has("board"):

@@ -152,7 +152,7 @@ func _guest(h: Hands, v: Dictionary) -> bool:
 	var p := h.player
 	var rec: Dictionary = cafe.places.get(v.place, {})
 	var name_ := CafePeople.name_of(v.who)
-	if cafe.party.guest_hands(h, v):
+	if cafe.party.guest_hands(h, v) or ElectricCafe.hands(cafe, h, v):
 		return true
 	if v.phase == "waiting":
 		var dish := Cafe.dish_name(rec, v.dish)
@@ -166,7 +166,9 @@ func _guest(h: Hands, v: Dictionary) -> bool:
 					_off_tray(item)
 				p.swing()
 			return true
-		h.prompt = "%s would like %s\nE  Say hello" % [name_, dish.to_lower()]
+		h.prompt = "%s would like %s\nE  Say hello" % [name_, dish.to_lower() + ElectricCafe.beside(v)]
+	elif ElectricCafe.wants(v):
+		h.prompt = "%s would like %s\nE  Say hello" % [name_, Drinks.one(v.drink)]
 	else:
 		h.prompt = "E  Say hello to %s" % name_
 		if v.phase == "eating" and not String(v.get("fresh", "")).is_empty():

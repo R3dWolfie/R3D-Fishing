@@ -144,6 +144,8 @@ Five plates are at home in a restaurant:
 
 Any other two to four things make [a dish of your own](COOKING.md#a-dish-of-your-own), and that can go on the menu too. What guests say about it is a hint.
 
+With sparks you can fry, make waffles and pour coffee for guests, see [the electric kitchen](ELECTRIC_KITCHEN.md).
+
 ### Neighbours who work with you
 
 ![Dew brings plates to the tables](restaurant/help.webp)

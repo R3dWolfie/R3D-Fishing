@@ -448,6 +448,8 @@ func _held_keys() -> String:
 				return animal_keys
 			if OwnBook.keys_for(player.held_item):
 				return OwnBook.keys_for(player.held_item)
+			if Drinks.is_cup(player.held_item):
+				return "LMB  Drink it or give it to a guest"
 			if Cookbook.serving(player.held_item):
 				return "Goes on a table" if Baking.whole(player.held_item) else "LMB  Eat or serve at a table"
 			if SubFittings.of_item(player.held_item):
