@@ -45,7 +45,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, Blueprint.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND, NeonPage.KIND]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CafeGrow.KIND, Blueprint.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND, NeonPage.KIND]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -61,7 +61,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CompanyPage.KIND, PrintPage.KIND, NeonPage.KIND, BrassPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
+		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CafeGrow.KIND, CompanyPage.KIND, PrintPage.KIND, NeonPage.KIND, BrassPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
@@ -247,6 +247,7 @@ func _show() -> void:
 		"wrap": WrapPage.fill(self)
 		"kite": KitePage.fill(self)
 		"cafe_name", "cafe_dish": CafePanels.fill(self)
+		CafeGrow.KIND: CafeGrow.fill(self)                  # what a restaurant has and what comes next
 		CafePlan.KIND: CafePlan.fill(self)                  # where guests may sit, from above
 		Blueprint.KIND: BlueprintPage.fill(self)            # a home on paper
 		OwnPage.KIND: OwnPage.fill(self)
@@ -299,6 +300,9 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 			elif kind in ["shop", "ideas"]:
 				_shop_page(t)
 				return
+			elif kind in [CafeGrow.KIND, CafePlan.KIND]:
+				kind = CafePlan.KIND if t == CafeGrow.PAGES[1] else CafeGrow.KIND
+				_scroll = null
 			elif kind == "pack":
 				if t == PACK_PAGES[3]:
 					_open("map", 0)
@@ -1268,7 +1272,7 @@ func _idea_card(tree: Control, key: String, at: Vector2) -> void:
 	words.add_child(name_label)
 	var price := "$%d" % idea.price
 	if done:
-		price = "Open  " + price
+		price = "Yours"                     # "Open $15" read as if one still had to pay
 	words.add_child(UiKit.label(price, 16, Color("3f634a") if done else ink, false))
 	b.focus_entered.connect(_idea_hint.bind(key))
 	b.mouse_entered.connect(_idea_hint.bind(key))

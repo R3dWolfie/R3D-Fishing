@@ -1424,14 +1424,18 @@ func _squares() -> void:
 
 	# From above, with a real mouse.
 	await _look_at(sign, Vector3(0, 1.4, 0))
-	check(me().hands.prompt.contains("Change where they sit") or me().hands.prompt.contains("Put a campfire"), "first things first at the sign (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("Expand it") or me().hands.prompt.contains("Put a campfire"), "first things first at the sign (%s)" % me().hands.prompt.replace("\n", " / "))
 	_rec().menu.append({"dish": "crab_cakes", "name": "", "price": 1})
 	cafe.tell(sign.id)
 	await wait(0.4)
-	check(me().hands.prompt.contains("1 seat for guests. 2 tables nearby aren't used yet\nR  Change where they sit"), "how many seats, what's left out, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("1 seat for guests. 2 tables nearby aren't used yet\nR  Expand it"), "how many seats, what's left out, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("turn")
 	await wait(0.4)
-	check(main.hud.panels.kind == CafePlan.KIND, "R opens it")
+	check(main.hud.panels.kind == CafeGrow.KIND, "R says how it grows")
+	var what := CafeGrow.rows(world.cafe, main.hud.panels.id)
+	check(what.size() >= 8 and what.any(func(row: Array) -> bool: return row[3] == CafeGrow.EARN and row[0] == "cafe_tank") and what.all(func(row: Array) -> bool: return not String(row[4]).is_empty() and (row[3] != CafeGrow.BUY or not Ideas.has(row[5]))), "each thing says whether one makes, buys or earns it (%s)" % [what.map(func(row: Array) -> String: return "%s: %s" % [row[1], row[4]])])
+	main.hud.panels.open(CafePlan.KIND, main.hud.panels.id)
+	check(main.hud.panels.kind == CafePlan.KIND, "and the seats are on the page beside it")
 	var plans: Array = main.hud.panels.find_children("*", "CafePlan", true, false)
 	if plans.is_empty():
 		check(false, "the picture from above")

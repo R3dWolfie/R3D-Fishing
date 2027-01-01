@@ -383,9 +383,9 @@ func _seats(h: Hands, p: Base.Piece, s: CafeSite) -> void:
 	var n := s.places.size()
 	var more := _left_out(p, s)
 	var rest := "    " if more == 0 else ". %d table%s nearby %s used yet\n" % [more, "" if more == 1 else "s", "isn't" if more == 1 else "aren't"]
-	h.prompt += "\n%d seat%s for guests%sR  Change where they sit" % [n, "" if n == 1 else "s", rest]
+	h.prompt += "\n%d seat%s for guests%sR  Expand it" % [n, "" if n == 1 else "s", rest]
 	if Controls.tapped("turn"):
-		h.wants_panel.emit(CafePlan.KIND, p.id)
+		h.wants_panel.emit(CafeGrow.KIND, p.id)
 
 
 ## Tables with a seat beside them that no restaurant counts, though this sign could. Counted again when something was built.
