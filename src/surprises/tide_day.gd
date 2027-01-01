@@ -50,7 +50,7 @@ static func fits(in_world: World, on: int) -> bool:
 static func _low(in_world: World) -> float:
 	for low: float in LOWS:
 		var deep := func(spot: Vector3) -> bool: return in_world.terrain.height(spot.x, spot.z) < -(low + 1.3)
-		if in_world.shipyard.ships.values().all(func(ship: Ship) -> bool: return ship.berth == Ship.Berth.HELD or deep.call(ship.global_position)) \
+		if in_world.shipyard.ships.values().all(func(ship: Ship) -> bool: return ship.berth == Ship.Berth.HELD or ship is Tractor or deep.call(ship.global_position)) \
 				and in_world.base.pieces.values().all(func(p: Base.Piece) -> bool: return not ShipDock.is_dock(p.kind) or p.kind == BalloonStage.KIND or deep.call(p.at())):
 			return low
 	return 0.0

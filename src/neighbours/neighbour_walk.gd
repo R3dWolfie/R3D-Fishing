@@ -72,7 +72,7 @@ func clear_at(at: Vector3, ignore := 0) -> bool:
 		for z in range(-1, 2):
 			for p: Base.Piece in room.free.get(c + Vector3i(x, 0, z), []):
 				var info: Dictionary = Pieces.LIST[p.kind]
-				if p.id == ignore or p.kind == CafeLoft.KIND or info.get("flat", false) or info.get("wall_prop", false) or absf(p.pos.y - at.y) > 0.8:
+				if p.id == ignore or p.kind in [CafeLoft.KIND, FieldData.ROW] or info.get("flat", false) or info.get("wall_prop", false) or absf(p.pos.y - at.y) > 0.8:
 					continue
 				var size := Base.size_of(p.kind, p.data) * 0.5
 				var local := (at - p.pos).rotated(Vector3.UP, -p.yaw)

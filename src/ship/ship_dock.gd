@@ -123,10 +123,14 @@ static func empty_before(h: Hands) -> void:
 
 
 static func turn(dock: Base.Piece) -> Basis:
+	if dock.kind == FieldData.SHED:
+		return TractorShed.turn(dock)
 	return Pieces.dir_basis(dock.dir)
 
 
 static func held_at(dock: Base.Piece) -> Vector3:
+	if dock.kind == FieldData.SHED:
+		return TractorShed.held_at(dock)
 	if dock.kind == BalloonStage.KIND:
 		return BalloonStage.held_at(dock)
 	if floats_in(dock.kind):
@@ -135,6 +139,8 @@ static func held_at(dock: Base.Piece) -> Vector3:
 
 
 static func released_at(dock: Base.Piece) -> Vector3:
+	if dock.kind == FieldData.SHED:
+		return TractorShed.held_at(dock)
 	if dock.kind == BalloonStage.KIND:
 		return BalloonStage.released_at(dock)
 	var at := dock.at()
@@ -164,6 +170,8 @@ static func control_at(dock: Base.Piece) -> Vector3:
 		offset = HazelDock.CONSOLE + Vector3.UP * 0.72
 	elif dock.kind == BalloonStage.KIND:
 		offset = BalloonStage.CONSOLE + Vector3.UP * 0.72
+	elif dock.kind == FieldData.SHED:
+		offset = TractorShed.CONSOLE
 	return dock.at() + turn(dock) * offset
 
 

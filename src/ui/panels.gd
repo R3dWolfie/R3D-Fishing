@@ -215,8 +215,8 @@ func _show() -> void:
 				_pack_and(Pieces.LIST[Houseboat.chest(world, id).kind].name, _chest)
 		"basket":
 			var ship: Ship = world.shipyard.ships.get(id)
-			if ship != null and (ship.rider(Net.my_id()) >= 0 or ship.berth == Ship.Berth.HELD):
-				_pack_and("%s's basket" % ship.title, _chest)
+			if ship != null and (ship.rider(Net.my_id()) >= 0 or ship.berth == Ship.Berth.HELD or ship is Tractor):
+				_pack_and("Trailer" if ship is Tractor else "%s's basket" % ship.title, _chest)
 			else:
 				close()
 		"dock": _ship_dock()

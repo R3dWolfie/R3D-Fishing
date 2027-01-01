@@ -559,6 +559,8 @@ func _ship() -> bool:
 			return CocoHands.ride(self, ship)
 		if ship is Balloon:
 			return BalloonHands.ride(self, ship)
+		if ship is Tractor:
+			return FieldHands.ride(self, ship)
 		var caller := player.world.neighbours.visits.hands(player) if prompt.is_empty() else ""
 		if caller:
 			prompt = caller
@@ -607,6 +609,8 @@ func _ship() -> bool:
 	if ship == null or ship.berth == Ship.Berth.BUILDING or ship.has_room() and not CocoHands.in_reach(player, ship):
 		yard.company.hint(self)
 		return false
+	if ship is Tractor:
+		return FieldHands.beside(self, ship)
 	if ship.berth == Ship.Berth.HELD and Controls.tapped("pick_piece"):
 		wants_panel.emit("dock", ship.dock)
 		return true
@@ -1009,7 +1013,7 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = "E  %s" % Making.prompt(p, base) + TidyHands.maker_key(self, p)
 			if go:
 				wants_panel.emit("station", p.id)
-		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
+		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND, FieldData.ROW:
 			_use_planter(p, go)
 		"compost_bin":
 			garden.use(p, go)
@@ -1017,6 +1021,10 @@ func _use_piece(p: Base.Piece) -> bool:
 			prompt = BedWords.scarecrow(base, p)
 		FarmStand.KIND:
 			FarmHands.stand(self, p, go)
+		FieldData.TABLE:
+			player.world.fields.boxes.hands.use(self, p, go)
+		FieldData.SHED:
+			FieldHands.shed(self, p, go)
 		"trap":
 			var n: int = d.get("fish", []).size()
 			var room := mini(n, Save.fish_room())

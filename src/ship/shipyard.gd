@@ -129,7 +129,7 @@ func aboard(peer: int) -> Ship:
 
 func dock_piece(id: int) -> Base.Piece:
 	var p: Base.Piece = world.base.pieces.get(id)
-	return p if p != null and ShipDock.is_dock(p.kind) else null
+	return p if p != null and (ShipDock.is_dock(p.kind) or p.kind == FieldData.SHED) else null      # the tractor's shed is a dock on land
 
 
 func _peer_left(peer: int, _who: String) -> void:
@@ -393,7 +393,7 @@ func _crew_action(peer: int, player: Player, id: int, action: String, data := {}
 			if not no.is_empty():
 				_result(peer, 0, no)
 				return
-		elif not near(player, ship.global_position + Vector3.UP * 0.59, Ship.REACH + 0.35):
+		elif not near(player, ship.global_position + Vector3.UP * 0.59, Ship.REACH + 0.35) and not (ship is Tractor and (ship as Tractor).in_reach(player)):
 			return
 		elif not _visible_from(player.eye(), ship.global_position + Vector3.UP * 0.58, player.collision_mask):
 			_result(peer, 0, "Come around to the ship")
@@ -505,6 +505,9 @@ func _manage(peer: int, player: Player, receipt: int, id: int, action: String, d
 	var dock := dock_piece(ship.dock) if ship != null else null
 	var at_side := near(player, ShipDock.control_at(dock), 5.0) if dock != null else false
 	var at_sea := ship != null and ship.rider(peer) >= 0 and action in ["put", "get"]
+	if ship is Tractor:                            # its trailer is open on all sides, and nothing else of it is for sale
+		at_sea = action in ["put", "get"] and (ship as Tractor).in_reach(player)
+		at_side = false
 	if ship == null or not at_sea and (not at_side or ship.berth != Ship.Berth.HELD):
 		_result(peer, receipt, "Use the ship's basket or the dock")
 		return
@@ -582,6 +585,8 @@ func _visible_from(from: Vector3, to: Vector3, mask := World.SOLID) -> bool:
 func exit_at(ship: Ship, seat: int) -> Vector3:
 	if ship is Balloon:
 		return (ship as Balloon).way_out(seat)
+	if ship is Tractor:
+		return (ship as Tractor).way_out(seat)
 	var dock := dock_piece(ship.dock)
 	var from := ship.global_position
 	if ship.berth == Ship.Berth.HELD and dock != null:
@@ -682,6 +687,8 @@ func dock_for(ship: Ship) -> Base.Piece:
 		return null
 	if ship is Balloon:
 		return (ship as Balloon).dock_near()
+	if ship is Tractor:
+		return (ship as Tractor).dock_near()
 	var at := ship.global_position
 	var c := Pieces.cell_of(at)
 	var best: Base.Piece = null
@@ -729,6 +736,10 @@ func _catch_dock(ship: Ship) -> void:
 		return
 	if ship is Balloon:
 		if (ship as Balloon).settles_on(dock):
+			_start_lift(ship, dock)
+		return
+	if ship is Tractor:
+		if (ship as Tractor).settles_in(dock):
 			_start_lift(ship, dock)
 		return
 	var off := ship.global_position - ShipDock.released_at(dock)
@@ -880,6 +891,9 @@ func _way_in(ship: Ship, dock: Base.Piece) -> Vector3:
 func _lift_tick(ship: Ship, delta: float) -> void:
 	if ship is Balloon:
 		(ship as Balloon).come_in(delta)
+		return
+	if ship is Tractor:
+		(ship as Tractor).come_in(delta)
 		return
 	var dock := dock_piece(ship.dock)
 	if dock == null:
@@ -1035,7 +1049,7 @@ func _host_tick(ship: Ship, delta: float, i_drive: bool, send: bool) -> void:
 	else:
 		if ship.floats():
 			ship.global_position.y = ship.waterline(ship.global_position) - ship.float_set()
-		if send and ship.jar < 0.999 and not ship.has_fit("jar") and not ship.has_room():
+		if send and ship.jar < 0.999 and not ship.has_fit("jar") and not ship.has_room() and ship is not Tractor:
 			ship.jar = minf(1.0, ship.jar + 0.07 * _power(ship.dock, SEND_EVERY * 2.0))
 	if ship.lamp and ship.berth == Ship.Berth.FREE and not ship.has_fit("jar") and not ship.has_room():
 		ship.jar = maxf(0.0, ship.jar - delta * 0.0018)
@@ -1124,7 +1138,7 @@ func _correct(id: int, lease: int, seq: int, at: Vector3, yaw: float) -> void:
 
 
 func _scuff(ship: Ship) -> void:
-	if world.racing.racing_ship(ship):
+	if world.racing.racing_ship(ship) or ship is Tractor:
 		return
 	ship.scuffed = true
 	ship.look_finished()
@@ -1185,7 +1199,7 @@ func _effect(effect: String, at: Vector3) -> void:
 
 
 func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
-	var ship := Balloon.new() if kind == Ship.BALLOON else Ship.new()
+	var ship: Ship = Balloon.new() if kind == Ship.BALLOON else (Tractor.new() if kind == Ship.TRACTOR else Ship.new())
 	ship.id = id
 	ship.kind = kind if Ship.KINDS.has(kind) else Ship.WALNUT
 	ship.spec = Ship.KINDS[ship.kind]
@@ -1203,7 +1217,7 @@ func _new_ship(id: int, at: Vector3, yaw: float, kind := Ship.WALNUT) -> Ship:
 
 
 static func _in_map(at: Vector3, kind := "") -> bool:
-	return SeaMap.inside(Vector2(at.x, at.z)) and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < (Balloon.MOST + 2.0 if kind == Ship.BALLOON else 6.0)
+	return SeaMap.inside(Vector2(at.x, at.z)) and at.y >= -DeepData.SAFE[-1] - 2.0 and at.y < (Balloon.MOST + 2.0 if kind in [Ship.BALLOON, Ship.TRACTOR] else 6.0)
 
 
 func _snap(ship: Ship, at: Vector3, yaw: float) -> void:
@@ -1232,6 +1246,8 @@ func _card(ship: Ship, for_save := false) -> Dictionary:
 		card["rooms"] = ship.cabin.save()
 	if ship is Balloon:
 		card.merge((ship as Balloon).card(for_save))
+	elif ship is Tractor:
+		card.merge((ship as Tractor).card())
 	return card
 
 
@@ -1310,6 +1326,8 @@ func _apply(ship: Ship, data: Dictionary) -> void:
 		ship.cabin.load_rows(data.get("rooms", []))
 	if ship is Balloon:
 		(ship as Balloon).apply(data)
+	elif ship is Tractor:
+		(ship as Tractor).apply(data)
 	ship.look_finished()
 
 

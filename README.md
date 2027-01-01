@@ -130,7 +130,7 @@ The more you do, the more [the bay fills up](docs/BAY.md): boats that stay, lant
 
 Every day has [one fish everybody asks for](docs/BAY.md#todays-fish), at the shop, on the contest board and on your menu. The fish log says where and when each kind bites, see [Fishing and gear](docs/FISHING.md#the-fish-log-and-the-wish-of-the-day).
 
-Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, plants of your own, crops for each season, fruit trees, the farm stand, beds on the sea floor and mod crops.
+Plant and tend six places in each bed with a hoe, seeds, water and compost. Hold the key to do a whole bed at once. [Farming](docs/FARMING.md) covers crop care, flower crosses, plants of your own, crops for each season, fruit trees, the farm stand, beds on the sea floor and mod crops. [Fields and farm boxes](docs/FIELDS.md) has the little tractor and the packing table.
 Run `tools/test.sh garden` for farming and add `--coop` for two players.
 
 Chop palms and pines for saplings. Take one in your paw and right click soil or sand to plant it.

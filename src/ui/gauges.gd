@@ -83,7 +83,7 @@ func _draw() -> void:
 	if breathing:
 		DepthWords.draw_air(self, me, foot - high)
 
-	if not me.swimming and me.held == "rod" and not hud.world.stars.looking() and not (under and ship.in_cabin(ship.rider(me.id))) and not (ship != null and (ship.has_room() or ship is Balloon) and not me.can_fish_aboard()):
+	if not me.swimming and me.held == "rod" and not hud.world.stars.looking() and not (under and ship.in_cabin(ship.rider(me.id))) and not (ship != null and (ship.has_room() or ship is Balloon or ship is Tractor) and not me.can_fish_aboard()):
 		var deep := "Hook %d of %d m" % [roundi(a.set_depth), roundi(a.max_depth())]          # so many your line can do
 		if a.state == Angler.State.WAIT:
 			deep = "Hook %d of %d m" % [roundi((a.pool.y if a.pool != null else 0.0) - me.hook.y), roundi(a.max_depth())]

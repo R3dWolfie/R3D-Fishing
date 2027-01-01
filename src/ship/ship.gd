@@ -21,6 +21,7 @@ const ACORN := "acorn"
 const WILLOW := "willow"
 const COCONUT := "coconut"
 const BALLOON := "balloon"          # up in the air, see src/sky/balloon.gd
+const TRACTOR := "tractor"          # on the land, see src/field/tractor.gd
 const SEATS := [
 	Vector3(-0.30, -0.27, -0.01), Vector3(0.30, -0.27, -0.01),
 	Vector3(-1.04, 0.02, 0.61), Vector3(1.04, 0.02, 0.61),
@@ -51,6 +52,8 @@ const KINDS := {
 		"seconds": 32.0, "cost": {"plank": 60, "copper": 24, "glass": 20, "fibre": 20, "rope": 10, "gear": 6}, "upgrades": ["shell", "hearth", "bright", "roomy"]},
 	BALLOON: {"name": "Dandelion", "about": "A hot air balloon for four. Every height has its own wind", "speed": 6.6, "turn": 1.0, "dives": false, "seats": BalloonModel.SEATS, "berth": [BalloonStage.KIND],
 		"seconds": 20.0, "cost": {"fibre": 36, "plank": 12, "rope": 12, "copper": 4}, "upgrades": ["bright", "roomy"]},
+	TRACTOR: {"name": "Tractor", "about": "Ploughs, sows, waters and picks. Two can ride on its trailer", "speed": 3.9, "turn": 1.25, "dives": false, "seats": TractorModel.SEATS, "berth": [FieldData.SHED],
+		"seconds": 1.0, "cost": {}, "upgrades": []},
 }
 
 ## Big heads, small bubble: whoever sits inside is drawn this much smaller, on a cushion.

@@ -111,6 +111,7 @@ static func shake(base: Base, p: Base.Piece, who: Player, peer: int) -> String:
 	p.data["shaken"] = [Clock.now, n, peer]
 	base._tell(p)
 	base._give.rpc_id(peer, got)
+	base.world.fields.boxes.picked(got)
 	base._count_placement(peer, "harvested")
 	return ""
 

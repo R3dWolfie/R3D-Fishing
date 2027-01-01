@@ -520,6 +520,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return world.delivery.why_not(kind)
 	if not world.island_cable.why_not(kind).is_empty():
 		return world.island_cable.why_not(kind)
+	var field_why := world.fields.why_not(kind, pos, yaw) if kind in FieldData.KINDS else ""
+	if not field_why.is_empty():
+		return field_why
 	var shop_why := world.print_shop.why_not(kind)
 	if not shop_why.is_empty():
 		return shop_why
@@ -988,6 +991,8 @@ func why_keep(id: int) -> String:
 		return "Clear the plates off the pass first"
 	if p.kind in LivelyData.KINDS and Lively.why_keep(p):
 		return Lively.why_keep(p)
+	if p.kind in FieldData.KINDS and Fields.why_keep(world, p):
+		return Fields.why_keep(world, p)
 	if CafeBelt.loaded(p):
 		return "Take the plates out of the nutshells first"
 	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
@@ -1194,7 +1199,7 @@ func _update_holes() -> void:
 	_update_wind_rooms()
 	deck.batches.settle()
 	for p: Piece in pieces.values():
-		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "greenhouse", "scarecrow", "turbine", "sea_glass_chime"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
+		if p.kind not in ["lamp", "bunting", "sign", "castle", "flower_bed", "pot", "vase", "planter", "greenhouse", FieldData.ROW, "scarecrow", "turbine", "sea_glass_chime"] and p.kind not in Homely.WIND and not Trees.SECONDS.has(p.kind):
 			continue
 		for child: Node in p.node.get_children():
 			if child is MeshInstance3D and child.has_meta("wind") and not child.is_queued_for_deletion():
@@ -1577,7 +1582,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or kind in Goods.PIECES or kind == PrintData.PRINTER:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or kind in Goods.PIECES or kind in [PrintData.PRINTER, FieldData.SHED, FieldData.TABLE]:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1625,6 +1630,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"tree_palm", "tree_pine", "tree_apple", "tree_cherry", "tree_lemon": data = {"grown": 0.0}
 		"trap": data = {"fish": [], "next": randf_range(FishTraps.EVERY.x, FishTraps.EVERY.y)}
 		FarmStand.KIND: data = FarmStand.fresh()
+		FieldData.TABLE: data = BoxData.fresh_table()
 		TidyData.CRADLE: data = {"out": {}}
 		CableData.HOUSE: data = CableData.fresh(Cafe.key_of(peer), Net.name_of(peer))
 		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE: data = Toys.fresh()
@@ -1712,7 +1718,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND, FieldData.SHED, FieldData.TABLE] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and (p.kind in Outings.KINDS or p.kind == CableData.HOUSE) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -1765,7 +1771,7 @@ func _refund_cost(p: Piece) -> Dictionary:
 	if ShipDock.is_dock(p.kind):
 		return price(p.kind, level)
 	var cost: Dictionary = p.data.get("build_cost", Pieces.cost_of(p.kind, level)).duplicate()
-	if p.kind == Greenhouse.KIND or p.kind in Garden.LOOSE:
+	if p.kind == Greenhouse.KIND or p.kind in Garden.LOOSE or p.kind == FieldData.ROW:
 		Greenhouse.add_plants(p, cost)          # what grows inside comes back too
 	if Power.is_port(p):
 		power.add_cable_refunds(p.id, cost)
@@ -1784,6 +1790,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 		Electric.add_refund(p, cost)            # beans, batter
 	if p.kind in LivelyData.KINDS:
 		Lively.add_refund(p, cost)              # corn and popcorn
+	if p.kind == FieldData.TABLE:
+		BoxData.add_refund(p, cost)             # what lies in the open box
 	if p.kind in Outings.KINDS:
 		Outings.add_refund(p, cost)             # wood that hasn't burned, ropes that hang on it
 	for side in 2:
@@ -1848,6 +1856,9 @@ func _request_use(id: int, what: String, with: Dictionary) -> void:
 		return
 	if what.begins_with("trade_"):
 		world.trade.request(peer, p, who, what, with)
+		return
+	if what.begins_with("box_"):                # farm boxes: src/field
+		world.fields.boxes.request(peer, p, who, what, with)
 		return
 	if what.begins_with("stand_"):
 		stand.request(peer, p, who, what, with)
@@ -2175,6 +2186,7 @@ func _check_sleep() -> void:
 	world.beds.skip(skipped)
 	power.fast_forward(skipped)
 	tidy.fast_forward(skipped)
+	world.fields.fast_forward(skipped)
 	_run(skipped, true, true)
 	world.diving.fill(skipped, false)
 	_wake.rpc()
@@ -2220,7 +2232,7 @@ func _run(seconds: float, tell_all: bool, skip_grid := false) -> void:
 			_tell(p)
 		match p.kind:
 			"sprinkler": sprinklers.append(p)
-			"planter", "greenhouse":
+			"planter", "greenhouse", FieldData.ROW:
 				if Garden.wants_water(p):
 					dry.append(p)
 	for p: Piece in sprinklers:
@@ -2477,6 +2489,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		StationJobs.load_queue(data, kind)
 	if kind in Goods.PIECES:
 		GoodsWork.tidy(data, kind)
+	if kind == FieldData.TABLE:
+		BoxData.tidy(data)
 	if kind == PrintData.PRINTER:
 		PrintWork.tidy(data)
 	if kind == CableData.HOUSE and world != null:
@@ -2769,7 +2783,7 @@ func _model(p: Piece) -> void:
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
 			if TidyData.GATHERERS.has(p.kind):
 				TidyLooks.settle(self, p, root)
-			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and p.kind not in [GrandData.TOWER, GrandData.CHANDELIER] and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
+			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and p.kind not in [GrandData.TOWER, GrandData.CHANDELIER, FieldData.ROW, FieldData.SHED] and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2983,6 +2997,12 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind == PrintData.COUNTER:
 				PrintCounter.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind in FieldData.KINDS:
+				world.fields.furnish(p, root, body)
+				_furnish(p, root)
 				add_child(root)
 				_dress(p)
 				return
@@ -3445,7 +3465,7 @@ func _furnish(p: Piece, root: Node3D) -> void:
 			p.parts["light"] = _glow(root, Vector3(0, 1.34, 0), Color("ffcf87"), 11.0, 1.8)
 		"crystal_lamp":
 			p.parts["light"] = _glow(root, Vector3(0, 1.2, 0), Color("a8e0ff"), 17.0, 2.6)
-		"planter", "compost_bin", "scarecrow", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
+		"planter", "compost_bin", "scarecrow", "greenhouse", SeaCrops.BED, GrowShelf.KIND, FieldData.ROW:
 			GardenLooks.setup(self, p, root)
 		"sprinkler", "garden_pump":
 			if p.kind == "sprinkler":
@@ -3531,6 +3551,9 @@ func _dress(p: Piece) -> void:
 		return
 	if p.kind in LivelyData.KINDS:
 		world.cafe.lively.dress(p, was)
+		return
+	if p.kind == FieldData.TABLE:
+		BoxView.dress(p)
 		return
 	if p.kind == FarmStand.KIND:
 		FarmStandLooks.dress(self, p)
@@ -3638,7 +3661,7 @@ func _dress(p: Piece) -> void:
 		"lamp":
 			p.parts.glow.visible = d.get("on", true) and not d.get("neighbour_dark", false)
 			p.parts.light.visible = p.parts.glow.visible
-		"planter", "compost_bin", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
+		"planter", "compost_bin", "greenhouse", SeaCrops.BED, GrowShelf.KIND, FieldData.ROW:
 			GardenLooks.dress(self, p)
 			SeaGuests.dress(self, p)
 			if p.kind == Greenhouse.KIND:

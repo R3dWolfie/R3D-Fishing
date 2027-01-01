@@ -31,7 +31,7 @@ const ROUND := ["side", "front", "above", "side", "wide", "front"]
 const THINGS := {
 	"bench": ["workbench"], "roof": ["roof", "skylight"], "bed": ["bed", "big_bed", "deck_bed"], "cook": ["campfire", "stove", "long_stove", "fireplace"],
 	"helper": ["windup_crab"], "lines": ["windup_crab", "chest"], "sparks": ["hand_crank", "spark_jar"], "cafe": ["cafe_sign"], "shells": ["cafe_sign"],
-	"animal": ["duck_house", "bee_hive", "bee_house", "otter_den"], "neighbour": ["welcome_mat"], "reef": ["pod"], "farm": ["planter", "flower_bed", "greenhouse"], "harvest": ["planter", "greenhouse"],
+	"animal": ["duck_house", "bee_hive", "bee_house", "otter_den"], "neighbour": ["welcome_mat"], "reef": ["pod"], "farm": ["planter", "flower_bed", "greenhouse", FieldData.ROW], "harvest": ["planter", "greenhouse", FieldData.ROW],
 }
 const SHOP := ["sell", "idea", "tank", "line"]
 const SHIPS := ["boat", "hazelnut", "walnut", "coconut", "balloon"]

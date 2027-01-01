@@ -26,6 +26,7 @@ const IDEAS := {
 	"saw": ["bench", DONE], "zip": ["roof", DONE], "sewing": ["roof", DONE], "sun": ["roof", DONE], "wind": ["sparks", false], "lathe": ["sparks", DONE], "electronics": ["sparks", DONE],
 	"printing": ["sparks", DONE], "print_shop": ["sparks", false], "printer_wall": ["sparks", DONE], "cnc": ["sparks", DONE],
 	"hired_hands": ["neighbour", DONE], "upstairs": ["cafe", DONE], "delivery_boat": ["neighbour", DONE], "glass_tunnel": ["reef", DONE], "grand_things": ["roof", DONE], "lighthouse": ["boat", DONE], "electric_kitchen": ["cafe", DONE], "lights_music": ["cafe", DONE], "easy_evenings": ["cafe", DONE],
+	"little_tractor": ["harvest", DONE], "farm_boxes": ["harvest", DONE],
 	"little_helpers": ["helper", false], "tin_snail": ["cans", DONE], "tin_mole": ["gardener", DONE], "sinking_wood": ["helper", DONE], "fish_barrels": ["lines", DONE],
 	"first_sparks": ["sparks", false], "sun_sparks": ["sparks", DONE], "tide_sparks": ["sparks", DONE], "filter_water": ["sparks", DONE], "island_cable": ["sparks", DONE],
 	"scrap_sparks": ["reef", DONE], "sea_sun": ["reef", DONE], "spring_sparks": ["reef", DONE], "easy_breath": ["reef", DONE],
