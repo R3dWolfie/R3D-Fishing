@@ -937,24 +937,23 @@ func _shop() -> void:
 	ShopDay.fill(col, world)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
 	var list := _list(col)
-	list.add_child(grid)
+	var room := MarginContainer.new()                     # the cards stood against the scroll bar
+	room.add_theme_constant_override("margin_right", 8)
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(room)
+	room.add_child(grid)
 	for item: String in Items.SEED_PRICES:
 		if not Ideas.has(Items.LIST.get(item, {}).get("idea", "")):
 			continue                    # saplings wait for their idea
 		if not Topics.seed(world, item):
 			continue
-		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(row)
-		row.add_child(icons.rect(item, 44))
+		var row := _shop_card(grid)
+		row.add_child(icons.rect(item, 48))
 		var shop_note: String = Items.LIST.get(item, {}).get("shop", "")        # a word on the bag, like cocoa's
-		var l := UiKit.label("%s\n%d in pack%s" % [Items.name_of(item), Save.count(item), "\n" + shop_note if shop_note else ""], 18, UiKit.INK, false)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART        # a long note wraps instead of widening the window
-		l.custom_minimum_size.x = 150
-		row.add_child(l)
+		row.add_child(_shop_words(Items.name_of(item), shop_note, "You have %d" % Save.count(item) if Save.count(item) > 0 else ""))
 		var b := UiKit.button("$%d" % Items.SEED_PRICES[item])
 		b.custom_minimum_size.x = 76
 		b.disabled = Save.money < Items.SEED_PRICES[item]
@@ -967,6 +966,36 @@ func _shop() -> void:
 	for rod: String in Rods.LIST:
 		if Rods.LIST[rod].has("price"):
 			_rod_listing(list, rod)
+
+
+## Every thing for sale has a card of its own.
+func _shop_card(grid: Control) -> HBoxContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_FILL
+	var look := UiKit.box(Color("f1e4c0"), Color("d3a982"), 8)
+	look.set_border_width_all(2)
+	look.set_corner_radius_all(8)
+	look.anti_aliasing = true
+	card.add_theme_stylebox_override("panel", look)
+	grid.add_child(card)
+	return UiKit.row(card, 10)
+
+
+## Its name large, what it's like small and grey under it, and how many you have.
+func _shop_words(title: String, note: String, have: String) -> VBoxContainer:
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.custom_minimum_size.x = 150
+	words.add_theme_constant_override("separation", -2)
+	for row: Array in [[title, 21, UiKit.INK], [note, 15, BookPage.SOFT], [have, 15, UiKit.good()]]:
+		if row[0]:
+			var l := UiKit.label(row[0], row[1], row[2], false)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART        # a long note wraps instead of widening the window
+			l.add_theme_constant_override("line_spacing", -3)
+			words.add_child(l)
+	return words
 
 
 func _locked_card(b: Button, idea: String) -> void:
