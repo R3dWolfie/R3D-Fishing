@@ -83,6 +83,42 @@ func _real_keys() -> void:
 	Settings.now.fishing = 1
 	me().angler.want_glow = false
 	await _miss_then_land()
+	await _near_the_beach()
+
+
+## A leap carries it against the beach, and a trick drops it behind the first rocks: it's in the water again.
+func _near_the_beach() -> void:
+	var f := await _bite_for(0, 0.25, 4.0)
+	await tap("reel")
+	var a := me().angler
+	check(f != null and a.state == Angler.State.FIGHT, "a fish near the beach")
+	a.fight.power = 5.0
+	# The water's edge west of the pier, going in.
+	var edge := Vector3.ZERO
+	for i in 400:
+		edge = Vector3(-8.0, 0, -40.0 + i * 0.1)
+		if world.terrain.height(edge.x, edge.z) > -0.45:
+			break
+	var deep := func(at: Vector3) -> bool: return world.terrain.height(at.x, at.z) < Ocean.height(at.x, at.z) - 0.5
+	me().hook = edge + Vector3(0, -0.3, -1.0)
+	a.fight.move = FishFight.Move.JUMP
+	a.fight.phase_left = 1.2
+	a.fight.duration = 1.2
+	var out := 0
+	for i in 70:
+		a.fight.direction = Vector3.BACK
+		a.fight.drift = Vector3(0, a.fight.drift.y, 5.0)
+		await get_tree().physics_frame
+		if a.state != Angler.State.FIGHT:
+			break
+		out += int(me().hook.z > edge.z + 0.5)
+	check(out == 0 and a.state == Angler.State.FIGHT, "it leaps at the beach and not up on it (%d frames on land)" % out)
+	me().hook = edge + Vector3(0, 2.4, 4.0)
+	check(not deep.call(me().hook), "a trick let go of it over the land")
+	a.fight.move = FishFight.Move.REST
+	var back := await until(func() -> bool: return a.state == Angler.State.FIGHT and deep.call(me().hook) and me().hook.y < 0.3, 4.0)
+	check(back, "it comes down in the water again (%.2v, edge %.2v)" % [me().hook, edge])
+	a.cancel()
 
 
 func _miss_then_land() -> void:

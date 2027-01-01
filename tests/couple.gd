@@ -56,6 +56,11 @@ func _named(who: String) -> Player:
 	return null
 
 
+## Letters in the air over a bed.
+static func _zeds(bed: Base.Piece) -> int:
+	return bed.parts.dream.get_children().filter(func(z: Node3D) -> bool: return z.visible).size() if bed.parts.has("dream") else 0
+
+
 func _look_at(p: Player) -> void:
 	face(Together.chest(p))
 
@@ -273,10 +278,20 @@ func _seats() -> void:
 	face(bed.pos + Vector3(0.3, 0.5, 0))
 	check(await _prompt("E  Sleep"), "a bed for two is a bed")
 	var day := Clock.day()
+	Bedding.unseen = false
 	await tap("interact")
 	check(await until(func() -> bool: return Clock.day() == day + 1, 5.0) and bed.data.get("who", "") == Net.name_of(1), "you sleep in it, and wake up there from now on")
 	await wait(0.3)
 	check(not me().asleep and not t.snug.rows.has(503), "nobody is in it in the morning")
+	t.snug.rows[503] = [1, 0]                 # the same again, slowly enough to see it
+	me().asleep = true
+	await wait(0.3)
+	check(_zeds(bed) > 0, "letters drift up from whoever sleeps (%d)" % _zeds(bed))
+	me().asleep = false
+	t.snug.rows.erase(503)
+	await wait(0.1)
+	check(bed.parts.has("dream") and _zeds(bed) == 0, "and they are gone when they got up (%d)" % _zeds(bed))
+	Bedding.unseen = true
 	var data := {"who": "Moss", "who2": "Hazel"}
 	var fake := Base.Piece.new()
 	fake.kind = Bedding.TWO
@@ -510,6 +525,14 @@ func _close_together() -> void:
 						tie.began = Clock.now - 1.15
 			await get_tree().physics_frame
 			var deep := maxf(_into(hazel._critter, moss._critter), _into(moss._critter, hazel._critter))
+			if pose == "kiss":                  # whichever way each of them breathes just then
+				for both: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+					_breathe(hazel._critter, both.x)
+					_breathe(moss._critter, both.y)
+					await get_tree().process_frame
+					for tie: Sweet.Tie in s.ties:
+						tie.began = Clock.now - 1.15
+					deep = maxf(deep, maxf(_into(hazel._critter, moss._critter), _into(moss._critter, hazel._critter)))
 			var over := maxf(_ears_over(hazel._critter, moss._critter), _ears_over(moss._critter, hazel._critter)) if pose != "bed" else 0.0
 			var row: Array = worst.get_or_add(pose, [0.0, "", 0.0, ""])
 			var who := "%s and %s" % [_called(looks[n]), _called(other)]
@@ -548,6 +571,11 @@ func _close_together() -> void:
 	Net.roster.erase(3)
 	Net.roster_changed.emit()
 	await wait(0.2)
+
+
+## All the way in (1) or out (-1) on the next frame.
+static func _breathe(c: Critter, way: float) -> void:
+	c._phase = way * PI * 0.5 - c._clock * c._breath
 
 
 func _called(look: Dictionary) -> String:
@@ -1214,10 +1242,13 @@ func _host() -> void:
 	await tap("interact")
 	await _until_mark("in_bed")
 	check(await until(func() -> bool: return t.snug.rows.get(621, []) == [1, hazel.id], 4.0), "a side each: %s" % [t.snug.rows.get(621, [])])
+	Bedding.unseen = false
 	await wait(0.6)
+	check(_zeds(world.base.pieces[621]) > 0, "letters in the air over the bed")
 	check(me().asleep and hazel.asleep and me().global_position.distance_to(hazel.net_position) < 1.4, "tucked up next to each other")
 	_mark("both_in_bed")
 	check(await until(func() -> bool: return not me().asleep, 12.0) and not Clock.is_night(), "and a new morning")
+	check(await until(func() -> bool: return not hazel.asleep, 3.0) and await until(func() -> bool: return _zeds(world.base.pieces[621]) == 0, 0.5), "no letters left over the empty bed (%d)" % _zeds(world.base.pieces[621]))
 	check(world.base.pieces[621].data.values().has("Clover") and world.base.pieces[621].data.values().has("Hazel"), "they both wake up there from now on")
 
 	# A dance by the fire, when the sun is low.
@@ -1465,7 +1496,9 @@ func _guest() -> void:
 	await tap("interact")
 	check(await until(func() -> bool: return me().asleep and t.snug.rows.get(621, []) == [1, me().id], 4.0), "guest has the other side")
 	_mark("in_bed")
+	Bedding.unseen = false
 	await until(func() -> bool: return not me().asleep, 15.0)
+	check(await until(func() -> bool: return not clover.asleep, 3.0) and await until(func() -> bool: return _zeds(world.base.pieces[621]) == 0, 0.5), "no letters left over the empty bed for the guest (%d)" % _zeds(world.base.pieces[621]))
 	await _until_mark("dance", 30.0)
 	me().teleport(PIER + Vector3(0, 0, 1.5))
 	await wait(0.5)

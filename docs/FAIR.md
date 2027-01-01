@@ -72,6 +72,8 @@ Measured with the tests' bots, like [the restaurant](RESTAURANT.md#what-it-bring
 
 One summer day of each, when most people come.
 
+With a restaurant, a print counter, a claw machine and an ice cream counter on the same island, the wheel left to itself brought $410 to $490 a day and the two cabinets $320. The others brought about what their own pages say. The wheel, the cabinets and the ice cream share the same swimmers.
+
 Fewer come in winter and in the rain. Nobody comes while you're more than 45 m away.
 
 ## How it works
@@ -86,4 +88,5 @@ The games are in `hook_game.gd` and `crab_game.gd`. They go in thirty steps a se
 
 - `tools/test.sh fair` plays all of it alone, then with a guest. `PART=ride` runs one part.
 - `PART=econ ECON=hand LIMIT=900 tools/test.sh fair --solo` measures a day. `hand`, `alone`, `arcade` or `mine`, and `SEED=3` for another one.
+- `tools/test.sh resort` puts everything for visitors on one island and looks after it for half a day.
 - `tools/shots.sh docs/fair fair` takes the pictures.

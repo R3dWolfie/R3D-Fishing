@@ -21,6 +21,7 @@ const TURN := 0.40                # radians a second in a dance
 const BEAT := 1.8                 # seconds for one sway, two notes of the music box
 const TWIRL := 1.7
 const KISS_LEAN := 0.20
+const KISS_SQUASH := 0.006         # fur gives a little, and a breath brings two heads closer than they stand
 const EVERYONE := 2
 const PAIR_ONLY := 1
 const NOBODY := 0
@@ -874,7 +875,7 @@ func _nose_gap(tie: Tie) -> float:
 		return tie.get_meta("gap")
 	var gap_ := ClosePose.reach(a, KISS_LEAN) + absf(ClosePose.cheek(b, 1.0).length() - 0.02) * 0.98 * Critter.SCALE - 0.02
 	var there := Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -gap_)) * ClosePose.head_place(Vector3.ZERO, Vector3(0.05, 0.85, -0.08))
-	gap_ += ClosePose.room_for(a, ClosePose.head_place(Vector3(KISS_LEAN, 0, 0), kiss_nod(a)), b, there, Vector3.BACK, 0.012)
+	gap_ += ClosePose.room_for(a, ClosePose.head_place(Vector3(KISS_LEAN, 0, 0), kiss_nod(a)), b, there, Vector3.BACK, KISS_SQUASH)
 	tie.set_meta("fits", key)
 	tie.set_meta("gap", gap_)
 	return gap_

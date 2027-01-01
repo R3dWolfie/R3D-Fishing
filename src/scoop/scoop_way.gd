@@ -8,6 +8,7 @@ extends RefCounted
 
 const STEP := 1.32                  # from one in the queue to the next, rings and all
 const FIRST_AT := 1.72              # the first one, from the middle of the counter
+const APART := 0.95                 # from people who queue for something else
 const ASIDE := 1.36                 # the lane beside the queue
 const FAR := 24.0                   # how far out they come from
 const LEAST_SEA := 8.0
@@ -242,6 +243,7 @@ func _line(p: Base.Piece, turn: float) -> PackedVector3Array:
 	if not _free(at, 0.42) or absf(at.y - p.pos.y) > 0.9 or _walk(land, at).is_empty():
 		return line
 	line.append(at)
+	var theirs := _theirs(p)
 	var dir := (at - p.pos).slide(Vector3.UP).normalized()
 	while line.size() < ScoopData.LINE_MOST:
 		var to := (land - at).slide(Vector3.UP)
@@ -258,6 +260,8 @@ func _line(p: Base.Piece, turn: float) -> PackedVector3Array:
 			if not next.is_finite() or absf(next.y - at.y) > 0.5 or not _free(next, 0.42) or next.distance_to(p.pos) < FIRST_AT or not _open(at, next):
 				continue
 			var clear := true
+			for other: Vector3 in theirs:
+				clear = clear and other.distance_to(next) > APART
 			for other: Vector3 in line:
 				clear = clear and other.distance_to(next) > STEP * 0.93
 			if clear and not _walk(land, next).is_empty():
@@ -270,6 +274,23 @@ func _line(p: Base.Piece, turn: float) -> PackedVector3Array:
 		at = found
 		line.append(at)
 	return line
+
+
+## Where people stand for something else near by: in front of every other counter, and in the queues that are there.
+func _theirs(mine: Base.Piece) -> PackedVector3Array:
+	var list := PackedVector3Array()
+	for p: Base.Piece in world.scoop.bars() + world.fair.crowd.bars():
+		if p != mine and p.pos.distance_squared_to(mine.pos) < 400.0:
+			var first := Vector3(0, 0, FIRST_AT) if p.kind == ScoopData.BAR else (FairWheel.WAIT_AT if p.kind == FairData.WHEEL else Arcade.WATCH)
+			list.append(p.pos + first.rotated(Vector3.UP, p.yaw))
+			var w: ScoopWay = (world.scoop if p.kind == ScoopData.BAR else world.fair.crowd)._ways.get(p.id)
+			if w != null and w != self:
+				list.append_array(w.spots)
+	for shop: Dictionary in world.print_shop._shops.values():
+		if (shop.get("front", Vector3.INF) as Vector3).is_finite():
+			list.append(shop.front)
+			list.append_array(PackedVector3Array(shop.get("spots", [])))
+	return list
 
 
 ## Beside somebody in the queue, on the lane that leads back to the sea.

@@ -3,7 +3,8 @@ extends Ship
 ## The little tractor. To the yard, to seats, to saves and to the net it's one more ship: whoever sits in front
 ## steers it on their own computer, the host checks every step, its dock is a shed (TractorShed). What's different is
 ## that it rolls on the ground, pulls a trailer, and has something hooked on in front (FieldWork). It stops for
-## people, never pushes them, and goes round or stops at everything that's solid.
+## players and never pushes them. For islanders it slows down and they step out of its way (out_of_way). It goes
+## round or stops at everything that's solid, and so does its trailer.
 
 const WALK := 3.9                      # metres a second
 const RUSHES := 5.3
@@ -19,10 +20,16 @@ const DROP := 0.62
 const NOSE := 1.95                     # from its middle to the end of its tool
 const TAIL := 4.15                     # and to the end of its trailer
 const WIDE := 0.95
+const BOX := Vector3(1.66, 0.55, 2.0)  # of the trailer, for walls
+const BOX_AT := Vector3(0, 0.66, 0.10) # its middle, from where its wheels stand
+const SWING := 0.75                    # so far a wall turns the trailer on its hook before the tractor has to stop
+const INSIST := 0.8                    # seconds of pushing on after which it comes through all the same
+const SLOW := 0.9                      # past islanders, metres a second
 const ROOM := 1.1                      # where it begins to slow down for somebody
 const BENT := 0.95                     # the most the trailer turns from it
 const LAMP_OUT := Vector3(0, 0.98, -1.42)
 const TOOLS := ["Plough", "Seeder", "Water barrel", "Picker"]
+const FOLK := "folk"                   # everybody who is drawn as a NeighbourActor
 const PLOUGH := 0
 const SOW := 1
 const WATER := 2
@@ -33,6 +40,8 @@ var water := 1.0                       # in its barrel, 0 to 1
 var busy := 0.0                        # until when it was seen working, by our own clock
 var cart := Transform3D()              # the trailer as it's drawn, in the world
 var _hook_was := Vector3.INF
+var _held := 0.0                       # how long the trailer has kept it from going on. Below 0 it may pass
+var _caught := false
 var _axle := Vector3.INF               # its wheels, level, and where they stand
 var _cart_node: Node3D
 var _cart_model := {}
@@ -52,6 +61,7 @@ var _tool_low := 0.0
 var _charge_left := 0.0
 
 static var _shape: CapsuleShape3D
+static var _box: BoxShape3D
 
 
 func _ready() -> void:
@@ -303,6 +313,8 @@ func pilot(delta: float, steer: Vector2, _rise: float, rush := false) -> bool:
 		pace = minf(pace, WORKS)
 	var wanted := -steer.y * pace * (1.0 if steer.y < 0.0 else 0.55)
 	var room := space(signf(wanted)) if wanted != 0.0 else INF
+	if wanted != 0.0 and absf(wanted) > SLOW and folk_near(signf(wanted)):
+		wanted = signf(wanted) * SLOW
 	if room < ROOM:
 		wanted *= clampf((room - 0.15) / (ROOM - 0.15), 0.0, 1.0)
 		if room < 0.4 and _beep <= 0.0:
@@ -314,8 +326,10 @@ func pilot(delta: float, steer: Vector2, _rise: float, rush := false) -> bool:
 	var want_spin := steer.x * TURN * grip * (-1.0 if going < -0.25 and steer.y > 0.0 else 1.0) * (0.6 if empty() else 1.0)
 	spin = lerpf(spin, want_spin, 1.0 - exp(-7.0 * delta))
 	var heading := wrapf(rotation.y - spin * delta, -PI, PI)
+	_held = minf(_held + delta, 0.0) if _held < 0.0 else (_held if _caught else maxf(_held - delta, 0.0))
+	_caught = false
 	if absf(spin) > 0.0005:
-		if touches(global_position, heading) <= touches(global_position):
+		if touches(global_position, heading) <= touches(global_position) and hauls(global_position, heading, delta * 0.3):
 			rotation.y = heading
 		else:
 			spin = 0.0
@@ -341,6 +355,8 @@ func _roll_on(delta: float, going: float) -> void:
 			var slip := sweep(from, step.rotated(Vector3.UP, side) * 0.55)
 			if slip.distance_squared_to(from) > to.distance_squared_to(from) + 0.0000001:
 				to = slip
+	if to != from and not hauls(to, rotation.y, delta * (1.0 if going > 0.0 else 0.3)):
+		to = from
 	global_position = to
 	var went := (to - from) / maxf(delta, 0.0001)
 	var along := Vector3(went.x, 0, went.z).dot(ahead)
@@ -357,7 +373,90 @@ func ride_along() -> void:
 	pass
 
 
-## Metres to the nearest person in the way, in front of it or behind its trailer. INF when nobody is.
+## Would the trailer come along to there? It swings on its hook as far as walls make it. What it's in already it
+## may leave, and whoever keeps pushing gets through in the end, later backwards, so it never stays stuck.
+func hauls(at: Vector3, heading: float, delta: float) -> bool:
+	if _held < 0.0 or not _axle.is_finite() or berth != Berth.FREE or _cart_way(at, heading) != Vector3.ZERO or _cart_way(global_position, rotation.y) == Vector3.ZERO:
+		return true
+	_caught = true
+	_held += delta
+	if _held > INSIST:
+		_held = -1.2
+	return false
+
+
+## Which way the trailer lies behind the hook when the tractor stands there: the way it's pulled, or beside the
+## wall that's in between. ZERO when it fits nowhere.
+func _cart_way(at: Vector3, heading: float) -> Vector3:
+	var turn := Basis(Vector3.UP, heading)
+	var hook := at + turn * TractorModel.HITCH
+	var back := turn * Vector3.BACK
+	var bent := clampf(back.signed_angle_to((_axle - Vector3(hook.x, 0, hook.z)).normalized(), Vector3.UP), -BENT, BENT)
+	return _beside_walls(Vector3(hook.x, at.y, hook.z), back, bent)
+
+
+func _beside_walls(hook: Vector3, back: Vector3, bent: float) -> Vector3:
+	var least := BENT + 0.3
+	for i in int(SWING / 0.05) * 2 + 1:
+		var angle := bent + 0.05 * ((i + 1) / 2) * (1.0 if (i % 2 == 0) == (bent < 0.0) else -1.0)      # towards straight first
+		if absf(angle) < least and _cart_fits(hook, back.rotated(Vector3.UP, angle)):
+			return back.rotated(Vector3.UP, angle)
+	return Vector3.ZERO
+
+
+func _cart_fits(hook: Vector3, out: Vector3) -> bool:
+	if _box == null:
+		_box = BoxShape3D.new()
+		_box.size = BOX
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _box
+	var turn := Basis(Vector3(out.z, 0, -out.x), Vector3.UP, out)
+	var foot := hook + out * TractorModel.AXLE
+	var y := ground(foot)
+	if is_finite(y):
+		foot.y = y
+	# It lies between its hook and its wheels, as the land goes.
+	q.transform = Transform3D(turn * Basis(Vector3.RIGHT, atan((hook.y - foot.y) / TractorModel.AXLE)), foot + turn * BOX_AT)
+	q.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+# ------------------------------------------------------------------ people
+
+## An islander stands or walks close in front of it, or behind its trailer: it goes slowly until they're aside.
+func folk_near(way: float) -> bool:
+	for who: NeighbourActor in get_tree().get_nodes_in_group(FOLK):
+		if not who.visible or who.deck != null or who.global_position.distance_squared_to(global_position) > 49.0:
+			continue
+		var here := (cart.affine_inverse() if way < 0.0 else global_transform.affine_inverse()) * who.global_position
+		var far := here.z - 1.3 if way < 0.0 else -here.z - NOSE
+		if absf(here.y) < 1.7 and absf(here.x) < WIDE + 0.25 and far > -0.5 and far < 1.6:
+			return true
+	return false
+
+
+## How far somebody at `at` has to be to the side of every tractor near by, moving or not. Everybody sees them
+## step aside on their own screen, whatever they were doing. `was` is where they went a moment ago.
+static func out_of_way(world: World, at: Vector3, was: Vector3) -> Vector3:
+	for t: Tractor in world.fields.tractors():
+		if t.global_position.distance_squared_to(at) > 49.0:
+			continue
+		var pace := t.motion.dot(t.global_basis * Vector3.FORWARD) if t.berth == Berth.FREE else 0.0
+		for box: Array in [[t.global_transform, -NOSE - 0.25 - maxf(pace, 0.0) * 0.55, 1.1], [t.cart, -1.5, 1.35 + maxf(-pace, 0.0) * 0.55]]:
+			var here: Vector3 = (box[0] as Transform3D).affine_inverse() * at
+			if absf(here.y) > 1.5 or absf(here.x) > WIDE + 0.36 or here.z < box[1] or here.z > box[2]:
+				continue
+			var side := (box[0] as Transform3D).basis.x.slide(Vector3.UP).normalized()
+			var first := signf(was.dot(side)) if was.length_squared() > 0.01 else (-1.0 if here.x < 0.0 else 1.0)
+			for way: float in [first, -first]:
+				var step := side * (way * (WIDE + 0.38) - here.x)
+				var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + step + side * way * 0.25 + Vector3.UP * 0.6, 1)
+				if t.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+					return step
+	return Vector3.ZERO
+
+
+## Metres to the nearest player in the way, in front of it or behind its trailer. INF when nobody is.
 func space(way: float) -> float:
 	var least := INF
 	for who: Player in yard.world.players.values():
@@ -636,7 +735,9 @@ func _follow_cart(pose: Transform3D, delta: float) -> void:
 		bent = move_toward(bent, 0.0, motion.length() * delta * 0.62)
 	if berth in [Berth.HELD, Berth.RISING]:
 		bent = move_toward(bent, 0.0, delta * 0.8)
-	out = back.rotated(Vector3.UP, clampf(bent, -BENT, BENT))
+	bent = clampf(bent, -BENT, BENT)
+	var clear := _beside_walls(Vector3(hook.x, pose.origin.y, hook.z), back, bent) if berth == Berth.FREE else Vector3.ZERO
+	out = clear if clear != Vector3.ZERO else back.rotated(Vector3.UP, bent)
 	_axle = level + out * TractorModel.AXLE
 	var wide := Vector3(out.z, 0, -out.x)
 	var here := Vector3(_axle.x, hook.y, _axle.z)

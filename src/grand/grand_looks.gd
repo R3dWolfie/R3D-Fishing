@@ -378,7 +378,7 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D)
 			base._mesh(root, _once("chandelier_frame", func(k: MeshKit) -> void:
 				_chandelier(k)
 				_drops(k)))
-			if long > 0.03:
+			if long > 0.03 and is_finite(long):        # the ceiling may be gone
 				base._mesh(root, _once("chandelier_chain%d" % roundi(long * 20.0), func(k: MeshKit) -> void:
 					k.rod(Vector3(0, size.y - 0.02, 0), Vector3(0, size.y + long, 0), 0.016, 0.016, 7, BRASS)
 					for i in int(long / 0.16):

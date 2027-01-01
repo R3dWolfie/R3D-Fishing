@@ -59,6 +59,12 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(func() -> void: leave("The server closed"))
 
 
+## Are we the host? Also answers when the host has just hung up, where the engine complains.
+func we_host() -> bool:
+	var peer := multiplayer.multiplayer_peer
+	return peer != null and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED and multiplayer.is_server()
+
+
 func my_id() -> int:
 	return multiplayer.get_unique_id()
 
@@ -562,7 +568,7 @@ func _look(look: Dictionary) -> void:
 
 func _can_send_profile() -> bool:
 	var peer := multiplayer.multiplayer_peer
-	return active and Save.guest and peer != null and not multiplayer.is_server() and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	return active and Save.guest and peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not multiplayer.is_server()
 
 
 ## Called when something in a lent pack changed. Sent at most every other second.

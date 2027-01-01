@@ -87,19 +87,19 @@ func follow(p: Player, from: Vector3, rank: int, current: Dictionary, job: Strin
 		return {}
 	var back := GAP + rank * SPACING
 	var stop := _back_along(trail, back)
-	var stop_at: Vector3 = stop[1]
+	var stop_at := walk.aside(stop[1], from)       # not in the round way between two rooms
 	var face := (lead - stop_at).slide(Vector3.UP)
 	# Close enough already, and standing: just turn to them.
 	var flat := Vector2(lead.x - from.x, lead.z - from.z).length()
 	var settled := current.is_empty() or NeighbourPose.finished(current)
-	if settled and flat < back + 0.55 and absf(lead.y - from.y) < 1.2:
+	if settled and flat < back + 0.55 and absf(lead.y - from.y) < 1.2 and walk.aside(from).distance_to(from) < 0.1:
 		var facing: Vector3 = current.get("face", Vector3.ZERO)
 		if current.is_empty() or face.length_squared() > 0.25 and facing.normalized().dot(face.normalized()) < 0.8:
 			return NeighbourPose.still(from, job, 0, face)
 		return {}
 	if not current.is_empty():
 		var points: PackedVector3Array = current.points
-		if points[-1].distance_to(stop_at) < REPLAN:
+		if points[-1].distance_to(stop_at) < REPLAN and (not settled or from.distance_to(stop_at) < 0.1 or not walk.in_way(from)):
 			return {}
 	var near := _nearest(trail, from, int(stop[0]))
 	var route: Dictionary

@@ -51,6 +51,7 @@ var _tapped_on := false          # with tap to reel
 var in_two := false              # our fish has come apart just now
 var _caved := false
 var _entry := Vector3.ZERO
+var _wet := Vector3.INF                # the last place in this fight with water deep enough for it
 var _counted: FishFight          # whose trick we have had a word about
 var _told_before := false
 var parked := 0               # the rod holder our rod stands in: src/deck/deck_hands.gd
@@ -309,6 +310,7 @@ func _begin_fight() -> void:
 	if fight.trick != null:
 		fight.trick.angler = self
 	fight.help = player.world.together.landing.strong(player.id)
+	_wet = _entry
 	_ground_left = 0.0
 	_rock = 0.0
 	_net_sent = 0.0
@@ -399,11 +401,15 @@ func _fight(delta: float) -> void:
 			next = side if player.world.caves.value(side) < -0.33 else at
 		next.y = minf(next.y, top)
 	else:
-		var floor_here := player.world.terrain.height(next.x, next.z) + 0.39
-		if floor_here > high - 0.15:
-			next = at
+		# It may leap out of the water, but not up on the land. One that came down there is pulled back in.
+		var land := player.world.terrain
+		if land.height(next.x, next.z) + 0.39 <= top - 0.15:
+			next.y = clampf(next.y, land.height(next.x, next.z) + 0.39, high)
+			_wet = next
+		elif land.height(at.x, at.z) + 0.39 <= top - 0.15 or not _wet.is_finite():
+			next = Vector3(at.x, clampf(next.y, minf(at.y, top), high), at.z)
 		else:
-			next.y = clampf(next.y, floor_here, high)
+			next = at.move_toward(Vector3(_wet.x, at.y, _wet.z), delta * 7.0)
 	if at.y > top + 0.10 and fight.move != FishFight.Move.JUMP and not flies:
 		next.y = move_toward(at.y, top, delta * 5.2)
 	if not CocoHull.afloat.is_empty() and not flies:

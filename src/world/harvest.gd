@@ -42,6 +42,7 @@ var away := {}                         # host: index -> seconds until it's back
 var _nodes: Array[Node3D] = []
 var _there := PackedByteArray()
 var _under_isles := PackedByteArray()
+var _under_pieces := {}                # the small ones something was built over, see GroundCover
 var room_for := PackedFloat32Array()   # how much of each has space beside the rooms under water
 var _hp := {}                          # host: index -> hits left
 var _near := {}                        # Vector2i of 8 m squares -> indices
@@ -118,7 +119,7 @@ func _ready() -> void:
 
 
 func is_there(i: int) -> bool:
-	return _there[i] == 1 and _under_isles[i] == 0 and room_for[i] > 0.0
+	return _there[i] == 1 and _under_isles[i] == 0 and room_for[i] > 0.0 and not _under_pieces.has(i)
 
 
 func middle(i: int) -> Vector3:
@@ -216,7 +217,7 @@ func send_to(peer: int) -> void:
 
 func _show(i: int, on: bool) -> void:
 	_there[i] = 1 if on else 0
-	_visible_node(i, on and _under_isles[i] == 0 and room_for[i] > 0.0)
+	_visible_node(i, is_there(i))
 
 
 ## A room under water stands here, or over it: 0 hides it, less than 1 cuts it to fit.
@@ -249,6 +250,14 @@ func cover_by_houses(places: Array, r: float) -> void:
 		var covered := places.any(func(at: Vector3) -> bool: return Vector2(at.x - spots[i].x, at.z - spots[i].z).length() < r)
 		if covered and _under_isles[i] == 0 or not covered and _under_isles[i] == 2:
 			_under_isles[i] = 2 if covered else 0
+			_visible_node(i, is_there(i))
+
+
+func cover_by_pieces(now: Dictionary) -> void:
+	var before := _under_pieces
+	_under_pieces = now
+	for i: int in before.keys() + now.keys():
+		if before.has(i) != now.has(i):
 			_visible_node(i, is_there(i))
 
 

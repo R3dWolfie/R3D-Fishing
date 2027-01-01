@@ -307,7 +307,7 @@ func _toward(from: Vector3, p: Player) -> Dictionary:
 
 ## Ashore they keep you company, a step behind, the way residents do on a walk.
 func _keep_near(p: Player, at: Vector3, plan: Dictionary) -> void:
-	if p == null:
+	if p == null or Clock.now < float(visit.get("errand", 0.0)):      # buying something at the stand
 		return
 	var lead := neighbours.company.lead
 	lead.track(p)

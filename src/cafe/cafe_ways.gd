@@ -9,6 +9,7 @@ const PIER_SPOTS := [-15, -16, -14, -17, -13, -18, -12, -19, -11, -20, -10]
 const SEA := 46.0                 # how far out the boats come from
 const ROOM := 4.4                 # between two boats that lie here
 const MOST := 7                   # ways remembered for one restaurant
+const SHOPS := 2                   # more places to look for with a print counter and a claw machine about
 const DEEP := -0.75
 
 var world: World
@@ -32,6 +33,10 @@ func of(site: CafeSite, goal: Base.Piece, layout: int) -> Array:
 	var out: Array = []
 	_site = site
 	_more = CafeLoft.GUESTS + CafeLoft.STAFF if site.upstairs else 0
+	# Who comes for a print or a go at the claw has a boat as well.
+	for kind: String in [PrintData.COUNTER, ClawData.KIND]:
+		if _more < SHOPS and world.neighbours.rooms.kinds.has(kind):
+			_more += SHOPS / 2
 	_pier(goal, out)
 	if out.size() < 4 + _more:
 		_decks(site, goal, out)

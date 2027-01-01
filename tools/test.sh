@@ -73,7 +73,7 @@ if [ "$name" = comeback ]; then
 	for role in $roles; do
 		echo "== comeback, $role"
 		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)' "$tmp/$role.log" | grep -vE 'still in use|leaked'
-		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR|ERROR: The multiplayer instance)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done
 	exit "$bad"
 fi
@@ -1625,7 +1625,7 @@ if [ "$name" = printing ]; then
 	for role in $roles; do
 		echo "== printing, $role"
 		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
-		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR|ERROR: The multiplayer instance)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done
 	exit "$bad"
 fi
@@ -1651,7 +1651,7 @@ if [ "$name" = delivery ]; then
 	for role in $roles; do
 		echo "== delivery, $role"
 		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
-		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR|ERROR: The multiplayer instance)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done
 	exit "$bad"
 fi
@@ -1708,6 +1708,31 @@ if [ "$name" = field ]; then
 	fi
 	for role in $roles; do
 		echo "== field, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
+if [ "$name" = resort ]; then
+	# Everything for visitors on one island: do they get stuck or stand in each other, and does each place still earn?
+	# Half a day alone, then a host and a guest: DAYS=2.7 tools/test.sh resort [--solo|--coop]
+	run_resort() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-600} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/resort.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/$role.log" 2>&1
+	}
+	bad=0; roles=
+	if [ "${1:-}" != --coop ]; then
+		roles=solo; run_resort solo --fixed-fps 60 || bad=1
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest"
+		run_resort host & host=$!
+		run_resort guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== resort, $role"
 		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
 		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
 	done
