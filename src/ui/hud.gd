@@ -471,6 +471,7 @@ func _process(delta: float) -> void:
 	_note.visible = panels.kind.is_empty() and not _menu_up()
 	if _note.visible:
 		_note_left -= delta
+	(_money.get_parent() as Control).visible = world.fair.arcade.at(world.me.id) == 0      # the score of the arcade game is up there
 	_note.modulate.a = clampf(_note_left * 2.0, 0.0, 1.0)
 	if _day_said and _note_left <= 0.0:
 		_day_said = false

@@ -582,7 +582,7 @@ func _seat_hands(h: Hands) -> bool:
 	if who == null or together.friend_at(p) != who or together.hand_over.offers.has(by):
 		return false
 	h.prompt = "E  Lean on %s" % Net.name_of(by)
-	h.keys = "Space  Stand up"
+	h.keys = "Space  %s" % ("Stand up" if together.world.fair.wheel.ridden(p) == null else "Get off at the bottom")
 	if _wait <= 0.0 and Controls.tapped("interact"):
 		_wait = 0.4
 		ask(LEAN, by)

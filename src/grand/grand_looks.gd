@@ -17,6 +17,8 @@ const LAMP := Color("ffd693")
 ## Two that belong together are side by side, so they can lean on each other.
 const SEATS := {
 	GrandData.SOFA: [[Vector3(1.15, 0, -1.14), 0.0], [Vector3(-0.02, 0, -1.14), 0.0], [Vector3(-1.14, 0, -0.02), PI * 0.5], [Vector3(-1.14, 0, 1.15), PI * 0.5]],
+	FairData.WHEEL: [[Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0],
+		[Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0], [Vector3.ZERO, 0.0]],      # two in each acorn, where they are is FairWheel.seat
 }
 const BENCH := -1.02               # the middle of the piano's bench
 const KEYS := Vector3(0, 0.765, -0.50)
@@ -409,6 +411,8 @@ static func many(kind: String) -> int:
 
 
 static func seat(p: Base.Piece, side: int) -> Vector3:
+	if p.kind == FairData.WHEEL:
+		return FairWheel.seat(p, side)
 	var at: Vector3 = SEATS[p.kind][clampi(side, 0, SEATS[p.kind].size() - 1)][0]
 	return p.pos + (at + Vector3.UP * (float(Pieces.LIST[p.kind].seat) - 0.34)).rotated(Vector3.UP, p.yaw)
 

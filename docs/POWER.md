@@ -34,6 +34,7 @@ The switch cuts power to the grid's appliances. An enabled dusk sensor turns its
 | Sewing table | 2 | 1.5× |
 | Spark mill | 2.5 | grinds alone, a flour every 4 s |
 | [Electric kitchen](ELECTRIC_KITCHEN.md) | 4 stove, 3 fryer, 2 coffee, 2 waffles | only on sparks |
+| [Ferris wheel and arcade](FAIR.md) | 5 the wheel while it turns, 1.5 its lights, 0.8 each cabinet | as long as they're on |
 | [Livelier evenings](LIVELY.md) | 1.5 train, 2 popcorn, 0.8 neon sign, 1.2 jukebox, 2 dishwasher, 0.6 fridge | only while they work |
 | [Tractor shed](FIELDS.md#sparks) | 3 | only while the tractor charges in it |
 | [Claw machine](CLAW.md) | 1.5 | while something is in it |

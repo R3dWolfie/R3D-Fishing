@@ -56,6 +56,8 @@ func _note(p: Player) -> void:
 		return
 	var at := p.global_position if p.local else p.net_position
 	var yaw := p.yaw if p.local else p.rotation.y
+	if world.fair.wheel.ridden(p) != null:
+		at = world.fair.wheel.put_down(p)         # not up there in the air
 	var ship := world.shipyard.aboard(p.id)
 	if ship is Crumpet or ship is Balloon or ship is GreatRide:
 		_now.erase(p.id)

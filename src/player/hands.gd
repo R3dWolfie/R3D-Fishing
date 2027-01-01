@@ -152,6 +152,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.world.outings.first(self, delta):       # both paws on a snowball, a tray or a rope
 		return
+	if player.world.fair.first(self):                 # every key goes into an arcade game
+		return
 	if player.world.stars.hands(self, delta):         # looking through a telescope
 		return
 	if player.world.great.from_a_back(self) or player.world.little.riding(self):               # before friends: one of them is always right in front of us
@@ -172,6 +174,8 @@ func _physics_process(delta: float) -> void:
 	if player.world.outings.hands(self, delta):       # snow in the paw, somebody made of snow
 		return
 	if player.sitting and player.world.great.on_her(player) and player.world.great.hands(self):
+		return
+	if player.sitting and player.world.fair.riding(self):       # in an acorn of the ferris wheel
 		return
 	if player.sitting:
 		prompt = "E  Stand up"
@@ -275,7 +279,7 @@ func _physics_process(delta: float) -> void:
 		if Controls.tapped("interact"):
 			neighbours.collect(piece.id)
 			return
-	if cafe.piece(self, piece):
+	if cafe.piece(self, piece) or player.world.fair.hands(self, piece):
 		return
 	if cooking.use(piece, delta):
 		return

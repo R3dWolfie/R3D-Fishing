@@ -583,6 +583,9 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var tower := Tower.in_the_way(self, _edge_mid(k) if info.slot == "edge" else at)
 	if not tower.is_empty():
 		return tower
+	var fair := FairWheel.over_it(self, _edge_mid(k) if info.slot == "edge" else at)
+	if not fair.is_empty():
+		return fair
 	var rock_at := _edge_mid(k) if info.slot == "edge" else at - Vector3.UP * 0.14
 	var rock_size := Vector3(3.0, 0.3 if info.slot == "plane" else 2.5, 3.0)
 	if info.slot == "edge":
@@ -812,6 +815,9 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 	var grand: Variant = GrandLooks.why_not(self, kind, pos)
 	if grand != null:
 		return grand
+	var fair: Variant = FairWheel.why_not(self, kind, pos, yaw, me_id)      # src/fair
+	if fair != null:
+		return fair
 	var hung: Variant = NightCards.why_not(self, kind, pos, yaw)
 	if hung != null:
 		return hung
@@ -995,6 +1001,8 @@ func why_keep(id: int) -> String:
 		return Lively.why_keep(p)
 	if p.kind in FieldData.KINDS and Fields.why_keep(world, p):
 		return Fields.why_keep(world, p)
+	if p.kind in FairData.KINDS and Fair.why_keep(p):
+		return Fair.why_keep(p)
 	if CafeBelt.loaded(p):
 		return "Take the plates out of the nutshells first"
 	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
@@ -1026,6 +1034,8 @@ func why_keep(id: int) -> String:
 		if f.data.get("mounted_on") == id:
 			return "Take down the %s first" % Pieces.LIST[f.kind].name.to_lower()
 	var held := GrandLooks.holds(self, p)
+	if held.is_empty():
+		held = FairWheel.stands_on(self, p)
 	if not held.is_empty():
 		return held
 	var k := slot_key(p.kind, p.cell, p.dir)
@@ -1599,7 +1609,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
-	if kind in Outings.KINDS:
+	if kind in Outings.KINDS or kind in FairData.KINDS:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1722,7 +1732,7 @@ func _request_remove(id: int) -> void:
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
 	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND, FieldData.SHED, FieldData.TABLE, ClawData.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
-	if why.is_empty() and (p.kind in Outings.KINDS or p.kind == CableData.HOUSE) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and ((p.kind in Outings.KINDS or p.kind == CableData.HOUSE) or p.kind in FairData.KINDS) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -2303,6 +2313,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return Electric.advance(p)
 	if p.kind in LivelyData.MACHINES:
 		return world.cafe.lively.advance(p)
+	if p.kind in FairData.KINDS:
+		return world.fair.advance(p)
 	if p.kind in Goods.MACHINES:
 		return GoodsWork.advance(p)
 	if p.kind == PrintData.PRINTER:
@@ -2797,7 +2809,7 @@ func _model(p: Piece) -> void:
 			root.transform = Transform3D(Basis(Vector3.UP, p.yaw), p.pos)
 			if TidyData.GATHERERS.has(p.kind):
 				TidyLooks.settle(self, p, root)
-			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and p.kind not in [GrandData.TOWER, GrandData.CHANDELIER, FieldData.ROW, FieldData.SHED] and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
+			elif p.kind != "wax_lily" and p.kind != LittleCare.RAFT and p.kind not in [GrandData.TOWER, GrandData.CHANDELIER, FieldData.ROW, FieldData.SHED, FairData.WHEEL] and not p.kind in RacePieces.FLOATS and not p.kind in SeaAnimals.KINDS:
 				_footing(p, root)
 		"edge":
 			var k := slot_key(p.kind, p.cell, p.dir)
@@ -2833,6 +2845,11 @@ func _model(p: Piece) -> void:
 		return
 	if GrandData.ours(p.kind):
 		GrandLooks.furnish(self, p, root, body)
+		add_child(root)
+		_dress(p)
+		return
+	if p.kind in FairData.KINDS:
+		world.fair.furnish(p, root, body)
 		add_child(root)
 		_dress(p)
 		return

@@ -481,6 +481,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if world.outings.riding(self, delta):          # on a tray, on a rope
 		return
+	if world.fair.holds(self, delta):              # both paws on an arcade cabinet
+		return
 	if asleep or sitting:
 		if sitting and _homely_seat != null:
 			if world.base.pieces.get(_homely_seat.id) != _homely_seat:
@@ -1323,7 +1325,7 @@ func sit(p: Base.Piece) -> void:
 	_homely_seat = p if homely else null
 	sitting = true
 	angler.cancel()
-	var old_seat := Vector3(0, float(Pieces.LIST[p.kind].seat) - 0.34, 0.02).rotated(Vector3.UP, p.yaw)
+	var old_seat := Vector3(0, float(Pieces.LIST[p.kind].get("seat", FairWheel.SEAT)) - 0.34, 0.02).rotated(Vector3.UP, p.yaw)
 	teleport(Homely.seat_pose(p, world) if homely else p.pos + old_seat)
 	yaw = world.together.snug.my_turn(p) if homely else p.yaw
 	if homely:
@@ -1332,6 +1334,8 @@ func sit(p: Base.Piece) -> void:
 
 
 func stand_up() -> void:
+	if world.fair.keeps(self):                     # high up in the ferris wheel: it stops for us at the bottom
+		return
 	var at := Homely.exit_at(self, _homely_seat) if _homely_seat != null else global_position + Vector3(0, 0.36, -0.65).rotated(Vector3.UP, yaw)
 	if _homely_seat == null and _exit.is_finite():
 		at = _exit
@@ -1414,7 +1418,7 @@ func _process(delta: float) -> void:
 		_camera(delta)
 		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and not world.trade.draw(self) and not world.printers.draw(self) and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)
-		_paws.visible = not asleep and not Controls.clean
+		_paws.visible = not asleep and not Controls.clean and not world.fair.draw(self)
 		_paws.reach(delta, self, view_rod, _view_tool)
 		_stand(delta, ship)
 		_tackle_motion(delta)
@@ -1435,6 +1439,7 @@ func _process(delta: float) -> void:
 			global_position = global_position.lerp(net_position + ahead, 1.0 - exp(-14.0 * delta))
 			if global_position.distance_to(net_position) > 12.0:
 				global_position = net_position
+			world.fair.carry(self)
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-14.0 * delta))
 		_critter.riding = companion != null and companion.mounted
 		_critter.rotation.z = companion.bank * 0.55 if _critter.riding else (1.22 if in_hammock() else dive.body_bank())
@@ -1544,7 +1549,7 @@ func _stand(delta: float, ship: Ship) -> void:
 	var afoot := ship != null and deck.up
 	var seated := sitting or ship != null and not afoot and ship.sits(ship.rider(id))
 	var mounted := companion != null and companion.mounted
-	var at := get_global_transform_interpolated().origin
+	var at := world.fair.drawn(self, get_global_transform_interpolated().origin)
 	if ship != null:
 		at = _seat_drawn(ship) + (Vector3.UP * Ship.CUSHION if inside else Vector3.ZERO)
 		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-11.0 * delta)) if afoot else ship.rotation.y + ship.seat_turn(ship.rider(id))
@@ -1641,7 +1646,7 @@ func _show_tool(delta: float) -> void:
 		mi.visible = false
 	if world.play.draw(self):
 		mi.visible = false
-	if world.outings.draw(self) or world.trade.draw(self) or world.printers.draw(self):
+	if world.outings.draw(self) or world.fair.draw(self) or world.trade.draw(self) or world.printers.draw(self):
 		mi.visible = false
 	if world.together.draw(self, _critter, delta):
 		mi.visible = false
@@ -1649,7 +1654,7 @@ func _show_tool(delta: float) -> void:
 
 
 func _camera(delta: float) -> void:
-	var base := get_global_transform_interpolated().origin + Vector3(0, 0.55 if asleep else EYE, 0)
+	var base := world.fair.drawn(self, get_global_transform_interpolated().origin) + Vector3(0, 0.55 if asleep else EYE, 0)
 	var ship := boat()
 	if ship != null and not frozen:
 		_low = lerpf(_low, ship.eye_drop(deck.up, asleep), 1.0 - exp(-9.0 * delta))
@@ -1670,6 +1675,7 @@ func _camera(delta: float) -> void:
 	camera.global_position = base + Vector3(randf_range(-s, s), randf_range(-s, s), 0) * 2.0
 	camera.global_basis = lean * look_basis() * Basis(Vector3.RIGHT, kick.x * much + randf_range(-s, s)) * Basis(Vector3.BACK, (kick.y + _ride_roll) * much + drift.z + randf_range(-s, s))
 	world.outings.view(self, delta)
+	world.fair.view(self, delta)
 	world.stars.through(self)
 	world.printers.hands.lean(self, delta)
 	world.dawn.eyes(self, delta)
