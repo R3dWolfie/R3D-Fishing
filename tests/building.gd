@@ -231,7 +231,20 @@ func _window() -> void:
 	field.text = "bed"
 	field.text_changed.emit("bed")
 	await wait(0.3)
-	check(_buttons().has("piece:bed") and not _buttons().has("piece:wall") and _buttons().all(func(item: String) -> bool: return Items.name_of(item).to_lower().contains("bed")), "searching looks everywhere (%s)" % [_buttons()])
+	check(_buttons().has("piece:bed") and not _buttons().has("piece:wall"), "searching looks everywhere (%s)" % [_buttons()])
+	# A word for a whole kind of thing finds all of it, whatever it's called.
+	for row: Array in [["water", ["piece:barrel", "piece:sun_still", "piece:water_tank", "can"], "piece:walnut_pool"], ["chair", ["piece:stool"], "piece:table"], ["thirsty", ["piece:barrel"], "piece:wall"], ["light", ["piece:lamp"], "piece:planter"]]:
+		field = hud.panels.find_children("*", "LineEdit", true, false)[0]
+		field.text_changed.emit(row[0])
+		await wait(0.3)
+		var found := _buttons()
+		check(row[1].all(func(id: String) -> bool: return found.has(id)) and not found.has(row[2]), "\"%s\" finds all of its kind (%s)" % [row[0], found])
+	var unknown := PackedStringArray()
+	for row: Array in MakeSearch.TOPICS:
+		for what: String in (row[1] as String).split(" "):
+			if not what.left(1) in ["*", "+"] and not Pieces.LIST.has(what) and not Items.LIST.has(what) and not Items.TOOLS.has(what):
+				unknown.append(what)
+	check(unknown.is_empty(), "every thing a word stands for exists %s" % unknown)
 	check(get_viewport().gui_get_focus_owner() is LineEdit, "and typing goes on")
 	field = hud.panels.find_children("*", "LineEdit", true, false)[0]
 	Ideas.bought["goggles_snorkel"] = true
