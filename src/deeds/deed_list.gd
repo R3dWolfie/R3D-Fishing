@@ -136,7 +136,7 @@ static func done(world: World, id: String) -> bool:
 		"line": return Save.gear_level("line") > 0
 		"kinds": return Save.log_book.size() >= KINDS
 		"ribbon": return _ribbon()
-		"boat": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return not s.dives())
+		"boat": return world.shipyard.ships.values().any(func(s: Ship) -> bool: return not s.dives() and s is not Tractor)
 		"islander": return _islander(world)
 		"balloon": return _ship(world, Ship.BALLOON)
 		"crumpet": return bool(Save.crumpet.get("met", false))

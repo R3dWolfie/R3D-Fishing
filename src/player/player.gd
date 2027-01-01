@@ -1071,6 +1071,8 @@ func make_room() -> Vector3:
 		if far < ELBOWS:
 			var way := gap / far if far > 0.03 else Vector3.RIGHT.rotated(Vector3.UP, 0.0 if id < other.id else PI)
 			push += way * (1.0 - far / ELBOWS) * 1.9
+	if boat() == null and world.fields.tractor() != null:
+		push += Tractor.aside(self)
 	if push == Vector3.ZERO or boat() != null:
 		return push
 	var ahead := global_position + push.normalized() * 0.45 + Vector3.UP * 0.5
@@ -1491,7 +1493,9 @@ func _bear(c: Critter, ship: Ship) -> void:
 	c.aims = line != Line.NONE or swinging or _swing > 0.0
 	c.load = 0.0                     # whoever gives them something heavy says so after this
 	c.tilt = Basis.IDENTITY
-	if ship != null and _on_a_bench(ship):
+	if ship is Tractor and ship.rider(id) >= 0:
+		c.tilt = (ship as Tractor).seat_lean(ship.rider(id))
+	elif ship != null and _on_a_bench(ship):
 		c.tilt = ship.drawn().basis.orthonormalized() * ship.get_global_transform_interpolated().basis.orthonormalized().inverse()
 	elif ship is DawnBoat and not deck.up and ship.rider(id) >= 0:
 		c.tilt = (ship as DawnBoat)._pose_of(ship.rider(id), true).basis.orthonormalized() * ship.seat_pose(ship.rider(id), true).basis.orthonormalized().inverse()

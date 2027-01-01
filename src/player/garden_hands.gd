@@ -87,7 +87,7 @@ func aim_at(p: Base.Piece, at: Vector3) -> void:
 	shell = false
 	var eye := hands.player.eye()
 	var ray := at - eye
-	if absf(ray.y) > 0.01 and p.kind != GrowShelf.KIND:
+	if absf(ray.y) > 0.01 and p.kind != GrowShelf.KIND and p.kind != FieldData.ROW:
 		at = eye + ray * clampf((p.pos.y + Garden.center(0, p.kind).y - eye.y) / ray.y, 0.8, 1.14)
 	slot = Garden.nearest(p, at)
 

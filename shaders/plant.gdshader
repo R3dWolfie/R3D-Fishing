@@ -4,6 +4,8 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 uniform sampler2D floors : filter_nearest, repeat_disable;
 uniform vec4 clearings[8];                      // round things that stand on the ground: x, y, z, how wide
 uniform int clearings_many = 0;
+uniform sampler2D fields : filter_nearest, repeat_disable;      // ploughed earth, see src/field/field_row.gd
+uniform vec3 fields_from = vec3(0.0);                           // its corner, and how wide the picture is. 0: none
 #include "wind.gdshaderinc"
 #include "grass_steps.gdshaderinc"
 #include "season.gdshaderinc"
@@ -22,6 +24,10 @@ void vertex() {
 	bool under = abs(f - 0.05 - root.y) < 1.35;
 	for (int i = 0; i < clearings_many; i++) {
 		under = under || distance(root.xz, clearings[i].xz) < clearings[i].w && abs(root.y - clearings[i].y) < 1.4;
+	}
+	if (fields_from.z > 0.0) {
+		vec2 on_field = (root.xz - fields_from.xy) / fields_from.z;
+		under = under || all(greaterThan(on_field, vec2(0.0))) && all(lessThan(on_field, vec2(1.0))) && textureLod(fields, on_field, 0.0).r > 0.5;
 	}
 	if (under) {
 		VERTEX = vec3(0.0);

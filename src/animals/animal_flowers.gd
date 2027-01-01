@@ -1,7 +1,7 @@
 class_name AnimalFlowers
 ## Uses the actual planted and wild flowers, with the same reach for flight and harvest.
 
-const SOURCES := ["planter", "greenhouse", "flower_bed", "pot", "vase", "rose_trellis", "arch", "frog_pond"] + Orchard.KINDS + DeckData.FLOWERY
+const SOURCES := ["planter", "greenhouse", "flower_bed", "pot", "vase", "rose_trellis", "arch", "frog_pond", FieldData.ROW] + Orchard.KINDS + DeckData.FLOWERY
 const REACH := AnimalHome.FLOWER_REACH
 const MAX_TARGETS := 8
 
@@ -22,7 +22,7 @@ static func _add(out: Array, kinds: Dictionary, id: String, at: Vector3, home: V
 static func _piece(out: Array, kinds: Dictionary, p: Base.Piece, origin: Vector3, crops := []) -> void:
 	var pose: Transform3D = p.node.transform
 	match p.kind:
-		"planter", "greenhouse":
+		"planter", "greenhouse", FieldData.ROW:
 			var plots: Array = p.data.plots
 			for i in plots.size():
 				var plot: Dictionary = plots[i]

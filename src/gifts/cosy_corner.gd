@@ -161,7 +161,7 @@ static func change(gifts: Gifts, peer: int, kind: String, d: Dictionary, action:
 
 ## Puts the first ship in, or the next one, painted as it is today.
 static func show_ship(world: World, d: Dictionary, next: bool) -> bool:
-	var ids: Array = world.shipyard.ships.keys()
+	var ids: Array = world.shipyard.ships.keys().filter(func(id: int) -> bool: return world.shipyard.ships[id] is not Tractor)
 	if ids.is_empty():
 		return false
 	var at := ids.find(int(d.get("which", 0)))

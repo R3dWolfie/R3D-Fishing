@@ -1,9 +1,9 @@
 class_name Garden
 ## Bed state belongs to the host. Each place keeps its crop even when its mod is away.
 
-const PIECES := ["planter", "compost_bin", "scarecrow", "greenhouse", SeaCrops.BED, GrowShelf.KIND]
+const PIECES := ["planter", "compost_bin", "scarecrow", "greenhouse", SeaCrops.BED, GrowShelf.KIND, FieldData.ROW]
 ## Pieces with six places to grow things. A greenhouse is a planter with walls.
-const BEDS := ["planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND]
+const BEDS := ["planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND, FieldData.ROW]
 ## Sand and moss stay loose after a harvest. Earth wants a hoe.
 const LOOSE := [SeaCrops.BED, GrowShelf.KIND]
 const PLACES := 6
@@ -38,10 +38,14 @@ static func center(slot: int, kind := "planter") -> Vector3:
 		return ReefPlanter.center(slot)
 	if kind == GrowShelf.KIND:
 		return GrowShelf.center(slot)
+	if kind == FieldData.ROW:
+		return FieldRow.center(slot)
 	return Vector3((slot % 3 - 1) * 0.53, SOIL, -0.22 if slot < 3 else 0.22)
 
 
 static func at(p: Base.Piece, slot: int) -> Vector3:
+	if p.kind == FieldData.ROW:
+		return FieldRow.at(p, slot)
 	return p.pos + center(slot, p.kind).rotated(Vector3.UP, p.yaw)
 
 
@@ -57,6 +61,8 @@ static func nearest(p: Base.Piece, spot: Vector3) -> int:
 		return GrowShelf.nearest(here)
 	if p.kind == SeaCrops.BED:
 		return ReefPlanter.nearest(here)
+	if p.kind == FieldData.ROW:
+		return FieldRow.nearest(here)
 	var x := clampi(roundi(here.x / 0.53), -1, 1)
 	return x + (1 if here.z < 0.0 else 4)
 
@@ -518,6 +524,7 @@ static func request(base: Base, p: Base.Piece, who: Player, with: Dictionary) ->
 			harvest(p, slot, base.is_wet(p.pos + WET_OFFSET))
 			base._count_placement(peer, "harvested")
 			base._give.rpc_id(peer, got)
+			base.world.fields.boxes.picked(got)
 			base._garden_pop.rpc(p.id, slot, stars(plot))
 		_:
 			return "That belongs in the compost bin"

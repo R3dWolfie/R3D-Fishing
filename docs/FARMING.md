@@ -6,7 +6,7 @@ Fill the watering can at a rain barrel with a right click, then right click to w
 
 Right click to pull a weed or pick a ripe crop. Right click a weed, fibre or compost in the pack to hold it. Right click an edible crop to hold it for compost. Right click the compost bin with scraps in hand. Without any it takes a small fish from your tackle box.
 
-When the watering and planting gets to be a chore, there's [a snail and a mole](TOYS.md) for that.
+When the watering and planting gets to be a chore, there's [a snail and a mole](TOYS.md) for that. For a really big garden there are [fields and a little tractor](FIELDS.md#little-tractor), and [farm boxes](FIELDS.md#farm-boxes) for people who'd like a bit of everything.
 
 ## Compost
 

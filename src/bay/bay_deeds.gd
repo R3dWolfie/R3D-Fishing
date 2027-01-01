@@ -21,7 +21,8 @@ static func parts(world: World) -> Dictionary:
 		served = maxi(served, int(rec.served))
 	var ships := {}
 	for ship: Ship in world.shipyard.ships.values():
-		ships[ship.kind] = true
+		if ship is not Tractor:
+			ships[ship.kind] = true
 	var people := 0
 	for home: Dictionary in world.neighbours.homes.values():
 		people += int(not home.get("leaving", false))

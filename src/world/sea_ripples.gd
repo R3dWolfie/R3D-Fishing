@@ -194,7 +194,7 @@ func _gather(world: World, delta: float) -> void:
 			_add(Vector2(at.x, at.z), 0.40, 18.0 * sin(Ocean.clock * 2.6 + p.id), 0.0)
 	for ship: Ship in world.shipyard.ships.values():
 		var at := ship.global_position
-		if absf(at.x - middle.x) > REACH + 4.0 or absf(at.z - middle.y) > REACH + 4.0:
+		if absf(at.x - middle.x) > REACH + 4.0 or absf(at.z - middle.y) > REACH + 4.0 or ship is Tractor:
 			continue
 		var size := _hull(ship)
 		if absf(at.y - Ocean.height(at.x, at.z)) > size.z:

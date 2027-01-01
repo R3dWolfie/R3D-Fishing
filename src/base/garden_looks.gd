@@ -560,7 +560,7 @@ static func _plate(k: MeshKit) -> void:
 
 static func setup(base: Base, p: Base.Piece, root: Node3D) -> void:
 	match p.kind:
-		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND:
+		"planter", "greenhouse", SeaCrops.BED, GrowShelf.KIND, FieldData.ROW:
 			var soils: Array[MeshInstance3D] = []
 			for i in Garden.PLACES:
 				var s := base._mesh(root, _ground(p.kind, p.data.moisture, p.data.rich > 0, false))
@@ -601,6 +601,8 @@ static func setup(base: Base, p: Base.Piece, root: Node3D) -> void:
 static func _ground(kind: String, damp: float, rich: bool, firm: bool) -> ArrayMesh:
 	if kind == SeaCrops.BED:
 		return SeaFarmLooks.sand(rich)
+	if kind == FieldData.ROW:
+		return FieldRow.soil(damp, rich, firm)
 	return SeaFarmLooks.moss(rich) if kind == GrowShelf.KIND else soil(damp, rich, firm)
 
 
@@ -707,7 +709,7 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 		node.extra_cull_margin = 0.7
 	base._wind_mesh(p, node)
 	node.set_meta("garden_skin", key)
-	node.mesh = mesh("giant_pumpkin") if mate >= 0 else Pieces.crop(id, step)
+	node.mesh = mesh("giant_pumpkin") if mate >= 0 else (FieldRow.crop(id, step) if p.kind == FieldData.ROW else Pieces.crop(id, step))
 	node.position = (Garden.center(i, p.kind) + Garden.center(mate, p.kind)) * 0.5 if mate >= 0 else Garden.center(i, p.kind)
 	node.rotation.y = 0.41 * i
 	if OwnPlants.is_own(id):
@@ -718,7 +720,7 @@ static func _dress_plant(base: Base, p: Base.Piece, plot: Dictionary, i: int, we
 	var tilt := 0.43 if droop else 0.0
 	var height := node.mesh.get_aabb().end.y * rest.y
 	var box: BoxShape3D = pick.shape
-	box.set_deferred("size", Vector3(0.53, height, 0.48) if mate >= 0 else Vector3(0.30, height, 0.26))
+	box.set_deferred("size", Vector3(0.53, height, 0.48) if mate >= 0 else Vector3(0.84 if p.kind == FieldData.ROW else 0.30, height, 0.26))
 	pick.set_deferred("position", node.position + Vector3.UP * (height * 0.5))
 	pick.set_deferred("disabled", step < 2)
 	if before.is_empty():
