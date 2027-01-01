@@ -147,6 +147,9 @@ func dress(base: Base, p: Base.Piece) -> void:
 func sync(p: Base.Piece) -> void:
 	if Net.dedicated:
 		return
+	if p.data.has("made"):                     # made by hand just now: src/brass draws it
+		forget(p.id)
+		return
 	var q: Array = p.data.get("queue", [])
 	var out: Dictionary = p.data.get("out", {})
 	if q.is_empty() and out.is_empty() and p.kind != "campfire":

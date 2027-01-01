@@ -42,10 +42,12 @@ func near(who: Player, p: Base.Piece, reach := REACH) -> bool:
 
 ## Whose paw is on a knob holds nothing else meanwhile.
 func draw(who: Player) -> bool:
-	return hands.busy() if who.local else view.busy(who.id)
+	return (hands.busy() if who.local else view.busy(who.id)) or world.benches.draw(who) or world.claw.draw(who)
 
 
 func paws(who: Player, want: Array[Vector3], sure: Array) -> void:
+	world.benches.paws(who, want, sure)
+	world.claw.paws(who, want, sure)
 	var at := view.knob_at(hands.machine()) if hands.busy() else Vector3.INF
 	if at.is_finite():
 		var arm: Vector3 = Paws.SHOULDERS[1]
@@ -79,6 +81,9 @@ func melt(p: Base.Piece, item: String) -> void:
 
 ## From Base._request_use: everything that begins with "shop_print" or "shop_noodles".
 func request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictionary) -> void:
+	if what in Benches.ASKS:
+		world.benches.request(peer, p, who, what, with)
+		return
 	var receipt: Variant = with.get("receipt", 0)
 	var why := _request(peer, p, who, what, with)
 	if receipt is int and receipt > 0:
@@ -90,7 +95,7 @@ func request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictiona
 
 
 static func handles(what: String) -> bool:
-	return what in ["shop_print", "shop_print_take", "shop_print_settle", "shop_print_bucket", "shop_noodles"]
+	return what in Benches.ASKS or what in ["shop_print", "shop_print_take", "shop_print_settle", "shop_print_bucket", "shop_noodles"]
 
 
 func _request(peer: int, p: Base.Piece, who: Player, what: String, with: Dictionary) -> String:

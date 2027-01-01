@@ -165,6 +165,8 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D) -> void:
 		var p: Base.Piece = shop.world.base.pieces.get(v.shop)
 		if p != null:
 			ClosePose.arm_to(c, 1, actor.position.lerp(p.pos, 0.55) + Vector3.UP * 0.98, 1.0)
+	elif v.kind == "claw" and v.phase == "playing":
+		shop.world.claw.view.perform(actor, v)
 	elif v.phase in ["asking", "looking"]:
 		c.head.rotation.x = 0.06 * sin(t * 2.0)
 	var slip := shop.slip_of(v)

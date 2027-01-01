@@ -526,6 +526,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 	var shop_why := world.print_shop.why_not(kind)
 	if not shop_why.is_empty():
 		return shop_why
+	if kind == ClawData.KIND and world.claw.why_not(kind):
+		return world.claw.why_not(kind)
 	var asleep := world.nights.in_the_way(kind, c, pos)
 	if not asleep.is_empty():
 		return asleep
@@ -1582,7 +1584,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or kind in Goods.PIECES or kind in [PrintData.PRINTER, FieldData.SHED, FieldData.TABLE]:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or kind in Goods.PIECES or kind in [PrintData.PRINTER, FieldData.SHED, FieldData.TABLE, ClawData.KIND]:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1718,7 +1720,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND, FieldData.SHED, FieldData.TABLE] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND, FieldData.SHED, FieldData.TABLE, ClawData.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and (p.kind in Outings.KINDS or p.kind == CableData.HOUSE) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -1782,6 +1784,10 @@ func _refund_cost(p: Piece) -> Dictionary:
 		GoodsWork.add_refund(p, cost)           # fruit, bare jars and finished ones
 	if p.kind == PrintData.PRINTER:
 		PrintWork.add_refund(p, cost)           # what's on the bed
+	if BrassData.is_bench(p):
+		BrassWork.add_refund(p, cost)           # what's being made by hand
+	if p.kind == ClawData.KIND:
+		ClawData.add_refund(p, cost)            # everything that lies in it
 	if p.kind == ScoopData.BAR:
 		ScoopData.add_refund(p, cost)           # what's in it comes along in glasses and cones
 	if p.kind == PrintData.COUNTER:
@@ -2281,6 +2287,10 @@ func _spray(id: int, to: Vector3) -> void:
 ## Moves one piece forward in time. Returns true if others need to hear about it.
 func _advance(p: Piece, seconds: float) -> bool:
 	var d := p.data
+	if d.has("made") and BrassData.is_bench(p):                          # somebody makes something by hand on it, its queue waits: src/brass
+		return BrassWork.advance(p, seconds, power.speed(p) if Power.available() else float(unpowered.is_empty() or not unpowered.has(p.id)))
+	if p.kind == ClawData.KIND:
+		return world.claw.advance(p)
 	if is_machine(p.kind) and not d.get("queue", []).is_empty() and idle(p):
 		return false
 	if Orchard.is_tree(p.kind):
@@ -2495,6 +2505,10 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		PrintWork.tidy(data)
 	if kind == CableData.HOUSE and world != null:
 		world.island_cable.placed(p)
+	if kind in BrassData.BENCHES:
+		BrassWork.tidy(data, kind)
+	if kind == ClawData.KIND:
+		ClawData.tidy(data)
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	Present.meet(data.get("items"))
@@ -3003,6 +3017,11 @@ func _model(p: Piece) -> void:
 			if p.kind in FieldData.KINDS:
 				world.fields.furnish(p, root, body)
 				_furnish(p, root)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind == ClawData.KIND:
+				world.claw.view.furnish(p, root, body)
 				add_child(root)
 				_dress(p)
 				return
@@ -3554,6 +3573,12 @@ func _dress(p: Piece) -> void:
 		return
 	if p.kind == FieldData.TABLE:
 		BoxView.dress(p)
+		return
+	if p.kind == ClawData.KIND:
+		world.claw.view.dress(p)
+		return
+	if p.kind == PrintLooks.KIND:
+		world.benches.toys.changed(p)           # a top that spins, a bell: src/brass
 		return
 	if p.kind == FarmStand.KIND:
 		FarmStandLooks.dress(self, p)

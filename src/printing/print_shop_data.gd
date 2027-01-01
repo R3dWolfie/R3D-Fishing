@@ -16,7 +16,7 @@ const IDEA := "print_shop"
 const WALL := "printer_wall"
 const JOB := "shop"                 # what somebody hired for a counter "brings"
 const WAGE := 60
-const LANES := ["pr_shelf", "pr_give", "pr_box"]
+const LANES := ["pr_shelf", "pr_give", "pr_box", ClawData.LANE]
 
 const PIECES := {
 	PrintData.COUNTER: {"name": "Print shop counter", "tab": "Work", "slot": "free", "cost": {"plank": 8, "copper": 2, "fibre": 4}, "size": Vector3(2.46, 2.22, 0.76), "dry": true,
@@ -56,6 +56,9 @@ const BIG_MORE := 1.3               # a big order pays this much more for every 
 const BIG_GAP := Vector2(1.1, 1.7)  # days
 const REACH := 4.4
 const ALONG := 1.0
+
+const MADE_LIKES := 0.085           # how gladly for each thing of wood or brass, as a part of all the prints together
+const MADE_GAP := 0.9              # with a lathe or a router people come sooner
 
 const WILD := ["daisy", "poppy", "tulip", "sunflower", "bluebell", "lavender"]      # they grow on the islands
 
@@ -164,7 +167,7 @@ static func _row(raw: Variant) -> Dictionary:
 
 
 static func _wish(raw: Variant, any: bool) -> Dictionary:
-	if raw is not Dictionary or not PrintData.MODELS.has(raw.get("model")) or raw.get("colors") is not Array or raw.colors.size() > 2 or raw.colors.is_empty() and not any or not CafePeople.known(str(raw.get("who", ""))):
+	if raw is not Dictionary or PrintData.info(raw.get("model")).is_empty() or raw.get("colors") is not Array or raw.colors.size() > 2 or raw.colors.is_empty() and not any or not CafePeople.known(str(raw.get("who", ""))):
 		return {}
 	if not raw.colors.all(func(c: Variant) -> bool: return PrintData.COLORS.has(c)):
 		return {}
@@ -186,22 +189,22 @@ static func add_refund(p: Base.Piece, cost: Dictionary) -> void:
 ## "6 ducks, any colours", "a pink and white castle"
 static func big_words(b: Dictionary) -> String:
 	if int(b.n) == 1:
-		return PrintData.words(b.model, b.colors) if not b.colors.is_empty() else "a %s, any colour" % String(PrintData.MODELS[b.model].name).to_lower()
+		return PrintData.words(b.model, b.colors) if not b.colors.is_empty() else one(b.model) + ", any colour"
 	var many := "%d %s" % [b.n, plural(b.model)]
-	return many + (", any colours" if b.colors.is_empty() else ", " + color_words(b.colors))
+	return many + (", any colours" if b.colors.is_empty() else ", " + color_words(b.colors, b.model))
 
 
 static func plural(model: String) -> String:
-	var name_ := String(PrintData.MODELS[model].name).to_lower()
-	return {"octopus": "octopuses"}.get(model, name_ + "s")
+	var name_ := String(PrintData.info(model).name).to_lower()
+	return {"octopus": "octopuses", "box": "button boxes"}.get(model, name_ + "s")
 
 
-static func color_words(colors: Array) -> String:
-	return " and ".join(PackedStringArray(colors.map(func(c: String) -> String: return PrintData.COLORS[c][0])))
+static func color_words(colors: Array, model := "") -> String:
+	return " and ".join(PackedStringArray(colors.map(func(c: String) -> String: return BrassData.WOOD[0] if PrintData.shade(model, c) == "wooden" else PrintData.shade(model, c))))
 
 
 static func one(model: String) -> String:
-	var name_ := String(PrintData.MODELS[model].name).to_lower()
+	var name_ := String(PrintData.info(model).name).to_lower()
 	return ("an " if name_[0] in "aeiou" else "a ") + name_
 
 

@@ -31,6 +31,8 @@ func machine() -> Base.Piece:
 
 ## The mouse belongs to the knob while the button is down: up is up.
 func mouse(motion: Vector2) -> bool:
+	if printers.world.benches.hands.mouse(motion) or printers.world.claw.hands.mouse(motion):
+		return true
 	if not busy() or not Controls.held("reel") or printers.world.me.frozen:
 		return false
 	_move(-motion.y * (0.0006 + 0.0038 * float(Settings.now.sensitivity)) * PER_PIXEL)
@@ -39,6 +41,8 @@ func mouse(motion: Vector2) -> bool:
 
 ## So does the wheel, instead of the hotbar.
 func wheel(steps: int) -> bool:
+	if printers.world.benches.hands.wheel(steps) or printers.world.claw.hands.wheel(steps):
+		return true
 	if not busy():
 		return false
 	_move(-steps * NOTCH)
@@ -47,6 +51,8 @@ func wheel(steps: int) -> bool:
 
 ## While we turn the knob we look closely.
 func lean(who: Player, delta: float) -> void:
+	printers.world.benches.hands.lean(who, delta)
+	printers.world.claw.hands.lean(who, delta)
 	_close = move_toward(_close, 1.0 if busy() else 0.0, delta * 2.6)
 	if _close > 0.0:
 		who.camera.fov *= lerpf(1.0, 0.64, smoothstep(0.0, 1.0, _close))
@@ -66,8 +72,10 @@ static func _knows(what: String, often: int) -> bool:
 func piece(h: Hands, p: Base.Piece) -> bool:
 	if p == null or h.player.swimming:
 		return false
+	# Others that are worked the same way: the lathe and the router (src/brass), the claw machine (src/claw).
+	if printers.world.benches.hands.piece(h, p) or printers.world.claw.hands.piece(h, p):
+		return true
 	if p.kind == PrintLooks.KIND:
-		h.prompt = PrintLooks.words(p)
 		return false
 	if not PrintWork.ours(p.kind) or h.player.held in ["brush", "bucket", "paper_roller"] or h.player.building() and h.builder.kind in ["power_cable", TidyData.LINE, FairyLights.KIND]:
 		return false

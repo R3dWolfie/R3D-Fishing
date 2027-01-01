@@ -143,7 +143,7 @@ func behind(p: Base.Piece) -> Vector3:
 
 
 func _near(p: Base.Piece, which: Callable) -> Array:
-	var out := PrintLink.printers(shop.world).filter(func(o: Base.Piece) -> bool: return o.pos.distance_to(p.pos) < AROUND and which.call(o))
+	var out := PrintLink.makers(shop.world).filter(func(o: Base.Piece) -> bool: return o.pos.distance_to(p.pos) < AROUND and which.call(o))
 	out.sort_custom(func(a: Base.Piece, b: Base.Piece) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
 	return out
 

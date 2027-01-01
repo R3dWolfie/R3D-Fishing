@@ -22,7 +22,7 @@ func people(h: Hands) -> bool:
 	var piece: Base.Piece = null
 	if h._piece_hit.get("collider") != null and h._piece_hit.collider.has_meta("piece"):
 		piece = shop.world.base.pieces.get(h._piece_hit.collider.get_meta("piece"))
-	if piece != null and piece.kind == PrintData.COUNTER:
+	if piece != null and piece.kind in [PrintData.COUNTER, ClawData.KIND]:
 		return false                         # with our eyes on the counter it's about the counter
 	var held := p.held_item if PrintData.is_one(p.held_item) else ""
 	var best := {}

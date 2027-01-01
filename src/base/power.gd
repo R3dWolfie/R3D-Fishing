@@ -75,6 +75,7 @@ static var KINDS := {
 	GrowShelf.KIND: GrowShelf.POWER,
 	PrintData.PRINTER: {"draw": 7.0, "rank": 2},      # by its level, see draw_of
 	CableData.HOUSE: CableData.POWER,                 # only what is left over: IslandCable.sell
+	ClawData.KIND: ClawData.POWER,
 }
 ## When the jars run low the last of them is for lamps, air and warmth: machines and
 ## music only get what is made right now. SeaPower.rank says who is what.
@@ -639,7 +640,7 @@ func _wants(p: Base.Piece, spec: Dictionary, grid: Grid) -> bool:
 	if p.kind == SeaPower.FISH:
 		return grid.open and p.data.get("power_on", true) and base.sea.somebody_swims(p.pos)
 	if spec.has("speed"):
-		return grid.open and not p.data.get("queue", []).is_empty()
+		return grid.open and (BrassWork.carving(p) if p.data.has("made") else not p.data.get("queue", []).is_empty())
 	if not grid.open or (spec.get("light", false) and (not grid.dark or p.data.get("neighbour_dark", false))) or not p.data.get("power_on", p.kind != "music_box"):
 		return false
 	if p.kind == GrowShelf.KIND and not GrowShelf.growing(p):

@@ -5,8 +5,9 @@ extends Node3D
 ## people on their way are here, one message for each step, with times on the shared clock like restaurant guests.
 ##
 ##   visits   id -> {id, shop, who, home, phase, plan, slip, asked, got, at, kind}
-##            kind: order (a new wish, or back for an old one), look (passing by), big (fetches a box)
-##            phase: rowing, walking (to the front or to where they wait), waiting, asking, looking, taking, holding, going, out
+##            kind: order (a new wish, or back for an old one), look (passing by), big (fetches a box), claw (came to
+##            play: then `shop` is the claw machine, see src/claw)
+##            phase: rowing, walking (to the front or to where they wait), waiting, asking, looking, taking, playing, holding, going, out
 
 const STEP := 0.25
 const ASK_FRAMES := 8
@@ -107,6 +108,8 @@ func tick(delta: float) -> void:
 		_mind_day(p)
 		_letters(p)
 		_invite(p, delta)
+	for p: Base.Piece in world.neighbours.rooms.kinds.get(ClawData.KIND, []):
+		up[p.id] = p
 	for id: int in _shops.keys():
 		if not up.has(id):
 			_shops.erase(id)
@@ -131,19 +134,20 @@ func _look(p: Base.Piece, s: Dictionary) -> void:
 	s.site = site
 	s.front = Vector3.INF
 	s.spots = []
+	var way := 1.0 if p.kind == PrintData.COUNTER else -1.0      # a claw machine has its front where you stand to put it down
 	for spot: Vector2 in [Vector2(-0.42, -0.86), Vector2(-0.15, -0.92), Vector2(-0.72, -0.92), Vector2(0.4, -0.92)]:
-		s.front = site.before(p, spot.y, spot.x)
+		s.front = site.before(p, spot.y * way + (0.10 if way < 0.0 else 0.0), spot.x * way)
 		if s.front.is_finite():
 			break
 	if not s.front.is_finite():
 		return
 	s["back"] = Vector3.INF                    # two steps back, where everybody sees what they got
 	for spot: Vector2 in [Vector2(-0.6, -1.75), Vector2(-0.2, -1.75), Vector2(-1.0, -1.6), Vector2(0.3, -1.6)]:
-		s.back = site.before(p, spot.y, spot.x)
+		s.back = site.before(p, spot.y * way, spot.x * way)
 		if s.back.is_finite():
 			break
 	for spot: Vector2 in [Vector2(-1.75, -1.9), Vector2(1.3, -1.9), Vector2(0.35, -2.7), Vector2(-1.1, -3.1), Vector2(2.3, -2.7), Vector2(-2.6, -2.8), Vector2(2.4, -1.2), Vector2(-2.6, -1.0), Vector2(0.8, -4.0), Vector2(-2.0, 1.2), Vector2(2.2, 1.4)]:
-		var at := site.before(p, spot.y, spot.x)
+		var at := site.before(p, spot.y * way, spot.x * way)
 		if at.is_finite() and s.spots.size() < PrintShopData.AT_ONCE_WALL and not world.neighbours.walk.route(s.front, at).is_empty():
 			s.spots.append(at)
 
@@ -169,7 +173,7 @@ func somebody_there(p: Base.Piece) -> bool:
 
 ## Why nobody comes, for whoever looks at the counter. Everybody's copy can tell. "" when it's fine.
 func quiet(p: Base.Piece) -> String:
-	if PrintLink.best(world) == 0 and PrintShopData.filled(p) == 0:
+	if not PrintLink.makes(world) and PrintShopData.filled(p) == 0:
 		return "Put a printer up, then people know what to ask for"
 	if p.data.get("no_way", false):
 		return "Nobody gets to the front of it. Leave them a way"
@@ -183,7 +187,12 @@ func most_here() -> int:
 
 
 func gap() -> float:
-	return float(PrintShopData.GAP[clampi(PrintLink.best(world), 1, 3)]) * (PrintShopData.GAP_WALL if Ideas.has(PrintShopData.WALL) else 1.0) * (1.25 if world.weather.is_raining() else 1.0)
+	return float(PrintShopData.GAP[clampi(PrintLink.best(world), 1, 3)]) * (PrintShopData.GAP_WALL if Ideas.has(PrintShopData.WALL) else 1.0) * (1.25 if world.weather.is_raining() else 1.0) * (1.0 if BrassData.able(world).is_empty() else PrintShopData.MADE_GAP)
+
+
+## How many are here for the counter. Who plays at the claw machine isn't in anybody's way.
+func _here_for(p: Base.Piece) -> int:
+	return visits.values().filter(func(v: Dictionary) -> bool: return v.shop == p.id).size()
 
 
 func _mind_day(p: Base.Piece) -> void:
@@ -206,21 +215,21 @@ func _invite(p: Base.Piece, delta: float) -> void:
 	if s.wait > 0.0:
 		return
 	s.wait = 1.5
-	var best := PrintLink.best(world)
-	if not open_now() or best == 0 and PrintShopData.filled(p) == 0 or not somebody_there(p):
+	var makes := PrintLink.makes(world)
+	if not open_now() or not makes and PrintShopData.filled(p) == 0 or not somebody_there(p):
 		return
 	var none := _ways(p).is_empty()
 	if none != bool(p.data.get("no_way", false)):
 		p.data["no_way"] = none
 		world.base._tell(p)
-	if none or visits.size() > most_here():      # one more than usual when something is ready for them
+	if none or _here_for(p) > most_here():      # one more than usual when something is ready for them
 		return
 	# A box that is full, and wishes from before that lie on the shelf now, come first.
 	if PrintShopData.big_full(p) and not visits.values().any(func(v: Dictionary) -> bool: return v.kind == "big"):
 		if _set_out(p, "big", PrintShopData.big(p).who, 0):
 			s.wait = 4.0
 			return
-	var full := visits.size() >= most_here()
+	var full := _here_for(p) >= most_here()
 	for slip: Dictionary in PrintShopData.slips(p):
 		if not _here(slip.id) and (PrintShopData.find(p, slip) >= 0 or not full and Clock.now > float(slip.back) or not full and Clock.now < float(slip.back) - PrintShopData.BACK.y * 2.0):
 			if _set_out(p, "order", slip.who, slip.id):
@@ -228,7 +237,7 @@ func _invite(p: Base.Piece, delta: float) -> void:
 				return
 	if full or s.get("next", 0.0) > Clock.now and s.next < Clock.now + 200.0:
 		return
-	var wishes: bool = best > 0 and PrintShopData.slips(p).size() + visits.values().filter(func(v: Dictionary) -> bool: return v.kind == "order" and int(v.slip) == 0).size() < PrintShopData.most_slips()
+	var wishes: bool = makes and PrintShopData.slips(p).size() + visits.values().filter(func(v: Dictionary) -> bool: return v.kind == "order" and int(v.slip) == 0).size() < PrintShopData.most_slips()
 	var spare := not _spare(p).is_empty()
 	var kind := "order" if _rng.randf() < PrintShopData.ORDERS else "look"
 	if kind == "look" and not spare:
@@ -338,6 +347,18 @@ func _set_out(p: Base.Piece, kind: String, who: String, slip: int, home := 0) ->
 	return true
 
 
+## Somebody who is already ashore, a guest on the way out of the restaurant: from here on they're one of ours.
+func take_over(who: String, way: Dictionary, at: Vector3, p: Base.Piece, kind: String) -> bool:
+	_serial += 1
+	var v := {"id": _serial, "shop": p.id, "who": who, "home": 0, "phase": "", "plan": NeighbourPose.still(at, NeighbourPose.WAIT), "way": way, "slip": 0, "asked": false, "back": false, "got": "", "at": 0.0, "kind": kind,
+		"t": 0.0, "wait": 0.0, "front": false, "spot": -1, "layout": world.neighbours._layout, "boat": 0}
+	visits[v.id] = v
+	if not _walk_up(v, p, at):
+		visits.erase(v.id)
+		return false
+	return true
+
+
 ## A free place to tie up, best one that no guest of an open restaurant near by would use. Of those the restaurant
 ## keeps two, as long as it has seats for more guests.
 func _pick_way(p: Base.Piece) -> Dictionary:
@@ -404,7 +425,7 @@ func slip_of(v: Dictionary) -> Dictionary:
 
 
 func _front_free(p: Base.Piece) -> bool:
-	return not visits.values().any(func(v: Dictionary) -> bool: return v.shop == p.id and v.front)
+	return world.claw.front_free(p) and not visits.values().any(func(v: Dictionary) -> bool: return v.shop == p.id and v.front)
 
 
 ## Do they have something to do at the counter right now?
@@ -504,6 +525,8 @@ func _step(v: Dictionary, p: Base.Piece, delta: float) -> void:
 		"taking":
 			if v.t > 1.1:
 				_take(v, p, at)
+		"playing":
+			world.claw.step(v, p, at)
 		"holding":
 			if v.t > 5.2:
 				_leave(v, at)
@@ -523,6 +546,8 @@ func _arrived(v: Dictionary, p: Base.Piece) -> void:
 		"look":
 			_says.rpc(v.id, PrintShopData.pick(PrintWords.LOOKING, v.id))
 			_go(v, "looking")
+		"claw":
+			world.claw.arrived(v, p)
 		_:
 			if v.asked:
 				_says.rpc(v.id, PrintShopData.pick(PrintWords.THERE, v.id))
@@ -548,12 +573,13 @@ func _ask_for(v: Dictionary, p: Base.Piece) -> void:
 ## What they'd like: only what a printer in this world can make, in colours of flowers that can be had.
 func wish(p: Base.Piece, who: String) -> Dictionary:
 	var best := PrintLink.best(world)
-	if best == 0:
+	var made := BrassData.able(world)
+	if best == 0 and made.is_empty():
 		return {}
 	var n := int(p.data.get("asked", 0)) + 1
 	p.data["asked"] = n
 	var weights: Array[float] = []
-	var able: Array = PrintData.MODELS.keys().filter(func(m: String) -> bool: return int(PrintData.MODELS[m].big) <= int(PrintData.LEVELS[best].most))
+	var able: Array = PrintData.MODELS.keys().filter(func(m: String) -> bool: return best > 0 and int(PrintData.MODELS[m].big) <= int(PrintData.LEVELS[best].most))
 	var sum := 0.0
 	for m: String in able:
 		var w: float = PrintShopData.LIKES[int(PrintData.MODELS[m].big)]
@@ -561,6 +587,14 @@ func wish(p: Base.Piece, who: String) -> Dictionary:
 			w *= 0.25 if s.model == m else 1.0
 		weights.append(w)
 		sum += w
+	var each := PrintShopData.MADE_LIKES * sum if sum > 0.0 else 1.0
+	for m: String in made:                       # things of wood and brass are a part of what people think of
+		var w := each
+		for s: Dictionary in PrintShopData.slips(p):
+			w *= 0.25 if s.model == m else 1.0
+		weights.append(w)
+		sum += w
+	able.append_array(made)
 	var model: String = able[-1]
 	var roll := _rng.randf() * sum
 	for i in able.size():
@@ -568,7 +602,13 @@ func wish(p: Base.Piece, who: String) -> Dictionary:
 		if roll <= 0.0:
 			model = able[i]
 			break
-	return {"id": n, "who": who, "model": model, "colors": _colors(best, n), "day": Clock.day(), "back": 0.0}
+	return {"id": n, "who": who, "model": model, "colors": _made_colors(model, n) if BrassData.THINGS.has(model) else _colors(best, n), "day": Clock.day(), "back": 0.0}
+
+
+## Brass stays brass, wood is often as it is.
+func _made_colors(model: String, n: int) -> Array:
+	var able := flowers(n)
+	return [PrintData.PLAIN] if BrassData.metal(model) or _rng.randf() < 0.4 else [able[_rng.randi() % able.size()]]
 
 
 func _colors(best: int, n: int) -> Array:
@@ -795,7 +835,8 @@ func _pay_out() -> void:
 
 func _letters(p: Base.Piece) -> void:
 	var best := PrintLink.best(world)
-	if best < 2 or not PrintShopData.big(p).is_empty() or not open_now() or not world.cafe.rider_near(p.pos, PrintShopData.NEAR):
+	var made := BrassData.able(world)
+	if best < 2 and made.is_empty() or not PrintShopData.big(p).is_empty() or not open_now() or not world.cafe.rider_near(p.pos, PrintShopData.NEAR):
 		return
 	var today := Clock.now / Clock.DAY
 	if not p.data.has("big_at") or float(p.data.big_at) > today + PrintShopData.BIG_GAP.y + 0.5:
@@ -803,12 +844,12 @@ func _letters(p: Base.Piece) -> void:
 		return
 	if today < float(p.data.big_at):
 		return
-	var able: Array = range(PrintWords.BIG.size()).filter(func(i: int) -> bool: return int(PrintWords.BIG[i].from) <= best and i != int(p.data.get("big_last", -1)))
+	var able: Array = range(PrintWords.letters().size()).filter(func(i: int) -> bool: return (int(PrintWords.letters()[i].from) <= best if not PrintWords.letters()[i].has("at") else PrintWords.letters()[i].model in made) and i != int(p.data.get("big_last", -1)))
 	write_big(p, able[_rng.randi() % able.size()])
 
 
 func write_big(p: Base.Piece, i: int) -> void:
-	var row: Dictionary = PrintWords.BIG[i]
+	var row: Dictionary = PrintWords.letters()[i]
 	p.data["big_last"] = i
 	p.data["big"] = {"id": i + 1, "line": i, "who": _somebody(p, _shop(p)), "model": row.model, "colors": row.colors.duplicate(), "n": row.n, "got": [], "day": Clock.day()}
 	if String(p.data.big.who).is_empty():
@@ -825,6 +866,8 @@ func _by(who: Player, at: Vector3, reach := PrintShopData.REACH) -> bool:
 
 ## The kitchen's receipts ask here for our lanes: is the player close enough?
 func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
+	if lane == ClawData.LANE:
+		return world.claw.near(peer, p)
 	var who: Player = world.players.get(peer)
 	if who == null or p == null or p.kind != PrintData.COUNTER or who.sitting or who.frozen or who.asleep or who.swimming:
 		return false
@@ -836,10 +879,12 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String, spot: int, reply: Dictionary) -> String:
 	var key := Cafe.key_of(peer)
 	if key.is_empty() or not PrintData.is_one(item):
-		return "Only printed things go here"
+		return "Only prints and things made by hand go here"
 	PrintLooks.learn(item)
 	if action == "serve" and world.players[peer].held_item != item:
 		return "Hold it in your paws"
+	if lane == ClawData.LANE:
+		return world.claw.put(peer, p, action, item, reply)
 	if action != "serve" and (action != "take" or lane != "pr_shelf"):
 		return "Try the shelf"
 	if not p.data.has("owner"):
@@ -877,7 +922,7 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 ## Host: a finished print on the shelf. by: whose it is.
 func put(p: Base.Piece, item: String, by: String, spot := -1) -> String:
 	if not PrintData.is_one(item):
-		return "Only printed things go on the shelf"
+		return "Only prints and things made by hand go on the shelf"
 	var list := PrintShopData.shelf(p)
 	var at := spot if spot >= 0 and spot < list.size() and list[spot].is_empty() else PrintShopData.free_place(p)
 	if at < 0:

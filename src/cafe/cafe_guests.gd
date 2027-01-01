@@ -866,6 +866,9 @@ func _leave(v: Dictionary, at: Vector3) -> void:
 	if int(v.home) > 0:
 		_drop(v)
 		return
+	if cafe.world.claw.calls(v, at):               # one go at the claw machine on the way out: src/claw
+		_drop(v)
+		return
 	if v.phase == "aboard":
 		_go(v, "homeward")
 		return
