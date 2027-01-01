@@ -250,7 +250,7 @@ static func chest_words(p: Base.Piece) -> String:
 		return "  ·  empty"
 	known.sort_custom(func(a: String, b: String) -> bool: return int(items[a]) > int(items[b]) or int(items[a]) == int(items[b]) and a < b)
 	var names: Array = known.slice(0, 2).map(func(item: String) -> String: return Items.name_of(item).to_lower())
-	return "  ·  %d/%d: %s%s" % [Save.slots_used(items), Base.CHEST_SLOTS, ", ".join(names), " and more" if known.size() > 2 else ""]
+	return "  ·  %d/%d: %s%s" % [Save.slots_used(items), Base.room_in(p), ", ".join(names), " and more" if known.size() > 2 else ""]
 
 
 ## The part of a list that passes a test on its names.
@@ -277,7 +277,7 @@ static func chest_put(base: Base, p: Base.Piece, who: Player, peer: int, with: D
 	var why := ""
 	if not Base.is_store(p.kind):
 		why = "That doesn't hold things"
-	elif not Shipyard._good_items(paid, Base.CHEST_SLOTS):
+	elif not Shipyard._good_items(paid, Base.room_in(p)):
 		why = "That can't go in a chest"
 	elif p.kind == DeliveryData.CRATE and not DeliveryData.refuses(paid).is_empty():
 		why = DeliveryData.refuses(paid)
@@ -287,11 +287,11 @@ static func chest_put(base: Base, p: Base.Piece, who: Player, peer: int, with: D
 		why = "One thing at a time"
 	if why.is_empty():
 		var items: Dictionary = p.data.get("items", {})
-		var after := Base.store_put(items, paid, Base.CHEST_SLOTS)
+		var after := Base.store_put(items, paid, Base.room_in(p))
 		if after.is_empty():
 			why = "The chest is full"
 		else:
-			var layout := lay_out(items, p.data.get("slots", []), Base.CHEST_SLOTS)
+			var layout := lay_out(items, p.data.get("slots", []), Base.room_in(p))
 			var at: Variant = with.get("at")
 			if at is int and paid.size() == 1:
 				layout = kept_for(layout, at, paid.keys()[0])
@@ -310,7 +310,7 @@ static func chest_get(base: Base, p: Base.Piece, who: Player, peer: int, with: D
 		base._refund.rpc_id(peer, {}, "Come closer to the chest" if not near(who, p) else "One thing at a time")
 		return
 	var items: Dictionary = p.data.get_or_add("items", {})
-	var layout := lay_out(items, p.data.get("slots", []), Base.CHEST_SLOTS)
+	var layout := lay_out(items, p.data.get("slots", []), Base.room_in(p))
 	var from: Variant = with.get("from")
 	if from is int and from >= 0 and from < layout.size() and want.size() == 1 and layout[from] == want.keys()[0]:
 		layout[from] = ""           # the stack taken leaves its own place empty
@@ -335,7 +335,7 @@ static func arrange_chest(base: Base, p: Base.Piece, who: Player, peer: int, wit
 ## Keeps a chest's places in step with what's inside after something went in or out.
 static func settle_chest(p: Base.Piece, layout: Variant = null) -> void:
 	var items: Dictionary = p.data.get("items", {})
-	p.data["slots"] = trimmed(lay_out(items, p.data.get("slots", []) if layout == null else layout, Base.CHEST_SLOTS))
+	p.data["slots"] = trimmed(lay_out(items, p.data.get("slots", []) if layout == null else layout, Base.room_in(p)))
 
 
 static func near(who: Player, p: Base.Piece) -> bool:

@@ -221,6 +221,7 @@ static func _static_init() -> void:
 	CrumpetData.install(LIST)
 	ScoopData.install(LIST)                  # juice and cones from the beach counter: src/scoop
 	ElectricFood.install(LIST, CROPS, SEED_PRICES)      # coffee, cups and waffles: src/electric
+	LivelyData.install(LIST)                 # a bag of popcorn: src/lively
 	SnowThings.install(LIST)                 # a tray for the hill: src/snow
 	for id: String in Baits.LIST:
 		var spec: Array = Baits.LIST[id]
@@ -401,6 +402,10 @@ static func _build(id: String) -> ArrayMesh:
 	if Honey.jar(k, id) or BeeWear.item(k, id) or Larder.shape(k, id) or FindLooks.item(k, id):
 		return k.commit()
 	if CafeLooks.item(k, id) or CrumpetModel.item(k, id):
+		return k.commit()
+	if id == LivelyData.BAG:
+		PopcornLooks.bag(k)
+		k.soften()
 		return k.commit()
 	if SmoresLooks.item(k, id) or BakeLooks.item(k, id):
 		return k.commit()

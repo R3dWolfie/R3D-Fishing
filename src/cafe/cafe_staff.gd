@@ -70,7 +70,7 @@ func _duty(id: int, job: String) -> Array:
 
 ## Can the place look after guests with nobody around?
 func can_run(id: int, s: CafeSite) -> bool:
-	if _duty(id, "serve").is_empty() and not cafe.belt.serves(s):
+	if _duty(id, "serve").is_empty() and not cafe.belt.serves(s) and not cafe.lively.train.serves(s):
 		return false
 	if not _duty(id, "cook").is_empty():
 		return true
@@ -383,8 +383,12 @@ func _drop_task(c: Dictionary) -> void:
 	if c.has("plate") and s != null and s.counter != null:
 		var row: Dictionary = c.plate
 		CafePass.put(s.counter, row.item, -1, row.by, CafePeople.name_of(c.who))
+		if c.has("more"):
+			CafePass.put(s.counter, c.more.plate.item, -1, c.more.plate.by, CafePeople.name_of(c.who))
 		cafe.world.base._tell(s.counter)
 	c.erase("plate")
+	c.erase("more")
+	c.erase("pile")
 	if not c.task.is_empty():
 		_food_back(c)
 	c.task = {}
@@ -462,6 +466,9 @@ func _wanted_plate(id: int, s: CafeSite, c: Dictionary) -> Dictionary:
 	for other: Dictionary in crew.values():
 		if other.home != c.home and int(other.visit) > 0 and other.job == "serve":
 			spoken[other.visit] = true
+			spoken[other.get("more", {}).get("visit", 0)] = true
+	if c.has("plate"):
+		spoken[c.visit] = true               # they carry that one already
 	var best := {}
 	var rung := Clock.now - float(cafe.places[id].get("rung", -100.0))
 	var polite := cafe.rider_near(s.counter.pos, 5.0) and not (rung >= 0.0 and rung < 15.0)
@@ -475,6 +482,9 @@ func _wanted_plate(id: int, s: CafeSite, c: Dictionary) -> Dictionary:
 func _serve(c: Dictionary, s: CafeSite) -> void:
 	if ElectricStaff.pours(self, c, s):
 		return
+	if String(c.step) in Washer.STEPS:
+		_clear(c, s)
+		return
 	var guest_side := s.before(s.counter, -1.12)
 	if not guest_side.is_finite():
 		guest_side = s.beside(s.counter, _at(c))
@@ -482,7 +492,9 @@ func _serve(c: Dictionary, s: CafeSite) -> void:
 		"":
 			var v := _wanted_plate(c.place, s, c)
 			if v.is_empty():
-				if not ElectricStaff.brews(self, c, s):
+				if cafe.lively.washer.helps(c):
+					_clear(c, s)
+				elif not ElectricStaff.brews(self, c, s):
 					_idle(c, guest_side, guest_side - s.counter.pos)
 			elif _walk(c, guest_side, s.counter.pos - guest_side):
 				c.visit = v.id
@@ -498,7 +510,8 @@ func _serve(c: Dictionary, s: CafeSite) -> void:
 				return
 			c.plate = CafePass.take(s.counter, CafePass.hot(s.counter)[at].item, at)
 			cafe.world.base._tell(s.counter)
-			_set_act(c, "carry", [c.plate.item])
+			_one_more(c, s)
+			_set_act(c, "carry", [c.plate.item] + ([c.more.plate.item] if c.has("more") else []))
 			if not _go_beside(c, s, row):
 				c.get_or_add("no_way", {})[c.visit] = true      # that one is for you
 				_drop_task(c)
@@ -517,6 +530,18 @@ func _serve(c: Dictionary, s: CafeSite) -> void:
 			c.erase("plate")
 			cafe.guests.serve(v, plate.item, plate.by, "staff:%d" % c.home, plate.trim)
 			_practice(cafe.places[c.place].staff[c.home])
+			if c.has("more"):                 # and on to the next with the second plate
+				c.plate = c.more.plate
+				c.visit = c.more.visit
+				c.erase("more")
+				var next: Dictionary = cafe.visits.get(c.visit, {})
+				_set_act(c, "carry", [c.plate.item])
+				if next.is_empty() or not _go_beside(c, s, s.place(next.key)):
+					_walk(c, guest_side, s.counter.pos - guest_side)
+					_next(c, "return")
+				else:
+					_next(c, "bring")
+				return
 			_set_act(c, "", [])
 			c.visit = 0
 			_next(c, "")
@@ -524,6 +549,20 @@ func _serve(c: Dictionary, s: CafeSite) -> void:
 			if _there(c):
 				_drop_task(c)
 				_set_act(c, "", [])
+
+
+## With a clean plate out of a dishwasher they take a second dish along, for somebody else who waits.
+func _one_more(c: Dictionary, s: CafeSite) -> void:
+	if cafe.lively.washer.spare(c.place) <= 0:
+		return
+	var v := _wanted_plate(c.place, s, c)
+	if v.is_empty() or s.place(v.key).is_empty():
+		return
+	var at := CafePass.find(s.counter, v.dish)
+	if at < 0 or not cafe.lively.washer.spend(c.place):
+		return
+	c["more"] = {"visit": v.id, "plate": CafePass.take(s.counter, CafePass.hot(s.counter)[at].item, at)}
+	cafe.world.base._tell(s.counter)
 
 
 # ------------------------------------------------------------------ with a cloth
@@ -560,10 +599,18 @@ func _clear(c: Dictionary, s: CafeSite) -> void:
 			if not plates.is_empty():
 				_practice(cafe.places[c.place].staff[c.home])
 				cafe._wipe.rpc(c.task.at)
+			if cafe.lively.washer.after_table(c, s, plates.size()):
+				return
 			c.task = {}
+			if c.job != "clear":              # whoever serves only had to bring them to the dishwasher
+				_set_act(c, "", [])
+				_next(c, "")
+				return
 			_set_act(c, "carry", plates)
 			_walk(c, sink, s.counter.pos - sink)
 			_next(c, "wash")
+		"to_washer":
+			cafe.lively.washer.arrives(c)
 		"wash":
 			if not _there(c):
 				c.t = 0.0
@@ -719,7 +766,7 @@ func _food_back(c: Dictionary) -> void:
 		return
 	for row: Dictionary in c.task.food:
 		for chest: Base.Piece in cafe.world.base.chests_near(stove.pos):
-			var after := Base.store_put(chest.data.get("items", {}), {row.item: 1}, Base.CHEST_SLOTS)
+			var after := Base.store_put(chest.data.get("items", {}), {row.item: 1}, Base.room_in(chest))
 			if not after.is_empty():
 				chest.data["items"] = after
 				cafe.world.base._tell(chest)

@@ -101,10 +101,10 @@ static func larder(s: CafeSite, item := "", n := 1) -> Base.Piece:
 	var most := -1
 	for p: Base.Piece in stores(s):
 		var items: Dictionary = p.data.get("items", {})
-		if not item.is_empty() and Base.store_put(items, {item: n}, Base.CHEST_SLOTS).is_empty():
+		if not item.is_empty() and Base.store_put(items, {item: n}, Base.room_in(p)).is_empty():
 			continue
 		var sign := str(p.data.get("wants", ""))
-		var score := 8 if p.kind == CafeData.ICEBOX else (6 if sign == item and not item.is_empty() else (4 if items.has(item) else (0 if not sign.is_empty() else 2)))
+		var score := 8 if BigFridge.is_icebox(p.kind) else (6 if sign == item and not item.is_empty() else (4 if items.has(item) else (0 if not sign.is_empty() else 2)))
 		if score > most:
 			most = score
 			best = p
@@ -116,9 +116,9 @@ static func fish_box(s: CafeSite, item := "") -> Base.Piece:
 	var best: Base.Piece
 	for p: Base.Piece in stores(s):
 		var items: Dictionary = p.data.get("items", {})
-		var home: bool = p.kind == CafeData.ICEBOX or str(p.data.get("wants", "")).begins_with("chopped_") or items.keys().any(func(id: String) -> bool: return String(Items.LIST.get(id, {}).get("ingredient", "")).begins_with("catch:"))
-		if not home or not item.is_empty() and Base.store_put(items, {item: 1}, Base.CHEST_SLOTS).is_empty():
+		var home: bool = BigFridge.is_icebox(p.kind) or str(p.data.get("wants", "")).begins_with("chopped_") or items.keys().any(func(id: String) -> bool: return String(Items.LIST.get(id, {}).get("ingredient", "")).begins_with("catch:"))
+		if not home or not item.is_empty() and Base.store_put(items, {item: 1}, Base.room_in(p)).is_empty():
 			continue
-		if best == null or p.kind == CafeData.ICEBOX and best.kind != CafeData.ICEBOX:
+		if best == null or BigFridge.is_icebox(p.kind) and not BigFridge.is_icebox(best.kind):
 			best = p
 	return best

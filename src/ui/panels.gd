@@ -42,7 +42,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	Save.changed.connect(func() -> void:
-		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, Blueprint.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND]:
+		if kind not in ["companion", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, Blueprint.KIND, "write_letter", "read_letter", "drawing", OwnPlantPage.KIND, CompanyPage.KIND, NeonPage.KIND]:
 			_stale = true)
 	world.isles.changed.connect(func() -> void:
 		if kind in ["letters", "map"]:
@@ -58,7 +58,7 @@ func _ready() -> void:
 			_idea_notice = line
 			_tell(line))
 	world.base.piece_changed.connect(func(which: int) -> void:
-		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CompanyPage.KIND, PrintPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
+		if (which == id and kind not in ["sign", "animal_name", "cafe_name", "cafe_dish", CafePlan.KIND, CompanyPage.KIND, PrintPage.KIND, NeonPage.KIND]) or kind in ["workbench", "pack", "build", "station"] and _near_me(which):
 			_stale = true
 		if which == id and not world.base.pieces.has(id) and kind not in ["", "basket", "boat_chest"]:
 			close())
@@ -248,6 +248,7 @@ func _show() -> void:
 		OwnPage.KIND: OwnPage.fill(self)
 		HiredPage.KIND: HiredPage.fill(self)
 		PrintShopPage.KIND, PrintShopPage.HELP: PrintShopPage.fill(self)
+		NeonPage.KIND: NeonPage.fill(self)                  # a neon sign: src/lively
 		CompanyPage.KIND: CompanyPage.fill(self)            # a company's name and label: src/trade
 		PrintPage.KIND: PrintPage.fill(self)                # what to print: src/printing
 		OwnPlantPage.KIND: OwnPlantPage.fill(self)
@@ -753,7 +754,7 @@ func _chest(col: VBoxContainer) -> void:
 	if kind == "chest" and world.base.pieces.has(id) and world.base.pieces[id].kind == DeliveryData.CRATE:
 		_delivery(col, world.base.pieces[id])
 		return
-	var ice: bool = kind == "chest" and world.base.pieces.has(id) and world.base.pieces[id].kind == CafeData.ICEBOX
+	var ice: bool = kind == "chest" and world.base.pieces.has(id) and BigFridge.is_icebox(world.base.pieces[id].kind)
 	var all := UiKit.button("Put in all you can cook with" if ice else "Put in everything but food")
 	all.pressed.connect(func() -> void:
 		var put := {}

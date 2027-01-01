@@ -103,6 +103,8 @@ static var PORTS := {
 	"chest": Vector3(0, 1.88, 0),          # over the opening, high enough for a shell to rest over the sign
 	"parts_shelf": Vector3(0.56, 2.42, -0.12),
 	"cafe_icebox": Vector3(0, 2.32, 0),
+	"big_fridge": Vector3(0, 2.62, 0.10),
+	"popcorn_cart": Vector3(0.62, 2.45, -0.34),
 	"delivery_crate": Vector3(-0.05, 2.05, 0),
 	"goods_pot": Vector3(0.70, 1.75, -0.22),       # src/trade
 	"goods_barrel": Vector3(0, 1.80, 0),
@@ -115,6 +117,8 @@ static var FEET := {CRAB: 0.0, MOLE: 0.02, CRADLE: 1.33, "parts_shelf": 1.80, "t
 static var POLES := {
 	"chest": [Vector3(0.67, 0, -0.05), Vector3(-0.67, 0, -0.05), Vector3(0, 0, -0.68), Vector3(0.47, 0, 0.47)],
 	"delivery_crate": [Vector3(-0.96, 0, 0), Vector3(0, 0, -0.76), Vector3(0.98, 0, 0), Vector3(0.6, 0, 0.72)],
+	"big_fridge": [Vector3(0.78, 0, -0.05), Vector3(-0.78, 0, -0.05), Vector3(0, 0, -0.80), Vector3(0.78, 0, 0.60)],
+	"popcorn_cart": [Vector3(0.74, 0, -0.34), Vector3(0.10, 0, -0.62), Vector3(-0.74, 0, -0.34), Vector3(0.10, 0, -0.62)],
 	"cafe_icebox": [Vector3(0.76, 0, -0.05), Vector3(-0.76, 0, -0.05), Vector3(0, 0, -0.78), Vector3(0.54, 0, 0.56)],
 	BARREL: [Vector3(0.74, 0, 0), Vector3(-0.74, 0, 0), Vector3(0, 0, -0.74), Vector3(0, 0, 0.74)],
 	"goods_barrel": [Vector3(0.74, 0, 0), Vector3(-0.74, 0, 0), Vector3(0, 0, -0.74), Vector3(0, 0, 0.74)],

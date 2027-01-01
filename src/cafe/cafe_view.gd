@@ -603,12 +603,12 @@ func _dress_worker(root: Node3D, crew: Dictionary) -> void:
 	root.position = Vector3(0, 0.62, -0.46)
 	root.rotation = Vector3.ZERO
 	var carry: Array = crew.carry
-	match String(crew.job):
+	match "clear" if carry.has("empty") or crew.act == "wipe" else String(crew.job):
 		"serve":
 			_drawn(root, CafeLooks.tray()).scale = Vector3.ONE * 0.52
 			for i in carry.size():
 				var plate := Node3D.new()
-				plate.position = Vector3(0, -0.012, 0)
+				plate.position = Vector3(0.10 * (2 * i - carry.size() + 1), -0.012, 0)
 				plate.scale = Vector3.ONE * 0.92
 				root.add_child(plate)
 				_set_plate(plate, carry[i], "")
@@ -935,7 +935,7 @@ func _menus_and_cards(eye: Vector3) -> void:
 		var table: Base.Piece = tables[id][0]
 		var top := Vector3(table.pos.x, Base.top_of(table) + 0.012, table.pos.z)
 		# A vase or a candle in the middle of the table stays there, the menu makes room.
-		if (_small_near(top) if id > 0 else afloat.small_near(tables[id][1], top)) or Pieces.LIST[table.kind].has("seat") or CafeBelt.is_one(table):
+		if (_small_near(top) if id > 0 else afloat.small_near(tables[id][1], top)) or Pieces.LIST[table.kind].has("seat") or CafeBelt.is_one(table) or table.kind in LivelyData.RAILS:
 			if _menus.has(id):
 				_menus[id].queue_free()
 				_menus.erase(id)
@@ -1056,7 +1056,7 @@ func card_stove(visit: int) -> Base.Piece:
 
 func tray_seen(peer: int, list: Array) -> void:
 	var clean: Array = []
-	for item: Variant in list.slice(0, 3):
+	for item: Variant in list.slice(0, CafeHands.TRAY_MOST):
 		if item is String and item.length() <= 64 and Present.known(item):
 			clean.append(item)
 	trays[peer] = clean
@@ -1088,7 +1088,7 @@ func _trays() -> void:
 			_clear(row.root)
 			for i in list.size():
 				var plate := Node3D.new()
-				plate.position = Vector3([0.0, -0.24, 0.24][i] if list.size() != 2 else (-0.21 if i == 0 else 0.21), -0.035, 0.0 if list.size() == 1 else [0.12, -0.10, -0.10][i])
+				plate.position = Vector3([0.0, -0.24, 0.24][i] if list.size() != 2 else (-0.21 if i == 0 else 0.21), -0.035, 0.0 if list.size() == 1 else [0.12, -0.10, -0.10][i]) if list.size() < 4 else Vector3(0.20 * (2 * (i % 2) - 1), -0.035, 0.15 * (2 * (i / 2) - 1))
 				plate.scale = Vector3.ONE * 0.98
 				row.root.add_child(plate)
 				_set_plate(plate, list[i], "")

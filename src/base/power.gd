@@ -50,6 +50,8 @@ static var KINDS := {
 	"spark_mill": SparkMill.POWER,
 	ElectricData.STOVE: ElectricData.POWER.electric_stove, ElectricData.FRYER: ElectricData.POWER.fryer,
 	ElectricData.COFFEE: ElectricData.POWER.coffee_machine, ElectricData.IRON: ElectricData.POWER.waffle_iron,
+	LivelyData.STATION: LivelyData.POWER.train_station, LivelyData.POPCORN: LivelyData.POWER.popcorn_cart, LivelyData.NEON: LivelyData.POWER.neon_sign,
+	LivelyData.JUKEBOX: LivelyData.POWER.jukebox, LivelyData.WASHER: LivelyData.POWER.dishwasher, LivelyData.FRIDGE: LivelyData.POWER.big_fridge,
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
 	TidyData.CRAB: TidyData.POWER, TidyData.SNAIL: TidyData.POWER, TidyData.MOLE: TidyData.POWER,
 	HazelDock.KIND: HazelDock.POWER,

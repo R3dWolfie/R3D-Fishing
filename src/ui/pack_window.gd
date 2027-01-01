@@ -274,7 +274,7 @@ func store_items() -> Dictionary:
 
 func store_room() -> int:
 	var ship := _ship()
-	return ship.slots() - ship.cargo_reserved if ship != null else Base.CHEST_SLOTS
+	return ship.slots() - ship.cargo_reserved if ship != null else Base.room_in(panels.world.base.pieces.get(panels.id) if panels.kind == "chest" else null)
 
 
 ## Only chests in the base remember an order; boats keep theirs tidied.

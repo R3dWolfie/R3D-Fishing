@@ -591,10 +591,10 @@ func _put_load(p: Base.Piece) -> bool:
 	for item: String in row.load.keys():
 		var n := int(row.load[item])
 		var put := n
-		var after := Base.store_put(items, {item: put}, Base.CHEST_SLOTS)
+		var after := Base.store_put(items, {item: put}, Base.room_in(p))
 		while after.is_empty() and put > 1:
 			put -= 1
-			after = Base.store_put(items, {item: put}, Base.CHEST_SLOTS)
+			after = Base.store_put(items, {item: put}, Base.room_in(p))
 		if after.is_empty():
 			continue
 		items = after

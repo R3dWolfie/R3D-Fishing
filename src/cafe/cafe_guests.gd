@@ -31,7 +31,7 @@ func reset() -> void:
 
 func public(v: Dictionary) -> Dictionary:
 	var out := {}
-	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh", "party", "hat", "asks", "treat", "on", "drink", "cup"]:
+	for key: String in ["id", "place", "who", "home", "boat", "seat_no", "phase", "plan", "key", "dish", "plate", "trim", "plate_at", "hearts", "mood", "cook", "asked", "fresh", "party", "hat", "asks", "treat", "on", "drink", "cup", "corn"]:
 		if v.has(key):
 			out[key] = v[key]
 	return out
@@ -64,7 +64,7 @@ func _go(v: Dictionary, phase: String, plan := {}) -> void:
 func head_of(v: Dictionary) -> Vector3:
 	var pose := NeighbourPose.read(v.plan)
 	var at: Vector3 = v.plan.rest if v.plan.has("rest") and not pose.moving else pose.at
-	at += Vector3.UP * 0.95
+	at += Vector3.UP * 0.95 + cafe.lively.jukebox.shift(v.id)
 	return cafe.out(v.place, at) if v.plan.has("on") else at
 
 
@@ -182,7 +182,7 @@ func _invite(id: int, delta: float) -> void:
 		return
 	if why.is_empty() and _here(id) < cafe.at_once(id, s) and cafe.visits.size() < CafeData.WORLD_MOST:
 		if _set_out(id, rec, s):
-			rec.wait = gap(rec, cafe.afloat.region(id)) * _rng.randf_range(0.8, 1.2) * cafe.staff.call_in(id) * Tower.pull(cafe.world.base, s.out(s.sign_piece.pos))
+			rec.wait = gap(rec, cafe.afloat.region(id)) * _rng.randf_range(0.8, 1.2) * cafe.staff.call_in(id) * Tower.pull(cafe.world.base, s.out(s.sign_piece.pos)) * cafe.lively.pull(s)
 			if not cafe.rider_near(s.out(s.sign_piece.pos), 60.0):
 				rec.wait *= AWAY            # they come for the food, and to see you
 		elif not s is CafeDeck and not _free_places(id, s).is_empty():
@@ -256,6 +256,7 @@ func _score(row: Dictionary, who: String, friends: Dictionary) -> float:
 		n += 0.5
 	if near.has("up"):
 		n += 0.7
+	n += cafe.lively.train.draws(row)
 	if like == "company" and friends.has(row.table):
 		n += 1.6
 	elif like == "quiet" and friends.has(row.table):
@@ -580,7 +581,7 @@ func _step(v: Dictionary, delta: float) -> void:
 				v.wait = float(v.wait) + delta
 			var mood := 0
 			for limit: float in PATIENT:
-				mood += int(v.wait > limit)
+				mood += int(v.wait > limit * cafe.lively.patience(v))
 			if cafe.afloat.first_evening(v):
 				mood = mini(mood, 1)
 			if mood >= 3:
@@ -736,7 +737,7 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 			asked[other.dish] = int(asked.get(other.dish, 0)) + 1
 	var weights: Array[float] = []
 	var sum := 0.0
-	var menu := cafe.belt.lines(v, rec.menu)     # at a nutshell belt also what floats by
+	var menu := cafe.lively.train.lines(v, cafe.belt.lines(v, rec.menu))     # at a nutshell belt also what floats by
 	for line: Dictionary in menu:
 		var w := 1.0
 		for tag: String in taste.tags:
@@ -746,7 +747,7 @@ func _order(v: Dictionary, s: CafeSite) -> void:
 		w += 1.0 * float(CafeMenu.wanted(line.dish, cafe.world)) + 0.5 * float(CafeMenu.in_season(line.dish))
 		w += cafe.caught.pull(line.dish)
 		w *= cafe.regulars.pull(v, line.dish)
-		w *= [1.35, 1.0, 0.7][int(line.price)] * OwnDish.pull(line.dish) * cafe.belt.tempts(v, line.dish) * ElectricCafe.pull(line.dish)
+		w *= [1.35, 1.0, 0.7][int(line.price)] * OwnDish.pull(line.dish) * cafe.belt.tempts(v, line.dish) * cafe.lively.train.tempts(v, line.dish) * ElectricCafe.pull(line.dish)
 		# They look at what's on the pass, so cooking ahead is never for nothing.
 		if CafePass.count(s.counter, line.dish) > int(asked.get(line.dish, 0)):
 			w *= 2.6
@@ -802,7 +803,7 @@ func _hearts(v: Dictionary, s: CafeSite) -> int:
 	if v.dish == Cafe.special(rec) or CafeMenu.wanted(v.dish, cafe.world):
 		n += 0.3
 	n = OwnDish.hearts(v.dish, n)            # somebody's own mix: how well it goes together
-	n += cafe.regulars.hearts(v) + ElectricCafe.hearts(v)
+	n += cafe.regulars.hearts(v) + ElectricCafe.hearts(v) + cafe.lively.hearts(v)
 	if int(rec.served) == 0:
 		n = maxf(n + 0.6, 3.0)               # the very first guest is glad you opened
 	if cafe.afloat.first_evening(v):

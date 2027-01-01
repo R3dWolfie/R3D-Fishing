@@ -351,7 +351,7 @@ func space(p: Base.Piece, item: String, want: int) -> int:
 	var coming: Dictionary = _inbound.get(p.id, {})
 	for other: String in coming:
 		after[other] = int(after.get(other, 0)) + int(coming[other])
-	return int(PackOrder.fit(after, {item: want}, Base.CHEST_SLOTS).get(item, 0))
+	return int(PackOrder.fit(after, {item: want}, Base.room_in(p)).get(item, 0))
 
 
 ## How many more of a thing a mole or a machine can use, counting what is on its way there.
@@ -873,7 +873,7 @@ func _put(p: Base.Piece, items: Dictionary) -> Dictionary:
 	if not Base.is_store(p.kind):
 		return items
 	var inside: Dictionary = p.data.get_or_add("items", {})
-	var fits := PackOrder.fit(inside, items, Base.CHEST_SLOTS)
+	var fits := PackOrder.fit(inside, items, Base.room_in(p))
 	var rest := {}
 	for item: String in items:
 		var n := int(fits.get(item, 0))
@@ -1340,7 +1340,7 @@ static func plan(at: Base, where: Vector3, items: Dictionary) -> Array:
 					break
 				if wish(p, item) != level or level == 0 and not inside[p.id].has(item):
 					continue
-				var n := int(PackOrder.fit(inside[p.id], {item: left}, Base.CHEST_SLOTS).get(item, 0))
+				var n := int(PackOrder.fit(inside[p.id], {item: left}, Base.room_in(p)).get(item, 0))
 				if n <= 0:
 					continue
 				left -= n

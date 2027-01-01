@@ -109,8 +109,8 @@ func needs(id: int, mine := false) -> Dictionary:
 			if int(row.get("n", 0)) > 0:
 				rows.append([row.item, int(row.n)])
 	for p: Base.Piece in s.tables:
-		if CafeBelt.is_one(p):
-			for row: Dictionary in CafeBelt.ride(p):
+		if CafeBelt.is_one(p) or SushiTrain.is_one(p):
+			for row: Dictionary in (CafeBelt.ride(p) if CafeBelt.is_one(p) else SushiTrain.ride(p)):
 				if CafeBelt.full(row):
 					rows.append([row.item, 1])
 	for row: Array in rows:
@@ -1367,7 +1367,7 @@ func _dress_room() -> void:
 	var near := s.tables.filter(func(one: Base.Piece) -> bool: return one.pos.distance_to(table.pos) < 3.4 and absf(one.pos.y - table.pos.y) < 0.5)
 	for one: Base.Piece in near:
 		middle += one.pos / near.size()
-		if CafeBelt.is_one(one) or Pieces.LIST[one.kind].has("seat"):
+		if CafeBelt.is_one(one) or one.kind in LivelyData.RAILS or Pieces.LIST[one.kind].has("seat"):
 			continue
 		var half := Base.size_of(one.kind, one.data) * 0.5
 		var flags := _put(root, PartyLooks.skirt(Vector2(half.x, 0.0) if one.kind in NeighbourWalk.ROUND else Vector2(half.x, half.z)))

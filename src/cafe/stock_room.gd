@@ -189,10 +189,10 @@ func _move(s: CafeSite, p: Base.Piece, carried: Dictionary, still: Dictionary) -
 			if to == null:
 				break
 			var put := n
-			var after := Base.store_put(to.data.get("items", {}), {item: put}, Base.CHEST_SLOTS)
+			var after := Base.store_put(to.data.get("items", {}), {item: put}, Base.room_in(to))
 			while after.is_empty() and put > 1:
 				put -= 1
-				after = Base.store_put(to.data.get("items", {}), {item: put}, Base.CHEST_SLOTS)
+				after = Base.store_put(to.data.get("items", {}), {item: put}, Base.room_in(to))
 			if after.is_empty():
 				break
 			to.data["items"] = after

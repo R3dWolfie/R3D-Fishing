@@ -68,6 +68,8 @@ func shift_times(list: Array, by: float) -> void:
 				_shift(data.get("board", {}), ["cut_at"], by)
 				_shift(data.get("slide", {}), ["at"], by)
 			_:
+				if row[1] in LivelyData.KINDS:
+					Lively.shift(data, by)
 				BakeRules.shift(row[1], data, by)
 
 

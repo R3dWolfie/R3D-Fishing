@@ -13,10 +13,12 @@ const PULL := 1.6                   # how much sooner guests order it
 const ASKS := ["Who caught this?", "Oh, who caught this one?", "Mm, who caught this?"]
 const TODAY := "caught by %s today"
 const NIGHT := "caught by %s last night"
+const COLD := "caught by %s yesterday"          # it lay in a big fridge: src/lively
 const NAME_AFTER := 1.5             # seconds from the question to the answer
 
 var cafe: Cafe
-## kind id -> [[name, until day, by night], ...], the first one is used first. Everybody knows this.
+## kind id -> [[name, until day, by night, and true when a fridge kept it for a day], ...], the first
+## one is used first. Everybody knows this.
 var caught := {}
 var _keys := {}                     # name -> the player's key, on the host, to find them again
 var _stale := false
@@ -61,6 +63,7 @@ func landed(peer: int, species: int) -> void:
 ## Yesterday's fish is only fish.
 func tick() -> void:
 	for id: String in caught.keys():
+		_one_day_more(id)
 		var list: Array = caught[id].filter(func(row: Array) -> bool: return int(row[1]) >= Clock.day())
 		if list.size() != caught[id].size():
 			_stale = true
@@ -70,6 +73,19 @@ func tick() -> void:
 	if _stale:
 		_stale = false
 		_all.rpc(caught)
+
+
+## As many of yesterday's as lie in a big fridge that is cold are good for today too, once.
+func _one_day_more(id: String) -> void:
+	if not caught[id].any(func(row: Array) -> bool: return int(row[1]) < Clock.day()):
+		return
+	var room: int = cafe.lively.fridge.keeps(id) - caught[id].filter(func(row: Array) -> bool: return int(row[1]) >= Clock.day()).size()
+	for i in caught[id].size():
+		var row: Array = caught[id][i]
+		if int(row[1]) == Clock.day() - 1 and row.size() < 4 and room > 0:
+			room -= 1
+			caught[id][i] = [row[0], Clock.day(), false, true]
+			_stale = true
 
 
 ## A plate is set down in front of a guest. What they pay for it, with a little more when
@@ -124,7 +140,7 @@ func _all(list: Dictionary) -> void:
 # ------------------------------------------------------------------ what everybody can see
 
 static func words(row: Array) -> String:
-	return (NIGHT if row[2] and int(row[1]) == Clock.day() else TODAY) % row[0]
+	return (COLD if row.size() > 3 else NIGHT if row[2] and int(row[1]) == Clock.day() else TODAY) % row[0]
 
 
 ## The kind of today's fish that's in a dish, "" when there's none left.

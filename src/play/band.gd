@@ -117,6 +117,8 @@ func where(it: Player_) -> Vector3:
 	if it.key > 0:
 		var p: Player = play.world.players.get(it.key)
 		return p.global_position if p != null else Vector3.INF
+	if Jukebox.is_key(it.key):
+		return Jukebox.spots.get(it.key, Vector3.INF)
 	return play.pastimes.where(it.key)
 
 
@@ -562,6 +564,10 @@ func _say(ear: Vector3) -> void:
 		return
 	var kinds := PackedStringArray()
 	for it: Player_ in on.values():
+		if Jukebox.is_key(it.key):
+			if it.song == now and not kinds.has("a jukebox"):
+				kinds.append("a jukebox")
+			continue
 		var word: String = {"guitar": "a guitar", "flute": "a flute", "drum": "a drum", "rattle": "a rattle", "piano": "a piano"}[PlayThings.SOUNDS[it.item]]
 		if it.song == now and not kinds.has(word):
 			kinds.append(word)

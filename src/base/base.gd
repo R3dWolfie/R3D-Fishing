@@ -718,6 +718,11 @@ static func is_store(kind: String) -> bool:
 	return Pieces.LIST[kind].get("store", false)
 
 
+## How many stacks a chest, an icebox or a fridge holds.
+static func room_in(p: Piece) -> int:
+	return LivelyData.FRIDGE_SLOTS if p != null and p.kind == LivelyData.FRIDGE else CHEST_SLOTS
+
+
 static func is_machine(kind: String) -> bool:
 	return Pieces.LIST[kind].get("station", false) and kind != "workbench"
 
@@ -835,6 +840,8 @@ func _why_not_free(kind: String, pos: Vector3, yaw: float, size := Vector3.ZERO,
 		if kind in Baking.ON_TABLE and (table == null or is_wet(pos + Vector3.UP * 0.12) or not KitchenRules.surface_fits(self, table, pos, yaw)):
 			return "Put it on a dry table or counter"
 		if table != null:
+			if table.kind in LivelyData.RAILS:
+				return "The train needs that place"
 			if KitchenRules.clashes(self, table, kind, pos, yaw):
 				return "Leave room around the board and plates"
 			for p: Piece in pieces.values():
@@ -977,6 +984,8 @@ func why_keep(id: int) -> String:
 		return DeliveryData.why_keep(p)
 	if p.kind == CafeData.PASS and not CafePass.empty(p):
 		return "Clear the plates off the pass first"
+	if p.kind in LivelyData.KINDS and Lively.why_keep(p):
+		return Lively.why_keep(p)
 	if CafeBelt.loaded(p):
 		return "Take the plates out of the nutshells first"
 	if p.kind == FarmStand.KIND and (FarmStand.held(p) > 0 or not p.data.get("tin", {}).is_empty()):
@@ -1764,6 +1773,8 @@ func _refund_cost(p: Piece) -> Dictionary:
 		PrintShopData.add_refund(p, cost)       # prints on the shelf and in the box
 	if p.kind in ElectricData.KINDS:
 		Electric.add_refund(p, cost)            # beans, batter
+	if p.kind in LivelyData.KINDS:
+		Lively.add_refund(p, cost)              # corn and popcorn
 	if p.kind in Outings.KINDS:
 		Outings.add_refund(p, cost)             # wood that hasn't burned, ropes that hang on it
 	for side in 2:
@@ -2259,6 +2270,8 @@ func _advance(p: Piece, seconds: float) -> bool:
 		return SparkMill.advance(p, seconds)
 	if p.kind in ElectricData.KINDS:
 		return Electric.advance(p)
+	if p.kind in LivelyData.MACHINES:
+		return world.cafe.lively.advance(p)
 	if p.kind in Goods.MACHINES:
 		return GoodsWork.advance(p)
 	if p.kind == PrintData.PRINTER:
@@ -3496,6 +3509,9 @@ func _dress(p: Piece) -> void:
 		return
 	if p.kind == PrintData.COUNTER:
 		PrintCounter.dress(p)
+		return
+	if p.kind in LivelyData.KINDS:
+		world.cafe.lively.dress(p, was)
 		return
 	if p.kind == FarmStand.KIND:
 		FarmStandLooks.dress(self, p)

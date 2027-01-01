@@ -218,6 +218,8 @@ static func public(v: Dictionary) -> Dictionary:
 	var row := {}
 	for key: String in ["id", "bar", "who", "phase", "plan", "want", "got", "at"]:
 		row[key] = v[key]
+	if v.has("corn"):
+		row["corn"] = v.corn                     # a bag of popcorn: src/lively
 	return row
 
 
@@ -338,7 +340,7 @@ func _mind_order(v: Dictionary, p: Base.Piece, w: ScoopWay) -> void:
 	else:
 		v["short"] = 0.0
 	v.said = float(v.said) + STEP
-	if float(v.wait) > ScoopData.PATIENT or not open_now() and float(v.wait) > 20.0:
+	if float(v.wait) > ScoopData.PATIENT * Popcorn.patience(v) or not open_now() and float(v.wait) > 20.0:
 		_says.rpc(v.id, ScoopPeople.pick(ScoopPeople.LATER, v.id))
 		_leave(v, w)
 	elif float(v.said) > 26.0 + float(int(v.id) % 5) * 3.0 and queue_of(v.bar).find(v) > 0:

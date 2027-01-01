@@ -6,6 +6,7 @@ extends RefCounted
 const GUEST_REACH := 4.6
 const TIGHT := 0.945                # how straight you look at somebody
 const STARS := "★"
+const TRAY_MOST := 4                # with a clean plate out of a dishwasher
 const ASKS := {"serve": "serve", "cook": "cook", "clear": "clear tables", "greet": "greet guests", "fish": "fish"}
 
 var cafe: Cafe
@@ -39,7 +40,12 @@ func _exchange(id: int, action: String, lane: String, item: String, spot: int) -
 # ------------------------------------------------------------------ the tray
 
 func tray_room() -> int:
-	return 3 if cafe.best_shells() >= 2 else 2
+	var here := _nearest(cafe.world.me.global_position) if cafe.world.me != null and not cafe.lively.pieces(LivelyData.WASHER).is_empty() else 0
+	return tray_size(cafe.best_shells()) + int(here > 0 and cafe.lively.washer.spare(here) > 0)
+
+
+static func tray_size(shells: int) -> int:
+	return 3 if shells >= 2 else 2
 
 
 ## What stands on the tray, without what's no longer in the pack.
@@ -49,7 +55,7 @@ func on_tray() -> Array:
 	var seen := {}
 	var out: Array = []
 	for item: Variant in Save.cafe_tray:
-		if item is String and int(seen.get(item, 0)) < Save.count(item) and out.size() < 3:
+		if item is String and int(seen.get(item, 0)) < Save.count(item) and out.size() < TRAY_MOST:
 			seen[item] = int(seen.get(item, 0)) + 1
 			out.append(item)
 	if out != Save.cafe_tray:
@@ -132,7 +138,7 @@ func people(h: Hands) -> bool:
 			most = d
 			best = v
 	# What needs doing comes before small talk. Looking down at a nutshell belt is for its plates.
-	var belt := cafe.belt.under_look(h)
+	var belt := cafe.belt.under_look(h) or cafe.lively.train.under_look(h)
 	if best.get("phase", "") == "waiting" and not belt:
 		return _guest(h, best)
 	for row: Dictionary in cafe.left.values():
@@ -153,6 +159,8 @@ func _guest(h: Hands, v: Dictionary) -> bool:
 	var rec: Dictionary = cafe.places.get(v.place, {})
 	var name_ := CafePeople.name_of(v.who)
 	if cafe.party.guest_hands(h, v) or ElectricCafe.hands(cafe, h, v):
+		return true
+	if cafe.lively.popcorn.guest_hands(h, v):
 		return true
 	if v.phase == "waiting":
 		var dish := Cafe.dish_name(rec, v.dish)
@@ -183,7 +191,7 @@ func _guest(h: Hands, v: Dictionary) -> bool:
 func _table(h: Hands, row: Dictionary) -> bool:
 	var due := int(row.pay) + int(row.tip)
 	var gift: String = row.gift
-	var whole := h.player.held_item == CafeData.CLOTH
+	var whole := h.player.held_item == CafeData.CLOTH or cafe.lively.washer.working(row.place) != null
 	var s := cafe.site(row.place)
 	var coins := (", $%d for the till" if s != null and s.counter != null else " and $%d") % due if due > 0 else ""
 	h.prompt = "E  Clear the whole table" if whole else "E  Take the plate%s" % coins
@@ -307,6 +315,8 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 			cafe.stock.hands.board(h, p)
 		CafeData.LANTERN:
 			return false
+		_:
+			cafe.lively.hands(h, p)
 	if bare:
 		h.keys = "RMB  Pieces    X  Take away"
 		return false
@@ -617,7 +627,8 @@ func _ice(h: Hands, p: Base.Piece) -> void:
 
 ## Whole fish are cleaned and laid on ice, so whoever cooks here can use them.
 func _icebox(h: Hands, p: Base.Piece) -> void:
-	h.prompt = "E  Icebox%s" % PackOrder.chest_words(p)
+	var name_ := "Icebox" if p.kind == CafeData.ICEBOX else "Big fridge"
+	h.prompt = "E  %s%s" % [name_, PackOrder.chest_words(p)]
 	var item := h.player.held_item
 	var fish := item if item.begins_with("catch:") else ""
 	if fish.is_empty() and (h.player.held in ["hand", "rod"]) and not Save.bag.is_empty():
@@ -630,8 +641,8 @@ func _icebox(h: Hands, p: Base.Piece) -> void:
 		h.keys = "LMB  Put a %s on ice" % Cookbook.name_of(fish).to_lower()
 		if Controls.tapped("reel"):
 			var cut := Cookbook.chopped(fish)
-			if Base.store_put(p.data.get("items", {}), {cut: 1}, Base.CHEST_SLOTS).is_empty():
-				h._say("The icebox is full")
+			if Base.store_put(p.data.get("items", {}), {cut: 1}, Base.room_in(p)).is_empty():
+				h._say("The %s is full" % name_.to_lower())
 			elif Save.take({Cookbook.pack_id(fish): 1}, []):
 				cafe.world.base.ask(p.id, "put", {"paid": {cut: 1}})
 				Sfx.play_at("plop", p.pos, -8.0, 1.3)
