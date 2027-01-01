@@ -268,12 +268,12 @@ func _kick() -> void:
 	await wait(0.4)
 	print("  hall: '%s' stands %s, doors %s" % [no, b.pieces.has(ids.hall), b.pieces.values().filter(func(p: Base.Piece) -> bool: return p.kind == "sea_door").map(func(p: Base.Piece) -> Array: return [p.cell - C, p.dir])])
 	check(b.reef.can_get_in(C + Vector3i(3, 0, 0)) or not b.is_room(C + Vector3i(3, 0, 0)), "nobody is shut in")
-	# Standing in a room that goes.
+	# The room you stand in stays.
 	me().teleport(Pieces.center(C + Vector3i(3, 0, 0)) + Vector3(0.0, 0.2, 0.0))
 	await wait(0.3)
 	no = b.take_down(ids.bedroom)
 	await wait(0.6)
-	check(no.is_empty() and me().under and not me().frozen, "take down the room you stand in and you swim (%s)" % no)
+	check(not no.is_empty() and b.pieces.has(ids.bedroom) and not me().under, "the room you stand in stays (%s)" % no)
 
 
 ## A neighbour in a room of glass that only has its sea door, who works in the dome next to it.
