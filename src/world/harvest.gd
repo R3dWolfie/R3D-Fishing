@@ -410,7 +410,7 @@ func _give(items: Dictionary) -> void:
 func topple(tree: MeshInstance3D, at: Vector3, coconuts := 0) -> void:
 	drop_nuts(tree, coconuts)
 	var copy := MeshInstance3D.new()
-	copy.mesh = tree.mesh
+	copy.mesh = tree_mesh("palm", 0) if coconuts > 0 else tree.mesh       # they fall by themselves
 	copy.material_override = tree.material_override
 	add_child(copy)
 	copy.global_transform = tree.global_transform
