@@ -1036,11 +1036,14 @@ func _guest() -> void:
 	var last := me().camera.global_position
 	var worst := 0.0
 	var t := Time.get_ticks_usec()
+	var before := 0.0                               # a slow frame moves us in the one after it
 	for i in 500:
 		await get_tree().process_frame
 		var now := me().camera.global_position
 		var u := Time.get_ticks_usec()
-		var most := FairWheel.FAST * FairWheel.R * maxf((u - t) / 1000000.0, 0.011)
+		var took := (u - t) / 1000000.0
+		var most := FairWheel.FAST * FairWheel.R * maxf(maxf(took, before), 0.011)
+		before = took
 		worst = maxf(worst, now.distance_to(last) - most)
 		last = now
 		t = u
