@@ -264,6 +264,7 @@ func _host() -> void:
 	me().teleport(COOP_FIRE + Vector3(0, 0.1, 1.3))
 	var fire := await stand("fireplace", COOP_FIRE)
 	var hammock := await stand("hammock", COOP_HAMMOCK)
+	me().teleport(COOP_FIRE + Vector3(2.6, 0.1, 2.6))       # out of the way of the guest, who looks at the fire next
 	check(gate != null and fire != null and hammock != null, "the host built a gate, hearth and hammock")
 	if gate == null or fire == null or hammock == null:
 		return
@@ -275,6 +276,8 @@ func _host() -> void:
 				return true
 		return false, 8.0)
 	check(reclining, "the host sees the guest lying in the hammock")
+	me().teleport(COOP_FIRE + Vector3(0, 0.1, 1.3))
+	await wait(0.4)
 	b.ask(fire.id, "toggle")
 	await until(func() -> bool: return world.players.size() == 1, 10.0)
 
