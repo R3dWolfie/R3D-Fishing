@@ -143,7 +143,7 @@ func _money() -> void:
 	for id: String in Ideas.LIST:
 		if Ideas.LIST[id].branch == "Big plans":
 			there[Ideas.LIST[id].card] = int(there.get(Ideas.LIST[id].card, 0)) + 1
-	check(there.values().max() == 1 and not there.has(Vector2i(1, 2)), "no two cards of the row lie on each other, and there's a place free")
+	check(there.values().max() == 1, "no two cards of the row lie on each other")
 	check(Ideas.comes_along(ElectricData.IDEA).size() > 0 and Topics.IDEAS.has(ElectricData.IDEA), "the first piece comes along, and the card shows up some day")
 	for kind: String in ElectricData.KINDS:
 		var info: Dictionary = Pieces.LIST[kind]

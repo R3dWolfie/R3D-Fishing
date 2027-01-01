@@ -300,6 +300,10 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 		edge = Vector3(out.normalized().x, 0, out.normalized().y) * minf(0.86 if table.kind == "dinner_table" else 0.48, out.length())
 	if table.kind in CafeBelt.KINDS:
 		edge = CafeBelt.edge(table.kind, local)
+	if table.kind in LivelyData.RAILS:
+		edge = RailTrack.edge(table.kind, local)
+		if not edge.is_finite():
+			return {}
 	var toward := Vector3(edge.x - local.x, 0, edge.z - local.z)
 	var gap := toward.length()
 	if gap > GAP or gap < 0.04:
@@ -317,6 +321,8 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 		inward = 0.16                       # a small top: three plates only fit near its edge
 	if table.kind in CafeBelt.KINDS:
 		inward = 0.165                      # on the wood, with the stream behind it
+	if table.kind in LivelyData.RAILS:
+		inward = 0.170                      # and here with the rails behind it
 	var plate := edge + toward * inward
 	var top := Base.top_of(table) + 0.02
 	var at := table.pos + plate.rotated(Vector3.UP, table.yaw)
@@ -352,12 +358,15 @@ func _surroundings(row: Dictionary) -> void:
 				if p.kind in FIRES and p.pos.distance_squared_to(row.rest) < 4.2 ** 2:
 					near.fire = true
 	var alone := true
+	var rails: bool = piece(row.table).kind in LivelyData.RAILS      # one long table, however many tiles it has
 	for table: Base.Piece in tables:
+		if rails and table.kind in LivelyData.RAILS:
+			continue
 		if table.id != row.table and table.pos.distance_squared_to(piece(row.table).pos) < 3.2 ** 2:
 			alone = false
 	if alone:
 		near.quiet = true
-	if places.filter(func(o: Dictionary) -> bool: return o.table == row.table).size() >= 3:
+	if places.filter(func(o: Dictionary) -> bool: return o.table == row.table or rails and piece(o.table).kind in LivelyData.RAILS).size() >= 3:
 		near.company = true
 	row.near = near
 

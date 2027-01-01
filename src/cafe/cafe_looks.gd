@@ -58,7 +58,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 		"cafe_lantern_fish":
 			_lantern_fish(k)
 		_:
-			return StockLooks.build(k, kind) or CafeBeltLooks.build(k, kind) or ScoopLooks.build(k, kind) or ShowLooks.build(k, kind)
+			return StockLooks.build(k, kind) or CafeBeltLooks.build(k, kind) or LivelyLooks.build(k, kind) or ScoopLooks.build(k, kind) or ShowLooks.build(k, kind)
 	return true
 
 
@@ -538,6 +538,9 @@ const BOAT_SEATS: Array[Vector3] = [Vector3(-0.42, 0.42, -0.55), Vector3(0.42, 0
 # ------------------------------------------------------------------ in the world
 
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
+	if p.kind in LivelyData.KINDS:
+		base.world.cafe.lively.furnish(p, root, body)
+		return
 	match p.kind:
 		CafeBelt.KIND, CafeBelt.LONG:
 			CafeBeltLooks.furnish(base, p, root, body)

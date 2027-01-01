@@ -331,7 +331,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.world.great.hands(self):
 		return
-	if BeeWear.use_held(self) or cafe.ring_held(self) or player.world.together.gifts.held(self, delta):
+	if BeeWear.use_held(self) or cafe.ring_held(self) or player.world.together.gifts.held(self, delta) or player.world.cafe.lively.held(self):
 		return
 	if player.held == "item" and player.world.base.kitchen.own.held(self):
 		return
@@ -448,6 +448,8 @@ func _held_keys() -> String:
 				return animal_keys
 			if OwnBook.keys_for(player.held_item):
 				return OwnBook.keys_for(player.held_item)
+			if player.held_item == LivelyData.BAG:
+				return "LMB  Eat    RMB  Throw one up, and again to catch it"
 			if Drinks.is_cup(player.held_item):
 				return "LMB  Drink it or give it to a guest"
 			if Cookbook.serving(player.held_item):

@@ -32,6 +32,7 @@ var view := CafeView.new()
 var stock := CafeStock.new()        # the fisher, the market boat, the wanted board: src/cafe/stock*.gd
 var caught := CafeFresh.new()        # catch of the day
 var belt := CafeBelt.new()           # plates that float past in nutshells
+var lively := Lively.new()           # a train, popcorn, a sign, a jukebox: src/lively
 var regulars := CafeRegulars.new()   # six guests who come back
 var party := CafeParty.new()         # somebody books an evening
 var show := CafeShow.new()           # the little stage, and guests who listen
@@ -71,6 +72,8 @@ func _ready() -> void:
 	belt.cafe = self
 	belt.name = "Belt"
 	add_child(belt)
+	lively.cafe = self
+	add_child(lively)
 	regulars.cafe = self
 	regulars.name = "Regulars"
 	add_child(regulars)
@@ -101,6 +104,7 @@ func reset() -> void:
 	hands.reset()
 	caught.reset()
 	belt.reset()
+	lively.reset()
 	regulars.reset()
 	party.reset()
 	show.reset()
@@ -374,6 +378,7 @@ func send_to(peer: int) -> void:
 	regulars.send_to(peer)
 	party.send_to(peer)
 	show.send_to(peer)
+	lively.send_to(peer)
 	view.send_trays(peer)
 	stock.send_to(peer)
 	pay_out(peer)
@@ -465,6 +470,7 @@ func _physics_process(delta: float) -> void:
 	party.tick(STEP)
 	show.tick(STEP)
 	belt.tick(STEP)
+	lively.tick(STEP)
 	for id: int in _dirty:
 		if places.has(id):
 			_place.rpc(id, public(id))
@@ -747,13 +753,16 @@ func _do(peer: int, who: Player, id: int, what: String, data: Dictionary) -> Str
 				return ""
 			if not _by(who, out(id, row.at)):
 				return "Come closer to the table"
-			var whole := who.held_item == CafeData.CLOTH
+			var whole := who.held_item == CafeData.CLOTH or lively.washer.working(id) != null
+			var plates := 0
 			for key: int in left.keys():
 				if key == row.id or whole and left[key].place == id and left[key].table == row.table:
 					if String(left[key].gift).is_empty():
+						plates += 1
 						settle(key)
 					else:
 						_bank(key)
+			lively.washer.cleared(peer, id, plates)
 			_wipe.rpc(out(id, row.at))
 		"hello":
 			var v: Dictionary = visits.get(int(data.get("visit", 0)), {})
@@ -943,6 +952,8 @@ func near(peer: int, p: Base.Piece, lane: String, spot: int) -> bool:
 		return world.scoop.near(peer, p, lane, spot)
 	if lane in PrintShopData.LANES:
 		return world.print_shop.near(peer, p, lane, spot)
+	if lane in LivelyData.LANES:
+		return lively.near(peer, p, lane, spot)
 	var who: Player = world.players.get(peer)
 	if who == null or p == null or who.sitting or who.frozen or who.asleep:
 		return false
@@ -970,6 +981,8 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 		return world.print_shop.apply(peer, p, action, lane, item, spot, reply)
 	if lane in StockData.LANES:
 		return stock.apply(peer, p, action, lane, item, spot, reply, fish)
+	if lane in LivelyData.LANES:
+		return lively.apply(peer, p, action, lane, item, spot, reply)
 	var who: Player = world.players[peer]
 	var trayed := who.held_item == CafeData.TRAY
 	if action == "serve" and who.held_item != item and not trayed:
@@ -987,6 +1000,8 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 				if trayed:
 					reply.tray = true
 				guests.carried(key_of(peer), row)
+				if trayed and view.trays.get(peer, []).size() >= CafeHands.tray_size(best_shells()):
+					lively.washer.spend(place_of(p))          # the one more is on a clean plate
 				return ""
 		CafeBelt.LANE:
 			return belt.apply(peer, p, action, item, spot, reply, trayed)
@@ -998,6 +1013,8 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 			var v: Dictionary = visits.get(spot, {})
 			if Drinks.is_cup(item):
 				return ElectricCafe.by_hand(self, v, item)
+			if item == LivelyData.BAG:
+				return lively.popcorn.by_hand(peer, v)
 			if v.is_empty() or v.phase != "waiting":
 				return "They've been served"
 			var dish := CafeMenu.key_of(item)

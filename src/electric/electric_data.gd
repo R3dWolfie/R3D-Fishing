@@ -83,7 +83,7 @@ const HALF := 0.55
 const OVER := 1.07                 # from here it runs into the saucer
 const BRIM := 1.12
 const ICE_NEAR := 9.0
-const ICE_FROM := ["cafe_icebox", "cafe_pass", "scoop_bar"]
+const ICE_FROM := ["cafe_icebox", "big_fridge", "cafe_pass", "scoop_bar"]
 
 const CROP_SPEC := {"name": "Coffee", "days": 0.58, "gives": {BEANS: 6}}
 const SEED_PRICE := 16

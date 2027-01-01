@@ -146,6 +146,8 @@ Any other two to four things make [a dish of your own](COOKING.md#a-dish-of-your
 
 With sparks you can fry, make waffles and pour coffee for guests, see [the electric kitchen](ELECTRIC_KITCHEN.md).
 
+A sushi train round the tables, popcorn, a neon sign, a jukebox, a dishwasher and a big fridge are in [Livelier evenings](LIVELY.md).
+
 ### Neighbours who work with you
 
 ![Dew brings plates to the tables](restaurant/help.webp)

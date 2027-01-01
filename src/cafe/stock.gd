@@ -114,7 +114,7 @@ func asked_for(id: int, s: CafeSite) -> Dictionary:
 func store(_s: CafeSite, item: String, p: Base.Piece) -> bool:
 	if p == null:
 		return false
-	var after := Base.store_put(p.data.get("items", {}), {item: 1}, Base.CHEST_SLOTS)
+	var after := Base.store_put(p.data.get("items", {}), {item: 1}, Base.room_in(p))
 	if after.is_empty():
 		return false
 	p.data["items"] = after

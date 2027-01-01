@@ -132,7 +132,7 @@ func players_on(p: Base.Piece) -> Array:
 	if lead == null:
 		return []
 	return band.on.values().filter(func(it: Band.Player_) -> bool:
-		return it == lead or it.song == lead.song and it.since == lead.since and band.where(it).distance_to(p.pos) < ALONG)
+		return it == lead or not Jukebox.is_key(it.key) and it.song == lead.song and it.since == lead.since and band.where(it).distance_to(p.pos) < ALONG)
 
 
 ## Different instruments at once: one is a song, four are a band.

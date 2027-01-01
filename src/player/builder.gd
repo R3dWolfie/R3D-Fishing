@@ -308,6 +308,12 @@ func _aim_free() -> void:
 		CafeLoft.aim(self)
 		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
 		return
+	if kind in LivelyData.RAILS:
+		var tile := RailTrack.lay(player.world.base, kind, _pos, player.yaw, _turns)
+		_pos = tile[0]
+		_yaw = tile[1]
+		why = player.world.base.why_not(kind, Vector3i.ZERO, 0, _pos, _yaw)
+		return
 	if WallSnap.place(self, kind, at) or DeckHands.at_edge(self, kind, at):
 		return
 	var facing := player.yaw if kind in RacePieces.RIBBONS or GiftThings.fronts(kind) or kind in [GrandData.PIANO, PrintLooks.KIND, PrintData.PRINTER] else player.yaw + PI

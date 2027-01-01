@@ -163,9 +163,9 @@ func serves(s: CafeSite) -> bool:
 
 ## With only the belt to carry, guests only sit down where it goes.
 func seats(id: int, s: CafeSite, free: Array) -> Array:
-	if of_site(s).is_empty() or cafe.rider_near(out(s, s.sign_piece.pos), 60.0) or not cafe.staff._duty(id, "serve").is_empty():
+	if of_site(s).is_empty() and not cafe.lively.train.serves(s) or cafe.rider_near(out(s, s.sign_piece.pos), 60.0) or not cafe.staff._duty(id, "serve").is_empty():
 		return free
-	return free.filter(func(row: Dictionary) -> bool: return is_one(piece(id, row.table)))
+	return free.filter(func(row: Dictionary) -> bool: return is_one(piece(id, row.table)) or cafe.lively.train.of_seat(row.key, id) != null)
 
 
 ## What a guest chooses from: the menu, and at a belt whatever floats by besides.
@@ -189,7 +189,7 @@ func tempts(v: Dictionary, dish: String) -> float:
 
 
 static func tip_share(server: String) -> float:
-	return TIP if server == BY else 0.5
+	return TIP if server in [BY, SushiTrain.BY] else 0.5
 
 
 func tick(delta: float) -> void:
