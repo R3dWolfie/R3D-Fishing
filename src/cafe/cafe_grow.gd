@@ -53,7 +53,7 @@ static func rows(cafe: Cafe, id: int) -> Array:
 			asked[idea] = true
 			var first := Ideas.needs(idea)
 			var what: Dictionary = Ideas.LIST[idea]
-			out.append([kind, what.name, what.about, BUY, "$%d" % what.price if Ideas.has(first) else "After %s" % Ideas.LIST[first].name, idea])
+			out.append([kind, what.name, what.get("about", thing[1]), BUY, "$%d" % what.price if Ideas.has(first) else "After %s" % Ideas.LIST[first].name, idea])
 		elif piece and not cafe.need_shells(kind).is_empty():
 			var want := int(CafeData.EARNED[kind])
 			out.append([kind, title, thing[1], EARN, "At %d shell%s" % [want, "" if want == 1 else "s"], ""])
