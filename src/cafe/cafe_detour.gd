@@ -142,7 +142,7 @@ static func _deck_free(v: Dictionary, s: CafeDeck) -> bool:
 ## On foot: to the board or to a chair, the same one if they can still get there.
 static func _again(g: CafeGuests, v: Dictionary, s: CafeSite, at: Vector3) -> void:
 	if v.phase == "walking":
-		var goal := s.before(s.reads(), 1.15)
+		var goal := g.reading_spot(v, s)
 		var trail := s.route(at, goal) if goal.is_finite() else {}
 		if not trail.is_empty():
 			trail = shorter(g, v, trail)
@@ -213,7 +213,7 @@ static func _other_door(g: CafeGuests, v: Dictionary, s: CafeSite, at: Vector3) 
 	v.way = other
 	up.append_array(other.swim)
 	var trail := {"points": up, "doors": {}}
-	var goal := s.before(s.reads(), 1.15)
+	var goal := g.reading_spot(v, s)
 	var walk := s.route(other.land, goal) if goal.is_finite() else {}
 	if walk.is_empty():
 		walk = {"points": PackedVector3Array([other.land]), "doors": {}}

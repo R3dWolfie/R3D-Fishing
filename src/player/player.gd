@@ -17,7 +17,7 @@ const SWIM_FAST := 5.2
 const JUMP := 6.2
 const GRAVITY := 16.0
 const FLOAT_AT := 1.0        # feet this far under the surface when floating
-const ELBOWS := 0.5              # closer than this two drift apart: heads in heads, not side by side
+const ELBOWS := 0.68             # closer than this two drift apart: heads in heads, not side by side
 const EDGE_MOST := 1.45          # how far above the water we can pull ourselves out
 const PULL_TIME := 0.5
 const CAN_HOLDS := 8
@@ -1103,6 +1103,10 @@ func make_room() -> Vector3:
 		if far < ELBOWS:
 			var way := gap / far if far > 0.03 else Vector3.RIGHT.rotated(Vector3.UP, 0.0 if id < other.id else PI)
 			push += way * (1.0 - far / ELBOWS) * 1.9
+	# Side by side in a doorway there is no room to either side: then one goes on and the other back.
+	if push != Vector3.ZERO and boat() == null and not ahead_free(push.normalized() * 0.12):
+		var along := push.normalized().cross(Vector3.UP)
+		push = along * push.length() * (1.0 if ahead_free(along * 0.2) else -1.0)
 	if boat() == null and world.fields.tractor() != null:
 		push += Tractor.aside(self)
 	if push == Vector3.ZERO or boat() != null:
@@ -1110,6 +1114,11 @@ func make_room() -> Vector3:
 	var ahead := global_position + push.normalized() * 0.45 + Vector3.UP * 0.5
 	var down := PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * 1.3, collision_mask)
 	return push if not get_world_3d().direct_space_state.intersect_ray(down).is_empty() else Vector3.ZERO
+
+
+## Could we step there, or is there a wall?
+func ahead_free(step: Vector3) -> bool:
+	return not test_move(global_transform.translated(Vector3.UP * 0.03), step)
 
 
 func can_fish_in_water() -> bool:

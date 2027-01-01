@@ -32,7 +32,7 @@ A field is a bed like a planter, wide and low, and it costs a quarter of the woo
 
 Every tool only does its own job, so driving over a young plant hurts nothing. Plants bend under the tractor and come up again.
 
-Two friends can ride on the trailer. It stops for people and never pushes anybody. Nobody at the wheel, nothing happens.
+Two friends can ride on the trailer. It stops for friends and never pushes anybody. Islanders step aside while it goes slowly past. Nobody at the wheel, nothing happens.
 
 ### Sparks
 
@@ -88,7 +88,7 @@ Code is in `src/field/`. `fields.gd` is what all of it shares, `field_data.gd` h
 
 A field is one more kind of bed for `Garden`, so everything that knows beds knows it. `field_row.gd` only says where its places are, how it lies on the slope and how it looks. Grass under it is hidden by a small picture the plant shader reads (`FieldRow.mow`).
 
-The tractor is a `Ship`, as the balloon is: the yard gives it its seats, its helm, its way over the net, its basket and its place in the save, and its shed is a dock. `tractor.gd` answers what's different: it rolls on the ground, and its wheels may not go into the sea, over an edge or up a wall. Whoever drives moves it, the host checks each step with the same rules. The trailer is worked out on every computer from where the hook goes, so it isn't sent. `field_work.gd` has what the tools do. Only the host does it, five times a second.
+The tractor is a `Ship`, as the balloon is: the yard gives it its seats, its helm, its way over the net, its basket and its place in the save, and its shed is a dock. `tractor.gd` answers what's different: it rolls on the ground, and its wheels may not go into the sea, over an edge or up a wall. Whoever drives moves it, the host checks each step with the same rules. The trailer is worked out on every computer from where the hook goes, so it isn't sent. It swings along a wall as far as it can, and where it doesn't fit the tractor stops until whoever drives insists. `field_work.gd` has what the tools do. Only the host does it, five times a second.
 
 The table keeps its cards, the box, the regulars and the tin in its piece's data (`box_data.gd`). `farm_boxes.gd` has the host's rules, `box_hands.gd` what your keys do, `box_view.gd` the lid, the gull and whoever comes.
 

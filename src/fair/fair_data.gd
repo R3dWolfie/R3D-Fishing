@@ -46,7 +46,7 @@ const LAST := 0.84                  # the wheel is nicest in the evening
 const SEASON := [0.85, 0.72, 1.0, 1.5]
 const RAIN := 2.0
 const EVENING := 0.75
-const MOST := 12                    # people of ours in the whole world
+const MOST := 14                    # people of ours in the whole world, at the wheel and the cabinets together
 const PATIENT := 100.0
 
 const TICKET := 14

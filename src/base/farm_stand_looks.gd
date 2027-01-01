@@ -185,7 +185,8 @@ static func _coin() -> ArrayMesh:
 	return _coin_mesh
 
 
-## When something sells, a neighbour or an islander walks up, waves, pays and goes.
+## When something sells to a passer-by, they walk up, wave, pay and go. Somebody who is here anyway
+## stands in front of it already (StandBuyers), so it's only the coin.
 static func _visit(base: Base, p: Base.Piece) -> void:
 	var sale: Array = p.data.get("sale", [])
 	var first := not p.parts.has("sale_at")
@@ -196,16 +197,18 @@ static func _visit(base: Base, p: Base.Piece) -> void:
 	p.parts["sale_at"] = float(sale[0])
 	if Net.dedicated or Clock.now - float(sale[0]) > 6.0 or base.world == null or base.world.me == null:
 		return
+	var who := str(sale[3])
+	if not NeighbourPeople.PEOPLE.has(who):
+		Sfx.play_at("coin", p.pos + TIN_AT.rotated(Vector3.UP, p.yaw), -10.0, 1.15, 14.0)
+		return
 	if base.world.me.eye().distance_squared_to(p.pos) > 40.0 * 40.0 or is_instance_valid(p.parts.get("buyer")):
 		return
-	var people := NeighbourPeople.PEOPLE.keys()
-	var who: String = people[int(sale[3]) % people.size()]
 	var buyer := Critter.new()
 	buyer.look = NeighbourPeople.outfit(who)
 	buyer.scale = Vector3.ONE * 0.8
 	p.node.add_child(buyer)
 	p.parts["buyer"] = buyer
-	var from := WALK_FROM * Vector3(-1.0 if int(sale[3]) % 2 else 1.0, 1.0, 1.0)
+	var from := WALK_FROM * Vector3(-1.0 if who.hash() % 2 else 1.0, 1.0, 1.0)
 	buyer.position = from
 	buyer.rotation.y = atan2(from.x - STAND_AT.x, from.z - STAND_AT.z)
 	buyer.pace = 3.4

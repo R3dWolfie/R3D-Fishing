@@ -595,4 +595,4 @@ static func _build(id: String) -> ArrayMesh:
 			k.blob(Vector3(-0.2, -0.3, 0.05), Vector3(0.1, 0.1, 0.07), Color("8d98a8"), 4, 7)
 			k.rod(Vector3(0.38, 0.42, 0), Vector3(0.38, -0.1, 0), 0.008, 0.008, 4, Color.WHITE)
 			k.blob(Vector3(0.38, -0.15, 0), Vector3.ONE * 0.08, Color("ff4b3e"), 4, 6)
-	return k.commit()
+	return k.commit() if not k.verts.is_empty() else ArrayMesh.new()      # something from a mod that is gone looks like nothing

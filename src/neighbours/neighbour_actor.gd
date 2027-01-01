@@ -22,6 +22,7 @@ var deck: Node3D                  # the deck of a ship: then the plan and we are
 var luggage := true               # somebody on a visit leaves the suitcase at home
 var _shown := Vector3.INF         # where the body is drawn, a step behind any jump in the plan
 var _catching := Vector3.ZERO     # what's left of such a jump
+var _aside := Vector3.ZERO         # out of the way of a tractor
 var _eye_on := Vector3.INF        # the nearest player's head, looked at
 var _look_left := 0.0
 var _wave_at := -100.0
@@ -33,6 +34,7 @@ func _ready() -> void:
 	if Net.dedicated:
 		set_process(false)
 		return
+	add_to_group(Tractor.FOLK)
 	critter = Critter.new()
 	critter.look = look if not look.is_empty() else NeighbourPeople.outfit(who)
 	critter.scale = Vector3.ONE * 0.83
@@ -120,6 +122,9 @@ func _process(delta: float) -> void:
 		at.y = Ocean.rides(at.x, at.z) + RIDE
 		height = 0.32
 	at = _catch_up(at, delta)
+	if deck == null and not rowing and not afloat and world.fields.tractor() != null:
+		_aside = _aside.move_toward(Tractor.out_of_way(world, at, _aside), 3.6 * delta)
+		at += _aside
 	position = at
 	_look_left -= delta
 	if _look_left <= 0.0:

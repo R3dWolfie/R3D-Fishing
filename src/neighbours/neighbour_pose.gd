@@ -54,6 +54,9 @@ static func read(plan: Dictionary) -> Dictionary:
 	var job: String = plan.job
 	if times.size() == 1 or t >= times[-1]:
 		return {"at": points[-1], "face": plan.face, "job": job, "target": plan.target, "moving": false, "lie": plan.get("lie", 0)}
+	if plan.has("stop") and t >= float(plan.stop[0]) and t < float(plan.stop[1]):      # a moment at a stand on the way
+		var i := times.bsearch(float(plan.stop[0]))
+		return {"at": points[mini(i, points.size() - 1)], "face": plan.stop[2], "job": VISIT, "target": 0, "moving": false}
 	var lo := 0
 	var hi := times.size() - 1
 	while hi - lo > 1:

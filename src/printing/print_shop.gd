@@ -146,10 +146,22 @@ func _look(p: Base.Piece, s: Dictionary) -> void:
 		s.back = site.before(p, spot.y * way, spot.x * way)
 		if s.back.is_finite():
 			break
+	# Not in front of the next counter, and not in a queue for something else.
+	var theirs: Array[Vector3] = []
+	for other: int in _shops:
+		if other != p.id and world.base.pieces.has(other):
+			theirs.append(_shops[other].front)
+			theirs.append_array(_shops[other].spots)
+	for w: ScoopWay in world.scoop._ways.values() + world.fair.crowd._ways.values():
+		for spot in w.spots:
+			theirs.append(spot)
+	var tight: Array = []
 	for spot: Vector2 in [Vector2(-1.75, -1.9), Vector2(1.3, -1.9), Vector2(0.35, -2.7), Vector2(-1.1, -3.1), Vector2(2.3, -2.7), Vector2(-2.6, -2.8), Vector2(2.4, -1.2), Vector2(-2.6, -1.0), Vector2(0.8, -4.0), Vector2(-2.0, 1.2), Vector2(2.2, 1.4)]:
 		var at := site.before(p, spot.y * way, spot.x * way)
 		if at.is_finite() and s.spots.size() < PrintShopData.AT_ONCE_WALL and not world.neighbours.walk.route(s.front, at).is_empty():
-			s.spots.append(at)
+			(tight if theirs.any(func(o: Vector3) -> bool: return o.distance_to(at) < ScoopWay.APART) else s.spots).append(at)
+	if s.spots.size() < 2:
+		s.spots.append_array(tight.slice(0, 2))      # better a bit close than nowhere to wait
 
 
 ## How people get here, only the ways that end in front of the counter.

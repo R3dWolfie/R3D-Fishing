@@ -178,9 +178,12 @@ static func _rise(z: float, far: float) -> float:
 	return 0.205 * (1.0 - smoothstep(0.15, 0.62, z)) + 0.115 * smoothstep(0.15, 0.62, z) * (1.0 - smoothstep(far - 0.38, far - 0.10, z))
 
 
+static var unseen := DisplayServer.get_name() == "headless"      # no quilts without a screen, only a test wants them
+
+
 ## Called every frame for a bed somebody is in, and once more when they're up.
 static func tuck_in(p: Base.Piece, row: Array, world: World) -> void:
-	if not is_bed(p.kind) or p.node == null or DisplayServer.get_name() == "headless":
+	if not is_bed(p.kind) or p.node == null or unseen:
 		return
 	var there := [false, false]
 	for i in 2:

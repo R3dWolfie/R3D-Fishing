@@ -54,7 +54,7 @@ var _sent := {}                        # requests on their way: what it is about
 func _ready() -> void:
 	tree.gifts = self
 	Net.ended.connect(func(_why: String) -> void:
-		people = {} if not multiplayer.is_server() else people
+		people = {} if not Net.we_host() else people
 		here = {}
 		_sent.clear()
 		_site = {}
