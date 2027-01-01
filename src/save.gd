@@ -563,6 +563,34 @@ func gear_value(id: String) -> float:
 	return GearSteps.value(id, gear_level(id))
 
 
+## What we have under Gear right now, for taking a purchase back: see return_gear.
+func gear_now() -> Dictionary:
+	return {"line": line_level, "tank": tank_level, "gear": gear.duplicate(), "tools": tools.duplicate()}
+
+
+## The last thing bought goes back, at the same counter and for the same price. `was`: gear_now() before it.
+func return_gear(id: String, was: Dictionary) -> bool:
+	if gear_level(id) < 1:
+		return false
+	var step: Array = GearSteps.steps(id)[gear_level(id)]
+	var now := gear_now()
+	_wear(was)
+	if not room_for(GearSteps.parts(step)):          # it was a bigger pack, and it's full
+		_wear(now)
+		return false
+	money += int(step[1])
+	give(GearSteps.parts(step))
+	store()
+	return true
+
+
+func _wear(what: Dictionary) -> void:
+	line_level = what.line
+	tank_level = what.tank
+	gear = what.gear.duplicate()
+	tools = what.tools.duplicate()
+
+
 func buy_gear(id: String) -> bool:
 	if not GearSteps.LIST.has(id):
 		return false

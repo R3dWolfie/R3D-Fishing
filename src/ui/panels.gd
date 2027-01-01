@@ -24,6 +24,8 @@ var _fitted := ""                # what _info said when its letters were last me
 var _bar: ProgressBar
 var _scroll: ScrollContainer
 var _stale := false
+var _note := ""                  # said about a press just now: it stays at the foot when the window is drawn again
+var _noted := 0
 var _opened_at := 0
 var _idea_focus := ""
 var _idea_row := ""              # the row a grey piece led to
@@ -143,6 +145,7 @@ func close() -> void:
 		_fresh_made = []
 	MakePage.left()
 	kind = ""
+	_note = ""
 	visible = false
 	_scroll = null
 	UiKit.clear(self)
@@ -259,6 +262,8 @@ func _show() -> void:
 		"star": StarSky.page(self)
 	if is_instance_valid(_scroll) and at > 0:
 		_scroll.set_deferred("scroll_vertical", at)
+	if _note and Time.get_ticks_msec() - _noted < 2500:
+		_tell(_note)
 	if kind:
 		add_child(_pw)           # after the card, which stays the first child
 	else:
@@ -358,6 +363,13 @@ func _try(result: String) -> void:
 		_tell(result)
 	else:
 		Sfx.play("pickup", -8.0)
+
+
+## For a line about what was just done: the host's answer draws the window again a moment later.
+func note(text: String) -> void:
+	_note = text
+	_noted = Time.get_ticks_msec()
+	_tell(text)
 
 
 func _list(col: Control) -> VBoxContainer:
@@ -723,18 +735,25 @@ func _station(col: VBoxContainer) -> void:
 
 func _collect(items: Dictionary) -> void:
 	var fits := {}
+	var after := Save.pack.duplicate()
 	for item: String in items:
 		if DiveGear.TOOLS.has(item):
 			if not Save.tools.has(item):
 				fits[item] = 1
 			continue
-		fits[item] = items[item]
-		if not Save.room_for(fits):
-			fits.erase(item)
+		if item == "glow_bait" or Items.is_gear(item):          # those take no place in the pack
+			fits[item] = items[item]
+			continue
+		var n := int(PackOrder.fit(after, {item: items[item]}, Save.slots()).get(item, 0))
+		if n > 0:
+			fits[item] = n
+			after[item] = int(after.get(item, 0)) + n
 	if fits.is_empty():
 		var owned := items.keys().any(func(item: String) -> bool: return DiveGear.TOOLS.has(item) and Save.tools.has(item))
 		_try("You already have one" if owned else "Your pack is full")
 	else:
+		if PackWindow._total(fits) < PackWindow._total(items):
+			note("Your pack is full. The rest stays here")
 		world.base.ask(id, "collect", {"items": fits})
 
 
@@ -1174,7 +1193,13 @@ func _idea_hint(key: String) -> void:
 			names.append(Items.name_of(item))
 		var need := Ideas.needs(key)
 		var after: String = "  |  Needs " + Ideas.LIST[need].name if not Ideas.has(need) and not Ideas.has(key) else ""
-		hint = _as_many_as_fit(Toys.reason(key, idea.get("about", "")), names, after)
+		var about: String = Toys.reason(key, idea.get("about", ""))
+		var also := Ideas.also_text(key)
+		if also and _info_wide("%s  |  %s%s" % [about, also, after], INFO_SIZES[-1]) > _info.custom_minimum_size.x - 6.0:
+			also = Ideas.also_text(key, true)
+		if also:
+			after = "  |  " + also + after
+		hint = _as_many_as_fit(about, names, after)
 	_info.text = Controls.plain(hint)
 
 

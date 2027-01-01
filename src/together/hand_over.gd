@@ -147,7 +147,7 @@ func holding(h: Hands, delta: float) -> bool:
 			return false
 	var all := most(item)
 	h.prompt = "Holding out %s" % words(item, _mine.n)
-	h.keys = (("E  $%d more    " % mini(_step, all - int(_mine.n)) if item == COINS else "E  One more    ") if int(_mine.n) < all else "") + "X  Put it away"
+	h.keys = (("E  $%d more    " % mini(_step, all - int(_mine.n)) if item == COINS else "E  One more, hold for all    ") if int(_mine.n) < all else "") + "X  Put it away"
 	if Controls.tapped("take_down"):
 		put_away()
 		Sfx.play("click", -10.0, 0.9)

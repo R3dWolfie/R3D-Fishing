@@ -290,14 +290,14 @@ func _read() -> void:
 		if h.player.angler.state == Angler.State.FIGHT:
 			offer("", "LMB  Reel    LIFT  Lift", "", false, true)          # they stand under the line's bar, see Gauges
 		else:
-			offer(h.prompt, h.keys, h.own_keys, h.opens, not h.player.swimming or h.player.building())
+			offer(h.prompt, h.keys, h.own_keys, h.opens, not h.player.swimming or h.player.building(), h.gives_way)
 
 
-func offer(prompt: String, keys: String, own: String, opens: bool, firm: bool) -> void:
-	var now := [prompt, keys, own, opens, firm]
+func offer(prompt: String, keys: String, own: String, opens: bool, firm: bool, gives_way := false) -> void:
+	var now := [prompt, keys, own, opens, firm, gives_way]
 	if now != _offered:
 		_offered = now
-		plan = KeySets.plan(prompt, keys, own, opens, firm)
+		plan = KeySets.plan(prompt, keys, own, opens, firm, gives_way)
 
 
 ## Something counts as pressed from here to the end of this physics frame.

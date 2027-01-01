@@ -5,7 +5,7 @@ extends Bot
 
 const Fixture := preload("res://tests/neighbour_fixture.gd")
 const AT := Vector3(6.6, 1.3, -37.2)
-const PARTS := ["rules", "turn", "carve", "orders", "toys", "kept", "bad", "claw_rules", "claw_play", "claw_people", "claw_guests", "claw_kept", "ideas"]
+const PARTS := ["rules", "turn", "carve", "orders", "toys", "kept", "bad", "claw_rules", "claw_said", "claw_play", "claw_people", "claw_guests", "claw_kept", "ideas"]
 
 var base: Base
 var s: PrintShop
@@ -542,6 +542,30 @@ func _steer_to(at: Vector2, seconds := 6.0) -> void:
 		var turned := Vector3(way.x, 0, way.y).rotated(Vector3.UP, p.yaw - me().yaw) / (_look_speed() * ClawHands.PER_PIXEL)
 		_mouse(Vector2(turned.x, turned.z))
 		await get_tree().physics_frame
+
+
+## The same with the keys the line names, in both sets.
+func _claw_said() -> void:
+	var was: String = Settings.now.key_set
+	for keys: String in ["classic", "block"]:
+		Settings.put("key_set", keys)
+		await _deck(["claw", "jar"], 0.9, {"claw": _full()})
+		var p := _p("claw")
+		await until(func() -> bool: return p.data.get("lit", false), 8.0)
+		for rod: bool in [false, true]:
+			me().hold("rod") if rod else me().pick(5)
+			await _stand(p, 1.0, 1.35)
+			var n := ClawData.filled(p).size()
+			var line := Controls.say_now(me().hands.shown_keys())
+			check(line.contains("Hold %s and move the mouse" % ("RMB" if keys == "block" else "LMB")), "%s keys: %s" % [keys, line])
+			_real("use" if keys == "block" else "reel", true)
+			check(await until(func() -> bool: return ClawData.play(p).get("phase", "") == "move", 2.0), "%s keys: that plays" % keys)
+			_real("use" if keys == "block" else "reel", false)
+			check(await until(func() -> bool: return ClawData.play(p).is_empty(), 15.0), "%s keys: and letting go ends it" % keys)
+			await wait(0.5)
+			n = ClawData.filled(p).size()
+			check(await tap_said("Take one out") and await until(func() -> bool: return ClawData.filled(p).size() == n - 1, 2.0), "%s keys: one out again" % keys)
+	Settings.put("key_set", was)
 
 
 func _claw_play() -> void:

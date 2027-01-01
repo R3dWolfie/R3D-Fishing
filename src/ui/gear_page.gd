@@ -81,12 +81,17 @@ static func _sorted(ids: Array) -> Array:
 
 static func _card(color: Color) -> PanelContainer:
 	var card := PanelContainer.new()
-	var box := UiKit.box(color, Color("cbb596"), 8)
+	_rim(card, color, false)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return card
+
+
+## The card the mouse is on has a gold rim, so it's plain which one a button belongs to.
+static func _rim(card: PanelContainer, color: Color, on: bool) -> void:
+	var box := UiKit.box(color, UiKit.GOLD.darkened(0.15) if on else Color("cbb596"), 8)
 	box.set_corner_radius_all(11)
 	box.set_border_width_all(2)
 	card.add_theme_stylebox_override("panel", box)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return card
 
 
 static func _upgrade(panels: Panels, id: String) -> Control:
@@ -115,7 +120,11 @@ static func _upgrade(panels: Panels, id: String) -> Control:
 	var value := display % steps[level][0]
 	if not next.is_empty():
 		value = "%s  →  %s" % [display.get_slice(" ", 0) % steps[level][0], display % next[0]]
-	words.add_child(UiKit.label(value, 16, UiKit.INK, false))
+	var bought: Array = panels._gear_order.get("bought", [])
+	if panels._ideas_shop and not bought.is_empty() and bought[-1][0] == id:
+		words.add_child(_take_back(panels, id, bought))
+	else:
+		words.add_child(UiKit.label(value, 16, UiKit.INK, false))
 	var buy := VBoxContainer.new()
 	buy.alignment = BoxContainer.ALIGNMENT_CENTER
 	buy.add_theme_constant_override("separation", 1)
@@ -128,9 +137,14 @@ static func _upgrade(panels: Panels, id: String) -> Control:
 		button.custom_minimum_size = Vector2(91, 40)
 		button.disabled = not panels._ideas_shop or Save.money < int(next[1]) or not Save.has_all(cost)
 		button.pressed.connect(func() -> void:
+			var was := Save.gear_now()
 			if panels.world.at_shop(panels.world.me) and Save.buy_gear(id):
+				panels._gear_order.get_or_add("bought", []).append([id, was])
 				Sfx.play("jingle", -8.0))
 		buy.add_child(button)
+		for part: Control in [card, button]:
+			part.mouse_entered.connect(func() -> void: _rim(card, Color("eee0bd"), true))
+			part.mouse_exited.connect(func() -> void: _rim(card, Color("eee0bd"), false))
 		if not cost.is_empty():
 			var parts := UiKit.row(buy, 2)
 			parts.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -142,6 +156,28 @@ static func _upgrade(panels: Panels, id: String) -> Control:
 				parts.add_child(UiKit.label(str(cost[item]), 15, UiKit.INK, false))
 			card.mouse_entered.connect(func() -> void: panels._tell(Items.list_text(cost)))
 	return card
+
+
+## The wrong one, or one click too many: until the shop is closed the last thing goes back for the same
+## money. It stands where the card had its numbers, so nothing moves under the mouse.
+static func _take_back(panels: Panels, id: String, bought: Array) -> Button:
+	var b := UiKit.button("Take it back", Color("8a6a5c"))
+	b.add_theme_font_size_override("font_size", 16)
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := UiKit.box(Color("a5806f") if state == "hover" else Color("8a6a5c"), Color.TRANSPARENT, 0)
+		box.set_border_width_all(0)
+		box.set_corner_radius_all(7)
+		box.content_margin_left = 9
+		box.content_margin_right = 9
+		b.add_theme_stylebox_override(state, box)
+	b.custom_minimum_size.y = 20
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func() -> void:
+		if panels.world.at_shop(panels.world.me) and Save.return_gear(id, bought[-1][1]):
+			bought.pop_back()
+			Sfx.play("coin", -8.0, 0.8)
+			panels._stale = true)
+	return b
 
 
 ## The lures one has, and those there's a way to by now: no 3D printer before there's one in the ideas.

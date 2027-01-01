@@ -124,6 +124,60 @@ static func needs(id: String) -> String:
 	return LIST[id].get("needs", "")
 
 
+## Works on sparks, but does its job without them as well.
+const NO_SPARKS := ["sprinkler", "boathouse", "walnut_pool", HazelDock.KIND, CocoDock.KIND, "aquarium", "tank", "pod", "big_dome", "glass_tunnel", "scooter_stand", "spark_mill", LivelyData.POPCORN, GrowShelf.KIND, TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE]
+
+
+## What else has to be there before this idea is any use, and the idea that brings it: a material only
+## a machine makes that nobody here can build yet, and sparks. [[what, idea], ...], without what has to
+## be bought before it anyway.
+static func also(id: String) -> Array:
+	var before := [id]
+	while not needs(before[-1]).is_empty():
+		before.append(needs(before[-1]))
+	var out := {}
+	var pieces: Array = LIST[id].get("pieces", [])
+	var costs: Array = pieces.map(func(p: String) -> Dictionary: return Pieces.cost_of(p, 0))
+	for item: String in LIST[id].get("recipes", []):
+		var ways := Items.RECIPES.filter(func(r: Dictionary) -> bool: return r.gives == item)
+		var from := _missing(ways, before)
+		if not from.is_empty():
+			out[LIST[from].name] = ["", from]
+		costs.append_array(ways.slice(0, 1).map(func(r: Dictionary) -> Dictionary: return r.cost))
+	for cost: Dictionary in costs:
+		for item: String in cost:
+			var from := _missing(Items.RECIPES.filter(func(r: Dictionary) -> bool: return r.gives == item), before)
+			if not from.is_empty():
+				out[item] = [Items.name_of(item).to_lower() + ("s" if item == "circuit" else ""), from]
+	var wants := pieces.any(func(p: String) -> bool:
+		var k: Dictionary = Power.KINDS.get(p, {})
+		return k.has("draw") and not k.has("speed") and not p in NO_SPARKS)
+	if wants and not LIST.keys().any(func(other: String) -> bool:
+			return (other in before or has(other)) and LIST[other].get("pieces", []).any(func(p: String) -> bool: return Power.KINDS.get(p, {}).has("make"))):
+		out["sparks"] = ["sparks", "wind"]
+	return out.values()
+
+
+## The idea without which none of these can be made, "" when one of them can.
+static func _missing(ways: Array, before: Array) -> String:
+	var first := ""
+	for r: Dictionary in ways:
+		var idea := for_piece(r.at)
+		if idea.is_empty() or has(idea) or idea in before:
+			return ""
+		if first.is_empty() or LIST[idea].price < LIST[first].price:
+			first = idea
+	return first
+
+
+## `short`: only the names of those ideas.
+static func also_text(id: String, short := false) -> String:
+	var parts := PackedStringArray()
+	for row: Array in also(id):
+		parts.append("%s (%s)" % [row[0], LIST[row[1]].name] if row[0] and not short else String(LIST[row[1]].name))
+	return "" if parts.is_empty() else "Also takes " + (parts[0] if parts.size() == 1 else "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]])
+
+
 ## What comes along for whoever buys an idea: the first thing it opens, so money always turns into
 ## something you can hold. Mostly that's the first of its pieces, these know better.
 const ALONG := {"goggles_snorkel": {"dive_mask": 1, "snorkel": 1}, "sea_scooter": {"sea_scooter": 1}, "zip": {"piece:zip_post": 2}, "wallpaper": {"paper_roller": 1, "paper_roll": 6}}

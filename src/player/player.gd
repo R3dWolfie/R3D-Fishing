@@ -69,7 +69,8 @@ var deck := DeckWalk.new()        # up and about in an open boat
 var _seat_next := -1
 var _deck_steps := 0.0
 var _overboard := 0.0             # jumped, and the host hasn't heard yet
-var _asked_to_eat := -100.0        # when we were told that somebody waits for this dish
+var _own_bite := ""               # a dish for guests that we eat ourselves once the button was down long enough
+var _bite_held := 0.0
 var _low := 0.0                   # sitting in a boat, our eyes are lower
 var _exit := Vector3.INF          # where to stand up from a seat that is not a piece
 var _ship_heading := 0.0
@@ -93,6 +94,8 @@ var _since_told := 0.0
 var last_heard := 0
 var net_race_ray := 0
 var _critter: Critter
+var _tries := 0.0                 # seconds we've been trying to walk and got nowhere
+var _tries_at := Vector3.ZERO
 var _neck := 0.0            # how far the head of somebody else is up while they swim
 var _rod: RodModel
 var _lamp := SpotLight3D.new()
@@ -544,6 +547,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if in_air and is_on_floor() and fall_speed < -2.2:
 		_sway.land(-fall_speed)
+	_get_free(keys, delta)
 	lure = Save.tools.has("lure")
 	fishing_bait = angler.cast_bait
 	_choose_tool()
@@ -691,6 +695,32 @@ func _step_up(delta: float) -> void:
 		var rise := 0.45 - hit.get_travel().length()
 		if rise > 0.02:
 			global_position += Vector3(0, rise + 0.01, 0) + ahead * 0.3
+
+
+## Wedged, under a low roof or between two edges: after a few seconds of trying to walk we stand
+## in the nearest spot that has room. Leaning on a wall or in a corner isn't wedged.
+func _get_free(keys: Vector2, delta: float) -> void:
+	if keys == Vector2.ZERO or swimming or climbing or global_position.distance_to(_tries_at) > 0.15:
+		if keys != Vector2.ZERO or swimming or climbing:
+			_tries = 0.0
+			_tries_at = global_position
+		return
+	_tries += delta
+	if _tries < 2.5:
+		return
+	_tries = 0.0
+	if is_on_floor() and not test_move(global_transform, Vector3.UP * 0.5):
+		return                           # it can hop out
+	for i in 8:
+		if not test_move(global_transform, Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * 0.3):
+			return
+	var middle := global_position + Vector3.UP * 0.75
+	for far: float in [0.5, 0.8, 1.1, 1.5, 2.0]:
+		for i in 36:                     # all round at this height, then a step lower, then higher
+			var at := Homely.stands(self, global_position + Vector3.FORWARD.rotated(Vector3.UP, yaw + TAU * i / 12.0) * far + Vector3.UP * [0.0, -1.0, 0.8][i / 12])
+			if at.is_finite() and Bedding._open(self, middle, at + Vector3.UP * 0.75):
+				teleport(at)
+				return
 
 
 ## At the surface, swimming against an edge that isn't too high: find where we'd stand.
@@ -1272,15 +1302,34 @@ func eat_held() -> void:
 	var info: Dictionary = Items.LIST.get(held_item, {})
 	if not info.has("food"):
 		return
-	var guest := world.cafe.hands.waits_for(self, held_item)
+	var guests := world.cafe.hands.waits_for(self, held_item)
 	if Save.food > 97.0 and not info.has("buff"):
 		angler.message.emit("You're full")
-	elif not guest.is_empty() and Clock.now > _asked_to_eat + 4.0:
-		_asked_to_eat = Clock.now                             # a click beside the guest or the sign had their dinner
-		angler.message.emit("%s is waiting for that. Once more to eat it yourself" % guest)
-	elif Save.eat(held_item):
+	elif not guests.is_empty():
+		_own_bite = held_item                                 # a click beside the guest or the sign had their dinner
+		_bite_held = 0.0
+		angler.message.emit("%s. Hold %s to eat it yourself" % [guests, Controls.key("reel")])
+	else:
+		_bite()
+
+
+func _bite() -> void:
+	var info: Dictionary = Items.LIST.get(held_item, {})
+	if Save.eat(held_item):
 		swing()
 		Sfx.play("sip" if info.has("treat") and info.food < 5 or info.has("cup") else "eat", -4.0)       # a glass of juice
+
+
+func _hold_to_eat(delta: float) -> void:
+	if _own_bite.is_empty():
+		return
+	if not Controls.held("reel") or held_item != _own_bite:
+		_own_bite = ""
+		return
+	_bite_held += delta
+	if _bite_held > 0.9:
+		_own_bite = ""
+		_bite()
 
 
 ## `quiet` is only the voice, with no words over the head.
@@ -1415,6 +1464,7 @@ func _process(delta: float) -> void:
 		_grip.position = _sway.offset.value.limit_length(0.14) * much * _elbow_room
 		_grip.rotation = _sway.tilt.value.limit_length(0.36) * much
 		_grip.scale = Vector3.ONE * _elbow_room
+		_hold_to_eat(delta)
 		_camera(delta)
 		view_rod.visible = angler.parked == 0 and not hands.finds.pulling and not LandedFish.both_paws() and not world.trade.draw(self) and not world.printers.draw(self) and held_item.is_empty() and can_fish_in_water() and held == "rod" and not asleep and not Controls.clean and can_fish_aboard()
 		_show_tool(delta)

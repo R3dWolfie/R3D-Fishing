@@ -40,6 +40,7 @@ var putting := false              # a click puts something into what we look at,
 var apart := TakeApart.new()     # holding the left button takes down what we look at, in the block set
 var own_keys := ""              # the line about what we hold, before anything was looked at
 var opens := false              # we look at something that has a window
+var gives_way := false          # we look at something a rod casts past: a moored boat, the lanterns on the pier
 var held_line := ""             # the keys of what we hold. The screen leaves them out when a thing has two lines of its own
 var _said := ""                 # the line on the screen when this step began
 var _folk := ""                 # and the part of it that was somebody to talk to
@@ -118,6 +119,7 @@ func _physics_process(delta: float) -> void:
 	apart.begin()
 	own_keys = ""
 	opens = false
+	gives_way = false
 	held_line = ""
 	_named = ["", ""]
 	_said = prompt
@@ -244,6 +246,7 @@ func _physics_process(delta: float) -> void:
 	var festive := player.world.festivals.hands(player)
 	if festive:
 		prompt = festive
+		gives_way = true
 		if Controls.tapped("interact") or festive.begins_with("LMB") and Controls.tapped("reel"):
 			return
 	# A press does what the screen said: with "Take 2 eggs" on it, whoever stands beside the nest waits.
@@ -618,6 +621,7 @@ func _ship() -> bool:
 	if ship.berth == Ship.Berth.HELD and Controls.tapped("pick_piece"):
 		wants_panel.emit("dock", ship.dock)
 		return true
+	gives_way = true
 	prompt = "E  Board %s" % ship.title if ship.crew.has(0) else "%s is full" % ship.title
 	if ship.has_room() and ship.crew.has(0):
 		prompt = CocoHands.way_in(player, ship)
@@ -779,6 +783,7 @@ func get_up() -> void:
 		player.world.great.den.rise()
 		return
 	player.world.base.ask(player.bed_id, "get_up")
+	Bedding.step_out(player)
 
 
 func _harvest() -> bool:

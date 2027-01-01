@@ -401,6 +401,36 @@ func _visit() -> void:
 	Save.food = 20.0
 	me().eat_held()                                            # a click that missed them
 	check(Save.count(meal) == before and Save.food < 25.0, "a click beside them doesn't eat their dinner")
+	# The same with real clicks, several in a row, looking past them, and with something they didn't ask for.
+	var soup_bowl := Cookbook.meal("garden_soup", 3)
+	for keys: String in ["classic", "block"]:
+		var used: String = Settings.now.key_set
+		Settings.put("key_set", keys)
+		for dish: String in [meal, soup_bowl]:
+			await _hold(dish)
+			var has := Save.count(dish)
+			face(me().eye() + Vector3(0.3, 4.0, 0.4))
+			await wait(0.1)
+			var heard: Array[String] = []
+			var hear := func(t: String) -> void: heard.append(t)
+			me().angler.message.connect(hear)
+			for i in 4:
+				_real("use" if keys == "block" else "reel", true)
+				await wait(0.1)
+				_real("use" if keys == "block" else "reel", false)
+				await wait(0.3)
+			check(Save.count(dish) == has and not heard.is_empty() and heard[0].ends_with("Hold %s to eat it yourself" % ("RMB" if keys == "block" else "LMB")), "%s keys: four clicks past them eat nothing (%s)" % [keys, heard.slice(0, 1)])
+			me().angler.message.disconnect(hear)
+			_real("use" if keys == "block" else "reel", true)
+			await wait(1.3)
+			_real("use" if keys == "block" else "reel", false)
+			check(Save.count(dish) == has - 1, "%s keys: held down it's yours" % keys)
+			Save.food = 20.0
+		Settings.put("key_set", used)
+	Save.give({meal: 2})
+	await _hold(meal)
+	before = Save.count(meal)
+	await _before(v)
 	await tap("reel")
 	await wait(0.3)
 	check(v.phase == "eating" and Save.count(meal) == before - 1 and cafe.view._table.has(v.id), "set down in front of them")

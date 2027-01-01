@@ -3,7 +3,7 @@ extends Bot
 ## Alone, then a host and a guest: tools/test.sh fair [--solo|--coop]. PART=ride for one of them,
 ## PART=econ measures a day (ECON=hand, alone, arcade or mine; SEED=3).
 
-const PARTS := ["data", "place", "turn", "people", "alone", "ride", "down", "games", "play", "crabs", "diners", "saved"]
+const PARTS := ["said", "data", "place", "turn", "people", "alone", "ride", "down", "games", "play", "crabs", "diners", "saved"]
 const SPOT := Vector3(9.0, 0.0, -19.0)
 
 var _role := "solo"
@@ -240,6 +240,33 @@ func _place() -> void:
 	await wait(0.3)
 	check(b.why_keep(10).contains("standing on it") or b.why_keep(12).contains("standing on it"), "and stays as long as the wheel does (%s)" % b.why_keep(12))
 	check(b.why_not("wall", cell + Vector3i(1, 0, 1), 1).contains("turns here") or b.why_not("roof", cell + Vector3i(1, 1, 0), 0).contains("turns here"), "no roof over it")
+
+
+## Every action with the key the line names, in both sets.
+func _said() -> void:
+	var was: String = Settings.now.key_set
+	for keys: String in ["classic", "block"]:
+		Settings.put("key_set", keys)
+		await _beach()
+		for rod: bool in [false, true]:
+			me().hold("rod") if rod else me().pick(1)
+			var with := "%s keys%s" % [keys, ", rod in the paws" if rod else ""]
+			await _at_lever()
+			check(await tap_said("Let it turn") and await until(func() -> bool: return float(FairWheel.spin(wheel).v1) > 0.0, 2.0), "%s: the lever lets it turn" % with)
+			await wait(1.0)
+			check(await tap_said("Stop at") and await until(func() -> bool: return FairWheel.still(wheel), 30.0), "%s: and stops it" % with)
+			_dark()
+			await wait(2.5)
+			check(await tap_said("Hold to turn", 1.5) and FairWheel.speed(wheel, Clock.now) > 0.0, "%s: by hand without sparks" % with)
+			_bright()
+			await until(func() -> bool: return FairWheel.still(wheel) and FairWheel.at_deck(wheel) >= 0, 30.0)
+			await wait(1.0)
+			wheel.data["jar"] = {}
+		await _at_gate()
+		check(await tap_said("Get in") and await until(func() -> bool: return me().sitting, 2.0), "%s keys: into an acorn" % keys)
+		await wait(0.5)
+		check(await tap_said("Get off") and await until(func() -> bool: return not me().sitting, 30.0), "%s keys: and out" % keys)
+	Settings.put("key_set", was)
 
 
 func _turn() -> void:
