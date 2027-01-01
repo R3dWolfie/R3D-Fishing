@@ -191,6 +191,8 @@ func _somebody(bar: Dictionary) -> String:
 	var here := {}
 	for v: Dictionary in swimmers.values():
 		here[v.who] = true
+	for v: Dictionary in world.fair.crowd.swimmers.values():      # at the ferris wheel
+		here[v.who] = true
 	var able: Array = ScoopPeople.SWIMMERS.keys().filter(func(who: String) -> bool: return not here.has(who) and not who in bar.recent)
 	if able.is_empty():
 		return ""

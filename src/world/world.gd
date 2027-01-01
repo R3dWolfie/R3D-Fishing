@@ -58,6 +58,7 @@ var delivery := Delivery.new()          # the boat that sells what's in the crat
 var print_shop := PrintShop.new()      # who orders printed things, and what they pay: src/printing
 var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
+var fair := Fair.new()            # a ferris wheel and two arcade cabinets: src/fair
 var trade := Trade.new()          # goods, a label of your own, and who orders them
 var printers := Printers.new()    # the print shop's printer: src/printing
 var play := Play.new()                 # music, kites and skipping stones
@@ -184,6 +185,8 @@ func _ready() -> void:
 	add_child(blueprint)
 	scoop.world = self
 	add_child(scoop)
+	fair.world = self
+	add_child(fair)
 	trade.world = self
 	add_child(trade)
 	printers.world = self
@@ -275,6 +278,7 @@ func _on_started() -> void:
 	delivery.reset()
 	print_shop.reset()
 	scoop.reset()
+	fair.reset()
 	trade.reset()
 	printers.reset()
 	play.reset()
@@ -388,6 +392,7 @@ func _on_ended(_reason: String) -> void:
 	post.reset()
 	crumpet.reset()
 	scoop.reset()
+	fair.reset()
 	trade.reset()
 	printers.reset()
 	little.reset()
@@ -909,6 +914,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		delivery.send_to(peer)
 		print_shop.send_to(peer)
 		scoop.send_to(peer)
+		fair.send_to(peer)
 		trade.send_to(peer)
 		play.send_to(peer)
 		crumpet.send_to(peer)

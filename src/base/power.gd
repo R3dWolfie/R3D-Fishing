@@ -52,6 +52,7 @@ static var KINDS := {
 	ElectricData.COFFEE: ElectricData.POWER.coffee_machine, ElectricData.IRON: ElectricData.POWER.waffle_iron,
 	LivelyData.STATION: LivelyData.POWER.train_station, LivelyData.POPCORN: LivelyData.POWER.popcorn_cart, LivelyData.NEON: LivelyData.POWER.neon_sign,
 	LivelyData.JUKEBOX: LivelyData.POWER.jukebox, LivelyData.WASHER: LivelyData.POWER.dishwasher, LivelyData.FRIDGE: LivelyData.POWER.big_fridge,
+	FairData.WHEEL: FairData.POWER.ferris_wheel, FairData.HOOK: FairData.POWER.arcade_hook, FairData.CRABS: FairData.POWER.arcade_crabs,
 	DeepData.KETTLE: DeepData.KETTLE_POWER,
 	TidyData.CRAB: TidyData.POWER, TidyData.SNAIL: TidyData.POWER, TidyData.MOLE: TidyData.POWER,
 	HazelDock.KIND: HazelDock.POWER,

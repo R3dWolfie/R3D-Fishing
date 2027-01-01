@@ -213,12 +213,15 @@ func stood() -> void:
 
 @rpc("any_peer", "reliable", "call_local")
 func _sit(id: int, side: int) -> void:
-	if not multiplayer.is_server() or not Net.active or side < 0 or side > 7:
+	if not multiplayer.is_server() or not Net.active or side < 0 or side > 15:
 		return
 	var peer := Net.sender()
 	var p: Player = together.world.players.get(peer)
 	var piece: Base.Piece = together.world.base.pieces.get(id)
-	if p == null or piece == null or not (Pieces.LIST[piece.kind].has("seat") or Bedding.is_bed(piece.kind)) or Together.where(p).distance_to(piece.at()) > REACH:
+	if p == null or piece == null or not (Pieces.LIST[piece.kind].has("seat") or piece.kind == FairData.WHEEL or Bedding.is_bed(piece.kind)) or Together.where(p).distance_to(piece.at()) > REACH:
+		return
+	if piece.kind == FairData.WHEEL and not together.world.fair.wheel.may_sit(piece, side):
+		_full.rpc_id(peer, id)
 		return
 	_leave(peer)
 	var row: Array = rows.get(id, empty(piece.kind))

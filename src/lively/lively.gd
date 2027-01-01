@@ -68,8 +68,8 @@ func of_place(kind: String, id: int) -> Array:
 # ------------------------------------------------------------------ sparks
 
 ## Host, twice a second: takes what it needs. True while there are enough.
-func sparks(p: Base.Piece, wants: bool) -> bool:
-	var need: float = LivelyData.DRAW[p.kind] * TICK
+func sparks(p: Base.Piece, wants: bool, draw := 0.0) -> bool:
+	var need: float = (draw if draw > 0.0 else float(LivelyData.DRAW[p.kind])) * TICK
 	var low: bool = p.data.get("low", false)
 	var was: bool = p.parts.get("fed_sparks", false)
 	var on := false

@@ -32,6 +32,8 @@ One for the whole world: 120 stone, 60 planks, 16 glass, 14 copper and 2 crystal
 - It's on the compass and the map as **Your light**.
 - A restaurant within 90 m gets its next boat of guests about a fifth sooner in the afternoon and evening.
 
+A ferris wheel for the beach has [a page of its own](FAIR.md).
+
 ## How it works
 
 Code is in `src/grand/`. `grand_data.gd` has names, prices and sizes. A bit of tunnel (`tunnel.gd`, `tunnel_looks.gd`) is a glass room like a pod: `ReefRooms.join` opens it to its neighbours, and its shape is made of four quarters that each ask whether their two sides are open. `grand_looks.gd` has the furniture. A piece with more than two places has a list in `SEATS`, and `Snug` keeps who sits on which. The piano is an instrument like the others (`PlayThings.PIANO`), played by whoever sits at it. Its parts in the songs come from `tools/make_grand_sounds.py`. `tower.gd` and `tower_looks.gd` are the lighthouse. Its light turns by the world's clock, so everybody sees it in the same place.

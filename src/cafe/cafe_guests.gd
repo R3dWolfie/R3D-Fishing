@@ -431,7 +431,7 @@ func _pick_way(s: CafeSite, seat: Dictionary) -> Dictionary:
 func _berth_free(dock: Vector3, for_market := false) -> bool:
 	if cafe.stock.market.lies_at(dock, 3.4) or cafe.world.delivery.lies_at(dock, 3.4) or cafe.world.print_shop.lies_at(dock, 3.6) or not for_market and cafe.world.bay.keeps_berth(dock):
 		return false
-	if cafe.world.scoop.pops_up_at(dock) or cafe.world.crumpet.blocks(dock, dock):
+	if cafe.world.scoop.pops_up_at(dock) or cafe.world.fair.crowd.pops_up_at(dock) or cafe.world.crumpet.blocks(dock, dock):
 		return false
 	# Whoever sits on the edge of the pier would be climbed over.
 	if absf(dock.x) < 3.0 and cafe.world.bay.folk.sits_at(Vector3(signf(dock.x) * Scenery.PIER_HALF, Scenery.DECK, dock.z), 1.5):
@@ -601,6 +601,10 @@ func _step(v: Dictionary, delta: float) -> void:
 					_go(v, "listening")               # somebody plays, and there's room for the next one
 					return
 				_pay_up(v, s)
+				if not cafe.world.fair.arcade.lures(v, s, at):
+					_leave(v, at)
+		"arcade":                                   # a game on the way out: src/fair
+			if cafe.world.fair.arcade.guest_step(v, done):
 				_leave(v, at)
 		"listening":
 			if not cafe.show.keeps(v, s):
