@@ -168,7 +168,27 @@ func _models() -> void:
 	await wait(0.05)
 
 
+## On a Mac's trackpad two fingers are no wheel, they pan.
+func _two_fingers() -> void:
+	var a := me().angler
+	var was := a.state
+	me().hold("rod")
+	a.state = Angler.State.WAIT
+	a.set_depth = 4.0
+	for way: float in [1.0, 1.0, 1.0, -1.0]:
+		var pan := InputEventPanGesture.new()
+		pan.delta = Vector2(0.0, way * 1.1)
+		var before := a.set_depth
+		Input.parse_input_event(pan)
+		await until(func() -> bool:
+			a.state = Angler.State.WAIT
+			return a.set_depth != before, 1.0)
+	check(a.set_depth == 6.0, "two fingers on a trackpad lower the hook and lift it (%.0f m)" % a.set_depth)
+	a.state = was
+
+
 func _angler() -> void:
+	await _two_fingers()
 	var a := me().angler
 	a.set_physics_process(false)
 	var old_fishing: int = Settings.now.fishing
