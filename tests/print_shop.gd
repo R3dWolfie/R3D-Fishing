@@ -469,7 +469,7 @@ func _under() -> void:
 		world.neighbours.layout_changed()
 		me().teleport(at + Vector3(0, 0.3, 1.6))
 		var where := "under the sea" if wet else "on the beach"
-		check(await until(func() -> bool: return not _some("waiting").is_empty(), 110.0), "somebody comes and waits %s (%s)" % [where, s.quiet(_p())])
+		check(await until(func() -> bool: return not s.slip_of(_some("waiting")).is_empty() if not _some("waiting").is_empty() else false, 110.0), "somebody comes and waits %s (%s)" % [where, s.quiet(_p())])
 		var v := _some("waiting")
 		if v.is_empty():
 			continue
