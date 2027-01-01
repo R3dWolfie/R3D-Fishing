@@ -22,9 +22,9 @@ const SETS := [["Block game", "block"], ["Classic", "classic"]]
 const BLOCK := {
 	"forward": ["Forward, twice to run", ["W"]], "back": ["Back", ["S"]], "left": ["Left", ["A"]], "right": ["Right", ["D"]],
 	"up": ["Jump, up", ["Space"]], "down": ["Down", ["Shift"]], "sprint": ["Faster", ["Ctrl"]],
-	"hit": ["Hit, dig, take away", ["Mouse1"]], "use": ["Use, place", ["Mouse2"]], "choose": ["Turn, choices", ["R"]],
+	"hit": ["Hit, dig, take away", ["Mouse1", "X"]], "use": ["Use, place", ["Mouse2", "C"]], "choose": ["Turn, choices", ["R"]],
 	"log": ["Pack, crafting", ["E"]], "friends": ["What's next, friends", ["Tab"]],
-	"line_up": ["Hotbar back, hook up", ["WheelUp"]], "line_down": ["Hotbar on, hook down", ["WheelDown"]],
+	"line_up": ["Hotbar back, hook up", ["WheelUp", "Up"]], "line_down": ["Hotbar on, hook down", ["WheelDown", "Down"]],
 	"slot1": ["Hotbar 1", ["1"]], "slot2": ["Hotbar 2", ["2"]], "slot3": ["Hotbar 3", ["3"]], "slot4": ["Hotbar 4", ["4"]], "slot5": ["Hotbar 5", ["5"]], "slot6": ["Hotbar 6", ["6"]], "slot7": ["Hotbar 7", ["7"]], "slot8": ["Hotbar 8", ["8"]], "slot9": ["Hotbar 9", ["9"]],
 	"lamp": ["Lamp", ["F"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]],
 	"pick": ["Take in hand what you look at", ["Mouse3"]], "drop": ["Put one down", ["Q"]],

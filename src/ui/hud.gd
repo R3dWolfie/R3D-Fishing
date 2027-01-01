@@ -142,6 +142,9 @@ func _ready() -> void:
 	_root.add_child(isle_dialog)
 	world.isles.notice.connect(note)
 	world.neighbours.notice.connect(note)
+	Controls.pad_found.connect(func() -> void:
+		if Controls.block():
+			tip("On a trackpad: %s uses, %s hits, and the arrow keys move the hook" % [Controls.key("use"), Controls.key("hit")], 9.0))
 	Voice.speaking.connect(func(id: int, on: bool) -> void:
 		_talkers.erase(id)
 		if on:

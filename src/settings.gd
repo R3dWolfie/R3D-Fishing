@@ -43,6 +43,7 @@ const ROWS := [
 	{"key": "speaker", "page": "Sound", "name": "Play sound on", "kind": "choice", "base": "Default", "options": [], "about": "Speakers or headphones"},
 	# Controls
 	{"key": "key_set", "page": "Controls", "name": "Keys", "kind": "choice", "base": "block", "options": KeySets.SETS, "about": "Block game: right click uses and places, left click hits and takes away, E opens your pack. Classic: the keys from before 0.16"},
+	{"key": "trackpad", "page": "Controls", "name": "I have a trackpad", "kind": "toggle", "base": false, "about": "Shows the keys that do what the mouse buttons do: C uses, X hits, and the up and down arrows move the hook. They always work"},
 	{"key": "sensitivity", "page": "Controls", "name": "Mouse speed", "kind": "slider", "base": 0.5, "low": 0.0, "high": 1.5, "step": 0.01, "show": "%d%%", "times": 100.0, "about": "How far you turn when the mouse moves"},
 	{"key": "invert", "page": "Controls", "name": "Up is down", "kind": "toggle", "base": false, "about": "Turns looking up and down around"},
 	{"key": "wheel_flip", "page": "Controls", "name": "Turn the wheel around", "kind": "toggle", "base": false, "about": "Scrolling up lets line out instead of taking it in"},
@@ -401,6 +402,8 @@ func _apply(key: String) -> void:
 		"window":
 			if real:
 				var mode: int = {"window": Window.MODE_WINDOWED, "maximized": Window.MODE_MAXIMIZED, "full": Window.MODE_FULLSCREEN, "exclusive": Window.MODE_EXCLUSIVE_FULLSCREEN}[now.window]
+				if mode == Window.MODE_EXCLUSIVE_FULLSCREEN and OS.get_name() == "macOS":
+					mode = Window.MODE_FULLSCREEN            # there it keeps one from switching to another app
 				if w.mode != mode:
 					w.mode = mode as Window.Mode
 		"screen":

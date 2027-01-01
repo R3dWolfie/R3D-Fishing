@@ -21,6 +21,7 @@ const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mo
 signal photo_pressed
 signal photo_taken(path: String)
 signal menus_changed
+signal pad_found
 
 var menu_open := true
 var pausing := false             # the pause screen itself, not just any window
@@ -42,6 +43,8 @@ var _steps := 0.0                # since the last tap forward
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_no_sticks()
+	get_window().focus_exited.connect(_let_go_of_mouse)
+	get_window().focus_entered.connect(_take_mouse)
 	InputMap.add_action("menu")
 	InputMap.action_add_event("menu", event_for("Escape"))
 	bind_all()
@@ -100,7 +103,10 @@ func _own() -> Dictionary:
 
 func keys_of(action: String) -> Array:
 	if block():
-		return Settings.block_keys.get(action, KeySets.BLOCK[action][1] if KeySets.BLOCK.has(action) else [])
+		if Settings.block_keys.has(action) or not KeySets.BLOCK.has(action):
+			return Settings.block_keys.get(action, [])
+		# The player gave one of these to something else: then it's that one's.
+		return KeySets.BLOCK[action][1].filter(func(k: String) -> bool: return not Settings.block_keys.values().any(func(has: Array) -> bool: return has.has(k)))
 	if not ACTIONS.has(action):
 		return []
 	if action == "call" and not Settings.keys.has(action):
@@ -184,6 +190,8 @@ func key(action: String) -> String:
 	if block():
 		action = KeySets.HOME.get(action, action)
 	var has := keys_of(KeySets.SAME.get(action, action) if not block() else action)
+	if Settings.now.trackpad and has.size() > 1 and MOUSE.has(has[0]) and not MOUSE.has(has[1]):
+		return short(has[1])
 	return short(has[0]) if not has.is_empty() else "(no key)"
 
 
@@ -217,8 +225,13 @@ func say_now(text: String) -> String:
 ## Two fingers on a Mac's trackpad don't turn a wheel, they "pan". Out in the world that turns it all
 ## the same. In a window only where nothing scrolls by itself.
 var _panned := 0.0
+var _met_pad := false
 
 func _pan(event: InputEventPanGesture) -> void:
+	if not Settings.now.trackpad and not _met_pad:
+		_met_pad = true                  # once: whoever turns it off again means it
+		Settings.put("trackpad", true)
+		pad_found.emit()
 	if menu_open:
 		var at: Node = get_viewport().gui_get_hovered_control()
 		while at != null:
@@ -279,9 +292,24 @@ func set_menu_open(open: bool) -> void:
 	if not open:
 		pausing = false
 		_quiet = Vector2i(Engine.get_process_frames(), Engine.get_physics_frames())
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	_take_mouse()
 	menus_changed.emit()
+
+
+## The pointer is ours only while one plays. Somebody who switched to another window has it back at
+## once: a Mac kept it, and then the only way out was to restart.
+func _take_mouse() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not menu_open and get_window().has_focus() else Input.MOUSE_MODE_VISIBLE
+
+
+func _let_go_of_mouse() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Input.flush_buffered_events()
+	for action: String in ACTIONS.keys() + KeySets.BLOCK.keys():
+		if Input.is_action_pressed(action):
+			Input.action_release(action)             # nobody walks on meanwhile
 
 
 func held(action: String) -> bool:
