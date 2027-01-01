@@ -2188,7 +2188,7 @@ func _chop_tree(p: Piece, peer: int, hits: int) -> void:
 		_set_data.rpc(p.id, {"tree_hit": true})
 		return
 	_remove.rpc(p.id)
-	_give.rpc_id(peer, Harvest.loot(kind))
+	_give.rpc_id(peer, Harvest.loot(kind, Harvest.nuts_at(p.pos)))
 	Net.ask_mods("on_harvest", [peer, kind])
 
 
@@ -2571,7 +2571,7 @@ func _remove(id: int) -> void:
 	_making.forget(id)
 	kitchen.forget_piece(id)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
-		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
+		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall, Harvest.nuts_at(p.pos) if p.kind == "tree_palm" and Trees.stage(p) == 3 else 0)
 	elif p.kind != Present.KIND:               # nothing breaks when a present is opened
 		Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
 		world.harvest.chips(p.at() + Vector3(0, 0.6, 0), Pieces.PALE, 10)
