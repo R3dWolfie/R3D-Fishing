@@ -12,6 +12,9 @@ var _soft := StyleBoxFlat.new()
 var _tip := ""
 var _tip_until := 0.0
 var _tip_fight: FishFight
+var _buffs := {}                 # which -> [seconds left, seconds it began with]
+var _deep := ""                  # how deep the hook goes, and when that last changed
+var _deep_at := 0
 
 
 func _ready() -> void:
@@ -23,6 +26,23 @@ func _text(at: Vector2, text: String, font_size: int, color: Color, align := HOR
 	font_size = roundi(font_size * 1.15)
 	draw_string_outline(_font, at, text, align, width, font_size, 8, UiKit.INK)
 	draw_string(_font, at, text, align, width, font_size, color)
+
+
+func _drop(at: Vector2) -> void:
+	for ring: Array in [[3.0, UiKit.INK], [0.0, Color("8fd3ee")]]:
+		var r: float = 5.5 + ring[0]
+		draw_circle(at + Vector2(0, 2), r, ring[1], true, -1.0, true)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.9, 0), at + Vector2(0, -9.0 - ring[0] * 1.3), at + Vector2(r * 0.9, 0)]), ring[1])
+
+
+func _fish(at: Vector2) -> void:
+	for ring: Array in [[3.0, UiKit.INK], [0.0, Color("ffc27a")]]:
+		var more: float = ring[0]
+		draw_colored_polygon(PackedVector2Array([at + Vector2(2 - more * 0.4, 0), at + Vector2(11 + more, -6 - more), at + Vector2(11 + more, 6 + more)]), ring[1])
+		draw_set_transform(at + Vector2(-2, 0), 0.0, Vector2(1.0, 0.68))
+		draw_circle(Vector2.ZERO, 8.0 + more * 1.1, ring[1], true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
+	draw_circle(at + Vector2(-6, -1), 1.4, UiKit.INK)
 
 
 func _bar(r: Rect2, value: float, color: Color) -> void:
@@ -63,20 +83,33 @@ func _draw() -> void:
 		foot -= 30.0              # the ship's keys are written right over the hotbar
 	var food := Save.food / 100.0
 	_bar(Rect2(28, foot - 30, long, 12), food, Color("f0a04a") if food > 0.2 else UiKit.alarm())
-	_text(Vector2(36 + long, foot - 18), "Food" if food > 0.0 else "Hungry", 18, UiKit.FOAM if food > 0.2 else UiKit.alarm())
+	if food > 0.2:
+		_fish(Vector2(48 + long, foot - 24))
+	else:
+		_text(Vector2(36 + long, foot - 18), "Food" if food > 0.0 else "Hungry", 18, UiKit.alarm())
 	var high := 0.0
 	if Rules.much("thirst") > 0.0:
 		# Water sits right above food, and the air bar moves up for it.
 		high = 24.0
 		var drink := Save.drink / 100.0
 		_bar(Rect2(28, foot - 54, long, 12), drink, Color("62b7dd") if drink > 0.2 else UiKit.GOLD)
-		_text(Vector2(36 + long, foot - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.FOAM if drink > 0.2 else UiKit.GOLD)
+		if drink > 0.2:
+			_drop(Vector2(48 + long, foot - 48))
+		else:
+			_text(Vector2(36 + long, foot - 42), "Water" if drink > 0.0 else "Thirsty", 18, UiKit.GOLD)
 	var breathing := me.swimming or me.oxygen < Save.tank_seconds() - 0.5
 	var under := ship != null and ship.dives() and ship.berth == Ship.Berth.FREE
 	var up := foot - high - (142.0 if breathing else 48.0) - (58.0 if under else 0.0) - (58.0 if under and ship.has_fit("jar") else 0.0)
 	if under:
 		DepthWords.draw_ship(self, ship, foot - high - (120.0 if breathing else 36.0))
 	for b: String in Save.buffs:
+		# When it starts and when it's about to end. In between one feels it.
+		var left_ := float(Save.buffs[b])
+		if not _buffs.has(b) or left_ > float(_buffs[b][0]) + 1.0:
+			_buffs[b] = [left_, left_]
+		_buffs[b][0] = left_
+		if left_ > 15.0 and left_ < float(_buffs[b][1]) - 6.0:
+			continue
 		_text(Vector2(28, up), "%s %d:%02d" % [Items.BUFFS[b], int(Save.buffs[b]) / 60, int(Save.buffs[b]) % 60], 18, UiKit.GOLD)
 		up -= 24.0
 
@@ -89,7 +122,13 @@ func _draw() -> void:
 			deep = "Hook %d of %d m" % [roundi((a.pool.y if a.pool != null else 0.0) - me.hook.y), roundi(a.max_depth())]
 		elif a.state == Angler.State.FIGHT:
 			deep = "%d m out" % roundi(a.line_out)
-		_text(Vector2(size.x - 328, low - 30), deep, 28, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		if deep != _deep or a.state != Angler.State.IDLE:
+			_deep = deep
+			_deep_at = Time.get_ticks_msec()
+		if Time.get_ticks_msec() - _deep_at < 4000:
+			_text(Vector2(size.x - 328, low - 30), deep, 28, UiKit.FOAM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	else:
+		_deep = ""
 	if Save.glow_bait > 0 or me.haul > 0:
 		var bait := "%d glow bait" % Save.glow_bait
 		if me.haul > 0:

@@ -415,6 +415,9 @@ func _apply(key: String) -> void:
 			w.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][now.edges]
 		"shadows":
 			RenderingServer.directional_shadow_atlas_set_size([1024, 1024, 2048, 4096][now.shadows], true)
+			# Sharp edges in steps, like everything else here. Soft ones looked like another game's.
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 		"key_set":
 			var controls := get_node_or_null(^"/root/Controls")       # it reads its keys by itself when it starts
 			if controls != null:

@@ -1,14 +1,14 @@
 class_name MapPage
-## The map, a page of the book, printed over both of its sheets. Beside it stands what's marked on
+## The map on the left sheet of the book. On the right stands what's marked on
 ## it, with the same little squares the compass has. The picture under it has no names
 ## (tools/make_map.py), they are written here, where there's room for them.
 
 const METRES := 1000.0            # what the picture shows, from edge to edge
 const RIM := 474.0                # the sea ends a little behind the last place one can go
-const SIDE := 528.0
-const AT := Vector2(8, 40)
-const WORDS_AT := 548.0
-const WORDS_WIDE := 316.0
+const SIDE := 428.0
+const AT := Vector2(4, 116)
+const WORDS_AT := 468.0
+const WORDS_WIDE := 384.0
 const PLACES := {"Lantern Trench": Vector2(0, -105), "Kelp Shelf": Vector2(10, 175), "Coral Steps": Vector2(215, -10), "Ferry Flats": Vector2(-165, -250), "Smoker Field": Vector2(245, -285), "The Well": Vector2(10, -395)}
 const HALL := Color("ffe9b0")
 
@@ -51,6 +51,8 @@ static func fill(book: BookPage) -> void:
 
 ## A sign as it is on the map, what it is, and a word about it at the far end.
 static func sign_row(list: Control, sign_: Callable, words: String, more := "") -> void:
+	if list.get_child_count() > 0:
+		line(list)
 	var row := UiKit.row(list, 9)
 	var pic := Control.new()
 	pic.custom_minimum_size = Vector2(22, 28)
@@ -69,6 +71,15 @@ static func sign_row(list: Control, sign_: Callable, words: String, more := "") 
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(l)
 	row.add_child(Control.new())              # keeps the words off the scroll bar, when there is one
+
+
+## A thin line between two things.
+static func line(list: Control) -> void:
+	var l := ColorRect.new()
+	l.color = Color(BookPage.INK, 0.13)
+	l.custom_minimum_size.y = 2
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(l)
 
 
 ## A smaller line under a row, in line with its name.
@@ -160,7 +171,7 @@ class Chart extends Control:
 			_words.append([1, _words.size(), spot(PLACES[name_].x, PLACES[name_].y), -1.0, name_, 20, UiKit.FOAM])
 		_write()
 
-	## The sea is round, and the fold of the book goes through it.
+	## The sea is round.
 	func _sea() -> void:
 		var middle := size * 0.5
 		var r := RIM / METRES * size.x
@@ -171,12 +182,6 @@ class Chart extends Control:
 			around.append(middle + way * r)
 			uv.append(Vector2(0.5, 0.5) + way * RIM / METRES)
 		draw_colored_polygon(around, Color.WHITE, uv, preload("res://assets/map/chart.png"))
-		var fold := BookPage.SIZE.x * 0.5 - position.x
-		for i in 18:
-			for s: float in [-1.0, 1.0]:
-				var x := fold + s * i
-				var high := sqrt(maxf(0.0, r * r - (x - middle.x) * (x - middle.x)))
-				draw_line(Vector2(x, middle.y - high), Vector2(x, middle.y + high), Color(0.03, 0.06, 0.12, 0.20 * pow(1.0 - i / 18.0, 1.6)), 1.0)
 		draw_arc(middle, r, 0.0, TAU, 96, UiKit.INK, 4.0, true)
 
 	func _ships(marks: Array) -> void:

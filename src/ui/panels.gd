@@ -6,6 +6,7 @@ extends Control
 const SIZE := Vector2(900, 600)      # every window, always
 const PACK_WIDE := 374
 const INFO_SIZES := [23, 21, 20, 19, 18, 17]       # the letters of the line at the foot
+const PACK_ACROSS := 9
 const SHOP_PAGES := ["Shop", "Ideas", "Gear"]
 const IDEA_SIZE := Vector2(174, 46)
 const IDEA_STEP := Vector2(186, 51)
@@ -207,7 +208,7 @@ func _show() -> void:
 	visible = true
 	Controls.set_menu_open(true)
 	match kind:
-		"pack": _pack_and("Pack" if Controls.block() else "Make by hand", func(col: VBoxContainer) -> void: _recipes(col, "hand"))
+		"pack": _pack_pages()
 		"workbench": _pack_and("Workbench", func(col: VBoxContainer) -> void: _recipes(col, "workbench"))
 		"station": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name, _station)
 		"chest": _pack_and(Pieces.LIST[world.base.pieces[id].kind].name if world.base.pieces.has(id) else "Chest", _chest)
@@ -298,6 +299,12 @@ func _window(text: String, right := "", tabs: Array = []) -> VBoxContainer:
 			elif kind in ["shop", "ideas"]:
 				_shop_page(t)
 				return
+			elif kind == "pack":
+				if t == PACK_PAGES[3]:
+					_open("map", 0)
+					return
+				pack_page = PACK_PAGES.find(t.split(",")[0])
+				_scroll = null
 			elif kind in ["dock", "ship_looks"]:
 				kind = "ship_looks" if t == "Looks" else "dock"
 				_scroll = null
@@ -513,6 +520,95 @@ func _costs(parent: Control, cost: Dictionary, size_px := 28.0) -> bool:
 	return enough
 
 
+const PACK_PAGES := ["Pack", "Make", "My fish", "Book"]
+static var pack_page := 0           # it opens where you left it
+
+## The window of the E key: one thing to a page. What's in the pack, what one can make, the fish on
+## the way to the shop, and the book with the map.
+func _pack_pages() -> void:
+	if not (_fresh.is_empty() and _fresh_made.is_empty()):
+		pack_page = 1                                # something new to make
+	var names := PACK_PAGES.duplicate()
+	if not Save.bag.is_empty():
+		names[2] = "My fish, %d" % Save.bag.size()
+	var middle := _window(names[pack_page], "", names)
+	match pack_page:
+		1:
+			var right := VBoxContainer.new()
+			right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			middle.add_child(right)
+			_recipes(right, "hand")
+			_hot_row(middle)
+		2:
+			_my_fish(middle)
+		_:
+			_pw.caption(middle, "pack")
+			var keep := _scroll
+			var bag := _list(middle)
+			_scroll = keep
+			_pw.pack_grid(bag, PACK_ACROSS)
+			_worn(middle)
+			_hot_row(middle)
+
+
+## The fish you have with you, the best first. A click holds one up.
+func _my_fish(col: VBoxContainer) -> void:
+	if Save.bag.is_empty():
+		var l := UiKit.label("No fish right now. What you catch is here until you sell it", 22, BookPage.SOFT, false)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		col.add_child(l)
+		return
+	col.add_child(UiKit.label("$%d for all of them at the shop" % (Save.bag_value() + ShopDay.extra(world, Save.bag)), 23, UiKit.SEA.darkened(0.3), false))
+	var list := _list(col)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	list.add_child(grid)
+	var fish := Save.bag.duplicate()
+	fish.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.value > b.value)
+	for f: Dictionary in fish:
+		var info: Dictionary = FishDB.get_species(int(f.species))
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(266, 84)
+		b.focus_mode = Control.FOCUS_NONE
+		for look: Array in [["normal", Color("f1e4c0"), Color("d3a982")], ["hover", Color("fff6dc"), UiKit.GOLD], ["pressed", Color("d8c89e"), UiKit.INK]]:
+			b.add_theme_stylebox_override(look[0], UiKit.box(look[1], look[2], 6))
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8
+		row.offset_right = -8
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(row)
+		row.add_child(icons.rect("fish:%d" % int(f.species), 66))
+		row.add_child(_shop_words(info.name, Hud.kilos(float(f.weight)), "$%d" % int(f.value)))
+		b.mouse_entered.connect(func() -> void: _tell("Click to hold it up"))
+		b.pressed.connect(func() -> void:
+			if world.me.hold_item("catch:" + str(info.id)):
+				close())
+		grid.add_child(b)
+
+
+## Tools have no place of their own in the pack: they lie under it.
+func _worn(left: Control) -> void:
+	var worn := HFlowContainer.new()
+	worn.add_theme_constant_override("h_separation", 5)
+	left.add_child(worn)
+	for t: String in Save.tools:
+		var place := _slot(t, 1, _take_tool.bind(t), 42.0)
+		_tool_choices(place, Items.TOOLS[t].get("better", t))
+		worn.add_child(place)
+	var baskets := Save.count(AnimalHome.BASKET)
+	if baskets > 0:
+		worn.add_child(_slot(AnimalHome.BASKET, baskets, _on_pack_click.bind(AnimalHome.BASKET, baskets), 42.0))
+	if not Save.companion.is_empty():
+		var friend := UiKit.button("Your %s" % Save.companion.kind)
+		friend.pressed.connect(open.bind("companion"))
+		worn.add_child(friend)
+
+
 ## Two columns: the pack on the left, something else on the right.
 func _pack_and(title: String, fill: Callable) -> void:
 	var middle := _window(title)
@@ -531,31 +627,8 @@ func _pack_and(title: String, fill: Callable) -> void:
 	var bag := _list(left)
 	_scroll = keep
 	_pw.pack_grid(bag)
-	if kind == "pack":
-		var worn := HFlowContainer.new()
-		worn.add_theme_constant_override("h_separation", 5)
-		left.add_child(worn)
-		for t: String in Save.tools:
-			var place := _slot(t, 1, _take_tool.bind(t), 42.0)
-			_tool_choices(place, Items.TOOLS[t].get("better", t))
-			worn.add_child(place)
-		var baskets := Save.count(AnimalHome.BASKET)
-		if baskets > 0:
-			worn.add_child(_slot(AnimalHome.BASKET, baskets, _on_pack_click.bind(AnimalHome.BASKET, baskets), 42.0))
-		if not Save.companion.is_empty():
-			var friend := UiKit.button("Your %s" % Save.companion.kind)
-			friend.pressed.connect(open.bind("companion"))
-			left.add_child(friend)
 	fill.call(right)
 	_hot_row(middle)
-	if kind == "pack":
-		var foot := UiKit.row(right)
-		for more: Array in [["Fish", "log"], ["Map", "map"], ["Rod", "rod"], ["What's next", "tree"], ["Letters", "letters"]]:
-			var b := UiKit.button(more[0])
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.add_theme_font_size_override("font_size", 23)
-			b.pressed.connect(open.bind(more[1]))
-			foot.add_child(b)
 
 
 func _on_pack_click(item: String, n: int) -> void:
@@ -937,24 +1010,23 @@ func _shop() -> void:
 	ShopDay.fill(col, world)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
 	var list := _list(col)
-	list.add_child(grid)
+	var room := MarginContainer.new()                     # the cards stood against the scroll bar
+	room.add_theme_constant_override("margin_right", 8)
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(room)
+	room.add_child(grid)
 	for item: String in Items.SEED_PRICES:
 		if not Ideas.has(Items.LIST.get(item, {}).get("idea", "")):
 			continue                    # saplings wait for their idea
 		if not Topics.seed(world, item):
 			continue
-		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(row)
-		row.add_child(icons.rect(item, 44))
+		var row := _shop_card(grid)
+		row.add_child(icons.rect(item, 48))
 		var shop_note: String = Items.LIST.get(item, {}).get("shop", "")        # a word on the bag, like cocoa's
-		var l := UiKit.label("%s\n%d in pack%s" % [Items.name_of(item), Save.count(item), "\n" + shop_note if shop_note else ""], 18, UiKit.INK, false)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART        # a long note wraps instead of widening the window
-		l.custom_minimum_size.x = 150
-		row.add_child(l)
+		row.add_child(_shop_words(Items.name_of(item), shop_note, "You have %d" % Save.count(item) if Save.count(item) > 0 else ""))
 		var b := UiKit.button("$%d" % Items.SEED_PRICES[item])
 		b.custom_minimum_size.x = 76
 		b.disabled = Save.money < Items.SEED_PRICES[item]
@@ -967,6 +1039,36 @@ func _shop() -> void:
 	for rod: String in Rods.LIST:
 		if Rods.LIST[rod].has("price"):
 			_rod_listing(list, rod)
+
+
+## Every thing for sale has a card of its own.
+func _shop_card(grid: Control) -> HBoxContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_FILL
+	var look := UiKit.box(Color("f1e4c0"), Color("d3a982"), 8)
+	look.set_border_width_all(2)
+	look.set_corner_radius_all(8)
+	look.anti_aliasing = true
+	card.add_theme_stylebox_override("panel", look)
+	grid.add_child(card)
+	return UiKit.row(card, 10)
+
+
+## Its name large, what it's like small and grey under it, and how many you have.
+func _shop_words(title: String, note: String, have: String) -> VBoxContainer:
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.custom_minimum_size.x = 150
+	words.add_theme_constant_override("separation", -2)
+	for row: Array in [[title, 21, UiKit.INK], [note, 15, BookPage.SOFT], [have, 15, UiKit.good()]]:
+		if row[0]:
+			var l := UiKit.label(row[0], row[1], row[2], false)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART        # a long note wraps instead of widening the window
+			l.add_theme_constant_override("line_spacing", -3)
+			words.add_child(l)
+	return words
 
 
 func _locked_card(b: Button, idea: String) -> void:

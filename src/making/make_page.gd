@@ -15,6 +15,7 @@ const GROUPS := [
 ]
 const TABS := {"Structure": "House", "Home": "Home", "Deck": "Home", "Garden": "Garden", "Work": "Work", "Power": "Work", "Docks": "Sea", "Under water": "Sea"}
 const COLUMNS := 6
+const WIDE := 11                 # with the window to itself
 const SIDE := 69.0
 const MANY := 10
 const FROM := {"fibre": "from dry grass", "plank": "from wood, at a workbench", "rope": "from fibre", "glass": "from sand, in a kiln", "copper": "from copper ore, in a kiln",
@@ -75,14 +76,14 @@ func _build() -> void:
 				top.add_child(_group_button(row))
 	var list := panels._list(self)
 	var grid := GridContainer.new()
-	grid.columns = COLUMNS
+	grid.columns = COLUMNS if panels.kind != "pack" else WIDE
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
 	list.add_child(grid)
 	var words := search.strip_edges().to_lower()
-	var some := all.filter(func(one: Dictionary) -> bool: return (words.is_empty() and (group == "All" or one.group == group)) or not words.is_empty() and (one.name as String).to_lower().contains(words))
-	if words and some.is_empty():
-		some = _elsewhere(words)
+	var some := all.filter(func(one: Dictionary) -> bool: return (words.is_empty() and (group == "All" or one.group == group)) or not words.is_empty() and MakeSearch.finds(words, one.id, one.name, _told(one.id)))
+	if words:
+		some = some + _elsewhere(words, some)
 	for one: Dictionary in _in_order(some):
 		grid.add_child(_button(one))
 	if some.is_empty():
@@ -125,11 +126,13 @@ func entries() -> Array:
 
 
 ## What somebody looks for and can't make here: where it is made.
-func _elsewhere(words: String) -> Array:
+func _elsewhere(words: String, here: Array) -> Array:
 	var out: Array = []
 	var seen := {}
+	for one: Dictionary in here:
+		seen[one.id] = true
 	for r: Dictionary in Items.RECIPES:
-		if r.at == station or seen.has(r.gives) or not Items.name_of(r.gives).to_lower().contains(words) or not Topics.recipe(world, r.gives):
+		if r.at == station or seen.has(r.gives) or not MakeSearch.finds(words, r.gives, Items.name_of(r.gives), _told(r.gives)) or not Topics.recipe(world, r.gives):
 			continue
 		seen[r.gives] = true
 		var idea := Ideas.for_recipe(r.gives)
@@ -274,6 +277,11 @@ func _point(one: Dictionary) -> void:
 		words.add_child(costs)
 		panels._costs(costs, one.cost, 24.0)
 	panels._tell("Still missing: " + missing(one.cost) if not one.locked and one.can <= 0 and not missing(one.cost).is_empty() else _about(one))
+
+
+## What a thing says about itself.
+static func _told(id: String) -> String:
+	return Pieces.LIST.get(PieceItems.kind_of(id), {}).get("about", "") if PieceItems.is_one(id) else Items.LIST.get(id, Items.TOOLS.get(id, {})).get("about", "")
 
 
 func _about(one: Dictionary) -> String:
