@@ -277,7 +277,7 @@ static func now(j: Dictionary, key: String) -> float:
 
 static func left(p: Base.Piece) -> int:
 	var j := job(p)
-	return ceili((1.0 - minf(1.0, now(j, "done"))) * seconds(j.model, level(p)))
+	return ceili((1.0 - minf(1.0, now(j, "done"))) * seconds(j.model, level(p))) if j.has("model") else 0
 
 
 ## What the better one costs from here, 0 when there is none.
