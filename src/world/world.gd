@@ -56,6 +56,7 @@ var cafe := Cafe.new()
 var hired := Hired.new()
 var delivery := Delivery.new()          # the boat that sells what's in the crate: src/delivery
 var print_shop := PrintShop.new()      # who orders printed things, and what they pay: src/printing
+var island_cable := IslandCable.new()  # sparks left over, sold to the islands: src/island_cable
 var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
 var trade := Trade.new()          # goods, a label of your own, and who orders them
@@ -179,6 +180,8 @@ func _ready() -> void:
 	add_child(delivery)
 	print_shop.world = self
 	add_child(print_shop)
+	island_cable.world = self
+	add_child(island_cable)
 	blueprint.name = "Blueprint"
 	blueprint.world = self
 	add_child(blueprint)
@@ -274,6 +277,7 @@ func _on_started() -> void:
 	hired.reset()
 	delivery.reset()
 	print_shop.reset()
+	island_cable.reset()
 	scoop.reset()
 	trade.reset()
 	printers.reset()
@@ -395,6 +399,7 @@ func _on_ended(_reason: String) -> void:
 	hired.reset()
 	delivery.reset()
 	print_shop.reset()
+	island_cable.reset()
 	play.reset()
 	calm.reset()
 	dawn.reset()
@@ -541,6 +546,7 @@ func save_world() -> bool:
 	state["legends"] = shoal.legends.save_state()
 	state["surprises"] = surprises.save_state()
 	state["whereabouts"] = whereabouts.save_state()
+	state["island_cable"] = island_cable.save_state()
 	f.store_var(state)
 	var wrote := f.get_error() == OK
 	f.close()
@@ -603,6 +609,7 @@ func load_world() -> void:
 			shoal.legends.load_state(data.get("legends"))
 			surprises.load_state(data.get("surprises"))
 			whereabouts.load_state(data.get("whereabouts"))
+			island_cable.load_state(data.get("island_cable"))
 			finds.restore(data.get("finds", {}), Clock.DAY / float(data.get("day_length", Clock.DAY)))
 			_set_ideas(data.get("ideas", []))
 			Ideas.settle()
@@ -908,6 +915,7 @@ func _ask_for_world(gear: Array, islander_book: Dictionary, neighbour_book := {}
 		cafe.send_to(peer)
 		delivery.send_to(peer)
 		print_shop.send_to(peer)
+		island_cable.send_to(peer)
 		scoop.send_to(peer)
 		trade.send_to(peer)
 		play.send_to(peer)

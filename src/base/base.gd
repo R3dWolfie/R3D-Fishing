@@ -518,6 +518,8 @@ func why_not(kind: String, c: Vector3i, dir: int, pos := Vector3.ZERO, yaw := 0.
 		return "This base is as big as it gets"
 	if kind == DeliveryData.CRATE and not world.delivery.why_not(kind).is_empty():
 		return world.delivery.why_not(kind)
+	if not world.island_cable.why_not(kind).is_empty():
+		return world.island_cable.why_not(kind)
 	var shop_why := world.print_shop.why_not(kind)
 	if not shop_why.is_empty():
 		return shop_why
@@ -1584,6 +1586,12 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		if world.trade.not_yet(world.trade.key(peer), kind):
 			_refund.rpc_id(peer, paid, world.trade.not_yet(world.trade.key(peer), kind))
 			return
+	if kind == CableData.HOUSE:
+		if not Power.paid_for(cost, paid, from):
+			return
+		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
+			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
+			return
 	if kind in Outings.KINDS:
 		if not Power.paid_for(cost, paid, from):
 			return
@@ -1618,6 +1626,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 		"trap": data = {"fish": [], "next": randf_range(FishTraps.EVERY.x, FishTraps.EVERY.y)}
 		FarmStand.KIND: data = FarmStand.fresh()
 		TidyData.CRADLE: data = {"out": {}}
+		CableData.HOUSE: data = CableData.fresh(Cafe.key_of(peer), Net.name_of(peer))
 		TidyData.CRAB, TidyData.SNAIL, TidyData.MOLE: data = Toys.fresh()
 		TidyData.BARREL: data = {"fish": []}
 		Goods.SIGN, Goods.WORKSHOP, Goods.WAREHOUSE, Goods.GATE: data = world.trade.fresh_sign(peer)
@@ -1705,7 +1714,7 @@ func _request_remove(id: int) -> void:
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
 	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
-	if why.is_empty() and p.kind in Outings.KINDS and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Outings.KINDS or p.kind == CableData.HOUSE) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and Trees.SECONDS.has(p.kind):
 		var who: Player = world.players.get(peer)
@@ -2470,6 +2479,8 @@ func _put(id: int, kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: float
 		GoodsWork.tidy(data, kind)
 	if kind == PrintData.PRINTER:
 		PrintWork.tidy(data)
+	if kind == CableData.HOUSE and world != null:
+		world.island_cable.placed(p)
 	if kind == "aquarium":
 		Cute.identify_fish(data)
 	Present.meet(data.get("items"))
@@ -2962,6 +2973,11 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind == DeliveryData.CRATE:
 				DeliveryLooks.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind == CableData.HOUSE:
+				CableLooks.furnish(self, p, root, body)
 				add_child(root)
 				_dress(p)
 				return
@@ -3506,6 +3522,9 @@ func _dress(p: Piece) -> void:
 		return
 	if p.kind == DeliveryData.CRATE:
 		DeliveryLooks.dress(self, p)
+		return
+	if p.kind == CableData.HOUSE:
+		CableLooks.dress(p)
 		return
 	if p.kind == PrintData.COUNTER:
 		PrintCounter.dress(p)

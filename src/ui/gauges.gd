@@ -178,6 +178,7 @@ static func marks(world: World, me: Player) -> Array:
 		out.append([door, Color("7fe0c8"), "Home below", false])          # home under the sea
 	if Save.crumpet.met and world.shipyard.aboard(me.id) != world.crumpet:
 		out.append([world.crumpet.global_position, Color("9fd06a"), "Crumpet", true])
+	out.append_array(world.island_cable.marks(me))
 	var quests := world.isles.quests
 	if quests.tracked_at.is_finite():
 		out.append([quests.tracked_at, QUEST, quests.tracked_line, false])
