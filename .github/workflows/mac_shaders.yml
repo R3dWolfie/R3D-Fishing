@@ -38,21 +38,10 @@ jobs:
           late() { perl -e 'alarm shift; exec {$ARGV[0]} @ARGV' "$@"; }
           late 600 "$G" --headless --import --path . > "$out/import.log" 2>&1 || true
           late 600 "$G" --headless --import --path . >> "$out/import.log" 2>&1 || true
-          late 900 "$G" --path . --export-release macOS "$out/plain.zip" > "$out/plain.log" 2>&1; tail -5 "$out/plain.log"
-          perl -0pi -e 's/(\[preset\.2\.options\]\n)/$1\nshader_baker\/enabled=true/' export_presets.cfg
-          sed -n '/preset.2.options/,+6p' export_presets.cfg
+          perl -0pi -e 's/(\[preset\.2\.options\]\n)/$1\nshader_baker\/enabled=true/; s/min_macos_version_arm64="13.00"/min_macos_version_arm64="14.00"/' export_presets.cfg
+          sed -n '/preset.2.options/,+12p' export_presets.cfg
           time late 1500 "$G" --path . --export-release macOS "$out/baked.zip" > "$out/baked.log" 2>&1; tail -15 "$out/baked.log"
-          ls -la "$out"; grep -i -c "baker\|metallib\|empty library" "$out/baked.log" || true
-      - name: Start both for the first time
-        shell: bash
-        run: |
-          out="$RUNNER_TEMP/out"
-          for k in baked plain; do
-            rm -rf "$HOME/Library/Application Support/R3D Fishing" "$RUNNER_TEMP/$k"; ditto -x -k "$out/$k.zip" "$RUNNER_TEMP/$k" || continue
-            app="$(ls -d "$RUNNER_TEMP/$k/"*.app)"; b="$(getconf DARWIN_USER_CACHE_DIR)"; rm -rf "$b/com.r3dwolfie.r3dfishing" "$b/com.apple.metal" "$b/com.apple.metalfe"
-            s=$(date +%s); perl -e 'alarm 420; exec {$ARGV[0]} @ARGV' "$app/Contents/MacOS/R3D Fishing" --quit-after 200 > "$out/$k.start.log" 2>&1; rc=$?
-            echo "$k: first start to frame 200 took $(( $(date +%s) - s )) s, ended $rc"; head -4 "$out/$k.start.log"; grep -c "Not enough bytes" "$out/$k.start.log" || true; tail -3 "$out/$k.start.log"
-          done
+          grep -c "will be compiled at runtime" "$out/baked.log" || true; grep "WARNING" "$out/baked.log" | sort | uniq -c; ls -la "$out"; grep -i -c "baker\|metallib\|empty library" "$out/baked.log" || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
