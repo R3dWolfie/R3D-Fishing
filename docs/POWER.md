@@ -39,6 +39,10 @@ The switch cuts power to the grid's appliances. An enabled dusk sensor turns its
 
 Queue work the same way as before. The winder, printer, CNC, and lathe run at their original speed by hand while someone works nearby. With sparks they can run on their own. The other listed machines also keep their original unpowered speed. The sun furnace still uses sunlight.
 
+## Sparks for the islands
+
+What you make and don't use can go to the islands over a cable on the sea floor. Their lamps come on at night and they pay for it. It never takes what your own lamps, machines or jars need: see [The island cable](ISLAND_CABLE.md).
+
 ## Sparks under water
 
 **Put something that makes sparks near your rooms, and the whole home lights up.** That's all there is to it. Rooms pass sparks on to each other and to everything in them, through walls and up and down, and what stands on the sea floor reaches the rooms within 15 m. No cables, no posts, no bench.

@@ -24,7 +24,7 @@ const FEET := 0.2
 const HOLDS := ["chest", "parts_shelf", CafeData.ICEBOX]
 ## Pieces that need the ground, the garden or the sea under them.
 const ASHORE := ["planter", "barrel", "water_tank", "sun_still", "kettle_still", "water_filter", "compost_bin", "scarecrow",
-	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND, DeliveryData.CRATE] + SeaAnimals.KINDS + Garden.LOOSE + GrandData.FREE + ElectricData.KINDS + LivelyData.KINDS
+	"sprinkler", "frog_pond", "trap", "greenhouse", "tree_palm", "tree_pine", "castle", "flower_bed", "stepping_stones", "hot_tub", "trophy", "aquarium", "tank", Keepsakes.KIND, Bedding.TWO, Picnic.KIND, CoupleThings.HEARTS] + Orchard.KINDS + [FarmStand.KIND, DeliveryData.CRATE, CableData.HOUSE] + SeaAnimals.KINDS + Garden.LOOSE + GrandData.FREE + ElectricData.KINDS + LivelyData.KINDS
 const FIRE := ["campfire", "kiln", "sunfurnace"]
 ## Where the light sits, its colour, reach and strength, and whether it starts lit.
 const LIGHTS := {

@@ -228,6 +228,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if WillowHands.aboard(self) or aboard and player.world.together.gifts.aboard(self, delta):
 		return
+	if player.world.island_cable.hands.world_hands(self):      # a post on an island, or the drum
+		return
 	if _ship():
 		return
 	var piece := aimed
@@ -577,6 +579,7 @@ func _ship() -> bool:
 				prompt = "Coming in" if ship.berth == Ship.Berth.RISING else "Going down"
 			else:
 				prompt = "E  Dock" if near != null else ("E  Step out" if ship.berth == Ship.Berth.HELD else "E  Get out")
+		prompt += player.world.island_cable.aboard_words(ship)
 		if helm:
 			prompt += player.world.little.tow.words(ship).replace("\n", "    ")
 			if Controls.tapped("lamp"):
@@ -889,6 +892,8 @@ func _use_piece(p: Base.Piece) -> bool:
 		return base.sea.hands(self, p, go)
 	if ReefHome.PIECES.has(p.kind) or p.kind == ReefHome.POD:
 		return ReefHands.use(self, p, go)
+	if p.kind == CableData.HOUSE:
+		return player.world.island_cable.hands.piece(self, p, go)
 	match p.kind:
 		"picture_small", "picture_medium", "picture_large":
 			PictureBox.frame_hands(self, p, go)

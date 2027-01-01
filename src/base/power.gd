@@ -73,6 +73,7 @@ static var KINDS := {
 	"glass_tunnel": SeaPower.ROOM,
 	GrowShelf.KIND: GrowShelf.POWER,
 	PrintData.PRINTER: {"draw": 7.0, "rank": 2},      # by its level, see draw_of
+	CableData.HOUSE: CableData.POWER,                 # only what is left over: IslandCable.sell
 }
 ## When the jars run low the last of them is for lamps, air and warmth: machines and
 ## music only get what is made right now. SeaPower.rank says who is what.
@@ -514,6 +515,9 @@ func step(seconds: float, time: float, publish := true) -> void:
 	_spent.clear()
 	_balances.clear()
 	_rate.clear()
+	if base.world != null:
+		base.world.island_cable.sell(self, seconds)      # what nobody took in the last step
+		base.world.island_cable.burn(seconds, time)
 	var hands := _hands_on_cranks()
 	var sun := Clock.sun(time)
 	var under_rain := SeaPower.leaf_weather(time)

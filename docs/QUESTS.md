@@ -25,6 +25,8 @@ Ask an islander **Walk with me** and they come along a few steps behind you, the
 
 Islanders sleep outside, on a bedroll under a little awning beside their fire. When it rains in the day they wait under their porch. Knock on a front door with a right click to hear where the islander has gone. When they are out for a meal at [your restaurant](BAY.md#islanders-come-to-eat), there's a note on the door instead. Sit on the log across any island fire with a right click. Kettle Bank's warm spring is deep enough to sit in. Bobbin Hill's big tree has a ladder up to the tree house deck: walk into it or hold **Space** to climb.
 
+Bring an island a cable from home and it has lamps at night: see [The island cable](ISLAND_CABLE.md).
+
 ## Add a quest
 
 The built-in stories are in `src/quests/isle_stories.gd`. A story has a stable ID, an islander's ID, a title, steps in order, and rewards. Give each step a unique ID within the story. Saves keep the ID of the current step. Preserve these IDs when editing lines or inserting later steps.

@@ -6,6 +6,9 @@ const NAMES := ["Waking up", "Working", "Fishing", "By the fire", "Asleep", "Und
 const WALKING := 7                # walking with a player, from the host's plan
 const OUT := 8                    # at a table of somebody's restaurant, not here
 const TIMES := [0.0, 0.11, 0.34, 0.54, 0.73, 1.0]
+## With lamps from the island cable they stay up, and some go out on the jetty with a rod.
+const LATE := [0.0, 0.11, 0.34, 0.54, 0.86, 1.0]
+const LATE_OUT := [0.0, 0.11, 0.34, 0.54, 0.70, 0.86, 1.0]
 ## How fast each one's marshmallow browns. Velvet Brim likes theirs burnt.
 const TOAST_PACE := [0.36, 0.4, 0.33, 0.8, 0.38]
 var site: IsleSite
@@ -113,13 +116,22 @@ func day_pose(at: float) -> Dictionary:
 	if visiting.is_finite():
 		return {"at": visiting, "move": Vector3.ZERO, "job": 6}
 	var stops := _places
+	var times := TIMES
 	var part := fposmod(at / Clock.DAY, 1.0)
+	var late := part > 0.68 and site.world.island_cable.late(site.index, at)      # there's light to stay up for
+	if late:
+		times = LATE
+		if IsleLights.seat(site).is_finite():
+			times = LATE_OUT
+			stops = [site.bed, site.work, site.fish, site.fire, IsleLights.seat(site), site.bed]
 	var block := 0
-	for i in range(1, TIMES.size() - 1):
-		if part >= TIMES[i]:
+	for i in range(1, times.size() - 1):
+		if part >= times[i]:
 			block = i
 	var stage := block
-	if site.world.isles.raining() and block != 4:
+	if times == LATE_OUT and block >= 4:
+		stage = 2 if block == 4 else 4
+	if site.world.isles.raining() and stage != 4:
 		stage = 5
 		return {"at": site.cover, "move": Vector3.ZERO, "job": stage}
 	var to := stops[block]
@@ -127,11 +139,13 @@ func day_pose(at: float) -> Dictionary:
 	if block > 0:
 		var from := stops[block - 1]
 		var length := maxf(0.013, from.distance_to(to) / (1.45 * Clock.DAY))
-		var weight := clampf((part - TIMES[block]) / length, 0.0, 1.0)
+		var weight := clampf((part - times[block]) / length, 0.0, 1.0)
 		if weight < 1.0:
 			movement = to - from
 			to = from.lerp(to, weight)
 			to.y = site.world.terrain.height(to.x, to.z)
+			if times == LATE_OUT and block >= 4:
+				to.y = maxf(to.y, IsleLights.planks(site, to))
 			if stage == 4:
 				stage = 0
 	return {"at": to, "move": movement, "job": stage}
