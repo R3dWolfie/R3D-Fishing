@@ -72,7 +72,11 @@ func _notification(what: int) -> void:
 
 func _fit_pixels() -> void:
 	## Keep the 3D picture about this many lines tall, whatever the window size.
-	get_viewport().scaling_3d_scale = scale_for(get_window().size.y, Settings.now.pixels)
+	var scale_ := scale_for(get_window().size.y, Settings.now.pixels)
+	if Settings.now.pixels == 0 and OS.get_name() == "macOS":
+		# A Mac's screen has four dots for every one the eye is meant to see. Drawing them all makes it crawl.
+		scale_ = 1.0 / maxf(1.0, roundf(DisplayServer.screen_get_scale(get_window().current_screen)))
+	get_viewport().scaling_3d_scale = scale_
 
 
 ## Always a whole number of screen pixels for each of ours, so they stay even.
