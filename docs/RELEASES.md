@@ -123,3 +123,7 @@ Each Mac job checks the SHA-512 of the native Godot editor. Carry the fixture to
 5. With `--screenshots`, each app opens a window for 15 seconds with dummy audio. The runner saves the screenshots and logs as artifacts for each architecture. Leave that flag off to run without a desktop.
 
 On a Mac keyboard, use **Settings → Picture → Window** for the F11 fullscreen action, or **Pause → Take a picture** for F12. Both actions are available from menus.
+
+## The Mac copy
+
+A Mac turns shaders into code for its graphics chip on the first start, which took over four minutes. Built on a Mac they come half ready, and it takes about two. Push the release commit to the branch `mac`, get `baked.zip` from the "Mac shaders" workflow and pass it on: `tools/release.py build --mac baked.zip --notes "..."`. Its pack is then used for every system. `src/first_start.gd` says what's going on meanwhile. It needs macOS 14 on Apple silicon.

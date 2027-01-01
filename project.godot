@@ -3,11 +3,12 @@ config_version=5
 [application]
 
 config/name="R3D Fishing"
-config/version="0.21.0"
+config/version="0.22.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="R3D Fishing"
 run/flush_stdout_on_print.macos=true
 run/main_scene="res://main.tscn"
+run/main_scene.macos="res://first_start.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.0431, 0.1333, 0.2196, 1)

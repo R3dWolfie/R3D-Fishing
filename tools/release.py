@@ -204,11 +204,14 @@ def make_zips(stage, title, programs, zip_names, pack, linux, windows):
             archive.write(pack, f"{title}/{title}.pck")
 
 
-def build_archives(wrapper, env, stage, project, title, programs, zips, windows):
+def build_archives(wrapper, env, stage, project, title, programs, zips, windows, mac=None):
     linux = stage / programs["linux"]
     godot_step(wrapper, env, "--export-release", "Linux", linux, project=project)
     mac_zip = stage / zips["macos"]
-    godot_step(wrapper, env, "--export-release", "macOS", mac_zip, project=project)
+    if mac:                                          # built on a Mac, with its shaders ready
+        shutil.copyfile(mac, mac_zip)
+    else:
+        godot_step(wrapper, env, "--export-release", "macOS", mac_zip, project=project)
     pack = stage / f"{title}.pck"
     with ZipFile(mac_zip) as archive, archive.open(mac_pack(title)) as bundled:
         if sha256(bundled) != describe(pack)["sha256"]:
@@ -297,7 +300,7 @@ def build(args):
         godot_step(wrapper, env, "--import")
         godot_step(wrapper, env, "--import", project=LAUNCHER_PROJECT)
 
-        pack = build_archives(wrapper, env, stage, ROOT, GAME, PROGRAMS, full, windows)
+        pack = build_archives(wrapper, env, stage, ROOT, GAME, PROGRAMS, full, windows, args.mac)
         pack = pack.rename(stage / pack_name)
 
         manifest = {"version": version, "engine": engine, "notes": args.notes,
@@ -518,6 +521,7 @@ def main():
     builder.add_argument("--out", type=Path, default=OUT)
     builder.add_argument("--key", type=Path, default=Path("~/.config/r3d-fishing/update_key.pem"))
     builder.add_argument("--notes", default="")
+    builder.add_argument("--mac", type=Path, help="the Mac zip from the Mac shaders workflow, of this very commit")
     builder.add_argument("--versions", type=Path, help="previous versions.json")
     builder.add_argument("--dirty", action="store_true")
     version = commands.add_parser("version")
