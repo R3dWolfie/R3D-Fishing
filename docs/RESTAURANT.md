@@ -17,7 +17,7 @@ You catch it, you cook it, and people row over to eat it. All it takes is a sign
 
 A table and a seat you already have count too, if they stand where the sign stands: in the same room, on the same deck, on an island or in glass rooms under the sea. Walls, doors and other floors end it, so nobody eats at the table by your bed. A sign outside by a door is for the room behind it.
 
-A dotted line on the floor shows where it ends while you look at the sign. **R** at the sign shows the place from above without its roof: click a square of floor and guests may sit there, click it again and it's yours.
+A dotted line on the floor shows where it ends while you look at the sign. **R** at the sign opens a page with everything your restaurant can have: what you can make now, which ideas to buy first, and what your guests will bring. The page **Seats** beside it shows the place from above without its roof: click a square of floor and guests may sit there, click it again and it's yours.
 
 A right click on the sign closes the place and opens it again. Leave it open, and guests come every morning until dark.
 
