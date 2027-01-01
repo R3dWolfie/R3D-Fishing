@@ -15,6 +15,7 @@ signal came_along(species: int, many: int)                   # its friends, on t
 enum Mode { SWIM, LURED, NIBBLE, BITE, HOOKED, FLEE, ALONG }
 
 const SNAPSHOT_EVERY := 0.1
+const SWIM_EVERY := 3            # ticks between two steps of a fish nobody has on a hook: screens hear of it every sixth
 const SNAPSHOT_SCALE := 64.0     # signed 16-bit coordinates cover just under 512 m
 const RESPAWN_AFTER := Vector2(12, 25)
 const BITE_GRACE := 4.5          # the longest bite window plus room for a slow connection
@@ -54,6 +55,7 @@ class Fish:
 	var trick: Array = [0, 0.0, Vector3.ZERO]        # what it's up to on the line: stage, how much, where (TrickPost)
 	var friends: Array = []      # and who hangs on behind it
 	var visitor := false         # only here for that
+	var owed := 0.0              # seconds since its last step
 
 
 var _halves := {}                    # peer -> [species, when], for a fish that may land in two (host)
@@ -68,6 +70,7 @@ var _waits := {}                 # peer -> seconds the hook has been ignored
 var _hook_was := {}              # peer -> hook depth at the last look
 var _next_id := 1
 var _snap_left := 0.0
+var _turn := 0
 var _lure_left := 0.0
 var _scare_left := 0.0
 var _follow_left := 1.0
@@ -219,9 +222,14 @@ func _physics_process(delta: float) -> void:
 		_lure_left = 0.5
 		for p: Player in world.players.values():
 			_lure(p)
+	_turn = (_turn + 1) % SWIM_EVERY
 	for f: Fish in fish.values():
+		f.owed += delta
+		if f.mode == Mode.SWIM and f.id % SWIM_EVERY != _turn:
+			continue
 		var before := f.pos
-		_step(f, delta)
+		_step(f, f.owed)
+		f.owed = 0.0
 		if world.finds.gear.fish_crossed(f, before):
 			_take(f)
 	for r: Dictionary in _respawns.duplicate():
