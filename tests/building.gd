@@ -194,6 +194,7 @@ func _window() -> void:
 	_clean({"plank": 12, "wood": 6})
 	MakePage.group = "All"
 	MakePage.search = ""
+	Panels.pack_page = 1                    # what one can make
 	hud.panels.open("pack")
 	await wait(0.4)
 	var all := _buttons()
@@ -318,6 +319,7 @@ func _click_ends(first: int, second: int) -> bool:
 func _free() -> void:
 	_clean({"plank": 3})
 	Net.set_rule("free_building", true)
+	Panels.pack_page = 1                    # what one can make
 	hud.panels.open("pack")
 	await wait(0.2)
 	MakePage.group = "House"

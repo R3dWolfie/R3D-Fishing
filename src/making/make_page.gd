@@ -15,6 +15,7 @@ const GROUPS := [
 ]
 const TABS := {"Structure": "House", "Home": "Home", "Deck": "Home", "Garden": "Garden", "Work": "Work", "Power": "Work", "Docks": "Sea", "Under water": "Sea"}
 const COLUMNS := 6
+const WIDE := 11                 # with the window to itself
 const SIDE := 69.0
 const MANY := 10
 const FROM := {"fibre": "from dry grass", "plank": "from wood, at a workbench", "rope": "from fibre", "glass": "from sand, in a kiln", "copper": "from copper ore, in a kiln",
@@ -75,7 +76,7 @@ func _build() -> void:
 				top.add_child(_group_button(row))
 	var list := panels._list(self)
 	var grid := GridContainer.new()
-	grid.columns = COLUMNS
+	grid.columns = COLUMNS if panels.kind != "pack" else WIDE
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
 	list.add_child(grid)

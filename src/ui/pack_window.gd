@@ -56,10 +56,12 @@ func _input(event: InputEvent) -> void:
 # The places
 
 ## The pack, as the player laid it out.
-func pack_grid(list: VBoxContainer) -> void:
+func pack_grid(list: VBoxContainer, across := PACK_COLUMNS) -> void:
 	var ids := PackOrder.pack()
 	var n := PackOrder.counts(Save.pack, ids)
-	var grid := _new_grid(list, PACK_COLUMNS)
+	var grid := _new_grid(list, across)
+	if across > PACK_COLUMNS:
+		grid.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER      # right over the hotbar
 	var shown := {}
 	for i in ids.size():
 		var item: String = ids[i]
