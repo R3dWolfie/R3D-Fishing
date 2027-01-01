@@ -19,6 +19,14 @@ const SWIMMERS := {
 	"bix": {"name": "Bix", "animal": "coyote", "fur": 5, "mark": 23, "voice": 0, "body": "ball", "ring": 3, "likes": "lemon", "wear": {"hat": ["frog_hat", 3], "bottom": ["swim_trunks", 29]}},
 	"tess": {"name": "Tess", "animal": "human", "fur": 18, "mark": 18, "voice": 1, "body": "rounder", "ring": 0, "likes": "honey", "wear": {"face": ["goggles", 9], "top": ["sailor_top", 13], "bottom": ["swim_trunks", 13]}},
 	"fay": {"name": "Fay", "animal": "otter", "fur": 33, "mark": 7, "voice": 2, "body": "rounder", "ring": 2, "likes": "chocolate", "wear": {"neck": ["heart_choker", 1], "bottom": ["swim_trunks", 27]}},
+	"maud": {"name": "Maud", "animal": "rhino", "fur": 7, "mark": 23, "voice": -1, "body": "rounder", "ring": 1, "likes": "coconut", "wear": {"hat": ["flower_crown", 2], "bottom": ["swim_trunks", 5]}},
+	"nils": {"name": "Nils", "animal": "rabbit", "fur": 33, "mark": 7, "voice": 0, "body": "ball", "ring": 4, "likes": "carrot", "wear": {"neck": ["bandana", 9], "bottom": ["swim_trunks", 11]}},
+	"pia": {"name": "Pia", "animal": "cheetah", "fur": 20, "mark": 12, "voice": 3, "body": "chubby", "ring": 3, "likes": "sea_grapes", "wear": {"face": ["star_glasses", 1], "bottom": ["swim_trunks", 3]}},
+	"rolf": {"name": "Rolf", "animal": "sheep", "fur": 28, "mark": 18, "voice": -3, "body": "ball", "ring": 0, "likes": "apple", "wear": {"face": ["sunglasses", 32], "bottom": ["swim_trunks", 14]}},
+	"una": {"name": "Una", "animal": "wolf", "fur": 21, "mark": 23, "voice": 2, "body": "rounder", "ring": 5, "likes": "kettle_mint", "wear": {"neck": ["shell_necklace", 7], "bottom": ["swim_trunks", 9]}},
+	"zeb": {"name": "Zeb", "animal": "lion", "fur": 5, "mark": 7, "voice": -2, "body": "chubby", "ring": 2, "likes": "tomato", "wear": {"face": ["goggles", 13], "bottom": ["swim_trunks", 1]}},
+	"hetty": {"name": "Hetty", "animal": "dragon", "fur": 25, "mark": 23, "voice": 1, "body": "ball", "ring": 1, "likes": "cherry", "wear": {"hat": ["big_bow", 13], "bottom": ["swim_trunks", 32]}},
+	"tibo": {"name": "Tibo", "animal": "coyote", "fur": 38, "mark": 23, "voice": -1, "body": "rounder", "ring": 4, "likes": "lemon", "wear": {"face": ["heart_glasses", 5], "bottom": ["swim_trunks", 17]}},
 }
 
 const ORDER := ["%s, please.", "Can I have %s?", "%s for me.", "I'd like %s."]

@@ -212,6 +212,7 @@ func _process(delta: float) -> void:
 		return
 	_service_doors()
 	company.tick(STEP)
+	world.base.stand.buyers.tick()
 	if _index_dirty:
 		rooms.index()
 		_check_queue.clear()
@@ -689,9 +690,15 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 			elif other.is_finite():
 				record.visit_to = _visit_pick
 	if target != null:
-		goal = walk.near_piece(target, at)
+		var taken: Array = []
+		for other: int in homes:
+			if other != id and not homes[other].get("out", false):
+				taken.append((homes[other].plan.points as PackedVector3Array)[-1])
+		goal = walk.near_piece(target, at, taken)
 		if goal.is_finite():
 			face = target.at() - goal
+	elif job != NeighbourPose.FISH:
+		goal = walk.aside(goal, at, stage == "rain")
 	if _travel(id, at, goal, job, target.id if target != null else 0, face):
 		return
 	if stage in ["rain", "waiting"] and _unseen(at) and _unseen(goal):
@@ -699,7 +706,7 @@ func _choose(id: int, record: Dictionary, room: Dictionary, stage: String, at: V
 			_set_plan(id, NeighbourPose.still(goal, job, target.id if target != null else 0, face))
 			return
 	if stage != "waiting" and not room.why:
-		if _travel(id, at, door, NeighbourPose.RAIN if stage == "rain" else NeighbourPose.WAIT, 0, door_face):
+		if _travel(id, at, walk.aside(door, at, stage == "rain"), NeighbourPose.RAIN if stage == "rain" else NeighbourPose.WAIT, 0, door_face):
 			return
 	_set_plan(id, NeighbourPose.still(at, NeighbourPose.WAIT))
 	record["retry"] = Clock.now / Clock.DAY + 5.0 / Clock.DAY

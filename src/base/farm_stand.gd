@@ -6,12 +6,13 @@ extends Node
 ##   baskets  [{item, n, owner, name, price} or {}] x3
 ##   tin      {owner: coins}
 ##   next_sale  world time the next buyer may come, the same for every stand in the world
-##   sale     [world time, basket, item, buyer] of the last sale, for the little visit
+##   sale     [world time, basket, item, buyer] of the last sale. The buyer is "" when it was somebody
+##            who is here anyway (StandBuyers), else the passer-by everybody sees drop in
 
 const KIND := "farm_stand"
 const BASKETS := 3
 const ROOM := 8                              # of one thing in one basket
-const SALE_EVERY := Vector2(0.05, 0.11)      # game days between buyers
+const SALE_EVERY := Vector2(0.033, 0.073)    # game days between buyers, by day
 const MOST_AT_ONCE := 4                      # sales a long sleep can catch up on
 const REACH := 3.6
 ## Produce without food that still sells.
@@ -27,6 +28,7 @@ const IDEAS := {
 }
 
 var base: Base
+var buyers := StandBuyers.new(self)
 var _next := NAN                             # when the next buyer comes, read from the stands after loading
 var _open := false                           # something was out at the last look
 
@@ -192,8 +194,17 @@ func _gap() -> float:
 
 ## Another world.
 func forget() -> void:
+	buyers.forget()
 	_next = NAN
 	_open = false
+
+
+## Nobody shops in the dark: then it's the next morning.
+static func by_day(at: float) -> float:
+	var part := fposmod(at / Clock.DAY, 1.0)
+	if part >= Neighbours.DAWN and part < Neighbours.DUSK:
+		return at
+	return (floorf(at / Clock.DAY) + float(part >= Neighbours.DUSK) + Neighbours.DAWN + SALE_EVERY.x) * Clock.DAY
 
 
 func _stands(stocked: bool) -> Array:
@@ -208,13 +219,13 @@ func _soonest() -> float:
 				_next = minf(float(p.data.next_sale), _next) if not is_nan(_next) else float(p.data.next_sale)
 		if is_nan(_next):
 			_next = Clock.now + _gap()
-	_next = minf(_next, Clock.now + SALE_EVERY.y * Clock.DAY)       # somebody may have changed the length of a day
+	_next = by_day(minf(_next, Clock.now + SALE_EVERY.y * Clock.DAY))       # somebody may have changed the length of a day
 	return _next
 
 
 ## Host, from the base's slow tick. One buyer at a time walks round all the stands in the
-## world, so a second stand is more room and not more buyers. They only come while somebody
-## is in the world, by world time, and never take more than the baskets hold.
+## world, so a second stand is more room and not more buyers. They only come by day, while somebody
+## is in the world, and never take more than the baskets hold.
 func tick(p: Base.Piece) -> bool:
 	var d := p.data
 	if not d.has("baskets") or held(p) <= 0:
@@ -225,35 +236,62 @@ func tick(p: Base.Piece) -> bool:
 		return false
 	if not _open:
 		_open = true
-		_next = maxf(_soonest(), now + _gap() * 0.5)      # what's just been put out isn't gone in the same breath
+		_next = by_day(maxf(_soonest(), now + _gap() * 0.5))      # what's just been put out isn't gone in the same breath
+	buyers.tick()
 	if now < _soonest():
 		if d.get("next_sale") == _next:
 			return false
 		d["next_sale"] = _next
 		return true
-	var sold := {}
-	for i in MOST_AT_ONCE:
-		var open := _stands(true)
-		if now < _next or open.is_empty():
-			break
-		var stand: Base.Piece = open.pick_random()
-		sell_one(stand, now)
-		base.own_plants.sold(str(stand.data.get("sale", [0, 0, ""])[2]))
-		sold[stand] = true
-		_next += _gap()
-	# A long sleep doesn't leave a queue of buyers waiting at the gate.
-	if _next < now:
-		_next = now + _gap()
-	_open = not _stands(true).is_empty()
-	for stand: Base.Piece in _stands(false):
-		stand.data["next_sale"] = _next
-		if stand != p and (sold.has(stand) or held(stand) > 0):
-			base._tell(stand)
+	# Somebody on their way pays for all that came due meanwhile. After a sleep it's just sold.
+	if buyers.out() or now - _next < SALE_EVERY.x * Clock.DAY and not base.world.weather.is_raining() and buyers.send(_stands(true)):
+		return false
+	_sell(now, null)
 	return true
 
 
+## Somebody from the island stands in front of this one.
+func bought(p: Base.Piece) -> void:
+	_sell(Clock.now, p)
+
+
+## They turned round on the way.
+func nobody_came() -> void:
+	_next = by_day(maxf(_next, Clock.now + 12.0))
+
+
+## All sales that are due, at this stand or at any.
+func _sell(now: float, only: Base.Piece) -> void:
+	var sold := {}
+	var who := "" if only != null else _passer_by()
+	for i in MOST_AT_ONCE:
+		var open := _stands(true).filter(func(s: Base.Piece) -> bool: return only == null or s == only)
+		if now < _next or open.is_empty():
+			break
+		var stand: Base.Piece = open.pick_random()
+		sell_one(stand, now, who)
+		base.own_plants.sold(str(stand.data.get("sale", [0, 0, ""])[2]))
+		sold[stand] = true
+		_next = by_day(_next + _gap())
+	# A long sleep doesn't leave a queue of buyers waiting at the gate.
+	if _next < now:
+		_next = by_day(now + _gap())
+	_open = not _stands(true).is_empty()
+	for stand: Base.Piece in _stands(false):
+		stand.data["next_sale"] = _next
+		if sold.has(stand) or held(stand) > 0:
+			base._tell(stand)
+
+
+## Somebody who isn't on the island already.
+func _passer_by() -> String:
+	var here := base.world.print_shop._taken()
+	var free := NeighbourPeople.PEOPLE.keys().filter(func(who: String) -> bool: return not here.has(who))
+	return free.pick_random() if not free.is_empty() else ""
+
+
 ## One buyer takes one thing from a basket, and its price goes in the tin.
-static func sell_one(p: Base.Piece, now: float) -> void:
+static func sell_one(p: Base.Piece, now: float, who := "") -> void:
 	var d := p.data
 	var full: Array[int] = []
 	for i in BASKETS:
@@ -266,7 +304,7 @@ static func sell_one(p: Base.Piece, now: float) -> void:
 	b.n = int(b.n) - 1
 	var tin: Dictionary = d.get_or_add("tin", {})
 	tin[b.owner] = int(tin.get(b.owner, 0)) + int(b.price)
-	d["sale"] = [now, slot, b.item, randi() % 64]
+	d["sale"] = [now, slot, b.item, who]
 	if b.n <= 0:
 		d.baskets[slot] = {}
 

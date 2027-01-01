@@ -39,7 +39,7 @@ func _ready() -> void:
 	Save.kitchen_learned = {"honey_carrots": true}
 	Save.bag = [{"species": 0, "weight": 0.4, "value": 4}]
 	for kind: String in Pieces.LIST:
-		if (only.is_empty() or kind in only) and Pieces.LIST[kind].slot != "cable":
+		if (only.is_empty() or kind in only) and Pieces.LIST[kind].slot != "cable" and not DeckSets.LIST.has(kind):      # a whole corner at once is never one piece
 			await _piece(kind)
 	var bad := rows.keys().filter(func(kind: String) -> bool: return rows[kind][0] > WordsReader.MOST)
 	bad.sort_custom(func(x: String, y: String) -> bool: return rows[x][0] > rows[y][0] if rows[x][0] != rows[y][0] else rows[x][1] > rows[y][1])

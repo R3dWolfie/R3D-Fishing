@@ -22,6 +22,9 @@ func _ready() -> void:
 	finish()
 
 
+const DOORWAY := Vector3(0, 1.36, -43.5)
+
+
 func _mark(what: String) -> void:
 	FileAccess.open(sync.path_join(what), FileAccess.WRITE).store_string("1")
 
@@ -151,6 +154,15 @@ func _host() -> void:
 	await wait(0.6)
 	check(_flat(me().global_position, sat) < 0.05, "who sits stays put")
 	me().sitting = false
+	# Both in one doorway, shoulder to shoulder: there's no room to the sides.
+	world.base._add.rpc(900, "door", Vector3i(0, 0, -15), 1, Vector3.ZERO, 0.0, {"open": true}, false)
+	await wait(0.5)
+	me().teleport(DOORWAY - Vector3(0.1, 0, 0))
+	_mark("doorway")
+	check(await _marked("in_doorway"), "both stand in the doorway")
+	await wait(2.5)
+	gap = _flat(me().global_position, them.net_position)
+	check(gap > 0.57 and gap < 1.6, "two in one doorway make room along it (%.2f m, us %s)" % [gap, me().global_position - DOORWAY])
 	_mark("apart")
 	Net.leave()
 
@@ -175,6 +187,10 @@ func _guest() -> void:
 	check(_flat(me().global_position, grass) < 0.8 and absf(me().global_position.y - grass.y) < 0.7, "a guest is back where they left (%s)" % me().global_position)
 	check(Save.food < 41.0 and Save.food > 36.0, "still hungry (%.0f)" % Save.food)
 	_mark("back")
+	check(await _marked("doorway"), "a door stands on the pier")
+	me().teleport(DOORWAY + Vector3(0.1, 0, 0))
+	await wait(0.2)
+	_mark("in_doorway")
 	check(await _marked("apart"), "host stood next to us")
 	await wait(0.5)
 	Net.leave()

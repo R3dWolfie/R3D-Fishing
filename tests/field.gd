@@ -3,7 +3,7 @@ extends Bot
 ## tools/test.sh field [--solo|--coop]. PART=drive for one of them, PART=econ measures what they bring in a day.
 
 const Fixture := preload("res://tests/field_fixture.gd")
-const PARTS := ["money", "rows", "by_paw", "drive", "tools", "people", "stuck", "sparks", "load", "parked", "cards", "pack", "worth", "fetch", "saved", "bad"]
+const PARTS := ["meadow", "money", "rows", "by_paw", "drive", "tools", "people", "stuck", "sparks", "load", "parked", "cards", "pack", "worth", "fetch", "saved", "bad"]
 
 var _role := "solo"
 var _sync := ""
@@ -155,6 +155,31 @@ func _down(x: float, from := 0.6, to := 12.2, seconds := 14.0) -> void:
 
 
 # ------------------------------------------------------------------ the parts
+
+## Grass, pebbles and driftwood make room for what stands on the ground, and come back when it's gone.
+func _meadow() -> void:
+	var h := world.harvest
+	var g := world.ground_cover
+	b.load_state([])
+	await wait(0.5)
+	for kind: String in [FairData.WHEEL, FieldData.SHED, CableData.HOUSE, FieldData.TABLE, ClawData.KIND, FairData.HOOK, FairData.CRABS, FieldData.ROW]:
+		var small := -1
+		for i in h.spots.size():
+			if h.kinds[i] == ["tuft", "pebble", "driftwood"][kind.length() % 3] and h.is_there(i) and h.spots[i].y > 0.6 and h.spots[i].length() < 90.0:
+				small = i
+				break
+		var spot := h.spots[small]
+		me().teleport(spot + Vector3(4, 1, 0))
+		b.load_state([[7000, kind, Vector3i.ZERO, 0, spot, 0.7, {}]])        # as a world from before brings it
+		await wait(0.6)
+		var half: Vector3 = Pieces.LIST[kind].size * 0.5
+		var in_it := spot + Vector3(half.x - 0.1, 0, half.z - 0.1).rotated(Vector3.UP, 0.7)
+		var out := spot + Vector3(half.x + 0.6, 0, 0).rotated(Vector3.UP, 0.7)
+		check(not h.is_there(small) and not h._nodes[small].visible and g.hides(spot) and g.hides(in_it) and not g.hides(out), "%s: no grass and no %s under it, and grass beside it" % [Pieces.LIST[kind].name, h.kinds[small]])
+		b._remove(7000)
+		await wait(0.6)
+		check(h.is_there(small) and not g.hides(spot), "%s gone: all of it is back" % Pieces.LIST[kind].name)
+
 
 func _money() -> void:
 	for row: Array in [[FieldData.TRACTOR, 2800, Vector2i(0, 3)], [FieldData.BOXES, 1500, Vector2i(1, 3)]]:
@@ -312,6 +337,23 @@ func _tools() -> void:
 	check(FieldWork.work(t).is_empty(), "nor with nobody at the wheel")
 
 
+## Is the trailer in something solid, give or take a hand?
+func _cart_in() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Tractor.BOX - Vector3(0.16, 0.1, 0.16)
+	q.shape = box
+	q.transform = t.cart * Transform3D(Basis.IDENTITY, Tractor.BOX_AT)
+	q.collision_mask = 1
+	return not t.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## How far somebody is from its side, below 0 in it.
+static func _gap_to(box: Transform3D, back: float, front: float, who: Vector3) -> float:
+	var here := box.affine_inverse() * who
+	return maxf(absf(here.x) - Tractor.WIDE, maxf(here.z - back, front - here.z))
+
+
 func _people() -> void:
 	await _farm(0.3)
 	await _put_out(Vector3(-18.5, 0, 4.0), PI)
@@ -334,6 +376,33 @@ func _people() -> void:
 	check(spot.z - t.global_position.z > gap + 0.5, "and backs away from them")
 	world.players.erase(77)
 	ghost.queue_free()
+	await _get_out()
+	# An islander who stands in its way steps aside, and it never has to stop for good.
+	var spot2 := _ground(-18.5, 9.0)
+	world.neighbours.set_process(false)
+	world.neighbours._receive(7300, {"who": "reed", "mat": 0, "at": spot2, "plan": NeighbourPose.still(spot2, NeighbourPose.VISIT), "leaving": false})
+	await _put_out(Vector3(-18.5, 0, 2.0), PI)
+	await _get_in()
+	var actor: NeighbourActor = world.neighbours.actors[7300]
+	actor.show_near(true)
+	var least := INF
+	press("forward")
+	for k in 90:
+		await wait(0.05)
+		least = minf(least, _gap_to(t.global_transform, 1.5, -1.9, actor.global_position))
+		least = minf(least, _gap_to(t.cart, 1.5, -1.3, actor.global_position))
+	let_go()
+	check(t.global_position.z > 10.5, "it gets past an islander (z %.1f)" % t.global_position.z)
+	check(least > 0.0, "who stepped aside, nobody walks through it or stands in it (%.2f m)" % least)
+	# One who walks right across it while it stands there.
+	await _put_out(Vector3(-18.5, 0, 4.0), PI)
+	await wait(0.3)
+	var across := PackedVector3Array([_ground(-22.5, 4.3), _ground(-14.5, 4.3)])
+	world.neighbours._receive(7300, {"who": "reed", "mat": 0, "at": spot2, "plan": NeighbourPose.make({"points": across, "doors": {}}, NeighbourPose.VISIT, 0, Vector3.BACK), "leaving": false})
+	await wait(5.6)
+	check(actor.global_position.distance_to(across[1]) < 0.3, "one who walks across the yard gets where they were going")
+	world.neighbours._receive(7300, {})
+	world.neighbours.set_process(true)
 	await _get_out()
 	# Somebody stands where it is: they're eased out, not through a wall.
 	me().teleport(t.global_position + Vector3.UP * 0.05)
@@ -360,13 +429,17 @@ func _stuck() -> void:
 	seed(11)
 	var worst := 0
 	var far := 0.0
+	var swings := [0, 0]
 	await _put_out(Vector3(-24.0, 0, 1.2), 0.5)
 	for i in 30:
 		press("forward", randf() < 0.65)
 		press("back", not Input.is_action_pressed("forward"))
 		press("left", randf() < 0.4)
 		press("right", not Input.is_action_pressed("left") and randf() < 0.6)
-		await wait(0.9)
+		for k in 9:
+			await wait(0.1)
+			if t.berth == Ship.Berth.FREE:
+				swings[int(_cart_in())] += 1
 		if t.berth == Ship.Berth.FREE and t.touches(t.global_position) > worst:
 			worst = t.touches(t.global_position)
 			for hit: Dictionary in t.get_world_3d().direct_space_state.intersect_shape(t.hull_at(t.global_position), 8):
@@ -374,6 +447,41 @@ func _stuck() -> void:
 		far = maxf(far, absf(t.global_position.y - t.ground(t.global_position)))
 	let_go()
 	check(worst == 0 and far < 0.05, "driven about like mad it's never in a wall or off the ground (%d, %.2f)" % [worst, far])
+	check(swings[1] <= swings[0] / 20, "and its trailer is hardly ever in one (%d of %d looks)" % [swings[1], swings[0] + swings[1]])
+	# Round a corner as tight as it goes, with the trailer on the inside.
+	for side: int in [1, -1]:
+		var lane := -21.0 if side > 0 else -18.0
+		await _farm(0.3, [], 0.5, 1, 1)
+		b._remove(at.table)
+		await _get_in()
+		for i in 3:
+			b._add.rpc(7100 + i, "bookshelf", Vector3i.ZERO, 0, _ground(lane + side * 1.75, 3.0 + i * 1.3), PI / 2, {}, false)
+		await _put_out(Vector3(lane, 0, 1.0), PI)
+		press("forward")
+		await until(func() -> bool: return t.global_position.z > 7.0, 6.0)
+		press("left" if side > 0 else "right")
+		var inside := 0
+		for k in 50:
+			await wait(0.05)
+			inside += int(_cart_in())
+		var was := t.global_position
+		press("left" if side > 0 else "right", false)
+		await wait(2.5)
+		let_go()
+		check(inside == 0, "round the end of a row of shelves the trailer swings past them (%d of 50 looks)" % inside)
+		check(t.global_position.distance_to(was) > 1.5, "and the tractor gets on (%.1f m)" % t.global_position.distance_to(was))
+	# In a place too narrow for the trailer it stops, and whoever insists gets out again.
+	await _farm(0.3, [], 0.5, 1, 1)
+	await _get_in()
+	for i in 2:
+		b._add.rpc(7200 + i, "bookshelf", Vector3i.ZERO, 0, _ground(-18.0 + (i * 2 - 1) * 1.32, 4.0), PI / 2, {}, false)
+	await _put_out(Vector3(-18.0, 0, 0.0), PI)
+	press("forward")
+	await wait(7.0)
+	let_go()
+	check(t.global_position.z > 9.0, "between two shelves it comes through in the end (z %.1f)" % t.global_position.z)
+	await _farm(0.3)
+	await _get_in()
 	# Somebody builds right on top of it.
 	await _put_out(Vector3(-18.0, 0, 5.0), PI)
 	b._add.rpc(b._next_id, "bookshelf", Vector3i.ZERO, 0, _ground(-18.0, 5.2), 0.0, {}, false)

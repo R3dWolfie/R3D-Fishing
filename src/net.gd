@@ -10,7 +10,7 @@ signal joined(id: int, who: String)
 signal left(id: int, who: String)
 
 const PORT := 9894
-const VERSION := 20
+const VERSION := 21
 const SITE := "fishing.r3dwolfie.com"      # its public server is joined through the website
 const MOST_PLAYERS := 250
 const HELLO_SECONDS := 10.0
@@ -57,6 +57,12 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_failed)
 	multiplayer.server_disconnected.connect(func() -> void: leave("The server closed"))
+
+
+## Are we the host? Also answers when the host has just hung up, where the engine complains.
+func we_host() -> bool:
+	var peer := multiplayer.multiplayer_peer
+	return peer != null and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED and multiplayer.is_server()
 
 
 func my_id() -> int:
@@ -562,7 +568,7 @@ func _look(look: Dictionary) -> void:
 
 func _can_send_profile() -> bool:
 	var peer := multiplayer.multiplayer_peer
-	return active and Save.guest and peer != null and not multiplayer.is_server() and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	return active and Save.guest and peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not multiplayer.is_server()
 
 
 ## Called when something in a lent pack changed. Sent at most every other second.

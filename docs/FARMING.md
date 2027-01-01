@@ -94,7 +94,7 @@ Apples, cherries and lemons are food. In the kitchen they make **Baked apples wi
 
 Buy the **Farm stand** idea in the Garden branch for $60, then build it from the Garden tab with 6 planks, 6 fibre and a rope. It is a little stall with a striped awning and three baskets.
 
-Hold something you grew, gathered, baked or cooked and right click the stand to put one in a basket. Hold the button to keep going. Each basket holds eight of one thing. Now and then a neighbour or a visiting islander walks up and buys one thing. The price is what the shop asks plus a bit, or what it would be worth there, and the stand shows it before you put anything out. All the stands in a world share the same buyers, so a second one gives you more room and not more sales.
+Hold something you grew, gathered, baked or cooked and right click the stand to put one in a basket. Hold the button to keep going. Each basket holds eight of one thing. By day, now and then, somebody who is on the island walks over and buys one thing: a neighbour, whoever rowed in for a visit, or a guest on the way home from your restaurant or print counter. With nobody about it's a passer-by. At night nobody comes. The price is what the shop asks plus a bit, or what it would be worth there, and the stand shows it before you put anything out. All the stands in a world share the same buyers, so a second one gives you more room and not more sales.
 
 The coins wait in the tin for whoever put that thing out, so friends can sell from the same stand. Right click to take your coins, or, when the tin has none for you, to take your goods back. Buyers only come while somebody is in the world, and a stand never sells more than it holds. Empty the baskets and the tin before taking it down.
 

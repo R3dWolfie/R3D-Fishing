@@ -62,6 +62,7 @@ var scoop := Scoop.new()          # the ice cream and juice counter
 var fair := Fair.new()            # a ferris wheel and two arcade cabinets: src/fair
 var trade := Trade.new()          # goods, a label of your own, and who orders them
 var printers := Printers.new()    # the print shop's printer: src/printing
+var ground_cover := GroundCover.new()      # no grass through what stands on the ground
 var fields := Fields.new()        # the tractor and the farm boxes: src/field
 var benches := Benches.new()      # made by hand on the lathe and the router: src/brass
 var claw := ClawMachine.new()     # src/claw
@@ -199,6 +200,8 @@ func _ready() -> void:
 	add_child(printers)
 	fields.world = self
 	add_child(fields)
+	ground_cover.world = self
+	add_child(ground_cover)
 	benches.world = self
 	add_child(benches)
 	claw.world = self

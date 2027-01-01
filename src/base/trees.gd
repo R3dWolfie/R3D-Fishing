@@ -82,7 +82,7 @@ static func dress(base: Base, p: Base.Piece) -> void:
 		return
 	p.parts["stage"] = next
 	var kind := species(p.kind)
-	var mesh := Pieces.sample(p.kind) if next == 0 else Harvest.tree_mesh(kind)
+	var mesh := Pieces.sample(p.kind) if next == 0 else Harvest.tree_mesh(kind, Harvest.nuts_at(p.pos) if next == 3 else 0)
 	var tree: MeshInstance3D = p.parts.get("tree")
 	if tree == null:
 		tree = base._mesh(p.node, mesh)
