@@ -4,7 +4,7 @@ extends Bot
 ## tools/test.sh lively [--solo|--coop]. PART=train for one of them, PART=econ measures a day.
 
 const Fixture := preload("res://tests/lively_fixture.gd")
-const PARTS := ["money", "rails", "train", "table", "popcorn", "neon", "juke", "wash", "fridge", "fresh", "saved", "bad", "crew"]
+const PARTS := ["said", "money", "rails", "train", "table", "popcorn", "neon", "juke", "wash", "fridge", "fresh", "saved", "bad", "crew"]
 
 var _role := "solo"
 var _sync := ""
@@ -461,6 +461,41 @@ func _neon() -> void:
 	b.power.invalidate()
 	await wait(3.0)
 	check(not p.data.get("lit", false), "no sparks, no light")
+
+
+## Every action with the key the line names, in both sets, whatever is in the paws.
+func _said() -> void:
+	await _room(0.4)
+	Ideas.bought[LivelyData.LIVELY] = true
+	var was: String = Settings.now.key_set
+	var juke := _p("jukebox")
+	var neon := _p("neon")
+	juke.parts["next"] = Clock.now + 1000.0
+	for keys: String in ["classic", "block"]:
+		Settings.put("key_set", keys)
+		for item: String in ["", "rod", "tomato"]:
+			var with := "%s keys, %s in the paws" % [keys, item if item else "nothing"]
+			if item == "rod":
+				me().hold("rod")
+			else:
+				_paws(item)
+			await _aim(juke, 0.8)
+			var jb := cafe.lively.jukebox
+			var first := jb.pick
+			check(await tap_said("Another song") and jb.pick != first, "%s: another song" % with)
+			check(await tap_said("Play ") and await until(func() -> bool: return Jukebox.playing(juke), 2.0), "%s: it plays" % with)
+			await wait(0.3)
+			check(await tap_said("Stop it") and await until(func() -> bool: return not Jukebox.playing(juke), 2.0), "%s: it stops" % with)
+			await _aim(neon, 1.4)
+			check(await tap_said("Turn it off") and await until(func() -> bool: return neon.data.get("off", false), 2.0), "%s: the sign is off" % with)
+			await wait(0.3)
+			check(await tap_said("Turn it on") and await until(func() -> bool: return not neon.data.get("off", false), 2.0), "%s: and on" % with)
+			await wait(0.3)
+			check(await tap_said("Draw it") and await until(func() -> bool: return main.hud.panels.kind == NeonPage.KIND, 2.0), "%s: and drawn" % with)
+			main.hud.panels.close()
+			await wait(0.3)
+	check(me().angler.state == Angler.State.IDLE and Save.count("tomato") > 0, "no click casts or eats on the way")
+	Settings.put("key_set", was)
 
 
 func _juke() -> void:

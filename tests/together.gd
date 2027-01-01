@@ -397,8 +397,15 @@ func _host() -> void:
 	me().hands.wants_panel.emit("give", hazel.id)
 	await get_tree().process_frame
 	check(main.hud.panels.kind == "give", "right mouse opens what you could give")
+	var hint: String = main.hud.panels._info.text
+	check(hint.contains("%s adds one more" % Controls.key("interact")), "and says which key adds one more (%s)" % hint)
 	main.hud.panels.close()
 	await wait(0.1)
+	h.offer(me(), "plank", 1)
+	await wait(0.2)
+	check(me().hands.keys.begins_with("E  One more, hold for all"), "and so does the line once it's held out (%s)" % me().hands.keys)
+	h.put_away()
+	await wait(0.2)
 	h.offer(me(), "plank", 20)
 	_mark("offer_planks")
 	check(await _until_mark("planks_done"), "Hazel tries to take planks")

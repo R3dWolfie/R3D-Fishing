@@ -4,7 +4,7 @@ extends Bot
 ## PART=econ measures days with small and big power plants.
 
 const Fixture := preload("res://tests/neighbour_fixture.gd")
-const PARTS := ["data", "build", "spare", "trip", "waits", "night", "money", "saved", "bad"]
+const PARTS := ["data", "build", "spare", "trip", "waits", "night", "money", "saved", "bad", "said"]
 const TUCK := 4
 
 var _role := "solo"
@@ -392,6 +392,25 @@ func _trip() -> void:
 
 
 ## It can't be lost: whatever happens it waits, and the house winds it in.
+## Every action of the house with the key the line names, in both sets.
+func _said() -> void:
+	var was: String = Settings.now.key_set
+	for keys: String in ["classic", "block"]:
+		Settings.put("key_set", keys)
+		for item: String in ["", "rod"]:
+			var with := "%s keys%s" % [keys, ", rod in the paws" if item else ""]
+			await _home([], 0.3, {"tin": {Cafe.my_key(): 12}})
+			me().hold("rod") if item else me().pick(5)
+			await _at_house()
+			var money := Save.money
+			check(await tap_said("Take $12") and await until(func() -> bool: return Save.money == money + 12, 2.0), "%s: the coins out of the tin" % with)
+			await wait(0.4)
+			check(await tap_said("Take the cable drum") and await until(func() -> bool: return c.carrier() == 1, 2.0), "%s: the drum out" % with)
+			await wait(0.4)
+			check(await tap_said("Put the drum back") and await until(func() -> bool: return c.carrier() == 0 and not _p().data.has("lay"), 2.0), "%s: and back in" % with)
+	Settings.put("key_set", was)
+
+
 func _waits() -> void:
 	await _home()
 	c.ask("drum")

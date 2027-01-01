@@ -66,6 +66,7 @@ func _solo() -> void:
 	await _drags()
 	await _quick_moves()
 	await _host_checks()
+	await _leaves_behind()
 	await _words()
 
 
@@ -308,6 +309,71 @@ func _quick_moves() -> void:
 	await _click(_place("pack", "tomato"), false, false, MOUSE_BUTTON_MIDDLE)
 	check(Save.pack_slots == ["seed_pea", "tomato", "wood"], "the middle mouse button tidies (%s)" % [Save.pack_slots])
 	_panels().close()
+
+
+## What doesn't fit stays behind, and the line about it is still there after the window was drawn again.
+func _leaves_behind() -> void:
+	var b := world.base
+	Net.set_rule("free_building", false)
+	Save.pack = {}
+	for item: String in Items.LIST:
+		if Save.slots_used(Save.pack) < Save.slots() - 1 and not FindData.is_chart(item) and not Items.LIST[item].has("piece") and not item in ["grilled_fish", "baked_potato"]:
+			Save.pack[item] = 1
+	Save.pack["grilled_fish"] = Items.STACK - 1
+	b.load_state([[1, "chest", Vector3i.ZERO, 0, CHEST_AT, 0.0, {"items": {"grilled_fish": 9}}], [2, "campfire", Vector3i.ZERO, 0, CHEST_AT + Vector3(-1.4, 0, 0), 0.0, {"out": {"grilled_fish": 5, "baked_potato": 2}}]])
+	await wait(0.1)
+	var rest := "Your pack is full. The rest stays here"
+	_panels().open("station", 2)
+	await wait(0.2)
+	for one: Button in _panels().find_children("*", "Button", true, false):
+		if one.text == "Take all":
+			one.pressed.emit()
+			break
+	await wait(0.3)
+	check(Save.count("grilled_fish") == Items.STACK and int(b.pieces[2].data.out.grilled_fish) == 4 and _panels()._info.text == rest, "the fire keeps what doesn't fit, and the window says so (%s, %s, \"%s\")" % [Save.count("grilled_fish"), b.pieces[2].data.get("out"), _panels()._info.text])
+	_panels().close()
+	Save.pack["grilled_fish"] = Items.STACK - 1
+	_panels().open("chest", 1)
+	await wait(0.2)
+	await _click(_place("chest", "grilled_fish"))
+	await wait(0.3)
+	check(Save.count("grilled_fish") == Items.STACK and int(b.pieces[1].data["items"].grilled_fish) == 8 and _panels()._info.text == rest, "the chest too (\"%s\")" % _panels()._info.text)
+	_panels()._noted -= 2600
+	_panels()._stale = true
+	await wait(0.2)
+	check(_panels()._info.text != rest, "and after a moment it's the usual line again")
+	_panels().close()
+	# A wall that has no place as a wall turns into its planks, and says that.
+	var was: String = Settings.now.key_set
+	Settings.put("key_set", "block")
+	var said: Array[String] = []
+	var hear := func(t: String) -> void: said.append(t)
+	b.said.connect(hear)
+	b.load_state([[1, "wire_post", Vector3i.ZERO, 0, CHEST_AT, 0.0, {}]])
+	await wait(0.1)
+	var cost := Pieces.cost_of("wire_post", 0)
+	for item: String in cost:
+		Save.pack.erase(Save.pack.keys()[0])
+		Save.pack[item] = 1
+	while Save.slots_used(Save.pack) < Save.slots():
+		for item: String in Items.LIST:
+			if not Save.pack.has(item) and not FindData.is_chart(item) and not Items.LIST[item].has("piece"):
+				Save.pack[item] = 1
+				break
+	check(b.take_down(1).is_empty(), "a post comes down with a full pack")
+	await wait(0.2)
+	check(Save.count("piece:wire_post") == 0 and cost.keys().all(func(item: String) -> bool: return Save.count(item) == 1 + int(cost[item])) and said == ["No room for it in your pack, so you get what it's made of"], "as its materials, with a word about it %s" % [said])
+	said.clear()
+	b.load_state([[1, "wire_post", Vector3i.ZERO, 0, CHEST_AT, 0.0, {}]])
+	Save.pack = {}
+	check(b.take_down(1).is_empty(), "with room for it")
+	await wait(0.2)
+	check(Save.count("piece:wire_post") == 1 and said.is_empty(), "it's a post again, and nothing to say %s" % [said])
+	b.said.disconnect(hear)
+	b.load_state([[1, "chest", Vector3i.ZERO, 0, CHEST_AT, 0.0, {"items": {"plank": 10}}]])
+	await wait(0.1)
+	Settings.put("key_set", was)
+	Net.set_rule("free_building", true)
 
 
 ## Odd requests to the host change nothing and lose nothing.

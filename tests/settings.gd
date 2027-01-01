@@ -161,6 +161,10 @@ func _new_set() -> void:
 		var got := [p.use, p.use_too, p.hit, p.hit_hold, p.choose, p.choose_hold]
 		if got != row.slice(4):
 			wrong.append("%s | %s: %s" % [row[0], row[1], got])
+	var cast := "LMB  Cast    RMB  Rods"
+	var boat := KeySets.plan("E  Board Acorn    RMB  Dock", cast, cast, false, true, true)
+	var hand := KeySets.plan("E  Board Acorn    RMB  Dock", "", "", false, true, true)
+	check([boat.use, boat.use_too, hand.use] == ["reel", "interact", "interact"], "a moored boat leaves the click to the rod, and has it with empty paws")
 	check(wrong.is_empty(), "a press means what the lines on the screen say %s" % [wrong])
 	var said := [Controls.say("E  Open"), Controls.say("LMB  Cast    RMB  Rods"), Controls.say("HIT  Chop"), Controls.say("Hold LMB  Skip it over the water"), Controls.say("Hold LMB and circle to mix"), Controls.say("LMB  Reel    LIFT  Lift    Wheel  Drag"), Controls.say("Space  Up    Ctrl  Down    Shift  Faster"), Controls.say("E  Take the cod back    LMB  Put salmon on the ice"), Controls.plain("A soft seat. E to sit"), Controls.sentence("Snow. Look down at it and press E"), Controls.sentence("E  Open"), Controls.key("log"), Controls.key("friends")]
 	check(said == ["RMB  Open", "RMB  Cast    R  Rods", "LMB  Chop", "Hold RMB  Skip it over the water", "Hold RMB and circle to mix", "RMB  Reel    LMB  Lift    Wheel  Drag", "Space  Up    Shift  Down    Ctrl  Faster", "LMB  Take the cod back    RMB  Put salmon on the ice", "A soft seat. RMB to sit", "Snow. Look down at it and press RMB", "RMB  Open", "E", "Tab"], "and the lines name the right keys %s" % [said])

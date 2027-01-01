@@ -252,7 +252,8 @@ func _ready() -> void:
 		if me != null:
 			Cosy.woke(me)
 			me.asleep = false
-			together.snug.stood())
+			together.snug.stood()
+			Bedding.step_out(me))
 	Net.started.connect(_on_started)
 	Net.ended.connect(_on_ended)
 	Net.roster_changed.connect(_sync_players)
@@ -760,6 +761,7 @@ func _on_black_out(reason: String) -> void:
 	if not is_instance_valid(who) or who != me:
 		return
 	who.teleport(_spawn_point(who.id))
+	Bedding.step_out(who)
 	who.swimming = false
 	who.oxygen = Save.tank_seconds()
 	who.lamp = false

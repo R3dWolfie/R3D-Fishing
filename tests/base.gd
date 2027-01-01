@@ -428,18 +428,87 @@ func _sleep() -> void:
 	await wait(0.1)
 	check(bed.data.get("who", "") == Save.player_name, "claimed the bed")
 	Clock.now = Clock.DAY * 0.8
+	me().teleport(bed.pos + Vector3.UP * 0.5)
 	me().asleep = true
 	me().bed_id = bed.id
 	var day := Clock.day()
 	b.ask(bed.id, "sleep", {"nap": true})
 	await wait(0.2)
 	check(Clock.day() == day + 1 and not Clock.is_night() and not me().asleep, "slept till morning, day %d" % Clock.day())
+	check(_beside(bed), "and stands beside the bed (%.2v)" % (me().global_position - bed.pos))
+	# Whichever way it stands against a wall, and with a low roof over it.
+	var home := b.save_state().duplicate(true)
+	var mine := bed.id
+	for turn in 4:
+		b.load_state([[1, "bed", Vector3i.ZERO, 0, Vector3(0, Scenery.DECK, -50), turn * PI / 2, {}]])
+		await wait(0.1)
+		bed = b.pieces[1]
+		var out := Vector3(1, 0, 0).rotated(Vector3.UP, bed.yaw)
+		var things := [_block(bed.pos + out * 0.78 + Vector3.UP, Vector3(0.3, 2.0, 3.0).rotated(Vector3.UP, bed.yaw).abs()), _block(bed.pos + Vector3.UP * 2.3, Vector3(3, 0.2, 3))]
+		me().teleport(bed.pos + Vector3.UP * 0.5)
+		me().yaw = bed.yaw - PI / 2                  # looking at the wall
+		me().asleep = true
+		me().bed_id = 1
+		await wait(0.1)
+		await tap("interact")
+		await wait(0.1)
+		check(not me().asleep and _beside(bed) and (me().global_position - bed.pos).dot(out) < 0.1, "a wall on one side: out on another (%.2v)" % (me().global_position - bed.pos))
+		for one: Node in things:
+			one.free()
+	b.load_state([])
+	await _wedged()
+	b.load_state(home)
+	await wait(0.1)
+	bed = b.pieces[mine]
 	me().teleport(Vector3(0, -30, -85))
 	me().oxygen = 0.1
 	await until(func() -> bool: return me().frozen, 5.0)
 	await until(func() -> bool: return not me().frozen, 8.0)
 	await wait(0.3)
 	check(me().global_position.distance_to(bed.pos) < 2.5, "a blackout wakes you up in your own bed")
+
+
+func _beside(bed: Base.Piece) -> bool:
+	var to := me().global_position - bed.pos
+	return absf(to.y) < 0.2 and Vector2(to.x, to.z).length() > 0.9 and Vector2(to.x, to.z).length() < 1.8
+
+
+func _block(at: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	col.shape = BoxShape3D.new()
+	(col.shape as BoxShape3D).size = size
+	body.add_child(col)
+	body.position = at
+	world.add_child(body)
+	return body
+
+
+## Leaning on a wall moves nobody. Stuck between edges under a low roof, we get out after a few seconds.
+func _wedged() -> void:
+	var at := Vector3(0, Scenery.DECK + 0.02, -50)
+	me().teleport(at)
+	me().yaw = 0.0
+	await wait(0.2)
+	var wall := _block(at + Vector3(0, 1, -0.6), Vector3(3, 2, 0.3))
+	press("forward")
+	await wait(4.0)
+	check(me().global_position.distance_to(at) < 0.3, "leaning on a wall for four seconds moves nobody")
+	press("forward", false)
+	wall.free()
+	me().teleport(at)
+	await wait(0.2)
+	var all := [_block(at + Vector3.UP * 1.75, Vector3(1.4, 0.3, 1.4))]
+	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		all.append(_block(at + side * 0.52 + Vector3.UP * 0.3, Vector3(0.3 if side.x != 0.0 else 1.3, 0.5, 0.3 if side.z != 0.0 else 1.3)))
+	press("forward")
+	await wait(0.6)
+	var stuck := me().global_position.distance_to(at) < 0.3
+	var out := await until(func() -> bool: return me().global_position.distance_to(at) > 0.45, 4.0)
+	press("forward", false)
+	check(stuck and out and not me().under, "wedged under a low roof you stand beside it after a moment (%.2v)" % (me().global_position - at))
+	for one: Node in all:
+		one.free()
 
 
 func _reload() -> void:

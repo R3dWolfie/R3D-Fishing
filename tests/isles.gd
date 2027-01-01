@@ -583,13 +583,22 @@ func _manners() -> void:
 	_press(KEY_0 + box.number_of(_pick("gift")))
 	check(_quest.panel.stamp == stamp, "a press meant for the card before does nothing to a new one")
 	var safe := true
+	var still := true
 	var homes := box._homes.duplicate()
 	for page: String in ["story", "wish", "gift"]:
 		var i := _pick(page)
 		if i < 0:
 			continue
 		var place := box._on.find(i)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var spots := box._buttons.map(func(one: Button) -> Vector2: return one.get_global_rect().get_center())
+		var places := box._on.filter(func(n: int) -> bool: return n >= 0).size()
 		await _answer(i)
+		await get_tree().process_frame
+		for at: Vector2 in spots if places > 2 and _quest.panel.picks.size() > 2 else []:
+			var under := box._buttons.filter(func(one: Button) -> bool: return one.get_global_rect().has_point(at))
+			still = still and under.size() <= 1 and (under.is_empty() or absf(under[0].get_global_rect().get_center().y - at.y) < 2.0)
 		var picks: Array = _quest.panel.picks
 		safe = safe and (box._on[place] < 0 or not IsleDialog._risky(picks[box._on[place]])) and box._on.filter(func(n: int) -> bool: return n >= 0).size() == picks.size()
 		var back := _pick("back")
@@ -600,6 +609,7 @@ func _manners() -> void:
 			_quest.close()
 			await _talk(1)
 	check(safe, "nothing is given away where the last press was, and Back is always the last place")
+	check(still, "and the answers' places don't move on the screen, however long the words are")
 	check(homes.keys().all(func(key: String) -> bool: return box._homes.get(key, homes[key]) == homes[key]), "what stays on the card stays where it was")
 	Save.hot = 0
 	await _answer(_pick("walk"))

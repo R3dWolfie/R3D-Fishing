@@ -100,8 +100,9 @@ static func _finder() -> RegEx:
 
 ## Reads the prompt and the line of keys. `own` is what the line said before anything was
 ## looked at. `opens`: we look at something with a window. `firm`: our feet are on the ground
-## or we're building, so Shift is free to mean the other thing.
-static func plan(prompt: String, keys := "", own := "", opens := false, firm := true) -> Plan:
+## or we're building, so Shift is free to mean the other thing. `gives_way`: what we look at lies
+## where a rod is cast, a moored boat or the lanterns at the end of the pier, so the line goes first.
+static func plan(prompt: String, keys := "", own := "", opens := false, firm := true, gives_way := false) -> Plan:
 	var out := Plan.new()
 	var said := {}               # written key -> [words, is it about what we look at]
 	for row: Array in offers(prompt):
@@ -128,7 +129,7 @@ static func plan(prompt: String, keys := "", own := "", opens := false, firm := 
 				line = ["LMB", "E"]
 		elif not said.has("E") or firm or said.LMB[1]:
 			line.append("LMB")
-	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES + SNACKS)):
+	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or gives_way and _starts(said.LMB[0], ["Cast"]) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES + SNACKS)):
 		line = ["LMB", "E"]
 	if said.has("B"):
 		line.append("B")

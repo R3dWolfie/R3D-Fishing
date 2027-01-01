@@ -25,6 +25,7 @@ func _ready() -> void:
 		await wait(0.25)
 		world.lurker.mode = Lurker.Mode.LEAVE
 		world.lurker._timer = 9999.0
+		await _casts_first()
 		await _real_keys()
 		_trials()
 		_baits()
@@ -32,6 +33,75 @@ func _ready() -> void:
 		_purchases()
 		await _pages()
 	finish()
+
+
+## With a rod in the paws a click casts, whatever lies out there: a moored boat, its dock, the lanterns
+## at the end of the pier. They take Shift, and the line says so. The old keys have one for each anyway.
+func _casts_first() -> void:
+	var was: String = Settings.now.key_set
+	var b := world.base
+	Net.set_rule("free_building", true)
+	me().teleport(Vector3(-0.6, 1.34, -51))
+	await wait(0.2)
+	var no := b.build(ShipDock.SLIP, Vector3i(-1, 0, -17), 0, Vector3.ZERO, 0.0)
+	await wait(0.3)
+	var slip := b.piece_in(Base.key(Vector3i(-1, 0, -17), 1))
+	no += world.shipyard.buy(slip.id, "build", {}) if slip != null else "no dock"
+	await wait(0.3)
+	var boat := world.shipyard.moored(slip.id) if slip != null else null
+	if boat == null:
+		check(false, "a boat at the pier (%s)" % no)
+		return
+	boat.build_left = 0.1
+	await until(func() -> bool: return boat.berth == Ship.Berth.HELD, 5.0)
+	me().hold("rod")
+	for keys: String in ["block", "classic"]:
+		Settings.put("key_set", keys)
+		for what: String in ["lanterns", "boat", "dock"]:
+			me().angler.cancel()
+			if what == "lanterns":
+				Clock.now = Clock.DAY * 10.9
+				world.festivals._tick = 0.0
+				me().teleport(PIER)
+				await wait(0.3)
+				face(Festivals.BASKET_AT + Vector3.UP * 0.4)
+			else:
+				var at: Vector3 = boat.global_position if what == "boat" else slip.node.global_position
+				me().teleport(Vector3(-0.9, 1.34, at.z))
+				await wait(0.3)
+				face(at + Vector3.UP * 0.35)
+				if what == "dock":
+					for i in 40:                       # somewhere on its frame
+						face(slip.at() + Vector3(1.6 - 0.08 * i, -0.3, 1.2))
+						await get_tree().physics_frame
+						await get_tree().physics_frame
+						if me().hands.prompt.contains("Boat dock"):
+							break
+			await wait(0.1)
+			var line := Controls.say_now(me().hands.prompt + "    " + me().hands.keys)
+			var offers := me().hands.prompt.contains({"lanterns": "paper lantern", "boat": "Board", "dock": "Boat dock"}[what])
+			Input.action_press("use" if keys == "block" else "reel")
+			await wait(0.15)
+			var casts := me().angler.state == Angler.State.CHARGE
+			Input.action_release("use" if keys == "block" else "reel")
+			await wait(0.1)
+			me().angler.cancel()
+			check(offers and casts and main.hud.panels.kind.is_empty() and me().boat() == null, "%s keys, rod in the paws, looking at the %s: a click casts (%s)" % [keys, what, line.replace("\n", " / ")])
+			check(line.contains("RMB  Cast" if keys == "block" else "LMB  Cast") and (keys == "classic" or line.contains("Shift+RMB")), "and the line names both keys")
+	Settings.put("key_set", "block")
+	await wait(0.1)
+	Input.action_press("down")
+	Input.action_press("use")
+	await wait(0.15)
+	Input.action_release("use")
+	Input.action_release("down")
+	check(main.hud.panels.kind == "dock", "with Shift it's the dock's window")
+	main.hud.panels.close()
+	Settings.put("key_set", was)
+	world.shipyard.reset()
+	b.load_state([])
+	Net.set_rule("free_building", false)
+	Clock.now = Clock.DAY * 0.3
 
 
 func _real_keys() -> void:
@@ -448,6 +518,7 @@ func _first_visit(page: Panels) -> void:
 	page._show()
 	await wait(0.05)
 	check(page._gear_order == before and Save.gear_level("pack") == 1, "buying one moves nothing")
+	await _take_back(page)
 	Save.money = 149
 	var pays := GearPage.useful().filter(func(id: String) -> bool: return GearPage.price(id) <= 149)
 	check(pays.all(func(id: String) -> bool: return id in GearPage.first()) and "pack" in GearPage.first(), "all that can be paid is there, and what was bought")
@@ -471,6 +542,47 @@ func _first_visit(page: Panels) -> void:
 	Save.tank_level = kept[4]
 	Save.tools = kept[5]
 	Settings.now.show_all = kept[6]
+
+
+## The row beside the one you meant, or one click too many: as long as the shop is open it goes back.
+func _take_back(page: Panels) -> void:
+	var press := func(words: String) -> bool:
+		for one: Button in page.find_children("*", "Button", true, false):
+			if one.text == words and not one.disabled:
+				one.pressed.emit()
+				return true
+		return false
+	var tally := Save.tally.duplicate()
+	Save.money = 400
+	page._show()
+	await wait(0.05)
+	var had := [Save.money, Save.gear.duplicate(), Save.line_level, Save.tools.duplicate(), Save.pack.duplicate()]
+	check(not press.call("Take it back"), "nothing to take back before you buy")
+	var first := "$%d" % GearPage.price("line")
+	var tall := func() -> Array: return page.find_children("*", "GridContainer", true, false)[0].get_children().map(func(c: Control) -> Rect2: return c.get_rect())
+	var cards: Array = tall.call()
+	check(press.call(first), "the line for %s" % first)
+	await wait(0.05)
+	check(tall.call() == cards, "and no card moves under the mouse")
+	var second := GearPage.price("line")
+	check(Save.line_level == had[2] + 1 and press.call("$%d" % second), "and the next one by a second click")
+	await wait(0.05)
+	check(_fits(page), "the page still fits")
+	check(Save.line_level == had[2] + 2 and press.call("Take it back"), "that goes back")
+	await wait(0.05)
+	check(Save.line_level == had[2] + 1 and press.call("Take it back"), "and the first one too")
+	await wait(0.05)
+	check([Save.money, Save.gear, Save.line_level, Save.tools, Save.pack] == had and not press.call("Take it back"), "for the same money, and then there's nothing left to give back ($%d)" % Save.money)
+	press.call(first)
+	await wait(0.05)
+	page.close()
+	page.open_idea()
+	page._ideas_tab = "Gear"
+	page._show()
+	await wait(0.05)
+	check(not press.call("Take it back"), "once the shop was closed it's yours")
+	Save.line_level = had[2]
+	Save.tally = tally
 
 
 func _fits(page: Panels) -> bool:

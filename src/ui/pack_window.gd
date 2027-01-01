@@ -324,7 +324,7 @@ func put(items: Dictionary, at := -1, from := -1) -> void:
 		Save.pack_slots = was
 		panels._try(why)
 	elif not whole:
-		panels._tell("Only part of it fit")
+		panels.note("It's full. The rest stays in your pack")
 
 
 static func _total(items: Dictionary) -> int:
@@ -344,7 +344,7 @@ func take(items: Dictionary, at := -1, from := -1) -> void:
 	if at >= 0 and fits.size() == 1:
 		PackOrder.expect(fits.keys()[0], at)
 	if _total(fits) < _total(items):
-		panels._tell("Only part of it fits in your pack")
+		panels.note("Your pack is full. The rest stays here")
 	var ship := _ship()
 	if ship != null:
 		panels.world.shipyard.order(panels.id, "get", {"items": fits})
