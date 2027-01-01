@@ -666,7 +666,7 @@ func tidy_screen(hud: Hud) -> void:
 		if node != null and node.is_processing() == out:
 			node.set_process(not out)
 			node.visible = not out
-	hud._corner.visible = not out
+	hud._corner.visible = not out and world.fair.arcade.at(world.me.id) == 0      # the score of an arcade game is up there
 	hud._feed.visible = not out
 	hud._pickup_box.visible = not out
 	hud.hook_glass.modulate.a = 0.0 if out else 1.0
