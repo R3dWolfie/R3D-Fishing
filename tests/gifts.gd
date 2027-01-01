@@ -713,7 +713,7 @@ func _small() -> void:
 	check(Pieces.sample(CosyCorner.BOTTLE).get_aabb().size.y > 0.2, "its picture has a boat in it")
 	for season in 4:
 		check(CosyLooks.wreath(season).get_aabb().size.x > 0.6, "a wreath for season %d" % season)
-	check(WallSnap.HANGS == ["trophy", "tool_wall"] and Pieces.plain("trophy_hung").get_aabb().position.y > 1.0 and Pieces.plain("trophy").get_aabb().position.y < 0.05 and Pieces.plain("tool_wall_hung").get_aabb().position.y > 0.8, "boards on a wall have no legs")
+	check(WallSnap.HANGS == ["trophy", "tool_wall", LivelyData.NEON] and Pieces.plain("trophy_hung").get_aabb().position.y > 1.0 and Pieces.plain("trophy").get_aabb().position.y < 0.05 and Pieces.plain("tool_wall_hung").get_aabb().position.y > 0.8, "boards on a wall have no legs")
 	_clear()
 
 

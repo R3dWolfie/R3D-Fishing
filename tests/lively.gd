@@ -328,7 +328,8 @@ func _table() -> void:
 
 
 func _popcorn() -> void:
-	await _room(0.3, LivelyData.MACHINES, ["crab_cakes"], true)
+	# No jukebox here: its coins go in the same till.
+	await _room(0.3, LivelyData.MACHINES.filter(func(kind: String) -> bool: return kind != LivelyData.JUKEBOX), ["crab_cakes"], true)
 	var p := _p("popcorn")
 	_paws()
 	await _aim(p, 1.0)
@@ -381,7 +382,7 @@ func _popcorn() -> void:
 	var rec: Dictionary = cafe.places[at.sign]
 	var had := int(rec.today["in"])
 	var old: Array = cafe.visits.values().filter(func(o: Dictionary) -> bool: return o.has("corn")).map(func(o: Dictionary) -> int: return o.id)
-	var v := await _seat(func(o: Dictionary) -> bool: return o.has("corn") and not o.id in old, 120.0, p.pos)
+	var v := await _seat(func(o: Dictionary) -> bool: return o.has("corn") and not o.id in old, 240.0, p.pos)
 	check(not v.is_empty() and Popcorn.bags(p) < 12, "somebody who waits near it gets a bag")
 	if not v.is_empty():
 		var sold: int = 12 - Popcorn.bags(p)

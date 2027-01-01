@@ -48,7 +48,7 @@ func keeps(kind: String) -> int:
 func hands(h: Hands, p: Base.Piece) -> void:
 	cafe.hands._icebox(h, p)
 	if not p.data.get("chill", false):
-		h.prompt += "\nIt's only a cupboard now. " + Lively.why(cafe.world.base.power, p)
+		h.prompt = h.prompt.get_slice("  ·  ", 0).get_slice("\n", 0) + "  ·  only a cupboard without sparks"
 
 
 # ------------------------------------------------------------------ how it looks

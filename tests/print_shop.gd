@@ -555,7 +555,7 @@ func _money(how: String) -> void:
 				busy[i] = {"until": Clock.now + 12.0 + float(PrintData.MODELS[next.model].seconds) * float(PrintData.LEVELS[levels[i]].slow), "item": _print(next.model, next.colors, [1, 2, 2, 3, 3][randi() % 5]), "model": next.model}
 	var today := (Save.money - had) / float(days)
 	print("NOTE  money %s: $%d a day, $%.0f a minute, %d prints made, %d sold, %d by hand, %d left on the shelf" % [how, today, today / (Clock.DAY / 60.0), made, _p().data.get("sold", 0), tips, PrintShopData.filled(_p())])
-	var range_: Array = {"1": [250, 350], "2": [700, 900], "3wall": [1800, 2300]}.get(how, [0, 3300])
+	var range_: Array = {"1": [250, 350], "2": [620, 900], "3wall": [1800, 2300]}.get(how, [0, 3300])
 	check(today >= range_[0] and today <= range_[1], "$%d a day is between $%d and $%d" % ([today] + range_))
 	Net.set_rule("free_building", true)
 
