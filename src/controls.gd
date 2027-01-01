@@ -15,6 +15,7 @@ const ACTIONS := {
 	"put_away": ["Put things away", ["P"]],
 	"photo": ["Take a picture", ["F12"]], "hide": ["Hide everything on screen", ["F10"]], "fullscreen": ["Fullscreen", ["F11"]],
 }
+const PAN := 1.0                 # so far two fingers go for one step of the wheel
 const MOUSE := {"Mouse1": MOUSE_BUTTON_LEFT, "Mouse2": MOUSE_BUTTON_RIGHT, "Mouse3": MOUSE_BUTTON_MIDDLE, "Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2, "WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN}
 const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mouse 4", "Mouse5": "Mouse 5", "WheelUp": "Wheel up", "WheelDown": "Wheel down", "Escape": "Esc"}
 signal photo_pressed
@@ -213,7 +214,36 @@ func say_now(text: String) -> String:
 	return KeySets.paint(text, key, plan if block() else null)
 
 
+## Two fingers on a Mac's trackpad don't turn a wheel, they "pan". Out in the world that turns it all
+## the same. In a window only where nothing scrolls by itself.
+var _panned := 0.0
+
+func _pan(event: InputEventPanGesture) -> void:
+	if menu_open:
+		var at: Node = get_viewport().gui_get_hovered_control()
+		while at != null:
+			if at is ScrollContainer or at is ItemList or at is TextEdit or at is RichTextLabel:
+				return
+			at = at.get_parent()
+	if _panned * event.delta.y < 0.0:
+		_panned = 0.0                    # the other way counts at once
+	_panned += event.delta.y
+	for i in mini(int(absf(_panned) / PAN), 3):
+		for down: bool in [true, false]:
+			var turn := InputEventMouseButton.new()
+			turn.button_index = MOUSE_BUTTON_WHEEL_DOWN if _panned > 0.0 else MOUSE_BUTTON_WHEEL_UP
+			turn.pressed = down
+			turn.position = event.position
+			turn.global_position = event.position
+			Input.parse_input_event(turn)
+	if absf(_panned) >= PAN:
+		_panned = fmod(_panned, PAN)
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventPanGesture:
+		_pan(event)
+		return
 	# Any of these can be put on a letter, and letters are for typing too.
 	if event is InputEventKey and event.unicode and (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit):
 		return
