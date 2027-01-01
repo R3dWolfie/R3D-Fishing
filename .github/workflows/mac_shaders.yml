@@ -41,6 +41,16 @@ jobs:
           sed -n '/preset.2.options/,+12p' export_presets.cfg
           time late 1500 "$G" --path . --export-release macOS "$out/baked.zip" > "$out/baked.log" 2>&1; tail -15 "$out/baked.log"
           grep -c "will be compiled at runtime" "$out/baked.log" || true; grep "WARNING" "$out/baked.log" | sort | uniq -c; ls -la "$out"; grep -i -c "baker\|metallib\|empty library" "$out/baked.log" || true
+      - name: Start it for the first time, leave it for another window and come back
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/out"; ditto -x -k "$out/baked.zip" "$RUNNER_TEMP/app"; app="$(ls -d "$RUNNER_TEMP/app/"*.app)"
+          data="$HOME/Library/Application Support/R3D Fishing"; s=$(date +%s)
+          "$app/Contents/MacOS/R3D Fishing" > "$out/start.log" 2>&1 & game=$!
+          for i in $(seq 1 90); do sleep 5; [ $i = 3 ] && screencapture -x "$out/getting_ready.png"; [ -f "$data/pictures_ready" ] && break; kill -0 $game || break; done
+          echo "ready after $(( $(date +%s) - s )) s: $(cat "$data/pictures_ready" 2>/dev/null || echo NO)"; sleep 5
+          screencapture -x "$out/title.png"; open -a Finder; sleep 3; screencapture -x "$out/finder.png"; open "$app"; sleep 3
+          kill -0 $game && echo "still running"; kill $game; grep -E "ERROR|SCRIPT" "$out/start.log" | sort | uniq -c | head; test -f "$data/pictures_ready"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
