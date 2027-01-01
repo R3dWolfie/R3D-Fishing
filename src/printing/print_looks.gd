@@ -21,7 +21,7 @@ const MET_MOST := 400
 
 ## The game's list of things learns about a print or a noodle blob the first time it's seen.
 static func learn(item: Variant) -> bool:
-	if item is not String or not (item.begins_with(PrintData.MARK) or item.begins_with(PrintWork.NOODLE)):
+	if item is not String or not (item.begins_with(PrintData.MARK) or item.begins_with(PrintWork.NOODLE) or item.begins_with(BrassData.MARK)):
 		return false
 	if _met.has(item) and Items.LIST.has(item):
 		return true
@@ -29,7 +29,7 @@ static func learn(item: Variant) -> bool:
 	var it := PrintData.read(item)
 	if not it.is_empty():
 		info = {"name": title(it.model, it.colors), "place": KIND, "worth": PrintData.price(it.model, it.stars, it.colors), "stars": it.stars,
-			"about": "%s  Printed at home. Put it down where you like, or sell it" % "★".repeat(it.stars)}
+			"about": "%s  %s. Put it down where you like, or sell it" % ["★".repeat(it.stars), "Printed at home" if PrintData.MODELS.has(it.model) else "Made by hand"]}
 	else:
 		var n := PrintWork.read_noodles(item)
 		if n.is_empty():
@@ -70,7 +70,9 @@ static func mesh(item: String) -> ArrayMesh:
 	if not _meshes.has(item):
 		var it := PrintData.read(item)
 		var n := PrintWork.read_noodles(item)
-		if not it.is_empty():
+		if BrassData.THINGS.has(it.get("model", "")):
+			_meshes[item] = BrassLooks.mesh(it.model, it.colors[0])
+		elif not it.is_empty():
 			_meshes[item] = painted(it.model, it.colors)
 		elif not n.is_empty():
 			_meshes[item] = noodles(n[0], PrintData.color(n[1]))
@@ -565,6 +567,9 @@ static func sample() -> ArrayMesh:
 static func furnish(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	var item: Variant = p.data.get("item")
 	if not learn(item):
+		return
+	if BrassData.THINGS.has(PrintData.read(item).get("model", "")):
+		BrassToys.furnish(base, p, root, body)          # some of them do something
 		return
 	var node := base._mesh(root, mesh(item))
 	node.set_meta("keep_color", true)

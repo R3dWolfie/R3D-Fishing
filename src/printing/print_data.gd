@@ -39,16 +39,21 @@ const COLORS := {
 }
 
 
+## A printed model or something made by hand at the lathe and the router (src/brass), {} for neither.
+static func info(model: Variant) -> Dictionary:
+	return MODELS.get(model, BrassData.THINGS.get(model, {}))
+
+
 static func id(model: String, stars: int, colors: Array) -> String:
-	return "%s%s:%d:%s" % [MARK, model, clampi(stars, 1, 3), "+".join(PackedStringArray(colors))]
+	return "%s%s:%d:%s" % [BrassData.MARK if BrassData.THINGS.has(model) else MARK, model, clampi(stars, 1, 3), "+".join(PackedStringArray(colors))]
 
 
 ## {model, stars, colors}, or {} for anything that isn't one of ours.
 static func read(item: Variant) -> Dictionary:
-	if item is not String or not item.begins_with(MARK) or item.length() > 64:
+	if item is not String or not (item.begins_with(MARK) or item.begins_with(BrassData.MARK)) or item.length() > 64:
 		return {}
 	var parts: PackedStringArray = String(item).split(":")
-	if parts.size() != 4 or not MODELS.has(parts[1]) or not parts[2] in ["1", "2", "3"]:
+	if parts.size() != 4 or not (BrassData.THINGS if parts[0] == "made" else MODELS).has(parts[1]) or not parts[2] in ["1", "2", "3"]:
 		return {}
 	var colors := Array(parts[3].split("+"))
 	if colors.is_empty() or colors.size() > 2 or not colors.all(func(c: String) -> bool: return COLORS.has(c)):
@@ -62,8 +67,13 @@ static func is_one(item: Variant) -> bool:
 
 ## "a red tugboat", "a blue and white whale"
 static func words(model: String, colors: Array) -> String:
-	var said := " and ".join(PackedStringArray(colors.map(func(c: String) -> String: return COLORS[c][0]))) + " " + String(MODELS[model].name).to_lower()
+	var said := " and ".join(PackedStringArray(colors.map(func(c: String) -> String: return shade(model, c)))) + " " + String(info(model).name).to_lower()
 	return ("an " if said[0] in "aeiou" else "a ") + said
+
+
+## A colour before the thing's name: "red", and for bare wood "wooden".
+static func shade(model: String, c: String) -> String:
+	return ("brass" if BrassData.metal(model) else "wooden") if c == PLAIN and BrassData.THINGS.has(model) else COLORS[c][0]
 
 
 static func color(flower: String) -> Color:
@@ -75,4 +85,4 @@ static func price(model: String, stars: int, colors: Array) -> int:
 	var extra := 0.0
 	for c: String in colors:
 		extra += 0.0 if c == PLAIN else 0.15
-	return roundi(MODELS[model].price * (1.0 + 0.35 * (stars - 1)) * (1.0 + extra))
+	return roundi(info(model).price * (1.0 + 0.35 * (stars - 1)) * (1.0 + extra))

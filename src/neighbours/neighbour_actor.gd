@@ -233,7 +233,7 @@ func _catch_up(at: Vector3, delta: float) -> Vector3:
 ## The nearest player within a few steps, and a wave for this one when they first come near.
 func _look_around(job: String, moving: bool) -> void:
 	_eye_on = Vector3.INF
-	if job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.LEAVE] or world == null:
+	if job in [NeighbourPose.SLEEP, NeighbourPose.BOAT, NeighbourPose.LEAVE] or world == null or plan.get("minds", false):      # or they have eyes for what they do
 		return
 	var best := 5.5 ** 2
 	for p: Player in world.players.values():

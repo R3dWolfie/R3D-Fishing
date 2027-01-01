@@ -36,6 +36,10 @@ A neighbour who comes by every day can work here for $60 a day. Open the counter
 
 **Printer wall** ($3000, in the Big plans row) allows six printers instead of two, five slips instead of three, and more people come.
 
+## Wood, brass and a claw
+
+People also order things from the lathe and the CNC router with [Wood and brass orders](WOOD_AND_BRASS.md). And a [claw machine](CLAW.md) full of your prints brings visitors who only want to play.
+
 ## What it brings in
 
 Measured with the tests' bot over ten days of 14 minutes, night and all. The bot makes prints at the pace of the printers and needs 12 seconds of its own for each. Most prints have two or three stars. It fills the slips first, and with nothing to do it makes something for the shelf. Filament, flowers, sparks and prints that come loose aren't in these numbers.

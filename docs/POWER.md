@@ -35,6 +35,7 @@ The switch cuts power to the grid's appliances. An enabled dusk sensor turns its
 | Spark mill | 2.5 | grinds alone, a flour every 4 s |
 | [Electric kitchen](ELECTRIC_KITCHEN.md) | 4 stove, 3 fryer, 2 coffee, 2 waffles | only on sparks |
 | [Livelier evenings](LIVELY.md) | 1.5 train, 2 popcorn, 0.8 neon sign, 1.2 jukebox, 2 dishwasher, 0.6 fridge | only while they work |
+| [Claw machine](CLAW.md) | 1.5 | while something is in it |
 | [Shelf garden](FARMING.md#a-garden-indoors) | 1.5 | its lamps grow crops 1.5× as fast |
 
 Queue work the same way as before. The winder, printer, CNC, and lathe run at their original speed by hand while someone works nearby. With sparks they can run on their own. The other listed machines also keep their original unpowered speed. The sun furnace still uses sunlight.

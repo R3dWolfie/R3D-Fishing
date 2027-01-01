@@ -56,8 +56,8 @@ static func ask(slip: Dictionary) -> String:
 	var what := PrintShopData.one(slip.model)
 	if line.begins_with("%s"):
 		what = PrintShopData.upper(what)
-	var out := line % [what, PrintShopData.upper(PrintShopData.color_words(slip.colors))]
-	var why: String = PrintShopData.pick(WHY[slip.model], n + n / 3)
+	var out := line % [what, PrintShopData.upper(PrintShopData.color_words(slip.colors, slip.model))]
+	var why: String = PrintShopData.pick(WHY.get(slip.model, BrassWords.WHY.get(slip.model)), n + n / 3)
 	return out + " " + why if out.length() + why.length() < LONG else out
 
 
@@ -65,21 +65,28 @@ static func ask(slip: Dictionary) -> String:
 static func not_that(item: String, slip: Dictionary, n: int) -> String:
 	var it := PrintData.read(item)
 	if it.model == slip.model:
-		return PrintShopData.pick(NOT_COLOR, n) % [PrintShopData.color_words(it.colors), PrintShopData.color_words(slip.colors)]
+		return PrintShopData.pick(NOT_COLOR, n) % [PrintShopData.color_words(it.colors, it.model), PrintShopData.color_words(slip.colors, slip.model)]
 	var line: String = NOT_THAT[posmod(n, 2)]
 	return line % ([PrintShopData.one(it.model), PrintShopData.one(slip.model)] if posmod(n, 2) == 0 else PrintShopData.one(slip.model))
 
 
 static func happy(item: String, n: int) -> String:
-	return PrintShopData.pick(HAPPY[int(PrintData.read(item).stars)], n)
+	var it := PrintData.read(item)
+	var how := HAPPY if PrintData.MODELS.has(it.model) else (BrassWords.HAPPY_BRASS if BrassData.metal(it.model) else BrassWords.HAPPY)
+	return PrintShopData.pick(how[int(it.stars)], n)
+
+
+## Every letter there is. The ones for wood and brass come after the others, saves count them.
+static func letters() -> Array:
+	return BIG + BrassWords.BIG
 
 
 ## Everything anybody may say here, for the test that reads it all.
 static func all_lines() -> Array:
-	var out: Array = BACK + LATER + EVENING + THERE + LOOKING + BUYS + NOTHING + GONE + FETCH + FETCHED + HELLO
+	var out: Array = BACK + LATER + EVENING + THERE + LOOKING + BUYS + NOTHING + GONE + FETCH + FETCHED + HELLO + BrassWords.all_lines()
 	for list: Array in HAPPY.values() + WHY.values():
 		out.append_array(list)
-	for model: String in PrintData.MODELS:
+	for model: String in PrintData.MODELS.keys() + BrassData.THINGS.keys():
 		for n in 12:
 			out.append(ask({"id": n, "model": model, "colors": ["bluebell", "lavender"]}))
 			out.append(not_that(PrintData.id("star", 2, ["plain"]), {"model": model, "colors": ["bluebell", "lavender"]}, n))

@@ -60,6 +60,8 @@ var blueprint := Blueprint.new()
 var scoop := Scoop.new()          # the ice cream and juice counter
 var trade := Trade.new()          # goods, a label of your own, and who orders them
 var printers := Printers.new()    # the print shop's printer: src/printing
+var benches := Benches.new()      # made by hand on the lathe and the router: src/brass
+var claw := ClawMachine.new()     # src/claw
 var play := Play.new()                 # music, kites and skipping stones
 var crumpet := Crumpet.new()           # the old turtle with a meadow on its back
 var bay := Bay.new()                   # what stays at the pier because of what everybody does
@@ -188,6 +190,10 @@ func _ready() -> void:
 	add_child(trade)
 	printers.world = self
 	add_child(printers)
+	benches.world = self
+	add_child(benches)
+	claw.world = self
+	add_child(claw)
 	play.world = self
 	add_child(play)
 	bay.name = "Bay"
@@ -277,6 +283,8 @@ func _on_started() -> void:
 	scoop.reset()
 	trade.reset()
 	printers.reset()
+	benches.reset()
+	claw.reset()
 	play.reset()
 	crumpet.reset()
 	bay.reset()
@@ -390,6 +398,8 @@ func _on_ended(_reason: String) -> void:
 	scoop.reset()
 	trade.reset()
 	printers.reset()
+	benches.reset()
+	claw.reset()
 	little.reset()
 	cafe.reset()
 	hired.reset()

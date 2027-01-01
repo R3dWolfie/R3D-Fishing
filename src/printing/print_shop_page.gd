@@ -26,13 +26,13 @@ static func fill(panels: Panels) -> void:
 		list.add_child(l)
 	var b := PrintShopData.big(p)
 	if not b.is_empty():
-		_row(panels, list, PrintData.id(b.model, 1, b.colors if not b.colors.is_empty() else [PrintData.PLAIN]), PrintWords.BIG[clampi(int(b.line), 0, PrintWords.BIG.size() - 1)].line,
+		_row(panels, list, PrintData.id(b.model, 1, b.colors if not b.colors.is_empty() else [PrintData.PLAIN]), PrintWords.letters()[clampi(int(b.line), 0, PrintWords.letters().size() - 1)].line,
 			"In the box: %d of %d  ·  about $%d" % [b.got.size(), b.n, _worth(b)], true, "no_big", b.id)
 	for s: Dictionary in slips:
 		var ready := PrintShopData.find(p, s) >= 0
 		_row(panels, list, PrintData.id(s.model, 1, s.colors), PrintShopData.upper(PrintData.words(s.model, s.colors)),
 			CafePeople.name_of(s.who) + ("  ·  on the shelf, they'll come for it" if ready else "  ·  from $%d" % PrintData.price(s.model, 1, s.colors)), false, "drop", s.id)
-	panels._tell("Print it and put it on the shelf, or hand it over")
+	panels._tell("Make it and put it on the shelf, or hand it over")
 	var row: Dictionary = p.data.get("hired", {})
 	var works := int(row.get("home", 0)) > 0
 	var help := UiKit.button("Somebody to help here..." if not works else "%s helps here%s" % [CafePeople.name_of(row.who), "" if String(row.why).is_empty() else ", and waits to be paid"], Color("8a6a5c"))
