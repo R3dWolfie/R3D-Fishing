@@ -20,6 +20,8 @@ const THINGS := [
 	["cafe_lantern", "A light that looks nice"],
 	["fryer", "Fries, fish and chips, tempura"],
 	["coffee_machine", "Coffee and cocoa"],
+	["coffee_bar", "Guests come just for a coffee"],
+	["foam_jug", "Hold it out to a neighbour, and they make the coffee"],
 	["electric_stove", "Cooks faster, needs no wood"],
 	["waffle_iron", "Waffles"],
 	["dishwasher", "Cleans the plates of a whole table"],
@@ -43,8 +45,14 @@ static func rows(cafe: Cafe, id: int) -> Array:
 		var kind: String = thing[0]
 		var piece: bool = Pieces.LIST.has(kind)
 		var idea := Ideas.for_piece(kind) if piece else Ideas.for_recipe(kind)
-		var title: String = Pieces.LIST[kind].name if piece else "A helper"
-		var here: bool = not rec.get("staff", {}).is_empty() if kind == "cafe_tray" else cafe.world.base.pieces.values().any(func(p: Base.Piece) -> bool: return p.kind == kind and p.pos.distance_to(at) < CafeData.REACH)
+		var title: String = Pieces.LIST[kind].name if piece else ("A barista" if kind == ElectricData.FOAM_JUG else "A helper")
+		var here := false
+		if kind == "cafe_tray":
+			here = not rec.get("staff", {}).is_empty()
+		elif kind == ElectricData.FOAM_JUG:
+			here = rec.get("staff", {}).values().any(func(row: Dictionary) -> bool: return row.get("job", "") == Barista.JOB)
+		else:
+			here = cafe.world.base.pieces.values().any(func(p: Base.Piece) -> bool: return p.kind == kind and p.pos.distance_to(at) < CafeData.REACH)
 		if here:
 			out.append([kind, title, thing[1], HAVE, "You have it", ""])
 		elif not Ideas.has(idea):

@@ -124,7 +124,7 @@ static func look(who: String) -> Dictionary:
 ## The same person in an apron, for work.
 static func apron(who: String, job := "") -> Dictionary:
 	var out := look(who).duplicate(true)
-	out.wear["top"] = ["cafe_apron", 14 if who != "reed" else 17] if job != StockData.JOB else ["raincoat", 10]
+	out.wear["top"] = ["cafe_apron", 12 if job == Barista.JOB else (14 if who != "reed" else 17)] if job != StockData.JOB else ["raincoat", 10]
 	out.wear.erase("back")
 	return out
 

@@ -103,10 +103,28 @@ static func _cup_mesh(kind: String) -> ArrayMesh:
 	return ElectricLooks._cached("cup%s" % glass, func(k: MeshKit) -> void: cup(k, Vector3.ZERO, 1.0, glass))
 
 
+## As much of the picture as is drawn by now. Somebody on the staff draws it point by point.
+static func shown(c: Dictionary) -> String:
+	var art: String = c.get("art", "")
+	var since := Clock.now - float(c.get("draw_at", -99.0))
+	if art.is_empty() or since < 0.0 or since >= Barista.DRAWS:
+		return art
+	var n := int(art.length() / 2 * minf(1.0, since / (Barista.DRAWS * 0.85)))
+	return art.left(2 * n) if n >= 2 else ""
+
+
+## An empty one, with a ring of brown where the coffee was.
+static func empty() -> ArrayMesh:
+	return ElectricLooks._cached("cup_empty", func(k: MeshKit) -> void:
+		cup(k)
+		Homely._hoop(k, Vector3.UP * 0.225, 0.198, 0.006, COFFEE.lightened(0.12), Basis.IDENTITY, 24)
+		k.blob(Vector3(0, 0.073, 0), Vector3(0.10, 0.006, 0.10), COFFEE, 4, 16))
+
+
 ## The cup under the machine: the same cup, with as much in it as ran in so far.
 static func dress(root: Node3D, base: Base, c: Dictionary, fill: float) -> void:
 	var kind: String = c.kind
-	var art: String = c.get("art", "")
+	var art := shown(c)
 	var state := "%s %s" % [kind, art]
 	if root.get_meta("state", "") != state:
 		root.set_meta("state", state)
@@ -148,7 +166,7 @@ static func bean(k: MeshKit, at: Vector3, turn: float, r: float) -> void:
 
 static func item(k: MeshKit, id: String) -> bool:
 	if id != ElectricData.BEANS:
-		return false
+		return BarLooks.item(k, id)
 	for i in 7:
 		var a := i * TAU / 6.0
 		var r := 0.25 if i < 6 else 0.0

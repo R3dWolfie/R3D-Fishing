@@ -195,6 +195,8 @@ static func spot_clear(base: Base, p: Base.Piece, n: int) -> bool:
 
 
 static func surface_fits(base: Base, table: Base.Piece, pos: Vector3, yaw: float) -> bool:
+	if table.kind == ElectricData.BAR:
+		return CoffeeBar.fits(table, pos, yaw)
 	if not table.kind in Cookbook.SURFACES:
 		return false
 	for x: float in [-0.34, 0.34]:

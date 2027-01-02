@@ -26,7 +26,7 @@ const LINE := 3.7                       # seconds a line takes, with a breath af
 const SAME := 0.45                      # another chair at the same spot is still their seat
 const NAP := Vector2(3.0, 11.0)         # when Rolo sleeps, after his last bite
 const OVER := 0.019                     # on top of their mat
-const SAT := ["choosing", "waiting", "eating", "enjoying"]
+const SAT := ["choosing", "waiting", "eating", "enjoying", "thirsty", "sipping"]
 
 var cafe: Cafe
 var book := {}

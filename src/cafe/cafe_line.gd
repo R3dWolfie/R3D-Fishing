@@ -73,7 +73,7 @@ func _wanted() -> Dictionary:
 		var rooms := cafe.world.neighbours.rooms
 		return {"area": CafeSite.area_of(cafe.world.base, rooms, at), "places": [], "key": [at.snapped(Vector3.ONE * 0.05), cafe.world.neighbours._layout]}
 	var info: Dictionary = Pieces.LIST[builder.kind]
-	if not info.has("seat") and not info.get("table", false) and not builder.kind.contains("table"):
+	if not info.has("seat") and not info.get("table", false) and not builder.kind.contains("table") and builder.kind != ElectricData.BAR:
 		return {}
 	var best: Base.Piece = null
 	for s: Base.Piece in cafe.signs():
@@ -84,7 +84,7 @@ func _wanted() -> Dictionary:
 
 func _of(sign_: Base.Piece) -> Dictionary:
 	var s := cafe.site(sign_.id)
-	return {"area": cafe.area(sign_), "places": s.places if s != null else [], "key": [sign_.id, cafe.area(sign_).hash(), cafe.world.neighbours._layout, sign_.pos]}
+	return {"area": cafe.area(sign_), "places": s.places + s.stools if s != null else [], "key": [sign_.id, cafe.area(sign_).hash(), cafe.world.neighbours._layout, sign_.pos]}
 
 
 func _draw(row: Dictionary) -> void:

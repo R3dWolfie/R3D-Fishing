@@ -1600,7 +1600,7 @@ func _request_build(kind: String, c: Vector3i, dir: int, pos: Vector3, yaw: floa
 			_refund.rpc_id(peer, paid, "Stand close to where you want to build")
 			return
 		yaw = fposmod(yaw, TAU)
-	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or kind in Goods.PIECES or kind in [PrintData.PRINTER, FieldData.SHED, FieldData.TABLE, ClawData.KIND]:
+	if kind == FarmStand.KIND or kind in CafeData.KINDS or CafeLoft.PIECES.has(kind) or kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER, ElectricData.BAR] or kind in Goods.PIECES or kind in [PrintData.PRINTER, FieldData.SHED, FieldData.TABLE, ClawData.KIND]:
 		if not Power.paid_for(cost, paid, from):
 			return
 		if p.frozen or p.asleep or p.eye().distance_to(pos) > Builder.REACH + 0.5:
@@ -1736,7 +1736,7 @@ func _request_remove(id: int) -> void:
 		elif power.limited(peer, "race remove"):
 			why = "Give it a moment"
 	var wired := Power.is_port(p) and power.wire_count(id) > 0
-	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND, FieldData.SHED, FieldData.TABLE, ClawData.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
+	if why.is_empty() and (p.kind in Garden.PIECES or p.kind == FarmStand.KIND or p.kind in SeaAnimals.KINDS or p.kind in CafeData.KINDS or CafeLoft.PIECES.has(p.kind) or p.kind in [ScoopData.BAR, CafeShow.KIND, PrintData.COUNTER, ElectricData.BAR] or p.kind in Goods.PIECES or p.kind in [PrintData.PRINTER, PrintLooks.KIND, FieldData.SHED, FieldData.TABLE, ClawData.KIND] or NightCards.ours(p.kind) or TidyData.PIECES.has(p.kind) or tidy.line_count(id) > 0) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
 	if why.is_empty() and ((p.kind in Outings.KINDS or p.kind == CableData.HOUSE) or p.kind in FairData.KINDS) and not power._near(peer, p, Builder.REACH):
 		why = "Too far away"
@@ -3034,6 +3034,12 @@ func _model(p: Piece) -> void:
 				return
 			if p.kind == PrintData.COUNTER:
 				PrintCounter.furnish(self, p, root, body)
+				add_child(root)
+				_dress(p)
+				return
+			if p.kind == ElectricData.BAR:
+				BarLooks.furnish(self, p, root, body)
+				_furnish(p, root)
 				add_child(root)
 				_dress(p)
 				return

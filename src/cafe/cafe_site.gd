@@ -22,6 +22,8 @@ var cooks: Array[Base.Piece] = []
 var gear: Array[Base.Piece] = []    # what runs on sparks: src/electric
 var tables: Array[Base.Piece] = []
 var places: Array[Dictionary] = []
+var bars: Array[Base.Piece] = []     # for a coffee and no more: src/electric/coffee_bar.gd
+var stools: Array[Dictionary] = []   # the places at them, like those at tables
 var comforts := {}
 var upstairs := false             # a guest can sit on a balcony of this one
 var under := false                # in a room under the water
@@ -175,7 +177,7 @@ static func _any_table(base: Base, rooms: NeighbourRoom, cells: Dictionary) -> b
 
 ## Tables and seats: where guests may end up.
 static func for_guests(p: Base.Piece) -> bool:
-	return is_table(p) or Pieces.LIST[p.kind].has("seat")
+	return is_table(p) or Pieces.LIST[p.kind].has("seat") or p.kind == ElectricData.BAR
 
 
 static func is_table(p: Base.Piece) -> bool:
@@ -196,6 +198,8 @@ func look() -> void:
 	gear.clear()
 	tables.clear()
 	places.clear()
+	bars.clear()
+	stools.clear()
 	comforts.clear()
 	upstairs = false
 	rooms.index()
@@ -244,7 +248,9 @@ func _take_in(p: Base.Piece, seats: Array[Base.Piece]) -> void:
 		cooks.append(p)
 	if p.kind in ElectricData.KINDS:
 		gear.append(p)
-	if is_table(p):
+	if p.kind == ElectricData.BAR:
+		bars.append(p)
+	elif is_table(p):
 		tables.append(p)
 	elif Pieces.LIST[p.kind].has("seat") and not p.kind in LOUNGE:
 		seats.append(p)
@@ -253,7 +259,7 @@ func _take_in(p: Base.Piece, seats: Array[Base.Piece]) -> void:
 ## Every seat goes to the table it stands at, and gets its own spot for a plate.
 func _seat_people(seats: Array[Base.Piece]) -> void:
 	var pairs: Array = []
-	for table: Base.Piece in tables:
+	for table: Base.Piece in tables + bars:
 		if Pieces.LIST[table.kind].has("seat"):
 			_own_cushion(table)
 			continue
@@ -283,6 +289,9 @@ func _seat_people(seats: Array[Base.Piece]) -> void:
 	for row: Dictionary in places:
 		_surroundings(row)
 	places.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool: return a.key < b2.key)
+	if not bars.is_empty():
+		stools = places.filter(func(row: Dictionary) -> bool: return piece(row.table) in bars)
+		places = places.filter(func(row: Dictionary) -> bool: return not piece(row.table) in bars)
 	for row: Dictionary in places:
 		if CafeLoft.holding(base, piece(row.table).pos) != null:
 			row.near.up = true
@@ -294,6 +303,8 @@ func _place(table: Base.Piece, seat: Base.Piece, along: float, part: int) -> Dic
 	var rest := seat.pos + Vector3(along, float(Pieces.LIST[seat.kind].seat) - 0.34, deep).rotated(Vector3.UP, seat.yaw)
 	var size := Base.size_of(table.kind, table.data) * 0.5
 	var local := (rest - table.pos).rotated(Vector3.UP, -table.yaw)
+	if table.kind == ElectricData.BAR and (local.z < size.z or absf(local.x) > size.x):
+		return {}                           # behind it somebody works
 	var edge := Vector3(clampf(local.x, -size.x, size.x), 0, clampf(local.z, -size.z, size.z))
 	if table.kind in ["dinner_table", CafeLoft.TABLE]:
 		var out := Vector2(local.x, local.z)
@@ -404,7 +415,7 @@ func reads() -> Base.Piece:
 
 
 func place(key: String) -> Dictionary:
-	for row: Dictionary in places:
+	for row: Dictionary in places + stools:
 		if row.key == key:
 			return row
 	return {}

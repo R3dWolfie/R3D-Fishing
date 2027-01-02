@@ -7,7 +7,7 @@ const GUEST_REACH := 4.6
 const TIGHT := 0.945                # how straight you look at somebody
 const STARS := "★"
 const TRAY_MOST := 4                # with a clean plate out of a dishwasher
-const ASKS := {"serve": "serve", "cook": "cook", "clear": "clear tables", "greet": "greet guests", "fish": "fish"}
+const ASKS := {"serve": "serve", "cook": "cook", "clear": "clear tables", "greet": "greet guests", "fish": "fish", Barista.JOB: "make coffee"}
 
 var cafe: Cafe
 var page := 0                       # of the guest book
@@ -299,6 +299,8 @@ func piece(h: Hands, p: Base.Piece) -> bool:
 		return cafe.world.print_shop.hands.piece(h, p)
 	if p != null and p.kind == CafeShow.KIND:
 		return cafe.show.look(h, p)
+	if p != null and p.kind == ElectricData.BAR:
+		return CoffeeBar.look(cafe, h, p)
 	if p == null or not p.kind in CafeData.KINDS:
 		return false
 	# A hammer with nothing on it lets the thing say what it's for. X and the right button stay the hammer's.

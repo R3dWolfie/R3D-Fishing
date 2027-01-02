@@ -94,6 +94,7 @@ func missing(s: CafeSite) -> Dictionary:
 	if int(have.get("wood", 0)) + int(have.get("charcoal", 0)) < FUEL_LOW:
 		for fuel: String in FUEL:
 			out[fuel] = FUEL_BRINGS
+	out.merge(ElectricCafe.short(s, have))
 	return out
 
 

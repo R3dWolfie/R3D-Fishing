@@ -16,7 +16,7 @@ var world: World
 var walk: NeighbourWalk
 var _known := {}                  # sign id: [layout, Array of ways]
 var _site: CafeSite
-var _more := 0                    # berths a restaurant with a balcony needs on top: whoever works there has a boat too
+var _more := 0                    # berths a restaurant with a balcony or a coffee bar needs on top: whoever works there has a boat too
 
 
 func forget() -> void:
@@ -37,6 +37,7 @@ func of(site: CafeSite, goal: Base.Piece, layout: int) -> Array:
 	for kind: String in [PrintData.COUNTER, ClawData.KIND]:
 		if _more < SHOPS and world.neighbours.rooms.kinds.has(kind):
 			_more += SHOPS / 2
+	_more += CoffeeBar.boats(site)      # who comes just for a coffee has a boat too
 	_pier(goal, out)
 	if out.size() < 4 + _more:
 		_decks(site, goal, out)

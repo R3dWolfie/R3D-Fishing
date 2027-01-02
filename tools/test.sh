@@ -1862,6 +1862,33 @@ if [ "$name" = electric ]; then
 	done
 	exit "$bad"
 fi
+if [ "$name" = bar ]; then
+	# The coffee bar and a barista: part by part alone, then a host and a guest: PART=barista tools/test.sh bar [--solo|--coop]
+	run_bar() {
+		role=$1; shift
+		while [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -lt 8388608 ]; do sleep 3; done
+		timeout ${LIMIT:-420} nice -n 19 taskset -c 12-19 godot --headless --audio-driver Dummy --path . "$@" res://tests/bar.tscn -- --save="$tmp/$role.json" --role="$role" --sync="$tmp" >"$tmp/${log:-$role}.log" 2>&1
+	}
+	bad=0; roles=
+	if [ "${1:-}" != --coop ]; then
+		for one in $(echo "${PART:-piece stools coffee_only waffle_too hired barista learns why stored kept below}" | tr , ' '); do
+			roles="$roles $one"
+			(log=$one; PART=$one run_bar solo --fixed-fps $([ $one = days ] && echo 20 || echo 60)) || bad=1
+		done
+	fi
+	if [ "${1:-}" != --solo ]; then
+		roles="$roles host guest"
+		run_bar host & host=$!
+		run_bar guest || bad=1
+		wait "$host" || bad=1
+	fi
+	for role in $roles; do
+		echo "== bar, $role"
+		grep -E '^(PASS|FAIL|RESULT|NOTE|SCRIPT ERROR|SHADER ERROR|ERROR)|^          at:' "$tmp/$role.log" | grep -vE 'still in use|leaked'
+		if grep -qE '^(FAIL|SCRIPT ERROR|SHADER ERROR)' "$tmp/$role.log" || ! grep -q '^RESULT ok' "$tmp/$role.log"; then bad=1; fi
+	done
+	exit "$bad"
+fi
 if [ "$name" = grand ]; then
 	# The tunnel, the grand furniture and the lighthouse: alone, then a host and a guest: tools/test.sh grand [--solo|--coop]
 	run_grand() {

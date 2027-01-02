@@ -1,7 +1,8 @@
 class_name ElectricStaff
 extends RefCounted
 ## Neighbours at the electric kitchen. A cook fills the fryer and the waffle iron for orders, whoever
-## serves makes the coffee. They take care that nothing gets dark, so it's two stars. Yours can be three.
+## serves makes the coffee when there's no barista (barista.gd). They take care that nothing gets dark,
+## so it's two stars. Yours can be three.
 
 const LIFTS := 5.4                 # seconds in the oil
 const TURNS := 3.4                 # seconds a side
@@ -202,6 +203,8 @@ static func _bring(staff: CafeStaff, c: Dictionary, s: CafeSite, p: Base.Piece, 
 ## Nobody waits for a plate: is there somebody who'd like a drink? True when they set off for it.
 static func brews(staff: CafeStaff, c: Dictionary, s: CafeSite) -> bool:
 	var cafe := staff.cafe
+	if not staff._duty(c.place, Barista.JOB).is_empty():
+		return false                             # that's what they're here for
 	var spoken := {}
 	for o: Dictionary in staff.crew.values():
 		if o.home != c.home and o.task.has("drinks"):
@@ -280,7 +283,7 @@ static func pours(staff: CafeStaff, c: Dictionary, s: CafeSite) -> bool:
 			if not staff._there(c) or c.t < 0.4:
 				return true
 			if not v.is_empty() and ElectricCafe.wants(v):
-				ElectricCafe.serve(cafe, v, c.plate.item, false)
+				ElectricCafe.serve(cafe, v, c.plate.item, false, "staff:%d" % c.home)
 				staff._practice(cafe.places[c.place].staff[c.home])
 			_spill(staff, c)
 	return true

@@ -1,10 +1,10 @@
 class_name CafeStaff
 extends RefCounted
-## Neighbours who work with you. Hand one a tray, a prep pan, a cloth or a bell and that's their
-## job: they put on an apron, walk, carry, cook on the real stove and wipe real tables. The host
+## Neighbours who work with you. Hand one a tray, a prep pan, a cloth, a bell or a foam jug and that's
+## their job: they put on an apron, walk, carry, cook on the real stove and wipe real tables. The host
 ## gives each one the next thing to do; the walking is the neighbours' own.
 
-const JOBS := {CafeData.TRAY: "serve", Cookbook.PREP_PAN: "cook", CafeData.CLOTH: "clear", CafeData.BELL: "greet", StockData.ROD: StockData.JOB, StockData.LONG_ROD: StockData.JOB}
+const JOBS := {CafeData.TRAY: "serve", Cookbook.PREP_PAN: "cook", CafeData.CLOTH: "clear", CafeData.BELL: "greet", StockData.ROD: StockData.JOB, StockData.LONG_ROD: StockData.JOB, ElectricData.FOAM_JUG: Barista.JOB}
 const MOST := 5
 const LEVELS := [0, 8, 26, 70]
 const LEVEL_WORDS := ["learning", "handy", "good at it", "a natural"]
@@ -55,7 +55,7 @@ static func level(row: Dictionary) -> int:
 	for i in LEVELS.size():
 		if xp >= int(LEVELS[i]):
 			n = i
-	if CafePeople.TALENTS.get(row.get("who", ""), "") == row.get("job", "") or row.get("job", "") == StockData.JOB and StockFisher.talent(row.get("who", "")):
+	if CafePeople.TALENTS.get(row.get("who", ""), "") == row.get("job", "") or row.get("job", "") == StockData.JOB and StockFisher.talent(row.get("who", "")) or row.get("job", "") == Barista.JOB and Barista.talent(row.get("who", "")):
 		n += 1
 	return mini(n, LEVELS.size() - 1)
 
@@ -110,6 +110,8 @@ func hire(peer: int, id: int, home: int, item: String, reply: Dictionary) -> Str
 	var s := cafe.site(id)
 	if s == null or s.counter == null:
 		return "Build a pass first. That's where helpers bring and fetch plates" if job != StockData.JOB else "Build a pass first. Helpers are paid from its till"
+	if job == Barista.JOB and not Barista.no(s).is_empty():
+		return Barista.no(s)
 	var works := place_of(home)
 	if works > 0 and works != id:
 		return "%s works at %s" % [name_, Cafe.called(cafe.places[works])]
@@ -132,7 +134,7 @@ func hire(peer: int, id: int, home: int, item: String, reply: Dictionary) -> Str
 		rec.owner_name = Net.name_of(peer).left(16)
 	crew.erase(home)
 	_rested.erase(home)
-	var gifted: bool = CafePeople.TALENTS.get(who, "") == job or job == StockData.JOB and StockFisher.talent(who)
+	var gifted: bool = CafePeople.TALENTS.get(who, "") == job or job == StockData.JOB and StockFisher.talent(who) or job == Barista.JOB and Barista.talent(who)
 	cafe._says.rpc(0, home, StockData.YES_LONG if item == StockData.LONG_ROD else (CafeWords.TALENT[job] if gifted else CafeWords.YES[job]))
 	cafe.tell(id)
 	return ""
@@ -435,6 +437,7 @@ func _work(c: Dictionary, delta: float) -> void:
 		"clear": _clear(c, s)
 		"greet": _greet(c, s)
 		"cook": _cook(c, s)
+		Barista.JOB: Barista.work(self, c, s)
 		StockData.JOB: cafe.stock.fisher.work(c, s, delta)
 
 

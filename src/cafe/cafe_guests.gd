@@ -143,7 +143,7 @@ func _minded(id: int, s: CafeSite) -> bool:
 
 
 func _here(id: int) -> int:
-	return cafe.of_place(id).filter(func(v: Dictionary) -> bool: return not v.phase in ["going", "out", "homeward"]).size()
+	return cafe.of_place(id).filter(func(v: Dictionary) -> bool: return not v.has("bar") and not v.phase in ["going", "out", "homeward"]).size()
 
 
 func gap(rec: Dictionary, where := "") -> float:
@@ -209,7 +209,7 @@ func call_boat(id: int) -> String:
 
 # ------------------------------------------------------------------ setting out
 
-func _free_places(id: int, s: CafeSite) -> Array:
+func _free_places(id: int, s: CafeSite, stools: Array[Dictionary] = []) -> Array:      # the stools at a coffee bar are apart
 	var taken := {}
 	for v: Dictionary in cafe.visits.values():
 		if v.place == id and v.phase not in ["going", "out", "homeward"]:
@@ -218,7 +218,7 @@ func _free_places(id: int, s: CafeSite) -> Array:
 		if row.place == id:
 			taken[row.key] = true
 	var out: Array = []
-	for row: Dictionary in s.places:
+	for row: Dictionary in s.places if stools.is_empty() else stools:
 		if taken.has(row.key):
 			continue
 		var busy := _player_on(row, s)
@@ -236,7 +236,7 @@ func _free_places(id: int, s: CafeSite) -> Array:
 				break
 		if not busy:
 			out.append(row)
-	return cafe.belt.seats(id, s, out)
+	return cafe.belt.seats(id, s, out) if stools.is_empty() else out
 
 
 func _player_on(row: Dictionary, s: CafeSite) -> bool:
@@ -542,6 +542,8 @@ func _step(v: Dictionary, delta: float) -> void:
 		return
 	if CafeDetour.mind(self, v, s, at):            # somebody built in their way
 		return
+	if CoffeeBar.step(self, v, s, at, delta):      # who came just for a coffee
+		return
 	match String(v.phase):
 		"rowing":
 			if done and not _walk_in(v, s, v.way.land):
@@ -657,7 +659,7 @@ func reading_spot(v: Dictionary, s: CafeSite) -> Vector3:
 func _walk_in(v: Dictionary, s: CafeSite, from: Vector3) -> bool:
 	if s == null:
 		return false
-	if v.has("party"):
+	if v.has("party") or v.has("bar"):
 		return _to_seat(v, s, from, true)        # they know what they want
 	var goal := reading_spot(v, s)
 	var to_board := goal.is_finite()
@@ -700,7 +702,7 @@ func _with_way(v: Dictionary, trail: Dictionary, job: String, target: int, face:
 func _to_seat(v: Dictionary, s: CafeSite, from: Vector3, first := false) -> bool:
 	var row := s.place(v.key)
 	if row.is_empty():
-		row = _choose_seat(_free_places(v.place, s), v.who, v.place, s)
+		row = _choose_seat(CoffeeBar.empty_stools(cafe, v.place, s) if v.has("bar") else _free_places(v.place, s), v.who, v.place, s)
 		if row.is_empty():
 			return false
 		v.key = row.key
@@ -842,7 +844,7 @@ func _react(v: Dictionary) -> void:
 		cafe.afloat.fed(v, rec)
 	cafe.tell(v.place)
 	if not cafe.regulars.ate(v):
-		cafe._says.rpc(v.id, v.home, CafeWords.verdict(v.who, v.dish, v.hearts, v.id))
+		cafe._says.rpc(v.id, v.home, CafeWords.verdict(v.who, v.dish, v.hearts, v.id) if v.dish else CoffeeBar.verdict(v))
 	var now := Cafe.shells(rec)
 	if now > had:
 		cafe._step_up.rpc(v.place, now)
@@ -926,7 +928,7 @@ func _settle_early(v: Dictionary) -> void:
 ## The sign is turned round: whoever hasn't got a plate yet goes home without a grumble.
 func closing(id: int) -> void:
 	for v: Dictionary in cafe.of_place(id):
-		if v.phase in ["rowing", "walking", "reading", "seating", "choosing", "waiting"]:
+		if v.phase in ["rowing", "walking", "reading", "seating", "choosing", "waiting", "thirsty"]:
 			if v.phase != "rowing":
 				cafe._says.rpc(v.id, v.home, CafeWords.pick(CafeWords.CLOSED, v.id))
 			_leave(v, NeighbourPose.read(v.plan).at)

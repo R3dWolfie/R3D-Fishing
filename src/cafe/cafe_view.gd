@@ -267,7 +267,7 @@ func left_changed(id: int, row: Dictionary) -> void:
 	ground(row.place).add_child(root)
 	_left[id] = root
 	if int(row.pay) > 0:
-		_drawn(root, CafeLooks.crumbs()).scale = Vector3.ONE * PLATE
+		_drawn(root, CafeLooks.crumbs() if String(row.get("plate", "x")) else DrinkLooks.empty()).scale = Vector3.ONE * PLATE
 		var n := clampi(1 + (int(row.pay) + int(row.tip)) / 12, 1, 7)
 		for i in n:
 			# Two little piles and one that rolled away.
@@ -484,7 +484,7 @@ func _perform(actor: NeighbourActor, v: Dictionary, cam: Camera3D, delta: float)
 					c.talking = up * 0.9
 					c.wave = Vector2(-1.32 * up, -0.35 * up)
 					c.head.rotation.x = 0.22 * up
-		"riding":
+		"riding", "sipping":
 			# Looking out over the water, and about.
 			c.head.rotation.y = sin(t * 0.37) * 0.7
 			c.head.rotation.x = 0.05 * sin(t * 0.9)
@@ -595,6 +595,8 @@ func _at_work(actor: NeighbourActor, crew: Dictionary, _delta: float) -> void:
 			if crew.job == "serve":
 				c.working = 0.95
 				c.wave = Vector2(0.56, 0.0)
+	if crew.job == Barista.JOB:
+		BarLooks.pose(c, crew, row.root)
 
 
 func _dress_worker(root: Node3D, crew: Dictionary) -> void:
@@ -624,6 +626,8 @@ func _dress_worker(root: Node3D, crew: Dictionary) -> void:
 		"greet":
 			var bell := _drawn(root, CafeLooks.hand_bell())
 			bell.position = Vector3(0.24, -0.04, 0.12)
+		Barista.JOB:
+			BarLooks.hold(self, root, crew)
 		"cook":
 			if crew.act == "fry" or crew.act == "" or crew.act == "stir":
 				var pan := _drawn(root, CafeLooks.hand_pan())
