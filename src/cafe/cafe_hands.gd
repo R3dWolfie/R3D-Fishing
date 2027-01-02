@@ -80,11 +80,27 @@ func _show_tray() -> void:
 	cafe._tray.rpc(Save.cafe_tray)
 
 
-## Who sits close by and waits for exactly this, or "".
+## Why this shouldn't be eaten by a click that missed: somebody close by waits for it, or it's a dish
+## and there are guests, or the sign of an open restaurant. "" when it's only ours.
 func waits_for(p: Player, item: String) -> String:
+	var dish := Cookbook.serving(item)
+	var others := false
 	for v: Dictionary in cafe.visits.values():
-		if v.phase == "waiting" and v.dish == CafeMenu.key_of(item) and cafe.guests.head_of(v).distance_to(p.eye()) < 7.0:
-			return CafePeople.name_of(v.who)
+		if not v.phase in ["reading", "choosing", "waiting"] or cafe.guests.head_of(v).distance_to(p.eye()) > 7.0:
+			continue
+		if v.phase == "waiting" and v.dish == CafeMenu.key_of(item):
+			return "%s is waiting for that" % CafePeople.name_of(v.who)
+		others = true
+	var scoop := cafe.world.scoop
+	for v: Dictionary in scoop.swimmers.values() if ScoopData.treat(item) else []:
+		if v.phase == "queue" and ScoopData.same(item, v.want) and scoop.head_of(v).distance_to(p.eye()) < 7.0:
+			return "%s is waiting for that" % ScoopPeople.name_of(v.who)
+	if dish and others:
+		return "There are guests here to eat"
+	for id: int in cafe.places if dish and cafe.guests.open_now() else {}:
+		var s := cafe.site(id)
+		if cafe.places[id].open and s != null and s.out(s.sign_piece.pos).distance_to(p.global_position) < 4.0:
+			return "The restaurant is open"
 	return ""
 
 
@@ -369,9 +385,9 @@ func _seats(h: Hands, p: Base.Piece, s: CafeSite) -> void:
 	var n := s.places.size()
 	var more := _left_out(p, s)
 	var rest := "    " if more == 0 else ". %d table%s nearby %s used yet\n" % [more, "" if more == 1 else "s", "isn't" if more == 1 else "aren't"]
-	h.prompt += "\n%d seat%s for guests%sR  Change where they sit" % [n, "" if n == 1 else "s", rest]
+	h.prompt += "\n%d seat%s for guests%sR  Expand it" % [n, "" if n == 1 else "s", rest]
 	if Controls.tapped("turn"):
-		h.wants_panel.emit(CafePlan.KIND, p.id)
+		h.wants_panel.emit(CafeGrow.KIND, p.id)
 
 
 ## Tables with a seat beside them that no restaurant counts, though this sign could. Counted again when something was built.

@@ -11,6 +11,7 @@ Want three servers? Use three folders and give each its own port.
 | `mods/` | this server's mods, one folder each |
 | `world.sav` | the world |
 | `players/` | everyone's pack, filed under a key only their game knows |
+| `guests.json` | the guest book: who came by, when, how often and for how long (times in UTC). No addresses |
 | `admins.json`, `bans.json` | keys of admins and banned players |
 
 **Port:** 9894, UDP for the game and TCP for the server list. Open both on the router for people outside your network.

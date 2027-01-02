@@ -109,7 +109,6 @@ With the jug and the bar, six days of each in a bigger room with waffles on the 
 | The same and a barista | $1,160 | $83 | 20 | the machine on a table |
 | The same, a barista and a bar | $1,145 | $82 | 24, four of them at the bar | about a tenth more |
 | One cook and one to serve, you're away | $934 | $67 | 17 | the machine on a table |
-| The same, a barista and a bar | AWAYBAR |
 | You serve | $2,540 | $181 | 30 | the machine on a table |
 | You serve and work the bar | $2,700 | $193 | 37, eight of them at the bar | 30 cups a day |
 

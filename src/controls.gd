@@ -15,11 +15,13 @@ const ACTIONS := {
 	"put_away": ["Put things away", ["P"]],
 	"photo": ["Take a picture", ["F12"]], "hide": ["Hide everything on screen", ["F10"]], "fullscreen": ["Fullscreen", ["F11"]],
 }
+const PAN := 1.0                 # so far two fingers go for one step of the wheel
 const MOUSE := {"Mouse1": MOUSE_BUTTON_LEFT, "Mouse2": MOUSE_BUTTON_RIGHT, "Mouse3": MOUSE_BUTTON_MIDDLE, "Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2, "WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN}
 const SHORT := {"Mouse1": "LMB", "Mouse2": "RMB", "Mouse3": "MMB", "Mouse4": "Mouse 4", "Mouse5": "Mouse 5", "WheelUp": "Wheel up", "WheelDown": "Wheel down", "Escape": "Esc"}
 signal photo_pressed
 signal photo_taken(path: String)
 signal menus_changed
+signal pad_found
 
 var menu_open := true
 var pausing := false             # the pause screen itself, not just any window
@@ -41,6 +43,8 @@ var _steps := 0.0                # since the last tap forward
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_no_sticks()
+	get_window().focus_exited.connect(_let_go_of_mouse)
+	get_window().focus_entered.connect(_take_mouse)
 	InputMap.add_action("menu")
 	InputMap.action_add_event("menu", event_for("Escape"))
 	bind_all()
@@ -99,7 +103,10 @@ func _own() -> Dictionary:
 
 func keys_of(action: String) -> Array:
 	if block():
-		return Settings.block_keys.get(action, KeySets.BLOCK[action][1] if KeySets.BLOCK.has(action) else [])
+		if Settings.block_keys.has(action) or not KeySets.BLOCK.has(action):
+			return Settings.block_keys.get(action, [])
+		# The player gave one of these to something else: then it's that one's.
+		return KeySets.BLOCK[action][1].filter(func(k: String) -> bool: return not Settings.block_keys.values().any(func(has: Array) -> bool: return has.has(k)))
 	if not ACTIONS.has(action):
 		return []
 	if action == "call" and not Settings.keys.has(action):
@@ -183,6 +190,8 @@ func key(action: String) -> String:
 	if block():
 		action = KeySets.HOME.get(action, action)
 	var has := keys_of(KeySets.SAME.get(action, action) if not block() else action)
+	if Settings.now.trackpad and has.size() > 1 and MOUSE.has(has[0]) and not MOUSE.has(has[1]):
+		return short(has[1])
 	return short(has[0]) if not has.is_empty() else "(no key)"
 
 
@@ -213,7 +222,41 @@ func say_now(text: String) -> String:
 	return KeySets.paint(text, key, plan if block() else null)
 
 
+## Two fingers on a Mac's trackpad don't turn a wheel, they "pan". Out in the world that turns it all
+## the same. In a window only where nothing scrolls by itself.
+var _panned := 0.0
+var _met_pad := false
+
+func _pan(event: InputEventPanGesture) -> void:
+	if not Settings.now.trackpad and not _met_pad:
+		_met_pad = true                  # once: whoever turns it off again means it
+		Settings.put("trackpad", true)
+		pad_found.emit()
+	if menu_open:
+		var at: Node = get_viewport().gui_get_hovered_control()
+		while at != null:
+			if at is ScrollContainer or at is ItemList or at is TextEdit or at is RichTextLabel:
+				return
+			at = at.get_parent()
+	if _panned * event.delta.y < 0.0:
+		_panned = 0.0                    # the other way counts at once
+	_panned += event.delta.y
+	for i in mini(int(absf(_panned) / PAN), 3):
+		for down: bool in [true, false]:
+			var turn := InputEventMouseButton.new()
+			turn.button_index = MOUSE_BUTTON_WHEEL_DOWN if _panned > 0.0 else MOUSE_BUTTON_WHEEL_UP
+			turn.pressed = down
+			turn.position = event.position
+			turn.global_position = event.position
+			Input.parse_input_event(turn)
+	if absf(_panned) >= PAN:
+		_panned = fmod(_panned, PAN)
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventPanGesture:
+		_pan(event)
+		return
 	# Any of these can be put on a letter, and letters are for typing too.
 	if event is InputEventKey and event.unicode and (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit):
 		return
@@ -249,9 +292,24 @@ func set_menu_open(open: bool) -> void:
 	if not open:
 		pausing = false
 		_quiet = Vector2i(Engine.get_process_frames(), Engine.get_physics_frames())
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	_take_mouse()
 	menus_changed.emit()
+
+
+## The pointer is ours only while one plays. Somebody who switched to another window has it back at
+## once: a Mac kept it, and then the only way out was to restart.
+func _take_mouse() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not menu_open and get_window().has_focus() else Input.MOUSE_MODE_VISIBLE
+
+
+func _let_go_of_mouse() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Input.flush_buffered_events()
+	for action: String in ACTIONS.keys() + KeySets.BLOCK.keys():
+		if Input.is_action_pressed(action):
+			Input.action_release(action)             # nobody walks on meanwhile
 
 
 func held(action: String) -> bool:
@@ -290,14 +348,14 @@ func _read() -> void:
 		if h.player.angler.state == Angler.State.FIGHT:
 			offer("", "LMB  Reel    LIFT  Lift", "", false, true)          # they stand under the line's bar, see Gauges
 		else:
-			offer(h.prompt, h.keys, h.own_keys, h.opens, not h.player.swimming or h.player.building())
+			offer(h.prompt, h.keys, h.own_keys, h.opens, not h.player.swimming or h.player.building(), h.gives_way)
 
 
-func offer(prompt: String, keys: String, own: String, opens: bool, firm: bool) -> void:
-	var now := [prompt, keys, own, opens, firm]
+func offer(prompt: String, keys: String, own: String, opens: bool, firm: bool, gives_way := false) -> void:
+	var now := [prompt, keys, own, opens, firm, gives_way]
 	if now != _offered:
 		_offered = now
-		plan = KeySets.plan(prompt, keys, own, opens, firm)
+		plan = KeySets.plan(prompt, keys, own, opens, firm, gives_way)
 
 
 ## Something counts as pressed from here to the end of this physics frame.

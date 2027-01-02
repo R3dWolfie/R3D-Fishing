@@ -61,6 +61,36 @@ static func wake_at(p: Base.Piece, name_: String) -> Vector3:
 	return p.pos + Basis(Vector3.UP, p.yaw) * Vector3(x, 0.9, 0)
 
 
+## Out of bed: onto the floor beside it, where there's room, or a wall and a roof can leave no way off it.
+## To the side they look first, then the other one, then over the foot of it.
+static func step_out(who: Player) -> void:
+	if who.swimming or who.boat() != null:
+		return
+	for p: Base.Piece in who.world.base.pieces.values():
+		if not is_bed(p.kind):
+			continue
+		var on := (who.global_position - p.pos).rotated(Vector3.UP, -p.yaw)
+		var half: Vector3 = Pieces.LIST[p.kind].size * 0.5
+		if absf(on.x) > half.x or absf(on.z) > half.z or on.y < -0.1 or on.y > 1.2:
+			continue
+		var side := half.x + 0.46
+		if for_two(p.kind):
+			side *= signf(on.x) if on.x != 0.0 else 1.0
+		elif (who.look_basis() * Vector3.FORWARD).rotated(Vector3.UP, -p.yaw).x < 0.0:
+			side = -side
+		for spot: Vector3 in [Vector3(side, 0, 0.2), Vector3(side, 0, -0.5), Vector3(-side, 0, 0.2), Vector3(-side, 0, -0.5), Vector3(0, 0, half.z + 0.46)]:
+			var at := Homely.stands(who, p.pos + spot.rotated(Vector3.UP, p.yaw), p.id)
+			# Not through a thin wall into the room next door.
+			if at.is_finite() and _open(who, p.pos + Vector3.UP * 1.0, at + Vector3.UP * 1.0):
+				who.teleport(at)
+				return
+		return
+
+
+static func _open(who: Player, from: Vector3, to: Vector3) -> bool:
+	return who.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, World.SOLID)).is_empty()
+
+
 # ------------------------------------------------------------------ models
 
 ## The head is at -Z, like the narrow bed's.
@@ -148,9 +178,12 @@ static func _rise(z: float, far: float) -> float:
 	return 0.205 * (1.0 - smoothstep(0.15, 0.62, z)) + 0.115 * smoothstep(0.15, 0.62, z) * (1.0 - smoothstep(far - 0.38, far - 0.10, z))
 
 
+static var unseen := DisplayServer.get_name() == "headless"      # no quilts without a screen, only a test wants them
+
+
 ## Called every frame for a bed somebody is in, and once more when they're up.
 static func tuck_in(p: Base.Piece, row: Array, world: World) -> void:
-	if not is_bed(p.kind) or p.node == null or DisplayServer.get_name() == "headless":
+	if not is_bed(p.kind) or p.node == null or unseen:
 		return
 	var there := [false, false]
 	for i in 2:

@@ -401,6 +401,36 @@ func _visit() -> void:
 	Save.food = 20.0
 	me().eat_held()                                            # a click that missed them
 	check(Save.count(meal) == before and Save.food < 25.0, "a click beside them doesn't eat their dinner")
+	# The same with real clicks, several in a row, looking past them, and with something they didn't ask for.
+	var soup_bowl := Cookbook.meal("garden_soup", 3)
+	for keys: String in ["classic", "block"]:
+		var used: String = Settings.now.key_set
+		Settings.put("key_set", keys)
+		for dish: String in [meal, soup_bowl]:
+			await _hold(dish)
+			var has := Save.count(dish)
+			face(me().eye() + Vector3(0.3, 4.0, 0.4))
+			await wait(0.1)
+			var heard: Array[String] = []
+			var hear := func(t: String) -> void: heard.append(t)
+			me().angler.message.connect(hear)
+			for i in 4:
+				_real("use" if keys == "block" else "reel", true)
+				await wait(0.1)
+				_real("use" if keys == "block" else "reel", false)
+				await wait(0.3)
+			check(Save.count(dish) == has and not heard.is_empty() and heard[0].ends_with("Hold %s to eat it yourself" % ("RMB" if keys == "block" else "LMB")), "%s keys: four clicks past them eat nothing (%s)" % [keys, heard.slice(0, 1)])
+			me().angler.message.disconnect(hear)
+			_real("use" if keys == "block" else "reel", true)
+			await wait(1.3)
+			_real("use" if keys == "block" else "reel", false)
+			check(Save.count(dish) == has - 1, "%s keys: held down it's yours" % keys)
+			Save.food = 20.0
+		Settings.put("key_set", used)
+	Save.give({meal: 2})
+	await _hold(meal)
+	before = Save.count(meal)
+	await _before(v)
 	await tap("reel")
 	await wait(0.3)
 	check(v.phase == "eating" and Save.count(meal) == before - 1 and cafe.view._table.has(v.id), "set down in front of them")
@@ -1394,14 +1424,18 @@ func _squares() -> void:
 
 	# From above, with a real mouse.
 	await _look_at(sign, Vector3(0, 1.4, 0))
-	check(me().hands.prompt.contains("Change where they sit") or me().hands.prompt.contains("Put a campfire"), "first things first at the sign (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("Expand it") or me().hands.prompt.contains("Put a campfire"), "first things first at the sign (%s)" % me().hands.prompt.replace("\n", " / "))
 	_rec().menu.append({"dish": "crab_cakes", "name": "", "price": 1})
 	cafe.tell(sign.id)
 	await wait(0.4)
-	check(me().hands.prompt.contains("1 seat for guests. 2 tables nearby aren't used yet\nR  Change where they sit"), "how many seats, what's left out, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
+	check(me().hands.prompt.contains("1 seat for guests. 2 tables nearby aren't used yet\nR  Expand it"), "how many seats, what's left out, and the key (%s)" % me().hands.prompt.replace("\n", " / "))
 	await tap("turn")
 	await wait(0.4)
-	check(main.hud.panels.kind == CafePlan.KIND, "R opens it")
+	check(main.hud.panels.kind == CafeGrow.KIND, "R says how it grows")
+	var what := CafeGrow.rows(world.cafe, main.hud.panels.id)
+	check(what.size() >= 8 and what.any(func(row: Array) -> bool: return row[3] == CafeGrow.EARN and row[0] == "cafe_tank") and what.all(func(row: Array) -> bool: return not String(row[4]).is_empty() and (row[3] != CafeGrow.BUY or not Ideas.has(row[5]))), "each thing says whether one makes, buys or earns it (%s)" % [what.map(func(row: Array) -> String: return "%s: %s" % [row[1], row[4]])])
+	main.hud.panels.open(CafePlan.KIND, main.hud.panels.id)
+	check(main.hud.panels.kind == CafePlan.KIND, "and the seats are on the page beside it")
 	var plans: Array = main.hud.panels.find_children("*", "CafePlan", true, false)
 	if plans.is_empty():
 		check(false, "the picture from above")

@@ -125,6 +125,36 @@ func press(action: String, on := true) -> void:
 		Input.action_release(action)
 
 
+## Reads the line on the screen like a person does and presses the very key it names for these words.
+## False when nothing on the screen says them. With `seconds` it stays down that long.
+func tap_said(words: String, seconds := 0.12) -> bool:
+	for i in 3:
+		await get_tree().physics_frame
+	var h := me().hands
+	var line := Controls.say_now(h.shown()) + "\n" + Controls.say_now(h.shown_keys())
+	for part: String in line.replace("\n", "    ").split("    ", false):
+		var at := part.find("  ")
+		if at < 0 or not part.substr(at + 2).begins_with(words):
+			continue
+		var down: Array[String] = []
+		for name_: String in part.left(at).trim_prefix("Hold ").split("+"):
+			for action: String in Controls.list():
+				if Controls.key(action) == name_ and action in (KeySets.BLOCK if Controls.block() else Controls.ACTIONS):
+					down.append(action)
+					break
+		for action in down:
+			_real(action, true)
+		await wait(KeySets.HOLD + 0.15 if part.begins_with("Hold ") and seconds < KeySets.HOLD else seconds)
+		down.reverse()
+		for action in down:
+			_real(action, false)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		return not down.is_empty()
+	print("NOTE  nothing says \"%s\": %s" % [words, line.replace("\n", " / ")])
+	return false
+
+
 func tap(action: String) -> void:
 	if Controls.block() and action == "flip" and me().held == "bucket":
 		for i in 4:                                   # turning it all the way round flips it

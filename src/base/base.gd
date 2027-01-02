@@ -984,6 +984,10 @@ func why_keep(id: int) -> String:
 	var p: Piece = pieces.get(id)
 	if p == null:
 		return "It's already gone"
+	if ReefHome.is_room(p.kind):                  # the sea would come in over whoever is in there
+		for who: Player in world.players.values():
+			if Pieces.cell_of(who.global_position + Vector3.UP * 0.2) in ReefRooms.cells(p.kind, p.cell):
+				return "You're standing in it" if who == world.me else "%s is standing in it" % Net.name_of(who.id)
 	var kitchen_why := KitchenRules.guarded(p)
 	if not kitchen_why.is_empty():
 		return kitchen_why
@@ -1360,6 +1364,8 @@ func take_down(id: int) -> String:
 		PieceItems.await_back(p.kind, _refund_cost(p))
 	elif not Save.room_for(_refund_cost(p)):            # no place for a wall, but its planks still fit
 		return "Your pack is full"
+	elif PieceItems.preview(p.kind, _refund_cost(p)) != _refund_cost(p):
+		said.emit("No room for it in your pack, so you get what it's made of")
 	_request_remove.rpc_id(1, id)
 	return ""
 
@@ -2182,7 +2188,7 @@ func _chop_tree(p: Piece, peer: int, hits: int) -> void:
 		_set_data.rpc(p.id, {"tree_hit": true})
 		return
 	_remove.rpc(p.id)
-	_give.rpc_id(peer, Harvest.loot(kind))
+	_give.rpc_id(peer, Harvest.loot(kind, Harvest.nuts_at(p.pos)))
 	Net.ask_mods("on_harvest", [peer, kind])
 
 
@@ -2565,7 +2571,7 @@ func _remove(id: int) -> void:
 	_making.forget(id)
 	kitchen.forget_piece(id)
 	if Trees.SECONDS.has(p.kind) and Trees.stage(p) == 3 and not Orchard.is_tree(p.kind):
-		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall)
+		world.harvest.topple(p.parts.tree, p.pos + Vector3.UP * Harvest.KINDS[Trees.species(p.kind)].tall, Harvest.nuts_at(p.pos) if p.kind == "tree_palm" and Trees.stage(p) == 3 else 0)
 	elif p.kind != Present.KIND:               # nothing breaks when a present is opened
 		Sfx.play_at("crumble", p.at(), 0.0, 1.2, 45.0)
 		world.harvest.chips(p.at() + Vector3(0, 0.6, 0), Pieces.PALE, 10)

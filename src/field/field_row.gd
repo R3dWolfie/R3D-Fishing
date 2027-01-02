@@ -133,42 +133,9 @@ static func furnish(base: Base, p: Base.Piece, root: Node3D, solid: StaticBody3D
 	base._block(solid, Vector3(0, -0.10, 0), Vector3(SIZE.x, 0.38, SIZE.z))
 
 
-# ------------------------------------------------------------------ the meadow under it
-
-const MASK := 256                    # dots along the picture of what is ploughed
-const DOT := 0.4                     # metres each
-
-static var _mask: ImageTexture
-
-
 static func inside(p: Base.Piece, at_: Vector3, more := 0.0) -> bool:
 	var here := (at_ - p.pos).rotated(Vector3.UP, -p.yaw)
 	return absf(here.x) < SIZE.x * 0.5 + more and absf(here.z) < SIZE.z * 0.5 + more and absf(here.y) < 1.5
-
-
-## Grass doesn't come up through ploughed earth: shaders/plant.gdshader looks at this picture.
-static func mow(plants: ShaderMaterial, rows: Array) -> void:
-	if rows.is_empty():
-		plants.set_shader_parameter("fields_from", Vector3.ZERO)
-		return
-	var middle := Vector3.ZERO
-	for p: Base.Piece in rows:
-		middle += p.pos / rows.size()
-	var corner := Vector2(middle.x, middle.z) - Vector2.ONE * MASK * DOT * 0.5
-	var img := Image.create_empty(MASK, MASK, false, Image.FORMAT_R8)
-	for p: Base.Piece in rows:
-		for i in range(-5, 6):
-			for j in range(-4, 5):
-				var at_ := p.pos + Vector3(i * 0.29, 0, j * 0.238).rotated(Vector3.UP, p.yaw)
-				var dot := Vector2i(((Vector2(at_.x, at_.z) - corner) / DOT).floor())
-				if dot.x >= 0 and dot.y >= 0 and dot.x < MASK and dot.y < MASK:
-					img.set_pixelv(dot, Color.WHITE)
-	if _mask == null:
-		_mask = ImageTexture.create_from_image(img)
-	else:
-		_mask.update(img)
-	plants.set_shader_parameter("fields", _mask)
-	plants.set_shader_parameter("fields_from", Vector3(corner.x, corner.y, MASK * DOT))
 
 
 # ------------------------------------------------------------------ the tractor over it

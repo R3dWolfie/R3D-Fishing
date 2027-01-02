@@ -29,6 +29,8 @@ func _wild() -> int:
 	for i: int in [palm, nearest("pine", h.spots[palm])]:
 		var kind: String = h.kinds[i]
 		var wood := Save.count("wood")
+		var coconuts := Save.count("coconut")
+		var hang := h.nuts(i)
 		await look_at_node(i)
 		me().hold("axe")
 		press("reel")
@@ -37,9 +39,22 @@ func _wild() -> int:
 		var saplings := Save.count("sapling_" + kind)
 		check(fell and Save.count("wood") - wood == Harvest.KINDS[kind].gives.wood and saplings in [1, 2],
 			"chopped a wild %s and got wood and %d sapling(s)" % [kind, saplings])
+		if kind == "palm":
+			check(Save.count("coconut") - coconuts == hang, "%d coconuts hung there, %d in the pack" % [hang, Save.count("coconut") - coconuts])
 		await wait(0.6)
 	h.skip(1000.0)
 	check(h.is_there(palm), "the wild palm grows back")
+	check(h.felled.get(palm) == 1 and (h._nodes[palm].get_child(0) as MeshInstance3D).mesh == Harvest.tree_mesh("palm", h.nuts(palm)), "with a number of its own, %d" % h.nuts(palm))
+	var counts := {}
+	for i in h.kinds.size():
+		if h.kinds[i] == "palm":
+			counts[h.nuts(i)] = counts.get(h.nuts(i), 0) + 1
+	check(counts.size() == 5, "palms have from none to four: %s" % counts)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(h.save_state()))
+	var had := h.nuts(palm)
+	h.reset()
+	h.load_state(kept)
+	check(h.nuts(palm) == had and h.felled.size() == 1, "and it's the same after loading")
 	return palm
 
 

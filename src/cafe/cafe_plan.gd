@@ -1,7 +1,7 @@
 class_name CafePlan
 extends FromAbove
 ## The restaurant from straight above, without its roof: click a square of floor and guests may sit
-## there, click it again and it's yours. Opened with R at the sign.
+## there, click it again and it's yours. The page beside CafeGrow, which R at the sign opens.
 
 const KIND := "cafe_plan"
 const YES := Color("ffd66b")
@@ -21,7 +21,7 @@ static func fill(panels: Panels) -> void:
 	if sign_ == null or cafe_.site(panels.id) == null:
 		panels.close()
 		return
-	var col := panels._window("Where guests may sit")
+	var col := panels._window(CafeGrow.PAGES[1], "", CafeGrow.PAGES)
 	var plan := CafePlan.new()
 	plan.world = panels.world
 	plan.cafe = cafe_
@@ -36,7 +36,7 @@ static func fill(panels: Panels) -> void:
 		var b := UiKit.button(one[0], UiKit.SEA)
 		b.pressed.connect(one[1])
 		row.add_child(b)
-	panels._tell("Click squares to add them or take them away. Wheel: closer. Right button: move the picture")
+	panels._tell("Guests sit on the yellow squares. Click to add or take away. Wheel: closer. Right button: move the picture")
 
 
 func _may(storey: int) -> bool:

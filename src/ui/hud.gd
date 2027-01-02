@@ -142,6 +142,9 @@ func _ready() -> void:
 	_root.add_child(isle_dialog)
 	world.isles.notice.connect(note)
 	world.neighbours.notice.connect(note)
+	Controls.pad_found.connect(func() -> void:
+		if Controls.block():
+			tip("On a trackpad: %s uses, %s hits, and the arrow keys move the hook" % [Controls.key("use"), Controls.key("hit")], 9.0))
 	Voice.speaking.connect(func(id: int, on: bool) -> void:
 		_talkers.erase(id)
 		if on:
@@ -457,6 +460,16 @@ static func portrait(species: int, size: Vector2, spin := false, known := true) 
 	return holder
 
 
+const HINT_LONG := 6.0
+const HINT_SHORT := 2.5
+const HINT_KNOWN := 15.0             # seconds of looking at the same line until it's known
+var _hint_was := ""
+var _hint_for := 0.0
+var _hints_read := {}
+var _season_day := -1
+var _season_left := 0.0
+
+
 func _process(delta: float) -> void:
 	visible = not Controls.clean or Controls.menu_open
 	_beside_book()
@@ -483,7 +496,7 @@ func _process(delta: float) -> void:
 		if _card_left <= 0.0:
 			_card.queue_free()
 			_card = null
-	_build_hint.modulate.a = 1.0 if _card == null else 0.0      # the catch lies where the keys are
+	_build_hint.modulate.a = _hint_shows(delta) if _card == null else 0.0      # the catch lies where the keys are
 	_feed.offset_top = (60.0 if Settings.now.compass else 18.0) + deeds.height      # a long line ran over the marks of the compass
 	SpeechBubble.taken = _corners() if visible else ([] as Array[Rect2])
 	_prompts()
@@ -494,6 +507,11 @@ func _process(delta: float) -> void:
 	var names := ["Morning", "Noon", "Afternoon", "Evening", "Night"]
 	_when.text = "Day %d, %s" % [Clock.day(), names[4 if part > Clock.NIGHT_AT else mini(3, int(part / Clock.NIGHT_AT * 4.0))].to_lower()]
 	_season_line.text = Seasons.corner_text(Clock.day())
+	if _season_day != Clock.day():
+		_season_day = Clock.day()
+		_season_left = 9.0
+	_season_left -= delta
+	_season_line.visible = _season_left > 0.0 or Seasons.festival(Clock.day()) >= 0 or Seasons.days_to_festival(Clock.day()) in [1, 2, 3]
 	_isle_line.text = world.isles.quests.tracked_line
 	_race_time.text = world.racing.timer()
 	var me := world.me
@@ -506,6 +524,20 @@ func _process(delta: float) -> void:
 		fear *= 0.4
 	Sfx.ambience(me.depth, fear, delta)
 	world.dawn.tidy_screen(self)
+
+
+## The line of keys is there to be read, not to stay: a few seconds, and less once it's been read often.
+## What a piece in the paw costs does stay.
+func _hint_shows(delta: float) -> float:
+	var words := _build_hint.text
+	if words != _hint_was:
+		_hint_was = words
+		_hint_for = 0.0
+	_hint_for += delta
+	_hints_read[words] = float(_hints_read.get(words, 0.0)) + delta
+	if world.me.building() and world.me.hands.builder.kind:
+		return 1.0
+	return clampf((HINT_LONG if _hints_read[words] < HINT_KNOWN + _hint_for else HINT_SHORT) - _hint_for, 0.0, 1.0)
 
 
 ## Hints start under the crosshair and grow down. Under water the air gauge is in the way

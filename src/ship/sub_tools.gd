@@ -428,7 +428,7 @@ func _arm(peer: int, p: Player, ship: Ship, from: Vector3, dir: Vector3) -> void
 		h.away[i] = Harvest.KINDS[target.what].again * randf_range(0.85, 1.15)
 		h._hp.erase(i)
 		h._show(i, false)
-		h._set_gone.rpc(PackedInt32Array([i]))
+		h._set_gone.rpc(PackedInt32Array([i]), {})
 		rig.held = {"kind": "node", "what": target.what, "node": i}
 	else:
 		if not _grab_find(peer, p, target):
@@ -501,8 +501,8 @@ func _drill(peer: int, p: Player, ship: Ship, from: Vector3, dir: Vector3, item:
 		return
 	h._hp.erase(i)
 	h.away[i] = kind.again * randf_range(0.85, 1.15)
+	var got := Harvest.loot(h.kinds[i], h.nuts(i))
 	h._set_there.rpc(i, false)
-	var got := Harvest.loot(h.kinds[i])
 	var after := Base.store_put(ship.items, got, _room(ship))
 	ship.items = after if not after.is_empty() else Base.store_put(ship.items, kind.gives, _room(ship))
 	yard._publish(ship)

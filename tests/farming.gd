@@ -109,6 +109,7 @@ func _solo() -> void:
 	_bees()
 	await _stand()
 	await _selling()
+	await _neighbour_buys()
 	await _save_load()
 
 
@@ -487,6 +488,74 @@ func _selling() -> void:
 	check(await until(func() -> bool: return Save.money == money + coins, 1.5), "the coins go to whoever stocked the stand ($%d)" % coins)
 	check(not p.data.tin.has(mine) and int(p.data.tin.someone) == FarmStand.price_of("honey"), "a friend's coins stay for them")
 	check(b.why_keep(p.id).contains("Empty"), "the stand can't be taken down with coins in the tin")
+
+
+## Whoever is here anyway comes and buys, by day. At night nobody does.
+func _neighbour_buys() -> void:
+	var n := world.neighbours
+	var p := _piece(FarmStand.KIND)
+	var mine := FarmStand.my_key()
+	n.reset()
+	b.stand.forget()
+	while range(0, 20).any(func(i: int) -> bool: return Weather.intensity(Clock.DAY * (floorf(Clock.now / Clock.DAY) + i * 0.05)) > 0.0):
+		Clock.now += Clock.DAY              # a day without rain
+	Clock.now = (floorf(Clock.now / Clock.DAY) - 0.2) * Clock.DAY
+	p.data.tin = {}
+	p.data.baskets[0] = {"item": "apple", "n": 8, "owner": mine, "name": "Me", "price": 6}
+	for i in 30:
+		_step(Clock.DAY * 0.01)
+	check(Clock.part() > 0.09 and FarmStand.held(p) in [6, 7, 5], "nobody buys in the night, the first ones come in the morning (%d left at %.2f)" % [FarmStand.held(p), Clock.part()])
+	p.data.baskets[0].n = 8
+	p.data.tin = {}
+	var mat := Vector3(0, 1.3, -40.0)
+	b._add(9300, NeighbourPeople.MAT, Vector3i.ZERO, 0, mat, 0.0, {}, false)
+	await wait(0.3)
+	n._receive(9300, {"who": "reed", "mat": 9300, "at": mat, "plan": NeighbourPose.still(mat, NeighbourPose.VISIT), "leaving": false})
+	n.homes[9300].merge({"phase": n._stage(n.check_room(9300)), "day": Clock.day(), "watered": [], "lights": [], "parcel": "", "parcel_day": Clock.day(), "welcome": "", "layout": n._layout})
+	b.stand._next = Clock.now
+	me().teleport(STAND + Vector3(3, 0.06, -3))
+	b.stand.tick(p)
+	check(b.stand.buyers.holds(9300), "the neighbour on the pier sets out for the stand")
+	check(FarmStand.held(p) == 8, "and nothing is sold before they get there")
+	check(await until(func() -> bool: return FarmStand.held(p) < 8, 30.0), "they buy when they get there (%d left)" % FarmStand.held(p))
+	var at: Vector3 = NeighbourPose.read(n.homes[9300].plan).at
+	var front := p.pos + FarmStandLooks.STAND_AT.rotated(Vector3.UP, p.yaw)
+	check(at.distance_to(front) < 0.9 and not NeighbourPose.read(n.homes[9300].plan).moving, "standing in front of the baskets (%.2f m)" % at.distance_to(front))
+	check(n.actors[9300].position.distance_to(at) < 0.3 and not is_instance_valid(p.parts.get("buyer")), "that's who everybody sees, and nobody else pops up")
+	check(int(p.data.tin.get(mine, 0)) == (8 - FarmStand.held(p)) * 6, "the coins are in the tin")
+	check(await until(func() -> bool: return not b.stand.buyers.out() and n.homes[9300].phase != "stand", 6.0), "then they go on with their day (%s)" % n.homes[9300].phase)
+	# Talked to on the way: they stop, and the stand waits for the next one.
+	b.stand._next = Clock.now
+	n.homes[9300].phase = "visit"
+	n._set_plan(9300, NeighbourPose.still(mat, NeighbourPose.VISIT))
+	var left := FarmStand.held(p)
+	b.stand.tick(p)
+	check(b.stand.buyers.holds(9300), "they come again")
+	await wait(0.5)
+	n.chat_pause(9300, me())
+	await wait(0.4)
+	check(not b.stand.buyers.out() and FarmStand.held(p) == left, "talked to on the way they stay for the talk, nothing is sold")
+	n.reset()
+	# Somebody who rowed over and keeps us company does too, and comes back to us.
+	b.stand.forget()
+	me().teleport(STAND + Vector3(0.6, 0.06, 9.0))
+	await wait(0.3)
+	var pier := Vector3(0, 1.3, -36.0)
+	n.visits.visit = {"who": "brine", "peer": 1, "phase": "ashore", "pier": pier, "dock": pier + Vector3(2.36, -1.02, 0), "sea": pier + Vector3(14, -1.0, -9), "thanked": {1: true}, "turn": 0,
+		"until": Clock.now + 200.0, "more": Clock.now + 100.0, "plan": NeighbourPose.still(STAND + Vector3(0.2, 0, 6.6), NeighbourPose.VISIT)}
+	n.visits._publish()
+	left = FarmStand.held(p)
+	b.stand._open = true
+	b.stand._next = Clock.now
+	b.stand.tick(p)
+	check(b.stand.buyers.out() and b.stand.buyers.trip.home == 0, "somebody on a visit sets out for it")
+	check(await until(func() -> bool: return FarmStand.held(p) < left, 20.0) and n.visits.actor.position.distance_to(p.pos) < 1.9, "and buys something (%d left, %.1f m off)" % [FarmStand.held(p), n.visits.actor.position.distance_to(p.pos)])
+	check(await until(func() -> bool: return not b.stand.buyers.out() and n.visits.actor.position.distance_to(me().global_position) < 4.0, 15.0), "then they're with us again (%.1f m)" % n.visits.actor.position.distance_to(me().global_position))
+	n.reset()
+	b._remove(9300)
+	p.data.baskets[0] = {}
+	p.data.tin = {"someone": FarmStand.price_of("honey")}
+	b._tell(p)
 
 
 ## Four stands, still one buyer at a time, and raw cocoa is worth what other crops are.

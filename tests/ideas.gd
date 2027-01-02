@@ -25,6 +25,7 @@ func _ready() -> void:
 	Net.play_solo()
 	world.lurker.set_physics_process(false)
 	_locked()
+	_also()
 	await _menus()
 	_buy()
 	_rules_open()
@@ -57,6 +58,31 @@ func _locked() -> void:
 	check(not Save.tools.has("rebreather") and Save.count("copper") == 2, "host refuses a locked recipe using chest stock")
 	b._request_craft.rpc_id(1, {"copper_axe": 1}, {"copper": 2}, {})
 	check(not Save.tools.has("copper_axe") and recipe("workbench", "copper_axe") < 0 and not Ideas.LIST.has("flippers") and Ideas.for_recipe("big_pack") == "", "axes, flippers and packs are only sold under Gear")
+
+
+## Whoever buys one learns first what else it takes.
+func _also() -> void:
+	for id: String in [ElectricData.IDEA, "lively_lights", "easy_evenings"]:
+		if Ideas.LIST.has(id):
+			check(Ideas.also_text(id) == "Also takes circuit boards (Electronics) and sparks (Wind power)", "%s: %s" % [Ideas.LIST[id].name, Ideas.also_text(id)])
+	check(["windows", "first_sparks", "saw", "sprinkler", "printing", "cnc", "wind"].all(func(id: String) -> bool: return Ideas.also(id).is_empty()), "nothing of the kind where everything needed comes before it")
+	# Every material of every piece either lies about, or is made by something one has, or the card says who makes it.
+	var silent := PackedStringArray()
+	for id: String in Ideas.LIST:
+		var chain := [id]
+		while Ideas.needs(chain[-1]):
+			chain.append(Ideas.needs(chain[-1]))
+		for p: String in Ideas.LIST[id].get("pieces", []):
+			if Pieces.cost_of(p, 0).has("circuit") and not "electronics" in chain and not Ideas.also_text(id).contains("Electronics"):
+				silent.append(id)
+			if str(Pieces.LIST[p].get("about", "")).contains("Needs sparks") and not ["first_sparks", "wind", "sun_sparks"].any(func(one: String) -> bool: return one in chain) and not Ideas.also_text(id).contains("sparks"):
+				silent.append(id)
+	check(silent.is_empty(), "no idea keeps quiet about it %s" % [silent])
+	Ideas.bought = {"wind": true}
+	var half := Ideas.also_text(ElectricData.IDEA)
+	Ideas.bought = {"wind": true, "electronics": true}
+	check(half == "Also takes circuit boards (Electronics)" and Ideas.also_text(ElectricData.IDEA).is_empty(), "what one has isn't mentioned")
+	Ideas.bought = {}
 
 
 func _buy() -> void:

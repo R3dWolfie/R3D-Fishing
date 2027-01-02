@@ -23,6 +23,7 @@ const CONFIG := {
 	"mods": ["*"],
 	"rules": Rules.DEFAULTS,
 }
+const MOST_GUESTS := 2000
 
 var folder := ""
 var config := {}
@@ -32,6 +33,9 @@ var _lock := Mutex.new()
 var _ears: Thread
 var _look_left := 0.5
 var _closing := false
+var guests := {}                    # key -> who has been here, in guests.json
+var _here := {}                     # peer id -> [key, when their time was last counted]
+var _count_left := 60.0
 
 
 ## The folder from the command line, or "" if this isn't a server.
@@ -74,6 +78,7 @@ func _ready() -> void:
 	config = full
 	_write("server.json", config)           # so new settings show up in old files
 	Net.banned = _read("bans.json", {})
+	guests = _read("guests.json", {})
 	var settings := config.duplicate(true)
 	settings["admins"] = _read("admins.json", [])
 	var wrong := Net.host(settings)
@@ -87,16 +92,47 @@ func _ready() -> void:
 	world.save_every = maxf(0.2, float(config.save_minutes)) * 60.0
 	Net.joined.connect(func(id: int, who: String) -> void:
 		print("%s joined, %d here" % [who, Net.roster.size()])
+		_came(id, who)
 		if config.message:
 			Chat.whisper(id, str(config.message)))
-	Net.left.connect(func(_id: int, who: String) -> void:
+	Net.left.connect(func(id: int, who: String) -> void:
 		print("%s left, %d here" % [who, Net.roster.size()])
+		_count()
+		_here.erase(id)
 		if Net.roster.is_empty():
 			world.save_world())
 	Net.roster_changed.connect(_rest)
 	_rest()
 	_ears = Thread.new()
 	_ears.start(_listen)
+
+
+## The guest book: names, visits and minutes. No addresses.
+func _came(id: int, who: String) -> void:
+	var key := str(Net.people.get(id, {}).get("token", "")).left(16)
+	var now := Time.get_datetime_string_from_system(true, true)
+	var row: Dictionary = guests.get(key, {}) if guests.get(key) is Dictionary else {}
+	var names: Array = row.get("names", []) if row.get("names") is Array else []
+	if not who in names:
+		names.append(who)
+	guests.erase(key)                   # the newest is always last
+	guests[key] = {"names": names.slice(-8), "first": row.get("first", now), "last": now, "visits": int(row.get("visits", 0)) + 1, "minutes": float(row.get("minutes", 0.0))}
+	while guests.size() > MOST_GUESTS:
+		guests.erase(guests.keys()[0])
+	_here[id] = [key, Time.get_ticks_msec()]
+	_write("guests.json", guests)
+
+
+func _count() -> void:
+	var now := Time.get_ticks_msec()
+	for id: int in _here:
+		var row: Variant = guests.get(_here[id][0])
+		if row is Dictionary:
+			row.minutes = snappedf(float(row.minutes) + (now - int(_here[id][1])) / 60000.0, 0.01)
+			row.last = Time.get_datetime_string_from_system(true, true)
+		_here[id][1] = now
+	if not _here.is_empty():
+		_write("guests.json", guests)
 
 
 ## Nobody here? Then time stands still, and the computer gets a break.
@@ -115,6 +151,10 @@ func _listen() -> void:
 
 
 func _process(delta: float) -> void:
+	_count_left -= delta
+	if _count_left <= 0.0:
+		_count_left = 60.0
+		_count()
 	_look_left -= delta
 	if _look_left <= 0.0:
 		_look_left = 0.5
@@ -140,6 +180,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	_count()
 	print("Saving and closing")
 	world.save_world()
 	_write("bans.json", Net.banned)

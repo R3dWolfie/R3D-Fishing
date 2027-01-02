@@ -39,9 +39,11 @@ var world: World
 var kinds := PackedStringArray()
 var spots := PackedVector3Array()
 var away := {}                         # host: index -> seconds until it's back
+var felled := {}                       # palm index -> how often it was cut down: the next one has other nuts
 var _nodes: Array[Node3D] = []
 var _there := PackedByteArray()
 var _under_isles := PackedByteArray()
+var _under_pieces := {}                # the small ones something was built over, see GroundCover
 var room_for := PackedFloat32Array()   # how much of each has space beside the rooms under water
 var _hp := {}                          # host: index -> hits left
 var _near := {}                        # Vector2i of 8 m squares -> indices
@@ -75,7 +77,7 @@ func _ready() -> void:
 			turn = world.terrain.lean(at.x, at.z, 0.5) * turn
 		node.transform = Transform3D(turn.scaled(Vector3.ONE * float(n[4])), at)
 		var mi := MeshInstance3D.new()
-		mi.mesh = meshes[kind]
+		mi.mesh = tree_mesh("palm", nuts_at(at)) if kind == "palm" else meshes[kind]
 		if kind in ["palm", "pine"]:
 			mi.material_override = Scenery.tree_material(kind)
 			mi.extra_cull_margin = 2.5
@@ -118,13 +120,25 @@ func _ready() -> void:
 
 
 func is_there(i: int) -> bool:
-	return _there[i] == 1 and _under_isles[i] == 0 and room_for[i] > 0.0
+	return _there[i] == 1 and _under_isles[i] == 0 and room_for[i] > 0.0 and not _under_pieces.has(i)
+
+
+## As many coconuts as hang there are what you get. From the place alone, so everybody sees the same.
+static func nuts_at(at: Vector3, before := 0) -> int:
+	return NUTS[posmod(hash("%d %d %d" % [roundi(at.x * 10.0), roundi(at.z * 10.0), before]), NUTS.size())]
+
+
+func nuts(i: int) -> int:
+	return nuts_at(spots[i], felled.get(i, 0)) if kinds[i] == "palm" else 0
 
 
 func middle(i: int) -> Vector3:
 	return spots[i] + Vector3(0, KINDS[kinds[i]].tall, 0)
 
 
+const NUTS := [0, 1, 1, 2, 2, 3, 3, 4]     # how many coconuts a palm can have
+const NUT := 0.21
+const CROWN := Vector3(1.89, 5.1, 0)
 const TALL := {"kelp": 5.0, "palm": 2.6, "pine": 2.6}
 
 
@@ -191,12 +205,19 @@ func skip(seconds: float) -> void:
 func reset() -> void:
 	away.clear()
 	_hp.clear()
+	felled.clear()
 	for i in _nodes.size():
 		_show(i, true)
 
 
 func load_state(state: Dictionary) -> void:
+	var cut: Variant = state.get("felled")
+	if cut is Dictionary:
+		for key: Variant in cut:
+			_dress_palm(int(str(key)), int(cut[key]))
 	for key: String in state:
+		if key == "felled":
+			continue
 		var i := key.to_int()
 		if i < _nodes.size():
 			away[i] = float(state[key])
@@ -207,16 +228,26 @@ func save_state() -> Dictionary:
 	var out := {}
 	for i: int in away:
 		out[str(i)] = snappedf(away[i], 0.1)
+	if not felled.is_empty():
+		out["felled"] = felled.duplicate()
 	return out
 
 
 func send_to(peer: int) -> void:
-	_set_gone.rpc_id(peer, PackedInt32Array(away.keys()))
+	_set_gone.rpc_id(peer, PackedInt32Array(away.keys()), felled)
+
+
+## The palm that grows back has a number of its own.
+func _dress_palm(i: int, times: int) -> void:
+	if i < 0 or i >= kinds.size() or kinds[i] != "palm":
+		return
+	felled[i] = times
+	(_nodes[i].get_child(0) as MeshInstance3D).mesh = tree_mesh("palm", nuts(i))
 
 
 func _show(i: int, on: bool) -> void:
 	_there[i] = 1 if on else 0
-	_visible_node(i, on and _under_isles[i] == 0 and room_for[i] > 0.0)
+	_visible_node(i, is_there(i))
 
 
 ## A room under water stands here, or over it: 0 hides it, less than 1 cuts it to fit.
@@ -252,6 +283,14 @@ func cover_by_houses(places: Array, r: float) -> void:
 			_visible_node(i, is_there(i))
 
 
+func cover_by_pieces(now: Dictionary) -> void:
+	var before := _under_pieces
+	_under_pieces = now
+	for i: int in before.keys() + now.keys():
+		if before.has(i) != now.has(i):
+			_visible_node(i, is_there(i))
+
+
 func _visible_node(i: int, on: bool) -> void:
 	var node := _nodes[i]
 	node.visible = on
@@ -284,8 +323,8 @@ func request_hit(i: int, strength: int) -> void:
 		return
 	_hp.erase(i)
 	away[i] = kind.again * randf_range(0.85, 1.15)
+	var got := loot(kinds[i], nuts(i))
 	_set_there.rpc(i, false)
-	var got := loot(kinds[i])
 	if kinds[i] in Items.FLOWERS:
 		world.base.animals.improve(spots[i], got)
 	_give.rpc_id(p.id, got)
@@ -305,8 +344,12 @@ func work_on(i: int) -> bool:
 	return true
 
 
-static func loot(kind: String) -> Dictionary:
+static func loot(kind: String, coconuts := 1) -> Dictionary:
 	var items: Dictionary = KINDS[kind].gives.duplicate()
+	if kind == "palm":
+		items.coconut = coconuts
+		if coconuts <= 0:
+			items.erase("coconut")
 	if KINDS[kind].tool == "axe" and randf() < 0.3:
 		items["sapling_" + kind] = 2
 	if kind == "tuft" and randf() < 0.3:
@@ -341,15 +384,19 @@ func _set_there(i: int, on: bool) -> void:
 		_show(i, true)
 		return
 	if kinds[i] in ["palm", "pine"] and _there[i] == 1:
-		topple(_nodes[i].get_child(0), middle(i))
+		topple(_nodes[i].get_child(0), middle(i), nuts(i))
 	elif KINDS[kinds[i]].tool == "pick":
 		chips(middle(i), Color("a9a3b0"), 14)
 		Sfx.play_at("crumble", middle(i), 2.0, 1.0, 50.0)
 	_show(i, false)
+	if kinds[i] == "palm":
+		_dress_palm(i, (int(felled.get(i, 0)) + 1) % 1000)
 
 
 @rpc("authority", "reliable")
-func _set_gone(list: PackedInt32Array) -> void:
+func _set_gone(list: PackedInt32Array, cut: Dictionary) -> void:
+	for i: int in cut:
+		_dress_palm(i, int(cut[i]))
 	for i in list:
 		_show(i, false)
 
@@ -360,9 +407,10 @@ func _give(items: Dictionary) -> void:
 
 
 ## A copy falls over while the real one is already gone.
-func topple(tree: MeshInstance3D, at: Vector3) -> void:
+func topple(tree: MeshInstance3D, at: Vector3, coconuts := 0) -> void:
+	drop_nuts(tree, coconuts)
 	var copy := MeshInstance3D.new()
-	copy.mesh = tree.mesh
+	copy.mesh = tree_mesh("palm", 0) if coconuts > 0 else tree.mesh       # they fall by themselves
 	copy.material_override = tree.material_override
 	add_child(copy)
 	copy.global_transform = tree.global_transform
@@ -371,6 +419,46 @@ func topple(tree: MeshInstance3D, at: Vector3) -> void:
 	t.tween_property(copy, "rotation:x", copy.rotation.x + 1.5, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_property(copy, "scale", Vector3.ONE * 0.01, 0.4).set_delay(0.4)
 	t.tween_callback(copy.queue_free)
+
+
+## They come down one after the other, bounce once and roll a little.
+func drop_nuts(tree: Node3D, coconuts: int) -> void:
+	for n in coconuts:
+		var nut := MeshInstance3D.new()
+		nut.mesh = nut_mesh()
+		nut.material_override = Scenery.material()
+		add_child(nut)
+		var from := tree.global_transform * (CROWN + _nut(n, coconuts))
+		var away_ := Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)) * 0.9
+		var down := from + away_
+		down.y = world.ground_at(down) + NUT
+		var on := down + away_ * 0.6
+		on.y = world.ground_at(on) + NUT
+		nut.global_position = from
+		var t := nut.create_tween()
+		t.tween_interval(0.12 * n)
+		t.tween_property(nut, "global_position", down, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_callback(func() -> void: Sfx.play_at("nut_knock", down, -4.0, randf_range(0.8, 1.0), 30.0))
+		t.tween_property(nut, "global_position", (down + on) * 0.5 + Vector3.UP * 0.35, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_property(nut, "global_position", on, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.parallel().tween_property(nut, "rotation", Vector3(randf_range(2.0, 4.0), 0, randf_range(-3.0, 3.0)), 0.3)
+		t.tween_interval(0.7)
+		t.tween_property(nut, "scale", Vector3.ONE * 0.01, 0.2)
+		t.tween_callback(nut.queue_free)
+
+
+## Where each of them hangs, from the crown.
+static func _nut(n: int, of: int) -> Vector3:
+	var a := TAU * n / maxi(of, 1) + 0.6
+	return Vector3(cos(a) * 0.30, -0.24, sin(a) * 0.30)
+
+
+static func nut_mesh() -> ArrayMesh:
+	if not _tree_meshes.has("nut"):
+		var k := MeshKit.new()
+		k.blob(Vector3.ZERO, Vector3.ONE * NUT, Color("6e4a30"), 5, 7)
+		_tree_meshes["nut"] = k.commit()
+	return _tree_meshes["nut"]
 
 
 func chips(at: Vector3, color: Color, n := 6) -> void:
@@ -391,10 +479,11 @@ func chips(at: Vector3, color: Color, n := 6) -> void:
 		t.tween_callback(mi.queue_free)
 
 
-static func tree_mesh(kind: String) -> ArrayMesh:
-	if not _tree_meshes.has(kind):
-		_tree_meshes[kind] = _mesh(kind)
-	return _tree_meshes[kind]
+static func tree_mesh(kind: String, coconuts := 3) -> ArrayMesh:
+	var key := "palm%d" % coconuts if kind == "palm" else kind
+	if not _tree_meshes.has(key):
+		_tree_meshes[key] = _mesh(kind, coconuts)
+	return _tree_meshes[key]
 
 
 static func tree_trunk(size := 1.0) -> CollisionShape3D:
@@ -407,7 +496,7 @@ static func tree_trunk(size := 1.0) -> CollisionShape3D:
 	return col
 
 
-static func _mesh(kind: String) -> ArrayMesh:
+static func _mesh(kind: String, coconuts := 3) -> ArrayMesh:
 	if kind == AnimalHome.REED:
 		return AnimalModels.mesh(kind, AnimalModels.reed)
 	if kind in Items.FLOWERS:
@@ -437,8 +526,8 @@ static func _mesh(kind: String) -> ArrayMesh:
 				k.fin(p, mid + side, mid - side, green)
 				k.fin(mid + side, tip, mid - side, green.darkened(0.08))
 			k.part = 9.0
-			for i in 3:
-				k.blob(p + Vector3(cos(i * 2.1) * 0.25, -0.2, sin(i * 2.1) * 0.25), Vector3.ONE * 0.18, Color("6e4a30"), 4, 5)
+			for i in coconuts:
+				k.blob(p + _nut(i, coconuts), Vector3.ONE * NUT, Color("6e4a30"), 5, 7)
 		"pine":
 			k.parts = true
 			k.rod(Vector3.ZERO, Vector3(0, 2.2, 0), 0.32, 0.22, 7, Color("6f4f3a"))

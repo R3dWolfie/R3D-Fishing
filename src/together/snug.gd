@@ -17,6 +17,7 @@ const DOZE := 9.0                 # seconds under a blanket without stirring
 const STIR := 0.05
 
 var together: Together
+var _made := {}                   # beds somebody was in a moment ago
 var rows := {}                    # piece -> [peer on the left, peer on the right], and two more on a corner sofa
 var edges := {}                   # peer -> [where, which way they face]
 var _mine := 0                    # the piece we sit on
@@ -668,6 +669,14 @@ func _process(_delta: float) -> void:
 					ClosePose.lean_back(c)
 				_turned[p.id] = true
 		Bedding.tuck_in(piece, rows[id], together.world)
+		if Bedding.is_bed(piece.kind):
+			_made[id] = true
+	for id: int in _made.keys():
+		if not rows.has(id):                    # everybody is up: make the bed
+			_made.erase(id)
+			var bed: Base.Piece = together.world.base.pieces.get(id)
+			if bed != null:
+				Bedding.tuck_in(bed, [0, 0], together.world)
 	for peer: int in edges:
 		var p: Player = together.world.players.get(peer)
 		if p == null or not p.sitting:

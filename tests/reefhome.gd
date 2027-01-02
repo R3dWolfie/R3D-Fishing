@@ -481,12 +481,35 @@ func _doors_by_themselves() -> void:
 	check(no == "", "and goes %s" % no)
 	await wait(0.2)
 	check(_count("sea_door") == 1 and at("sea_door").cell == C and b.reef.can_get_in(C + Vector3i(1, 0, 0)), "its door went back to the rooms that are left")
+	# The one we stand in stays, or the sea would come in over us.
+	var mine := at("pod") if at("pod").cell == C else b.piece_of(b.slots[Base.key(C, 1)])
+	check(Pieces.cell_of(me().global_position) == C and b.take_down(mine.id) == "You're standing in it" and b.pieces.has(mine.id), "the room around you stays (%s)" % b.why_keep(mine.id))
+	for keys: String in ["classic", "block"]:          # the way it happened: a pickaxe swung inside
+		var used: String = Settings.now.key_set
+		Settings.put("key_set", keys)
+		if not Save.tools.has("pick"):
+			Save.tools.append("pick")
+		me().hold("pick")
+		for side in 4:
+			me().yaw = side * PI / 2 + 0.3
+			me().pitch = -0.1
+			await wait(0.1)
+			_real("hit" if keys == "block" else "reel", true)
+			await wait(2.0)
+			_real("hit" if keys == "block" else "reel", false)
+			await wait(0.1)
+		check(b.pieces.has(mine.id) and not me().under, "%s keys: swinging a pickaxe in it leaves it standing" % keys)
+		Settings.put("key_set", used)
+	me().teleport(Pieces.center(C) + Vector3(0, 0.6, 4.5))
+	await wait(0.1)
 	for i in 2:
-		b.take_down(at("pod").id)
+		if at("pod") != null:
+			b.take_down(at("pod").id)
 		await wait(0.2)
 	check(b.pieces.is_empty() and Save.pack == had, "all taken down, the pack is as it was: %s" % [b.pieces.size()])
 	# A door that was paid for comes back when the last room goes.
 	await rows([["pod", C]])
+	me().oxygen = Save.tank_seconds()
 	no = await put("sea_door", C, 2) + b.take_down(at("pod").id)
 	check(no == "", "a bought door on an old pod %s" % no)
 	await wait(0.2)
@@ -917,6 +940,12 @@ func _guest() -> void:
 	rich()
 	me().teleport(Pieces.center(C) + Vector3(2.5, 0.1, 0))
 	await wait(0.6)
+	var heard: Array[String] = []
+	b.said.connect(func(t: String) -> void: heard.append(t))
+	check(b.why_keep(at("big_dome").id).ends_with("standing in it"), "the dome stays while somebody is in it (%s)" % b.why_keep(at("big_dome").id))
+	b._request_remove.rpc_id(1, at("big_dome").id)
+	await wait(0.6)
+	check(_count("big_dome") == 1 and not heard.is_empty() and heard[-1].ends_with("standing in it"), "and the host says the same %s" % [heard])
 	check(await put("pod", C + Vector3i(2, 0, 0)) == "", "asks for a pod")
 	check(await until(func() -> bool: return _count("pod") == 1, 5.0), "and gets it")
 	await wait(0.3)

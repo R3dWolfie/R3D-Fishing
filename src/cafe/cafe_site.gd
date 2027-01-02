@@ -443,7 +443,10 @@ func sides(p: Base.Piece, from: Vector3) -> Array[Vector3]:
 			out.append(at)
 	if out.size() < 2 and CafeLoft.holding(base, p.pos) != null:
 		out.append_array(CafeLoft.round_about(walk, p, half))
-	out.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(from) < b.distance_squared_to(from))
+	var far := {}
+	for at in out:
+		far[at] = at.distance_squared_to(from) + (1000.0 if walk.in_way(at) else 0.0)
+	out.sort_custom(func(a: Vector3, b: Vector3) -> bool: return far[a] < far[b])
 	return out
 
 

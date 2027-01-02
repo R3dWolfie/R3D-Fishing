@@ -56,6 +56,9 @@ func _host() -> void:
 	n.set_process(false)
 	if _role == "solo":
 		_shapes()
+		await _narrow()
+		await _round_the_fire()
+		await _close_in_front()
 	var fixture := Fixture.new()
 	info = fixture.room(HOME, 2)
 	var path_cell := HOME + Vector3i(0, 0, 1)
@@ -217,6 +220,100 @@ func _shapes() -> void:
 	var lr := n.check_room(big.mat)
 	check(lr.why.is_empty() and lr.cells.size() == 3, "L-shaped home with a gate and skylight")
 	_cave_shape()
+
+
+## Under water, two pods with a round door between them and a dome behind: nobody stops in the ways between.
+func _narrow() -> void:
+	var f := Fixture.new()
+	var c := Vector3i(2, -4, 30)
+	f.put("pod", c)
+	f.put("pod", c + Vector3i(1, 0, 0))
+	f.put(ReefHome.DOME, c + Vector3i(3, 0, 0))
+	f.put("door", c, 0)
+	world.base.load_state(f.rows)
+	n.rooms.index()
+	n.walk.clear()
+	await get_tree().physics_frame
+	var at := Pieces.center(c)
+	var port := at + Vector3(4.5, 0, 0)
+	check(n.walk.in_way(at + Vector3(1.4, 0, 0.1)) and n.walk.in_way(port) and not n.walk.in_way(at) and not n.walk.in_way(port + Vector3(2, 0, 0)), "a round door and the way into a dome are ways, the middle of a room is not")
+	var bad := 0
+	for i in 60:
+		var from := at + Vector3(i * 0.12, 0, 0.15)
+		var to := n.walk.aside(from)
+		bad += int(n.walk.in_way(to) or to.distance_to(from) > 2.1 or n.walk.in_way(from) == to.is_equal_approx(from))
+	check(bad == 0, "from everywhere in there a spot beside it is near (%d without)" % bad)
+	# Walking behind us they'd stop right in the way into the dome.
+	var lead := n.company.lead
+	var me_at := port + Vector3(NeighbourLead.GAP, 0, 0)
+	me().teleport(me_at + Vector3.UP * 0.06)
+	await wait(0.2)
+	var steps := PackedVector3Array()
+	for i in 9:
+		steps.append(at.lerp(me_at, i / 8.0))
+	lead.trails[me().id] = steps
+	var plan := lead.follow(me(), at, 0, {}, NeighbourPose.FOLLOW)
+	var ends: Vector3 = plan.points[-1] if not plan.is_empty() else port
+	check(not n.walk.in_way(ends) and ends.distance_to(port) < 2.2, "a companion waits beside the way in, not in it (%.2f m off)" % ends.distance_to(port))
+	plan.start = -9.0
+	lead.trails[me().id] = steps
+	var more := lead.follow(me(), ends, 0, plan, NeighbourPose.FOLLOW)
+	check(more.is_empty() or (more.points[-1] as Vector3).distance_to(ends) < 0.1, "and stays there")
+	var stuck := NeighbourPose.still(port, NeighbourPose.FOLLOW)
+	stuck.start = -9.0
+	lead.trails[me().id] = steps
+	var off := lead.follow(me(), port, 0, stuck, NeighbourPose.FOLLOW)
+	check(not off.is_empty() and not n.walk.in_way(off.points[-1]), "one who stands in it already steps out of it")
+	lead.reset()
+	# What they pick by themselves.
+	for job: String in ["visit", "seat", "work_one"]:
+		n.homes[999] = {"who": "reed", "mat": 0, "at": port, "plan": NeighbourPose.still(at, NeighbourPose.WAIT), "phase": "", "leaving": false, "watered": [0, 0], "lights": []}
+		n._choose(999, n.homes[999], {"why": "", "entry_cell": c, "entry": port, "seat": 0, "cells": {}}, job, at)
+		check(not n.walk.in_way(n.homes[999].plan.points[-1]), "%s: they stand clear of the ways" % job)
+	n.homes.erase(999)
+	n._receive(999, {})
+
+
+## A counter in the middle of its cell, and its front at the very edge of it: people come in from the next one.
+func _close_in_front() -> void:
+	var f := Fixture.new()
+	for x in range(1, 4):
+		for z in range(-16, -12):
+			f.put("floor", Vector3i(x, 0, z))
+	f.prop(PrintData.COUNTER, Vector3(6.4, 1.3, -42.6), 0.0)
+	world.base.load_state(f.rows)
+	n.rooms.index()
+	n.walk.clear()
+	await get_tree().physics_frame
+	var to := Vector3(6.0, 1.3, -43.46)
+	check(not n.walk.route(Vector3(3.2, 1.3, -47.5), to).is_empty() and not n.walk.route(to, Vector3(3.2, 1.3, -47.5)).is_empty(), "there's a way to the front of a counter that fills its cell, and back")
+
+
+## Everybody at one campfire in the evening: each in a place of their own.
+func _round_the_fire() -> void:
+	var f := Fixture.new()
+	for x in range(1, 5):
+		for z in range(-16, -12):
+			f.put("floor", Vector3i(x, 0, z))
+	var fire := Vector3(7.5, 1.3, -43.5)
+	f.prop("campfire", fire, 0.0, {"on": true})
+	world.base.load_state(f.rows)
+	n.rooms.index()
+	n.walk.clear()
+	await get_tree().physics_frame
+	var ids: Array[int] = []
+	for i in 7:
+		var from := Vector3(3.5 + i, 1.3, -38.5)
+		ids.append(990 + i)
+		n.homes[990 + i] = {"who": NeighbourPeople.PEOPLE.keys()[i], "mat": 0, "at": from, "plan": NeighbourPose.still(from, NeighbourPose.WAIT), "phase": "", "leaving": false, "watered": [], "lights": []}
+		n._choose(990 + i, n.homes[990 + i], {"why": "", "entry_cell": NeighbourRoom.cell_at(from), "entry": from, "seat": 0, "cells": {}}, "fire", from)
+	var least := INF
+	for i in ids.size():
+		for j in i:
+			least = minf(least, (n.homes[ids[i]].plan.points[-1] as Vector3).distance_to(n.homes[ids[j]].plan.points[-1]))
+	check(least > 0.6 and ids.all(func(id: int) -> bool: return n.homes[id].plan.job == NeighbourPose.FIRE), "seven round one fire, nobody in anybody (%.2f m)" % least)
+	for id in ids:
+		n._receive(id, {})
 
 
 func _cave_shape() -> void:

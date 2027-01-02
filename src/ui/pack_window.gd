@@ -56,10 +56,12 @@ func _input(event: InputEvent) -> void:
 # The places
 
 ## The pack, as the player laid it out.
-func pack_grid(list: VBoxContainer) -> void:
+func pack_grid(list: VBoxContainer, across := PACK_COLUMNS) -> void:
 	var ids := PackOrder.pack()
 	var n := PackOrder.counts(Save.pack, ids)
-	var grid := _new_grid(list, PACK_COLUMNS)
+	var grid := _new_grid(list, across)
+	if across > PACK_COLUMNS:
+		grid.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER      # right over the hotbar
 	var shown := {}
 	for i in ids.size():
 		var item: String = ids[i]
@@ -324,7 +326,7 @@ func put(items: Dictionary, at := -1, from := -1) -> void:
 		Save.pack_slots = was
 		panels._try(why)
 	elif not whole:
-		panels._tell("Only part of it fit")
+		panels.note("It's full. The rest stays in your pack")
 
 
 static func _total(items: Dictionary) -> int:
@@ -344,7 +346,7 @@ func take(items: Dictionary, at := -1, from := -1) -> void:
 	if at >= 0 and fits.size() == 1:
 		PackOrder.expect(fits.keys()[0], at)
 	if _total(fits) < _total(items):
-		panels._tell("Only part of it fits in your pack")
+		panels.note("Your pack is full. The rest stays here")
 	var ship := _ship()
 	if ship != null:
 		panels.world.shipyard.order(panels.id, "get", {"items": fits})

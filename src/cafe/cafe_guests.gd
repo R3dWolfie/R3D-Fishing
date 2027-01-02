@@ -645,13 +645,23 @@ func _still_there(v: Dictionary, s: CafeSite, at: Vector3) -> bool:
 	return false
 
 
+## In front of the board, beside whoever reads it already.
+func reading_spot(v: Dictionary, s: CafeSite) -> Vector3:
+	var middle := s.before(s.reads(), 1.15)
+	for side: float in [0.0, 0.66, -0.66]:
+		var spot := middle if side == 0.0 else s.before(s.reads(), 1.15, side)
+		if spot.is_finite() and not cafe.of_place(v.place).any(func(o: Dictionary) -> bool: return o.id != v.id and o.phase in ["walking", "reading"] and (o.plan.points[-1] as Vector3).distance_to(spot) < 0.6):
+			return spot
+	return middle
+
+
 ## From the boat to the board, or straight to the table when there's no room to read it.
 func _walk_in(v: Dictionary, s: CafeSite, from: Vector3) -> bool:
 	if s == null:
 		return false
 	if v.has("party") or v.has("bar"):
 		return _to_seat(v, s, from, true)        # they know what they want
-	var goal := s.before(s.reads(), 1.15)
+	var goal := reading_spot(v, s)
 	var to_board := goal.is_finite()
 	var trail := s.route(from, goal) if to_board else {}
 	if trail.is_empty():

@@ -15,7 +15,7 @@ var _honked := {}
 var _work_left := 0.0
 var _mind_left := 0.0
 var _pop := 0
-var _mown := -1                      # the fields the grass knows about
+var _rested := 0.0                   # seconds the tractor has stood still
 var _cleared := -1
 
 
@@ -100,8 +100,23 @@ func _physics_process(delta: float) -> void:
 	if _mind_left <= 0.0:
 		_mind_left = 0.5
 		_mind_the_shed()
+		_mind_the_parked()
 		_clear_the_ground()
 		boxes.tick(0.5)
+
+
+## People plan their way round one that stands still. One that drives they step aside for (Tractor.out_of_way).
+func _mind_the_parked() -> void:
+	var now: Array = []
+	for t: Tractor in tractors():
+		_rested = _rested + 0.5 if t.motion.length_squared() < 0.02 and t.berth in [Ship.Berth.FREE, Ship.Berth.HELD] else 0.0
+		if _rested > 3.0:
+			now = [[t.global_transform, -Tractor.NOSE, 1.3], [t.cart, -1.3, 1.25]]
+	var walk := world.neighbours.walk
+	var same: bool = now.size() == walk.parked.size() and range(now.size()).all(func(i: int) -> bool: return (now[i][0] as Transform3D).origin.distance_to(walk.parked[i][0].origin) < 0.25)
+	if not same:
+		walk.parked = now
+		world.neighbours.layout_changed()
 
 
 ## The first shed comes with a tractor in it. One that stands about without a shed moves into a new one.
@@ -276,10 +291,6 @@ func _process(delta: float) -> void:
 	if not Net.active or Net.dedicated or world.me == null:
 		return
 	boxes.view(delta)
-	var fields := hash(rows().map(func(p: Base.Piece) -> int: return p.id))
-	if fields != _mown and world.scenery.plants != null:
-		_mown = fields
-		FieldRow.mow(world.scenery.plants, rows())
 	var eye := world.me.eye()
 	var ts := tractors()
 	for p: Base.Piece in rows():

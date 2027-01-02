@@ -146,6 +146,8 @@ func _data() -> void:
 		check(SubFittings.of_item(item) == id and str(Items.LIST[item].about).length() < 130, "%s is known by its item" % id)
 	for kind: String in Ship.KINDS:
 		var spec: Dictionary = Ship.KINDS[kind]
+		if kind == "tractor":
+			continue                           # goes like a ship, but lives in a shed
 		check(not (spec.berth as Array).is_empty() and (spec.berth as Array).all(func(d: String) -> bool: return ShipDock.is_dock(d)), "%s has a berth" % kind)
 		if spec.dives:
 			check(int(spec.sockets) > 0 and (spec.safe as Array).size() == 3 and spec.hull is Vector3 and int(spec.dry) <= (spec.seats as Array).size() and SubFittingModels.MOUNTS.has(kind), "%s has sockets, depths, a hull and places for fittings" % kind)

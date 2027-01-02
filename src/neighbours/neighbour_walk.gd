@@ -5,11 +5,14 @@ extends RefCounted
 const LIMIT := 176
 const SPEED := 1.55
 const MARGIN := 0.27
+const DOORSTEP := 0.75             # so far from a door or a round way somebody still stands in it
+const ELBOWS := 0.8                # and so far to the side of its middle
 const ROUND := ["dinner_table", CafeLoft.TABLE, CafeBelt.KIND, ScoopData.BAR]
 const OFFSETS := [Vector2.ZERO, Vector2(0.86, 0.0), Vector2(-0.86, 0.0), Vector2(0.0, 0.86), Vector2(0.0, -0.86),
 	Vector2(0.86, 0.86), Vector2(-0.86, 0.86), Vector2(0.86, -0.86), Vector2(-0.86, -0.86)]
 
 var room: NeighbourRoom
+var parked: Array = []             # a tractor that stands still and its trailer: [where, from, to], along it
 var _standing: Dictionary = {}
 var _links: Dictionary = {}
 var balconies: Dictionary = {}     # piece id: CafeLoft.Up, the way round up there
@@ -66,6 +69,10 @@ func clear_at(at: Vector3, ignore := 0) -> bool:
 			return false
 		if absf(at.y - p.pos.y - CafeLoft.HIGH) < 0.4 and p.pos.distance_squared_to(at) < 20.0:
 			room_for = CafeLoft.SQUEEZE
+	for box: Array in parked:
+		var here: Vector3 = (box[0] as Transform3D).affine_inverse() * at
+		if absf(here.y) < 1.6 and absf(here.x) < Tractor.WIDE + MARGIN and here.z > float(box[1]) - MARGIN and here.z < float(box[2]) + MARGIN:
+			return false
 	var c := NeighbourRoom.cell_at(at)
 	# Check adjacent buckets when something straddles a floor seam.
 	for x in range(-1, 2):
@@ -83,18 +90,64 @@ func clear_at(at: Vector3, ignore := 0) -> bool:
 	return true
 
 
-func near_piece(p: Base.Piece, toward: Vector3) -> Vector3:
+## In a door, in the round way between two rooms under water, or in a glass hallway: nobody gets past
+## somebody who stands there.
+func in_way(at: Vector3) -> bool:
+	var base := room.base
+	var c := NeighbourRoom.cell_at(at)
+	if ReefRooms.kind_at(base, c) == ReefHome.TUNNEL:
+		return true
+	var off := at - Pieces.center(c)
+	for d in 4:
+		var way := Vector3(Pieces.DIRS[d])
+		if off.dot(way) < Pieces.CELL * 0.5 - DOORSTEP or absf(off.dot(way.cross(Vector3.UP))) > ELBOWS:
+			continue
+		var p := room.edge(c, d)
+		if p != null and p.kind in NeighbourRoom.DOORS or base.is_room(c) and ReefRooms.join(base, c, d) in [ReefRooms.Join.PORT, ReefRooms.Join.DOOR]:
+			return true
+	return false
+
+
+## The nearest place out of such a way, on the side of `toward`. The same place when it's fine or when there's none.
+## `here`: not through the door to the other side.
+func aside(at: Vector3, toward := Vector3.INF, here := false) -> Vector3:
+	if not at.is_finite() or not in_way(at):
+		return at
+	var best := at
+	var least := INF
+	var c := NeighbourRoom.cell_at(at)
+	for side: Vector3i in [Vector3i.ZERO] + Pieces.DIRS:
+		var cell := c + side
+		if side != Vector3i.ZERO and (here or _across(c, Pieces.DIRS.find(side)) < 0):
+			continue
+		for offset: Vector2 in OFFSETS:
+			var to := surface(cell, offset * 1.08)
+			if not to.is_finite() or absf(to.y - at.y) > 0.9 or in_way(to) or not clear_at(to):
+				continue
+			var far := to.distance_to(at) + (0.3 * to.distance_to(toward) if toward.is_finite() else 0.0)
+			if far < least:
+				least = far
+				best = to
+	return best
+
+
+## Where to stand at a piece. Not where somebody of `taken` stands, then its corners will do as well.
+func near_piece(p: Base.Piece, toward: Vector3, taken: Array = []) -> Vector3:
 	var first := NeighbourRoom.cell_at(p.pos)
 	var best := Vector3.INF
 	var best_distance := INF
 	var size := Base.size_of(p.kind, p.data) * 0.5
-	for i in 4:
-		var dir := Vector3(Pieces.DIRS[i])
-		var to := p.pos + (dir * (Vector3(size.x, 0, size.z).dot(dir.abs()) + 0.42)).rotated(Vector3.UP, p.yaw)
+	for i in (4 if taken.is_empty() else 8):
+		var dir := Vector3(Pieces.DIRS[i % 4])
+		var off := dir * (Vector3(size.x, 0, size.z).dot(dir.abs()) + 0.42)
+		if i > 3:
+			var next := Vector3(Pieces.DIRS[(i + 1) % 4])
+			off = off * 0.87 + next * (Vector3(size.x, 0, size.z).dot(next.abs()) + 0.42) * 0.87
+		var to := p.pos + off.rotated(Vector3.UP, p.yaw)
 		var cell := NeighbourRoom.cell_at(to)
 		var at := surface(cell, Vector2(to.x - Pieces.center(cell).x, to.z - Pieces.center(cell).z))
 		if at.is_finite() and clear_at(at) and (cell == first or _adjacent_open(first, cell)):
-			var distance := at.distance_squared_to(toward)
+			var distance := at.distance_squared_to(toward) + (1000.0 if in_way(at) else 0.0) + (4000.0 if taken.any(func(o: Vector3) -> bool: return o.distance_to(at) < 0.62) else 0.0)
 			if distance < best_distance:
 				best_distance = distance
 				best = at
@@ -255,15 +308,21 @@ func _ways_on(from: Vector3, to: Vector3, ignore: int) -> Dictionary:
 			return {"points": local, "doors": {}}
 	var a := stand(start)
 	var b := stand(goal)
-	if not b.is_finite():
-		return {}
 	var first := _local_path(start, from, a) if a.is_finite() else PackedVector3Array()
 	if first.is_empty():
 		start = _way_out(start, from)
 		a = stand(start)
 		if a.is_finite():
 			first = PackedVector3Array([a])
-	var last := _local_path(goal, b, to, ignore)
+	var last := _local_path(goal, b, to, ignore) if b.is_finite() else PackedVector3Array()
+	if last.is_empty():
+		# Close in front of something that fills its cell: straight in from the cell next door.
+		for d in 4:
+			var near := stand(goal + Pieces.DIRS[d]) if _across(goal, d) == 0 else Vector3.INF
+			last = _local_path(goal + Pieces.DIRS[d], near, to, ignore) if near.is_finite() and absf(near.y - to.y) < 0.6 else PackedVector3Array()
+			if not last.is_empty():
+				goal += Pieces.DIRS[d]
+				break
 	if first.is_empty() or last.is_empty():
 		return {}
 	first.insert(0, from)

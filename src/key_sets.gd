@@ -22,9 +22,9 @@ const SETS := [["Block game", "block"], ["Classic", "classic"]]
 const BLOCK := {
 	"forward": ["Forward, twice to run", ["W"]], "back": ["Back", ["S"]], "left": ["Left", ["A"]], "right": ["Right", ["D"]],
 	"up": ["Jump, up", ["Space"]], "down": ["Down", ["Shift"]], "sprint": ["Faster", ["Ctrl"]],
-	"hit": ["Hit, dig, take away", ["Mouse1"]], "use": ["Use, place", ["Mouse2"]], "choose": ["Turn, choices", ["R"]],
+	"hit": ["Hit, dig, take away", ["Mouse1", "X"]], "use": ["Use, place", ["Mouse2", "C"]], "choose": ["Turn, choices", ["R"]],
 	"log": ["Pack, crafting", ["E"]], "friends": ["What's next, friends", ["Tab"]],
-	"line_up": ["Hotbar back, hook up", ["WheelUp"]], "line_down": ["Hotbar on, hook down", ["WheelDown"]],
+	"line_up": ["Hotbar back, hook up", ["WheelUp", "Up"]], "line_down": ["Hotbar on, hook down", ["WheelDown", "Down"]],
 	"slot1": ["Hotbar 1", ["1"]], "slot2": ["Hotbar 2", ["2"]], "slot3": ["Hotbar 3", ["3"]], "slot4": ["Hotbar 4", ["4"]], "slot5": ["Hotbar 5", ["5"]], "slot6": ["Hotbar 6", ["6"]], "slot7": ["Hotbar 7", ["7"]], "slot8": ["Hotbar 8", ["8"]], "slot9": ["Hotbar 9", ["9"]],
 	"lamp": ["Lamp", ["F"]], "map": ["Map", ["M"]], "chat": ["Chat", ["T", "Enter"]],
 	"pick": ["Take in hand what you look at", ["Mouse3"]], "drop": ["Put one down", ["Q"]],
@@ -100,8 +100,9 @@ static func _finder() -> RegEx:
 
 ## Reads the prompt and the line of keys. `own` is what the line said before anything was
 ## looked at. `opens`: we look at something with a window. `firm`: our feet are on the ground
-## or we're building, so Shift is free to mean the other thing.
-static func plan(prompt: String, keys := "", own := "", opens := false, firm := true) -> Plan:
+## or we're building, so Shift is free to mean the other thing. `gives_way`: what we look at lies
+## where a rod is cast, a moored boat or the lanterns at the end of the pier, so the line goes first.
+static func plan(prompt: String, keys := "", own := "", opens := false, firm := true, gives_way := false) -> Plan:
 	var out := Plan.new()
 	var said := {}               # written key -> [words, is it about what we look at]
 	for row: Array in offers(prompt):
@@ -128,7 +129,7 @@ static func plan(prompt: String, keys := "", own := "", opens := false, firm := 
 				line = ["LMB", "E"]
 		elif not said.has("E") or firm or said.LMB[1]:
 			line.append("LMB")
-	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES + SNACKS)):
+	if line == ["E", "LMB"] and (_starts(said.E[0], LAST) or gives_way and _starts(said.LMB[0], ["Cast"]) or _starts(said.LMB[0], FISHES.slice(1)) or _starts(said.E[0], LEAVES) and _starts(said.LMB[0], FISHES + SNACKS)):
 		line = ["LMB", "E"]
 	if said.has("B"):
 		line.append("B")

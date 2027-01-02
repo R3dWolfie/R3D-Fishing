@@ -30,7 +30,7 @@ static func fill(panel: Panels) -> void:
 	list.add_child(grid)
 	for item: String in things:
 		grid.add_child(_slot(panel, item))
-	panel._tell("Click what you'd like to hold out. %s takes it with E" % who)          # _tell puts the real key in
+	panel._tell("Click what you'd like to hold out. Then E adds one more, and held down all of it")          # _tell puts the real key in
 
 
 ## What's in the pack and the tackle box, one of each kind.
@@ -70,7 +70,7 @@ static func _slot(panel: Panels, item: String, act := Callable()) -> Button:
 		many.offset_right = -4
 		many.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(many)
-	var about := HandOver.words(item, n)
+	var about := HandOver.words(item, n) + (". Click to hold out one, then E adds more" if HandOver.most(item) > 1 and not act.is_valid() else "")
 	if item.begins_with("catch:"):
 		about += ", %s" % Hud.kilos(HandOver._weight(item))
 	b.mouse_entered.connect(panel._tell.bind(about))

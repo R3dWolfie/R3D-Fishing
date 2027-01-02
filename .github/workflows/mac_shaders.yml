@@ -1,0 +1,60 @@
+name: Mac shaders
+
+# The Mac copy, with its shaders built before it ships: see docs/RELEASES.md. Nothing is published from here.
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Godot and its Mac template
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          get() {
+            curl --fail --silent --show-error --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$1" --output "$1"
+            printf '%s  %s\n' "$2" "$1" | shasum -a 512 -c
+          }
+          get Godot_v4.8-stable_macos.arm64.zip 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
+          get Godot_v4.8-stable_export_templates.tpz 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+          ditto -x -k Godot_v4.8-stable_macos.arm64.zip editor
+          t="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"; mkdir -p "$t"
+          unzip -jq Godot_v4.8-stable_export_templates.tpz templates/macos.zip -d "$t"
+      - name: What this Mac has
+        run: |
+          sw_vers; xcode-select -p; xcrun -f metal; xcrun metal --version || true; system_profiler SPDisplaysDataType | head -20
+      - name: Build it with and without
+        shell: bash
+        run: |
+          G="$RUNNER_TEMP/editor/Godot.app/Contents/MacOS/Godot"; out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          late() { perl -e 'alarm shift; exec {$ARGV[0]} @ARGV' "$@"; }
+          late 600 "$G" --headless --import --path . > "$out/import.log" 2>&1 || true
+          late 600 "$G" --headless --import --path . >> "$out/import.log" 2>&1 || true
+          sed -n '/preset.2.options/,+12p' export_presets.cfg
+          time late 1500 "$G" --path . --export-release macOS "$out/baked.zip" > "$out/baked.log" 2>&1; tail -15 "$out/baked.log"
+          grep -c "will be compiled at runtime" "$out/baked.log" || true; grep "WARNING" "$out/baked.log" | sort | uniq -c; ls -la "$out"; grep -i -c "baker\|metallib\|empty library" "$out/baked.log" || true
+      - name: Start it for the first time, leave it for another window and come back
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/out"; ditto -x -k "$out/baked.zip" "$RUNNER_TEMP/app"; app="$(ls -d "$RUNNER_TEMP/app/"*.app)"
+          data="$HOME/Library/Application Support/R3D Fishing"; s=$(date +%s)
+          "$app/Contents/MacOS/R3D Fishing" > "$out/start.log" 2>&1 & game=$!
+          for i in $(seq 1 90); do sleep 5; [ $i = 3 ] && screencapture -x "$out/getting_ready.png"; [ -f "$data/pictures_ready" ] && break; kill -0 $game || break; done
+          echo "ready after $(( $(date +%s) - s )) s: $(cat "$data/pictures_ready" 2>/dev/null || echo NO)"; sleep 5
+          screencapture -x "$out/title.png"; open -a Finder; sleep 3; screencapture -x "$out/finder.png"; open "$app"; sleep 3
+          kill -0 $game && echo "still running"; kill $game; grep -E "ERROR|SCRIPT" "$out/start.log" | sort | uniq -c | head; test -f "$data/pictures_ready"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: mac-shaders
+          path: ${{ runner.temp }}/out
+          compression-level: 0
+          retention-days: 3

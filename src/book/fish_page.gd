@@ -93,7 +93,14 @@ static func _right(book: BookPage, wanted: int) -> void:
 	for line: Array in [[FishDB.get_species(one).name if not seen.is_empty() else "Not caught yet", BookPage.INK, 32]] + FishNotes.log_words(book.world, one, seen, one == wanted):
 		var l := book._write(line[0], Vector2(x, y), line[2] if line.size() > 2 else 21, line[1], wide, 3)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		y += l.size.y + (8.0 if line.size() > 2 else 4.0)
+		y += l.size.y + 5.0
+		var under := ColorRect.new()                 # a thin line between one thing and the next
+		under.color = Color(BookPage.INK, 0.13)
+		under.position = Vector2(x + 40.0, y)
+		under.size = Vector2(wide - 80.0, 2.0)
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		book.add_child(under)
+		y += 6.0
 	if Save.count("fish:%d" % one) > 0:
 		var hold := UiKit.button("Hold one")
 		hold.custom_minimum_size.x = 170

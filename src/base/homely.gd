@@ -1266,27 +1266,31 @@ static func seat_pose(p: Base.Piece, world: World) -> Vector3:
 static func exit_at(who: Player, p: Base.Piece) -> Vector3:
 	if p.kind == FairData.WHEEL:
 		return FairWheel.way_out(who, p)
-	if _capsule == null:
-		_capsule = CapsuleShape3D.new()
-		_capsule.radius = 0.351
-		_capsule.height = 1.5
-	var space := who.get_world_3d().direct_space_state
 	var reach: float = SEAT_EXIT.get(p.kind, RoomFurniture.SEAT_EXIT.get(p.kind, 0.0))
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _capsule
-	query.collision_mask = who.collision_mask
 	for offset: Vector3 in GrandLooks.ways_out(p, who.global_position) if GrandLooks.SEATS.has(p.kind) else [
 		Vector3(0, 0, reach), Vector3(0.49, 0, reach), Vector3(-0.49, 0, reach),
 		Vector3(reach + 0.3, 0, 0.31), Vector3(-reach - 0.3, 0, 0.31), Vector3(0, 0, -reach),
 		Vector3(0.53, 0, -reach), Vector3(-0.53, 0, -reach),
 	]:
-		var at := p.pos + offset.rotated(Vector3.UP, p.yaw)
-		var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.93, at - Vector3.UP * 0.56, World.SOLID)
-		var hit := space.intersect_ray(ray)
-		if hit.is_empty() or hit.normal.y < 0.68 or hit.collider.has_meta("piece") and hit.collider.get_meta("piece") == p.id:
-			continue
-		var foot: Vector3 = hit.position + Vector3.UP * 0.055
-		query.transform = Transform3D(Basis.IDENTITY, foot + Vector3.UP * 0.75)
-		if space.intersect_shape(query, 1).is_empty():
+		var foot := stands(who, p.pos + offset.rotated(Vector3.UP, p.yaw), p.id)
+		if foot.is_finite():
 			return foot
 	return Vector3.INF
+
+
+## Where our feet would be if we stood about here, or INF: no ground, or no room for all of us.
+static func stands(who: Player, at: Vector3, not_on := 0) -> Vector3:
+	if _capsule == null:
+		_capsule = CapsuleShape3D.new()
+		_capsule.radius = 0.351
+		_capsule.height = 1.5
+	var space := who.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.93, at - Vector3.UP * 0.56, World.SOLID))
+	if hit.is_empty() or hit.normal.y < 0.68 or not_on != 0 and hit.collider.has_meta("piece") and hit.collider.get_meta("piece") == not_on:
+		return Vector3.INF
+	var foot: Vector3 = hit.position + Vector3.UP * 0.055
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _capsule
+	query.collision_mask = who.collision_mask
+	query.transform = Transform3D(Basis.IDENTITY, foot + Vector3.UP * 0.75)
+	return foot if space.intersect_shape(query, 1).is_empty() else Vector3.INF
