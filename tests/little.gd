@@ -675,6 +675,7 @@ func _at_sea() -> void:
 	me().yaw = -PI * 0.5
 	one.shy = 0.0
 	check(await _soon(func() -> bool: return one.doing == LittleOne.Do.PEEK and one.peek.has("here") and one.at.y > -0.2, 40.0), "it puts its head out where we stand (%v, %s)" % [one.at, one.doing])
+	world.finds.reset()                                # no bottle drifting in front of it
 	await wait(1.0)
 	var words := await _look_at_it()
 	check(words.begins_with("E  Pet Pip"), "close enough for a stroke (%s)" % words)

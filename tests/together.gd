@@ -517,8 +517,10 @@ func _host() -> void:
 	_mark("offer_gone")
 	check(await until(func() -> bool: return _named("Hazel") == null, 15.0), "Hazel leaves")
 	await wait(0.3)
+	await _until_mark("left_with", 5.0)
 	var count := Save.count("carrot")
-	check(count + _on_the_way("carrot") == 3, "nothing is lost when somebody leaves: %d here, %d on the way" % [count, _on_the_way("carrot")])
+	var gone := FileAccess.get_file_as_bytes(sync.path_join("left_with"))[0]      # they may have got them just in time
+	check(count == 3 and gone == 0 or count == 1 and (_on_the_way("carrot") == 2 or gone == 2), "nothing is lost when somebody leaves: %d here, %d on the way, %d with them" % [count, _on_the_way("carrot"), gone])
 	h.put_away()
 	# A delivery that never got its answer waits for them, one that did isn't sent again.
 	var token := ""
@@ -701,6 +703,7 @@ func _guest() -> void:
 	h.take(1)
 	await get_tree().process_frame
 	Net.leave()
+	FileAccess.open(sync.path_join("left_with"), FileAccess.WRITE).store_8(Save.count("carrot"))
 	await wait(0.3)
 	# While away: three tickets of ours are open, and we've had one we'll be sent again.
 	await _until_mark("come_back", 20.0)
