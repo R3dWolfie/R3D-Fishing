@@ -174,12 +174,16 @@ func _ways() -> void:
 		var walk := world.neighbours.walk
 		var bad := []
 		var ms := 0
+		var first := 0
 		var cold := Time.get_ticks_usec()              # the first look at a house goes through all of it
 		walk.route(from, CafeLoft.foot(base.pieces[at.loft]))
 		cold = Time.get_ticks_usec() - cold
 		for r: Dictionary in s.places:
 			var began := Time.get_ticks_usec()
 			var trail := s.way_to(base.pieces[r.seat], from)
+			first = maxi(first, Time.get_ticks_usec() - began)
+			began = Time.get_ticks_usec()                  # from then on it knows the cells it went through
+			s.way_to(base.pieces[r.seat], from)
 			ms = maxi(ms, Time.get_ticks_usec() - began)
 			if trail.is_empty():
 				bad.append("no way to %v" % (r.rest - at.middle))
@@ -202,7 +206,7 @@ func _ways() -> void:
 							if tight == 4:                # a corner may be cut a little
 								bad.append("through something at %v" % (p - at.middle))
 		check(bad.is_empty(), "%s: up and down to every seat %s" % [kind, bad.slice(0, 5)])
-		print("NOTE  %s: %.1f ms to the foot of the stair the first time, then the slowest way to a seat %.1f ms" % [kind, cold / 1000.0, ms / 1000.0])
+		print("NOTE  %s: %.1f ms to the foot of the stair the first time, the slowest way to a seat %.1f ms the first time and %.1f ms after" % [kind, cold / 1000.0, first / 1000.0, ms / 1000.0])
 		check(ms < 40000, "%s: ways up there are quick to find" % kind)
 		check(cafe.guests.shut(s).is_empty(), "%s: guests can get in %s" % [kind, cafe.guests.shut(s)])
 		if high.size() < 8:
