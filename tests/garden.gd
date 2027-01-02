@@ -414,10 +414,10 @@ func _host() -> void:
 		return
 	var guest: Player = world.players.values().filter(func(who: Player) -> bool: return not who.local)[0]
 	check(await until(func() -> bool: return guest.eye().distance_to(Garden.at(p, 4)) < 3.0, 25.0), "both players stand in reach")
+	await tap("interact")                              # the host is first, the guest still asks with the old number
 	_start_race.rpc_id(guest.id)
-	await tap("interact")
 	check(await until(func() -> bool: return _guest_done, 25.0), "both requests reached the host")
-	check(Save.count("potato") == 3 and p.data.plots[4].firm and p.data.plots[3].grown == 1.0, "a simultaneous pick pays once and leaves the next place intact")
+	check(Save.count("potato") == 3 and p.data.plots[4].firm and p.data.plots[3].grown == 1.0, "two picks of one plant pay once and leave the next place intact")
 	_second_pick.rpc_id(guest.id)
 	check(await until(func() -> bool: return p.data.plots[3].get("firm", false), 25.0), "guest can pick a different place in the same bed")
 	await wait(0.6)
