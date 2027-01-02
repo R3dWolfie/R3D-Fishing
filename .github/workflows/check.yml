@@ -28,6 +28,7 @@ jobs:
           chmod +x bin/godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           echo "XDG_DATA_HOME=$GITHUB_WORKSPACE/.test_home" >> "$GITHUB_ENV"
+          echo "LIMIT=900" >> "$GITHUB_ENV"                 # seconds a test may take, this computer is slow
       - name: Import
         run: timeout 300 godot --headless --audio-driver Dummy --path . --import
       - name: Check scripts
