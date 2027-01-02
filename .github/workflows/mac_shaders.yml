@@ -39,7 +39,7 @@ jobs:
           late 600 "$G" --headless --import --path . > "$out/import.log" 2>&1 || true
           late 600 "$G" --headless --import --path . >> "$out/import.log" 2>&1 || true
           sed -n '/preset.2.options/,+12p' export_presets.cfg
-          time late 1500 "$G" --path . --export-release macOS "$out/baked.zip" > "$out/baked.log" 2>&1; tail -15 "$out/baked.log"
+          time late 1500 "$G" --rendering-method mobile --path . --export-release macOS "$out/baked.zip" > "$out/baked.log" 2>&1; tail -15 "$out/baked.log"
           grep -c "will be compiled at runtime" "$out/baked.log" || true; grep "WARNING" "$out/baked.log" | sort | uniq -c; ls -la "$out"; grep -i -c "baker\|metallib\|empty library" "$out/baked.log" || true
       - name: Start it for the first time, leave it for another window and come back
         shell: bash
