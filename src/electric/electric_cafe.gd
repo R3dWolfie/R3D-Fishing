@@ -35,8 +35,12 @@ static func order(cafe: Cafe, v: Dictionary, s: CafeSite, rng: RandomNumberGener
 	if v.has("party") or v.has("cup") or rng.randf() > ASKS + (MORNING if morning() else 0.0):
 		return
 	var p := machine(cafe, s)
-	if p == null:
-		return
+	if p != null:
+		v.drink = kind_for(cafe, p, rng)
+
+
+## What somebody would like out of this machine, with what there is for it.
+static func kind_for(cafe: Cafe, p: Base.Piece, rng: RandomNumberGenerator) -> String:
 	var able := {"coffee": KINDS.coffee}
 	if int(Electric.coffee(p).get("milk", 0)) > 0 or int(cafe.world.base.stock_near(p.pos).get(ElectricData.MILK, 0)) > 0:
 		able.milk = KINDS.milk
@@ -49,12 +53,12 @@ static func order(cafe: Cafe, v: Dictionary, s: CafeSite, rng: RandomNumberGener
 	for kind: String in able:
 		pick -= able[kind]
 		if pick <= 0.0:
-			v.drink = kind
-			return
+			return kind
+	return "coffee"
 
 
 static func wants(v: Dictionary) -> bool:
-	return v.has("drink") and not v.has("cup") and v.phase in ["waiting", "eating"]
+	return v.has("drink") and not v.has("cup") and v.phase in ["waiting", "eating", "thirsty"]
 
 
 ## " and a coffee", for the line that says what they'd like.
@@ -67,23 +71,29 @@ static func pull(dish: String) -> float:
 
 
 ## Host: a cup set down in front of them. It goes on the bill, or waits for one.
-static func serve(cafe: Cafe, v: Dictionary, item: String, own_paws: bool) -> void:
-	var pay := Drinks.price(item)
+static func serve(cafe: Cafe, v: Dictionary, item: String, own_paws: bool, server := "") -> void:
+	# A cup from you is worth all of it. From somebody on the staff the picture is only to look at.
+	var pay := Drinks.price(item if own_paws else Drinks.plain(Drinks.kind_of(item), int(Items.LIST[item].stars)))
 	v.cup = item
-	v.cup_hearts = 0.25 * float(int(Items.LIST[item].stars) == 3) + 0.15 * float(Drinks.kind_of(item) == v.get("drink", "")) + 0.25 * float(not Drinks.art_of(item).is_empty()) + 0.1 * float(own_paws)
+	if not own_paws:
+		v.cup_hearts = 0.15 * float(Drinks.kind_of(item) == v.get("drink", ""))
+	else:
+		v.cup_hearts = 0.25 * float(int(Items.LIST[item].stars) == 3) + 0.15 * float(Drinks.kind_of(item) == v.get("drink", "")) + 0.25 * float(not Drinks.art_of(item).is_empty()) + 0.1
 	if v.has("bill"):
 		v.bill.pay = int(v.bill.pay) + pay
 	else:
 		v.drink_due = pay
+	if v.has("bar"):
+		CoffeeBar.served(cafe, v, server)     # that's what they came for
 	cafe.guests.publish(v)
 
 
-static func by_hand(cafe: Cafe, v: Dictionary, item: String) -> String:
+static func by_hand(cafe: Cafe, v: Dictionary, item: String, peer := 0) -> String:
 	if not Drinks.is_cup(item):
 		return "That's no cup"
 	if v.is_empty() or not wants(v):
 		return "They don't want a drink"
-	serve(cafe, v, item, true)
+	serve(cafe, v, item, true, Cafe.key_of(peer) if peer > 0 else "")
 	return ""
 
 
@@ -92,6 +102,17 @@ static func on_bill(v: Dictionary, pay: int, item: String) -> int:
 	pay += int(v.get("drink_due", 0)) + TOP_PAYS * ElectricFood.tops_of(item).size()
 	v.erase("drink_due")
 	return pay
+
+
+## Beans and coconuts the kitchen is short of, for whoever fetches from a storage chest.
+static func short(s: CafeSite, have: Dictionary) -> Dictionary:
+	if not s.gear.any(func(p: Base.Piece) -> bool: return p.kind == ElectricData.COFFEE):
+		return {}
+	var out := {}
+	for row: Array in [[ElectricData.BEANS, ElectricData.HOPPER], [ElectricData.MILK, 2]]:
+		if int(have.get(row[0], 0)) < int(row[1]) / 2:
+			out[row[0]] = row[1]
+	return out
 
 
 static func hearts(v: Dictionary) -> float:

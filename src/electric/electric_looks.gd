@@ -78,7 +78,7 @@ static func build(k: MeshKit, kind: String) -> bool:
 			_iron_handle(k, IRON_AT)
 			_batter_jug(k, JUG_AT)
 		_:
-			return false
+			return BarLooks.build(k, kind)
 	return true
 
 
@@ -539,8 +539,8 @@ static func _furnish_fryer(base: Base, p: Base.Piece, root: Node3D, body: Static
 static func _furnish_coffee(base: Base, p: Base.Piece, root: Node3D, body: StaticBody3D) -> void:
 	base._mesh(root, _cached("coffee_body", func(k: MeshKit) -> void:
 		_coffee(k)
-		_dome_top(k)
-		_milk_jug(k, MILK_AT)))
+		_dome_top(k)))
+	p.parts.jug = _part(base, root, "coffee_jug", _milk_jug.bind(Vector3.ZERO), MILK_AT)
 	base._block(body, Vector3(0, 0.24, -0.04), Vector3(0.50, 0.48, 0.28))
 	KitchenLooks._pick(base, p, root, "cup", Vector3(0, 0.32, 0.0), Vector3(0.56, 0.64, 0.42))
 	var beans := base._mesh(root, _cached("coffee_beans_heap", _bean_heap))
@@ -553,6 +553,7 @@ static func _furnish_coffee(base: Base, p: Base.Piece, root: Node3D, body: Stati
 	p.parts.lever = _part(base, root, "coffee_lever", _lever.bind(Vector3.ZERO), LEVER_AT)
 	var milk := _part(base, root, "coffee_milk", func(k: MeshKit) -> void: k.blob(Vector3.ZERO, Vector3(0.038, 0.004, 0.038), Color("fffaf0"), 4, 16), MILK_AT + Vector3.UP * 0.04, false)
 	p.parts.milk = milk
+	p.parts.foam = _part(base, root, "coffee_foam", func(k: MeshKit) -> void: k.rod(Vector3.ZERO, Vector3.DOWN, 0.0055, 0.0085, 8, Color("fffaf0")), CUP_AT, false)
 	var cup := Node3D.new()
 	cup.position = CUP_AT
 	root.add_child(cup)
@@ -649,6 +650,9 @@ static func _warmth(p: Base.Piece, delta: float) -> float:
 
 
 static func move(base: Base, p: Base.Piece, delta: float) -> void:
+	if p.kind == ElectricData.BAR:
+		BarLooks.move(base, p, delta)
+		return
 	var warm := _warmth(p, delta)
 	match p.kind:
 		ElectricData.STOVE: _move_stove(base, p, warm)
@@ -715,6 +719,19 @@ static func _move_coffee(base: Base, p: Base.Piece, warm: float, delta: float) -
 	p.parts.needle.rotation.z = lerp_angle(p.parts.needle.rotation.z, 0.95 - 1.5 * warm - (0.3 if runs else 0.0) + 0.05 * sin(t * 6.1) * (0.3 + warm), 1.0 - exp(-5.0 * delta))
 	p.parts.lever.rotation.x = lerp_angle(p.parts.lever.rotation.x, 0.75 if runs else 0.0, 1.0 - exp(-14.0 * delta))
 	p.parts.milk.visible = int(m.get("milk", 0)) > 0
+	p.parts.beans.rotation.y = 0.05 * sin(t * 33.0) if BarLooks.grinds(c) else 0.0
+	p.parts.beans.position.y = DOME_AT.y + 0.004 + (0.005 * absf(sin(t * 29.0)) if BarLooks.grinds(c) else 0.0)
+	# The little jug leans over and pours its foam in.
+	var since := t - float(c.get("foam_at", -9.0))
+	var lean := smoothstep(0.0, 0.25, since) * (1.0 - smoothstep(1.05, 1.35, since)) if since >= 0.0 else 0.0
+	p.parts.jug.position = MILK_AT.lerp(CUP_AT + Vector3(0.105, 0.215, 0.045), lean)
+	p.parts.jug.rotation.z = 1.15 * lean
+	p.parts.foam.visible = lean > 0.9
+	if p.parts.foam.visible:
+		p.parts.milk.visible = false
+		var drop := p.parts.jug.position + Vector3(-0.056, 0.055, 0.0) as Vector3
+		p.parts.foam.position = drop
+		p.parts.foam.scale = Vector3(1.0 + 0.12 * sin(t * 27.0), maxf(0.01, drop.y - CUP_AT.y - DrinkLooks.level(0.9) * CUP_SIZE), 1.0)
 	p.parts.milk.position.y = MILK_AT.y + 0.020 + 0.007 * int(m.get("milk", 0))
 	var root: Node3D = p.parts.cup
 	root.visible = not c.is_empty()

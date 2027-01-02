@@ -263,7 +263,7 @@ static func allowed(kind: String) -> String:
 	var info: Dictionary = Pieces.LIST[kind]
 	if info.slot != "free" or info.get("wall_prop", false) or info.get("wet", false) or RoomFurniture.mounted(kind):
 		return _ashore(kind)
-	if kind in ASHORE or kind in [ScoopData.BAR, CafeShow.KIND] or SeaPower.PIECES.has(kind) or AnimalHome.PIECES.has(kind) or DiveGear.PIECES.has(kind) or RacePieces.LIBRARY.has(kind) or Waterworks.CAPACITY.has(kind):
+	if kind in ASHORE or kind in [ScoopData.BAR, CafeShow.KIND, ElectricData.BAR] or SeaPower.PIECES.has(kind) or AnimalHome.PIECES.has(kind) or DiveGear.PIECES.has(kind) or RacePieces.LIBRARY.has(kind) or Waterworks.CAPACITY.has(kind):
 		return _ashore(kind)
 	if kind in Outings.KINDS or kind.begins_with(NeighbourPeople.PORTRAIT) or kind == NeighbourPeople.MAT:
 		return _ashore(kind)

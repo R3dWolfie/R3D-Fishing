@@ -567,6 +567,7 @@ static func _pour(p: Base.Piece) -> bool:
 			return false
 		m.beans = int(m.beans) - 1
 		c.ground = true
+		c.grind_at = Clock.now
 	c.from = Clock.now
 	return true
 
@@ -627,6 +628,6 @@ static func shift(d: Dictionary, by: float) -> void:
 			if row.has(key):
 				row[key] = float(row[key]) + by
 	var c: Dictionary = d.get("coffee", {}).get("cup", {})
-	for key: String in ["at", "from", "foam_at"]:
+	for key: String in ["at", "from", "foam_at", "grind_at", "draw_at"]:
 		if float(c.get(key, 0.0)) > 0.0:
 			c[key] = float(c[key]) + by

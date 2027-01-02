@@ -144,7 +144,7 @@ Five plates are at home in a restaurant:
 
 Any other two to four things make [a dish of your own](COOKING.md#a-dish-of-your-own), and that can go on the menu too. What guests say about it is a hint.
 
-With sparks you can fry, make waffles and pour coffee for guests, see [the electric kitchen](ELECTRIC_KITCHEN.md).
+With sparks you can fry, make waffles and pour coffee for guests, see [the electric kitchen](ELECTRIC_KITCHEN.md). A [coffee bar](ELECTRIC_KITCHEN.md#the-coffee-bar) brings guests who only want a coffee, and they take no table.
 
 A sushi train round the tables, popcorn, a neon sign, a jukebox, a dishwasher and a big fridge are in [Livelier evenings](LIVELY.md).
 
@@ -162,6 +162,7 @@ Guests who have eaten like to stop at [an arcade cabinet](FAIR.md#the-arcade-cor
 | a prep pan | cook what's ordered, from your chests |
 | a dish cloth | clear the tables |
 | a hand bell | greet guests and call boats in |
+| a [foam jug](ELECTRIC_KITCHEN.md#somebody-who-makes-the-coffee) | make coffee, with an electric kitchen |
 | a little rod or a long rod | fish for the kitchen, see [Stocking up](#stocking-up) |
 
 They put on an apron and come when the sign says open. They get better with practice. At night they're paid from the till, $12 to $24 a day, and go home. **About work** in a talk thanks them or lets them go, and you get the tray back.
@@ -278,6 +279,7 @@ Measured with the tests' bots. The restaurant rows are one whole day of 14 minut
 | Two shells, you're away | $45 | $16 | 15 guests, one cook and one to serve, after wages |
 | The same with a fisher, two of three dishes fish | $32 | $12 | 9 guests, three wages, and all the fish were brought for you |
 | Three shells, you're away | $53 | $17 | 16 guests, one cook and a nutshell belt, after wages |
+| Five shells, one cook, one to serve and a [barista at a coffee bar](ELECTRIC_KITCHEN.md#what-it-brings-in) | $82 | | 24 guests, $74 without the two, after wages |
 | [A company](COMPANY.md#what-it-brings-in) with a table | $16 | $4 | 4 orders, two minutes of work |
 | The same with a workshop | $50 | $13 | 9 orders, five minutes of work |
 

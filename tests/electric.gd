@@ -138,7 +138,7 @@ func _drain() -> void:
 
 func _money() -> void:
 	var idea: Dictionary = Ideas.LIST[ElectricData.IDEA]
-	check(idea.branch == "Big plans" and idea.price == 2500 and idea.needs == "cafe" and idea.pieces == ElectricData.KINDS, "Electric kitchen is a big plan for $%d with all four pieces" % idea.price)
+	check(idea.branch == "Big plans" and idea.price == 2500 and idea.needs == "cafe" and idea.pieces == ElectricData.KINDS + [ElectricData.BAR], "Electric kitchen is a big plan for $%d with all four machines and the bar" % idea.price)
 	var there := {}
 	for id: String in Ideas.LIST:
 		if Ideas.LIST[id].branch == "Big plans":

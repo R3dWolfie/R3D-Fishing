@@ -62,7 +62,10 @@ func _hear(p: Base.Piece) -> void:
 				wait = 1.5
 		ElectricData.COFFEE:
 			var c := Electric.cup(p)
-			if float(c.get("from", 0.0)) > 0.0 and now >= float(_next.get(p.id, 0.0)):
+			if BarLooks.grinds(c) and now >= float(_next.get(p.id, 0.0)):
+				Sfx.play_at("coffee_grind", p.pos + Vector3.UP * 0.3, -15.0, 1.0, 13.0)
+				wait = Barista.GRINDS
+			elif float(c.get("from", 0.0)) > 0.0 and now >= float(_next.get(p.id, 0.0)):
 				Sfx.play_at("pour", p.pos + Vector3.UP * 0.2, -13.0, 0.9 + 0.7 * Electric.fill(c), 10.0)      # it rises as the cup fills
 				wait = 0.42
 	if wait > 0.0:
@@ -175,12 +178,13 @@ func _sip(cafe: Cafe, v: Dictionary) -> void:
 		Sfx.play_at("clink", cafe.out(v.place, spot.plate), -13.0, 1.5, 16.0)
 	var face: Vector3 = spot.face
 	var side := face.cross(Vector3.UP).normalized()
-	var stands: Vector3 = cafe.out(v.place, spot.plate + side * 0.275 + face * 0.06)
+	var alone: bool = v.has("dish") and String(v.dish).is_empty()      # a coffee and no plate
+	var stands: Vector3 = cafe.out(v.place, spot.plate + (Vector3.ZERO if alone else side * 0.275 + face * 0.06))
 	var root: Node3D = row.root
 	root.position = stands
 	root.rotation = Vector3(0, atan2(face.x, face.z), 0)
 	var actor := cafe.view._body(v)
-	if actor == null or actor.critter == null or not actor.visible or not v.phase in ["eating", "waiting", "listening", "enjoying"]:
+	if actor == null or actor.critter == null or not actor.visible or not v.phase in ["eating", "waiting", "listening", "enjoying", "sipping"]:
 		return
 	var t := fposmod(Clock.now + float(int(v.id) % 7), 6.5)
 	if t < 2.2:

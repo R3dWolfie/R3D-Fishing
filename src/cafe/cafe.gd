@@ -464,6 +464,7 @@ func _physics_process(delta: float) -> void:
 		_guide(id)
 	afloat.tick(STEP)
 	guests.tick(STEP)
+	CoffeeBar.tick(self, STEP)        # who comes just for a coffee: src/electric
 	staff.tick(STEP)
 	caught.tick()
 	regulars.tick()
@@ -1012,7 +1013,7 @@ func apply(peer: int, p: Base.Piece, action: String, lane: String, item: String,
 		"guest":
 			var v: Dictionary = visits.get(spot, {})
 			if Drinks.is_cup(item):
-				return ElectricCafe.by_hand(self, v, item)
+				return ElectricCafe.by_hand(self, v, item, peer)
 			if item == LivelyData.BAG:
 				return lively.popcorn.by_hand(peer, v)
 			if v.is_empty() or v.phase != "waiting":
